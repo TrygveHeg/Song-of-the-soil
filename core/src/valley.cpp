@@ -1,6 +1,8 @@
 // Dalkart (M2). Se docs/designdokument.md, kapittel «Dalkartet».
 #include "sots/valley.hpp"
 
+#include "sots/objects.hpp"
+
 #include <algorithm>
 #include <cmath>
 
@@ -475,6 +477,7 @@ Valley generate_valley(const World& w, int cx, int cy, const ValleyParams& p) {
             ++placed;
         }
     }
+    generate_objects(v);  // egen RNG: endrer ikke lagene over
     return v;
 }
 

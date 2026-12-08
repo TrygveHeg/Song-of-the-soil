@@ -16,6 +16,7 @@ add_library(sots_core STATIC
   src/world_resources.cpp
   src/render.cpp
   src/valley.cpp
+  src/objects.cpp
 )
 target_include_directories(sots_core PUBLIC include)
 if(MSVC)
@@ -33,3 +34,7 @@ enable_testing()
 add_executable(sots_tests tests/test_core.cpp)
 target_link_libraries(sots_tests PRIVATE sots_core)
 add_test(NAME sots_tests COMMAND sots_tests)
+
+add_executable(sots_sim_tests tests/test_sim.cpp)
+target_link_libraries(sots_sim_tests PRIVATE sots_core)
+add_test(NAME sots_sim_tests COMMAND sots_sim_tests)

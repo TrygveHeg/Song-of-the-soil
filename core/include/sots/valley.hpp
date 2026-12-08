@@ -64,6 +64,8 @@ struct Valley {
     GridF fish;                  // fisk i vann 0..1 (hav, innsjø, elv)
     GridF reindeer, elk;         // vilt 0..1
 
+    Grid<uint8_t> objects;       // trær og steinblokker (sots/objects.hpp)
+
     std::vector<DepositSite> deposits;
     std::vector<RiverEntry> river_entries;
 };
