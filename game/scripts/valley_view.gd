@@ -27,6 +27,7 @@ var valley: SotsValley
 var _dragging := false
 
 @onready var terrain: Sprite2D = $Terrain
+@onready var objects: Sprite2D = $Objects
 @onready var overlay: Sprite2D = $Overlay
 @onready var markers: Node2D = $Markers
 @onready var camera: Camera2D = $Camera
@@ -48,8 +49,10 @@ func _ready() -> void:
 	markers.draw.connect(_draw_markers)
 	camera.make_current()
 	terrain.texture = ImageTexture.create_from_image(valley.get_terrain_image())
+	set_object_image(valley.get_object_image())
 	camera.position = Vector2(valley.get_width(), valley.get_height()) * 0.5
 	camera.zoom = Vector2(0.8, 0.8)
+	_update_object_detail()
 	var i := valley.get_info()
 	var deps := valley.get_deposits()
 	var dep_text := ""
@@ -59,6 +62,17 @@ func _ready() -> void:
 		i["cx"], i["cy"], i["region"], i["width"], i["height"], i["tile_m"],
 		dep_text if dep_text != "" else " ingen"]
 	markers.queue_redraw()
+
+
+## Trær og steinblokker. Bildet kommer fra dalen før bosetting, og fra bosettingen etterpå.
+func set_object_image(img: Image) -> void:
+	objects.texture = ImageTexture.create_from_image(img)
+	(objects.material as ShaderMaterial).set_shader_parameter("object_map", objects.texture)
+
+
+## Sprites når én rute er minst 4 piksler, ellers flat farge
+func _update_object_detail() -> void:
+	(objects.material as ShaderMaterial).set_shader_parameter("detail", 1.0 if camera.zoom.x >= 4.0 else 0.0)
 
 
 func _update_overlay() -> void:
@@ -109,6 +123,7 @@ func _zoom(factor: float) -> void:
 	var before := get_global_mouse_position()
 	camera.zoom = (camera.zoom * factor).clamp(Vector2(0.3, 0.3), Vector2(24, 24))
 	camera.position += before - get_global_mouse_position()
+	_update_object_detail()
 
 
 func _show_hover() -> void:
