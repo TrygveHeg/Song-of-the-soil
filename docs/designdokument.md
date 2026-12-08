@@ -1,0 +1,226 @@
+# Song Of The Soil – Designdokument v0.8
+
+*Sist oppdatert: 8. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
+
+## Visjon
+
+En bybygger i 2D sett ovenfra, inspirert av Songs of Syx, men mye mindre. Du leder et lite samfunn som skal overleve og vokse i et nordisk landskap. **Hovedmotstanderen er naturen, ikke fiender.** Nybyggerne er ekte personer med navn, egenskaper og familier, som fører arv og slekt videre gjennom generasjoner.
+
+## Grunnpilarer
+
+Alle nye ideer måles opp mot disse seks. Passer en idé ikke inn i minst én av dem, blir den ikke med.
+
+1. **Landskapet bestemmer.** Høyde, helning, jordsmonn, klima og vann avgjør hva som kan bygges hvor. Hver region og hver dal skal kjennes forskjellig.
+2. **Året er en syklus.** Sommeren er kort og hektisk, og vinteren er lang og nådeløs. Alt handler om å forberede seg til mørketida.
+3. **Indirekte styring.** Du gir bygg, soner og prioriteringer, og nybyggerne gjør jobben selv. Du styrer aldri én enkelt person.
+4. **Slekt og arv.** Nybyggerne har navn, egenskaper og familier. Egenskapene går i arv gjennom et gensystem, slik at samfunnet endrer seg over generasjoner.
+5. **Lesbart kaos.** Mange små folk i sving, men spilleren skal alltid kunne se hvorfor noe går galt.
+6. **Lite og ferdig framfor stort og halvferdig.** Det er bedre med én dal som fungerer enn et kontinent som ikke gjør det.
+
+## Kjernesløyfe
+
+> Les landskapet → velg bosted → plasser soner og bygg → nybyggerne høster, produserer og lagrer → årstiden skifter → overlev vinteren → familier vokser og nye generasjoner arver egenskaper → ekspander oppover og utover
+
+## Med i første spillbare versjon (MVP)
+
+- **Kartgenerator (første steg):** Prosedyregenerert kontinent og dalkart fra seed, med ressursoverlegg. Ingen folk eller bygg i dette steget. Se kapittelet *Kart og kartgenerering*.
+- **Nybyggere:** 10–50 stykker med tre behov: **mat**, **varme** og **husly**.
+- **Personer:** Navn, kjønn, alder, 2–3 egenskaper og familierelasjoner (foreldre, partner, barn). Barn fødes inn i husholdninger og arver egenskaper etter en enkel regel.
+- **Ressurser:** Tømmer, ved, korn, mat og stein.
+- **Bygg:** Tømmerhogst, vedskjul, åker, kornlåve og stabbur, bolighus (tømmerhus), steinbrudd og lager.
+- **Årstider:** Vår, sommer, høst og vinter. Åkeren gir bare avling om sommeren og høsten, og vedforbruket øker om vinteren.
+- **Tap:** Alle nybyggerne dør eller flytter.
+- **Grensesnitt:** Byggemeny, ressursoversikt, kartoverlegg, et infopanel for hver nybygger og et enkelt slektstre.
+
+## Ute av MVP (parkert, ikke glemt)
+
+- Fullt gensystem med mange gener, dominans og mutasjoner. Datamodellen bygges for det allerede i MVP.
+- Seter og stølsdrift (første kandidat etter MVP)
+- Vannkraft: sagbruk og kvernhus ved fosser og stryk (sterk kandidat, passer Fjordlandet)
+- Prospektering: leting etter skjulte ressurser (malm, fiskeplasser)
+- Fiske og båter: kystfiske, fiskebanker, skreifiske og laks (ressurskartet lages allerede nå)
+- Husdyr og jakt
+- Naturfarer: ras, flom og dårlige år
+- Bosetting i flere regioner, skipstrafikk mellom dem
+- Handel med nabolandet over riksgrensen
+- Handel, diplomati og krig
+- Sosiale klasser, religion og politikk
+
+## Tid og kamera
+
+Begge deler kopierer Songs of Syx.
+
+- **Kamera:** Rett ovenfra (ortografisk), 2D. Ingen skrå vinkel. Dybde og volum kommer fra lys og skygge i spritene (eventuelt normal maps senere).
+- **Zoom:** Fra oversikt over hele dalen og ned til enkeltpersoner.
+- **Tidsskala:** Komprimert år med fire årstider og flere hastigheter (pause, 1×, 3×, 10× osv.). Et år ved 1× skal ta omtrent 15–25 minutter.
+- **Aldring:** Livsløpet komprimeres slik at en generasjon går på noen timers spill. Det er nødvendig for at familier og arv skal bli synlige. De eksakte tallene justeres under testing.
+
+## Kart og kartgenerering
+
+### Prinsipp
+Realisme kommer av å simulere **årsakene** i landskapet, ikke av tilfeldig støy. Ressursene følger av geologi, vann og klima, og blir dermed troverdige og lesbare. Unntakene er grunnformen (valgt fra en liste), spesialformasjonene og fiskebanker og gyteplasser, som plasseres tilfeldig med en kvalitetsverdi.
+
+### To nivåer (som i SoS)
+- **Kontinentkart:** Grovt kart over hele kontinentet. Hver rute har høyde, klima, geologi og biom.
+- **Dalkart:** Når spilleren bosetter seg i en rute, genereres et detaljert kart ut fra rutens egenskaper og naboene. Nivåene henger sammen uten at hele kontinentet simuleres i full oppløsning.
+
+### Fjellene og terrengprofilen
+- **Profil vest–øst:** Bratt stigning fra fjordene opp til fjellplatået, så en **slak, gradvis senkning** østover over 100–150 km ned til nivået i Flatbygdene (ca. 200–300 moh). Skråningen er konkav: den flater ut mot lavlandet. Ingen stup på østsiden.
+- **Fjellplatå er standard.** Hovedfjellet er et avsleppet platå (ca. 1000–1400 moh) med bølgende overflate, avrundede topper, daler og mange småvann skurt ut av isen. Kanten mot vest er bratt og kløyvd av fjorder.
+- **Alpine tinder bare i nord** (Nordland-typen), med en myk overgang fra platå til tinder. Isbreer på de høyeste delene.
+- Fjellbeltet følger vestkysten uansett grunnform, og ligger nær vestkysten slik at Flatbygdene får store lavland.
+- Elvene på østsiden skjærer lange dalfører ned skråningen.
+
+### Grunnformer
+Seed velger én av seks forhåndsdefinerte grunnformer for kystlinjen. Kontrollpunktene får tilfeldig slingring, og støy legges oppå, slik at samme grunnform aldri blir helt lik. Vridningen av terrenget er dempet slik at grunnformen tydelig preger kartet.
+
+| Grunnform | Kjennetegn |
+|---|---|
+| **Rett kyst** | Vestkyst omtrent nord–sør, nordkyst øst–vest |
+| **Diagonal** | Kysten går fra sørvest mot nordøst, fjellet følger skrått |
+| **Stor bukt** | En stor havbukt skjærer dypt inn i vestkysten |
+| **Sørvesthalvøy** | Lang halvøy som stikker ut mot vest-sørvest |
+| **Nordkapp** | Tydelig halvøy som stikker langt nordover |
+| **Smal midje** | Vestkysten buer kraftig innover på midten, landet blir smalt |
+
+Grunnform kan også velges manuelt (for testing og egne kart).
+
+### Spesialformasjoner
+Hver formasjon har en egen sannsynlighet, og et kart kan få ingen, én eller flere:
+
+| Formasjon | Sannsynlighet | Beskrivelse |
+|---|---|---|
+| **Øygruppe (Lofoten-type)** | 60 % | Se under. Hører til Nordkysten. Skreien gyter her. |
+| **Skjærgård** | 50 % | Tusenvis av holmer og skjær på en grunn strandflate langs en del av vestkysten. Tettest inntil land, glisnere utover. |
+| **Store innsjøer** | 60 % | 1–3 lange, smale innsjøer i Flatbygdene (som Mjøsa). Gir ferdselsåre og sentrum for bygder. |
+| **Høyfjellsvidde** | 50 % | Ekstra stor og flat vidde øst for hovedfjellet med mange småvann, i tillegg til det vanlige platået. Myke kanter. Snaufjell, rein og lite annet. |
+
+Ideer til senere spillmekanikk: skjærgården gir skjermet seilled og godt kystfiske men er farlig for store skip; innsjøene gir transport om vinteren på isen; vidda er reinens og jegerens land og en hard ferdselsvei mellom øst og vest.
+
+### Øygruppen – laget ved erosjon
+Øygruppen bygges slik naturen gjorde det, ikke som enkeltøyer satt på rad:
+1. En lang, uregelmessig fjellrygg stikker sørvestover fra fastlandet. Den er bredest innerst, smalner utover og slynger seg litt.
+2. 3–6 isbre-sund skjærer på skrå tvers over ryggen med ulik avstand og bredde. Omtrent 70 % går helt gjennom (sund), resten stopper halvveis (fjorder og bukter).
+3. Holmer og skjær ligger igjen langs kantene, og den vanlige erosjonen former resten.
+
+Resultatet varierer: noen ganger én stor øy med små rundt, andre ganger en buet halvøy med fjorder, eller flere middels store øyer. Innenfor ligger et skjermet fjordhav (som Vestfjorden).
+
+### Kartets form og riksgrensen
+- **Hav bare i vest og nord.** Landet fortsetter østover og sørover ut over kartkanten.
+- **Riksgrense** i øst og sør, med en litt slynget linje. Utenfor ligger **nabolandet**, som vises nedtonet og ikke er spillbart. Elver kan renne ut over grensen.
+- Statistikk, startsteder og ressurser regnes bare innenfor grensen.
+
+### Generering lag for lag
+1. **Høyde:** Grunnform, øygruppe og skjærgård gir kystlinjen. Fjellplatå (alpint i nord) med asymmetrisk profil, fraktal støy og et svakt fall østover.
+2. **Isbreer og erosjon:** Enkel istidssimulering og elveerosjon. Et eget fjordtrinn graver dalene som drenerer vestover under havnivå.
+3. **Etter erosjonen:** Småvann skures ut på platået. Høyfjellsvidde og store innsjøer legges inn.
+4. **Vann:** Regn renner nedover terrenget (flow accumulation). Elver der mye vann samles, innsjøer i forsenkninger og fosser der det er bratt.
+5. **Klima:** Temperatur fra breddegrad og høyde. Nedbør med vestavind som regner ut mot fjellene, og regnskygge i øst. Snødybde fra temperatur og nedbør.
+6. **Jordsmonn:** Elvesletter og marin leire gir rik jord, morene middels jord, flate våte områder blir myr og bratte høyder blir bart fjell.
+7. **Vegetasjon:** Løvskog lavest, så furu og gran, bjørk ved tregrensen og snaufjell og isbreer over. Tregrensen synker mot nord.
+8. **Geologi og ressurser:** Bergartsområder gir ulik stein og malm. Myrmalm i myr, kleberstein, skifer og kobber i fjell, torv, rein på fjellet og elg i skogen.
+9. **Fiske:** Se under.
+10. **Regioner:** Følger hovedvannskillet. Vann som renner vestover hører til Fjordlandet, vann som renner østover til Flatbygdene, og nord er Nordkysten. Flatbygdene får aldri kyst.
+
+### Fiskeressurser
+Eget ressurskart for fiske, med verdier fra 0 til 1:
+- **Kystfiske:** Grunt vann nær land, bedre mot nord.
+- **Fjordfiske:** Beskjeden verdi inne i fjordene.
+- **Fiskebanker:** 9–14 stykker, plassert tilfeldig på grunt vann et stykke fra land. Hver har en **kvalitet** (0–1), flere og bedre mot nord.
+- **Gyteplasser for skrei:** 3–5 stykker på nordkysten, helst ved øygruppen. Svært rike, men bare om **vinteren (februar–april)**.
+- **Lakseelver:** Elvemunninger i Fjordlandet og på Nordkysten.
+
+### Ressursoverlegg
+Hvert lag kan vises som eget overlegg: høyde, helning, nedbør, vintertemperatur, vekstsesong, snømengde, fruktbarhet, dyrkbarhet, skogtetthet, mineraler, vilt, vannkraft og fiske. Spilleren skal kunne lese landskapet før bostedet velges.
+
+### Spillbarhetskontroller
+- Hvert startsted har jord, skog, vann og stein innenfor rekkevidde, og ligger innenfor riksgrensen.
+- Minst to foreslåtte startsteder i hver region.
+- Flatbygdene har ingen kystruter, og klart mest dyrkbar jord av regionene.
+- Hver region har minst én sterk ressurs de andre mangler, slik at handel blir nødvendig.
+- Alle havner kan nås med skip.
+- Samme seed gir alltid samme kart, slik at kart kan deles og feil kan reproduseres.
+
+### Prototype
+Python-prototypen ligger i `prototype/mapgen.py`. Den lager kontinentkart, overlegg, fiskekart og statistikk (JSON) fra en seed på ca. 20 sekunder. Valg kan tvinges: `--shape`, `--lofoten ja|nei` og `--features alle|ingen|<liste>`. `--shapes-sheet` lager et oversiktsbilde av alle grunnformene.
+
+## Kontinentet
+
+Et **kompakt, oppdiktet kontinent** inspirert av norske landskap, ikke en kopi av Norge. Regionene ligger tett nok til at samhandling er overkommelig.
+
+| Region | Inspirasjon | Styrker | Svakheter |
+|---|---|---|---|
+| **Fjordlandet** | Vestlandet | Kortere og mildere vintre, mye vannkraft (sagbruk, kverner), fjordfiske og laks | Bratt, lite og spredt dyrkbar jord |
+| **Flatbygdene** | Østlandet | Rikt og flatt jordsmonn, store åkre, store skoger, lange dalfører | Kalde og snøtunge vintre, **ingen kyst og intet havfiske** |
+| **Nordkysten** | Nord-Norge | Rikt fiske: fiskebanker, skrei ved øygruppen, tørrfisk som handelsvare | Svært kort vekstsesong, mørketid, lite korn |
+
+- Regionene er avhengige av hverandre: korn går nordover og vestover, fisk sørover og innover i landet, og plank og mel fra Fjordlandet.
+- **Skipstrafikk** binder Fjordlandet og Nordkysten sammen. Flatbygdene må nå havet over land, over fjellet eller via nabo-regionene.
+- Regionene oppstår av vannskillet og klimaet, ikke tegnet inn for hånd.
+- Første bosetting skjer i Fjordlandet.
+
+## Nybyggere
+
+### Behov og arbeid
+- Hver nybygger har behov, et yrke (tildeles av bygget de jobber i) og en enkel tilstand: *jobber, bærer, spiser, sover, fryser*.
+- Behovene styrer prioriteringene. Den som er sulten, går og spiser før vedkomne fortsetter å jobbe.
+
+### Identitet
+- **Navn:** Fornavn fra en norrøn/gammelnorsk navneliste. Etternavn som patronym (Olavsson/Olavsdotter) og/eller gårdsnavn etter bostedet.
+- **Egenskaper:** For eksempel sterk, utholdende, flink med hendene, nøysom, frisk, kortlivet og trassig. Egenskapene påvirker arbeidstempo, matbehov, sykdom og humør.
+- **Familie:** Foreldre, partner, barn og søsken lagres som relasjoner. Husholdninger bor sammen. Dødsfall i nær familie påvirker humøret.
+
+### Gensystem
+- Hver person har et lite genom: et sett gener med to alleler hver, ett fra hver forelder.
+- Gener gir **anlegg**, ikke garantier. Uttrykket påvirkes av oppvekst, for eksempel mat i barndommen.
+- **MVP:** 4–6 gener med enkel dominant/recessiv arv.
+- **Senere:** Flere gener, mutasjoner, innavlsrisiko i små og isolerte samfunn, og regionale trekk som utvikler seg over tid.
+
+## Teknisk arkitektur
+
+- **Motor:** Godot 4 (MIT, gratis).
+- **Simulering:** C++ som en GDExtension. Den eier all spilltilstand: kart, nybyggere, familier, genom, lager og tid. Den skal være deterministisk og kjøre på en fast tick-rate, uavhengig av FPS.
+- **Kartgenerator:** C++ i samme GDExtension, deterministisk fra seed (egen RNG, ikke plattformens). Kjøres i bakgrunnstråd med fremdriftsvisning. Grunnformer og spesialformasjoner (med sannsynligheter) defineres i JSON.
+- **Godot-siden:** Tegning (TileMapLayer eller shader-basert terreng, MultiMesh/batching for nybyggerne), grensesnitt, input og lyd. Leser tilstanden fra simuleringen og sender kommandoer inn.
+- **Pathfinding:** A* på rutenettet til å begynne med, med flow fields til vanlige mål (lager, hjem) når antallet nybyggere øker.
+- **Data:** Bygg, ressurser, oppskrifter, gener, egenskaper, navnelister og generatorparametre defineres i JSON-filer, ikke i kode.
+- **Lagring:** Simuleringen serialiseres i C++. Kartet kan lagres som seed + endringer.
+
+## Grafikk og lyd
+
+- **Stil:** Pikselgrafikk rett ovenfra, med et dempet nordisk fargevalg.
+- **Arbeidsflyt:** Enkle modeller i Blender, rendret rett ovenfra til sprites med fast lys. Det gir lik stil og enkle animasjoner.
+- **Plassholdere:** Kenney-assets (CC0) til vi har egen grafikk.
+- **Lyd:** Gratis lyd med CC0-lisens (f.eks. Freesound) og eventuelle egne opptak.
+
+## Milepæler
+
+1. **M0 – Oppsett:** Godot-prosjekt og GDExtension-skjelett som kompilerer og kan kalles fra GDScript. Git-repo.
+2. **M1 – Kontinentgenerator:** Grunnformer, spesialformasjoner, fjellplatå, høyde, isbreer/erosjon, vann, klima, regioner, riksgrense og fiskeressurser fra seed. Kontinentkartet vises med panorering, zoom og overlegg.
+3. **M2 – Dalgenerator og ressurser:** Detaljert dalkart fra en valgt kontinentrute, med jordsmonn, vegetasjon, geologi, alle ressursoverlegg og spillbarhetskontroller. Ingen folk eller bygg.
+4. **M3 – Nybyggere som går:** 50 nybyggere med navn finner vei i dalkartet.
+5. **M4 – Økonomi:** Hogst → lager → bygging av hus. Det første produksjonsløpet fungerer.
+6. **M5 – Behov og årstider:** Mat, varme og husly. Vinteren kan drepe.
+7. **M6 – Familier og arv:** Partnere, fødsler, aldring, død og enkel genarv. Slektstre i grensesnittet.
+8. **M7 – Spillbar MVP:** Grensesnitt, balanse og lagring. Det skal være mulig å vinne en vinter og tape den neste.
+
+## Regel for endringer
+
+Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før** de kodes, sammen med en kort begrunnelse. Nye ideer går til listen over parkerte ting, ikke rett inn i koden.
+
+### Endringslogg
+- **v0.2:** Kamera og tidsskala som i Songs of Syx. Navn, egenskaper, familie og gensystem lagt inn (ny pilar 4). Kontinent med tre regioner og skipstrafikk beskrevet.
+- **v0.3:** Kartgenerator fra starten i stedet for håndlaget dal – den er grunnmuren alt annet bygger på. Nytt kapittel om kartgenerering. Milepælene starter med kontinent- og dalgenerator uten folk. Ingen kode eller systemer hentes fra Rumours.
+- **v0.4:** Hav bare i vest og nord, riksgrense i øst og sør med nabolandet utenfor. Flatbygdene er innland uten kyst og havfiske. Regionene følger vannskillet. Eget fiskeressurskart med tilfeldige fiskebanker (med kvalitet), gyteplasser for skrei i nord, fjordfiske og lakseelver.
+- **v0.5:** Seks grunnformer for kystlinjen gir mer variasjon mellom seeds. Øykjede av Lofoten-typen med skjermet fjordhav innenfor, der skreien gyter.
+- **v0.6:** Tydeligere grunnformer (kraftigere kontrollpunkter, mindre vridning). Nye spesialformasjoner: skjærgård, store innsjøer og høyfjellsvidde, hver med egen sannsynlighet.
+- **v0.7:** Fjellplatå er standard for hovedfjellet (avslepne topper, daler og småvann); alpine tinder bare i nord, fordi alpint landskap hører til Nordland og ikke Vestlandet. Øygruppen lages nå ved erosjon av en stor fjellrygg (sund og fjorder med ulik avstand og bredde) i stedet for like enkeltøyer på rad.
+- **v0.8:** Asymmetrisk terrengprofil: bratt fra vest, slak og gradvis senkning østover ned til Flatbygdene (ingen stup). Fjellbeltet flyttet litt vestover og riksgrensen litt østover, slik at Flatbygdene beholder mest dyrkbar jord. Myke kanter på høyfjellsvidden.
+
+## Åpne spørsmål
+
+- Navn på kontinentet, regionene og nabolandet (arbeidsnavnene over kan endres).
+- Skal nabolandet ha noen rolle (handel, innvandring, konflikt) senere?
+- Skal Flatbygdene ha ferskvannsfiske i innsjøer?
+- Eksakte tall for årslengde og livsløp – avgjøres ved testing.
+- Størrelse på kontinentkart og dalkart (antall ruter).

@@ -1,0 +1,33 @@
+cmake_minimum_required(VERSION 3.20)
+project(sots_core LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)  # lenkes inn i GDExtension (delt bibliotek)
+
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+
+add_library(sots_core STATIC
+  src/noise.cpp
+  src/hydrology.cpp
+  src/world.cpp
+  src/render.cpp
+)
+target_include_directories(sots_core PUBLIC include)
+if(MSVC)
+  target_compile_options(sots_core PRIVATE /W4 /utf-8)
+else()
+  target_compile_options(sots_core PRIVATE -Wall -Wextra)
+endif()
+
+# Kommandolinjeverktøy: genererer et kart og skriver bilder (PPM) til disk
+add_executable(sots_mapgen tools/mapgen_cli.cpp)
+target_link_libraries(sots_mapgen PRIVATE sots_core)
+
+# Tester
+enable_testing()
+add_executable(sots_tests tests/test_core.cpp)
+target_link_libraries(sots_tests PRIVATE sots_core)
+add_test(NAME sots_tests COMMAND sots_tests)

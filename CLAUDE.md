@@ -1,0 +1,71 @@
+# CLAUDE.md – Song Of The Soil
+
+Kontekst for Claude Code. Les dette først.
+
+## Prosjektet
+En lett bybygger inspirert av Songs of Syx, i et oppdiktet nordisk landskap (Vestlandet,
+Østlandet og Nord-Norge som tre regioner). Designet står i `docs/designdokument.md` – det er
+fasiten. Endringer i grunnpilarer eller MVP skal inn i designdokumentet **før** de kodes
+(se «Regel for endringer» der).
+
+Eieren (Trygve) skriver norsk. Svar på norsk. Kommentarer og brukertekster i koden skrives på
+norsk; identifikatorer (klasser, funksjoner, variabler) på engelsk.
+
+## Struktur
+```
+core/          Ren C++17, ingen Godot-avhengighet. All simulering og kartgenerering.
+  include/sots/  rng.hpp (PCG32), grid.hpp, noise.hpp, hydrology.hpp, world.hpp, render.hpp
+  src/           noise.cpp, hydrology.cpp, world.cpp (generatoren), render.cpp
+  tools/         mapgen_cli.cpp – genererer kart fra kommandolinjen og skriver PPM-bilder
+  tests/         test_core.cpp – enkle tester uten rammeverk (ctest)
+extension/     GDExtension: tynt lag mellom core og Godot
+  godot-cpp/     git-submodul (gren 4.5, fungerer med Godot 4.5+ inkl. 4.7)
+  src/           register_types.cpp, sots_world.{h,cpp} (klassen SotsWorld)
+  SConstruct     bygger core + extension til game/bin/
+game/          Godot-prosjektet (åpne game/project.godot)
+  bin/           sots.gdextension + kompilerte biblioteker (ikke i git)
+  scenes/        map_view.tscn – kartvisning (M1)
+  scripts/       map_view.gd
+prototype/     mapgen.py – Python-referanse for kartgeneratoren (fasit for formlene)
+docs/          designdokument.md, PORTING.md (arbeidsliste)
+```
+
+## Bygging
+```bash
+git submodule update --init
+# Kjernen alene (rask, til utvikling og tester):
+cmake -S core -B core/build -DCMAKE_BUILD_TYPE=Release && cmake --build core/build -j
+ctest --test-dir core/build          # eller ./core/build/sots_tests
+./core/build/sots_mapgen --seed 42 --out ut     # skriver ut/seed42_*.ppm
+# GDExtension (første gang tar godot-cpp 5–15 min):
+cd extension && scons platform=windows target=template_debug   # eller linux / macos
+# Åpne så game/project.godot i Godot 4.5+ og kjør (F5).
+```
+
+## Arkitekturregler
+- **All spill-logikk i `core/`**, aldri i GDScript og aldri med Godot-typer. `extension/` bare
+  oversetter mellom core og Godot. GDScript styrer visning, UI og input.
+- **Determinisme:** bruk kun `sots::Pcg32` for tilfeldighet. Ingen `rand()`, `std::random_device`,
+  ingen avhengighet av hash-rekkefølge eller trådtiming i simuleringen. Samme seed = samme kart.
+  Rekkefølgen RNG-trekk gjøres i er en del av kontrakten; endrer du den, endres alle kart.
+- **Prototypen er fasit** for kartgeneratorens formler (`prototype/mapgen.py`). C++ skal følge
+  samme trinn og konstanter. Resultatene blir ikke identiske rute for rute (annen RNG), men skal
+  ha samme karakter. Sammenlign visuelt: `python3 prototype/mapgen.py --seed 42` mot
+  `sots_mapgen --seed 42`.
+- Enheter: høyde 1.0 = 2000 moh, én rute ≈ 1 km, x = vest→øst, y = nord→sør.
+- Data som skal kunne justeres uten ny kompilering (bygg, ressurser, grunnformer, gener,
+  navnelister) skal etter hvert ut i JSON under `game/data/`.
+
+## Status
+- M0 (oppsett): ferdig – core, GDExtension og Godot-prosjekt er satt opp og kompilerer.
+- M1 (kontinentgenerator): trinn 1–5 portert til C++ (høyde, grunnformer, øygruppe, skjærgård,
+  erosjon, fjorder, platåvann, høyfjellsvidde, innsjøer, vann, klima, sesong, snø).
+  Gjenstår: se `docs/PORTING.md`.
+
+## Nyttig å vite
+- `SotsWorld` i GDScript: `generate(seed, {shape, lofoten, features, width, height})`,
+  `get_terrain_image()`, `get_layer_image(navn)` (FORMAT_RF), `get_layer_preview(navn, lo, hi)`,
+  `get_value(navn, x, y)`, `get_info()`, `get_layer_names()`.
+- Generering av 320×448 tar ca. 1,5 s i Release. Flytt den til en bakgrunnstråd
+  (`WorkerThreadPool` i GDScript, eller tråd i extension) før kartet blir større.
+- Blender brukes til sprites: enkle modeller rendret rett ovenfra med fast lys (se designdokumentet).

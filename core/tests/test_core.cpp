@@ -1,0 +1,114 @@
+// Enkle tester uten rammeverk. Kjør: ctest eller ./sots_tests
+#include <cmath>
+#include <cstdio>
+
+#include "sots/hydrology.hpp"
+#include "sots/noise.hpp"
+#include "sots/rng.hpp"
+#include "sots/world.hpp"
+
+using namespace sots;
+
+static int failures = 0;
+#define CHECK(cond)                                                          \
+    do {                                                                     \
+        if (!(cond)) { std::printf("FEIL %s:%d: %s\n", __FILE__, __LINE__, #cond); ++failures; } \
+    } while (0)
+
+static void test_rng_deterministic() {
+    Pcg32 a(123), b(123), c(124);
+    bool same = true, diff = false;
+    for (int i = 0; i < 100; ++i) {
+        uint32_t x = a.next_u32(), y = b.next_u32(), z = c.next_u32();
+        same = same && x == y;
+        diff = diff || x != z;
+    }
+    CHECK(same);
+    CHECK(diff);
+    Pcg32 r(7);
+    for (int i = 0; i < 1000; ++i) {
+        double u = r.uniform();
+        CHECK(u >= 0 && u < 1);
+        int k = r.integers(3, 7);
+        CHECK(k >= 3 && k < 7);
+    }
+}
+
+static void test_noise_range() {
+    Pcg32 r(1);
+    Noise n(r);
+    double lo = 1e9, hi = -1e9;
+    for (int i = 0; i < 10000; ++i) {
+        double v = n.fbm(i * 0.137, i * 0.071);
+        lo = std::fmin(lo, v);
+        hi = std::fmax(hi, v);
+    }
+    CHECK(lo > -1.5 && hi < 1.5);
+    CHECK(hi - lo > 0.5);  // ikke konstant
+}
+
+static void test_flood_drains() {
+    // En skål med en grop i midten: etter fylling skal alt drenere til kanten.
+    GridF h(16, 16, 0.f);
+    for (int y = 0; y < 16; ++y)
+        for (int x = 0; x < 16; ++x) h(x, y) = 1.0f + 0.01f * (std::abs(x - 8) + std::abs(y - 8));
+    h(8, 8) = 0.5f;  // grop
+    for (int x = 0; x < 16; ++x) h(x, 0) = -1.f;  // hav langs nordkanten
+    GridB ocean = ocean_mask(h);
+    CHECK(ocean(5, 0) == 1);
+    CHECK(ocean(5, 5) == 0);
+    GridF F = priority_flood(h, ocean);
+    CHECK(F(8, 8) > h(8, 8));  // gropa er fylt
+    FlowDir fd = d8(F, ocean);
+    auto out = outlets(fd.rec);
+    for (int y = 1; y < 15; ++y)
+        for (int x = 1; x < 15; ++x) {
+            int o = out[y * 16 + x];
+            int ox = o % 16, oy = o / 16;
+            CHECK(ocean(ox, oy) || ox == 0 || oy == 0 || ox == 15 || oy == 15);
+        }
+    GridF wgt(16, 16, 1.f);
+    GridF A = accumulate(F, fd.rec, wgt);
+    float total_out = 0;
+    for (size_t i = 0; i < A.size(); ++i)
+        if (fd.rec[i] < 0) total_out += A[i];
+    CHECK(std::fabs(total_out - 256.f) < 1e-3f);  // alt vann kommer fram
+}
+
+static void test_distance() {
+    GridB m(9, 9, 1);
+    m(4, 4) = 0;
+    GridF d = distance_transform(m);
+    CHECK(std::fabs(d(4, 4)) < 1e-6f);
+    CHECK(std::fabs(d(7, 4) - 3.f) < 1e-4f);
+    CHECK(std::fabs(d(7, 8) - 5.f) < 1e-4f);
+}
+
+static void test_world_small() {
+    GenParams p;
+    p.seed = 42;
+    p.width = 96;
+    p.height = 134;
+    p.erosion_iters = 4;
+    World a = generate(p), b = generate(p);
+    CHECK(a.height.d == b.height.d);  // deterministisk
+    size_t land = 0, ocean_west = 0, ocean_east = 0;
+    for (int y = 0; y < a.h; ++y) {
+        ocean_west += a.ocean(0, y);
+        ocean_east += a.ocean(a.w - 1, y);
+        for (int x = 0; x < a.w; ++x) land += a.land(x, y);
+    }
+    CHECK(land > a.height.size() / 3);
+    CHECK(ocean_west > ocean_east);  // hav i vest, land i øst
+}
+
+int main() {
+    test_rng_deterministic();
+    test_noise_range();
+    test_flood_drains();
+    test_distance();
+    test_world_small();
+    if (failures) { std::printf("%d feil\n", failures); return 1; }
+    std::printf("Alle tester OK\n");
+    return 0;
+}

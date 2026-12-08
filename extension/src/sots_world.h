@@ -1,0 +1,50 @@
+// SotsWorld: Godot-klasse som eier et generert kontinent og gir lagene ut som bilder.
+#pragma once
+
+#include <godot_cpp/classes/image.hpp>
+#include <godot_cpp/classes/ref_counted.hpp>
+#include <godot_cpp/variant/dictionary.hpp>
+#include <godot_cpp/variant/packed_string_array.hpp>
+
+#include "sots/world.hpp"
+
+namespace godot {
+
+class SotsWorld : public RefCounted {
+    GDCLASS(SotsWorld, RefCounted)
+
+public:
+    // options (alle valgfrie): width, height, erosion_iters, shape (String),
+    // lofoten (bool), features (PackedStringArray)
+    void generate(int64_t seed, const Dictionary& options);
+
+    int get_width() const { return world_.w; }
+    int get_height() const { return world_.h; }
+    bool is_generated() const { return generated_; }
+    Dictionary get_info() const;
+
+    PackedStringArray get_shape_names() const;
+    PackedStringArray get_feature_names() const;
+    PackedStringArray get_layer_names() const;
+
+    // Ferdig fargelagt terrengbilde (RGB8)
+    Ref<Image> get_terrain_image() const;
+    // Ett lag som flyttall (FORMAT_RF), for shadere og videre beregning
+    Ref<Image> get_layer_image(const String& name) const;
+    // Ett lag som gråtonebilde (RGB8) skalert lo..hi, for rask visning
+    Ref<Image> get_layer_preview(const String& name, double lo, double hi) const;
+    // Verdi i én rute
+    double get_value(const String& name, int x, int y) const;
+
+protected:
+    static void _bind_methods();
+
+private:
+    const sots::GridF* float_layer(const String& name) const;
+    const sots::GridB* bool_layer(const String& name) const;
+
+    sots::World world_;
+    bool generated_ = false;
+};
+
+}  // namespace godot

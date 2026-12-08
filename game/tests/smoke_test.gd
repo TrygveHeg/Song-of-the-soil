@@ -1,0 +1,19 @@
+extends SceneTree
+## Røyktest for GDExtension-en.
+## Kjør: godot --headless --path game --script res://tests/smoke_test.gd
+
+func _init() -> void:
+	var w := SotsWorld.new()
+	print("Grunnformer: ", w.get_shape_names())
+	w.generate(42, {})
+	var info := w.get_info()
+	print("Info: ", info)
+	var img := w.get_terrain_image()
+	assert(img.get_width() == w.get_width())
+	img.save_png("user://smoke_terreng.png")
+	var h := w.get_layer_image("elev_m")
+	print("Høydelag: ", h.get_format(), " ", h.get_size(), "  høyde i (100, 200): ", w.get_value("elev_m", 100, 200))
+	w.generate(42, {})
+	assert(w.get_info()["shape"] == info["shape"])  # deterministisk
+	print("RØYKTEST OK -> ", ProjectSettings.globalize_path("user://smoke_terreng.png"))
+	quit()

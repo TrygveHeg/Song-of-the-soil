@@ -1,0 +1,22 @@
+name: core
+
+on:
+  push:
+    paths: ["core/**", ".github/workflows/core.yml"]
+  pull_request:
+    paths: ["core/**"]
+
+jobs:
+  build-and-test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Konfigurer
+        run: cmake -S core -B core/build -DCMAKE_BUILD_TYPE=Release
+      - name: Bygg
+        run: cmake --build core/build --config Release -j
+      - name: Test
+        run: ctest --test-dir core/build -C Release --output-on-failure

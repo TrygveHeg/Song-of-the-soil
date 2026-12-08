@@ -1,0 +1,36 @@
+# Bygg
+core/build/
+*.o
+*.os
+*.obj
+*.a
+*.lib
+*.so
+*.dll
+*.dylib
+*.framework/
+*.pdb
+*.exp
+*.ilk
+.sconsign*.dblite
+compile_commands.json
+
+# Godot
+game/.godot/
+game/bin/*.so
+game/bin/*.dll
+game/bin/*.dylib
+game/bin/*.framework/
+*.import
+export_presets.cfg
+
+# Utdata fra generatorene
+ut/
+*.ppm
+__pycache__/
+
+# Editor/OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
