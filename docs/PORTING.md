@@ -85,3 +85,8 @@ Design: `docs/superpowers/specs/2026-12-08-m3-nybyggere-design.md`, plan: `docs/
 2. [ ] Interpolasjon av posisjoner mellom tick (glattere bevegelse på 1×)
 3. [ ] Stiglatting (line-of-sight) om stiene ser for kantete ut
 4. [ ] HPA* om veisøkene blir for trege med flere nybyggere
+5. [ ] Endringsliste for objekter (`objects_version` + endrede ruter, `get_object_changes()`) – utsatt til M4, der hogst endrer objektene
+6. [ ] «Alle hit» over hele dalen: 50 like søk tar ca. 2300 tick før alle går. Del ett søk fra målet når M4 får arbeidsordrer
+7. [ ] `generate_founders` med mer enn ca. 110 personer (flere husholdninger), og `Settlement::start()` kalt to ganger
+8. [ ] Utzoomet trelag: tone etter tetthet med mipmaps i stedet for én rute per piksel (kan flimre ved panorering)
+9. [ ] Esc i «Bosett»-modus bør avbryte bosettingen, ikke lukke dalen

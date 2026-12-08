@@ -28,6 +28,24 @@ func _initialize() -> void:
 	view.select_person(0)
 	assert(view.selected == 0)
 
+	# Mellomrom (trykk + slipp) pauser også etter at en hastighetsknapp er klikket
+	var x10: Button = view.get_node("UI/Panel/VBox/Speed/X10")
+	# Et museklikk gir knappen fokus hvis fokusmodusen tillater det (headless treffer ikke klikk)
+	if x10.focus_mode != Control.FOCUS_NONE:
+		x10.grab_focus()
+	view.set_speed(10)
+	var space := InputEventKey.new()
+	space.keycode = KEY_SPACE
+	space.physical_keycode = KEY_SPACE
+	space.pressed = true
+	root.push_input(space)
+	await process_frame
+	var release := space.duplicate()
+	release.pressed = false
+	root.push_input(release)
+	await process_frame
+	assert(view.speed == 0, "mellomrom ble spist av en knapp med fokus")
+
 	# Lang pause gir ingen tick; et stort hopp i tid på 10× gir høyst 40 tick på én frame
 	view.set_speed(0)
 	view.advance(30.0)

@@ -79,6 +79,9 @@ func _ready() -> void:
 	$UI/Panel/VBox/Speed/X1.pressed.connect(func(): set_speed(1))
 	$UI/Panel/VBox/Speed/X3.pressed.connect(func(): set_speed(3))
 	$UI/Panel/VBox/Speed/X10.pressed.connect(func(): set_speed(10))
+	# Knappene skal ikke ta tastaturfokus: ellers spiser de mellomrom (pause) og Esc
+	for b in find_children("*", "BaseButton", true, false):
+		(b as BaseButton).focus_mode = Control.FOCUS_NONE
 	camera.make_current()
 	terrain.texture = ImageTexture.create_from_image(valley.get_terrain_image())
 	set_object_image(valley.get_object_image())
@@ -209,6 +212,7 @@ func _rebuild_family_buttons() -> void:
 		var b := Button.new()
 		b.text = "%s: %s" % [r[0], r[1]["name"]]
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.focus_mode = Control.FOCUS_NONE
 		var id: int = r[1]["id"]
 		b.pressed.connect(func(): select_person(id))
 		family_box.add_child(b)
