@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <queue>
 #include <vector>
 
 #include "sots/objects.hpp"
@@ -103,6 +104,131 @@ static void test_cost() {
     CHECK(rb(0, 0) == rb(31, 31));
 }
 
+// ---- A* --------------------------------------------------------------------------
+static float edge_cost(const GridF& c, int a, int b, bool diag) {
+    return (diag ? 1.41421356f : 1.f) * (c[a] + c[b]) * 0.5f;
+}
+static bool can_step(const GridF& c, int x, int y, int dx, int dy) {
+    int nx = x + dx, ny = y + dy;
+    if (!c.inside(nx, ny) || std::isinf(c(nx, ny))) return false;
+    if (dx != 0 && dy != 0 && (std::isinf(c(x + dx, y)) || std::isinf(c(x, y + dy)))) return false;
+    return true;
+}
+// Referanse: enkel Dijkstra med samme kantregler. Returnerer -1 om målet ikke nås.
+static double dijkstra(const GridF& c, int sx, int sy, int tx, int ty) {
+    if (std::isinf(c(sx, sy)) || std::isinf(c(tx, ty))) return -1;
+    std::vector<double> dist(c.size(), 1e30);
+    using E = std::pair<double, int>;
+    std::priority_queue<E, std::vector<E>, std::greater<E>> q;
+    int s = sy * c.w + sx, t = ty * c.w + tx;
+    dist[s] = 0; q.push({0, s});
+    while (!q.empty()) {
+        auto [d, i] = q.top(); q.pop();
+        if (d > dist[i]) continue;
+        if (i == t) return d;
+        int x = i % c.w, y = i / c.w;
+        for (auto& nb : kNeighbours) {
+            if (!can_step(c, x, y, nb.dx, nb.dy)) continue;
+            int j = (y + nb.dy) * c.w + x + nb.dx;
+            double nd = d + edge_cost(c, i, j, nb.dx != 0 && nb.dy != 0);
+            if (nd < dist[j]) { dist[j] = nd; q.push({nd, j}); }
+        }
+    }
+    return -1;
+}
+// Stien er sammenhengende, unngår uframkommelige ruter og skjærer ikke hjørner
+static bool path_valid(const GridF& c, const std::vector<int>& path) {
+    for (size_t k = 0; k < path.size(); ++k) {
+        if (std::isinf(c[path[k]])) return false;
+        if (k == 0) continue;
+        int ax = path[k - 1] % c.w, ay = path[k - 1] / c.w, bx = path[k] % c.w, by = path[k] / c.w;
+        int dx = bx - ax, dy = by - ay;
+        if (std::abs(dx) > 1 || std::abs(dy) > 1 || (dx == 0 && dy == 0)) return false;
+        if (!can_step(c, ax, ay, dx, dy)) return false;
+    }
+    return true;
+}
+static Pathfinder::Status run_all(Pathfinder& pf, int budget_per_call = 1 << 30) {
+    Pathfinder::Status st;
+    do { int b = budget_per_call; st = pf.run(b); } while (st == Pathfinder::Status::Running);
+    return st;
+}
+
+static void test_astar() {
+    // Rett fram uten hindre
+    Valley v = make_test_valley(64, 64);
+    GridF c = build_cost(v, v.objects);
+    Pathfinder pf(c, 1.1f);
+    pf.begin(2, 3, 60, 40);
+    CHECK(run_all(pf) == Pathfinder::Status::Found);
+    CHECK(pf.path().front() == 3 * 64 + 2 && pf.path().back() == 40 * 64 + 60);
+    float oct = (58 - 37) + 37 * 1.41421356f;
+    CHECK(std::fabs(pf.path_cost() - oct * 1.1f) < 1e-3f);
+    CHECK(path_valid(c, pf.path()));
+
+    // Tilfeldige hindre: samme kostnad som Dijkstra, NotFound nøyaktig når Dijkstra ikke når fram
+    Valley r = make_test_valley(64, 64);
+    Pcg32 rng(3);
+    for (int y = 0; y < 64; ++y)
+        for (int x = 0; x < 64; ++x)
+            if (rng.uniform() < 0.25) set_lake(r, x, y);
+    for (int y = 0; y < 64; ++y)
+        for (int x = 0; x < 64; ++x)
+            if (!r.lake(x, y)) { r.vegetation(x, y) = kVNone; r.slope(x, y) = static_cast<float>(rng.uniform(0, 0.3)); }
+    GridF rc = build_cost(r, r.objects);
+    Pathfinder rp(rc, 1.0f);
+    int found = 0;
+    for (int k = 0; k < 20; ++k) {
+        int sx = rng.integers(0, 64), sy = rng.integers(0, 64), tx = rng.integers(0, 64), ty = rng.integers(0, 64);
+        double ref = dijkstra(rc, sx, sy, tx, ty);
+        rp.begin(sx, sy, tx, ty);
+        auto st = run_all(rp);
+        if (ref < 0) { CHECK(st == Pathfinder::Status::NotFound); continue; }
+        CHECK(st == Pathfinder::Status::Found);
+        if (st != Pathfinder::Status::Found) continue;
+        ++found;
+        CHECK(std::fabs(rp.path_cost() - ref) < 1e-3);
+        CHECK(path_valid(rc, rp.path()));
+        // Fortsettelse over mange små budsjetter gir samme sti
+        std::vector<int> whole = rp.path();
+        rp.begin(sx, sy, tx, ty);
+        CHECK(run_all(rp, 50) == Pathfinder::Status::Found);
+        CHECK(rp.path() == whole);
+    }
+    CHECK(found >= 5);
+
+    // Mål i innsjø: NotFound uten å utvide noe
+    Valley l = make_test_valley(32, 32);
+    set_lake(l, 20, 20);
+    GridF lc = build_cost(l, l.objects);
+    Pathfinder lp(lc, 1.1f);
+    lp.begin(1, 1, 20, 20);
+    int budget = 100;
+    CHECK(lp.run(budget) == Pathfinder::Status::NotFound);
+    CHECK(budget == 100);
+
+    // Mål bak lukket vegg: NotFound, ikke heng
+    Valley w = make_test_valley(32, 32);
+    for (int y = 0; y < 32; ++y) set_lake(w, 16, y);
+    GridF wc = build_cost(w, w.objects);
+    Pathfinder wp(wc, 1.1f);
+    wp.begin(2, 2, 30, 30);
+    CHECK(run_all(wp) == Pathfinder::Status::NotFound);
+    wp.begin(2, 2, 30, 30, 100);  // tak på utvidelser
+    CHECK(run_all(wp) == Pathfinder::Status::NotFound);
+
+    // Vadested: dyp elv med ett grunt sted – stien går gjennom det
+    Valley f = make_test_valley(40, 40);
+    for (int y = 0; y < 40; ++y) set_river(f, 20, y, y == 35 ? 10.f : 80.f);
+    GridF fc = build_cost(f, f.objects);
+    Pathfinder fp(fc, 1.1f);
+    fp.begin(5, 5, 35, 5);
+    CHECK(run_all(fp) == Pathfinder::Status::Found);
+    bool through = false;
+    for (int i : fp.path()) through = through || i == 35 * 40 + 20;
+    CHECK(through);
+}
+
 static void test_objects() {
     const Valley& a = valley42();
     CHECK(a.objects.w == 1000 && a.objects.h == 1000);
@@ -143,6 +269,7 @@ int main() {
     test_valley_unchanged();
     test_objects();
     test_cost();
+    test_astar();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;

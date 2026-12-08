@@ -77,4 +77,89 @@ std::vector<int> region_sizes(const GridI& regions) {
     return n;
 }
 
+
+// ---- A* ---------------------------------------------------------------------------
+namespace {
+// Min-haug på (f, indeks)
+struct NodeGreater {
+    template <class N>
+    bool operator()(const N& a, const N& b) const { return a.f != b.f ? a.f > b.f : a.i > b.i; }
+};
+}  // namespace
+
+Pathfinder::Pathfinder(const GridF& cost, float min_cost)
+    : cost_(cost), hmin_(min_cost), g_(cost.size(), 0.f), parent_(cost.size(), -1),
+      seen_(cost.size(), 0), closed_(cost.size(), 0) {}
+
+float Pathfinder::heuristic(int i) const {
+    int dx = std::abs(i % cost_.w - tx_), dy = std::abs(i / cost_.w - ty_);
+    int lo = std::min(dx, dy), hi = std::max(dx, dy);
+    return hmin_ * ((hi - lo) + 1.41421356f * lo);
+}
+
+void Pathfinder::begin(int sx, int sy, int tx, int ty, int max_expansions) {
+    if (++gen_ == 0) {  // stempelet har gått rundt: nullstill
+        std::fill(seen_.begin(), seen_.end(), 0);
+        std::fill(closed_.begin(), closed_.end(), 0);
+        gen_ = 1;
+    }
+    heap_.clear();
+    path_.clear();
+    path_cost_ = 0;
+    expanded_ = 0;
+    max_expansions_ = max_expansions;
+    tx_ = tx;
+    ty_ = ty;
+    if (!cost_.inside(sx, sy) || !cost_.inside(tx, ty) || std::isinf(cost_(sx, sy)) || std::isinf(cost_(tx, ty))) {
+        status_ = Status::NotFound;
+        return;
+    }
+    start_ = sy * cost_.w + sx;
+    goal_ = ty * cost_.w + tx;
+    g_[start_] = 0;
+    parent_[start_] = -1;
+    seen_[start_] = gen_;
+    heap_.push_back({heuristic(start_), 0.f, start_});
+    status_ = Status::Running;
+}
+
+void Pathfinder::finish_path() {
+    for (int i = goal_; i != -1; i = parent_[i]) path_.push_back(i);
+    std::reverse(path_.begin(), path_.end());
+    path_cost_ = g_[goal_];
+    status_ = Status::Found;
+}
+
+Pathfinder::Status Pathfinder::run(int& budget) {
+    const int W = cost_.w;
+    while (status_ == Status::Running && budget > 0) {
+        if (heap_.empty()) { status_ = Status::NotFound; break; }
+        std::pop_heap(heap_.begin(), heap_.end(), NodeGreater{});
+        Node n = heap_.back();
+        heap_.pop_back();
+        if (closed_[n.i] == gen_ || n.g != g_[n.i]) continue;  // utdatert oppføring
+        if (n.i == goal_) { finish_path(); break; }
+        closed_[n.i] = gen_;
+        --budget;
+        if (++expanded_ > max_expansions_) { status_ = Status::NotFound; break; }
+        int x = n.i % W, y = n.i / W;
+        for (const Nb& nb : kNeighbours) {
+            int nx = x + nb.dx, ny = y + nb.dy;
+            if (!cost_.inside(nx, ny)) continue;
+            int j = ny * W + nx;
+            if (std::isinf(cost_[j]) || closed_[j] == gen_) continue;
+            bool diag = nb.dx != 0 && nb.dy != 0;
+            if (diag && (std::isinf(cost_(x + nb.dx, y)) || std::isinf(cost_(x, y + nb.dy)))) continue;
+            float g = n.g + (diag ? 1.41421356f : 1.f) * (cost_[n.i] + cost_[j]) * 0.5f;
+            if (seen_[j] == gen_ && g >= g_[j]) continue;
+            seen_[j] = gen_;
+            g_[j] = g;
+            parent_[j] = n.i;
+            heap_.push_back({g + heuristic(j), g, j});
+            std::push_heap(heap_.begin(), heap_.end(), NodeGreater{});
+        }
+    }
+    return status_;
+}
+
 }  // namespace sots

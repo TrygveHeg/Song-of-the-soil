@@ -29,4 +29,39 @@ GridF build_cost(const Valley& v, const Grid<uint8_t>& objects, const CostParams
 GridI label_regions(const GridF& cost);
 std::vector<int> region_sizes(const GridI& regions);
 
+
+// A* på rutenettet som kan stoppe og fortsette: run() bruker et telt budsjett av utvidede
+// ruter, så et langt søk kan fordeles over flere tick uten å fryse en frame.
+// 8 retninger, ingen hjørneskjæring forbi uframkommelige ruter, uavgjort brytes på (f, indeks).
+class Pathfinder {
+public:
+    enum class Status { Idle, Running, Found, NotFound };
+
+    Pathfinder(const GridF& cost, float min_cost);  // holder referanse til cost
+
+    void begin(int sx, int sy, int tx, int ty, int max_expansions = 400000);
+    // Utvider ruter til budsjettet er brukt opp eller søket er ferdig; trekker fra budget
+    Status run(int& budget);
+    Status status() const { return status_; }
+    const std::vector<int>& path() const { return path_; }  // rute-indekser start→mål
+    float path_cost() const { return path_cost_; }
+
+private:
+    struct Node { float f, g; int i; };
+    float heuristic(int i) const;
+    void finish_path();
+
+    const GridF& cost_;
+    float hmin_;
+    std::vector<float> g_;
+    std::vector<int> parent_;
+    std::vector<uint32_t> seen_, closed_;  // generasjonsstempel: lik gen_ betyr satt i dette søket
+    uint32_t gen_ = 0;
+    std::vector<Node> heap_;
+    int start_ = -1, goal_ = -1, tx_ = 0, ty_ = 0, expanded_ = 0, max_expansions_ = 0;
+    Status status_ = Status::Idle;
+    std::vector<int> path_;
+    float path_cost_ = 0;
+};
+
 }  // namespace sots
