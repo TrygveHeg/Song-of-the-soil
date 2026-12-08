@@ -68,3 +68,20 @@ Referanse for alle formler: `prototype/mapgen.py`. Funksjons- og trinnavn under 
 4. [ ] Visuelt: bratte fjordlier får fortsatt litt stripete bekkemønster; strandsone kan bli finere
 5. [ ] Ruteinfo i UI (tegnforklaring for grunntype og vegetasjon)
 6. [ ] Vurder: lagre dalen som seed + endringer når spilleren begynner å bygge (M3/M4)
+
+## M3 – Nybyggere som går ✅
+Design: `docs/superpowers/specs/2026-12-08-m3-nybyggere-design.md`, plan: `docs/superpowers/plans/2026-12-08-m3-nybyggere.md`.
+- [x] Trær og steinblokker som objekter i dalen (`core/src/objects.cpp`), egen RNG så dalen ellers er uendret
+- [x] Kostnadsgrid, sammenhengende områder og A* med budsjett per tick (`core/src/pathfinding.cpp`)
+- [x] Personer, husholdninger, patronym og genom (`core/src/people.cpp`); data i `game/data/*.json`
+- [x] `Settlement`: klokke, kalender, vandring, «alle hit», veisøk-kø (`core/src/settlement.cpp`)
+- [x] Tester: `sots_sim_tests` (determinisme, veifinning mot Dijkstra, ytelse < 4 ms per tick)
+- [x] `SotsSettlement` i extension, objektlag i `SotsValley`
+- [x] Godot: treshader, Bosett, hastighet, nybyggere (MultiMesh), infopanel, F1/G feilsøking
+- [x] `game/tests/settlement_flow_test.gd` (headless flyt)
+
+### Gjenstår / ideer
+1. [ ] Ekte sprites for trær, steinblokker og nybyggere
+2. [ ] Interpolasjon av posisjoner mellom tick (glattere bevegelse på 1×)
+3. [ ] Stiglatting (line-of-sight) om stiene ser for kantete ut
+4. [ ] HPA* om veisøkene blir for trege med flere nybyggere

@@ -14,21 +14,29 @@ norsk; identifikatorer (klasser, funksjoner, variabler) på engelsk.
 ## Struktur
 ```
 core/          Ren C++17, ingen Godot-avhengighet. All simulering og kartgenerering.
-  include/sots/  rng.hpp (PCG32), grid.hpp, noise.hpp, hydrology.hpp, world.hpp, render.hpp
+  include/sots/  rng.hpp (PCG32), grid.hpp, noise.hpp, hydrology.hpp, world.hpp, render.hpp,
+                 objects.hpp, pathfinding.hpp, people.hpp, settlement.hpp (M3)
   src/           noise.cpp, hydrology.cpp, world.cpp (trinn 1–5), world_resources.cpp (trinn 6–10),
-                 valley.cpp (dalkart, M2), render.cpp, world_internal.hpp
+                 valley.cpp (dalkart, M2), render.cpp, world_internal.hpp,
+                 objects.cpp, pathfinding.cpp, people.cpp, settlement.cpp (nybyggere, M3)
   tools/         mapgen_cli.cpp – genererer kart fra kommandolinjen og skriver PPM-bilder
-  tests/         test_core.cpp – enkle tester uten rammeverk (ctest)
+  tests/         test_core.cpp (kart) og test_sim.cpp (M3) – enkle tester uten rammeverk (ctest)
 extension/     GDExtension: tynt lag mellom core og Godot
   godot-cpp/     git-submodul (gren 4.5, fungerer med Godot 4.5+ inkl. 4.7)
-  src/           register_types.cpp, sots_world.{h,cpp} (SotsWorld), sots_valley.{h,cpp} (SotsValley)
+  src/           register_types.cpp, sots_world.{h,cpp} (SotsWorld), sots_valley.{h,cpp} (SotsValley),
+                 sots_settlement.{h,cpp} (SotsSettlement)
   SConstruct     bygger core + extension til game/bin/
 game/          Godot-prosjektet (åpne game/project.godot)
   bin/           sots.gdextension + kompilerte biblioteker (ikke i git)
   scenes/        map_view.tscn – kontinentkart (M1), valley_view.tscn – dalkart (M2)
-  scripts/       map_view.gd, valley_view.gd
+  scripts/       map_view.gd, valley_view.gd, people_data.gd (leser data/*.json)
+  data/          names.json, traits.json, genes.json
+  shaders/       objects.gdshader – trær og steinblokker
+  assets/        objects_atlas.png (plassholder, lages av tools/make_object_atlas.py)
   tests/         smoke_test.gd – røyktest (godot --headless --path game --script res://tests/smoke_test.gd)
+                 settlement_flow_test.gd – bosetting i dalvisningen, headless
 prototype/     mapgen.py – Python-referanse for kartgeneratoren (fasit for formlene)
+tools/         make_object_atlas.py – plassholdergrafikk for objekter
 docs/          designdokument.md, PORTING.md (arbeidsliste), STATUS.md (oppsummering)
 ```
 
@@ -63,6 +71,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M1 (kontinentgenerator): hele generatoren (trinn 1–10) er portert til C++ og testet mot
   spillbarhetskontrollene. Extension og røyktest er kjørt i Godot.
 - M2 (dalkart): generatoren er laget i C++ og testet; dalvisningen åpnes fra kartet.
+- M3 (nybyggere som går): ferdig – bosetting, klokke, veifinning, personer, trær. Se `docs/STATUS.md`.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -75,6 +84,12 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `region`, og i dalen `ground`, `vegetation`, `deposit`) gis som heltall i flyttallsbilder.
 - `SotsValley`: `get_terrain_image()`, `get_layer_image/preview()`, `get_value()`, `get_info()`,
   `get_deposits()`, `get_river_entries()`, `get_ground_names()`, `get_vegetation_names()`.
+- `SotsSettlement` (M3): `start(valley, x, y, PeopleData.load_all(), seed)` → bool, `step(n)`,
+  `get_tick()`, `get_calendar()`, `get_positions()`, `get_states()`, `get_sexes()`, `get_ages()`,
+  `get_person(id)`, `get_person_at(x, y, r)`, `get_path(id)`, `get_object_image()`, `command_all_go(x, y)`.
+  Godot driver klokka (`valley_view.gd: advance()`); simuleringen er én tråd og deterministisk.
+- Veisøk har et telt budsjett (`SettlementParams::path_budget`, 6000 utvidede ruter per tick) i
+  stedet for tidsgrense, slik at determinismen holder. Ytelsestesten krever under 4 ms per tick.
 - Generering av 320×448 tar ca. 1,5 s i Release. Flytt den til en bakgrunnstråd
   (`WorkerThreadPool` i GDScript, eller tråd i extension) før kartet blir større.
 - Godot lager `.uid`-filer (f.eks. `*.gd.uid`, `sots.gdextension.uid`) og `.import`-filer. Begge

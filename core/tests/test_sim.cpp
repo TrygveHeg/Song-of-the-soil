@@ -291,6 +291,7 @@ static void test_people() {
             double a = age_years(p, 0);
             CHECK(a >= 0 && a <= 16);
             CHECK(age_years(mo, 0) - a >= 16);
+            CHECK(age_years(fa, 0) - a >= 16);  // far var også voksen da barnet ble født
         } else {
             double a = std::floor(age_years(p, 0));  // fylte år
             CHECK(a >= 18 && a <= 70);
@@ -301,6 +302,16 @@ static void test_people() {
         for (int t : p.traits) CHECK(t >= 0 && t < 7);
         CHECK(p.genome.genes.size() == 5);
         for (auto& g : p.genome.genes) CHECK(g[0] < 2 && g[1] < 2);
+    }
+    // Foreldre er minst 16 år eldre enn barna, for mange seeds
+    for (uint64_t seed = 1; seed <= 40; ++seed) {
+        Pcg32 rs(seed);
+        Founders fs = generate_founders(d, 50, 0, rs);
+        for (const Person& c : fs.people) {
+            if (c.father < 0) continue;
+            CHECK(age_years(fs.people[c.father], 0) - age_years(c, 0) >= 16);
+            CHECK(age_years(fs.people[c.mother], 0) - age_years(c, 0) >= 16);
+        }
     }
     // Samme seed gir samme folk
     Pcg32 rng2(11);

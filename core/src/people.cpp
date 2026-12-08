@@ -104,15 +104,16 @@ Founders generate_founders(const PeopleData& data, int count, int64_t now_tick, 
         }
         bool elders = types[h] == HouseType::Elders;
         int mother_age = elders ? rng.integers(55, 71) : (kids[h] > 0 ? rng.integers(25, 46) : rng.integers(18, 51));
+        int max_kid_age = std::min(15, mother_age - 17);
         int father_age = elders ? rng.integers(55, 71)
                                 : std::clamp(mother_age + rng.integers(-5, 9), 18, 50);
+        if (!elders && kids[h] > 0) father_age = std::max(father_age, max_kid_age + 17);  // voksen ved fødselen
         int fa = b.add_person(Sex::Male, father_age, h);
         b.random_patronym(fa);
         int mo = b.add_person(Sex::Female, mother_age, h);
         b.random_patronym(mo);
         b.f.people[fa].partner = mo;
         b.f.people[mo].partner = fa;
-        int max_kid_age = std::min(15, mother_age - 17);
         for (int k = 0; k < kids[h]; ++k) {
             Sex s = rng.uniform() < 0.5 ? Sex::Male : Sex::Female;
             int c = b.add_person(s, rng.integers(0, max_kid_age + 1), h);

@@ -1,4 +1,4 @@
-# Status – kartgenerering (M0–M2)
+# Status – kartgenerering og nybyggere (M0–M3)
 
 *Oppsummering for nye tråder, både i Claude Code og i claude.ai-prosjektet «Song Of The Soil».
 Sist oppdatert: 8. desember 2026. Samme innhold ligger i prosjektet som `status/kartgenerering-status.md`.*
@@ -22,6 +22,14 @@ Sist oppdatert: 8. desember 2026. Samme innhold ligger i prosjektet som `status/
   knauser, bekker, grunntyper, fruktbarhet, vegetasjon, skog og forekomster.
 - **Godot:** Kontinentvisning (29 overlegg, startsteder, fiskeplasser) og dalvisning (venstreklikk på land).
 
+- **M3 – Nybyggere som går:** `sots::Settlement` med klokke (20 tick/s ved 1×, år = 24 000 tick),
+  50 nybyggere i 10–14 husholdninger med navn (patronym), alder, egenskaper, familie og genom
+  (5 gener, ikke uttrykt ennå). A* på 1000×1000 ruter med terrengkostnad (helning, myr, skog,
+  vadesteder; dype elver, innsjøer og steinblokker stenger) og telt budsjett per tick, så et langt
+  søk fordeles over flere tick. Trær og steinblokker er enkeltobjekter i dalen (`Valley::objects`),
+  tegnet med shader. I Godot: «Bosett», hastighet (pause/1×/3×/10×, mellomrom), infopanel med
+  familie, F1 feilsøking (sti), G = alle hit. Design: `docs/superpowers/specs/2026-12-08-m3-nybyggere-design.md`.
+
 ## Rettet etter første kjøring i Godot
 - Forekomster i dalen: antallet fulgte bare kontinentets malmverdier, som er 0 i det meste av
   lavlandet, så startstedsdalene fikk 0 forekomster. Nå følger antallet forholdene i dalen selv
@@ -32,6 +40,11 @@ Sist oppdatert: 8. desember 2026. Samme innhold ligger i prosjektet som `status/
 ## Gjenstår
 - Generering i bakgrunnstråd, fargeskalaer og tegnforklaring på overlegg, grunnformer fra JSON.
 - Dalkart: spillbarhetskontroll for startsteder, litt stripete bekkemønster i bratte fjordlier.
+
+## Gjenstår etter M3
+- Ingen behov, bygg eller årstider ennå (M4/M5). Nybyggerne vandrer tilfeldig rundt hjemmet.
+- Endringsliste for objekter (`get_object_changes`) kommer med hogst i M4.
+- Plassholdergrafikk for trær er tegnet av `tools/make_object_atlas.py`; byttes mot ekte sprites.
 
 ## Grensesnitt som nybygger-arbeidet (M3) kan bygge på
 - Dalen (`sots::Valley`, i Godot `SotsValley`): `height_m`, `slope`, `ground` (hav, innsjø, elv,
