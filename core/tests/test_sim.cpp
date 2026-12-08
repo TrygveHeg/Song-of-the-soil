@@ -1,13 +1,16 @@
 // Tester for M3 (objekter, veifinning, personer, bosetting). Kjør: ctest eller ./sots_sim_tests
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <set>
 #include <queue>
 #include <vector>
 
 #include "sots/objects.hpp"
 #include "sots/pathfinding.hpp"
+#include "sots/people.hpp"
 #include "sots/rng.hpp"
 #include "sots/valley.hpp"
 #include "sots/world.hpp"
@@ -229,6 +232,85 @@ static void test_astar() {
     CHECK(through);
 }
 
+// ---- Personer --------------------------------------------------------------------
+static PeopleData test_people_data() {
+    PeopleData d;
+    const char* m[] = {"Olav", "Sigurd", "Bjørn", "Harald", "Eirik", "Torstein", "Halvard", "Arne", "Gunnar", "Ivar",
+                       "Kjetil", "Ragnar", "Sverre", "Trond", "Ulv", "Asbjørn", "Einar", "Finn", "Håkon", "Leiv"};
+    const char* f[] = {"Ingrid", "Ragnhild", "Gudrun", "Sigrid", "Astrid", "Tora", "Gunnhild", "Åse", "Helga", "Ingeborg",
+                       "Kari", "Liv", "Ragna", "Signe", "Solveig", "Tone", "Turid", "Unn", "Vigdis", "Ylva"};
+    for (auto n : m) d.male.push_back({n, ""});
+    for (auto n : f) d.female.push_back(n);
+    d.trait_count = 7;
+    d.gene_allele_counts = {2, 2, 2, 2, 2};
+    return d;
+}
+
+static double age_years(const Person& p, int64_t now) { return static_cast<double>(now - p.birth_tick) / kTicksPerYear; }
+
+static void test_people() {
+    CHECK(patronym({"Olav", ""}, Sex::Male) == "Olavsson");
+    CHECK(patronym({"Olav", ""}, Sex::Female) == "Olavsdotter");
+    CHECK(patronym({"Torkjells", ""}, Sex::Male) == "Torkjellsson");
+    CHECK(patronym({"Sigurd", "Sigurdar"}, Sex::Male) == "Sigurdarson");
+
+    PeopleData d = test_people_data();
+    Pcg32 rng(11);
+    Founders f = generate_founders(d, 50, 0, rng);
+    CHECK(f.people.size() == 50);
+    CHECK(f.households.size() >= 10 && f.households.size() <= 14);
+    std::vector<int> member_count(50, 0);
+    for (auto& h : f.households)
+        for (int id : h.members) {
+            CHECK(id >= 0 && id < 50);
+            ++member_count[id];
+            CHECK(f.people[id].household == h.id);
+        }
+    for (int c : member_count) CHECK(c == 1);
+    for (size_t k = 0; k < f.people.size(); ++k) {
+        const Person& p = f.people[k];
+        CHECK(p.id == static_cast<int>(k));
+        CHECK(!p.first_name.empty() && !p.patronym.empty());
+        if (p.partner >= 0) {
+            CHECK(f.people[p.partner].partner == p.id);
+            CHECK(f.people[p.partner].sex != p.sex);
+        }
+        if (p.father >= 0 || p.mother >= 0) {  // barn
+            CHECK(p.father >= 0 && p.mother >= 0);
+            const Person& fa = f.people[p.father];
+            const Person& mo = f.people[p.mother];
+            CHECK(fa.household == p.household && mo.household == p.household);
+            CHECK(std::find(fa.children.begin(), fa.children.end(), p.id) != fa.children.end());
+            CHECK(std::find(mo.children.begin(), mo.children.end(), p.id) != mo.children.end());
+            MaleName fn{fa.first_name, ""};
+            for (auto& mn : d.male) if (mn.name == fa.first_name) fn = mn;
+            CHECK(p.patronym == patronym(fn, p.sex));
+            double a = age_years(p, 0);
+            CHECK(a >= 0 && a <= 16);
+            CHECK(age_years(mo, 0) - a >= 16);
+        } else {
+            double a = std::floor(age_years(p, 0));  // fylte år
+            CHECK(a >= 18 && a <= 70);
+        }
+        CHECK(p.traits.size() >= 2 && p.traits.size() <= 3);
+        std::set<int> ts(p.traits.begin(), p.traits.end());
+        CHECK(ts.size() == p.traits.size());
+        for (int t : p.traits) CHECK(t >= 0 && t < 7);
+        CHECK(p.genome.genes.size() == 5);
+        for (auto& g : p.genome.genes) CHECK(g[0] < 2 && g[1] < 2);
+    }
+    // Samme seed gir samme folk
+    Pcg32 rng2(11);
+    Founders g = generate_founders(d, 50, 0, rng2);
+    bool same = g.people.size() == f.people.size();
+    for (size_t k = 0; same && k < f.people.size(); ++k) {
+        const Person &a = f.people[k], &b = g.people[k];
+        same = a.first_name == b.first_name && a.patronym == b.patronym && a.birth_tick == b.birth_tick &&
+               a.traits == b.traits && a.genome.genes == b.genome.genes && a.partner == b.partner;
+    }
+    CHECK(same);
+}
+
 static void test_objects() {
     const Valley& a = valley42();
     CHECK(a.objects.w == 1000 && a.objects.h == 1000);
@@ -270,6 +352,7 @@ int main() {
     test_objects();
     test_cost();
     test_astar();
+    test_people();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;
