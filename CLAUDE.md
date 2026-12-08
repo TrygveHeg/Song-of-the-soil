@@ -29,7 +29,7 @@ game/          Godot-prosjektet (åpne game/project.godot)
   scripts/       map_view.gd, valley_view.gd
   tests/         smoke_test.gd – røyktest (godot --headless --path game --script res://tests/smoke_test.gd)
 prototype/     mapgen.py – Python-referanse for kartgeneratoren (fasit for formlene)
-docs/          designdokument.md, PORTING.md (arbeidsliste)
+docs/          designdokument.md, PORTING.md (arbeidsliste), STATUS.md (oppsummering)
 ```
 
 ## Bygging
@@ -61,8 +61,9 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 ## Status
 - M0 (oppsett): ferdig – core, GDExtension og Godot-prosjekt er satt opp og kompilerer.
 - M1 (kontinentgenerator): hele generatoren (trinn 1–10) er portert til C++ og testet mot
-  spillbarhetskontrollene. Godot-delen er skrevet, men **ikke kjørt i Godot ennå**.
-- M2 (dalkart): generatoren er laget i C++ og testet; Godot-visningen er skrevet, men ikke kjørt.
+  spillbarhetskontrollene. Extension og røyktest er kjørt i Godot.
+- M2 (dalkart): generatoren er laget i C++ og testet; dalvisningen åpnes fra kartet.
+- Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
 ## Nyttig å vite
@@ -76,4 +77,6 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `get_deposits()`, `get_river_entries()`, `get_ground_names()`, `get_vegetation_names()`.
 - Generering av 320×448 tar ca. 1,5 s i Release. Flytt den til en bakgrunnstråd
   (`WorkerThreadPool` i GDScript, eller tråd i extension) før kartet blir større.
+- Godot lager `.uid`-filer (f.eks. `*.gd.uid`, `sots.gdextension.uid`) og `.import`-filer. Begge
+  skal i git. `game/.godot/` skal ikke.
 - Blender brukes til sprites: enkle modeller rendret rett ovenfra med fast lys (se designdokumentet).

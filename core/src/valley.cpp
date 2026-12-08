@@ -424,30 +424,42 @@ Valley generate_valley(const World& w, int cx, int cy, const ValleyParams& p) {
         if (veg == kVConifer || veg == kVDeciduous || veg == kVBogPlants || veg == kVBirch)
             v.elk[i] = sample_lin(w.elk, U(x), V(y));
     });
-    // Forekomster: antall styres av kontinentets malmverdier i de 3×3 rutene
+    // Forekomster. Antallet følger forholdene i selve dalen (hvor mye myr, hvilke bergarter)
+    // med et tillegg fra kontinentets malmverdier. Plasseres blant egnede ruter, med avstand.
     const int ore_to_dep[5] = {kDIron, kDCopper, kDSoapstone, kDSlate, kDLime};
-    for (int k = 0; k < 5 && k < static_cast<int>(w.ore.size()); ++k) {
-        float sum = 0;
-        for (int dy = -S / 2; dy <= S / 2; ++dy)
-            for (int dx = -S / 2; dx <= S / 2; ++dx)
-                if (w.height.inside(cx + dx, cy + dy)) sum += w.ore[k](cx + dx, cy + dy);
-        float expected = sum / (S * S) * 6.f;
-        int n = std::min(4, static_cast<int>(std::floor(expected + rng.uniform())));
+    const float base_count[5] = {1.5f, 0.8f, 0.8f, 1.0f, 1.0f};  // forventet antall når forholdene er gode
+    for (int k = 0; k < 5; ++k) {
         auto ok = [&](size_t i) {
             uint8_t g = v.ground[i], geo = v.geology[i];
             switch (ore_to_dep[k]) {
                 case kDIron: return g == kGBog;
                 case kDCopper: return (g == kGRock || g == kGThinSoil) && geo == 3;
                 case kDSoapstone: return (g == kGRock || g == kGThinSoil) && (geo == 2 || geo == 3);
-                case kDSlate: return v.slope[i] > 0.2f && geo == 2 && g != kGRiver;
+                case kDSlate: return v.slope[i] > 0.2f && geo == 2 && g != kGRiver && g != kGLake && g != kGOcean;
                 case kDLime: return (g == kGThinSoil || g == kGMoraine || g == kGRock) && geo == 4;
             }
             return false;
         };
-        for (int placed = 0, tries = 0; placed < n && tries < 400; ++tries) {
-            int x = rng.integers(0, N), y = rng.integers(0, N);
-            size_t i = static_cast<size_t>(y) * N + x;
-            if (!ok(i)) continue;
+        std::vector<int> cand;
+        for (size_t i = 0; i < v.ground.size(); ++i)
+            if (ok(i)) cand.push_back(static_cast<int>(i));
+        if (cand.size() < 50) continue;
+        float frac = static_cast<float>(cand.size()) / (N * N);
+        float cont = 0;
+        if (k < static_cast<int>(w.ore.size()))
+            for (int dy = -S / 2; dy <= S / 2; ++dy)
+                for (int dx = -S / 2; dx <= S / 2; ++dx)
+                    if (w.height.inside(cx + dx, cy + dy)) cont += w.ore[k](cx + dx, cy + dy);
+        float expected = base_count[k] * std::min(1.f, frac * 10.f) + cont / (S * S) * 6.f;
+        int n = std::min(4, static_cast<int>(std::floor(expected + rng.uniform())));
+        int placed = 0;
+        for (int tries = 0; placed < n && tries < 60; ++tries) {
+            int i0 = cand[rng.integers(0, static_cast<int>(cand.size()))];
+            int x = i0 % N, y = i0 / N;
+            bool clash = false;
+            for (auto& dp : v.deposits)
+                clash = clash || (dp.x - x) * (dp.x - x) + (dp.y - y) * (dp.y - y) < 60 * 60;
+            if (clash) continue;
             float rad = static_cast<float>(rng.uniform(6, 20));
             float rich = static_cast<float>(rng.uniform(0.4, 1.0));
             int R = static_cast<int>(rad);

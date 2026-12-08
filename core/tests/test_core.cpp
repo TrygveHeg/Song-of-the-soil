@@ -156,6 +156,10 @@ static void test_valley() {
     CHECK(vegs >= 3);
     // Vann renner inn fra utsiden og fortsetter gjennom dalen (vannføringen tapes ikke)
     for (auto& e : a.river_entries) CHECK(a.flow(e.x, e.y) >= e.flow * 0.99f);
+    // De fleste startstedsdaler skal ha minst én forekomst (myrmalm, kobber osv.)
+    int with_dep = 0;
+    for (auto& st : w.starts) with_dep += !generate_valley(w, st.x, st.y).deposits.empty();
+    CHECK(with_dep * 2 >= static_cast<int>(w.starts.size()));
     // Ulike ruter gir ulike daler
     Valley c = generate_valley(w, w.starts[1].x, w.starts[1].y);
     CHECK(c.height_m.d != a.height_m.d);

@@ -15,13 +15,12 @@ core/build/
 .sconsign*.dblite
 compile_commands.json
 
-# Godot
+# Godot (.import- og .uid-filer skal i git, som Godot 4.4+ anbefaler)
 game/.godot/
 game/bin/*.so
 game/bin/*.dll
 game/bin/*.dylib
 game/bin/*.framework/
-*.import
 export_presets.cfg
 
 # Utdata fra generatorene
