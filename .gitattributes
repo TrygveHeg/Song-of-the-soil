@@ -1,0 +1,2 @@
+# Normaliser linjeskift: alltid LF, også på Windows (som Godot skriver).
+* text=auto eol=lf
