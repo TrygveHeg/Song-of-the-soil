@@ -1,0 +1,37 @@
+[
+ {
+  "id": "sterk",
+  "name": "Sterk",
+  "description": "Bærer tyngre og arbeider raskere med tungt arbeid."
+ },
+ {
+  "id": "utholdende",
+  "name": "Utholdende",
+  "description": "Blir sjeldnere sliten og tåler lange arbeidsdager."
+ },
+ {
+  "id": "flink_med_hendene",
+  "name": "Flink med hendene",
+  "description": "Arbeider raskere med håndverk og bygging."
+ },
+ {
+  "id": "noysom",
+  "name": "Nøysom",
+  "description": "Trenger mindre mat."
+ },
+ {
+  "id": "frisk",
+  "name": "Frisk",
+  "description": "Blir sjeldnere syk."
+ },
+ {
+  "id": "kortlivet",
+  "name": "Kortlivet",
+  "description": "Eldes raskere og dør tidligere."
+ },
+ {
+  "id": "trassig",
+  "name": "Trassig",
+  "description": "Følger prioriteringene dårligere, men gir seg ikke."
+ }
+]

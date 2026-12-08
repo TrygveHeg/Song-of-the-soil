@@ -1,0 +1,194 @@
+{
+ "male": [
+  {
+   "name": "Olav"
+  },
+  {
+   "name": "Sigurd"
+  },
+  {
+   "name": "Bjørn"
+  },
+  {
+   "name": "Harald"
+  },
+  {
+   "name": "Eirik"
+  },
+  {
+   "name": "Torstein"
+  },
+  {
+   "name": "Halvard"
+  },
+  {
+   "name": "Arne"
+  },
+  {
+   "name": "Gunnar"
+  },
+  {
+   "name": "Ivar"
+  },
+  {
+   "name": "Kjetil"
+  },
+  {
+   "name": "Ragnar"
+  },
+  {
+   "name": "Sverre"
+  },
+  {
+   "name": "Trond"
+  },
+  {
+   "name": "Ulv"
+  },
+  {
+   "name": "Asbjørn"
+  },
+  {
+   "name": "Einar"
+  },
+  {
+   "name": "Finn"
+  },
+  {
+   "name": "Håkon"
+  },
+  {
+   "name": "Leiv"
+  },
+  {
+   "name": "Aslak"
+  },
+  {
+   "name": "Audun"
+  },
+  {
+   "name": "Bård"
+  },
+  {
+   "name": "Dag"
+  },
+  {
+   "name": "Eyvind"
+  },
+  {
+   "name": "Geir"
+  },
+  {
+   "name": "Grim"
+  },
+  {
+   "name": "Gudbrand"
+  },
+  {
+   "name": "Hallvard"
+  },
+  {
+   "name": "Helge"
+  },
+  {
+   "name": "Ingjald"
+  },
+  {
+   "name": "Jon"
+  },
+  {
+   "name": "Ketil"
+  },
+  {
+   "name": "Orm"
+  },
+  {
+   "name": "Ottar"
+  },
+  {
+   "name": "Ragnvald"
+  },
+  {
+   "name": "Rolv"
+  },
+  {
+   "name": "Sigmund"
+  },
+  {
+   "name": "Steinar"
+  },
+  {
+   "name": "Svein"
+  },
+  {
+   "name": "Tore"
+  },
+  {
+   "name": "Torgeir"
+  },
+  {
+   "name": "Torkjell"
+  },
+  {
+   "name": "Tormod"
+  },
+  {
+   "name": "Vemund"
+  },
+  {
+   "name": "Vidar"
+  },
+  {
+   "name": "Øystein"
+  },
+  {
+   "name": "Åsmund"
+  }
+ ],
+ "female": [
+  "Ingrid",
+  "Ragnhild",
+  "Gudrun",
+  "Sigrid",
+  "Astrid",
+  "Tora",
+  "Gunnhild",
+  "Åse",
+  "Helga",
+  "Ingeborg",
+  "Kari",
+  "Liv",
+  "Ragna",
+  "Signe",
+  "Solveig",
+  "Tone",
+  "Turid",
+  "Unn",
+  "Vigdis",
+  "Ylva",
+  "Aslaug",
+  "Bergljot",
+  "Borghild",
+  "Dagny",
+  "Eldrid",
+  "Frøydis",
+  "Gjertrud",
+  "Groa",
+  "Gyda",
+  "Halldis",
+  "Hild",
+  "Inga",
+  "Jorunn",
+  "Ragnfrid",
+  "Rannveig",
+  "Sigrun",
+  "Steinunn",
+  "Svanhild",
+  "Thora",
+  "Torunn",
+  "Ulvhild",
+  "Valborg",
+  "Åslaug",
+  "Øydis"
+ ]
+}

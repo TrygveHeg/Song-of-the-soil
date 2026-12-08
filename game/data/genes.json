@@ -1,0 +1,42 @@
+[
+ {
+  "id": "styrke",
+  "name": "Styrke",
+  "alleles": [
+   "A",
+   "a"
+  ]
+ },
+ {
+  "id": "helse",
+  "name": "Helse",
+  "alleles": [
+   "A",
+   "a"
+  ]
+ },
+ {
+  "id": "levealder",
+  "name": "Levealder",
+  "alleles": [
+   "A",
+   "a"
+  ]
+ },
+ {
+  "id": "handlag",
+  "name": "Håndlag",
+  "alleles": [
+   "A",
+   "a"
+  ]
+ },
+ {
+  "id": "gemytt",
+  "name": "Gemytt",
+  "alleles": [
+   "A",
+   "a"
+  ]
+ }
+]

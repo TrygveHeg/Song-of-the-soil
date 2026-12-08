@@ -4,6 +4,7 @@
 #include <godot_cpp/core/defs.hpp>
 #include <godot_cpp/godot.hpp>
 
+#include "sots_settlement.h"
 #include "sots_valley.h"
 #include "sots_world.h"
 
@@ -13,6 +14,7 @@ void initialize_sots_module(ModuleInitializationLevel p_level) {
     if (p_level != MODULE_INITIALIZATION_LEVEL_SCENE) return;
     GDREGISTER_CLASS(SotsValley);
     GDREGISTER_CLASS(SotsWorld);
+    GDREGISTER_CLASS(SotsSettlement);
 }
 
 void uninitialize_sots_module(ModuleInitializationLevel p_level) {

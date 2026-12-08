@@ -4,6 +4,7 @@
 #include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/packed_float32_array.hpp>
 
+#include "sots/objects.hpp"
 #include "sots/render.hpp"
 
 namespace godot {
@@ -12,7 +13,7 @@ namespace {
 const char* kLayers[] = {"height_m", "slope", "flow", "ocean", "lake", "river", "t_summer", "t_winter",
                          "grow_days", "precip", "snow", "ground", "soil_depth", "fertility", "vegetation",
                          "tree_density", "geology", "deposit", "deposit_richness", "stone", "peat", "fish",
-                         "reindeer", "elk"};
+                         "reindeer", "elk", "objects"};
 
 PackedStringArray to_psa(const std::vector<std::string>& v) {
     PackedStringArray a;
@@ -45,6 +46,8 @@ void SotsValley::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_ground_names"), &SotsValley::get_ground_names);
     ClassDB::bind_method(D_METHOD("get_vegetation_names"), &SotsValley::get_vegetation_names);
     ClassDB::bind_method(D_METHOD("get_deposit_names"), &SotsValley::get_deposit_names);
+    ClassDB::bind_method(D_METHOD("get_object_names"), &SotsValley::get_object_names);
+    ClassDB::bind_method(D_METHOD("get_object_image"), &SotsValley::get_object_image);
     ClassDB::bind_method(D_METHOD("get_terrain_image"), &SotsValley::get_terrain_image);
     ClassDB::bind_method(D_METHOD("get_layer_image", "name"), &SotsValley::get_layer_image);
     ClassDB::bind_method(D_METHOD("get_layer_preview", "name", "lo", "hi"), &SotsValley::get_layer_preview);
@@ -53,19 +56,19 @@ void SotsValley::_bind_methods() {
 
 Dictionary SotsValley::get_info() const {
     Dictionary d;
-    d["cx"] = valley_.cx;
-    d["cy"] = valley_.cy;
-    d["region"] = String::utf8(sots::region_names()[valley_.region].c_str());
-    d["tile_m"] = valley_.tile_m;
-    d["seed"] = static_cast<int64_t>(valley_.seed);
-    d["width"] = valley_.w;
-    d["height"] = valley_.h;
+    d["cx"] = valley_->cx;
+    d["cy"] = valley_->cy;
+    d["region"] = String::utf8(sots::region_names()[valley_->region].c_str());
+    d["tile_m"] = valley_->tile_m;
+    d["seed"] = static_cast<int64_t>(valley_->seed);
+    d["width"] = valley_->w;
+    d["height"] = valley_->h;
     return d;
 }
 
 Array SotsValley::get_deposits() const {
     Array a;
-    for (auto& dp : valley_.deposits) {
+    for (auto& dp : valley_->deposits) {
         Dictionary d;
         d["type"] = String::utf8(sots::deposit_names()[dp.type].c_str());
         d["x"] = dp.x;
@@ -79,7 +82,7 @@ Array SotsValley::get_deposits() const {
 
 Array SotsValley::get_river_entries() const {
     Array a;
-    for (auto& e : valley_.river_entries) {
+    for (auto& e : valley_->river_entries) {
         Dictionary d;
         d["x"] = e.x;
         d["y"] = e.y;
@@ -97,9 +100,19 @@ PackedStringArray SotsValley::get_layer_names() const {
 PackedStringArray SotsValley::get_ground_names() const { return to_psa(sots::ground_names()); }
 PackedStringArray SotsValley::get_vegetation_names() const { return to_psa(sots::vegetation_names()); }
 PackedStringArray SotsValley::get_deposit_names() const { return to_psa(sots::deposit_names()); }
+PackedStringArray SotsValley::get_object_names() const { return to_psa(sots::object_names()); }
+
+Ref<Image> SotsValley::get_object_image() const {
+    const auto& g = valley_->objects;
+    ERR_FAIL_COND_V_MSG(g.size() == 0, Ref<Image>(), "SotsValley: dalen har ingen objekter");
+    PackedByteArray bytes;
+    bytes.resize(static_cast<int64_t>(g.size()));
+    memcpy(bytes.ptrw(), g.d.data(), g.size());
+    return Image::create_from_data(g.w, g.h, false, Image::FORMAT_R8, bytes);
+}
 
 bool SotsValley::layer_as_float(const String& n, sots::GridF& out) const {
-    const auto& v = valley_;
+    const auto& v = *valley_;
     if (n == "height_m") { out = v.height_m; return true; }
     if (n == "slope") { out = v.slope; return true; }
     if (n == "flow") { out = v.flow; return true; }
@@ -124,12 +137,13 @@ bool SotsValley::layer_as_float(const String& n, sots::GridF& out) const {
     if (n == "vegetation") { copy_grid(v.vegetation, out); return true; }
     if (n == "geology") { copy_grid(v.geology, out); return true; }
     if (n == "deposit") { copy_grid(v.deposit, out); return true; }
+    if (n == "objects") { copy_grid(v.objects, out); return true; }
     return false;
 }
 
 Ref<Image> SotsValley::get_terrain_image() const {
-    ERR_FAIL_COND_V_MSG(valley_.w == 0, Ref<Image>(), "SotsValley: tom dal");
-    return rgb_image(valley_.w, valley_.h, sots::render_valley(valley_));
+    ERR_FAIL_COND_V_MSG(valley_->w == 0, Ref<Image>(), "SotsValley: tom dal");
+    return rgb_image(valley_->w, valley_->h, sots::render_valley(*valley_));
 }
 
 Ref<Image> SotsValley::get_layer_image(const String& name) const {
@@ -154,7 +168,7 @@ Ref<Image> SotsValley::get_layer_preview(const String& name, double lo, double h
 }
 
 double SotsValley::get_value(const String& name, int x, int y) const {
-    const auto& v = valley_;
+    const auto& v = *valley_;
     if (x < 0 || y < 0 || x >= v.w || y >= v.h) return 0.0;
     size_t i = static_cast<size_t>(y) * v.w + x;
     if (name == "height_m") return v.height_m[i];
@@ -173,6 +187,7 @@ double SotsValley::get_value(const String& name, int x, int y) const {
     if (name == "fish") return v.fish[i];
     if (name == "stone") return v.stone[i];
     if (name == "peat") return v.peat[i];
+    if (name == "objects") return v.objects[i];
     sots::GridF g;  // øvrige lag (tregere vei)
     if (layer_as_float(name, g)) return g[i];
     return 0.0;

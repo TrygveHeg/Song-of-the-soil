@@ -27,6 +27,15 @@ func _init() -> void:
 	print("Dal: ", v.get_info(), "  forekomster: ", v.get_deposits().size())
 	for n in v.get_layer_names():
 		assert(v.get_layer_image(n) != null)
+	# M3: objekter og bosetting
+	assert(v.get_object_image().get_format() == Image.FORMAT_R8)
+	var s := SotsSettlement.new()
+	assert(s.start(v, 500, 500, PeopleData.load_all(), 1))
+	s.step(1000)
+	assert(s.get_positions().size() == 50)
+	var p0: Dictionary = s.get_person(0)
+	assert(p0["name"] != "" and p0["traits"].size() >= 2)
+	print("Bosetting: tick ", s.get_tick(), "  ", s.get_calendar(), "  første nybygger: ", p0["name"], " (", p0["age"], " år, ", p0["state"], ")")
 	w.generate(42, {})
 	assert(w.get_info()["shape"] == info["shape"])  # deterministisk
 	print("RØYKTEST OK -> ", ProjectSettings.globalize_path("user://smoke_terreng.png"))
