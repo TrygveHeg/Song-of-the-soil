@@ -1,0 +1,81 @@
+// Song Of The Soil - dalkart (M2).
+// Et detaljert kart over 3×3 kontinentruter (ca. 3×3 km) rundt et valgt bosted,
+// 1000×1000 ruter à 3 m. Høyde, klima, jordsmonn og ressurser arves fra kontinentet
+// og får detaljer oppå. Elver som renner inn fra utsiden tar med seg vannføringen.
+#pragma once
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "sots/grid.hpp"
+#include "sots/world.hpp"
+
+namespace sots {
+
+struct ValleyParams {
+    int size_cells = 3;   // kontinentruter langs hver side
+    int tiles = 1000;     // dalruter langs hver side
+    float tile_m = 3.0f;  // meter per dalrute
+};
+
+// Grunntype (jord/underlag)
+enum Ground : uint8_t {
+    kGOcean = 0, kGLake, kGRiver, kGRock, kGThinSoil, kGMoraine, kGClay, kGAlluvium,
+    kGBog, kGBeach, kGIce, kGroundCount
+};
+
+// Vegetasjon
+enum Vegetation : uint8_t {
+    kVNone = 0, kVDeciduous, kVConifer, kVBirch, kVMeadow, kVHeath, kVBogPlants, kVGlacier, kVegCount
+};
+
+// Forekomster (punktvise ressurser)
+enum Deposit : uint8_t {
+    kDNone = 0, kDIron, kDCopper, kDSoapstone, kDSlate, kDLime, kDepositCount
+};
+
+struct DepositSite { uint8_t type; int x, y; float radius, richness; };
+struct RiverEntry { int x, y; float flow; };  // der en elv kommer inn fra utsiden
+
+struct Valley {
+    int w = 0, h = 0;
+    int cx = 0, cy = 0;          // midtrute på kontinentet
+    float tile_m = 3.0f;
+    uint64_t seed = 0;
+    uint8_t region = 0;          // regionen til midtruta (sots::Region)
+
+    GridF height_m;              // moh (vannflate for innsjøer)
+    GridF slope;                 // m/m
+    GridF flow;                  // vannføring i kontinentenheter (som World::flow)
+    GridB ocean, lake, river;    // river = elver og bekker
+    GridF t_summer, t_winter, grow_days, precip, snow;
+
+    Grid<uint8_t> ground;        // sots::Ground
+    GridF soil_depth;            // 0..1
+    GridF fertility;             // 0..1 (inkl. vekstsesong)
+    Grid<uint8_t> vegetation;    // sots::Vegetation
+    GridF tree_density;          // 0..1 (tømmer)
+    Grid<uint8_t> geology;       // bergart (sots::rock_names())
+
+    Grid<uint8_t> deposit;       // sots::Deposit
+    GridF deposit_richness;      // 0..1
+    GridF stone;                 // brytbar stein 0..1
+    GridF peat;                  // torv 0..1
+    GridF fish;                  // fisk i vann 0..1 (hav, innsjø, elv)
+    GridF reindeer, elk;         // vilt 0..1
+
+    std::vector<DepositSite> deposits;
+    std::vector<RiverEntry> river_entries;
+};
+
+const std::vector<std::string>& ground_names();
+const std::vector<std::string>& vegetation_names();
+const std::vector<std::string>& deposit_names();
+
+// Lager dalkartet for kontinentruta (cx, cy). Deterministisk fra verdens seed og (cx, cy).
+Valley generate_valley(const World& w, int cx, int cy, const ValleyParams& p = ValleyParams());
+
+// RGB8-visning av dalen (rad for rad).
+std::vector<unsigned char> render_valley(const Valley& v);
+
+}  // namespace sots

@@ -50,6 +50,21 @@ Referanse for alle formler: `prototype/mapgen.py`. Funksjons- og trinnavn under 
 - `ocean_mask` bruker 4-naboskap (som `scipy.ndimage.label` sin standard).
 - `percentile` bruker lineær interpolasjon som numpy.
 
-## Etter M1
-M2 – dalkart: detaljert kart for én kontinentrute (se designdokumentet). Lag gjerne en
-Python-skisse først hvis formen er usikker, eller eksperimenter direkte i C++ med `sots_mapgen`.
+## M2 – Dalkart
+### Gjort (core/src/valley.cpp, extension/src/sots_valley.*, game/scenes/valley_view.tscn)
+- [x] `sots::generate_valley(world, x, y)`: 1000×1000 ruter à 3 m over 3×3 kontinentruter
+- [x] Høyde arvet + detaljer, kontinentinnsjøer, innløp/utløp av elver, lokal erosjon, elver og bekker
+- [x] Klima korrigert for høyde, grunntype, jorddybde, fruktbarhet, vegetasjon og skogtetthet
+- [x] Geologi, forekomster (myrmalm, kobber, kleberstein, skifer, kalk), stein, torv, fisk, vilt
+- [x] `sots_mapgen --valley X Y` / `--valley-start N` skriver dalbilde og statistikk
+- [x] `SotsValley` i Godot + `SotsWorld.generate_valley(x, y)`; dalvisning åpnes med venstreklikk
+- [x] Tester (determinisme, arv, variasjon, vannføring)
+
+### Gjenstår
+1. [ ] **Kjør i Godot** (ikke testet): venstreklikk på land i kartet → dal. Esc/knapp → tilbake.
+2. [ ] Generering i bakgrunnstråd (dalen tar 2–3 s i Release; i debug-bygg mer)
+3. [ ] Spillbarhetskontroller for dalen: nok dyrkbar jord, skog og vann nær midten når dalen er et
+       foreslått startsted
+4. [ ] Visuelt: bratte fjordlier får fortsatt litt stripete bekkemønster; strandsone kan bli finere
+5. [ ] Ruteinfo i UI (tegnforklaring for grunntype og vegetasjon)
+6. [ ] Vurder: lagre dalen som seed + endringer når spilleren begynner å bygge (M3/M4)

@@ -8,6 +8,7 @@
 #include <godot_cpp/variant/packed_string_array.hpp>
 
 #include "sots/world.hpp"
+#include "sots_valley.h"
 
 namespace godot {
 
@@ -44,6 +45,9 @@ public:
     PackedStringArray get_biome_names() const;
     PackedStringArray get_region_names() const;
     PackedStringArray get_rock_names() const;
+
+    // Dalkart (M2) for kontinentruta (x, y): 3×3 km, 1000×1000 ruter à 3 m
+    Ref<SotsValley> generate_valley(int x, int y) const;
 
 protected:
     static void _bind_methods();

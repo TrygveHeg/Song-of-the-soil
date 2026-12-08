@@ -16,17 +16,18 @@ norsk; identifikatorer (klasser, funksjoner, variabler) på engelsk.
 core/          Ren C++17, ingen Godot-avhengighet. All simulering og kartgenerering.
   include/sots/  rng.hpp (PCG32), grid.hpp, noise.hpp, hydrology.hpp, world.hpp, render.hpp
   src/           noise.cpp, hydrology.cpp, world.cpp (trinn 1–5), world_resources.cpp (trinn 6–10),
-                 render.cpp, world_internal.hpp
+                 valley.cpp (dalkart, M2), render.cpp, world_internal.hpp
   tools/         mapgen_cli.cpp – genererer kart fra kommandolinjen og skriver PPM-bilder
   tests/         test_core.cpp – enkle tester uten rammeverk (ctest)
 extension/     GDExtension: tynt lag mellom core og Godot
   godot-cpp/     git-submodul (gren 4.5, fungerer med Godot 4.5+ inkl. 4.7)
-  src/           register_types.cpp, sots_world.{h,cpp} (klassen SotsWorld)
+  src/           register_types.cpp, sots_world.{h,cpp} (SotsWorld), sots_valley.{h,cpp} (SotsValley)
   SConstruct     bygger core + extension til game/bin/
 game/          Godot-prosjektet (åpne game/project.godot)
   bin/           sots.gdextension + kompilerte biblioteker (ikke i git)
-  scenes/        map_view.tscn – kartvisning (M1)
-  scripts/       map_view.gd
+  scenes/        map_view.tscn – kontinentkart (M1), valley_view.tscn – dalkart (M2)
+  scripts/       map_view.gd, valley_view.gd
+  tests/         smoke_test.gd – røyktest (godot --headless --path game --script res://tests/smoke_test.gd)
 prototype/     mapgen.py – Python-referanse for kartgeneratoren (fasit for formlene)
 docs/          designdokument.md, PORTING.md (arbeidsliste)
 ```
@@ -61,14 +62,18 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M0 (oppsett): ferdig – core, GDExtension og Godot-prosjekt er satt opp og kompilerer.
 - M1 (kontinentgenerator): hele generatoren (trinn 1–10) er portert til C++ og testet mot
   spillbarhetskontrollene. Godot-delen er skrevet, men **ikke kjørt i Godot ennå**.
-  Gjenstår: se `docs/PORTING.md`.
+- M2 (dalkart): generatoren er laget i C++ og testet; Godot-visningen er skrevet, men ikke kjørt.
+  Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
 ## Nyttig å vite
 - `SotsWorld` i GDScript: `generate(seed, {shape, lofoten, features, width, height})`,
   `get_terrain_image()`, `get_layer_image(navn)` (FORMAT_RF), `get_layer_preview(navn, lo, hi)`,
   `get_value(navn, x, y)`, `get_info()`, `get_layer_names()`, `get_stats()`,
   `get_fish_features()`, `get_start_sites()`, `get_biome_names()`, `get_region_names()`,
-  `get_rock_names()`. Kodelag (`biome`, `geology`, `region`) gis som heltall i flyttallsbilder.
+  `get_rock_names()`, `generate_valley(x, y)` → `SotsValley`. Kodelag (`biome`, `geology`,
+  `region`, og i dalen `ground`, `vegetation`, `deposit`) gis som heltall i flyttallsbilder.
+- `SotsValley`: `get_terrain_image()`, `get_layer_image/preview()`, `get_value()`, `get_info()`,
+  `get_deposits()`, `get_river_entries()`, `get_ground_names()`, `get_vegetation_names()`.
 - Generering av 320×448 tar ca. 1,5 s i Release. Flytt den til en bakgrunnstråd
   (`WorkerThreadPool` i GDScript, eller tråd i extension) før kartet blir større.
 - Blender brukes til sprites: enkle modeller rendret rett ovenfra med fast lys (se designdokumentet).

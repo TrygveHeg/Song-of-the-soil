@@ -125,38 +125,6 @@ GridB binary_open_cross(const GridB& m) {
     return op(op(m, true), false);
 }
 
-// Fjern sammenhengende områder (4-naboskap) mindre enn min_size.
-void remove_small(GridB& m, int min_size) {
-    GridI lab(m.w, m.h, 0);
-    int next = 0;
-    std::vector<int> sizes(1, 0);
-    for_cells(m.w, m.h, [&](int x, int y, size_t i) {
-        if (!m[i] || lab[i]) return;
-        ++next;
-        int count = 0;
-        std::deque<int> q{static_cast<int>(i)};
-        lab[i] = next;
-        while (!q.empty()) {
-            int j = q.front();
-            q.pop_front();
-            ++count;
-            int cx = j % m.w, cy = j / m.w;
-            const int dx[4] = {1, -1, 0, 0}, dy[4] = {0, 0, 1, -1};
-            for (int k = 0; k < 4; ++k) {
-                int nx = cx + dx[k], ny = cy + dy[k];
-                if (m.inside(nx, ny) && m(nx, ny) && !lab(nx, ny)) {
-                    lab(nx, ny) = next;
-                    q.push_back(ny * m.w + nx);
-                }
-            }
-        }
-        sizes.push_back(count);
-        (void)x; (void)y;
-    });
-    for (size_t i = 0; i < m.size(); ++i)
-        if (m[i] && sizes[lab[i]] < min_size) m[i] = 0;
-}
-
 struct Climate { GridF precip, maritime, t_winter, t_summer; };
 
 // Vestavind krysser kartet kolonne for kolonne.
@@ -510,9 +478,10 @@ World generate(const GenParams& p) {
     wd.lakes = GridB(W, H);
     for (size_t i = 0; i < h.size(); ++i) wd.lakes[i] = wd.land[i] && (F[i] - h[i]) > 0.004f;
     wd.lakes = binary_open_cross(wd.lakes);
-    remove_small(wd.lakes, 6);
+    remove_small_regions(wd.lakes, 6);
     FlowDir fd = d8(F, wd.ocean);
     wd.receiver = fd.rec;
+    wd.filled = F;
     GridF wsrc(W, H);
     for (size_t i = 0; i < h.size(); ++i) wsrc[i] = wd.land[i] ? cl.precip[i] : 0.f;
     wd.flow = accumulate(F, fd.rec, wsrc);

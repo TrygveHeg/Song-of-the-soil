@@ -12,6 +12,9 @@ GridB ocean_mask(const GridF& h);
 // Fyller forsenkninger (Barnes et al. priority-flood + epsilon) slik at alt drenerer til havet.
 GridF priority_flood(const GridF& h, const GridB& ocean, float eps = 1e-6f);
 
+// Som over, men bare rutene i seeds er utløp (kartkanten er ikke automatisk utløp).
+GridF priority_flood_from(const GridF& h, const GridB& seeds, float eps = 1e-6f);
+
 // Bratteste nedoverretning. rec[i] = indeks til mottakerrute, -1 = utløp.
 struct FlowDir {
     std::vector<int32_t> rec;
@@ -24,6 +27,9 @@ GridF accumulate(const GridF& filled, const std::vector<int32_t>& rec, const Gri
 
 // Utløpsrute for hver rute (følger rec til slutten).
 std::vector<int32_t> outlets(const std::vector<int32_t>& rec);
+
+// Fjern sammenhengende områder (4-naboskap) mindre enn min_size ruter.
+void remove_small_regions(GridB& m, int min_size);
 
 // Filtre (speilende kant som scipy sin "reflect")
 GridF gaussian_blur(const GridF& g, float sigma);

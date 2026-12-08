@@ -15,6 +15,7 @@ add_library(sots_core STATIC
   src/world.cpp
   src/world_resources.cpp
   src/render.cpp
+  src/valley.cpp
 )
 target_include_directories(sots_core PUBLIC include)
 if(MSVC)

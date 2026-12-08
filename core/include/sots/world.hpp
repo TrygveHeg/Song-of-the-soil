@@ -69,6 +69,7 @@ struct World {
     GridF flow;                    // akkumulert nedbør (vannføring)
     GridF slope;                   // ca. m/m
     GridF depth;                   // havdybde (høydeenheter)
+    GridF filled;                  // fylt høyde (vannflate i innsjøer), høydeenheter
     std::vector<int32_t> receiver; // D8-mottaker per rute, -1 = utløp
 
     // Trinn 5: klima

@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.8
+# Song Of The Soil – Designdokument v0.9
 
 *Sist oppdatert: 8. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -144,6 +144,36 @@ Hvert lag kan vises som eget overlegg: høyde, helning, nedbør, vintertemperatu
 ### Prototype
 Python-prototypen ligger i `prototype/mapgen.py`. Den lager kontinentkart, overlegg, fiskekart og statistikk (JSON) fra en seed på ca. 20 sekunder. Valg kan tvinges: `--shape`, `--lofoten ja|nei` og `--features alle|ingen|<liste>`. `--shapes-sheet` lager et oversiktsbilde av alle grunnformene.
 
+## Dalkartet (M2)
+
+Dalkartet er der spillet foregår. Spilleren kan bosette seg på **hvilken som helst landrute**; startstedene på kontinentet er bare forslag.
+
+### Størrelse og målestokk
+- **3×3 km** (3×3 kontinentruter rundt valgt rute), **1000×1000 ruter à 3 m**.
+- Et vanlig hus blir 2–4 ruter, en åker 20–60 ruter på hver led. Nær Songs of Syx i følelse.
+- Deterministisk: samme verden og samme rute gir alltid samme dal.
+
+### Arv fra kontinentet
+- **Høyde:** kontinenthøyden (Catmull-Rom-interpolert) pluss detaljer der amplituden følger lokalt relieff: store former (~1 km), mellomstore (~200 m) og avslepne knauser (rundsva, ~150 m). Flatere dalbunn langs store elver.
+- **Innsjøer** på kontinentet blir forsenkninger med omtrent samme vannflate.
+- **Elver:** vann fra kontinentruter utenfor som renner inn i dalen, kommer inn ved kanten med kontinentets vannføring. Bare havet og stedene der kontinentets vann renner ut av dalen er utløp, så elvene følger samme løp som på kontinentet.
+- **Klima:** temperatur, nedbør og vekstsesong fra kontinentet, korrigert for lokal høyde (6,5 °C per km).
+- **Geologi, myr, skog, fisk og vilt** fra kontinentet, med uregelmessige grenser.
+
+### Lokal forming
+- Kort elveerosjon i full oppløsning (5 runder): bekker graver små daler, groper fylles delvis. Dempet i bratte lier.
+- Elver og bekker får bredde etter vannføring (bekk 1 rute, stor elv 20+ ruter). Innsjøer: forsenkninger dypere enn 1 m og større enn ca. 0,15 ha.
+
+### Lag i dalkartet
+| Lag | Innhold |
+|---|---|
+| **Grunntype** | hav, innsjø, elv, berg, tynt jordlag, morene, leire, elveslette, myr, strand, isbre |
+| **Jorddybde og fruktbarhet** | Elveslette og leire best, morene middels, tynt jordlag og myr dårlig. Fruktbarhet tar med vekstsesong og helning |
+| **Vegetasjon** | løvskog, barskog, bjørkeskog, eng, lynghei, myrvegetasjon, isbre, med skogtetthet (tømmer) |
+| **Forekomster** | myrmalm (i myr), kobber, kleberstein, skifer, kalk som avgrensede forekomster med rikhet. Antallet styres av kontinentets malmverdier |
+| **Stein og torv** | Brytbar stein på berg og tynt jordlag, torv i myr |
+| **Fisk og vilt** | Fisk i hav (fra kontinentet), innsjøer og større elver (laks). Rein og elg fra kontinentet |
+
 ## Kontinentet
 
 Et **kompakt, oppdiktet kontinent** inspirert av norske landskap, ikke en kopi av Norge. Regionene ligger tett nok til at samhandling er overkommelig.
@@ -216,6 +246,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.6:** Tydeligere grunnformer (kraftigere kontrollpunkter, mindre vridning). Nye spesialformasjoner: skjærgård, store innsjøer og høyfjellsvidde, hver med egen sannsynlighet.
 - **v0.7:** Fjellplatå er standard for hovedfjellet (avslepne topper, daler og småvann); alpine tinder bare i nord, fordi alpint landskap hører til Nordland og ikke Vestlandet. Øygruppen lages nå ved erosjon av en stor fjellrygg (sund og fjorder med ulik avstand og bredde) i stedet for like enkeltøyer på rad.
 - **v0.8:** Asymmetrisk terrengprofil: bratt fra vest, slak og gradvis senkning østover ned til Flatbygdene (ingen stup). Fjellbeltet flyttet litt vestover og riksgrensen litt østover, slik at Flatbygdene beholder mest dyrkbar jord. Myke kanter på høyfjellsvidden.
+- **v0.9:** Dalkartet (M2) beskrevet: 3×3 km, 1000×1000 ruter à 3 m, bosetting på hvilken som helst landrute, arv fra kontinentet og lokal forming. Laget rett i C++.
 
 ## Åpne spørsmål
 
@@ -223,4 +254,4 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - Skal nabolandet ha noen rolle (handel, innvandring, konflikt) senere?
 - Skal Flatbygdene ha ferskvannsfiske i innsjøer?
 - Eksakte tall for årslengde og livsløp – avgjøres ved testing.
-- Størrelse på kontinentkart og dalkart (antall ruter).
+- Størrelse på kontinentkartet (antall ruter).

@@ -5,6 +5,7 @@
 #include "sots/hydrology.hpp"
 #include "sots/noise.hpp"
 #include "sots/rng.hpp"
+#include "sots/valley.hpp"
 #include "sots/world.hpp"
 
 using namespace sots;
@@ -132,6 +133,34 @@ static void test_playability() {
     }
 }
 
+// Dalkart: deterministisk, riktig størrelse, arver kontinentet og har variasjon.
+static void test_valley() {
+    GenParams p;
+    p.seed = 42;
+    World w = generate(p);
+    auto s = w.starts[0];
+    Valley a = generate_valley(w, s.x, s.y), b = generate_valley(w, s.x, s.y);
+    CHECK(a.w == 1000 && a.h == 1000);
+    CHECK(a.height_m.d == b.height_m.d);  // deterministisk
+    CHECK(a.ground.d == b.ground.d);
+    // Høyden i midten skal ligge nær kontinentets høyde (± relieffet)
+    float hc = w.height(s.x, s.y) * kHeightScaleM, hm = a.height_m(500, 500);
+    CHECK(std::fabs(hm - hc) < 250.f);
+    // Flere grunntyper og vegetasjonstyper
+    int kinds = 0, vegs = 0;
+    std::vector<int> gc(kGroundCount, 0), vc(kVegCount, 0);
+    for (size_t i = 0; i < a.ground.size(); ++i) { ++gc[a.ground[i]]; ++vc[a.vegetation[i]]; }
+    for (int c : gc) kinds += c > 1000;
+    for (int c : vc) vegs += c > 1000;
+    CHECK(kinds >= 3);
+    CHECK(vegs >= 3);
+    // Vann renner inn fra utsiden og fortsetter gjennom dalen (vannføringen tapes ikke)
+    for (auto& e : a.river_entries) CHECK(a.flow(e.x, e.y) >= e.flow * 0.99f);
+    // Ulike ruter gir ulike daler
+    Valley c = generate_valley(w, w.starts[1].x, w.starts[1].y);
+    CHECK(c.height_m.d != a.height_m.d);
+}
+
 int main() {
     test_rng_deterministic();
     test_noise_range();
@@ -139,6 +168,7 @@ int main() {
     test_distance();
     test_world_small();
     test_playability();
+    test_valley();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle tester OK\n");
     return 0;

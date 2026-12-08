@@ -20,6 +20,13 @@ func _init() -> void:
 	assert(w.get_start_sites().size() >= 6)
 	for n in w.get_layer_names():
 		assert(w.get_layer_image(n) != null)
+	var s0: Dictionary = w.get_start_sites()[0]
+	var v: SotsValley = w.generate_valley(s0["x"], s0["y"])
+	assert(v.get_width() == 1000)
+	v.get_terrain_image().save_png("user://smoke_dal.png")
+	print("Dal: ", v.get_info(), "  forekomster: ", v.get_deposits().size())
+	for n in v.get_layer_names():
+		assert(v.get_layer_image(n) != null)
 	w.generate(42, {})
 	assert(w.get_info()["shape"] == info["shape"])  # deterministisk
 	print("RØYKTEST OK -> ", ProjectSettings.globalize_path("user://smoke_terreng.png"))

@@ -55,13 +55,20 @@ GridB ocean_mask(const GridF& h) {
 }
 
 GridF priority_flood(const GridF& h, const GridB& ocean, float eps) {
+    GridB seeds = ocean;
+    for (int x = 0; x < h.w; ++x) seeds(x, 0) = seeds(x, h.h - 1) = 1;
+    for (int y = 0; y < h.h; ++y) seeds(0, y) = seeds(h.w - 1, y) = 1;
+    return priority_flood_from(h, seeds, eps);
+}
+
+GridF priority_flood_from(const GridF& h, const GridB& seeds, float eps) {
     GridF F = h;
     GridB done(h.w, h.h, 0);
     using Item = std::pair<float, int>;
     std::priority_queue<Item, std::vector<Item>, std::greater<Item>> pq;
     for (int y = 0; y < h.h; ++y)
         for (int x = 0; x < h.w; ++x)
-            if (ocean(x, y) || x == 0 || y == 0 || x == h.w - 1 || y == h.h - 1) {
+            if (seeds(x, y)) {
                 done(x, y) = 1;
                 pq.emplace(F(x, y), y * h.w + x);
             }
@@ -119,6 +126,35 @@ std::vector<int32_t> outlets(const std::vector<int32_t>& rec) {
     for (int k = 0; k < 24; ++k)  // pekerhopping: 2^24 steg er mer enn nok
         for (size_t i = 0; i < out.size(); ++i) out[i] = out[out[i]];
     return out;
+}
+
+void remove_small_regions(GridB& m, int min_size) {
+    GridI lab(m.w, m.h, 0);
+    std::vector<int> sizes(1, 0);
+    std::deque<int> q;
+    for (int start = 0; start < static_cast<int>(m.size()); ++start) {
+        if (!m[start] || lab[start]) continue;
+        int id = static_cast<int>(sizes.size()), count = 0;
+        lab[start] = id;
+        q.push_back(start);
+        while (!q.empty()) {
+            int j = q.front();
+            q.pop_front();
+            ++count;
+            int cx = j % m.w, cy = j / m.w;
+            const int dx[4] = {1, -1, 0, 0}, dy[4] = {0, 0, 1, -1};
+            for (int k = 0; k < 4; ++k) {
+                int nx = cx + dx[k], ny = cy + dy[k];
+                if (m.inside(nx, ny) && m(nx, ny) && !lab(nx, ny)) {
+                    lab(nx, ny) = id;
+                    q.push_back(ny * m.w + nx);
+                }
+            }
+        }
+        sizes.push_back(count);
+    }
+    for (size_t i = 0; i < m.size(); ++i)
+        if (m[i] && sizes[lab[i]] < min_size) m[i] = 0;
 }
 
 static inline int reflect(int i, int n) {

@@ -1,6 +1,7 @@
 extends Node2D
 ## Kartvisning for kontinentgeneratoren (milepæl M1).
 ## Panorer med høyre/midtre museknapp eller WASD, zoom med musehjulet.
+## Venstreklikk på land åpner dalkartet (M2) for ruta.
 
 const TILE_PX := 4  # skjermpiksler per rute ved zoom 1
 
@@ -37,8 +38,11 @@ const OVERLAYS := [
 	["Spillbart område", "playable", 0.0, 1.0],
 ]
 
+const VALLEY_SCENE := preload("res://scenes/valley_view.tscn")
+
 var world: SotsWorld
 var _dragging := false
+var _valley_view: Node = null
 
 @onready var terrain: Sprite2D = $Terrain
 @onready var overlay: Sprite2D = $Overlay
@@ -137,10 +141,51 @@ func _unhandled_input(event: InputEvent) -> void:
 			_zoom(1.0 / 1.15, event.position)
 		elif event.button_index in [MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
 			_dragging = event.pressed
+		elif event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+			_open_valley()
 	elif event is InputEventMouseMotion:
 		if _dragging:
 			camera.position -= event.relative / camera.zoom
 		_show_hover()
+
+
+func _open_valley() -> void:
+	if _valley_view != null or not world.is_generated():
+		return
+	var p := get_global_mouse_position() / TILE_PX
+	var x := int(p.x)
+	var y := int(p.y)
+	if x < 0 or y < 0 or x >= world.get_width() or y >= world.get_height():
+		return
+	if world.get_value("land", x, y) < 0.5:
+		return
+	hover.text = "Lager dalkart for (%d, %d) …" % [x, y]
+	var t0 := Time.get_ticks_msec()
+	var v: SotsValley = world.generate_valley(x, y)
+	print("Dalkart (%d, %d) laget på %d ms" % [x, y, Time.get_ticks_msec() - t0])
+	_valley_view = VALLEY_SCENE.instantiate()
+	_valley_view.setup(v)
+	_valley_view.closed.connect(_close_valley)
+	_set_map_visible(false)
+	add_child(_valley_view)
+
+
+func _close_valley() -> void:
+	if _valley_view == null:
+		return
+	_valley_view.queue_free()
+	_valley_view = null
+	_set_map_visible(true)
+	camera.make_current()
+
+
+func _set_map_visible(on: bool) -> void:
+	terrain.visible = on
+	overlay.visible = on and overlay_pick.selected > 0
+	markers.visible = on and show_markers.button_pressed
+	$UI.visible = on
+	set_process_unhandled_input(on)
+	set_process(on)
 
 
 func _process(delta: float) -> void:

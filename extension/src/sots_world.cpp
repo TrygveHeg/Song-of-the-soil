@@ -48,6 +48,7 @@ void SotsWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_biome_names"), &SotsWorld::get_biome_names);
     ClassDB::bind_method(D_METHOD("get_region_names"), &SotsWorld::get_region_names);
     ClassDB::bind_method(D_METHOD("get_rock_names"), &SotsWorld::get_rock_names);
+    ClassDB::bind_method(D_METHOD("generate_valley", "x", "y"), &SotsWorld::generate_valley);
 }
 
 void SotsWorld::generate(int64_t seed, const Dictionary& options) {
@@ -204,6 +205,14 @@ Array SotsWorld::get_start_sites() const {
         a.push_back(d);
     }
     return a;
+}
+
+Ref<SotsValley> SotsWorld::generate_valley(int x, int y) const {
+    ERR_FAIL_COND_V_MSG(!generated_, Ref<SotsValley>(), "SotsWorld: kall generate() først");
+    Ref<SotsValley> v;
+    v.instantiate();
+    v->set_valley(sots::generate_valley(world_, x, y));
+    return v;
 }
 
 PackedStringArray SotsWorld::get_biome_names() const { return to_psa(sots::biome_names()); }
