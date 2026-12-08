@@ -17,6 +17,7 @@ add_library(sots_core STATIC
   src/render.cpp
   src/valley.cpp
   src/objects.cpp
+  src/pathfinding.cpp
 )
 target_include_directories(sots_core PUBLIC include)
 if(MSVC)

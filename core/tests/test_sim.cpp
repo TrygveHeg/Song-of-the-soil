@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "sots/objects.hpp"
+#include "sots/pathfinding.hpp"
 #include "sots/rng.hpp"
 #include "sots/valley.hpp"
 #include "sots/world.hpp"
@@ -44,6 +45,62 @@ static void test_valley_unchanged() {
     uint64_t sum = fnv(a.height_m.d) ^ fnv(a.ground.d) ^ fnv(a.vegetation.d) ^ fnv(a.tree_density.d);
     if (sum != kValleyChecksum) std::printf("dal-sjekksum: 0x%016llxULL\n", static_cast<unsigned long long>(sum));
     CHECK(sum == kValleyChecksum);
+}
+
+
+// Lite syntetisk dalkart: flat morene med eng, ingen vann, ingen objekter
+static Valley make_test_valley(int w, int h) {
+    Valley v;
+    v.w = w; v.h = h; v.seed = 99;
+    v.height_m = GridF(w, h, 100.f); v.slope = GridF(w, h, 0.f); v.flow = GridF(w, h, 0.f);
+    v.ocean = GridB(w, h, 0); v.lake = GridB(w, h, 0); v.river = GridB(w, h, 0);
+    v.t_summer = GridF(w, h, 14.f); v.t_winter = GridF(w, h, -4.f); v.grow_days = GridF(w, h, 150.f);
+    v.precip = GridF(w, h, 1.f); v.snow = GridF(w, h, 0.f);
+    v.ground = Grid<uint8_t>(w, h, kGMoraine); v.soil_depth = GridF(w, h, 0.5f);
+    v.fertility = GridF(w, h, 0.5f); v.vegetation = Grid<uint8_t>(w, h, kVMeadow);
+    v.tree_density = GridF(w, h, 0.f); v.geology = Grid<uint8_t>(w, h, 0);
+    v.deposit = Grid<uint8_t>(w, h, kDNone); v.deposit_richness = GridF(w, h, 0.f);
+    v.stone = GridF(w, h, 0.f); v.peat = GridF(w, h, 0.f); v.fish = GridF(w, h, 0.f);
+    v.reindeer = GridF(w, h, 0.f); v.elk = GridF(w, h, 0.f); v.objects = Grid<uint8_t>(w, h, 0);
+    return v;
+}
+static void set_lake(Valley& v, int x, int y) { v.lake(x, y) = 1; v.ground(x, y) = kGLake; v.vegetation(x, y) = kVNone; }
+static void set_river(Valley& v, int x, int y, float flow) { v.river(x, y) = 1; v.ground(x, y) = kGRiver; v.vegetation(x, y) = kVNone; v.flow(x, y) = flow; }
+
+static float cost_at(const Valley& v, int x, int y) { return tile_cost(v, v.objects, static_cast<size_t>(y) * v.w + x, CostParams{}); }
+
+static void test_cost() {
+    Valley v = make_test_valley(32, 32);
+    v.vegetation(1, 1) = kVNone;
+    CHECK(std::fabs(cost_at(v, 1, 1) - 1.0f) < 1e-5f);              // fri mark
+    v.ground(2, 1) = kGBog; v.vegetation(2, 1) = kVBogPlants;
+    CHECK(std::fabs(cost_at(v, 2, 1) - 2.0f) < 1e-5f);              // myr
+    v.vegetation(3, 1) = kVNone; v.objects(3, 1) = make_object(kOConifer, 5);
+    CHECK(std::fabs(cost_at(v, 3, 1) - 1.5f) < 1e-5f);              // tre i ruta
+    v.vegetation(4, 1) = kVNone; v.slope(4, 1) = 0.5f;
+    CHECK(std::fabs(cost_at(v, 4, 1) - 3.0f) < 1e-5f);              // helning
+    CHECK(std::fabs(cost_at(v, 5, 1) - 1.1f) < 1e-5f);              // eng
+    set_lake(v, 1, 2);
+    CHECK(std::isinf(cost_at(v, 1, 2)));
+    v.ocean(2, 2) = 1; v.ground(2, 2) = kGOcean;
+    CHECK(std::isinf(cost_at(v, 2, 2)));
+    v.objects(3, 2) = make_object(kOBoulder, 3);
+    CHECK(std::isinf(cost_at(v, 3, 2)));
+    v.slope(4, 2) = 1.3f;
+    CHECK(std::isinf(cost_at(v, 4, 2)));
+    set_river(v, 5, 2, 50.f);
+    CHECK(std::isinf(cost_at(v, 5, 2)));                            // dyp elv
+    set_river(v, 6, 2, 10.f);
+    CHECK(std::fabs(cost_at(v, 6, 2) - 4.0f) < 1e-5f);              // vadested
+    // Sammenhengende områder: innsjøvegg deler kartet, grunn elv gjør det ikke
+    Valley a = make_test_valley(32, 32), b = make_test_valley(32, 32);
+    for (int y = 0; y < 32; ++y) { set_lake(a, 16, y); set_river(b, 16, y, 10.f); }
+    GridI ra = label_regions(build_cost(a, a.objects)), rb = label_regions(build_cost(b, b.objects));
+    CHECK(region_sizes(ra).size() == 2);
+    CHECK(ra(16, 5) == -1);
+    CHECK(ra(0, 0) != ra(31, 31));
+    CHECK(region_sizes(rb).size() == 1);
+    CHECK(rb(0, 0) == rb(31, 31));
 }
 
 static void test_objects() {
@@ -85,6 +142,7 @@ static void test_objects() {
 int main() {
     test_valley_unchanged();
     test_objects();
+    test_cost();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;
