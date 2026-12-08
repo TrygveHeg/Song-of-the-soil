@@ -3,7 +3,9 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <chrono>
 #include <cstring>
+#include <memory>
 #include <set>
 #include <queue>
 #include <vector>
@@ -12,6 +14,7 @@
 #include "sots/pathfinding.hpp"
 #include "sots/people.hpp"
 #include "sots/rng.hpp"
+#include "sots/settlement.hpp"
 #include "sots/valley.hpp"
 #include "sots/world.hpp"
 
@@ -311,6 +314,159 @@ static void test_people() {
     CHECK(same);
 }
 
+// ---- Bosetting --------------------------------------------------------------------
+static std::shared_ptr<const Valley> share(Valley v) { return std::make_shared<const Valley>(std::move(v)); }
+
+static bool on_impassable(const Settlement& s) {
+    for (auto& a : s.agents()) {
+        int x = static_cast<int>(std::floor(a.x)), y = static_cast<int>(std::floor(a.y));
+        if (!s.cost().inside(x, y) || std::isinf(s.cost()(x, y))) return true;
+    }
+    return false;
+}
+
+static void test_settlement_basic() {
+    PeopleData d = test_people_data();
+    Settlement s(share(make_test_valley(200, 200)), d, 5);
+    CHECK(s.start(100, 100));
+    CHECK(s.agents().size() == 50 && s.people().size() == 50);
+    for (auto& a : s.agents()) CHECK(std::fabs(a.x - 100.5f) <= 5.5f && std::fabs(a.y - 100.5f) <= 5.5f);
+    std::vector<bool> walked(50, false);
+    bool bad = false;
+    for (int t = 0; t < 2000; ++t) {
+        s.step();
+        for (size_t k = 0; k < 50; ++k) walked[k] = walked[k] || s.agents()[k].state == AgentState::Walking;
+        bad = bad || on_impassable(s);
+    }
+    CHECK(!bad);
+    CHECK(std::count(walked.begin(), walked.end(), true) >= 40);
+    CHECK(s.tick() == 2000);
+    // person_at
+    const Agent& a0 = s.agents()[0];
+    CHECK(s.person_at(a0.x, a0.y, 0.01f) == 0 || std::hypot(s.agents()[s.person_at(a0.x, a0.y, 0.01f)].x - a0.x, s.agents()[s.person_at(a0.x, a0.y, 0.01f)].y - a0.y) < 0.01f);
+    CHECK(s.person_at(-500.f, -500.f, 2.f) == -1);
+}
+
+static void test_settlement_origin() {
+    PeopleData d = test_people_data();
+    // Klikk på innsjø: nærmeste land 3 ruter unna
+    Valley v = make_test_valley(200, 200);
+    for (int y = 98; y <= 102; ++y)
+        for (int x = 98; x <= 102; ++x) set_lake(v, x, y);
+    Settlement s(share(v), d, 1);
+    CHECK(s.start(100, 100));
+    CHECK(std::max(std::abs(s.origin_x() - 100), std::abs(s.origin_y() - 100)) == 3);
+    CHECK(!std::isinf(s.cost()(s.origin_x(), s.origin_y())));
+    // Holme på 20×20 langt ute i vannet: for lite område, og fastlandet er for langt unna
+    Valley h = make_test_valley(300, 300);
+    for (int y = 70; y < 230; ++y)
+        for (int x = 70; x < 230; ++x)
+            if (x < 140 || x >= 160 || y < 140 || y >= 160) set_lake(h, x, y);
+    Settlement si(share(h), d, 1);
+    CHECK(!si.start(150, 150));
+}
+
+static Valley lakes_and_trees(int n, uint64_t seed) {
+    Valley v = make_test_valley(n, n);
+    Pcg32 r(seed);
+    for (int k = 0; k < 30; ++k) {
+        int cx = r.integers(0, n), cy = r.integers(0, n), rad = r.integers(2, 8);
+        for (int y = cy - rad; y <= cy + rad; ++y)
+            for (int x = cx - rad; x <= cx + rad; ++x)
+                if (v.lake.inside(x, y) && (x - cx) * (x - cx) + (y - cy) * (y - cy) <= rad * rad &&
+                    std::abs(x - n / 2) + std::abs(y - n / 2) > 12)
+                    set_lake(v, x, y);
+    }
+    for (size_t i = 0; i < v.objects.size(); ++i)
+        if (!v.lake[i] && r.uniform() < 0.2) v.objects[i] = make_object(kOConifer, 4);
+    return v;
+}
+
+static void test_settlement_determinism() {
+    PeopleData d = test_people_data();
+    auto v = share(lakes_and_trees(200, 8));
+    Settlement a(v, d, 77), b(v, d, 77), c(v, d, 78);
+    CHECK(a.start(100, 100) && b.start(100, 100) && c.start(100, 100));
+    for (int t = 0; t < 10000; ++t) {
+        if (t == 500) { a.command_all_go(150, 150); b.command_all_go(150, 150); c.command_all_go(150, 150); }
+        a.step(); b.step(); c.step();
+    }
+    CHECK(a.state_hash() == b.state_hash());
+    CHECK(a.state_hash() != c.state_hash());
+}
+
+static void test_settlement_unreachable_goal() {
+    PeopleData d = test_people_data();
+    Valley v = make_test_valley(200, 200);
+    for (int y = 160; y < 180; ++y)
+        for (int x = 160; x < 180; ++x) set_lake(v, x, y);
+    Settlement s(share(v), d, 3);
+    CHECK(s.start(50, 50));
+    for (int t = 0; t < 10; ++t) s.step();
+    s.command_all_go(170, 170);  // midt i innsjøen
+    for (int t = 0; t < 200; ++t) s.step();
+    // Ingen henger igjen i «venter på vei», og ingen har gått ut i vannet
+    for (auto& a : s.agents()) CHECK(a.state != AgentState::WaitingForPath);
+    CHECK(!on_impassable(s));
+}
+
+static void test_settlement_little_land() {
+    PeopleData d = test_people_data();
+    Valley v = make_test_valley(400, 400);
+    for (int y = 0; y < 400; ++y)
+        for (int x = 0; x < 400; ++x)
+            if (x < 140 || x >= 260 || y < 140 || y >= 260) { v.ocean(x, y) = 1; v.ground(x, y) = kGOcean; v.vegetation(x, y) = kVNone; }
+    Settlement s(share(v), d, 4);
+    CHECK(s.start(200, 200));
+    bool bad = false;
+    for (int t = 0; t < 5000; ++t) { s.step(); bad = bad || on_impassable(s); }
+    CHECK(!bad);
+}
+
+static void test_calendar() {
+    PeopleData d = test_people_data();
+    Settlement s(share(make_test_valley(120, 120)), d, 1);
+    CHECK(s.start(60, 60));
+    for (int t = 0; t < 12000; ++t) s.step();
+    CHECK(s.calendar().day == 182 && s.calendar().year == 0);
+    for (int t = 0; t < 12000; ++t) s.step();
+    CHECK(s.calendar().day == 0 && s.calendar().year == 1);
+}
+
+static void test_settlement_performance() {
+#ifdef NDEBUG
+    // To identiske bosettinger i takt (deterministisk = samme arbeid per tick). Laveste tid per tick
+    // filtrerer bort at operativsystemet avbryter prosessen; kravet gjelder simuleringens eget arbeid.
+    PeopleData d = test_people_data();
+    auto v = std::make_shared<const Valley>(valley42());
+    Settlement s1(v, d, 42), s2(v, d, 42);
+    CHECK(s1.start(500, 500) && s2.start(500, 500));
+    // Mål: nærmeste framkommelige rute i motsatt hjørne
+    int gx = -1, gy = -1;
+    for (int r = 0; r < 300 && gx < 0; ++r)
+        for (int k = 0; k <= r && gx < 0; ++k)
+            for (auto [x, y] : {std::pair{990 - k, 990 - r}, std::pair{990 - r, 990 - k}})
+                if (!std::isinf(s1.cost()(x, y))) { gx = x; gy = y; break; }
+    auto timed = [](Settlement& s) {
+        auto t0 = std::chrono::steady_clock::now();
+        s.step();
+        return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    };
+    double total = 0, worst = 0;
+    int worst_t = -1;
+    for (int t = 0; t < 10000; ++t) {
+        if (t == 100) { s1.command_all_go(gx, gy); s2.command_all_go(gx, gy); }
+        double ms = std::min(timed(s1), timed(s2));
+        total += ms;
+        if (ms > worst) { worst = ms; worst_t = t; }
+    }
+    CHECK(s1.state_hash() == s2.state_hash());
+    std::printf("ytelse: snitt %.3f ms, maks %.3f ms per tick (tick %d)\n", total / 10000, worst, worst_t);
+    CHECK(total / 10000 < 1.0);
+    CHECK(worst < 4.0);
+#endif
+}
+
 static void test_objects() {
     const Valley& a = valley42();
     CHECK(a.objects.w == 1000 && a.objects.h == 1000);
@@ -353,6 +509,13 @@ int main() {
     test_cost();
     test_astar();
     test_people();
+    test_settlement_basic();
+    test_settlement_origin();
+    test_settlement_determinism();
+    test_settlement_unreachable_goal();
+    test_settlement_little_land();
+    test_calendar();
+    test_settlement_performance();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;
