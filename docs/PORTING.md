@@ -23,26 +23,27 @@ Referanse for alle formler: `prototype/mapgen.py`. Funksjons- og trinnavn under 
       helning, havdybde
 - [x] Trinn 5: sesong (`season_stats`), snø
 
-### Gjenstår å portere (i denne rekkefølgen)
-1. [ ] **Jordsmonn** (trinn 6 i mapgen.py): `flat`, `river_str`, `alluvium`, marin grense/leire,
-       `soil_depth`, myr (`bog`), `fertility`, `bare_rock`
-2. [ ] **Vegetasjon** (trinn 7): biomkoder 0–10 (`BIOME_COL`/`BIOME_NAMES`), `forest_density`.
-       Oppdater `render_terrain` til å bruke biomene i stedet for den forenklede soneinndelingen.
-3. [ ] **Geologi** (trinn 8): bergartsprovinser (Voronoi med vridning), malm/stein-lag
-       (`ore`-ordboka), `blobs()`-hjelperen, kalkbonus på fruktbarhet
-4. [ ] **Fiske, vilt, vannkraft** (trinn 9): `make_fish` (kystfiske, fjordfiske, fiskebanker og
-       skrei som lister med posisjon/radius/kvalitet/sesong, laks), rein, elg, `hydro`, torv
-5. [ ] **Regioner og startsteder** (trinn 10): `drains_west` → regioner, Nordkyst-grense,
-       medianfilter (9×9), kystfiks for Flatbygdene, nabolandet (4), øygruppen til Nordkysten,
-       `farmable`, startstedsscore og utvalg (2 per region + 2 beste)
-6. [ ] **Statistikk** som i `stats_seed*.json` (`get_stats()` i SotsWorld som Dictionary)
-7. [ ] Eksponer nye lag i `SotsWorld` (`float_layer`/`bool_layer` + `kFloatLayers`), og legg
-       dem til `OVERLAYS` i `map_view.gd`. Fiskebanker/skrei/startsteder som markører i kartet.
-8. [ ] Generering i bakgrunnstråd med fremdriftsvisning (designkrav)
-9. [ ] Grunnformer og spesialformasjoner fra JSON (`game/data/shapes.json`), sendt inn via
-       `generate(..., {"shapes": ...})` eller lest av extension
-10. [ ] Tester: deterministisk regionfordeling, Flatbygdene har 0 kystruter, minst to
-        startsteder per region, alle startsteder innenfor riksgrensen
+### Portert i runde 2 (core/src/world_resources.cpp)
+- [x] Trinn 6 jordsmonn: alluvium, marin leire, jorddybde, myr, fruktbarhet, bart berg
+- [x] Trinn 7 vegetasjon: biomer 0–10 (`sots::Biome`), skogtetthet. `render_terrain` bruker biomene
+- [x] Trinn 8 geologi: 46 bergartsprovinser, malm/stein (`ore_names()`), kalkbonus
+- [x] Trinn 9 fiske (kyst, fjord, fiskebanker, skrei, laks), rein, elg, torv, vannkraft
+- [x] Trinn 10 regioner (vannskille, Nordkyst-grense, median 9×9, kystfiks, øygruppe, nabolandet),
+      dyrkbarhet, startsteder
+- [x] Statistikk (`compute_stats`, `SotsWorld.get_stats()`)
+- [x] `SotsWorld`: alle lag, `get_fish_features()`, `get_start_sites()`, navnelister
+- [x] Kartvisning: 29 overlegg, markører for startsteder/fiskebanker/skrei, regionstatistikk,
+      info om ruta under musepekeren
+- [x] Tester for spillbarhetskontrollene (seed 42, 7, 1234)
+
+### Gjenstår i M1
+1. [ ] **Kjør i Godot** (ikke testet ennå): bygg extension, kjør `game/tests/smoke_test.gd` og
+       hovedscenen. Rett eventuelle GDScript-feil.
+2. [ ] Generering i bakgrunnstråd med fremdriftsvisning (designkrav)
+3. [ ] Grunnformer og spesialformasjoner fra JSON (`game/data/shapes.json`)
+4. [ ] Fargeskalaer på overleggene (nå gråtoner). Lag gjerne en shader som tar `get_layer_image()`
+       (FORMAT_RF) og en fargegradient, så slipper vi å lage nye bilder ved hvert bytte.
+5. [ ] Tegnforklaring for biomer og regioner i UI
 
 ### Kjente forskjeller fra prototypen
 - RNG: PCG32 i stedet for numpy. Kartene får samme karakter, men ikke samme utseende for samme seed.

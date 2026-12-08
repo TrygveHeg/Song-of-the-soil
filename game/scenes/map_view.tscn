@@ -12,6 +12,8 @@ centered = false
 modulate = Color(1, 1, 1, 0.75)
 centered = false
 
+[node name="Markers" type="Node2D" parent="."]
+
 [node name="Camera" type="Camera2D" parent="."]
 
 [node name="UI" type="CanvasLayer" parent="."]
@@ -20,7 +22,7 @@ centered = false
 offset_left = 8.0
 offset_top = 8.0
 offset_right = 300.0
-offset_bottom = 330.0
+offset_bottom = 460.0
 
 [node name="VBox" type="VBoxContainer" parent="UI/Panel"]
 layout_mode = 2
@@ -62,6 +64,11 @@ text = "Overlegg"
 
 [node name="OverlayPick" type="OptionButton" parent="UI/Panel/VBox"]
 layout_mode = 2
+
+[node name="ShowMarkers" type="CheckBox" parent="UI/Panel/VBox"]
+layout_mode = 2
+button_pressed = true
+text = "Vis startsteder og fiskeplasser"
 
 [node name="Info" type="Label" parent="UI/Panel/VBox"]
 layout_mode = 2

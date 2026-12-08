@@ -9,6 +9,7 @@
 #include "sots/hydrology.hpp"
 #include "sots/noise.hpp"
 #include "sots/rng.hpp"
+#include "world_internal.hpp"
 
 namespace sots {
 
@@ -549,6 +550,8 @@ World generate(const GenParams& p) {
     float s99 = std::max(percentile(wd.snow, 99.f, &wd.land), 1e-6f);
     for (auto& v : wd.snow.d) v /= s99;
 
+    // ---- 6–10. Jordsmonn, vegetasjon, geologi, fiske, regioner, startsteder ----
+    detail::finish_world(wd, rng, nz, F, wd.lofoten ? &chain : nullptr, lof_y);
     return wd;
 }
 

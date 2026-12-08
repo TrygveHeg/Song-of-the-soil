@@ -3,6 +3,7 @@
 
 #include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/classes/ref_counted.hpp>
+#include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/packed_string_array.hpp>
 
@@ -36,12 +37,21 @@ public:
     // Verdi i én rute
     double get_value(const String& name, int x, int y) const;
 
+    // Statistikk, fiskeplasser og foreslåtte startsteder
+    Dictionary get_stats() const;
+    Array get_fish_features() const;   // [{type, x, y, radius, quality, season}]
+    Array get_start_sites() const;     // [{x, y, score, region}]
+    PackedStringArray get_biome_names() const;
+    PackedStringArray get_region_names() const;
+    PackedStringArray get_rock_names() const;
+
 protected:
     static void _bind_methods();
 
 private:
     const sots::GridF* float_layer(const String& name) const;
     const sots::GridB* bool_layer(const String& name) const;
+    const sots::Grid<uint8_t>* code_layer(const String& name) const;
 
     sots::World world_;
     bool generated_ = false;

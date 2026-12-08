@@ -40,6 +40,14 @@ struct GenParams {
 };
 
 struct IslandCut { float t; bool through; float width; };
+struct FishFeature {
+    std::string type;    // "fiskebank" eller "gyteplass (skrei)"
+    int x, y;
+    float radius, quality;
+    std::string season;  // "hele året" / "vinter (feb–apr)"
+};
+struct StartSite { int x, y; float score; uint8_t region; };
+
 
 struct World {
     int w = 0, h = 0;
@@ -66,9 +74,51 @@ struct World {
     // Trinn 5: klima
     GridF precip, maritime, t_winter, t_summer, grow_days, frost_months, snow, elev_m;
 
-    // TODO (se docs/PORTING.md): jordsmonn, vegetasjon, geologi, fiske, vilt,
-    // vannkraft, regioner og startsteder.
+    // Trinn 6: jordsmonn
+    GridF soil_depth, fertility;   // 0..1
+    GridB bog, bare_rock;
+
+    // Trinn 7: vegetasjon (biomkoder, se Biome)
+    Grid<uint8_t> biome;
+    GridF forest_density;          // 0..1, tømmer
+
+    // Trinn 8: geologi (bergart, se rock_names()) og malm/stein 0..1
+    Grid<uint8_t> geology;
+    std::vector<GridF> ore;        // samme rekkefølge som ore_names()
+    GridF stone;
+
+    // Trinn 9: fiske, vilt, vannkraft (0..1)
+    GridF fish, fish_coast, fish_fjord, fish_banks, fish_skrei, salmon;
+    std::vector<FishFeature> fish_features;
+    GridF reindeer, elk, hydro, peat;
+
+    // Trinn 10: regioner og startsteder
+    Grid<uint8_t> region;          // se Region
+    GridF farmable;                // fruktbarhet × sesong, 0 i bratt terreng
+    std::vector<StartSite> starts;
 };
+
+enum Biome : uint8_t {
+    kOcean = 0, kLake, kGlacier, kBareMountain, kMountainBirch, kConifer,
+    kMixedForest, kBog, kMeadow, kBareRock, kBeach, kBiomeCount
+};
+enum Region : uint8_t { kRegOcean = 0, kFjordlandet, kFlatbygdene, kNordkysten, kNabolandet };
+
+
+const std::vector<std::string>& biome_names();
+const std::vector<std::string>& region_names();
+const std::vector<std::string>& rock_names();
+const std::vector<std::string>& ore_names();
+
+struct WorldStats {
+    float land_share_playable = 0;
+    int flatbygdene_coast_cells = 0;
+    float top_m = 0;
+    int lake_cells = 0, river_cells = 0;
+    float region_share[3] = {0, 0, 0};       // Fjordlandet, Flatbygdene, Nordkysten
+    float region_farmable[3] = {0, 0, 0};    // snitt dyrkbarhet per region
+};
+WorldStats compute_stats(const World& w);
 
 World generate(const GenParams& p);
 

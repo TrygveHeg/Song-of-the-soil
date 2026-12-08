@@ -102,12 +102,43 @@ static void test_world_small() {
     CHECK(ocean_west > ocean_east);  // hav i vest, land i øst
 }
 
+// Spillbarhetskontrollene fra designdokumentet, på kart i full størrelse for flere seeds.
+static void test_playability() {
+    for (uint64_t seed : {42ull, 7ull, 1234ull}) {
+        GenParams p;
+        p.seed = seed;
+        World w = generate(p);
+        WorldStats st = compute_stats(w);
+        CHECK(st.flatbygdene_coast_cells == 0);                      // Flatbygdene har ingen kyst
+        CHECK(st.region_farmable[1] > st.region_farmable[0]);        // ... og mer dyrkbar jord enn
+        CHECK(st.region_farmable[1] > st.region_farmable[2]);        //     Fjordlandet og Nordkysten
+        int per_region[5] = {0, 0, 0, 0, 0};
+        for (auto& s : w.starts) {
+            CHECK(w.playable(s.x, s.y));                             // startsteder innenfor grensen
+            CHECK(w.land(s.x, s.y));
+            ++per_region[s.region];
+        }
+        CHECK(per_region[kFjordlandet] >= 2);
+        CHECK(per_region[kFlatbygdene] >= 2);
+        CHECK(per_region[kNordkysten] >= 2);
+        int banks = 0, skrei = 0;
+        for (auto& f : w.fish_features) {
+            CHECK(w.ocean(f.x, f.y) && w.playable(f.x, f.y));
+            (f.type == "fiskebank" ? banks : skrei)++;
+        }
+        CHECK(banks >= 9 && banks <= 14);
+        CHECK(skrei >= 1 && skrei <= 5);
+        if (failures) std::printf("  (seed %llu)\n", static_cast<unsigned long long>(seed));
+    }
+}
+
 int main() {
     test_rng_deterministic();
     test_noise_range();
     test_flood_drains();
     test_distance();
     test_world_small();
+    test_playability();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle tester OK\n");
     return 0;

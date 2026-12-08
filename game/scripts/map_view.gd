@@ -16,6 +16,23 @@ const OVERLAYS := [
 	["Snømengde", "snow", 0.0, 1.0],
 	["Kystklima", "maritime", 0.0, 1.0],
 	["Vannføring", "flow", 0.0, 2000.0],
+	["Fruktbarhet", "fertility", 0.0, 1.0],
+	["Dyrkbarhet", "farmable", 0.0, 1.0],
+	["Skogtetthet", "forest_density", 0.0, 1.0],
+	["Stein", "stone", 0.0, 1.0],
+	["Myrmalm (jern)", "ore_iron", 0.0, 1.0],
+	["Kobber", "ore_copper", 0.0, 1.0],
+	["Kleberstein", "ore_soapstone", 0.0, 1.0],
+	["Skifer", "ore_slate", 0.0, 1.0],
+	["Kalk", "ore_lime", 0.0, 1.0],
+	["Fiske (alt)", "fish", 0.0, 1.0],
+	["Skrei", "fish_skrei", 0.0, 1.0],
+	["Laks", "salmon", 0.0, 0.5],
+	["Rein", "reindeer", 0.0, 1.0],
+	["Elg", "elk", 0.0, 1.0],
+	["Vannkraft", "hydro", 0.0, 1.0],
+	["Regioner", "region", 0.0, 4.0],
+	["Bergart", "geology", 0.0, 5.0],
 	["Fjordgraving", "fjord_carve", 0.0, 0.5],
 	["Spillbart område", "playable", 0.0, 1.0],
 ]
@@ -32,6 +49,8 @@ var _dragging := false
 @onready var overlay_pick: OptionButton = $UI/Panel/VBox/OverlayPick
 @onready var info: Label = $UI/Panel/VBox/Info
 @onready var hover: Label = $UI/Hover
+@onready var markers: Node2D = $Markers
+@onready var show_markers: CheckBox = $UI/Panel/VBox/ShowMarkers
 
 
 func _ready() -> void:
@@ -49,6 +68,8 @@ func _ready() -> void:
 		seed_box.value = randi() % 1000000
 		_generate())
 	overlay_pick.item_selected.connect(func(_i): _update_overlay())
+	show_markers.toggled.connect(func(on): markers.visible = on)
+	markers.draw.connect(_draw_markers)
 	terrain.scale = Vector2(TILE_PX, TILE_PX)
 	overlay.scale = terrain.scale
 	_generate()
@@ -70,8 +91,14 @@ func _generate() -> void:
 	if i["lofoten"]:
 		extra.append("øygruppe")
 	extra.append_array(Array(i["features"]))
-	info.text = "Grunnform: %s\nSpesialformer: %s\n%d × %d ruter, %d ms" % [
-		i["shape"], ", ".join(extra) if extra.size() > 0 else "ingen", i["width"], i["height"], ms]
+	var st := world.get_stats()
+	var regions := ""
+	for r in ["Fjordlandet", "Flatbygdene", "Nordkysten"]:
+		regions += "\n  %s: %.0f %% av landet, dyrkbarhet %.2f" % [r, st["region_share"][r] * 100.0, st["region_farmable"][r]]
+	info.text = "Grunnform: %s\nSpesialformer: %s\n%d × %d ruter, %d ms\nHøyeste topp %.0f moh%s" % [
+		i["shape"], ", ".join(extra) if extra.size() > 0 else "ingen", i["width"], i["height"], ms,
+		st["top_m"], regions]
+	markers.queue_redraw()
 	camera.position = Vector2(world.get_width(), world.get_height()) * TILE_PX * 0.5
 
 
@@ -82,6 +109,24 @@ func _update_overlay() -> void:
 		return
 	overlay.texture = ImageTexture.create_from_image(world.get_layer_preview(o[1], o[2], o[3]))
 	overlay.visible = true
+
+
+func _draw_markers() -> void:
+	## Startsteder (gule stjerner), fiskebanker (hvite ringer) og gyteplasser for skrei (røde ruter)
+	var font := ThemeDB.fallback_font
+	for f in world.get_fish_features():
+		var p := Vector2(f["x"] + 0.5, f["y"] + 0.5) * TILE_PX
+		if f["type"] == "fiskebank":
+			markers.draw_arc(p, f["radius"] * TILE_PX, 0, TAU, 32, Color(1, 1, 1, 0.8), 2.0)
+			markers.draw_string(font, p + Vector2(-8, 5), str(int(f["quality"] * 100)), HORIZONTAL_ALIGNMENT_LEFT, -1, 14)
+		else:
+			markers.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -8), p + Vector2(8, 0), p + Vector2(0, 8), p + Vector2(-8, 0)]), Color(0.9, 0.3, 0.25))
+	var n := 1
+	for s in world.get_start_sites():
+		var p := Vector2(s["x"] + 0.5, s["y"] + 0.5) * TILE_PX
+		markers.draw_circle(p, 9, Color(1, 0.85, 0.1))
+		markers.draw_string(font, p + Vector2(10, -6), "%d %s" % [n, s["region"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 0.9, 0.3))
+		n += 1
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -125,8 +170,12 @@ func _show_hover() -> void:
 	if world.get_value("ocean", x, y) > 0.5:
 		hover.text = "(%d, %d)  hav, dybde %.0f m" % [x, y, world.get_value("depth", x, y) * 2000.0]
 		return
-	hover.text = "(%d, %d)  %.0f moh   nedbør %.2f   vinter %.1f °C   sommer %.1f °C   vekstsesong %.0f d   snø %.2f%s%s" % [
-		x, y, world.get_value("elev_m", x, y), world.get_value("precip", x, y),
+	var biome: String = world.get_biome_names()[int(world.get_value("biome", x, y))]
+	var region: String = world.get_region_names()[int(world.get_value("region", x, y))]
+	var rock: String = world.get_rock_names()[int(world.get_value("geology", x, y))]
+	hover.text = "(%d, %d)  %s, %s, %s   %.0f moh   fruktbarhet %.2f   skog %.2f   nedbør %.2f   vinter %.1f °C   sommer %.1f °C   vekstsesong %.0f d   snø %.2f%s%s" % [
+		x, y, region, biome, rock, world.get_value("elev_m", x, y), world.get_value("fertility", x, y),
+		world.get_value("forest_density", x, y), world.get_value("precip", x, y),
 		world.get_value("t_winter", x, y), world.get_value("t_summer", x, y),
 		world.get_value("grow_days", x, y), world.get_value("snow", x, y),
 		"   innsjø" if world.get_value("lakes", x, y) > 0.5 else "",

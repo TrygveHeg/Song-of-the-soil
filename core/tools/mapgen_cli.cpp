@@ -42,17 +42,29 @@ int main(int argc, char** argv) {
     write_ppm(base + "_nedbor.ppm", w.w, w.h, render_gray(w, w.precip, 0, 1));
     write_ppm(base + "_vekstsesong.ppm", w.w, w.h, render_gray(w, w.grow_days, 0, 200));
 
-    size_t land = 0, lakes = 0, rivers = 0;
-    float top = 0;
-    for (size_t i = 0; i < w.height.size(); ++i) {
-        land += w.land[i]; lakes += w.lakes[i]; rivers += w.river[i];
-        top = std::fmax(top, w.elev_m[i]);
-    }
+    write_ppm(base + "_fruktbarhet.ppm", w.w, w.h, render_gray(w, w.fertility, 0, 1));
+    write_ppm(base + "_dyrkbarhet.ppm", w.w, w.h, render_gray(w, w.farmable, 0, 1));
+    write_ppm(base + "_skog.ppm", w.w, w.h, render_gray(w, w.forest_density, 0, 1));
+    write_ppm(base + "_fiske.ppm", w.w, w.h, render_gray(w, w.fish, 0, 1));
+    write_ppm(base + "_vannkraft.ppm", w.w, w.h, render_gray(w, w.hydro, 0, 1));
+    GridF reg(w.w, w.h);
+    for (size_t i = 0; i < reg.size(); ++i) reg[i] = w.region[i];
+    write_ppm(base + "_regioner.ppm", w.w, w.h, render_gray(w, reg, 0, 4));
+
+    WorldStats st = compute_stats(w);
     std::printf("seed %llu: grunnform \"%s\", øygruppe %s, spesialformer:", static_cast<unsigned long long>(p.seed),
                 w.shape.c_str(), w.lofoten ? "ja" : "nei");
     for (auto& f : w.features) std::printf(" [%s]", f.c_str());
-    std::printf("\n  %.1f s, land %.0f %%, høyeste topp %.0f moh, innsjøruter %zu, elveruter %zu\n", sec,
-                100.0 * land / w.height.size(), top, lakes, rivers);
+    std::printf("\n  %.2f s, land innenfor grensen %.0f %%, høyeste topp %.0f moh, innsjøruter %d, elveruter %d\n", sec,
+                100.0 * st.land_share_playable, st.top_m, st.lake_cells, st.river_cells);
+    const char* rn[3] = {"Fjordlandet", "Flatbygdene", "Nordkysten"};
+    for (int r = 0; r < 3; ++r)
+        std::printf("  %-12s andel %.2f  dyrkbarhet %.3f\n", rn[r], st.region_share[r], st.region_farmable[r]);
+    std::printf("  Flatbygdene kystruter: %d\n", st.flatbygdene_coast_cells);
+    for (auto& f : w.fish_features)
+        std::printf("  %-18s (%3d,%3d) r=%.1f kvalitet %.2f  %s\n", f.type.c_str(), f.x, f.y, f.radius, f.quality, f.season.c_str());
+    for (auto& s : w.starts)
+        std::printf("  startsted (%3d,%3d) score %.3f  %s\n", s.x, s.y, s.score, region_names()[s.region].c_str());
     std::printf("  bilder skrevet til %s_*.ppm\n", base.c_str());
     return 0;
 }

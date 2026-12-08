@@ -13,6 +13,13 @@ func _init() -> void:
 	img.save_png("user://smoke_terreng.png")
 	var h := w.get_layer_image("elev_m")
 	print("Høydelag: ", h.get_format(), " ", h.get_size(), "  høyde i (100, 200): ", w.get_value("elev_m", 100, 200))
+	var st := w.get_stats()
+	print("Statistikk: ", st)
+	assert(st["flatbygdene_coast_cells"] == 0)
+	print("Startsteder: ", w.get_start_sites().size(), "  fiskeplasser: ", w.get_fish_features().size())
+	assert(w.get_start_sites().size() >= 6)
+	for n in w.get_layer_names():
+		assert(w.get_layer_image(n) != null)
 	w.generate(42, {})
 	assert(w.get_info()["shape"] == info["shape"])  # deterministisk
 	print("RØYKTEST OK -> ", ProjectSettings.globalize_path("user://smoke_terreng.png"))

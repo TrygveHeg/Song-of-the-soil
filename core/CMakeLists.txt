@@ -13,6 +13,7 @@ add_library(sots_core STATIC
   src/noise.cpp
   src/hydrology.cpp
   src/world.cpp
+  src/world_resources.cpp
   src/render.cpp
 )
 target_include_directories(sots_core PUBLIC include)
