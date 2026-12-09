@@ -53,6 +53,9 @@ struct Building {
     BuildingState state = BuildingState::Site;
     int timber_delivered = 0, timber_reserved = 0;          // byggetomt
     int stone_delivered = 0, stone_reserved = 0;            // M8: byggetomt
+    // M8: steinbrudd: stein i stakken, reservert for bæring, stein under arbeid, og rikhet (fast fra plassering)
+    int stone_stack = 0, stone_stack_reserved = 0, quarry_reserved = 0;
+    float quarry_richness = 0;
     int work_done = 0;
     int workers_wanted = 0;
     std::vector<int> workers;                               // person-id

@@ -444,9 +444,12 @@ String SotsSettlement::task_text(int id) const {
         case sots::JobKind::WarmUp: return "varmer seg";
         case sots::JobKind::Sow: return String::utf8("sår på ") + building_label(j.building);
         case sots::JobKind::Harvest: return String::utf8("høster på ") + building_label(j.building);
-        case sots::JobKind::HaulFromStack:
-            return String::utf8(sim_->building_types()[sim_->buildings()[j.building].type].field ? "henter korn fra " : "henter ved fra ") +
+        case sots::JobKind::HaulFromStack: {
+            const sots::BuildingType& st = sim_->building_types()[sim_->buildings()[j.building].type];
+            return String::utf8(st.field ? "henter korn fra " : st.quarry ? "henter stein fra " : "henter ved fra ") +
                    building_label(j.building);
+        }
+        case sots::JobKind::Quarry: return "bryter stein";
         case sots::JobKind::FetchTimber:
             return j.stage == 0 ? String::utf8("henter tømmer til ") + building_label(j.dest_building)
                                 : String::utf8("bærer tømmer til ") + building_label(j.dest_building);
@@ -458,8 +461,8 @@ String SotsSettlement::task_text(int id) const {
         case sots::JobKind::Fell: return "feller tre";
         case sots::JobKind::Clear: return String("rydder tomta til ") + building_label(j.dest_building);
         case sots::JobKind::HaulToSite:
-            return j.stage == 0 ? String::utf8("henter tømmer til ") + building_label(j.dest_building)
-                                : String::utf8("bærer tømmer til ") + building_label(j.dest_building);
+            return (j.stage == 0 ? String::utf8("henter ") : String::utf8("bærer ")) + good_name(static_cast<int>(j.good)) +
+                   " til " + building_label(j.dest_building);
         case sots::JobKind::Build: return String("bygger ") + building_label(j.dest_building);
         default: break;
     }
@@ -477,6 +480,7 @@ Array SotsSettlement::get_building_types() const {
         d["w"] = t.w;
         d["h"] = t.h;
         d["cost_timber"] = t.cost_timber;
+        d["cost_stone"] = t.cost_stone;
         d["slots"] = t.slots;
         d["field"] = t.field;
         d["walkable"] = t.walkable;
@@ -519,6 +523,15 @@ Array SotsSettlement::get_buildings() const {
         d["state"] = b.state == sots::BuildingState::Done ? "ferdig" : b.state == sots::BuildingState::Removed ? "revet" : "tomt";
         d["timber_delivered"] = b.timber_delivered;
         d["timber_cost"] = t.cost_timber;
+        d["stone_delivered"] = b.stone_delivered;
+        d["stone_cost"] = t.cost_stone;
+        d["stone_stack"] = b.stone_stack;
+        d["quarry"] = t.quarry;
+        d["quarry_richness"] = b.quarry_richness;
+        PackedStringArray accepts;
+        for (sots::Good g : t.accepts) accepts.push_back(kGoodKeys[static_cast<int>(g)]);
+        d["accepts"] = accepts;
+        d["spoil_factor"] = t.spoil_factor;
         d["work_done"] = b.work_done;
         d["work_total"] = t.work;
         Array workers;
@@ -663,6 +676,8 @@ String SotsSettlement::get_place_reason(const String& type_id, int x, int y) con
     const sots::BuildingType& bt = sim_->building_types()[t];
     if (x < 0 || y < 0 || x + bt.w > sim_->cost().w || y + bt.h > sim_->cost().h) return String::utf8("utenfor kartet");
     if (!sim_->field_ok(t, x, y)) return String::utf8("for kort vekstsesong");
+    if (!sim_->quarry_ok(t, x, y))
+        return String::utf8("for lite stein her (%d %%)") % Array::make(static_cast<int>(std::lround(sim_->quarry_stone(t, x, y) * 100)));
     return String::utf8("kan ikke bygges her");
 }
 

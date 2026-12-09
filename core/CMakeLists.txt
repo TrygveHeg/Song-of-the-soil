@@ -27,6 +27,7 @@ add_library(sots_core STATIC
   src/settlement_family.cpp
   src/settlement_save.cpp
   src/settlement_build.cpp
+  src/settlement_quarry.cpp
 )
 target_include_directories(sots_core PUBLIC include)
 if(MSVC)

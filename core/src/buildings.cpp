@@ -80,9 +80,12 @@ bool placement_ok(const Valley& v, const Grid<uint8_t>& objects, const GridI& oc
             if (v.ocean[i] || v.lake[i] || v.river[i]) return false;
             uint8_t g = v.ground[i];
             if (g == kGOcean || g == kGLake || g == kGRiver || g == kGIce) return false;
-            if (object_kind(objects[i]) == kOBoulder) return false;
+            // M8: et steinbrudd kan stå over steinblokker (de ryddes); blokkene har ingen region
+            const bool boulder = object_kind(objects[i]) == kOBoulder;
+            if (boulder && !t.quarry) return false;
             if (v.slope[i] > max_slope) return false;
             if (occupied[i] >= 0) return false;
+            if (boulder) continue;
             int r = regions[i];
             if (r < 0) return false;
             if (region == -2) region = r;

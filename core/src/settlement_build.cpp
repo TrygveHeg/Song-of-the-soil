@@ -20,6 +20,7 @@ std::string Settlement::demolish_block_reason(int id) const {
     }
     if (t.field && b.grain_stack > 0) return "Åkeren har korn i stakken";
     if (t.firewood_per_timber > 0 && (b.firewood > 0 || b.timber_in > 0)) return "Vedskjulet har ved eller tømmer";
+    if (t.quarry && b.stone_stack > 0) return "Steinbruddet har stein i stakken";
     return "";
 }
 

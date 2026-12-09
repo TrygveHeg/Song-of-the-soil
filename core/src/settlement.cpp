@@ -101,7 +101,7 @@ bool Settlement::can_place(int type, int x, int y) const {
     if (type < 0 || type >= static_cast<int>(types_.size()) || occupied_.size() == 0) return false;
     return placement_ok(*v_, objects_, occupied_, regions_, region_sizes_, p_.min_region, p_.max_build_slope,
                         types_[type], x, y) &&
-           field_ok(type, x, y);
+           field_ok(type, x, y) && quarry_ok(type, x, y);
 }
 
 int Settlement::building_at(int x, int y) const {
@@ -133,7 +133,7 @@ int64_t Settlement::goods_in_world(Good g) const {
     for (const Building& b : buildings_) {
         n += b.stock[k];
         if (g == Good::Timber) n += b.timber_delivered;
-        if (g == Good::Stone) n += b.stone_delivered;
+        if (g == Good::Stone) n += b.stone_delivered + b.stone_stack;
         if (g == Good::Grain) n += b.grain_stack;
         if (g == Good::Firewood) n += b.firewood;
         if (g == Good::Timber) n += b.timber_in;
@@ -172,12 +172,15 @@ bool Settlement::place_building(int type, int x, int y) {
     b.x = x;
     b.y = y;
     bool trees = false;
-    const int region = regions_(x, y);  // hele fotavtrykket ligger i ett område (plasseringsregelen)
+    // Hele fotavtrykket ligger i ett område (plasseringsregelen); steinblokker (steinbrudd) har ingen region
+    int region = -1;
+    for (int yy = y; yy < y + t.h && region < 0; ++yy)
+        for (int xx = x; xx < x + t.w && region < 0; ++xx) region = regions_(xx, yy);
     for (int yy = y; yy < y + t.h; ++yy)
         for (int xx = x; xx < x + t.w; ++xx) {
             size_t i = static_cast<size_t>(yy) * v_->w + xx;
             occupied_[i] = b.id;
-            trees = trees || is_tree(objects_[i]);
+            trees = trees || is_tree(objects_[i]) || object_kind(objects_[i]) == kOBoulder;
             if (!t.walkable) {
                 cost_[i] = kImpassable;
                 regions_[i] = -1;
@@ -190,6 +193,7 @@ bool Settlement::place_building(int type, int x, int y) {
         b.reserved_tile.assign(b.field.size(), 0);
         b.frost_day = field_frost_day(type, x, y);
     }
+    if (t.quarry) b.quarry_richness = std::min(1.f, quarry_stone(type, x, y));
     buildings_.push_back(b);
     if (!t.walkable) {
         displace_agents(region);

@@ -2780,6 +2780,181 @@ static void test_demolish_stabbur() {
     CHECK(s.goods_in_world(Good::Timber) == timber - 10 + 5); // halve tømmerkostnaden på bakken
     CHECK(s.books_ok() && books);
 }
+// M8: steinbrudd. Alle lovlige steinbruddplasser innen 60 ruter fra opphavet (hvert 3. punkt).
+static std::vector<std::pair<int, int>> quarry_spots(const Settlement& s) {
+    std::vector<std::pair<int, int>> out;
+    const int q = s.type_index("steinbrudd");
+    for (int y = s.origin_y() - 60; y <= s.origin_y() + 60; y += 3)
+        for (int x = s.origin_x() - 60; x <= s.origin_x() + 60; x += 3)
+            if (s.can_place(q, x, y)) out.push_back({x, y});
+    return out;
+}
+
+static void test_quarry_place() {
+    PeopleData d = test_people_data();
+    Settlement s(std::make_shared<const Valley>(valley42()), d, 42);
+    CHECK(s.start(500, 500));
+    const int q = s.type_index("steinbrudd"), bur = s.type_index("stabbur");
+    auto spots = quarry_spots(s);
+    std::printf("steinbrudd: %zu lovlige plasser innen 60 ruter\n", spots.size());
+    CHECK(!spots.empty());
+    for (auto [x, y] : spots) CHECK(s.quarry_stone(q, x, y) >= 0.2f);
+    // En plass der et stabbur kan stå, men det er for lite stein: steinbrudd nektes
+    bool found = false;
+    for (int y = s.origin_y() - 30; y <= s.origin_y() + 30 && !found; ++y)
+        for (int x = s.origin_x() - 30; x <= s.origin_x() + 30 && !found; ++x)
+            if (s.can_place(bur, x, y) && s.can_place(bur, x + 1, y + 1) && s.quarry_stone(q, x, y) < 0.2f) {
+                found = true;
+                CHECK(!s.can_place(q, x, y) && !s.quarry_ok(q, x, y));
+            }
+    CHECK(found);
+}
+
+static int quarry_at(Settlement& s, int x, int y, int workers) {
+    const int q = s.type_index("steinbrudd");
+    s.command_place(q, x, y);
+    s.step();
+    const int b = s.building_at(x, y);
+    s.debug_finish_building(b);
+    if (workers > 0) s.command_set_workers(b, workers);
+    return b;
+}
+
+static void test_quarry_produces() {
+    PeopleData d = test_people_data();
+    Settlement s(std::make_shared<const Valley>(valley42()), d, 42);
+    CHECK(s.start(500, 500));
+    auto spots = quarry_spots(s);
+    CHECK(!spots.empty());
+    const int b = quarry_at(s, spots[0].first, spots[0].second, 4);
+    bool books = true, max_ok = true;
+    for (int t = 0; t < 3000; ++t) {
+        s.step();
+        if (t % 100 == 0) books = books && s.books_ok();
+        max_ok = max_ok && s.buildings()[b].stone_stack <= 30;
+    }
+    std::printf("steinbrudd: rikhet %.2f, %d stein i lager, %d i stakken\n", s.buildings()[b].quarry_richness,
+                s.stock_totals()[gi(Good::Stone)], s.buildings()[b].stone_stack);
+    CHECK(books && max_ok);
+    CHECK(s.stock_totals()[gi(Good::Stone)] > 0);
+    if (s.buildings()[b].stone_stack > 0) CHECK(s.demolish_block_reason(b) == "Steinbruddet har stein i stakken");
+}
+
+static void test_quarry_rate() {
+    PeopleData d = test_people_data();
+    auto v = std::make_shared<const Valley>(valley42());
+    Settlement probe(v, d, 42);
+    CHECK(probe.start(500, 500));
+    const int q = probe.type_index("steinbrudd");
+    auto spots = quarry_spots(probe);
+    CHECK(!spots.empty());
+    auto lo = spots[0], hi = spots[0];
+    for (auto sp : spots) {
+        if (probe.quarry_stone(q, sp.first, sp.second) < probe.quarry_stone(q, lo.first, lo.second)) lo = sp;
+        if (probe.quarry_stone(q, sp.first, sp.second) > probe.quarry_stone(q, hi.first, hi.second)) hi = sp;
+    }
+    const float rlo = probe.quarry_stone(q, lo.first, lo.second), rhi = probe.quarry_stone(q, hi.first, hi.second);
+    int64_t made[2] = {0, 0};
+    for (int k = 0; k < 2; ++k) {
+        Settlement s(v, d, 42);
+        CHECK(s.start(500, 500));
+        auto sp = k == 0 ? lo : hi;
+        quarry_at(s, sp.first, sp.second, 2);
+        for (int t = 0; t < 4000; ++t) s.step();
+        made[k] = s.goods_in_world(Good::Stone);
+    }
+    std::printf("steinbrudd: rikhet %.2f gir %lld stein, rikhet %.2f gir %lld\n", rlo, static_cast<long long>(made[0]), rhi,
+                static_cast<long long>(made[1]));
+    CHECK(rhi - rlo > 0.1f);
+    CHECK(made[1] > made[0]);
+}
+
+static void test_quarry_full_stack() {
+    PeopleData d = test_people_data();
+    SettlementParams p;
+    p.start_goods = {0, 0, 0, 0};
+    p.hunger_days = 100000;  // ingen mat (lageret rives), men ingen skal sulte i hjel i testen
+    Settlement s(std::make_shared<const Valley>(valley42()), d, 42, p);
+    CHECK(s.start(500, 500));
+    s.command_demolish(0);  // ingen lager: steinen blir liggende i stakken
+    s.step();
+    CHECK(s.buildings()[0].state == BuildingState::Removed);
+    auto spots = quarry_spots(s);
+    CHECK(!spots.empty());
+    const int b = quarry_at(s, spots[0].first, spots[0].second, 4);
+    int t = 0;
+    while (t < 8000 && s.buildings()[b].stone_stack < 30) { s.step(); ++t; }
+
+    CHECK(s.buildings()[b].stone_stack == 30);
+    bool quiet = true;
+    for (int k = 0; k < 300; ++k) {
+        s.step();
+        for (const Agent& a : s.agents()) quiet = quiet && a.job.kind != JobKind::Quarry;
+    }
+    CHECK(quiet && s.buildings()[b].stone_stack == 30 && s.buildings()[b].quarry_reserved == 0);
+    CHECK(s.books_ok());
+}
+
+// Gjennomgang: lageret steinen skal til, rives mens den er på vei; steinen bæres til det neste lageret
+static void test_quarry_store_demolished() {
+    PeopleData d = test_people_data();
+    SettlementParams p;
+    p.start_goods = {0, 0, 0, 0};   // startlageret er tomt og kan rives
+    p.hunger_days = 100000;
+    Settlement s(std::make_shared<const Valley>(valley42()), d, 42, p);
+    CHECK(s.start(500, 500));
+    auto spots = quarry_spots(s);
+    CHECK(!spots.empty());
+    quarry_at(s, spots[0].first, spots[0].second, 4);
+    bool hit = false;
+    for (int t = 0; t < 6000 && !hit; ++t) {
+        s.step();
+        bool bound = false;
+        for (const Agent& a : s.agents()) bound = bound || (a.job.kind == JobKind::HaulFromStack && a.job.dest_building == 0);
+        if (bound && s.stock_totals()[gi(Good::Stone)] == 0) {
+            s.command_demolish(0);
+            s.step();
+            hit = s.buildings()[0].state == BuildingState::Removed;
+        }
+    }
+    CHECK(hit);
+    CHECK(s.books_ok());
+    const int store = make_done(s, "lager", s.origin_x() + 12, s.origin_y() + 12, 0);
+    CHECK(store >= 0);
+    for (int t = 0; t < 3000; ++t) s.step();
+    int carrying = 0;
+    for (const Agent& a : s.agents()) carrying += a.carry_good == Good::Stone ? a.carry : 0;
+    std::printf("steinbrudd: lageret revet underveis; %d stein i det nye lageret, %d bæres\n",
+                s.buildings()[store].stock[gi(Good::Stone)], carrying);
+    CHECK(s.books_ok());
+    CHECK(s.buildings()[store].stock[gi(Good::Stone)] > 0);
+}
+
+static void test_quarry_clears_boulders() {
+    PeopleData d = test_people_data();
+    Settlement s(std::make_shared<const Valley>(valley42()), d, 42);
+    CHECK(s.start(500, 500));
+    const int q = s.type_index("steinbrudd");
+    int px = -1, py = -1;
+    for (int y = s.origin_y() - 60; y <= s.origin_y() + 60 && px < 0; ++y)
+        for (int x = s.origin_x() - 60; x <= s.origin_x() + 60 && px < 0; ++x) {
+            if (!s.can_place(q, x, y)) continue;
+            for (int yy = y; yy < y + 3; ++yy)
+                for (int xx = x; xx < x + 3; ++xx)
+                    if (object_kind(s.objects()(xx, yy)) == kOBoulder) { px = x; py = y; }
+        }
+    std::printf("steinbrudd over blokk: (%d, %d)\n", px, py);
+    CHECK(px >= 0);
+    if (px < 0) return;
+    s.command_place(q, px, py);
+    s.step();
+    const int b = s.building_at(px, py);
+    bool books = true;
+    CHECK(run_until_done(s, b, 12000, &books));
+    for (int yy = py; yy < py + 3; ++yy)
+        for (int xx = px; xx < px + 3; ++xx) CHECK(object_kind(s.objects()(xx, yy)) != kOBoulder);
+    CHECK(books);
+}
 
 int main() {
     test_valley_unchanged();
@@ -2869,6 +3044,12 @@ int main() {
     test_build_waits_for_stone();
     test_demolish_stone_site();
     test_demolish_stabbur();
+    test_quarry_place();
+    test_quarry_produces();
+    test_quarry_rate();
+    test_quarry_full_stack();
+    test_quarry_store_demolished();
+    test_quarry_clears_boulders();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;

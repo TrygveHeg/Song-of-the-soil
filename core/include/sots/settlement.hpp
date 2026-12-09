@@ -30,7 +30,7 @@ enum class AgentState : uint8_t { Idle = 0, WaitingForPath = 1, Walking = 2, Wor
 // FetchTimber (building = lager, dest_building = vedskjul), Chop (building = vedskjul),
 // HaulFirewood (building = vedskjul/lager det hentes fra, dest_building = huset, amount = ved)
 enum class JobKind : uint8_t { None, Deliver, PickupGround, Fell, HaulToSite, Build, Clear, HaulToStore, Eat, WarmUp,
-                               Sow, Harvest, HaulFromStack, FetchTimber, Chop, HaulFirewood };
+                               Sow, Harvest, HaulFromStack, FetchTimber, Chop, HaulFirewood, Quarry };
 struct Job {
     JobKind kind = JobKind::None;
     int target = -1, building = -1, dest_building = -1;
@@ -155,6 +155,10 @@ public:
     // Nærmeste ferdige lager som tar varen g (med plass need_space vektenheter / med varen på lager)
     int nearest_store(float x, float y, Good g, int need_space, bool need_stock) const;
     bool site_supplied(const Building& b) const;      // M8: tomta har fått alt tømmer og all stein
+    // M8: steinbrudd (settlement_quarry.cpp). quarry_stone = snittet av dalens stein-lag over fotavtrykket;
+    // quarry_ok er sann for andre typer og for steinbrudd med snitt >= quarry_min_stone.
+    float quarry_stone(int type, int x, int y) const;
+    bool quarry_ok(int type, int x, int y) const;
     const std::vector<BuildingType>& building_types() const { return types_; }
     bool can_place(int type, int x, int y) const;
     bool field_ok(int type, int x, int y) const;      // åker: snitt grow_days ≥ crop_days + margin (andre: true)
@@ -279,6 +283,10 @@ private:
     bool job_chopper(int id, Building& b);            // hugge ved → hente tømmer; false om ingenting å gjøre
     bool job_firewood_house(int id);                  // arbeidsfolk: ved fra vedskjul/lager → hus
     bool job_from_shed(int id);                       // arbeidsfolk: ved fra vedskjulets stakk → lager
+    bool job_quarry(int id, Building& b);             // M8: bryte stein; false når stakken er full
+    bool job_from_quarry(int id);                     // M8: arbeidsfolk: stein fra steinbruddets stakk → lager
+    struct StackRef { Good good; int* stack; int* reserved; };
+    StackRef stack_of(Building& b);                   // M8: åkerens, vedskjulets eller steinbruddets stakk
     void complete(Building& b);                       // tomt → ferdig; hus får husholdning
     void assign_house(Building& b);                   // husholdningen med lavest id som lever og mangler hus
     void vacate_if_empty(int household);              // alle døde: huset blir ledig
