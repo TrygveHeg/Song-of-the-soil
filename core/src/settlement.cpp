@@ -60,6 +60,7 @@ bool Settlement::start(int origin_x, int origin_y) {
     for (auto& h : founders_.households) { h.home_x = ox_; h.home_y = oy_; }
     workplace_.assign(founders_.people.size(), -1);
     const int home_region = regions_(ox_, oy_);
+    home_region_ = home_region;
     agents_.assign(founders_.people.size(), Agent{});
     for (auto& a : agents_) {
         int px = ox_, py = oy_;
@@ -129,6 +130,7 @@ bool Settlement::place_building(int type, int x, int y) {
     b.x = x;
     b.y = y;
     bool trees = false;
+    const int region = regions_(x, y);  // hele fotavtrykket ligger i ett område (plasseringsregelen)
     for (int yy = y; yy < y + t.h; ++yy)
         for (int xx = x; xx < x + t.w; ++xx) {
             size_t i = static_cast<size_t>(yy) * v_->w + xx;
@@ -141,24 +143,30 @@ bool Settlement::place_building(int type, int x, int y) {
         }
     if (t.cost_timber == 0 && t.work == 0 && !trees) b.state = BuildingState::Done;
     buildings_.push_back(b);
-    if (!t.walkable) displace_agents();
+    if (!t.walkable) {
+        displace_agents(region);
+        displace_ground(x, y, t.w, t.h);
+    }
     return true;
 }
 
-void Settlement::displace_agents() {
+void Settlement::displace_agents(int region) {
     for (Agent& a : agents_) {
         int ax = static_cast<int>(std::floor(a.x)), ay = static_cast<int>(std::floor(a.y));
         if (passable(ax, ay)) continue;
         bool moved = false;
-        for (int r = 1; r <= 20 && !moved; ++r)
-            for (int y = ay - r; y <= ay + r && !moved; ++y)
-                for (int x = ax - r; x <= ax + r; ++x) {
-                    if (std::max(std::abs(x - ax), std::abs(y - ay)) != r || !passable(x, y)) continue;
-                    a.x = x + 0.5f;
-                    a.y = y + 0.5f;
-                    moved = true;
-                    break;
-                }
+        // Først en rute i samme område som bygget, ellers hvilken som helst framkommelig
+        for (int pass = 0; pass < 2 && !moved; ++pass)
+            for (int r = 1; r <= 20 && !moved; ++r)
+                for (int y = ay - r; y <= ay + r && !moved; ++y)
+                    for (int x = ax - r; x <= ax + r; ++x) {
+                        if (std::max(std::abs(x - ax), std::abs(y - ay)) != r || !passable(x, y)) continue;
+                        if (pass == 0 && regions_(x, y) != region) continue;
+                        a.x = x + 0.5f;
+                        a.y = y + 0.5f;
+                        moved = true;
+                        break;
+                    }
         a.path.clear();
         a.path_i = 0;
         if (a.state == AgentState::Walking) {  // stien kan gå gjennom bygget: søk på nytt
@@ -166,6 +174,28 @@ void Settlement::displace_agents() {
             path_queue_.push_back(static_cast<int>(&a - agents_.data()));
         }
     }
+}
+
+void Settlement::displace_ground(int bx, int by, int w, int h) {
+    for (int yy = by; yy < by + h; ++yy)
+        for (int xx = bx; xx < bx + w; ++xx) {
+            auto it = ground_.find(yy * cost_.w + xx);
+            if (it == ground_.end()) continue;
+            const int count = it->second;
+            ground_.erase(it);
+            // Nærmeste framkommelige rute utenfor, ring for ring (fast rekkefølge); reservasjoner på den
+            // gamle ruta frigjøres når jobben mot den avbrytes
+            int dest = -1;
+            for (int r = 1; r <= 40 && dest < 0; ++r)
+                for (int y = yy - r; y <= yy + r && dest < 0; ++y)
+                    for (int x = xx - r; x <= xx + r; ++x)
+                        if (std::max(std::abs(x - xx), std::abs(y - yy)) == r && passable(x, y)) {
+                            dest = y * cost_.w + x;
+                            break;
+                        }
+            if (dest < 0) dest = yy * cost_.w + xx;  // ingen plass: bli liggende (regnskapet holder)
+            ground_[dest] += count;
+        }
 }
 
 bool Settlement::place_start_store() {
@@ -279,8 +309,11 @@ void Settlement::process_paths() {
             if (a.state != AgentState::WaitingForPath) continue;
             // Mål i et annet område (eller uframkommelig) kan ikke nås: ikke søk
             if (!passable(a.tx, a.ty) || regions_(a.tx, a.ty) != region_at(a.x, a.y)) {
-                if (a.job.kind != JobKind::None) job_failed(id);
-                else set_idle(a);
+                if (a.job.kind != JobKind::None && region_at(a.x, a.y) == home_region_) job_failed(id);
+                else {  // en nybygger utenfor bygdas område merker ingenting for de andre
+                    release_job(a);
+                    set_idle(a);
+                }
                 continue;
             }
             pf_->begin(static_cast<int>(std::floor(a.x)), static_cast<int>(std::floor(a.y)), a.tx, a.ty,

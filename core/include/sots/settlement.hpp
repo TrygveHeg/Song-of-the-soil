@@ -127,7 +127,9 @@ private:
     void apply_command(const Command& c);
     bool place_building(int type, int x, int y);    // uten kø; false om regelen ikke holder
     void remove_object(size_t i);                    // fjerner objekt, oppdaterer kost og endringsliste
-    void displace_agents();                          // flytt nybyggere ut av ruter som er blitt stengt
+    // Flytt nybyggere ut av ruter som er blitt stengt; foretrekk ruter i område region (bygget lå der)
+    void displace_agents(int region);
+    void displace_ground(int x, int y, int w, int h);  // flytt stokker ut av et nytt fotavtrykk
     bool place_start_store();
 
     // Arbeid (settlement_jobs.cpp)
@@ -181,6 +183,7 @@ private:
     std::vector<Command> commands_;
     int64_t tick_ = 0;
     int ox_ = -1, oy_ = -1;
+    int home_region_ = -1;           // bygdas område: bare nybyggere her merker mål «Kan ikke nås»
 };
 
 }  // namespace sots

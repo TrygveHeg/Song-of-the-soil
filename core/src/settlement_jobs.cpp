@@ -290,7 +290,7 @@ bool Settlement::job_labourer(int id) {
                 if (!site_open(b) || b.timber_delivered + b.timber_reserved >= types_[b.type].cost_timber) continue;
                 float d = dist2(a.x, a.y, (b.y + types_[b.type].h / 2) * cost_.w + b.x + types_[b.type].w / 2, cost_.w);
                 if (best >= 0 && d >= best_d) continue;
-                if (access_tile(b, a.x, a.y) < 0) { mark_unreachable(b.id); continue; }
+                if (access_tile(b, a.x, a.y) < 0) { if (region_at(a.x, a.y) == home_region_) mark_unreachable(b.id); continue; }
                 best = b.id;
                 best_d = d;
             }
@@ -311,7 +311,7 @@ bool Settlement::job_labourer(int id) {
             const BuildingType& t = types_[b.type];
             if (!site_open(b) || b.timber_delivered < t.cost_timber || b.work_done >= t.work || site_has_trees(b)) continue;
             int tile = access_tile(b, a.x, a.y);
-            if (tile < 0) { mark_unreachable(b.id); continue; }
+            if (tile < 0) { if (region_at(a.x, a.y) == home_region_) mark_unreachable(b.id); continue; }
             float d = dist2(a.x, a.y, tile, cost_.w);
             if (best < 0 || d < best_d) { best = b.id; best_tile = tile; best_d = d; }
         }
@@ -327,7 +327,7 @@ bool Settlement::job_labourer(int id) {
         float best_d = 0;
         for (const Building& b : buildings_) {
             if (!site_open(b)) continue;
-            if (site_has_trees(b) && access_tile(b, a.x, a.y) < 0) { mark_unreachable(b.id); continue; }
+            if (site_has_trees(b) && access_tile(b, a.x, a.y) < 0) { if (region_at(a.x, a.y) == home_region_) mark_unreachable(b.id); continue; }
             const BuildingType& t = types_[b.type];
             for (int y = b.y; y < b.y + t.h; ++y)
                 for (int x = b.x; x < b.x + t.w; ++x) {
@@ -447,7 +447,8 @@ void Settlement::finish_work(int id) {
         int x = static_cast<int>(std::floor(a.x)), y = static_cast<int>(std::floor(a.y));
         ground_[y * cost_.w + x] += yield;
         tree_reserved_.erase(j.target);
-        if (j.kind == JobKind::Clear) check_complete(buildings_[j.dest_building]);
+        // Også en tømmerhoggers tre kan stå på en tomt (plassert etter at hun tok jobben)
+        if (occupied_[j.target] >= 0) check_complete(buildings_[occupied_[j.target]]);
     }
     end_job(id);
 }

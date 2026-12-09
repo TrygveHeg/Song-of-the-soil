@@ -917,6 +917,115 @@ static void test_work_performance() {
 #endif
 }
 
+// I1: en tømmerhogger feller det siste treet på en lagertomt → lageret blir ferdig
+static void test_store_finished_by_woodcutter() {
+    PeopleData d = test_people_data();
+    Settlement s(share(forest_valley(160, 0.02, 4, 31)), d, 8);
+    CHECK(s.start(60, 60));
+    const int hut = s.type_index("tommerhogst"), store = s.type_index("lager");
+    int hx = 100, hy = 100;
+    while (!s.can_place(hut, hx, hy)) ++hx;
+    s.command_place(hut, hx, hy);
+    s.step();
+    const int id = s.building_at(hx, hy);
+    s.debug_finish_building(id);
+    s.command_set_workers(id, 1);
+    int sid = -1;
+    for (int t = 0; t < 4000 && sid < 0; ++t) {
+        s.step();
+        for (const Agent& a : s.agents()) {
+            if (sid >= 0 || a.job.kind != JobKind::Fell) continue;
+            int tx = a.job.target % 160, ty = a.job.target / 160;
+            for (int oy = 0; oy < 6 && sid < 0; ++oy)
+                for (int ox = 0; ox < 6 && sid < 0; ++ox) {
+                    int x = tx - ox, y = ty - oy, trees = 0;
+                    if (!s.can_place(store, x, y)) continue;
+                    for (int yy = y; yy < y + 6; ++yy)
+                        for (int xx = x; xx < x + 6; ++xx) trees += is_tree(s.objects()(xx, yy));
+                    if (trees != 1) continue;
+                    s.command_place(store, x, y);
+                    s.step();
+                    sid = s.building_at(x, y);
+                }
+        }
+    }
+    CHECK(sid >= 0);
+    if (sid < 0) return;
+    for (int t = 0; t < 3000 && s.buildings()[sid].state != BuildingState::Done; ++t) s.step();
+    CHECK(s.buildings()[sid].state == BuildingState::Done);
+}
+
+// I2: stokker under et nytt bygg flyttes ut, så de kan hentes
+static void test_logs_moved_out_of_building() {
+    PeopleData d = test_people_data();
+    SettlementParams p;
+    p.start_timber = 0;
+    std::vector<BuildingType> types = default_building_types();
+    for (BuildingType& t : types)
+        if (t.id == "lager") { t.w = 2; t.h = 2; t.capacity_per_tile = 1; }  // fullt fort: stokker blir liggende
+    Settlement s(share(forest_valley(160, 0.3, 4, 21)), d, types, 9, p);
+    CHECK(s.start(60, 60));
+    const int hut = s.type_index("tommerhogst"), house = s.type_index("tommerhus");
+    int hx = 100, hy = 100;
+    while (!s.can_place(hut, hx, hy)) ++hx;
+    s.command_place(hut, hx, hy);
+    s.step();
+    const int id = s.building_at(hx, hy);
+    s.debug_finish_building(id);
+    s.command_set_workers(id, 4);
+    for (int t = 0; t < 1500; ++t) s.step();
+    int hid = -1, bx = 0, by = 0;
+    for (auto& [tile, c] : s.ground_items()) {
+        int px = tile % 160, py = tile / 160;
+        for (int oy = 0; oy < 3 && hid < 0; ++oy)
+            for (int ox = 0; ox < 3 && hid < 0; ++ox)
+                if (s.can_place(house, px - ox, py - oy)) {
+                    bx = px - ox;
+                    by = py - oy;
+                    s.command_place(house, bx, by);
+                    s.step();
+                    hid = s.building_at(bx, by);
+                }
+        if (hid >= 0) break;
+    }
+    CHECK(hid >= 0);
+    if (hid < 0) return;
+    CHECK(s.timber_in_world() == s.timber_felled());
+    for (auto& [tile, c] : s.ground_items())
+        CHECK(chebyshev_to_rect(tile % 160, tile / 160, bx, by, 3, 3) > 0);
+}
+
+// I3: en nybygger som skyves ut av et nytt bygg, havner i samme område, og byggingen stopper ikke
+static void test_displaced_stays_in_region() {
+    PeopleData d = test_people_data();
+    Valley v = make_test_valley(160, 160);
+    // L-formet vann: ruta på skrå nordvest for huset (74, 59) ligger i et annet område
+    for (int x = 75; x < 160; ++x) set_lake(v, x, 59);
+    for (int y = 60; y < 160; ++y) set_lake(v, 74, y);
+    SettlementParams p;
+    p.min_region = 1000;  // sørøst-området er 85 × 100 ruter
+    Settlement s(share(std::move(v)), d, default_building_types(), 10, p);
+    CHECK(s.start(110, 100));
+    const int house = s.type_index("tommerhus");
+    CHECK(s.can_place(house, 75, 60));
+    s.command_all_go(75, 60);
+    bool there = false;
+    for (int t = 0; t < 3000 && !there; ++t) {
+        s.step();
+        for (const Agent& a : s.agents())
+            there = there || (static_cast<int>(std::floor(a.x)) == 75 && static_cast<int>(std::floor(a.y)) == 60);
+    }
+    CHECK(there);
+    s.command_place(house, 75, 60);
+    s.step();
+    const int hid = s.building_at(75, 60);
+    CHECK(hid >= 0);
+    if (hid < 0) return;
+    for (const Agent& a : s.agents()) CHECK(a.x >= 75.0f && a.y >= 60.0f);  // ingen over vannet
+    for (int t = 0; t < 6000 && s.buildings()[hid].state != BuildingState::Done; ++t) s.step();
+    CHECK(s.buildings()[hid].state == BuildingState::Done);
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -939,6 +1048,9 @@ int main() {
     test_full_store();
     test_blocked_path();
     test_unreachable_site();
+    test_store_finished_by_woodcutter();
+    test_logs_moved_out_of_building();
+    test_displaced_stays_in_region();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;
