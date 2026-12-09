@@ -63,6 +63,12 @@ func _init() -> void:
 	assert(bs[1]["state"] == "tomt" and bs[1]["timber_cost"] == 20)
 	assert(s.get_carrying().size() == 50)
 	assert(s.get_person(0).has("job") and s.get_person(0).has("task"))
+	# M6: gener, graviditet, søsken og slektstre
+	var p6: Dictionary = s.get_person(0)
+	assert(p6.has("genes") and p6.has("pregnant") and p6.has("siblings"))
+	assert(p6["genes"].size() == 5 and String(p6["genes"][0]["alleles"]).length() == 2)
+	var tree: Dictionary = s.get_family_tree(0)
+	assert(tree.has("children") and tree.has("parents") and tree.has("grandparents") and tree["self"].size() == 1)
 	s.step(400)
 	print("Bygg: ", s.get_buildings()[1], "  tømmer i lager: ", s.get_stock_total(), "  stokker: ", s.get_ground_items().size(), "  endringer: ", s.take_object_changes().size())
 	w.generate(42, {})

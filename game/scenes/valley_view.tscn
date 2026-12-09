@@ -129,6 +129,11 @@ autowrap_mode = 3
 [node name="Family" type="VBoxContainer" parent="UI/Person/VBox"]
 layout_mode = 2
 
+[node name="Tree" type="Button" parent="UI/Person/VBox"]
+layout_mode = 2
+focus_mode = 0
+text = "Slektstre"
+
 [node name="Building" type="PanelContainer" parent="UI"]
 visible = false
 anchors_preset = 1
@@ -212,6 +217,36 @@ horizontal_alignment = 1
 [node name="Back" type="Button" parent="UI/GameOver/VBox"]
 layout_mode = 2
 text = "Tilbake til kontinentet"
+
+[node name="FamilyTree" type="PanelContainer" parent="UI"]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -380.0
+offset_top = -220.0
+offset_right = 380.0
+offset_bottom = 220.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="UI/FamilyTree"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="UI/FamilyTree/VBox"]
+layout_mode = 2
+horizontal_alignment = 1
+
+[node name="Rows" type="VBoxContainer" parent="UI/FamilyTree/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Close" type="Button" parent="UI/FamilyTree/VBox"]
+layout_mode = 2
+focus_mode = 0
+text = "Lukk"
 
 [node name="Hover" type="Label" parent="UI"]
 anchors_preset = 2

@@ -1,4 +1,4 @@
-# Status – kartgenerering, nybyggere, økonomi og behov (M0–M5)
+# Status – kartgenerering, nybyggere, økonomi, behov og familier (M0–M6)
 
 *Oppsummering for nye tråder, både i Claude Code og i claude.ai-prosjektet «Song Of The Soil».
 Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/kartgenerering-status.md`.*
@@ -52,6 +52,18 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
   søyler for sult/varme/helse, åker i farger, vedstabler, røyk, varsler, «Bygda er tom».
   Design: `docs/superpowers/specs/2026-12-09-m5-behov-og-arstider-design.md`.
 
+- **M6 – Familier og arv:** Livsløpet er komprimert: ett spillår = fire leveår (`kTicksPerLifeYear` =
+  6000), så en generasjon tar ≈ 2 timer ved 1×. Ugifte voksne finner en partner (ikke søsken,
+  foreldre/barn eller besteforeldre) og flytter inn i et ledig hus eller hos den som har hus. Gifte
+  kvinner 18–42 år blir gravide når huset har ledig seng (tømmerhus: 8), og mor er mett og frisk;
+  barnet arver ett allel per gen fra hver forelder og får fars patronym. Fem gener (`genes.json`) gir
+  hver sin egenskap ved «aa»: sterk (feller/hogger raskere), frisk (helsen faller saktere), kortlivet
+  (dør tidligere), flink med hendene (bygger raskere), trassig. Nøysom spiser mindre; barn sulter med
+  halv fart; et barn som sulter i 20 dager mister sterk og frisk. Alderdom fra 50 år; gamle over 60
+  slutter å arbeide. I Godot: gener, «gravid», søsken og slektstre (tre generasjoner, døde med †),
+  barn tegnes mindre, hendelser for bryllup og fødsler.
+  Design: `docs/superpowers/specs/2026-12-09-m6-familier-og-arv-design.md`.
+
 ## Rettet etter første kjøring i Godot
 - Forekomster i dalen: antallet fulgte bare kontinentets malmverdier, som er 0 i det meste av
   lavlandet, så startstedsdalene fikk 0 forekomster. Nå følger antallet forholdene i dalen selv
@@ -63,8 +75,9 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 - Generering i bakgrunnstråd, fargeskalaer og tegnforklaring på overlegg, grunnformer fra JSON.
 - Dalkart: spillbarhetskontroll for startsteder, litt stripete bekkemønster i bratte fjordlier.
 
-## Gjenstår etter M5
-- Ingen fødsler, aldring gjennom år eller jakt/fiske ennå. Rive, flytte eller avbryte bygg kommer senere.
+## Gjenstår etter M6
+- Humør, sorg og sykdom; mutasjoner og innavl. Jakt/fiske. Rive, flytte eller avbryte bygg kommer senere.
+- `generate_founders` henger med mange personer (> ≈ 60 barn, PORTING M3 #7).
 - Balansen er grov (sult på 30 dager, vedforbruk 0,15 per dag per hus); juster etter spilling.
 - Plassholdergrafikk: trær fra `tools/make_object_atlas.py`, bygg tegnes med `_draw`; byttes mot ekte sprites.
 

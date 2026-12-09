@@ -21,9 +21,10 @@ core/          Ren C++17, ingen Godot-avhengighet. All simulering og kartgenerer
                  valley.cpp (dalkart, M2), render.cpp, world_internal.hpp,
                  objects.cpp, pathfinding.cpp, people.cpp, settlement.cpp (nybyggere, M3),
                  buildings.cpp, settlement_jobs.cpp (bygg, arbeid og varer, M4),
-                 settlement_needs.cpp (kalender og behov), settlement_farm.cpp (åker, ved, hus, M5)
+                 settlement_needs.cpp (kalender og behov), settlement_farm.cpp (åker, ved, hus, M5),
+                 settlement_family.cpp (partnere, fødsler, arv, alderdom, M6)
   tools/         mapgen_cli.cpp – genererer kart fra kommandolinjen og skriver PPM-bilder
-  tests/         test_core.cpp (kart) og test_sim.cpp (M3–M5) – enkle tester uten rammeverk (ctest)
+  tests/         test_core.cpp (kart) og test_sim.cpp (M3–M6) – enkle tester uten rammeverk (ctest)
 extension/     GDExtension: tynt lag mellom core og Godot
   godot-cpp/     git-submodul (gren 4.5, fungerer med Godot 4.5+ inkl. 4.7)
   src/           register_types.cpp, sots_world.{h,cpp} (SotsWorld), sots_valley.{h,cpp} (SotsValley),
@@ -79,6 +80,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M3 (nybyggere som går): ferdig – bosetting, klokke, veifinning, personer, trær. Se `docs/STATUS.md`.
 - M4 (økonomi): ferdig – lager, tømmerhogst, tømmerhus, hogst, bæring, bygging, husholdninger flytter inn.
 - M5 (behov og årstider): ferdig – årstider, kulde, sult/varme/helse, død, åker, vedskjul, oppvarming.
+- M6 (familier og arv): ferdig – leveår, partnere, fødsler, genarv, egenskaper med virkning, alderdom, slektstre.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -106,6 +108,10 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   har `stock`, `firewood`, `heated`, `field`, `growth`, `frost_day`, `grain_stack` m.m.; `get_person`
   har `hunger`, `warmth`, `health`, `dead`. Vareregnskapet (`start + produsert == i verden + brukt + tapt`)
   sjekkes i testene (`books_ok`).
+  M6: alder er i leveår (`kTicksPerLifeYear` = 6000, 4 per spillår; kalenderen bruker fortsatt
+  `kTicksPerYear`). `get_person` har `pregnant`, `genes` (`{name, alleles, expressed}`), `siblings`,
+  `stunted`; `get_family_tree(id)` gir `grandparents/parents/self/partner/siblings/children/grandchildren`.
+  Personer legges til underveis (fødsler): alle per-person-vektorer vokser, id endres aldri.
 - Når Godot-editoren er åpen, er `game/bin/libsots…dll` låst. Gi den nytt navn (`.dll.old`) før
   `scons`, og slett `.old`-fila når editoren er lukket.
 - Veisøk har et telt budsjett (`SettlementParams::path_budget`, 6000 utvidede ruter per tick) i

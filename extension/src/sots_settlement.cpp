@@ -15,7 +15,7 @@ const char* kStateNames[] = {"ledig", "venter på vei", "går", "arbeider", "dø
 const char* kSeasonNames[] = {"vår", "sommer", "høst", "vinter"};
 const int kSeasonStart[] = {0, 60, 150, 210};
 const char* kSeasonEvents[] = {"Våren er kommet", "Sommeren er kommet", "Høsten er kommet", "Vinteren er kommet"};
-const char* kDeathCauses[] = {"", "sult", "kulde", "sult og kulde"};
+const char* kDeathCauses[] = {"", "sult", "kulde", "sult og kulde", "alderdom"};
 const char* kGoodKeys[] = {"tommer", "ved", "korn"};
 // Varselgrenser for varsellinja og fargene: sulten/fryser før helsen faller
 constexpr float kHungryAt = 0.9f, kFreezingAt = 0.25f;
@@ -35,6 +35,7 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_sexes"), &SotsSettlement::get_sexes);
     ClassDB::bind_method(D_METHOD("get_ages"), &SotsSettlement::get_ages);
     ClassDB::bind_method(D_METHOD("get_person", "id"), &SotsSettlement::get_person);
+    ClassDB::bind_method(D_METHOD("get_family_tree", "id"), &SotsSettlement::get_family_tree);
     ClassDB::bind_method(D_METHOD("get_person_at", "x", "y", "radius"), &SotsSettlement::get_person_at);
     ClassDB::bind_method(D_METHOD("get_path", "id"), &SotsSettlement::get_path);
     ClassDB::bind_method(D_METHOD("get_object_image"), &SotsSettlement::get_object_image);
@@ -70,11 +71,22 @@ bool SotsSettlement::start(const Ref<SotsValley>& valley, int x, int y, const Di
     for (int i = 0; i < female.size(); ++i) pd.female.push_back(utf8(female[i]));
     Array traits = data.get("traits", Array());
     trait_names_.clear();
-    for (int i = 0; i < traits.size(); ++i) trait_names_.push_back(String(Dictionary(traits[i]).get("name", "")));
+    for (int i = 0; i < traits.size(); ++i) {
+        trait_names_.push_back(String(Dictionary(traits[i]).get("name", "")));
+        pd.trait_ids.push_back(utf8(Dictionary(traits[i]).get("id", "")));
+    }
     pd.trait_count = static_cast<int>(trait_names_.size());
     Array genes = data.get("genes", Array());
-    for (int i = 0; i < genes.size(); ++i)
-        pd.gene_allele_counts.push_back(static_cast<int>(PackedStringArray(Dictionary(genes[i]).get("alleles", PackedStringArray())).size()));
+    gene_names_.clear();
+    gene_alleles_.clear();
+    for (int i = 0; i < genes.size(); ++i) {
+        Dictionary g = genes[i];
+        PackedStringArray alleles = g.get("alleles", PackedStringArray());
+        pd.gene_allele_counts.push_back(static_cast<int>(alleles.size()));
+        pd.gene_trait.push_back(sots::trait_index(pd, utf8(g.get("trait", ""))));
+        gene_names_.push_back(String(g.get("name", "")));
+        gene_alleles_.push_back(alleles);
+    }
     ERR_FAIL_COND_V_MSG(pd.male.empty() || pd.female.empty(), false, "SotsSettlement: navnelistene er tomme");
 
     std::vector<sots::BuildingType> types;
@@ -103,6 +115,7 @@ bool SotsSettlement::start(const Ref<SotsValley>& valley, int x, int y, const Di
         t.chop_ticks = read_int(b, "chop_ticks", 0);
         t.timber_capacity = read_int(b, "timber_capacity", 0);
         t.firewood_capacity = read_int(b, "firewood_capacity", 0);
+        t.beds = read_int(b, "beds", 0);
         ERR_FAIL_COND_V_MSG(t.id.empty() || t.w < 1 || t.h < 1, false, "SotsSettlement: ugyldig byggtype");
         types.push_back(t);
     }
@@ -178,7 +191,7 @@ PackedFloat32Array SotsSettlement::get_ages() const {
     PackedFloat32Array a;
     if (!ready()) return a;
     for (auto& p : sim_->people())
-        a.push_back(static_cast<float>(static_cast<double>(sim_->tick() - p.birth_tick) / sots::kTicksPerYear));
+        a.push_back(static_cast<float>(static_cast<double>(sim_->tick() - p.birth_tick) / sots::kTicksPerLifeYear));
     return a;
 }
 
@@ -188,6 +201,33 @@ Variant SotsSettlement::person_ref(int id) const {
     Dictionary d;
     d["id"] = id;
     d["name"] = gstr(p.first_name + " " + p.patronym);
+    d["dead"] = p.dead;
+    return d;
+}
+
+Dictionary SotsSettlement::get_family_tree(int id) const {
+    Dictionary d;
+    ERR_FAIL_COND_V_MSG(!ready() || id < 0 || id >= get_person_count(), d, "SotsSettlement: ukjent person");
+    const auto& people = sim_->people();
+    auto refs = [&](const std::vector<int>& ids) {
+        Array a;
+        for (int i : ids)
+            if (i >= 0) a.push_back(person_ref(i));
+        return a;
+    };
+    const sots::Person& p = people[id];
+    std::vector<int> parents{p.father, p.mother}, grand, grandkids;
+    for (int par : parents)
+        if (par >= 0) { grand.push_back(people[par].father); grand.push_back(people[par].mother); }
+    for (int c : p.children)
+        for (int g : people[c].children) grandkids.push_back(g);
+    d["grandparents"] = refs(grand);
+    d["parents"] = refs(parents);
+    d["self"] = refs({id});
+    d["partner"] = refs({p.partner});
+    d["siblings"] = refs(sim_->siblings(id));
+    d["children"] = refs(p.children);
+    d["grandchildren"] = refs(grandkids);
     return d;
 }
 
@@ -201,7 +241,26 @@ Dictionary SotsSettlement::get_person(int id) const {
     d["first_name"] = gstr(p.first_name);
     d["patronym"] = gstr(p.patronym);
     d["sex"] = p.sex == sots::Sex::Male ? "mann" : "kvinne";
-    d["age"] = static_cast<int>((sim_->tick() - p.birth_tick) / sots::kTicksPerYear);
+    d["age"] = sim_->life_age(id);
+    d["pregnant"] = sim_->pregnant(id);
+    d["stunted"] = p.stunted;
+    Array genes;
+    for (size_t g = 0; g < p.genome.genes.size(); ++g) {
+        Dictionary gd;
+        gd["name"] = g < static_cast<size_t>(gene_names_.size()) ? gene_names_[g] : String::num_int64(g);
+        String al;
+        for (uint8_t a : p.genome.genes[g]) {
+            const bool known = g < gene_alleles_.size() && a < gene_alleles_[g].size();
+            al += known ? gene_alleles_[g][a] : String::num_int64(a);
+        }
+        gd["alleles"] = al;
+        gd["expressed"] = sots::gene_expressed(p.genome, static_cast<int>(g));
+        genes.push_back(gd);
+    }
+    d["genes"] = genes;
+    Array sibs;
+    for (int s : sim_->siblings(id)) sibs.push_back(person_ref(s));
+    d["siblings"] = sibs;
     PackedStringArray traits;
     for (int t : p.traits) traits.push_back(t < trait_names_.size() ? trait_names_[t] : String::num_int64(t));
     d["traits"] = traits;
@@ -277,8 +336,7 @@ String SotsSettlement::job_text(int id) const {
         return String::utf8("tømmerhogger ved ") + building_label(wp);
     }
     if (sim_->can_work(id)) return "arbeidsfolk";
-    int64_t age = (sim_->tick() - sim_->people()[id].birth_tick) / sots::kTicksPerYear;
-    return age < 15 ? "barn" : "eldre";
+    return sim_->life_age(id) < 15 ? "barn" : "eldre";
 }
 
 String SotsSettlement::task_text(int id) const {
@@ -483,6 +541,16 @@ Array SotsSettlement::take_events() {
                 break;
             case sots::EventKind::NoFirewood: text = building_label(e.a) + " er tom for ved"; break;
             case sots::EventKind::NewSeason: text = String::utf8(kSeasonEvents[e.a]); break;
+            case sots::EventKind::Birth: {
+                const sots::Person& c = sim_->people()[e.b];
+                text = gstr(sim_->people()[e.a].first_name) + String::utf8(" fikk ") +
+                       (c.sex == sots::Sex::Male ? String::utf8("en sønn: ") : String("en datter: ")) + gstr(c.first_name);
+                break;
+            }
+            case sots::EventKind::Marriage:
+                text = gstr(sim_->people()[e.a].first_name) + " og " + gstr(sim_->people()[e.b].first_name) +
+                       " har giftet seg";
+                break;
         }
         Dictionary d;
         d["tick"] = e.tick;

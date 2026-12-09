@@ -120,3 +120,16 @@ Design: `docs/superpowers/specs/2026-12-09-m5-behov-og-arstider-design.md`, plan
 1. [ ] Fødsler, aldring og arv (genene er ennå ikke uttrykt)
 2. [ ] Jakt, fiske og flere matvarer; kosthold
 3. [ ] Balanse etter spilling (sult, vedforbruk, avling)
+
+## M6 – Familier og arv ✅
+Design: `docs/superpowers/specs/2026-12-09-m6-familier-og-arv-design.md`, plan: `docs/superpowers/plans/2026-12-09-m6-familier-og-arv.md`.
+- [x] Leveår (4 per spillår) og egenskaper fra gener (`core/src/people.cpp`)
+- [x] Graviditet, fødsel og arv; partnere og flytting; alderdom (`core/src/settlement_family.cpp`)
+- [x] Egenskapenes virkning (kortlivet, nøysom, frisk, sterk, flink med hendene) og sult i oppveksten
+- [x] Determinisme og vekst over 10 spillår (≈ 180 levende, < 1 ms maks)
+- [x] Godot: gener, graviditet, søsken, slektstre, hendelser, barn mindre
+
+### Gjenstår / ideer
+1. [ ] Humør og sorg ved dødsfall i familien; utholdende og trassig får virkning
+2. [ ] Mutasjoner, innavlsrisiko, regionale trekk
+3. [ ] Grunnleggersøsken kan få samme fornavn

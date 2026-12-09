@@ -5,7 +5,8 @@
   "alleles": [
    "A",
    "a"
-  ]
+  ],
+  "trait": "sterk"
  },
  {
   "id": "helse",
@@ -13,7 +14,8 @@
   "alleles": [
    "A",
    "a"
-  ]
+  ],
+  "trait": "frisk"
  },
  {
   "id": "levealder",
@@ -21,7 +23,8 @@
   "alleles": [
    "A",
    "a"
-  ]
+  ],
+  "trait": "kortlivet"
  },
  {
   "id": "handlag",
@@ -29,7 +32,8 @@
   "alleles": [
    "A",
    "a"
-  ]
+  ],
+  "trait": "flink_med_hendene"
  },
  {
   "id": "gemytt",
@@ -37,6 +41,7 @@
   "alleles": [
    "A",
    "a"
-  ]
+  ],
+  "trait": "trassig"
  }
 ]

@@ -87,6 +87,8 @@ var _game_over_shown := false
 @onready var resources: Label = $UI/Resources
 @onready var warnings: Label = $UI/Warnings
 @onready var game_over_panel: PanelContainer = $UI/GameOver
+@onready var family_tree_panel: PanelContainer = $UI/FamilyTree
+@onready var family_tree_rows: VBoxContainer = $UI/FamilyTree/VBox/Rows
 
 
 ## Kalles før scenen legges inn i treet
@@ -110,6 +112,8 @@ func _ready() -> void:
 	$UI/Building/VBox/Workers/Minus.pressed.connect(func(): _change_workers(-1))
 	$UI/Building/VBox/Workers/Plus.pressed.connect(func(): _change_workers(1))
 	$UI/GameOver/VBox/Back.pressed.connect(func(): closed.emit())
+	$UI/Person/VBox/Tree.pressed.connect(func(): show_family_tree(selected))
+	$UI/FamilyTree/VBox/Close.pressed.connect(func(): show_family_tree(-1))
 	carry_layer.draw.connect(_draw_carry)
 	preview.draw.connect(_draw_preview)
 	# Knappene skal ikke ta tastaturfokus: ellers spiser de mellomrom (pause) og Esc
@@ -427,11 +431,14 @@ func _update_settlers() -> void:
 	var sexes := settlement.get_sexes()
 	var ages := settlement.get_ages()
 	var needs := settlement.get_needs()
+	if mm.instance_count != pos.size():  # M6: nyfødte
+		mm.instance_count = pos.size()
 	for i in pos.size():
 		if needs[i] & 4:  # død: vises ikke
 			mm.set_instance_transform_2d(i, Transform2D(Vector2.ZERO, Vector2.ZERO, pos[i]))
 			continue
-		mm.set_instance_transform_2d(i, Transform2D(0.0, pos[i]))
+		var k := 0.5 + 0.5 * minf(ages[i], 15.0) / 15.0  # barn er mindre
+		mm.set_instance_transform_2d(i, Transform2D(Vector2(k, 0), Vector2(0, k), pos[i]))
 		var c := COLOR_MAN if sexes[i] == 0 else COLOR_WOMAN
 		if ages[i] < 15.0:
 			c = c.lightened(0.35)
@@ -461,8 +468,9 @@ func _update_person_panel() -> void:
 		return
 	var p := settlement.get_person(selected)
 	var t: Vector2i = p["target"]
-	var text := "%s\n%s, %d år\nEgenskaper: %s\nHusholdning %d\n" % [
-		p["name"], p["sex"], p["age"], ", ".join(p["traits"]), p["household"]]
+	var text := "%s\n%s, %d år%s\nEgenskaper: %s\nGener: %s\nHusholdning %d\n" % [
+		p["name"], p["sex"], p["age"], ", gravid" if p["pregnant"] else "",
+		", ".join(p["traits"]) if p["traits"].size() > 0 else "ingen", genes_text(p), p["household"]]
 	if p["dead"]:
 		text += "Død av %s" % p["death_cause"]
 	else:
@@ -481,11 +489,13 @@ func _rebuild_family_buttons() -> void:
 	var relations := [["Partner", p["partner"]], ["Far", p["father"]], ["Mor", p["mother"]]]
 	for c in p["children"]:
 		relations.append(["Barn", c])
+	for c in p["siblings"]:
+		relations.append(["Søsken", c])
 	for r in relations:
 		if r[1] == null:
 			continue
 		var b := Button.new()
-		b.text = "%s: %s" % [r[0], r[1]["name"]]
+		b.text = "%s: %s%s" % [r[0], r[1]["name"], " †" if r[1]["dead"] else ""]
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.focus_mode = Control.FOCUS_NONE
 		var id: int = r[1]["id"]
@@ -539,7 +549,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_ESCAPE:
-				if _placing != "":
+				if family_tree_panel.visible:
+					show_family_tree(-1)
+				elif _placing != "":
 					cancel_placement()
 				elif _settle_mode:
 					_settle_mode = false
@@ -629,3 +641,56 @@ func _show_hover() -> void:
 		valley.get_value("fertility", x, y), valley.get_value("tree_density", x, y),
 		valley.get_value("grow_days", x, y),
 		"   %s %.0f %%" % [valley.get_deposit_names()[dep], valley.get_value("deposit_richness", x, y) * 100.0] if dep > 0 else ""]
+
+
+## «Styrke Aa, Helse aa (frisk) …» – uttrykt anlegg vises med egenskapen i parentes
+func genes_text(p: Dictionary) -> String:
+	var parts := []
+	for g in p["genes"]:
+		parts.append("%s %s%s" % [g["name"], g["alleles"], " (uttrykt)" if g["expressed"] else ""])
+	return ", ".join(parts)
+
+
+## Slektstre (M6): besteforeldre, foreldre, personen med partner og søsken, barn og barnebarn.
+## id < 0 lukker panelet.
+func show_family_tree(id: int) -> void:
+	family_tree_panel.visible = id >= 0 and settlement != null
+	for c in family_tree_rows.get_children():
+		family_tree_rows.remove_child(c)
+		c.queue_free()
+	if not family_tree_panel.visible:
+		return
+	var t := settlement.get_family_tree(id)
+	$UI/FamilyTree/VBox/Title.text = "Slektstre – %s" % settlement.get_person(id)["name"]
+	var rows := [["Besteforeldre", t["grandparents"]], ["Foreldre", t["parents"]],
+		["", t["self"] + t["partner"] + t["siblings"]], ["Barn", t["children"]], ["Barnebarn", t["grandchildren"]]]
+	for r in rows:
+		var row := HBoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		var label := Label.new()
+		label.text = r[0]
+		label.custom_minimum_size = Vector2(110, 0)
+		row.add_child(label)
+		for ref in r[1]:
+			var b := Button.new()
+			b.text = "%s%s" % [ref["name"], " †" if ref["dead"] else ""]
+			b.focus_mode = Control.FOCUS_NONE
+			if ref["id"] == id:
+				b.modulate = Color(1.0, 0.9, 0.3)
+			elif ref["dead"]:
+				b.modulate = Color(0.7, 0.7, 0.7)
+			var pid: int = ref["id"]
+			b.pressed.connect(func(): select_person(pid); show_family_tree(pid))
+			row.add_child(b)
+		family_tree_rows.add_child(row)
+
+
+## Teksten i slektstreet (for tester): alle navn rad for rad
+func family_tree_text() -> String:
+	var lines := []
+	for row in family_tree_rows.get_children():
+		var parts := []
+		for c in row.get_children():
+			parts.append(c.text)
+		lines.append(" ".join(parts))
+	return "\n".join(lines)

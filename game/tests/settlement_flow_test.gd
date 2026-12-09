@@ -151,6 +151,18 @@ func _initialize() -> void:
 	view.show_game_over()
 	assert(view.get_node("UI/GameOver").visible)
 
+	# M6: gener i personpanelet og slektstre
+	var alive := 0
+	while s.get_person(alive)["dead"]:
+		alive += 1
+	view.select_person(alive)
+	assert(view.get_node("UI/Person/VBox/Text").text.contains("Gener:"))
+	view.show_family_tree(alive)
+	assert(view.get_node("UI/FamilyTree").visible)
+	assert(view.family_tree_text().contains(s.get_person(alive)["first_name"]))
+	view.show_family_tree(-1)
+	assert(not view.get_node("UI/FamilyTree").visible)
+
 	# Lukk dalen og åpne en ny
 	view.closed.emit()
 	view.queue_free()
