@@ -4663,6 +4663,7 @@ static void test_fishery_type() {
 // Dal 160×160: hav langs venstre kant (x 0–3, fisk 0,6), innsjø 8×8 ved (100, 80), dam på 3 ruter ved (40, 120)
 static Valley fish_valley() {
     Valley v = make_test_valley(160, 160);
+    v.t_winter = GridF(160, 160, 2.f);   // mild vinter: ingen fryser i hjel uten ved
     for (int y = 0; y < 160; ++y)
         for (int x = 0; x <= 3; ++x) { v.ocean(x, y) = 1; v.ground(x, y) = kGOcean; v.vegetation(x, y) = kVNone; v.fish(x, y) = 0.6f; }
     for (int y = 80; y < 88; ++y)
@@ -4694,6 +4695,74 @@ static void test_fishery_placement() {
     s.step();
     const int b = s.building_at(97, 82);
     CHECK(b >= 0 && std::abs(s.buildings()[b].fish_richness - 0.25f) < 1e-4f && !s.buildings()[b].fish_sea);
+}
+
+// ---- M14 oppgave 3: fiske og henting -------------------------------------------------------
+static int fishery_at(Settlement& s, int x, int y) { return make_done(s, "fiskebu", x, y, 2); }
+
+static void test_fishing() {
+    PeopleData d = test_people_data();
+    Settlement s(share(fish_valley()), d, default_building_types(), 5, calm_params(10));
+    CHECK(s.start(80, 80));
+    const int b = fishery_at(s, 97, 82);
+    CHECK(b >= 0);
+    if (b < 0) return;
+    bool blocked = false;
+    for (int t = 0; t < 1500; ++t) {
+        s.step();
+        if (s.buildings()[b].fish_stack > 0 && !blocked) {
+            blocked = true;
+            CHECK(s.demolish_block_reason(b) == "Fiskebua har fisk i stakken");
+        }
+    }
+    std::printf("fiskebu ved innsjø: %lld fisk på %d dager, %d i lager\n", static_cast<long long>(s.produced(Good::Fish)),
+                static_cast<int>(1500 / 65.75), s.stock_totals()[gi(Good::Fish)]);
+    CHECK(blocked && s.produced(Good::Fish) >= 4);
+    CHECK(s.stock_totals()[gi(Good::Fish)] > 0 || s.consumed(Good::Fish) > 0);
+    CHECK(s.books_ok());
+}
+
+// Ferskvann islegges om vinteren (resten i stakken hentes); havet fisker hele året
+static void test_fish_winter() {
+    PeopleData d = test_people_data();
+    for (int sea = 0; sea < 2; ++sea) {
+        Settlement s(share(fish_valley()), d, default_building_types(), 5, calm_params(10));
+        CHECK(s.start(80, 80));
+        const int b = sea ? fishery_at(s, 6, 80) : fishery_at(s, 97, 82);
+        CHECK(b >= 0);
+        if (b < 0) return;
+        CHECK(s.buildings()[b].fish_sea == (sea == 1));
+        run_to_day(s, 212);
+        const long long p0 = s.produced(Good::Fish);
+        run_to_day(s, 222);
+        const long long p1 = s.produced(Good::Fish);
+        std::printf("vinter, %s: %lld fisk før, %lld på ti vinterdager, %d i stakken\n", sea ? "hav" : "ferskvann", p0,
+                    p1 - p0, s.buildings()[b].fish_stack);
+        CHECK(p0 > 0);
+        if (sea) CHECK(p1 - p0 >= 3);
+        else CHECK(p1 - p0 <= 2 && s.buildings()[b].fish_stack == 0);   // bare fangster som var i gang
+        CHECK(s.books_ok());
+    }
+}
+
+static void test_fishery_collapse() {
+    PeopleData d = test_people_data();
+    Settlement s(share(fish_valley()), d, default_building_types(), 5, calm_params(10));
+    CHECK(s.start(80, 80));
+    const int b = fishery_at(s, 97, 82);
+    CHECK(b >= 0);
+    if (b < 0) return;
+    for (int t = 0; t < 3000 && !(s.buildings()[b].fish_stack >= 1 && s.buildings()[b].fish_reserved > 0); ++t) s.step();
+    CHECK(s.buildings()[b].fish_stack >= 1 && s.buildings()[b].fish_reserved > 0);
+    const long long lost0 = s.lost(Good::Fish);
+    const int stack = s.buildings()[b].fish_stack;
+    s.collapse(b);
+    CHECK(s.lost(Good::Fish) == lost0 + stack);
+    const Building& o = s.buildings()[b];
+    CHECK(o.fish_stack == 0 && o.fish_stack_reserved == 0 && o.fish_reserved == 0);
+    for (const Agent& a : s.agents()) CHECK(a.job.building != b && a.job.dest_building != b);
+    for (int t = 0; t < 500; ++t) s.step();
+    CHECK(s.books_ok());
 }
 
 // ---- M13 oppgave 1: byggtypen bro og plassering ------------------------------------------
@@ -5300,6 +5369,9 @@ int main() {
     test_eat_fish_order();
     test_fishery_type();
     test_fishery_placement();
+    test_fishing();
+    test_fish_winter();
+    test_fishery_collapse();
     test_bridge_type();
     test_bridge_placement();
     test_bridge_site_keeps_water();

@@ -121,6 +121,9 @@ void Settlement::release_job(Agent& a) {
         case JobKind::Quarry:
             --buildings_[j.building].quarry_reserved;
             break;
+        case JobKind::Fish:   // M14
+            --buildings_[j.building].fish_reserved;
+            break;
         case JobKind::FetchHay:
             if (j.stage == 0) {
                 Building& s = buildings_[j.building];
@@ -201,6 +204,7 @@ void Settlement::job_failed(int id) {
         case JobKind::HaulFromStack:
         case JobKind::Chop:
         case JobKind::Quarry:
+        case JobKind::Fish:
         case JobKind::Milk:
             mark_unreachable(j.building);
             break;
@@ -299,6 +303,7 @@ bool Settlement::choose_job(int id) {
                      : t.field                   ? job_farmer(id, wp)
                      : t.firewood_per_timber > 0 ? job_chopper(id, wp)
                      : t.quarry                  ? job_quarry(id, wp)
+                     : t.fishery                 ? job_fishery(id, wp)
                      : t.cows_capacity > 0       ? job_barn(id, wp)
                                                  : job_woodcutter(id, wp);
         if (found) return true;
@@ -459,7 +464,7 @@ bool Settlement::job_labourer(int id) {
     }
     // Ved fra vedskjulets stakk til lager, stein fra steinbruddet (M8)
     if (job_from_shed(id)) return true;
-    if (job_from_quarry(id)) return true;
+    if (job_from_stack(id)) return true;
     if (job_from_barn(id)) return true;
     // 4. Stokker på bakken hvor som helst → nærmeste lager med plass
     if (nearest_store(a.x, a.y, Good::Timber, goods_[gi(Good::Timber)].weight, false) >= 0) {
@@ -681,6 +686,13 @@ void Settlement::arrive(int id) {
             if (has_trait(id, t_strong_)) j.ticks_left = std::max(1, static_cast<int>(std::lround(j.ticks_left * p_.strong_factor)));
             return;
         }
+        case JobKind::Fish: {   // M14: «sterk» gjelder ikke fiske
+            const Building& b = buildings_[j.building];
+            if (b.state != BuildingState::Done) { release_job(a); end_job(id); return; }
+            a.state = AgentState::Working;
+            j.ticks_left = static_cast<int>(std::lround(types_[b.type].fish_ticks / std::max(p_.fish_min, b.fish_richness)));
+            return;
+        }
         case JobKind::HaulFirewood: {
             if (j.stage == 0) {  // ved kilden: ta veden og gå til huset
                 Building& s = buildings_[j.building];
@@ -766,6 +778,11 @@ void Settlement::finish_work(int id) {
         --b.quarry_reserved;
         ++b.stone_stack;
         ++produced_[gi(Good::Stone)];
+    } else if (j.kind == JobKind::Fish) {   // M14
+        Building& b = buildings_[j.building];
+        --b.fish_reserved;
+        ++b.fish_stack;
+        ++produced_[gi(Good::Fish)];
     } else if (j.kind == JobKind::Milk) {
         Building& b = buildings_[j.building];
         --b.milk_reserved;

@@ -21,6 +21,7 @@ std::string Settlement::demolish_block_reason(int id) const {
     if (t.field && b.grain_stack > 0) return t.meadow ? "Slåttenga har høy i stakken" : "Åkeren har korn i stakken";
     if (t.firewood_per_timber > 0 && (b.firewood > 0 || b.timber_in > 0)) return "Vedskjulet har ved eller tømmer";
     if (t.quarry && b.stone_stack > 0) return "Steinbruddet har stein i stakken";
+    if (t.fishery && b.fish_stack > 0) return "Fiskebua har fisk i stakken";   // M14
     if (t.cows_capacity > 0 && b.cheese_stack > 0) return t.seter ? "Setra har ost i stakken" : "Fjøset har ost i stakken";
     if (t.hay_rack && b.hay > 0) return "Hesja har høy";
     return "";
@@ -72,6 +73,8 @@ void Settlement::remove_building(int id, bool collapsed) {
     lost_[gi(t.crop_good())] += b.grain_stack;
     lost_[gi(Good::Timber)] += b.timber_in;
     lost_[gi(Good::Stone)] += b.stone_stack;
+    lost_[gi(Good::Fish)] += b.fish_stack;   // M14
+    b.fish_stack = b.fish_stack_reserved = b.fish_reserved = 0;
     lost_[gi(Good::Cheese)] += b.cheese_stack;
     b.grain_stack = b.stack_reserved = b.timber_in = b.timber_reserved_in = b.chop_reserved = 0;
     b.stone_stack = b.stone_stack_reserved = b.quarry_reserved = b.cheese_stack = b.cheese_stack_reserved = 0;

@@ -56,6 +56,7 @@ Settlement::StackRef Settlement::stack_of(Building& b) {
     if (t.hay_rack) return {Good::Hay, &b.hay, &b.hay_reserved_out};   // M10: tørt høy fra hesja (gras → høy)
     if (t.field) return {t.crop_good(), &b.grain_stack, &b.stack_reserved};
     if (t.quarry) return {Good::Stone, &b.stone_stack, &b.stone_stack_reserved};
+    if (t.fishery) return {Good::Fish, &b.fish_stack, &b.fish_stack_reserved};   // M14
     if (t.cows_capacity > 0) return {Good::Cheese, &b.cheese_stack, &b.cheese_stack_reserved};
     return {Good::Firewood, &b.firewood, &b.firewood_reserved_out};
 }
@@ -72,29 +73,46 @@ bool Settlement::job_quarry(int id, Building& b) {
     return true;
 }
 
-bool Settlement::job_from_quarry(int id) {
+bool Settlement::fishing_frozen(const Building& b) const { return !b.fish_sea && season() == Season::Winter; }
+
+bool Settlement::job_fishery(int id, Building& b) {
     Agent& a = agents_[id];
-    const int carry = goods_[gi(Good::Stone)].carry, weight = goods_[gi(Good::Stone)].weight;
+    const BuildingType& t = types_[b.type];
+    if (b.state != BuildingState::Done || fishing_frozen(b) || b.fish_stack + b.fish_reserved >= t.stack_capacity) return false;
+    const int tile = access_tile(b, a.x, a.y);
+    if (tile < 0) return false;
+    ++b.fish_reserved;
+    a.job = Job{JobKind::Fish, tile, b.id, -1, 0, 1};
+    request_path(id, tile);
+    return true;
+}
+
+bool Settlement::job_from_stack(int id) {
+    Agent& a = agents_[id];
     int best = -1;
     float best_d = 0;
-    for (const Building& b : buildings_) {
+    for (Building& b : buildings_) {
         const BuildingType& t = types_[b.type];
-        if (!t.quarry || b.state != BuildingState::Done || b.unreachable_until > tick_) continue;
-        // Fulle bører mens noen bryter; står bruddet stille, tas resten også (ellers blir én stein liggende)
-        const int avail = b.stone_stack - b.stone_stack_reserved;
-        const bool idle = b.workers.empty() && b.quarry_reserved == 0;
-        if (avail < (idle ? 1 : carry)) continue;
+        if (!(t.quarry || t.fishery) || b.state != BuildingState::Done || b.unreachable_until > tick_) continue;
+        const StackRef st = stack_of(b);
+        // Fulle bører mens noen arbeider; står stakken stille, tas resten også (ellers blir det liggende igjen)
+        const int avail = *st.stack - *st.reserved;
+        const bool idle = t.quarry ? b.workers.empty() && b.quarry_reserved == 0
+                                   : b.fish_reserved == 0 && (b.workers.empty() || fishing_frozen(b));
+        if (avail < (idle ? 1 : goods_[gi(st.good)].carry)) continue;
         float dx = b.x + b.w * 0.5f - a.x, dy = b.y + b.h * 0.5f - a.y, d = dx * dx + dy * dy;
         if (best < 0 || d < best_d) { best = b.id; best_d = d; }
     }
     if (best < 0) return false;
     Building& b = buildings_[best];
-    const int n = std::min(carry, b.stone_stack - b.stone_stack_reserved);
-    const int s = nearest_store(a.x, a.y, Good::Stone, n * weight, false);
+    const StackRef st = stack_of(b);
+    const int carry = goods_[gi(st.good)].carry, weight = goods_[gi(st.good)].weight;
+    const int n = std::min(carry, *st.stack - *st.reserved);
+    const int s = nearest_store(a.x, a.y, st.good, n * weight, false);
     if (s < 0) return false;
     const int tile = access_tile(b, a.x, a.y);
     if (tile < 0) return false;
-    b.stone_stack_reserved += n;
+    *st.reserved += n;
     buildings_[s].stock_reserved_in += n * weight;  // plassen holdes til hun er fremme
     a.job = Job{JobKind::HaulFromStack, tile, b.id, s, 0, 0, n};
     request_path(id, tile);

@@ -32,7 +32,7 @@ enum class AgentState : uint8_t { Idle = 0, WaitingForPath = 1, Walking = 2, Wor
 // HaulFirewood (building = vedskjul/lager det hentes fra, dest_building = huset, amount = ved)
 enum class JobKind : uint8_t { None, Deliver, PickupGround, Fell, HaulToSite, Build, Clear, HaulToStore, Eat, WarmUp,
                                Sow, Harvest, HaulFromStack, FetchTimber, Chop, HaulFirewood, Quarry,
-                               FetchHay, Milk, HangHay, Repair };
+                               FetchHay, Milk, HangHay, Repair, Fish /* M14 */ };
 struct Job {
     JobKind kind = JobKind::None;
     int target = -1, building = -1, dest_building = -1;
@@ -415,7 +415,9 @@ private:
     bool job_firewood_house(int id);                  // arbeidsfolk: ved fra vedskjul/lager → hus
     bool job_from_shed(int id);                       // arbeidsfolk: ved fra vedskjulets stakk → lager
     bool job_quarry(int id, Building& b);             // M8: bryte stein; false når stakken er full
-    bool job_from_quarry(int id);                     // M8: arbeidsfolk: stein fra steinbruddets stakk → lager
+    bool job_from_stack(int id);                      // M8/M14: arbeidsfolk: stein eller fisk fra stakken → lager
+    bool job_fishery(int id, Building& b);            // M14: fiske; false ved is eller full stakk
+    bool fishing_frozen(const Building& b) const;     // M14: ferskvannsbu om vinteren
     struct StackRef { Good good; int* stack; int* reserved; };
     StackRef stack_of(Building& b);                   // M8: åkerens, vedskjulets eller steinbruddets stakk (M9: fjøsets ost)
     // M9: fjøs (settlement_barn.cpp)
