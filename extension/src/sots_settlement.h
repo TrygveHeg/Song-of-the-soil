@@ -27,6 +27,10 @@ public:
     // data: {"male": [{"name", "genitive"}], "female": [...], "traits": [{"id","name","description"}],
     //        "genes": [{"id","name","alleles"}]} – se game/scripts/people_data.gd
     bool start(const Ref<SotsValley>& valley, int x, int y, const Dictionary& data, int64_t seed);
+    // M7: lagring. load_state beholder den gamle bosettingen og setter get_load_error() om bytene ikke passer.
+    PackedByteArray save_state() const;
+    bool load_state(const Ref<SotsValley>& valley, const Dictionary& data, const PackedByteArray& bytes);
+    String get_load_error() const { return load_error_; }
     void step(int n);
     int64_t get_tick() const;
     Dictionary get_calendar() const;
@@ -71,6 +75,9 @@ protected:
 
 private:
     bool ready() const { return sim_ != nullptr; }
+    // Leser navn, egenskaper, gener, byggtyper og varer fra data (også trait_names_ m.fl.)
+    bool parse_data(const Dictionary& data, sots::PeopleData& pd, std::vector<sots::BuildingType>& types,
+                    std::vector<sots::GoodType>& goods);
     Variant person_ref(int id) const;  // {id, name} eller null
     String building_label(int id) const;  // «Tømmerhus 3»
     String job_text(int id) const;
@@ -81,6 +88,7 @@ private:
     PackedStringArray trait_names_;
     PackedStringArray gene_names_;                 // M6: «Styrke» …
     std::vector<PackedStringArray> gene_alleles_;  // «A», «a» per gen
+    String load_error_;
 };
 
 }  // namespace godot

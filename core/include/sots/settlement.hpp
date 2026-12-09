@@ -129,7 +129,8 @@ public:
     std::vector<uint8_t> save() const;
     static std::unique_ptr<Settlement> load(std::shared_ptr<const Valley> v, const PeopleData& data,
                                             std::vector<BuildingType> types, const SettlementParams& p,
-                                            const uint8_t* bytes, size_t n, std::string* error);
+                                            const uint8_t* bytes, size_t n, std::string* error,
+                                            std::vector<GoodType> goods = default_goods());
     Settlement& operator=(const Settlement&) = delete;
 
     // Starter bosettingen ved nærmeste egnede rute; false om ingen finnes innen origin_search

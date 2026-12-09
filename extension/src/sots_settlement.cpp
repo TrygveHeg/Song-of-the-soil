@@ -25,6 +25,9 @@ int read_int(const Dictionary& d, const char* key, int def) { return d.get(key, 
 
 void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("start", "valley", "x", "y", "data", "seed"), &SotsSettlement::start);
+    ClassDB::bind_method(D_METHOD("save_state"), &SotsSettlement::save_state);
+    ClassDB::bind_method(D_METHOD("load_state", "valley", "data", "bytes"), &SotsSettlement::load_state);
+    ClassDB::bind_method(D_METHOD("get_load_error"), &SotsSettlement::get_load_error);
     ClassDB::bind_method(D_METHOD("step", "n"), &SotsSettlement::step);
     ClassDB::bind_method(D_METHOD("get_tick"), &SotsSettlement::get_tick);
     ClassDB::bind_method(D_METHOD("get_calendar"), &SotsSettlement::get_calendar);
@@ -62,6 +65,55 @@ void SotsSettlement::_bind_methods() {
 bool SotsSettlement::start(const Ref<SotsValley>& valley, int x, int y, const Dictionary& data, int64_t seed) {
     ERR_FAIL_COND_V_MSG(valley.is_null(), false, "SotsSettlement: mangler dal");
     sots::PeopleData pd;
+    std::vector<sots::BuildingType> types;
+    std::vector<sots::GoodType> goods;
+    if (!parse_data(data, pd, types, goods)) return false;
+    auto sim = std::make_unique<sots::Settlement>(valley->get_shared(), pd, std::move(types), static_cast<uint64_t>(seed),
+                                                  sots::SettlementParams(), std::move(goods));
+    if (!sim->start(x, y)) return false;
+    sim_ = std::move(sim);
+    return true;
+}
+
+PackedByteArray SotsSettlement::save_state() const {
+    PackedByteArray a;
+    ERR_FAIL_COND_V_MSG(!ready(), a, "SotsSettlement: ingen bosetting å lagre");
+    const std::vector<uint8_t> bytes = sim_->save();
+    a.resize(static_cast<int64_t>(bytes.size()));
+    std::memcpy(a.ptrw(), bytes.data(), bytes.size());
+    return a;
+}
+
+bool SotsSettlement::load_state(const Ref<SotsValley>& valley, const Dictionary& data, const PackedByteArray& bytes) {
+    load_error_ = "";
+    if (valley.is_null()) {
+        load_error_ = String::utf8("mangler dal");
+        return false;
+    }
+    // Navnene leses inn i kopier: en mislykket lasting skal ikke røre bosettingen som går
+    PackedStringArray old_traits = trait_names_, old_genes = gene_names_;
+    std::vector<PackedStringArray> old_alleles = gene_alleles_;
+    sots::PeopleData pd;
+    std::vector<sots::BuildingType> types;
+    std::vector<sots::GoodType> goods;
+    std::string error = "ugyldige data";
+    std::unique_ptr<sots::Settlement> sim;
+    if (parse_data(data, pd, types, goods))
+        sim = sots::Settlement::load(valley->get_shared(), pd, std::move(types), sots::SettlementParams(), bytes.ptr(),
+                                     static_cast<size_t>(bytes.size()), &error, std::move(goods));
+    if (!sim) {
+        trait_names_ = old_traits;
+        gene_names_ = old_genes;
+        gene_alleles_ = old_alleles;
+        load_error_ = String::utf8(error.c_str());
+        return false;
+    }
+    sim_ = std::move(sim);
+    return true;
+}
+
+bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, std::vector<sots::BuildingType>& types,
+                                std::vector<sots::GoodType>& goods) {
     Array male = data.get("male", Array());
     for (int i = 0; i < male.size(); ++i) {
         Dictionary m = male[i];
@@ -89,7 +141,6 @@ bool SotsSettlement::start(const Ref<SotsValley>& valley, int x, int y, const Di
     }
     ERR_FAIL_COND_V_MSG(pd.male.empty() || pd.female.empty(), false, "SotsSettlement: navnelistene er tomme");
 
-    std::vector<sots::BuildingType> types;
     Array bt = data.get("buildings", Array());
     for (int i = 0; i < bt.size(); ++i) {
         Dictionary b = bt[i];
@@ -121,7 +172,7 @@ bool SotsSettlement::start(const Ref<SotsValley>& valley, int x, int y, const Di
     }
     if (types.empty()) types = sots::default_building_types();
     // Varer: fast rekkefølge (tømmer, ved, korn); data fra goods.json overstyrer vekt og bæremengde
-    std::vector<sots::GoodType> goods = sots::default_goods();
+    goods = sots::default_goods();
     Array gd = data.get("goods", Array());
     for (int i = 0; i < gd.size(); ++i) {
         Dictionary g = gd[i];
@@ -136,10 +187,6 @@ bool SotsSettlement::start(const Ref<SotsValley>& valley, int x, int y, const Di
             }
         ERR_FAIL_COND_V_MSG(!known, false, "SotsSettlement: ukjent vare i goods.json");
     }
-    auto sim = std::make_unique<sots::Settlement>(valley->get_shared(), pd, std::move(types), static_cast<uint64_t>(seed),
-                                                  sots::SettlementParams(), std::move(goods));
-    if (!sim->start(x, y)) return false;
-    sim_ = std::move(sim);
     return true;
 }
 

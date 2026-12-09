@@ -252,7 +252,8 @@ std::vector<uint8_t> Settlement::save() const {
 
 std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, const PeopleData& data,
                                              std::vector<BuildingType> types, const SettlementParams& p,
-                                             const uint8_t* bytes, size_t n, std::string* error) {
+                                             const uint8_t* bytes, size_t n, std::string* error,
+                                             std::vector<GoodType> goods) {
     auto fail = [&](const std::string& msg) -> std::unique_ptr<Settlement> {
         if (error) *error = msg;
         return nullptr;
@@ -267,7 +268,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     if (w != v->w || h != v->h) return fail("lagringen hører til en annen dal");
     if (ntypes != types.size()) return fail("byggtypene er endret siden lagringen");
 
-    auto s = std::make_unique<Settlement>(v, data, std::move(types), 0, p);
+    auto s = std::make_unique<Settlement>(v, data, std::move(types), 0, p, std::move(goods));
     s->tick_ = r.i64();
     const uint64_t st = r.u64(), inc = r.u64();
     s->rng_.set_raw(st, inc);

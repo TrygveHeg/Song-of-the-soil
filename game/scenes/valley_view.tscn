@@ -256,3 +256,60 @@ offset_left = 8.0
 offset_top = -32.0
 offset_right = 1200.0
 offset_bottom = -8.0
+
+[node name="Pause" type="PanelContainer" parent="UI"]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -200.0
+offset_top = -180.0
+offset_right = 200.0
+offset_bottom = 180.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="UI/Pause"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="UI/Pause/VBox"]
+layout_mode = 2
+text = "Pause"
+horizontal_alignment = 1
+
+[node name="Resume" type="Button" parent="UI/Pause/VBox"]
+layout_mode = 2
+text = "Fortsett"
+
+[node name="Save" type="Button" parent="UI/Pause/VBox"]
+layout_mode = 2
+text = "Lagre"
+
+[node name="Load" type="Button" parent="UI/Pause/VBox"]
+layout_mode = 2
+text = "Last inn"
+
+[node name="Continent" type="Button" parent="UI/Pause/VBox"]
+layout_mode = 2
+text = "Tilbake til kontinentet"
+
+[node name="MainMenu" type="Button" parent="UI/Pause/VBox"]
+layout_mode = 2
+text = "Hovedmeny"
+
+[node name="Note" type="Label" parent="UI/Pause/VBox"]
+layout_mode = 2
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="LoadList" type="VBoxContainer" parent="UI/Pause/VBox"]
+visible = false
+layout_mode = 2
+
+[node name="Confirm" type="ConfirmationDialog" parent="UI"]
+title = "Forlate bygda?"
+ok_button_text = "Forlat"
+cancel_button_text = "Bli"
+dialog_text = "Bygda er ikke lagret siden siste endring. Vil du forlate den likevel?"

@@ -9,8 +9,13 @@ extends Node2D
 ## høyreklikk/Esc avbryter. Klikk på et bygg viser byggpanelet. Esc utenfor en modus lukker dalen.
 ## M5: årstid i klokka, ressurslinje med tre varer og folketall, varsellinje (sulter/fryser og siste
 ## hendelser), behov i personpanelet, åker/vedskjul/hus i byggpanelet, og «Bygda er tom» når alle er døde.
+## M7: Esc lukker først modus og paneler, deretter åpnes pausemenyen (Fortsett, Lagre, Last inn, Tilbake til
+## kontinentet, Hovedmeny). Å forlate en bygd som ikke er lagret siden siste tick krever bekreftelse.
+## Autolagring dag 0 hvert år fra år 2.
 
 signal closed
+signal to_main_menu
+signal load_requested(info: Dictionary)  # kartvisningen åpner lagringen (kan være en annen dal)
 
 const OVERLAYS := [
 	["Ingen", "", 0.0, 1.0],
@@ -60,6 +65,12 @@ var _object_image: Image
 var _preview_tile := Vector2i(-1, -1)
 var _events: Array = []            # [{text, left}] siste hendelser, nyeste sist
 var _game_over_shown := false
+var world_meta := {}               # {seed, options} fra kartvisningen, lagres med bygda
+var last_load_error := ""
+var _saved_tick := -1              # tick ved siste lagring
+var _autosaved_year := -1
+var _speed_before_pause := 1
+var _pending_leave := Callable()
 
 @onready var terrain: Sprite2D = $Terrain
 @onready var objects: Sprite2D = $Objects
@@ -89,6 +100,10 @@ var _game_over_shown := false
 @onready var game_over_panel: PanelContainer = $UI/GameOver
 @onready var family_tree_panel: PanelContainer = $UI/FamilyTree
 @onready var family_tree_rows: VBoxContainer = $UI/FamilyTree/VBox/Rows
+@onready var pause_panel: PanelContainer = $UI/Pause
+@onready var pause_note: Label = $UI/Pause/VBox/Note
+@onready var load_list: VBoxContainer = $UI/Pause/VBox/LoadList
+@onready var confirm: ConfirmationDialog = $UI/Confirm
 
 
 ## Kalles før scenen legges inn i treet
@@ -100,7 +115,7 @@ func _ready() -> void:
 	for o in OVERLAYS:
 		overlay_pick.add_item(o[0])
 	overlay_pick.item_selected.connect(func(_i): _update_overlay())
-	$UI/Panel/VBox/Back.pressed.connect(func(): closed.emit())
+	$UI/Panel/VBox/Back.pressed.connect(func(): confirm_leave(func(): closed.emit()))
 	markers.draw.connect(_draw_markers)
 	settle_button.pressed.connect(func():
 		_settle_mode = true
@@ -111,7 +126,19 @@ func _ready() -> void:
 	$UI/Panel/VBox/Speed/X10.pressed.connect(func(): set_speed(10))
 	$UI/Building/VBox/Workers/Minus.pressed.connect(func(): _change_workers(-1))
 	$UI/Building/VBox/Workers/Plus.pressed.connect(func(): _change_workers(1))
-	$UI/GameOver/VBox/Back.pressed.connect(func(): closed.emit())
+	$UI/GameOver/VBox/Back.pressed.connect(func(): confirm_leave(func(): closed.emit()))
+	$UI/Pause/VBox/Resume.pressed.connect(func(): show_pause_menu(false))
+	$UI/Pause/VBox/Save.pressed.connect(func():
+		var path := save_now()
+		pause_note.text = "Lagret som «%s»." % path.get_file().get_basename() if path != "" else "Lagring mislyktes.")
+	$UI/Pause/VBox/Load.pressed.connect(_show_load_list)
+	$UI/Pause/VBox/Continent.pressed.connect(func(): confirm_leave(func(): closed.emit()))
+	$UI/Pause/VBox/MainMenu.pressed.connect(func(): confirm_leave(func(): to_main_menu.emit()))
+	confirm.confirmed.connect(func():
+		var action := _pending_leave
+		_pending_leave = Callable()
+		if action.is_valid():
+			action.call())
 	$UI/Person/VBox/Tree.pressed.connect(func(): show_family_tree(selected))
 	$UI/FamilyTree/VBox/Close.pressed.connect(func(): show_family_tree(-1))
 	carry_layer.draw.connect(_draw_carry)
@@ -154,10 +181,88 @@ func settle_at(tile: Vector2i) -> bool:
 	if not s.start(valley, tile.x, tile.y, PeopleData.load_all(), int(valley.get_info()["seed"])):
 		status.text = "Kan ikke bosette her: for lite sammenhengende land i nærheten."
 		return false
+	_begin(s)
+	status.text = "Bygda er grunnlagt ved (%d, %d)." % [s.get_origin().x, s.get_origin().y]
+	return true
+
+
+## Laster en lagret bosetting i denne dalen. false (og last_load_error) om bytene ikke passer;
+## bygda som eventuelt går, beholdes da.
+func load_settlement(bytes: PackedByteArray) -> bool:
+	var s := SotsSettlement.new()
+	if not s.load_state(valley, PeopleData.load_all(), bytes):
+		last_load_error = s.get_load_error()
+		status.text = "Kunne ikke laste: %s." % last_load_error
+		return false
+	_begin(s)
+	_saved_tick = s.get_tick()
+	_autosaved_year = int(s.get_calendar()["year"])
+	set_speed(0)
+	status.text = "Bygda er lastet."
+	return true
+
+
+## Lagrer bygda (standard: ny fil med dato og tid). Gir filstien, eller "" om noe gikk galt.
+func save_now(path := "") -> String:
+	if settlement == null:
+		return ""
+	if path == "":
+		path = SaveGame.new_path()
+	var i := valley.get_info()
+	var info := {
+		"seed": world_meta.get("seed", 0), "options": world_meta.get("options", {}),
+		"valley_x": i["cx"], "valley_y": i["cy"], "tick": settlement.get_tick(),
+		"settlement": settlement.save_state(),
+	}
+	if SaveGame.save(path, info) != OK:
+		return ""
+	_saved_tick = settlement.get_tick()
+	return path
+
+
+## Gjør action straks om bygda er lagret (eller tom), ellers etter bekreftelse
+func confirm_leave(action: Callable) -> void:
+	if settlement == null or settlement.is_game_over() or settlement.get_tick() == _saved_tick:
+		action.call()
+		return
+	_pending_leave = action
+	confirm.popup_centered()
+
+
+func show_pause_menu(on: bool) -> void:
+	if on == pause_panel.visible:
+		return
+	pause_panel.visible = on
+	load_list.visible = false
+	pause_note.text = ""
+	$UI/Pause/VBox/Save.disabled = settlement == null
+	if on:
+		_speed_before_pause = speed
+		set_speed(0)
+	else:
+		set_speed(_speed_before_pause)
+
+
+func _show_load_list() -> void:
+	for c in load_list.get_children():
+		load_list.remove_child(c)
+		c.queue_free()
+	var saves := SaveGame.list()
+	pause_note.text = "Ingen lagringer ennå." if saves.is_empty() else ""
+	for e in saves:
+		var b := Button.new()
+		b.text = SaveGame.describe(e)
+		b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(func(): confirm_leave(func(): load_requested.emit(e)))
+		load_list.add_child(b)
+	load_list.visible = not saves.is_empty()
+
+
+## Felles for ny og lastet bosetting: tegning, byggemeny og paneler
+func _begin(s: SotsSettlement) -> void:
 	settlement = s
 	_settle_mode = false
 	settle_button.visible = false
-	status.text = "Bygda er grunnlagt ved (%d, %d)." % [s.get_origin().x, s.get_origin().y]
 	clock.visible = true
 	speed_row.visible = true
 	set_object_image(s.get_object_image())
@@ -175,12 +280,14 @@ func settle_at(tile: Vector2i) -> bool:
 	resources.visible = true
 	warnings.visible = true
 	refresh_buildings()
-	return true
 
 
 ## Én knapp per byggtype
 func _build_menu() -> void:
 	_types.clear()
+	for c in build_menu.get_children():
+		build_menu.remove_child(c)
+		c.queue_free()
 	for t in settlement.get_building_types():
 		_types[t["id"]] = t
 		var b := Button.new()
@@ -547,6 +654,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			camera.position -= event.relative / camera.zoom
 		_show_hover()
 	elif event is InputEventKey and event.pressed and not event.echo:
+		if pause_panel.visible:
+			if event.keycode == KEY_ESCAPE:
+				show_pause_menu(false)
+			return
 		match event.keycode:
 			KEY_ESCAPE:
 				if family_tree_panel.visible:
@@ -556,8 +667,12 @@ func _unhandled_input(event: InputEvent) -> void:
 				elif _settle_mode:
 					_settle_mode = false
 					status.text = ""
+				elif person_panel.visible:
+					select_person(-1)
+				elif building_panel.visible:
+					select_building(-1)
 				else:
-					closed.emit()
+					show_pause_menu(true)
 			KEY_SPACE:
 				set_speed(_last_speed if speed == 0 else 0)
 			KEY_F1:
@@ -593,6 +708,7 @@ func _process(delta: float) -> void:
 		camera.position += dir.normalized() * 800.0 * delta / camera.zoom.x
 	if settlement != null:
 		advance(delta)
+		_autosave()
 		_update_settlers()
 		_update_clock()
 		_apply_object_changes()
@@ -617,6 +733,16 @@ func _process(delta: float) -> void:
 				_update_person_panel()
 			if _debug:
 				markers.queue_redraw()
+
+
+## Dag 0 hvert år fra år 2: lagre til autolagring.sots
+func _autosave() -> void:
+	var cal := settlement.get_calendar()
+	if cal["year"] < 1 or cal["day"] != 0 or cal["year"] == _autosaved_year or settlement.is_game_over():
+		return
+	_autosaved_year = cal["year"]
+	if save_now(SaveGame.DIR + SaveGame.AUTOSAVE) != "":
+		_events.append({"text": "Autolagret", "left": 4.0})
 
 
 func _zoom(factor: float) -> void:

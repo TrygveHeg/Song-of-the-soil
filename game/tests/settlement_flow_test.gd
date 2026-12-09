@@ -37,6 +37,10 @@ func _press(key: Key) -> void:
 	await process_frame
 
 
+func game_over_hide(view: Node) -> void:
+	view.get_node("UI/GameOver").visible = false
+
+
 func _initialize() -> void:
 	var w := SotsWorld.new()
 	w.generate(42, {})
@@ -162,6 +166,59 @@ func _initialize() -> void:
 	assert(view.family_tree_text().contains(s.get_person(alive)["first_name"]))
 	view.show_family_tree(-1)
 	assert(not view.get_node("UI/FamilyTree").visible)
+
+	# M7: lagring, lasting og pausemeny
+	view.select_person(-1)
+	view.select_building(-1)
+	view.world_meta = {"seed": 42, "options": {}}
+	var path: String = view.save_now(SaveGame.DIR + "flyttest.sots")
+	assert(FileAccess.file_exists(path))
+	var saved := SaveGame.read(path)
+	assert(saved.has("settlement") and saved["settlement"].size() > 0 and saved["tick"] == s.get_tick())
+	assert(SaveGame.list().any(func(e): return e["path"] == path))
+	var loaded := VALLEY_SCENE.instantiate()
+	loaded.setup(view.valley)
+	root.add_child(loaded)
+	await process_frame
+	assert(loaded.load_settlement(saved["settlement"]))
+	assert(loaded.settlement.get_tick() == s.get_tick())
+	assert(loaded.settlement.get_person_count() == s.get_person_count())
+	loaded.show_pause_menu(true)
+	assert(loaded.get_node("UI/Pause").visible and loaded.speed == 0)
+	loaded.show_pause_menu(false)
+	assert(not loaded.get_node("UI/Pause").visible)
+	assert(not loaded.load_settlement(PackedByteArray([1, 2, 3])))
+	assert(loaded.settlement.get_tick() == s.get_tick(), "en mislykket lasting byttet bygda")
+	loaded.queue_free()
+	var bad := FileAccess.open(SaveGame.DIR + "odelagt.sots", FileAccess.WRITE)
+	bad.store_string("tull")
+	bad.close()
+	assert(SaveGame.read(SaveGame.DIR + "odelagt.sots").is_empty())
+	DirAccess.remove_absolute(SaveGame.DIR + "odelagt.sots")
+	# Hovedmenyen ser lagringen; kartvisningen åpner den med samme kontinent og dal
+	var menu: Control = load("res://scenes/main_menu.tscn").instantiate()
+	root.add_child(menu)
+	await process_frame
+	assert(not menu.get_node("Center/VBox/Continue").disabled)
+	menu.show_load_list()
+	assert(menu.get_node("Center/VBox/LoadList").get_child_count() >= 1)
+	menu.queue_free()
+	var map: Node = load("res://scenes/map_view.tscn").instantiate()
+	map.pending_load = SaveGame.list().filter(func(e): return e["path"] == path)[0]
+	root.add_child(map)
+	await process_frame
+	assert(map.world_seed == 42 and map._valley_view != null, "kartvisningen åpnet ikke lagringen")
+	assert(map._valley_view.settlement.get_tick() == s.get_tick())
+	map.queue_free()
+	await process_frame
+	DirAccess.remove_absolute(path)
+	# Esc uten panel eller modus åpner pausemenyen i stedet for å lukke dalen
+	game_over_hide(view)
+	await _press(KEY_ESCAPE)
+	assert(view.get_node("UI/Pause").visible, "Esc åpnet ikke pausemenyen")
+	assert(closes[0] == 0, "Esc lukket dalen")
+	await _press(KEY_ESCAPE)
+	assert(not view.get_node("UI/Pause").visible)
 
 	# Lukk dalen og åpne en ny
 	view.closed.emit()

@@ -2,6 +2,8 @@ extends Node2D
 ## Kartvisning for kontinentgeneratoren (milepæl M1).
 ## Panorer med høyre/midtre museknapp eller WASD, zoom med musehjulet.
 ## Venstreklikk på land åpner dalkartet (M2) for ruta.
+## M7: åpnes fra hovedmenyen; open_saved laster en lagret bygd (kontinentet lages på nytt fra seed og valg).
+## Esc går tilbake til hovedmenyen.
 
 const TILE_PX := 4  # skjermpiksler per rute ved zoom 1
 
@@ -39,8 +41,12 @@ const OVERLAYS := [
 ]
 
 const VALLEY_SCENE := preload("res://scenes/valley_view.tscn")
+const MAIN_MENU := "res://scenes/main_menu.tscn"
 
 var world: SotsWorld
+var world_seed := -1               # seed og valg fra siste generering (lagres med bygda)
+var world_options := {}
+var pending_load := {}             # settes av hovedmenyen før scenen legges inn: lagring som åpnes straks
 var _dragging := false
 var _valley_view: Node = null
 
@@ -76,7 +82,9 @@ func _ready() -> void:
 	markers.draw.connect(_draw_markers)
 	terrain.scale = Vector2(TILE_PX, TILE_PX)
 	overlay.scale = terrain.scale
-	_generate()
+	if pending_load.is_empty() or not open_saved(pending_load):
+		if not world.is_generated():
+			_generate()
 
 
 func _generate() -> void:
@@ -86,7 +94,9 @@ func _generate() -> void:
 	if lofoten_pick.selected > 0:
 		opts["lofoten"] = lofoten_pick.selected == 1
 	var t0 := Time.get_ticks_msec()
-	world.generate(int(seed_box.value), opts)
+	world_seed = int(seed_box.value)
+	world_options = opts
+	world.generate(world_seed, opts)
 	var ms := Time.get_ticks_msec() - t0
 	terrain.texture = ImageTexture.create_from_image(world.get_terrain_image())
 	_update_overlay()
@@ -147,6 +157,39 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _dragging:
 			camera.position -= event.relative / camera.zoom
 		_show_hover()
+	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		get_tree().change_scene_to_file(MAIN_MENU)
+
+
+## Velger grunnform og øygruppe i menyene etter lagrede valg
+func _apply_options(opts: Dictionary) -> void:
+	shape_pick.selected = 0
+	for i in range(1, shape_pick.item_count):
+		if shape_pick.get_item_text(i) == opts.get("shape", ""):
+			shape_pick.selected = i
+	lofoten_pick.selected = 0 if not opts.has("lofoten") else (1 if opts["lofoten"] else 2)
+
+
+## Åpner en lagret bygd: info er en rad fra SaveGame.list() eller SaveGame.read(). Lager kontinentet på nytt
+## om seed eller valg er andre enn nå. false (med melding) om lagringen ikke kan leses eller lastes.
+func open_saved(info: Dictionary) -> bool:
+	var data := info if info.has("settlement") else SaveGame.read(info.get("path", ""))
+	if data.is_empty():
+		hover.text = "Lagringen kan ikke leses."
+		return false
+	_close_valley()
+	if not world.is_generated() or world_seed != int(data["seed"]) or world_options != data["options"]:
+		seed_box.value = data["seed"]
+		_apply_options(data["options"])
+		_generate()
+	var v: SotsValley = world.generate_valley(data["valley_x"], data["valley_y"])
+	_show_valley(v)
+	if not _valley_view.load_settlement(data["settlement"]):
+		var err: String = _valley_view.last_load_error
+		_close_valley()
+		hover.text = "Kunne ikke laste bygda: %s." % err
+		return false
+	return true
 
 
 func _open_valley() -> void:
@@ -163,9 +206,16 @@ func _open_valley() -> void:
 	var t0 := Time.get_ticks_msec()
 	var v: SotsValley = world.generate_valley(x, y)
 	print("Dalkart (%d, %d) laget på %d ms" % [x, y, Time.get_ticks_msec() - t0])
+	_show_valley(v)
+
+
+func _show_valley(v: SotsValley) -> void:
 	_valley_view = VALLEY_SCENE.instantiate()
 	_valley_view.setup(v)
+	_valley_view.world_meta = {"seed": world_seed, "options": world_options}
 	_valley_view.closed.connect(_close_valley)
+	_valley_view.to_main_menu.connect(func(): get_tree().change_scene_to_file(MAIN_MENU))
+	_valley_view.load_requested.connect(func(info): open_saved.call_deferred(info))
 	_set_map_visible(false)
 	add_child(_valley_view)
 
