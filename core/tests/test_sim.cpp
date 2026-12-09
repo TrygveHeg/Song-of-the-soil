@@ -5206,6 +5206,38 @@ static void test_save_m13_roundtrip() {
     CHECK(load_bytes(v, old, &err) == nullptr && err == "annen versjon (6)");
 }
 
+// M14: lagring med fiskebu og fisk i stakken; versjon 7 avvises
+static void test_save_m14_roundtrip() {
+    PeopleData d = test_people_data();
+    SettlementParams p = calm_params(10);
+    auto v = share(fish_valley());
+    Settlement s(v, d, default_building_types(), 5, p);
+    CHECK(s.start(80, 80));
+    const int b = make_done(s, "fiskebu", 97, 82, 2);
+    CHECK(b >= 0);
+    if (b < 0) return;
+    for (int t = 0; t < 3000 && s.buildings()[b].fish_stack < 1; ++t) s.step();
+    CHECK(s.buildings()[b].fish_stack >= 1);
+    const std::vector<uint8_t> bytes = s.save();
+    std::string err;
+    auto l = Settlement::load(v, test_people_data(), default_building_types(), p, bytes.data(), bytes.size(), &err);
+    CHECK(l != nullptr);
+    if (!l) return;
+    CHECK(l->state_hash() == s.state_hash() && l->save() == bytes);
+    const Building& lb = l->buildings()[b];
+    const Building& sb = s.buildings()[b];
+    CHECK(lb.fish_stack == sb.fish_stack && lb.fish_reserved == sb.fish_reserved && lb.fish_stack_reserved == sb.fish_stack_reserved);
+    CHECK(lb.fish_richness == sb.fish_richness && lb.fish_sea == sb.fish_sea);
+    for (int t = 0; t < 2000; ++t) {
+        s.step();
+        l->step();
+    }
+    CHECK(l->state_hash() == s.state_hash());
+    std::vector<uint8_t> old = bytes;
+    old[4] = 7; old[5] = old[6] = old[7] = 0;
+    CHECK(load_bytes(v, old, &err) == nullptr && err == "annen versjon (7)");
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -5382,6 +5414,7 @@ int main() {
     test_bridge_keeps_home_region();
     test_bridge_deck_timber();
     test_save_m13_roundtrip();
+    test_save_m14_roundtrip();
     test_buforing();
     test_seter_midsummer();
     test_cows_home();

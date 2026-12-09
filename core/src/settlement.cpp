@@ -748,6 +748,10 @@ uint64_t Settlement::state_hash() const {
         mix(&b.hay_acc, sizeof b.hay_acc);
         mix(&b.milk_acc, sizeof b.milk_acc);
         mix(&b.quarry_richness, sizeof b.quarry_richness);
+        for (int f : {b.fish_stack, b.fish_stack_reserved, b.fish_reserved}) mix(&f, sizeof f);   // M14
+        mix(&b.fish_richness, sizeof b.fish_richness);
+        const uint8_t sea = b.fish_sea ? 1 : 0;
+        mix(&sea, sizeof sea);
         mix(&b.spoil_acc, sizeof b.spoil_acc);
         mix(b.stock_reserved_out.data(), sizeof b.stock_reserved_out);
         mix(&b.burn_acc, sizeof b.burn_acc);

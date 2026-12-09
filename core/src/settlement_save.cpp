@@ -9,8 +9,8 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 7;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
-                                       // M11: størrelse, grunnmur, tilstand og vedlikehold; M12: beite (seter bruker fjøsets felt); M13: bro
+constexpr uint32_t kSaveVersion = 8;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
+                                       // M11: størrelse, grunnmur, tilstand og vedlikehold; M12: beite (seter bruker fjøsets felt); M13: bro; M14: fisk
 
 void put_goods(ByteWriter& w, const Goods& g) {
     for (int v : g) w.i32(v);
@@ -87,6 +87,8 @@ void put_building(ByteWriter& w, const Building& b) {
     w.i32(b.stone_delivered); w.i32(b.stone_reserved);
     w.i32(b.stone_stack); w.i32(b.stone_stack_reserved); w.i32(b.quarry_reserved);
     w.f32(b.quarry_richness); w.f32(b.spoil_acc);
+    w.i32(b.fish_stack); w.i32(b.fish_stack_reserved); w.i32(b.fish_reserved);   // M14
+    w.f32(b.fish_richness); w.u8(b.fish_sea ? 1 : 0);
     w.f32(b.burn_acc);
     w.i64(b.last_burn_tick);
     w.i32(b.cows); w.i32(b.hay); w.i32(b.hay_reserved_in);   // M9: fjøs
@@ -119,6 +121,8 @@ Building get_building(ByteReader& r) {
     b.stone_delivered = r.i32(); b.stone_reserved = r.i32();
     b.stone_stack = r.i32(); b.stone_stack_reserved = r.i32(); b.quarry_reserved = r.i32();
     b.quarry_richness = r.f32(); b.spoil_acc = r.f32();
+    b.fish_stack = r.i32(); b.fish_stack_reserved = r.i32(); b.fish_reserved = r.i32();   // M14
+    b.fish_richness = r.f32(); b.fish_sea = r.u8() != 0;
     b.burn_acc = r.f32();
     b.last_burn_tick = r.i64();
     b.cows = r.i32(); b.hay = r.i32(); b.hay_reserved_in = r.i32();
