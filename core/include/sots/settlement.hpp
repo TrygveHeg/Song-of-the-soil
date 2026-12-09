@@ -72,6 +72,7 @@ struct Overview {
     float hay_per_day = 0, hay_days = -1;
     int hay_drying = 0;                  // M10: slått gras som ikke er tørt ennå (på bakken, på hesjer, båret)
     int worn = 0;                        // M11: ferdige bygg med tilstand under 0,5
+    int cows_seter = 0;                  // M12: kyr på setre
 };
 
 // Behov per person (M5), alle i [0, 1]
@@ -84,7 +85,8 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  Calves = 6 /* a = fjøs, b = antall */, CowDied = 7 /* a = fjøs (-1 = løs ku) */,
                                  HayRotted = 8 /* a = bygg, b = antall */,
                                  HayLost = 9 /* a = bygg (-1 = båret), b = antall */,
-                                 BuildingDecaying = 10 /* a = bygg */, BuildingCollapsed = 11 /* a = bygg */ };
+                                 BuildingDecaying = 10 /* a = bygg */, BuildingCollapsed = 11 /* a = bygg */,
+                                 CowsToSeter = 12 /* a = seter, b = antall */, CowsHome = 13 /* a = seter, b = antall */ };
 struct Event { int64_t tick; EventKind kind; int a, b; };
 
 // Årstider (M5): vår dag 0–59, sommer 60–149, høst 150–209, vinter 210–364. Dag 0 = første vårdag.
@@ -126,6 +128,9 @@ struct SettlementParams {
     float life_bare_years = 4.f, life_founded_years = 50.f, decay_warn = 0.25f, repair_at = 0.7f;
     int repair_ticks = 60;
     int seter_min_dist = 60;   // M12
+    // M12: seterperioden (buføring fra buforing_day, heimføring heimforing_day) og melk på setra
+    int buforing_day = 60, heimforing_day = 150;
+    float seter_milk_factor = 1.5f;
     int fell_base = 60, fell_per_size = 8, assign_interval = 20;
     int unreachable_ticks = 2000, job_max_expansions = 100000, start_store_search = 30;
     float max_build_slope = 0.3f;
@@ -363,6 +368,7 @@ private:
     void demolish(int building);                      // M7: utfører riving (kommandoen)
     void remove_building(int building, bool collapsed);   // M11: felles for riving og sammenfall
     void decay_day();                                 // M11: forfall, varsel og sammenfall (settlement_decay.cpp)
+    void seter_day(int day);                          // M12: buføring og heimføring (i barn_day)
     bool job_repair(int id);                          // M11: arbeidsfolk: tømmer fra lager til bygg som forfaller
     void births_tick();                               // fødsler når svangerskapet er over
     void give_birth(int mother);

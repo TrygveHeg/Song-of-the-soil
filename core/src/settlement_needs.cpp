@@ -127,6 +127,8 @@ Overview Settlement::overview() const {
         if (b.state == BuildingState::Done) o.stone += b.stock[gi(Good::Stone)] + b.stone_stack;
     o.spoiled_year = grain_spoiled_year_;
     o.cows = cows_total();
+    for (const Building& b : buildings_)
+        if (b.state == BuildingState::Done && types_[b.type].seter) o.cows_seter += b.cows;   // M12
     o.loose_cows = loose_cows_;
     o.hay = static_cast<int>(goods_in_world(Good::Hay));
     o.hay_drying = static_cast<int>(goods_in_world(Good::Grass));

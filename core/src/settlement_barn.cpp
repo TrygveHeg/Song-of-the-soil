@@ -16,10 +16,10 @@ int Settlement::cows_total() const {
 void Settlement::barn_day() {
     const int d = day_of_year();
     const bool winter = season() == Season::Winter;
-    // 1. Løse kyr flytter inn i ferdige fjøs med plass
+    // 1. Løse kyr flytter inn i ferdige fjøs med plass (M12: ikke i setra; dit kommer de ved buføring)
     for (Building& b : buildings_) {
         const BuildingType& t = types_[b.type];
-        if (b.state != BuildingState::Done || t.cows_capacity <= 0 || loose_cows_ <= 0) continue;
+        if (b.state != BuildingState::Done || t.cows_capacity <= 0 || t.seter || loose_cows_ <= 0) continue;
         const int n = std::min(loose_cows_, cows_capacity_of(b) - b.cows);
         b.cows += n;
         loose_cows_ -= n;
@@ -28,7 +28,7 @@ void Settlement::barn_day() {
     for (Building& b : buildings_) {
         const BuildingType& t = types_[b.type];
         if (b.state != BuildingState::Done || t.cows_capacity <= 0) continue;
-        if (!winter || b.cows <= 0) {
+        if (!winter || b.cows <= 0 || t.seter) {
             b.hungry_days = 0;
             b.hay_acc = 0;
             continue;
@@ -63,7 +63,7 @@ void Settlement::barn_day() {
     if (d == 60)
         for (Building& b : buildings_) {
             const BuildingType& t = types_[b.type];
-            if (b.state != BuildingState::Done || t.cows_capacity <= 0 || b.hungry_days > 0) continue;
+            if (b.state != BuildingState::Done || t.cows_capacity <= 0 || t.seter || b.hungry_days > 0) continue;
             const int n = b.cows / 2;
             if (n <= 0) continue;
             const int fit = std::min(n, cows_capacity_of(b) - b.cows);
@@ -72,14 +72,52 @@ void Settlement::barn_day() {
             calves_year_ += n;
             events_.push_back({tick_, EventKind::Calves, b.id, n});
         }
-    // 4. Melk fra mette kyr; det som ikke får plass i stakken, er borte (melk er ikke en vare)
+    // M12: buføring og heimføring (etter kalvingen)
+    seter_day(d);
+    // 4. Melk fra mette kyr; det som ikke får plass i stakken, er borte (melk er ikke en vare). M12: mer på setra
     for (Building& b : buildings_) {
         const BuildingType& t = types_[b.type];
         if (b.state != BuildingState::Done || t.cows_capacity <= 0 || b.hungry_days > 0) continue;
-        b.milk_acc += b.cows * p_.cheese_per_cow_day;
+        b.milk_acc += b.cows * p_.cheese_per_cow_day * (t.seter ? p_.seter_milk_factor : 1.f);
         const int whole = static_cast<int>(b.milk_acc);
         b.milk_acc -= whole;
         b.milk_ready = std::min(b.milk_ready + whole, std::max(b.milk_reserved, stack_capacity_of(b) - b.cheese_stack));
+    }
+}
+
+// M12: i seterperioden fylles hver seter (id-rekkefølge) med løse kyr først, så fra fjøs i id-rekkefølge;
+// på heimføringsdagen går kyrne til fjøs med plass, resten blir løse
+void Settlement::seter_day(int d) {
+    const bool season = d >= p_.buforing_day && d < p_.heimforing_day;
+    if (!season && d != p_.heimforing_day) return;
+    for (Building& st : buildings_) {
+        if (st.state != BuildingState::Done || !types_[st.type].seter) continue;
+        if (season) {
+            int moved = std::min(loose_cows_, cows_capacity_of(st) - st.cows);
+            loose_cows_ -= moved;
+            st.cows += moved;
+            for (Building& f : buildings_) {
+                const BuildingType& ft = types_[f.type];
+                if (f.state != BuildingState::Done || ft.cows_capacity <= 0 || ft.seter) continue;
+                const int n = std::min(f.cows, cows_capacity_of(st) - st.cows);
+                f.cows -= n;
+                st.cows += n;
+                moved += n;
+            }
+            if (moved > 0) events_.push_back({tick_, EventKind::CowsToSeter, st.id, moved});
+        } else if (st.cows > 0) {
+            const int moved = st.cows;
+            for (Building& f : buildings_) {
+                const BuildingType& ft = types_[f.type];
+                if (f.state != BuildingState::Done || ft.cows_capacity <= 0 || ft.seter) continue;
+                const int n = std::min(st.cows, cows_capacity_of(f) - f.cows);
+                f.cows += n;
+                st.cows -= n;
+            }
+            loose_cows_ += st.cows;
+            st.cows = 0;
+            events_.push_back({tick_, EventKind::CowsHome, st.id, moved});
+        }
     }
 }
 

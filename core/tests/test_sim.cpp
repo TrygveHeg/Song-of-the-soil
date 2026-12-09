@@ -4609,6 +4609,124 @@ static void test_seter_placement() {
     CHECK(s.demolish_block_reason(b).empty());
 }
 
+// ---- M12 oppgave 2: buføring, heimføring og melk på setra --------------------------------
+struct SeterVillage {
+    std::unique_ptr<Settlement> s;
+    int a = -1, b = -1, seter = -1;
+};
+
+static SeterVillage seter_village(int cows, bool with_seter = true) {
+    PeopleData d = test_people_data();
+    SettlementParams p = calm_params(10);
+    p.start_cows = cows;
+    SeterVillage v;
+    v.s = std::make_unique<Settlement>(share(make_test_valley(260, 260)), d, default_building_types(), 5, p);
+    if (!v.s->start(80, 80)) return v;
+    v.a = make_done(*v.s, "fjos", 90, 70, 0);
+    v.b = make_done(*v.s, "fjos", 90, 90, 0);
+    if (with_seter) v.seter = make_done(*v.s, "seter", v.s->origin_x() - 70, v.s->origin_y(), 0);
+    return v;
+}
+
+static void test_buforing() {
+    SeterVillage v = seter_village(10);
+    Settlement& s = *v.s;
+    CHECK(v.a >= 0 && v.b >= 0 && v.seter >= 0 && v.a < v.b);
+    if (v.seter < 0) return;
+    run_to_day(s, 59);
+    CHECK(s.buildings()[v.seter].cows == 0 && s.buildings()[v.a].cows == 6 && s.buildings()[v.b].cows == 4);
+    const int total = s.cows_total();
+    s.take_events();
+    run_to_day(s, 60);
+    const Building &a = s.buildings()[v.a], &b = s.buildings()[v.b], &st = s.buildings()[v.seter];
+    std::printf("buføring: seter %d, fjøs %d og %d, løse %d (av %d)\n", st.cows, a.cows, b.cows, s.loose_cows(), s.cows_total());
+    // Kalvingen først (fjøs a: 3 kalver uten plass blir løse, fjøs b: 2 får plass), så løse kyr, så fjøs a
+    CHECK(st.cows == 8 && s.loose_cows() == 0 && b.cows == 6 && a.cows == s.cows_total() - 14);
+    CHECK(s.cows_total() == total + 5);
+    CHECK(count_events(s.take_events(), EventKind::CowsToSeter, v.seter) == 1);
+    CHECK(s.overview().cows_seter == 8 && s.overview().cows == s.cows_total());
+}
+
+static void test_seter_midsummer() {
+    SeterVillage v = seter_village(6, false);
+    Settlement& s = *v.s;
+    run_to_day(s, 80);
+    const int st = make_done(s, "seter", s.origin_x() - 70, s.origin_y(), 0);
+    CHECK(st >= 0);
+    if (st < 0) return;
+    next_day(s);
+    // 6 kyr + 3 kalver (dag 60) i fjøsene: setra tar 6 fra fjøs a og 2 fra fjøs b
+    CHECK(s.buildings()[st].cows == 8 && s.buildings()[v.a].cows == 0 && s.buildings()[v.b].cows == 1);
+}
+
+static void test_cows_home() {
+    SeterVillage v = seter_village(10);
+    Settlement& s = *v.s;
+    if (v.seter < 0) return;
+    run_to_day(s, 61);
+    const int total = s.cows_total();
+    CHECK(s.buildings()[v.seter].cows == 8);
+    s.command_demolish(v.b);   // fjøs b rives: kyrne der blir løse og går til fjøs a om det er plass
+    run_to_day(s, 149);
+    CHECK(s.buildings()[v.seter].cows == 8);
+    s.take_events();
+    run_to_day(s, 150);
+    std::printf("heimføring: seter %d, fjøs %d, løse %d (av %d)\n", s.buildings()[v.seter].cows, s.buildings()[v.a].cows,
+                s.loose_cows(), s.cows_total());
+    CHECK(s.buildings()[v.seter].cows == 0 && s.buildings()[v.a].cows == 6 && s.loose_cows() == total - 6);
+    CHECK(count_events(s.take_events(), EventKind::CowsHome, v.seter) == 1 && s.cows_total() == total && s.books_ok());
+}
+
+static void test_seter_milk() {
+    SeterVillage v = seter_village(8, true);
+    Settlement& s = *v.s;
+    if (v.seter < 0) return;
+    run_to_day(s, 61);
+    CHECK(s.buildings()[v.seter].cows == 8);
+    const int m0 = s.buildings()[v.seter].milk_ready;
+    next_day(s);
+    next_day(s);
+    std::printf("melk på setra: %d på to dager\n", s.buildings()[v.seter].milk_ready - m0);
+    CHECK(s.buildings()[v.seter].milk_ready - m0 == 6);   // 8 × 0,25 × 1,5 = 3 per dag
+    s.command_set_workers(v.seter, 2);
+    for (int k = 0; k < 25; ++k) next_day(s);
+    std::printf("ost fra setra: %d i lager, %d i stakken\n", s.stock_totals()[gi(Good::Cheese)], s.buildings()[v.seter].cheese_stack);
+    CHECK(s.stock_totals()[gi(Good::Cheese)] > 0 && s.books_ok());
+}
+
+static void test_seter_not_barn() {
+    SeterVillage v = seter_village(4, false);
+    Settlement& s = *v.s;
+    s.command_demolish(v.a);
+    s.command_demolish(v.b);
+    s.step();
+    const int st = make_done(s, "seter", s.origin_x() - 70, s.origin_y(), 0);
+    CHECK(st >= 0);
+    if (st < 0) return;
+    next_day(s);
+    CHECK(s.buildings()[st].cows == 0 && s.loose_cows() == 4);   // våren: løse kyr flytter ikke inn i setra
+    run_to_day(s, 100);
+    CHECK(s.buildings()[st].cows == 4);
+    run_to_day(s, 220);
+    CHECK(s.buildings()[st].cows == 0 && s.buildings()[st].hay == 0 && s.loose_cows() == 4);
+}
+
+static void test_seter_collapse() {
+    SeterVillage v = seter_village(8, true);
+    Settlement& s = *v.s;
+    if (v.seter < 0) return;
+    run_to_day(s, 61);
+    s.command_set_workers(v.seter, 2);
+    for (int t = 0; t < 600; ++t) s.step();
+    const int loose = s.loose_cows(), cows = s.buildings()[v.seter].cows;
+    CHECK(cows > 0);
+    s.collapse(v.seter);
+    for (const Agent& a : s.agents()) CHECK(a.job.building != v.seter && a.job.dest_building != v.seter);
+    CHECK(s.loose_cows() == loose + cows && s.workplace(0) != v.seter && s.books_ok());
+    for (int t = 0; t < 2000; ++t) s.step();
+    CHECK(s.books_ok());
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -4767,6 +4885,12 @@ int main() {
     test_overview_m11();
     test_seter_type();
     test_seter_placement();
+    test_buforing();
+    test_seter_midsummer();
+    test_cows_home();
+    test_seter_milk();
+    test_seter_not_barn();
+    test_seter_collapse();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;
