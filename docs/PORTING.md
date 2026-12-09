@@ -87,7 +87,7 @@ Design: `docs/superpowers/specs/2026-12-08-m3-nybyggere-design.md`, plan: `docs/
 4. [ ] HPA* om veisøkene blir for trege med flere nybyggere
 5. [x] Endringsliste for objekter – løst i M4 (`take_object_changes()`)
 6. [ ] «Alle hit» over hele dalen: 50 like søk tar ca. 2300 tick før alle går. Del ett søk fra målet når M4 får arbeidsordrer
-7. [ ] `generate_founders` med mer enn ca. 110 personer (flere husholdninger), og `Settlement::start()` kalt to ganger
+7. [x] `generate_founders` med mer enn ca. 110 personer (løst i M7) (flere husholdninger), og `Settlement::start()` kalt to ganger
 8. [ ] Utzoomet trelag: tone etter tetthet med mipmaps i stedet for én rute per piksel (kan flimre ved panorering)
 9. [x] Esc i «Bosett»-modus avbryter bosettingen – løst i M4
 

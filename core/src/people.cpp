@@ -111,6 +111,8 @@ Founders generate_founders(const PeopleData& data, int count, int64_t now_tick, 
     // Gjør enslige/eldre om til familier til barna får plass
     for (size_t k = 0; k < types.size() && count - base_size() > kMaxKids * families(); ++k)
         types[k] = HouseType::Family;
+    // Fortsatt for mange barn (store bosettinger): flere familier (M7, ellers hang fordelingen under)
+    while (count - base_size() > kMaxKids * families()) types.push_back(HouseType::Family);
     // For få personer: kutt husholdninger bakfra
     while (base_size() > count && types.size() > 1) types.pop_back();
     H = static_cast<int>(types.size());

@@ -2330,6 +2330,20 @@ static void test_widower_children_follow() {
         if (variant == 1) CHECK(s.people()[father].household == 0);
     }
 }
+// M7: mange grunnleggere (PORTING M3 #7) – generatoren skal ikke henge
+static void test_many_founders() {
+    PeopleData d = test_people_data();
+    for (int count : {100, 120, 200})
+        for (uint64_t seed = 1; seed <= 5; ++seed) {
+            Pcg32 rng(seed);
+            Founders f = generate_founders(d, count, 0, rng);
+            CHECK(static_cast<int>(f.people.size()) == count);
+            for (const Person& p : f.people) {
+                CHECK(p.household >= 0 && p.household < static_cast<int>(f.households.size()));
+                if (p.mother >= 0) CHECK(f.people[p.mother].household == p.household);
+            }
+        }
+}
 
 int main() {
     test_valley_unchanged();
@@ -2400,6 +2414,7 @@ int main() {
     test_m6_growth_performance();
     test_aged_out_delivers();
     test_widower_children_follow();
+    test_many_founders();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;
