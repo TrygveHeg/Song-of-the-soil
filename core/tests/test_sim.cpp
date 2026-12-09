@@ -1165,6 +1165,30 @@ static void test_eating() {
     CHECK(s.stock_totals()[gi(Good::Grain)] == grain0 - s.consumed(Good::Grain));
 }
 
+// Et spisesøk som mislykkes stenger ikke lageret for de andre, og hun prøver ikke igjen hvert tick
+static void test_eat_path_fails() {
+    PeopleData d = test_people_data();
+    SettlementParams p;
+    p.job_max_expansions = 3;  // alle søk lenger enn et par ruter mislykkes
+    Settlement s(share(make_test_valley(160, 160)), d, default_building_types(), 15, p);
+    CHECK(s.start(80, 80));
+    for (int t = 0; t < 300; ++t) s.step();  // de vandrer ut fra lageret
+    for (size_t k = 0; k < s.people().size(); ++k) s.debug_set_needs(static_cast<int>(k), Needs{0.7f, 1.f, 1.f});
+    int starts = 0;
+    std::vector<char> was(s.agents().size(), 0);
+    for (int t = 0; t < 400; ++t) {
+        s.step();
+        for (size_t k = 0; k < was.size(); ++k) {
+            char now = s.agents()[k].job.kind == JobKind::Eat;
+            if (now && !was[k]) ++starts;
+            was[k] = now;
+        }
+    }
+    std::printf("mislykket spisesøk: %d forsøk på 400 tick\n", starts);
+    CHECK(!s.unreachable(s.buildings()[0]));
+    CHECK(starts <= 50 * 4);
+}
+
 // Sult: uten korn dør alle av sult mellom dag 10 og dag 20
 static void test_starvation() {
     PeopleData d = test_people_data();
@@ -1286,6 +1310,7 @@ int main() {
     test_seasons();
     test_goods_store();
     test_eating();
+    test_eat_path_fails();
     test_starvation();
     test_freezing();
     test_death_mid_job();

@@ -91,7 +91,8 @@ void Settlement::update_needs() {
     for (size_t id = 0; id < needs_.size(); ++id) {
         if (founders_.people[id].dead) continue;
         Needs& n = needs_[id];
-        const Agent& a = agents_[id];
+        Agent& a = agents_[id];
+        if (a.need_cooldown > 0) --a.need_cooldown;
         n.hunger = std::min(1.f, n.hunger + 1.f / (p_.hunger_days * tpd));
         if (c <= 0) n.warmth += 1.f / (p_.warm_mild_days * tpd);
         else if (a.job.kind == JobKind::WarmUp && a.state == AgentState::Working) n.warmth += 1.f / (p_.warm_up_days * tpd);
@@ -112,6 +113,7 @@ void Settlement::update_needs() {
 bool Settlement::needs_urgent(int id) const {
     const Needs& n = needs_[id];
     const Agent& a = agents_[id];
+    if (a.need_cooldown > 0) return false;
     if (n.hunger >= p_.eat_at && nearest_store(a.x, a.y, Good::Grain, 0, true) >= 0) return true;
     return n.warmth <= p_.warm_up_at && cold() > 0 && household_heated(founders_.people[id].household);
 }
@@ -119,6 +121,7 @@ bool Settlement::needs_urgent(int id) const {
 bool Settlement::job_needs(int id) {
     Agent& a = agents_[id];
     const Needs& n = needs_[id];
+    if (a.need_cooldown > 0) return false;
     // 1. Spis: nærmeste lager med korn som ikke er reservert
     if (n.hunger >= p_.eat_at) {
         int s = nearest_store(a.x, a.y, Good::Grain, 0, true);

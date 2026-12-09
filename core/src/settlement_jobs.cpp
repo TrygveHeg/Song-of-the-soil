@@ -136,9 +136,8 @@ void Settlement::job_failed(int id) {
             mark_unreachable(j.stage == 0 ? j.building : j.dest_building);
             break;
         case JobKind::Eat:
-            mark_unreachable(j.building);
-            break;
-        case JobKind::WarmUp:
+        case JobKind::WarmUp:  // bare hun venter; lageret og huset er åpne for de andre
+            a.need_cooldown = p_.need_retry_ticks;
             break;
         default:
             if (j.target >= 0) unreachable_tiles_[j.target] = tick_ + p_.unreachable_ticks;

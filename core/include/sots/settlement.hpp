@@ -44,6 +44,7 @@ struct Agent {
     std::vector<int> path;    // rute-indekser
     size_t path_i = 0;        // neste punkt på stien
     int wait = 0;             // tick til neste målvalg når ledig
+    int need_cooldown = 0;    // tick til hun prøver Spis/Varm deg igjen etter et mislykket søk
     int carry = 0;            // antall båret (høyst carry for varen)
     Good carry_good = Good::Timber;
     Job job;
@@ -83,6 +84,7 @@ struct SettlementParams {
     float cold_out_days = 4, cold_heated_days = 12, warm_up_days = 1, warm_mild_days = 2;
     float warm_up_at = 0.4f, warm_up_done = 0.95f;
     float starve_days = 8, freeze_days = 3, heal_days = 10;   // helse 1 → 0 (sult, kulde), 0 → 1
+    int need_retry_ticks = 200;             // pause etter et Spis/Varm deg-søk som ikke nådde fram
 };
 
 class Settlement {

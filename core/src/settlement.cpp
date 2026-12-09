@@ -343,6 +343,7 @@ void Settlement::process_paths() {
             if (!passable(a.tx, a.ty) || regions_(a.tx, a.ty) != region_at(a.x, a.y)) {
                 if (a.job.kind != JobKind::None && region_at(a.x, a.y) == home_region_) job_failed(id);
                 else {  // en nybygger utenfor bygdas område merker ingenting for de andre
+                    if (a.job.kind == JobKind::Eat || a.job.kind == JobKind::WarmUp) a.need_cooldown = p_.need_retry_ticks;
                     release_job(a);
                     set_idle(a);
                 }
