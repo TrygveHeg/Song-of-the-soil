@@ -13,6 +13,40 @@ std::string patronym(const MaleName& father, Sex child) {
     return g + (child == Sex::Male ? "son" : "dotter");
 }
 
+int trait_index(const PeopleData& data, const std::string& id) {
+    for (size_t k = 0; k < data.trait_ids.size(); ++k)
+        if (data.trait_ids[k] == id) return static_cast<int>(k);
+    return -1;
+}
+
+bool gene_expressed(const Genome& g, int gene) {
+    return gene >= 0 && gene < static_cast<int>(g.genes.size()) && g.genes[gene][0] > 0 && g.genes[gene][1] > 0;
+}
+
+std::vector<int> traits_from_genome(const PeopleData& data, const Genome& g, Pcg32& rng) {
+    std::vector<char> has(data.trait_count, 0), by_gene(data.trait_count, 0);
+    for (size_t k = 0; k < data.gene_trait.size(); ++k) {
+        int t = data.gene_trait[k];
+        if (t < 0 || t >= data.trait_count) continue;
+        by_gene[t] = 1;
+        if (gene_expressed(g, static_cast<int>(k))) has[t] = 1;
+    }
+    for (int t = 0; t < data.trait_count; ++t)
+        if (!by_gene[t] && rng.uniform() < 0.2) has[t] = 1;
+    std::vector<int> out;
+    for (int t = 0; t < data.trait_count; ++t)
+        if (has[t]) out.push_back(t);
+    return out;
+}
+
+Genome inherit_genome(const Genome& mother, const Genome& father, Pcg32& rng) {
+    Genome c;
+    const size_t n = std::min(mother.genes.size(), father.genes.size());
+    for (size_t k = 0; k < n; ++k)
+        c.genes.push_back({mother.genes[k][rng.integers(0, 2)], father.genes[k][rng.integers(0, 2)]});
+    return c;
+}
+
 namespace {
 
 enum class HouseType { Family, Single, Elders };
@@ -29,17 +63,12 @@ struct Builder {
         p.sex = sex;
         if (sex == Sex::Male) p.first_name = d.male[rng.integers(0, static_cast<int>(d.male.size()))].name;
         else p.first_name = d.female[rng.integers(0, static_cast<int>(d.female.size()))];
-        p.birth_tick = now - static_cast<int64_t>(age) * kTicksPerYear - rng.integers(0, static_cast<int>(kTicksPerYear));
+        p.birth_tick = now - static_cast<int64_t>(age) * kTicksPerLifeYear - rng.integers(0, static_cast<int>(kTicksPerLifeYear));
         p.household = household;
-        // Egenskaper: 2–3 ulike
-        std::vector<int> all(d.trait_count);
-        for (int k = 0; k < d.trait_count; ++k) all[k] = k;
-        rng.shuffle(all);
-        int n = std::min(rng.integers(2, 4), d.trait_count);
-        p.traits.assign(all.begin(), all.begin() + n);
-        // Genom: tilfeldige alleler for grunnleggerne
+        // Genom: tilfeldige alleler for grunnleggerne; egenskapene følger av genomet (M6)
         for (int a : d.gene_allele_counts)
             p.genome.genes.push_back({static_cast<uint8_t>(rng.integers(0, a)), static_cast<uint8_t>(rng.integers(0, a))});
+        p.traits = traits_from_genome(d, p.genome, rng);
         f.people.push_back(p);
         f.households[household].members.push_back(p.id);
         return p.id;

@@ -246,11 +246,13 @@ static PeopleData test_people_data() {
     for (auto n : m) d.male.push_back({n, ""});
     for (auto n : f) d.female.push_back(n);
     d.trait_count = 7;
+    d.trait_ids = {"sterk", "utholdende", "flink_med_hendene", "noysom", "frisk", "kortlivet", "trassig"};
     d.gene_allele_counts = {2, 2, 2, 2, 2};
+    d.gene_trait = {0, 4, 5, 2, 6};  // styrke, helse, levealder, handlag, gemytt
     return d;
 }
 
-static double age_years(const Person& p, int64_t now) { return static_cast<double>(now - p.birth_tick) / kTicksPerYear; }
+static double age_years(const Person& p, int64_t now) { return static_cast<double>(now - p.birth_tick) / kTicksPerLifeYear; }
 
 static void test_people() {
     CHECK(patronym({"Olav", ""}, Sex::Male) == "Olavsson");
@@ -297,7 +299,7 @@ static void test_people() {
             double a = std::floor(age_years(p, 0));  // fylte år
             CHECK(a >= 18 && a <= 70);
         }
-        CHECK(p.traits.size() >= 2 && p.traits.size() <= 3);
+        CHECK(p.traits.size() <= 7);  // M6: egenskaper fra genomet (0–7)
         std::set<int> ts(p.traits.begin(), p.traits.end());
         CHECK(ts.size() == p.traits.size());
         for (int t : p.traits) CHECK(t >= 0 && t < 7);
@@ -1719,6 +1721,57 @@ static void test_field_unreachable() {
     }
     CHECK(sow_jobs == 0);
 }
+// M6: grunnleggernes alder regnes i leveår (4 per spillår)
+static void test_life_years() {
+    PeopleData d = test_people_data();
+    bool old = false;  // eldre-husholdninger trekkes tilfeldig, så se på ti bosettinger
+    for (uint64_t seed = 1; seed <= 10; ++seed) {
+        Pcg32 rng(seed);
+        Founders f = generate_founders(d, 50, 0, rng);
+        for (const Person& p : f.people) {
+            double a = age_years(p, 0);
+            CHECK(a >= 0 && a < 71);
+            old = old || a >= 55;
+        }
+    }
+    CHECK(old);
+}
+
+// M6: genstyrte egenskaper er uttrykt ved «aa»; egenskaper uten gen trekkes med 20 %
+static void test_traits_from_genes() {
+    PeopleData d = test_people_data();
+    Pcg32 rng(9);
+    int endurance = 0;
+    const int n = 2000;
+    for (int k = 0; k < n; ++k) {
+        Genome g;
+        for (int i = 0; i < 5; ++i) g.genes.push_back({static_cast<uint8_t>(rng.integers(0, 2)), static_cast<uint8_t>(rng.integers(0, 2))});
+        std::vector<int> t = traits_from_genome(d, g, rng);
+        for (int i = 0; i < 5; ++i) {
+            bool has = std::find(t.begin(), t.end(), d.gene_trait[i]) != t.end();
+            CHECK(has == gene_expressed(g, i));
+        }
+        endurance += std::find(t.begin(), t.end(), 1) != t.end();
+        CHECK(std::is_sorted(t.begin(), t.end()));
+    }
+    CHECK(endurance >= n * 0.15 && endurance <= n * 0.25);
+    CHECK(trait_index(d, "kortlivet") == 5);
+    CHECK(trait_index(d, "finnes_ikke") == -1);
+}
+
+// M6: barnet får ett allel fra mor og ett fra far for hvert gen
+static void test_inherit_genome() {
+    Genome mo, fa;
+    for (int i = 0; i < 5; ++i) {
+        mo.genes.push_back(i % 2 ? std::array<uint8_t, 2>{1, 1} : std::array<uint8_t, 2>{0, 0});
+        fa.genes.push_back(i % 2 ? std::array<uint8_t, 2>{0, 0} : std::array<uint8_t, 2>{1, 1});
+    }
+    Pcg32 rng(3);
+    Genome c = inherit_genome(mo, fa, rng);
+    CHECK(c.genes.size() == 5);
+    CHECK((c.genes[0] == std::array<uint8_t, 2>{0, 1}));
+    CHECK((c.genes[1] == std::array<uint8_t, 2>{1, 0}));
+}
 
 int main() {
     test_valley_unchanged();
@@ -1766,6 +1819,9 @@ int main() {
     test_year_balance();
     test_stack_haul_reserves_store();
     test_field_unreachable();
+    test_life_years();
+    test_traits_from_genes();
+    test_inherit_genome();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;
