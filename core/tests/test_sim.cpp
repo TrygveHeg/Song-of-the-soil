@@ -2199,6 +2199,79 @@ static void test_strong_fells_faster() {
         CHECK(seen);
     }
 }
+// ---- M6: determinisme, ytelse og vekst over generasjoner --------------------------------
+// Rikelig mat og ingen kulde (behovene er slått av), mange hus: bygda vokser til husene er fulle
+static std::unique_ptr<Settlement> growth_settlement(uint64_t seed, int houses) {
+    PeopleData d = test_people_data();
+    auto s = std::make_unique<Settlement>(mild_valley(200, 200), d, default_building_types(), seed, no_needs_params());
+    if (!s->start(100, 100)) return nullptr;
+    for (int k = 0; k < houses; ++k) make_done(*s, "tommerhus", 100 + (k % 6) * 5 - 12, 100 + (k / 6) * 5 - 15, 0);
+    return s;
+}
+
+static void test_m6_determinism() {
+    auto a = growth_settlement(61, 15), b = growth_settlement(61, 15);
+    CHECK(a && b);
+    if (!a || !b) return;
+    bool same = true;
+    for (int t = 0; t < 3 * kTicksPerYear && same; ++t) {
+        a->step();
+        b->step();
+        if (t % 500 == 0) same = a->state_hash() == b->state_hash();
+    }
+    CHECK(same);
+    std::printf("M6-determinisme: %zu personer etter 3 år\n", a->people().size());
+    CHECK(a->people().size() > 50);
+}
+
+static bool founder_grandchild(const Settlement& s, const Person& p, int founders) {
+    for (int par : {p.mother, p.father}) {
+        if (par < 0) continue;
+        const Person& q = s.people()[par];
+        for (int g : {q.mother, q.father})
+            if (g >= 0 && g < founders) return true;
+    }
+    return false;
+}
+
+static void test_m6_growth_performance() {
+    auto sp = growth_settlement(62, 30);
+    CHECK(sp != nullptr);
+    if (!sp) return;
+    Settlement& s = *sp;
+    const int founders = static_cast<int>(s.people().size());
+    int births = 0, marriages = 0, peak = 0;
+    double max_ms = 0, sum_ms = 0;
+    int64_t steps = 0;
+    bool books = true;
+    for (int t = 0; t < 10 * kTicksPerYear; ++t) {
+        auto t0 = std::chrono::steady_clock::now();
+        s.step();
+        double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        max_ms = std::max(max_ms, ms);
+        sum_ms += ms;
+        ++steps;
+        if (t % 50 == 0) books = books && s.books_ok();
+        for (const Event& e : s.take_events()) {
+            births += e.kind == EventKind::Birth;
+            marriages += e.kind == EventKind::Marriage;
+        }
+        peak = std::max(peak, s.alive_count());
+    }
+    int old_age = 0, third = 0;
+    for (const Person& p : s.people()) {
+        old_age += p.dead && p.death_cause == DeathCause::OldAge;
+        third += founder_grandchild(s, p, founders);
+    }
+    std::printf("M6-vekst: %d fødsler, %d bryllup, %d døde av alderdom, %d lever (topp %d), %d barnebarn av grunnleggere; "
+                "snitt %.3f ms, maks %.3f ms\n", births, marriages, old_age, s.alive_count(), peak, third, sum_ms / steps, max_ms);
+    CHECK(books);
+    CHECK(peak >= 150 || births >= 100);
+    CHECK(third > 0);
+    CHECK(old_age > 0);
+    CHECK(max_ms < 4.0);
+    CHECK(sum_ms / steps < 1.0);
+}
 
 int main() {
     test_valley_unchanged();
@@ -2265,6 +2338,8 @@ int main() {
     test_stunted();
     test_old_lose_work();
     test_strong_fells_faster();
+    test_m6_determinism();
+    test_m6_growth_performance();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;
