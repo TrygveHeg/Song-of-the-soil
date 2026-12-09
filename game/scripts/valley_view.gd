@@ -44,6 +44,8 @@ const COLOR_LOG := Color(0.58, 0.40, 0.21)
 const COLOR_FIREWOOD := Color(0.70, 0.50, 0.30)
 const COLOR_GRAIN := Color(0.90, 0.78, 0.35)
 const COLOR_STONE := Color(0.62, 0.62, 0.60)
+const COLOR_HAY := Color(0.72, 0.74, 0.38)
+const COLOR_CHEESE := Color(0.95, 0.85, 0.45)
 const COLOR_HUNGRY := Color(0.95, 0.25, 0.20)
 const COLOR_COLD := Color(0.35, 0.65, 1.0)
 const COLOR_WARN := Color(1.0, 0.45, 0.35)
@@ -289,13 +291,14 @@ func _begin(s: SotsSettlement) -> void:
 	refresh_buildings()
 
 
-## «Tømmer: 30   Ved: 40 (12 dager)   Stein: 0   Korn: 900 (85 dager)   Folk: 50». Dagene regnes av all ved og
-## alt korn i bygda (også i stakker, skjul, hus og det som bæres).
+## «Tømmer: 30   Ved: 40 (12 dager)   Stein: 0   Korn: 900 (85 dager)   Høy: 0   Ost: 0   Kyr: 4   Folk: 50».
+## Dagene regnes av all ved og all mat (korn og ost) i bygda (også i stakker, skjul, hus og det som bæres).
 func resources_text() -> String:
 	var st: Dictionary = settlement.get_stock_totals()
 	var ov: Dictionary = settlement.get_overview()
-	return "Tømmer: %d   Ved: %d%s   Stein: %d   Korn: %d%s   Folk: %d" % [st["tommer"], st["ved"],
-		_days(ov["firewood_days"]), st["stein"], st["korn"], _days(ov["food_days"]), settlement.get_alive_count()]
+	return "Tømmer: %d   Ved: %d%s   Stein: %d   Korn: %d%s   Høy: %d   Ost: %d   Kyr: %d   Folk: %d" % [st["tommer"],
+		st["ved"], _days(ov["firewood_days"]), st["stein"], st["korn"], _days(ov["food_days"]), st["hoy"], st["ost"],
+		ov["cows"], settlement.get_alive_count()]
 
 
 ## « (12 dager)», tom når forbruket er 0
@@ -320,6 +323,10 @@ func overview_text() -> String:
 		"Mat: %d korn, %.1f per dag%s" % [o["grain"], o["grain_per_day"], _days_long(o["food_days"])],
 		"Ved: %d, %.1f per vinterdag%s" % [o["firewood"], o["firewood_per_day"], _days_long(o["firewood_days"])],
 		"Stein: %d" % o["stone"],
+		"Kyr: %d (%d uten fjøs)" % [o["cows"], o["loose_cows"]],
+		"Høy: %d, %.1f per vinterdag%s" % [o["hay"], o["hay_per_day"], _days_long(o["hay_days"])],
+		"Ost: %d" % o["cheese"],
+		"Kalver i år: %d, døde kyr i år: %d" % [o["calves_year"], o["cows_died_year"]],
 		"Svinn i år: %d korn" % o["spoiled_year"],
 		"I år: %d fødsler, %d dødsfall" % [o["births_year"], o["deaths_year"]],
 	]
@@ -489,14 +496,27 @@ func _update_building_panel() -> void:
 		lines.append("Kan ikke nås")
 	if b["capacity"] > 0:
 		var st: Dictionary = b["stock"]
-		lines.append("Lager: tømmer %d, ved %d, korn %d, stein %d" % [st["tommer"], st["ved"], st["korn"], st["stein"]])
+		lines.append("Lager: tømmer %d, ved %d, korn %d, stein %d, høy %d, ost %d" % [st["tommer"], st["ved"], st["korn"],
+			st["stein"], st["hoy"], st["ost"]])
 		lines.append("Plass: %d/%d brukt" % [b["used"], b["capacity"]])
 		var acc: PackedStringArray = b["accepts"]
 		if not acc.is_empty():
 			lines.append("Tar imot: %s" % ", ".join(acc))
 		var f: float = b["spoil_factor"]
 		lines.append("Svinn på korn: %s" % ("ingen" if f <= 0.0 else "lite" if f < 1.0 else "vanlig"))
-	if b.has("field"):
+	if b["cows_capacity"] > 0:
+		lines.append("Kyr: %d/%d" % [b["cows"], b["cows_capacity"]])
+		if b["state"] == "ferdig":
+			lines.append("Høy: %d/%d" % [b["hay"], b["hay_capacity"]])
+			lines.append("Ost i stakken: %d/%d" % [b["cheese_stack"], b["cheese_capacity"]])
+			if b["hungry_days"] > 0:
+				lines.append("Sulter: %d dager" % b["hungry_days"])
+	if b.has("field") and b["meadow"]:
+		var f: Array = Array(b["field"])
+		lines.append("Graset er modent dag %d, frost dag %d" % [b["sow_start"] + b["crop_days"] + 1, b["frost_day"]])
+		lines.append("Modent gras %d, slått %d" % [f.count(2), f.count(0)])
+		lines.append("Høy i stakken: %d/%d" % [b["grain_stack"], b["stack_capacity"]])
+	elif b.has("field"):
 		var f: Array = Array(b["field"])
 		lines.append("Frostfri: dag %d–%d%s" % [b["sow_start"] + 1, b["frost_day"], "  (såtid)" if b["sow_ok"] else ""])
 		lines.append("Brakk %d, sådd %d, moden %d" % [f.count(0), f.count(1), f.count(2)])
@@ -568,6 +588,10 @@ func _draw_carry() -> void:
 					carry_layer.draw_line(p + Vector2(0.1, -0.15 * k), p + Vector2(0.5, -0.15 * k - 0.05), COLOR_FIREWOOD, 0.13)
 			3:
 				carry_layer.draw_circle(p + Vector2(0.3, -0.1), 0.22, COLOR_STONE)
+			4:
+				carry_layer.draw_circle(p + Vector2(0.3, -0.1), 0.28, COLOR_HAY)
+			5:
+				carry_layer.draw_rect(Rect2(p + Vector2(0.12, -0.28), Vector2(0.36, 0.36)), COLOR_CHEESE)
 			_:
 				carry_layer.draw_circle(p + Vector2(0.3, -0.1), 0.25, COLOR_GRAIN)
 

@@ -73,7 +73,8 @@ public:
     // M7: riving og oversikt
     void demolish(int building_id);                        // kommando, utføres neste tick
     String get_demolish_reason(int building_id) const;     // "" om bygget kan rives
-    Dictionary get_overview() const;                       // nøklene fra sots::Overview
+    Dictionary get_overview() const;
+    int get_loose_cows() const;                            // M9: kyr uten fjøs                       // nøklene fra sots::Overview
 
 protected:
     static void _bind_methods();

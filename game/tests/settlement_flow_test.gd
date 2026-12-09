@@ -199,6 +199,26 @@ func _initialize() -> void:
 	view.select_building(barn)
 	assert(view.get_node("UI/Building/VBox/Text").text.contains("Stein: 0/12"), view.get_node("UI/Building/VBox/Text").text)
 	view.select_building(-1)
+	# M9: husdyr og høy
+	var barn_button := false
+	var meadow_button := false
+	for b in view.get_node("UI/Panel/VBox/BuildMenu").get_children():
+		barn_button = barn_button or (b is Button and b.text.begins_with("Fjøs (4×3, 20 tømmer)"))
+		meadow_button = meadow_button or (b is Button and b.text.begins_with("Slåtteng (8×8"))
+	assert(barn_button and meadow_button, "byggemenyen mangler fjøs eller slåtteng")
+	view.refresh_buildings()
+	var res: String = view.get_node("UI/Resources").text
+	assert(res.contains("Høy: ") and res.contains("Ost: ") and res.contains("Kyr: "), res)
+	assert(view.overview_text().contains("Kyr: ") and view.overview_text().contains("uten fjøs"), view.overview_text())
+	var fjos_tile := _find_place(s, "fjos", o + Vector2i(14, 22))
+	view.begin_placement("fjos")
+	assert(view.place_at(fjos_tile))
+	view.cancel_placement()
+	s.step(1)
+	view.select_building(s.get_building_at(fjos_tile.x, fjos_tile.y))
+	var fjos_text: String = view.get_node("UI/Building/VBox/Text").text
+	assert(fjos_text.contains("Kyr: 0/6") and fjos_text.contains("Tømmer: 0/20"), fjos_text)
+	view.select_building(-1)
 
 	# M7: rive. Lageret med korn kan ikke rives (knappen er av, grunnen i verktøytipset); en ny tomt kan.
 	view.select_building(0)

@@ -24,9 +24,9 @@ core/          Ren C++17, ingen Godot-avhengighet. All simulering og kartgenerer
                  settlement_needs.cpp (kalender og behov), settlement_farm.cpp (åker, ved, hus, M5),
                  settlement_family.cpp (partnere, fødsler, arv, alderdom, M6),
                  settlement_save.cpp (lagring), settlement_build.cpp (riving, M7),
-                 settlement_quarry.cpp (steinbrudd, M8)
+                 settlement_quarry.cpp (steinbrudd, M8), settlement_barn.cpp (fjøs og kyr, M9)
   tools/         mapgen_cli.cpp – genererer kart fra kommandolinjen og skriver PPM-bilder
-  tests/         test_core.cpp (kart) og test_sim.cpp (M3–M8) – enkle tester uten rammeverk (ctest)
+  tests/         test_core.cpp (kart) og test_sim.cpp (M3–M9) – enkle tester uten rammeverk (ctest)
 extension/     GDExtension: tynt lag mellom core og Godot
   godot-cpp/     git-submodul (gren 4.5, fungerer med Godot 4.5+ inkl. 4.7)
   src/           register_types.cpp, sots_world.{h,cpp} (SotsWorld), sots_valley.{h,cpp} (SotsValley),
@@ -87,6 +87,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M6 (familier og arv): ferdig – leveår, partnere, fødsler, genarv, egenskaper med virkning, alderdom, slektstre.
 - M7 (lagring, grensesnitt, balanse): ferdig – hovedmeny, pausemeny, lagring/autolagring, riving, bygdeoversikt.
 - M8 (stein og lagerbygg): ferdig – stein, steinbrudd, kornlåve, stabbur, kornsvinn. MVP-lista er komplett.
+- M9 (husdyr og høy): ferdig – kyr, fjøs, slåtteng, høy, ost som mat. Neste: M10 (seter og stølsdrift).
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -129,6 +130,12 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `quarry`, `quarry_ticks`. `get_buildings()` har `stone_delivered`, `stone_cost`, `stone_stack`,
   `quarry`, `quarry_richness`, `quarry_capacity`, `accepts`, `spoil_factor`; `get_overview()` har
   `stone` og `spoiled_year`. Lagringsformatet er versjon 2.
+  M9: varene `hoy` og `ost` (`Good::Hay`, `Good::Cheese`); byggtyper har `meadow` (slåtteng = åker uten
+  såing, `crop_good()` er høy), `cows_capacity`, `hay_capacity`, `milk_ticks` (fjøs). `get_loose_cows()`;
+  `get_buildings()` har `meadow`, `cows`, `cows_capacity`, `hay`, `hay_capacity`, `cheese_stack`,
+  `cheese_capacity`, `hungry_days`, og for åker/slåtteng `crop_days`; `get_overview()` har `cows`,
+  `loose_cows`, `hay`, `cheese`, `hay_per_day`, `hay_days`, `calves_year`, `cows_died_year`. Kyr er tall per
+  fjøs (ikke agenter) og oppdateres én gang per dag (`barn_day`). Lagringsformatet er versjon 3.
 - Når Godot-editoren er åpen, er `game/bin/libsots…dll` låst. Gi den nytt navn (`.dll.old`) før
   `scons`, og slett `.old`-fila når editoren er lukket.
 - Veisøk har et telt budsjett (`SettlementParams::path_budget`, 6000 utvidede ruter per tick) i

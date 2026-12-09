@@ -3,6 +3,7 @@ extends Node2D
 ## M5: åker med en farge per rute (brakk, sådd → grønn etter vekst, moden), vedskjul med vedstabel,
 ## røyk fra oppvarmede hus, og tre varer i lageret.
 ## M8: stein i lageret, steinbrudd (grop med blokker og stakk), kornlåve og stabbur, stein levert på tomta.
+## M9: slåtteng, fjøs med høy, ost og kyr, løse kyr ved startlageret.
 ## Få bygg, så alt tegnes med _draw; refresh() kalles noen ganger i sekundet fra dalvisningen.
 
 const WALL := Color(0.42, 0.29, 0.18)
@@ -29,15 +30,26 @@ const STONE := Color(0.62, 0.62, 0.60)
 const STONE_DARK := Color(0.40, 0.40, 0.39)
 const PIT := Color(0.33, 0.31, 0.29)
 const BARN_ROOF := Color(0.48, 0.30, 0.20)
+const BYRE_WALL := Color(0.55, 0.16, 0.12)       # M9: fjøs (rødmalt)
+const BYRE_ROOF := Color(0.30, 0.24, 0.20)
+const MEADOW := Color(0.42, 0.58, 0.26)
+const MEADOW_RIPE := Color(0.55, 0.68, 0.30)
+const MEADOW_CUT := Color(0.62, 0.66, 0.40)
+const HAY := Color(0.72, 0.74, 0.38)
+const CHEESE := Color(0.95, 0.85, 0.45)
+const COW := Color(0.40, 0.25, 0.15)
+const COW_SPOT := Color(0.92, 0.90, 0.85)
 
 var selected := -1
 var _buildings: Array = []
 var _ground: Array = []
+var _loose_cows := 0
 
 
 func refresh(s: SotsSettlement) -> void:
 	_buildings = s.get_buildings()
 	_ground = s.get_ground_items()
+	_loose_cows = s.get_loose_cows()
 	queue_redraw()
 
 
@@ -47,6 +59,10 @@ func _draw() -> void:
 			_draw_building(b)
 	for g in _ground:
 		_draw_logs(Vector2(g["x"], g["y"]), int(g["count"]))
+	# M9: kyr uten fjøs står ved startlageret
+	if _loose_cows > 0 and not _buildings.is_empty():
+		var st: Dictionary = _buildings[0]
+		draw_cows(Vector2(st["x"] + st["w"] + 0.3, st["y"]), _loose_cows)
 
 
 func _draw_building(b: Dictionary) -> void:
@@ -63,6 +79,10 @@ func _draw_building(b: Dictionary) -> void:
 					_draw_smoke(r)
 			"aker":
 				_draw_field(b, r)
+			"slatteng":
+				_draw_meadow(b, r)
+			"fjos":
+				_draw_byre(b, r)
 			"vedskjul":
 				_draw_house(r, SHINGLE, WALL_DARK)
 				_draw_woodpile(Vector2(r.end.x + 0.1, r.position.y), int(b["firewood"]))
@@ -162,6 +182,47 @@ func _draw_field(b: Dictionary, r: Rect2) -> void:
 	if b["grain_stack"] > 0:
 		var p := r.end - Vector2(0.6, 0.6)
 		draw_circle(p, 0.2 + 0.3 * minf(1.0, float(b["grain_stack"]) / b["stack_capacity"]), GRAIN)
+
+
+## Slåtteng (M9): gras per rute – modent gras høyt og lyst, slått eng stripete; høystakk i hjørnet
+func _draw_meadow(b: Dictionary, r: Rect2) -> void:
+	var field: PackedByteArray = b["field"]
+	var w: int = b["w"]
+	for k in field.size():
+		var t := Rect2(b["x"] + k % w, b["y"] + k / w, 1, 1)
+		if field[k] == 2:
+			draw_rect(t, MEADOW_RIPE)
+			draw_line(t.position + Vector2(0.3, 0.8), t.position + Vector2(0.35, 0.3), MEADOW, 0.08)
+			draw_line(t.position + Vector2(0.7, 0.8), t.position + Vector2(0.65, 0.35), MEADOW, 0.08)
+		else:
+			draw_rect(t, MEADOW)
+			if b["state"] == "ferdig":
+				draw_line(t.position + Vector2(0.0, 0.5), t.position + Vector2(1.0, 0.5), MEADOW_CUT, 0.06)
+	draw_rect(r, FENCE, false, 0.12)
+	if b["grain_stack"] > 0:
+		var p := r.end - Vector2(0.6, 0.6)
+		draw_circle(p, 0.2 + 0.35 * minf(1.0, float(b["grain_stack"]) / b["stack_capacity"]), HAY)
+
+
+## Fjøs (M9): rødt hus, høy i en stakk ved gavlen, ost ved døra og kyrne som brune prikker på tunet
+func _draw_byre(b: Dictionary, r: Rect2) -> void:
+	draw_rect(r.grow(-0.1), BYRE_WALL)
+	var inner := r.grow(-0.3)
+	draw_rect(inner, BYRE_ROOF)
+	draw_line(Vector2(inner.position.x, inner.get_center().y), Vector2(inner.end.x, inner.get_center().y), WALL_DARK, 0.18)
+	if b["hay"] > 0:
+		draw_circle(Vector2(r.end.x + 0.45, r.position.y + 0.6), 0.2 + 0.3 * minf(1.0, float(b["hay"]) / b["hay_capacity"]), HAY)
+	for i in mini(int(b["cheese_stack"]), 6):
+		draw_rect(Rect2(r.position.x + 0.2 + 0.35 * i, r.end.y + 0.1, 0.28, 0.28), CHEESE)
+	draw_cows(Vector2(r.position.x, r.end.y + 0.6), int(b["cows"]))
+
+
+## Kyr: brune prikker med en lys flekk, tre i hver rad
+func draw_cows(p: Vector2, n: int) -> void:
+	for i in n:
+		var q := p + Vector2(0.4 + 0.9 * (i % 3), 0.4 + 0.7 * (i / 3))
+		draw_circle(q, 0.3, COW)
+		draw_circle(q + Vector2(0.1, -0.08), 0.1, COW_SPOT)
 
 
 ## Vedstabel: korte kløyvde vedstykker i rader (høyst fire rader)

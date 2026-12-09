@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.13
+# Song Of The Soil – Designdokument v0.14
 
 *Sist oppdatert: 8. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -256,6 +256,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.11:** M7 deles: lagring, grensesnitt og balanse blir M7; stein, steinbrudd, kornlåve og stabbur blir ny milepæl M8. Design: `docs/superpowers/specs/2026-12-10-m7-lagring-grensesnitt-balanse-design.md`.
 - **v0.12:** M8 ferdig: stein, steinbrudd, kornlåve og stabbur, med kornsvinn som gjør lagerbyggene verdt å bygge. MVP-lista er komplett. Design: `docs/superpowers/specs/2026-12-11-m8-stein-og-lagerbygg-design.md`.
 - **v0.13:** Etter MVP: M9 Husdyr og høy (kyr, fjøs, slåtteng, høy, ost) og M10 Seter og stølsdrift. Setra forutsetter dyr, så husdyr kommer først. Seter tas ut av parkert-lista; husdyr utover kyr blir stående der. Design: `docs/superpowers/specs/2026-12-12-m9-husdyr-og-hoy-design.md`.
+- **v0.14:** M9 ferdig: kyr i fjøs, slåtteng og høy, ost som mat; uten høy dør kyrne om vinteren. Kornlåven tar også høy. Neste: M10 Seter og stølsdrift.
 
 ## Åpne spørsmål
 

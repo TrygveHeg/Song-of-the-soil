@@ -1,4 +1,4 @@
-# Status – kartgenerering, nybyggere, økonomi, behov, familier og spillbar MVP (M0–M8)
+# Status – kartgenerering, nybyggere, økonomi, behov, familier og spillbar MVP (M0–M9)
 
 *Oppsummering for nye tråder, både i Claude Code og i claude.ai-prosjektet «Song Of The Soil».
 Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/kartgenerering-status.md`.*
@@ -85,6 +85,16 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
   «Bygda» viser stein og svinn i år; byggpanelet viser steinrikhet, stakk, hva lageret tar imot og
   svinn. Varme hjemover fra 50 % (før 40 %), så folk med hus ikke fryser i hjel med svinn.
   Design: `docs/superpowers/specs/2026-12-11-m8-stein-og-lagerbygg-design.md`.
+- **M9 – Husdyr og høy:** To nye varer, høy (vekt 2, bæres 4) og ost (vekt 1, bæres 4). Bygda starter med
+  4 kyr uten fjøs; uten fjøs dør de om vinteren (én per 15. sultedag). Fjøs (4×3, 20 tømmer) tar 6 kyr og
+  60 høy; om vinteren (dag 210–364) eter hver ku 0,5 høy per dag, og et fjøs uten høy mister en ku hver
+  15. dag. Mette kyr gir 0,25 ost per dag; fjøsets to arbeidere henter høy først og yster så, og ledige
+  bærer osten til lager. Kalver første sommerdag (én per to kyr, så langt fjøset har plass). Slåtteng
+  (8×8) er en åker uten såing: graset er modent dag 80, arbeiderne slår det til en høystakk, og høyet
+  bæres til lager; den trenger 70 dagers vekstsesong mot åkerens 90. Én slåtteng ved frø 42 gir ≈ 130 høy,
+  nok til ≈ 1,7 kyr en vinter. Kornlåven tar også høy. Folk spiser ost som korn. «Bygda» viser kyr, høy
+  (dager om vinteren), ost, kalver og døde kyr; ressurslinja viser høy, ost og kyr. Lagringsformat versjon 3.
+  Design: `docs/superpowers/specs/2026-12-12-m9-husdyr-og-hoy-design.md`.
 
 ## Rettet etter første kjøring i Godot
 - Forekomster i dalen: antallet fulgte bare kontinentets malmverdier, som er 0 i det meste av
@@ -97,7 +107,8 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 - Generering i bakgrunnstråd, fargeskalaer og tegnforklaring på overlegg, grunnformer fra JSON.
 - Dalkart: spillbarhetskontroll for startsteder, litt stripete bekkemønster i bratte fjordlier.
 
-## Gjenstår etter M8
+## Gjenstår etter M9
+- M10 – Seter og stølsdrift.
 - Humør, sorg og sykdom; mutasjoner og innavl. Jakt/fiske. Flytte og oppgradere bygg.
 - Lagringer med annen versjon avvises (ingen konvertering); kontinentkartets visning lagres ikke.
 - Balansen er bare sjekket for én dal (seed 42); juster etter spilling.

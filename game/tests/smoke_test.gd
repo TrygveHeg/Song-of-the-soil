@@ -77,6 +77,12 @@ func _init() -> void:
 	assert(ov.has("food_days") and ov["grain"] > 0 and ov["grain"] <= 900 and ov["food_days"] > 0 and ov["adults"] + ov["children"] + ov["elders"] == 50)
 	assert(ov.has("stone") and ov.has("spoiled_year"))
 	assert(s.get_building_types()[6]["cost_stone"] == 12)
+	# M9: kyr, høy og ost
+	assert(ov.has("cows") and ov.has("hay") and ov.has("cheese") and ov.has("hay_days") and ov.has("loose_cows"))
+	assert(ov["cows"] == 4 and ov["loose_cows"] == 4)
+	assert(s.get_loose_cows() == 4)
+	var b0: Dictionary = s.get_buildings()[0]
+	assert(b0.has("cows") and b0.has("hay") and b0.has("cheese_stack") and b0.has("meadow") and b0.has("cows_capacity"))
 	assert(s.get_demolish_reason(0) != "")
 	assert(s.get_demolish_reason(99) != "")
 	s.demolish(1)

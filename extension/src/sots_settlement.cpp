@@ -64,6 +64,7 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("demolish", "building_id"), &SotsSettlement::demolish);
     ClassDB::bind_method(D_METHOD("get_demolish_reason", "building_id"), &SotsSettlement::get_demolish_reason);
     ClassDB::bind_method(D_METHOD("get_overview"), &SotsSettlement::get_overview);
+    ClassDB::bind_method(D_METHOD("get_loose_cows"), &SotsSettlement::get_loose_cows);
 }
 
 bool SotsSettlement::start(const Ref<SotsValley>& valley, int x, int y, const Dictionary& data, int64_t seed) {
@@ -89,6 +90,8 @@ String SotsSettlement::get_demolish_reason(int building_id) const {
     return String::utf8(sim_->demolish_block_reason(building_id).c_str());
 }
 
+int SotsSettlement::get_loose_cows() const { return ready() ? sim_->loose_cows() : 0; }
+
 Dictionary SotsSettlement::get_overview() const {
     Dictionary d;
     if (!ready()) return d;
@@ -110,6 +113,14 @@ Dictionary SotsSettlement::get_overview() const {
     d["deaths_year"] = o.deaths_year;
     d["stone"] = o.stone;
     d["spoiled_year"] = o.spoiled_year;
+    d["cows"] = o.cows;                   // M9
+    d["loose_cows"] = o.loose_cows;
+    d["hay"] = o.hay;
+    d["cheese"] = o.cheese;
+    d["hay_per_day"] = o.hay_per_day;
+    d["hay_days"] = o.hay_days;
+    d["calves_year"] = o.calves_year;
+    d["cows_died_year"] = o.cows_died_year;
     return d;
 }
 
@@ -449,13 +460,22 @@ String SotsSettlement::task_text(int id) const {
         case sots::JobKind::Eat: return "spiser";
         case sots::JobKind::WarmUp: return "varmer seg";
         case sots::JobKind::Sow: return String::utf8("sår på ") + building_label(j.building);
-        case sots::JobKind::Harvest: return String::utf8("høster på ") + building_label(j.building);
+        case sots::JobKind::Harvest:
+            return String::utf8(sim_->building_types()[sim_->buildings()[j.building].type].meadow ? "slår gras på " : "høster på ") +
+                   building_label(j.building);
         case sots::JobKind::HaulFromStack: {
             const sots::BuildingType& st = sim_->building_types()[sim_->buildings()[j.building].type];
-            return String::utf8(st.field ? "henter korn fra " : st.quarry ? "henter stein fra " : "henter ved fra ") +
-                   building_label(j.building);
+            return String::utf8("henter ") + good_name(static_cast<int>(st.field ? st.crop_good()
+                                                                           : st.quarry ? sots::Good::Stone
+                                                                           : st.cows_capacity > 0 ? sots::Good::Cheese
+                                                                                                  : sots::Good::Firewood)).to_lower() +
+                   " fra " + building_label(j.building);
         }
         case sots::JobKind::Quarry: return "bryter stein";
+        case sots::JobKind::Milk: return "yster";
+        case sots::JobKind::FetchHay:
+            return j.stage == 0 ? String::utf8("henter høy til ") + building_label(j.dest_building)
+                                : String::utf8("bærer høy til ") + building_label(j.dest_building);
         case sots::JobKind::FetchTimber:
             return j.stage == 0 ? String::utf8("henter tømmer til ") + building_label(j.dest_building)
                                 : String::utf8("bærer tømmer til ") + building_label(j.dest_building);
@@ -537,6 +557,14 @@ Array SotsSettlement::get_buildings() const {
         d["quarry"] = t.quarry;
         d["quarry_richness"] = b.quarry_richness;
         d["quarry_capacity"] = t.quarry ? t.stack_capacity : 0;
+        d["meadow"] = t.meadow;   // M9
+        d["cows"] = b.cows;
+        d["cows_capacity"] = t.cows_capacity;
+        d["hay"] = b.hay;
+        d["hay_capacity"] = t.hay_capacity;
+        d["cheese_stack"] = b.cheese_stack;
+        d["cheese_capacity"] = t.cows_capacity > 0 ? t.stack_capacity : 0;
+        d["hungry_days"] = b.hungry_days;
         PackedStringArray accepts;
         for (sots::Good g : t.accepts) accepts.push_back(kGoodKeys[static_cast<int>(g)]);
         d["accepts"] = accepts;
@@ -574,6 +602,7 @@ Array SotsSettlement::get_buildings() const {
             d["growth"] = growth;
             d["frost_day"] = b.frost_day;
             d["sow_start"] = sim_->params().field_start_day;
+            d["crop_days"] = t.crop_days;
             d["sow_ok"] = b.state == sots::BuildingState::Done && sim_->sow_allowed(b);
             d["grain_stack"] = b.grain_stack;
             d["stack_capacity"] = t.stack_capacity;
@@ -667,6 +696,14 @@ Array SotsSettlement::take_events() {
             case sots::EventKind::Marriage:
                 text = gstr(sim_->people()[e.a].first_name) + " og " + gstr(sim_->people()[e.b].first_name) +
                        " har giftet seg";
+                break;
+            case sots::EventKind::Calves:
+                text = e.b == 1 ? String::utf8("En kalv ble født i ") + building_label(e.a)
+                                : String::num_int64(e.b) + String::utf8(" kalver ble født i ") + building_label(e.a);
+                break;
+            case sots::EventKind::CowDied:
+                text = e.a >= 0 ? String::utf8("En ku døde av sult i ") + building_label(e.a)
+                                : String::utf8("En ku uten fjøs døde av sult");
                 break;
         }
         Dictionary d;

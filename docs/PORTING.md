@@ -158,3 +158,17 @@ Design: `docs/superpowers/specs/2026-12-11-m8-stein-og-lagerbygg-design.md`, pla
 ### Gjenstår / ideer
 1. [ ] Steinbrudd tømmes ikke; steinverdien er fast
 2. [ ] Stein brukes ennå bare til kornlåve og stabbur
+
+## M9 – Husdyr og høy ✅
+Design: `docs/superpowers/specs/2026-12-12-m9-husdyr-og-hoy-design.md`, plan: `docs/superpowers/plans/2026-12-12-m9-husdyr-og-hoy.md`.
+- [x] Varene høy og ost; kornlåven tar også høy
+- [x] Slåtteng: åker uten såing, modnes dag 80, høy til stakk og lager
+- [x] Fjøs og kyr (`core/src/settlement_barn.cpp`): løse kyr, fôring om vinteren, sult, kalver, ysting, henting av høy
+- [x] Ost som mat; «Bygda» med kyr, høy og ost
+- [x] Lagringsformat versjon 3
+- [x] Godot: byggmeny, ressurslinje, oversikt, byggpanel, tegning av fjøs, slåtteng og kyr, hendelser
+
+### Gjenstår / ideer
+1. [ ] M10: seter og stølsdrift (kyrne på fjellbeite om sommeren)
+2. [ ] Kyr som egne figurer; beite som tømmes; slakt, kjøtt og skinn
+3. [ ] Balanse: ost er en sterk matkilde (6 kyr ≈ 1,5 ost per dag mot ≈ 2 måltider per dag for 50 folk)
