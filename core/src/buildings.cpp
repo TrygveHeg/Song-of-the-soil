@@ -111,6 +111,13 @@ const std::vector<BuildingType>& default_building_types() {
             b.bridge = true;
             return b;
         }(),
+        [] {
+            BuildingType f{"fiskebu", "Fiskebu", 2, 2, 6, 150, 2, false, 0, 0, 0};   // M14
+            f.fishery = true;
+            f.fish_ticks = 60;
+            f.stack_capacity = 20;
+            return f;
+        }(),
     });
     return t;
 }

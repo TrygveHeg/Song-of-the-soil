@@ -22,6 +22,35 @@ bool Settlement::quarry_ok(int type, int x, int y) const {
     return quarry_stone(type, x, y) >= p_.quarry_min_stone;
 }
 
+FishingWater Settlement::fishing_water(int type, int x, int y, int w, int h) const {
+    FishingWater f;
+    if (type < 0 || type >= static_cast<int>(types_.size())) return f;
+    const BuildingType& t = types_[type];
+    if (w < 0) w = t.w;
+    if (h < 0) h = t.h;
+    const Valley& v = *v_;
+    const int r = p_.fish_radius;
+    double sum = 0;
+    int sea = 0;
+    for (int yy = std::max(0, y - r); yy < std::min(v.h, y + h + r); ++yy)
+        for (int xx = std::max(0, x - r); xx < std::min(v.w, x + w + r); ++xx) {
+            const size_t i = static_cast<size_t>(yy) * v.w + xx;
+            if (!(v.ocean[i] || v.lake[i] || v.river[i]) || v.fish[i] <= 0.f) continue;
+            sum += v.fish[i];
+            ++f.count;
+            sea += v.ocean[i] ? 1 : -1;
+        }
+    if (f.count > 0) f.richness = static_cast<float>(sum / f.count);
+    f.sea = sea > 0;
+    return f;
+}
+
+bool Settlement::fishery_ok(int type, int x, int y, int w, int h) const {
+    if (type < 0 || type >= static_cast<int>(types_.size()) || !types_[type].fishery) return true;
+    const FishingWater f = fishing_water(type, x, y, w, h);
+    return f.count >= p_.fish_min_tiles && f.richness >= p_.fish_min;
+}
+
 Settlement::StackRef Settlement::stack_of(Building& b) {
     const BuildingType& t = types_[b.type];
     if (t.hay_rack) return {Good::Hay, &b.hay, &b.hay_reserved_out};   // M10: tørt høy fra hesja (gras → høy)

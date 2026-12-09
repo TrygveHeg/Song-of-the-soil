@@ -250,6 +250,8 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
         t.hay_rack = b.get("hay_rack", false);   // M10
         t.seter = b.get("seter", false);         // M12
         t.bridge = b.get("bridge", false);       // M13
+        t.fishery = b.get("fishery", false);     // M14
+        t.fish_ticks = read_int(b, "fish_ticks", 0);
         t.milk_ticks = read_int(b, "milk_ticks", 0);
         Array acc = b.get("accepts", Array());
         for (int k = 0; k < acc.size(); ++k) {
@@ -822,6 +824,9 @@ String SotsSettlement::get_place_reason(const String& type_id, int x, int y, int
         return String::utf8("kan ikke nås fra bygda");
     }
     if (!sim_->field_ok(t, x, y, w, h)) return String::utf8("for kort vekstsesong");
+    if (!sim_->fishery_ok(t, x, y, w, h))   // M14
+        return String::utf8("for lite fiskevann her (%d %%)") %
+               Array::make(static_cast<int>(std::lround(sim_->fishing_water(t, x, y, w, h).richness * 100)));
     if (!sim_->quarry_ok(t, x, y))
         return String::utf8("for lite stein her (%d %%)") % Array::make(static_cast<int>(std::lround(sim_->quarry_stone(t, x, y) * 100)));
     return String::utf8("kan ikke bygges her");

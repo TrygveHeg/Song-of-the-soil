@@ -129,6 +129,8 @@ struct SettlementParams {
     float life_bare_years = 4.f, life_founded_years = 50.f, decay_warn = 0.25f, repair_at = 0.7f;
     int repair_ticks = 60;
     int seter_min_dist = 60;   // M12
+    float fish_min = 0.1f;     // M14: minste fiskevann for ei fiskebu
+    int fish_radius = 6, fish_min_tiles = 4;
     // M12: seterperioden (buføring fra buforing_day, heimføring heimforing_day) og melk på setra
     int buforing_day = 60, heimforing_day = 150;
     float seter_milk_factor = 1.5f;
@@ -168,6 +170,13 @@ struct SettlementParams {
 // M11: hva et bygg koster (tømmer, stein, arbeid)
 struct BuildCost {
     int timber = 0, stone = 0, work = 0;
+};
+
+// M14: fiskevann rundt ei fiskebu
+struct FishingWater {
+    float richness = 0;
+    int count = 0;
+    bool sea = false;
 };
 
 class Settlement {
@@ -215,6 +224,10 @@ public:
     int bridge_problem(int type, int x, int y, int w = -1, int h = -1) const;
     bool bridge_ok(int type, int x, int y, int w = -1, int h = -1) const { return bridge_problem(type, x, y, w, h) == 0; }
     int home_region() const { return home_region_; }
+    // M14: fiskevann for ei fiskebu: vannruter med fisk innen fish_radius (Chebyshev) fra fotavtrykket – snitt,
+    // antall og om flest er hav. fishery_ok er sann for andre typer.
+    FishingWater fishing_water(int type, int x, int y, int w = -1, int h = -1) const;
+    bool fishery_ok(int type, int x, int y, int w = -1, int h = -1) const;
     // M13: merker alle områder på nytt (bro ferdig eller borte), finner bygdas område fra opphavet og nullstiller
     // «kan ikke nås»-merkene
     void relabel_regions();

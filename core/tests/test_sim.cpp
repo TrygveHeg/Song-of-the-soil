@@ -3623,7 +3623,7 @@ static void test_rack_type() {
     CHECK(g.size() == 8 && kGoodCount == 8);   // M14: fisk sist
     CHECK(g[gi(Good::Grass)].id == "gras" && g[6].name == "Gras" && g[6].weight == 2 && g[6].carry == 4);
     const auto& t = default_building_types();
-    CHECK(t.size() == 13);   // M12: seter etter hesja, M13: bro etter setra
+    CHECK(t.size() == 14);   // M12: seter etter hesja, M13: bro etter setra, M14: fiskebu sist
     const BuildingType& h = t[10];
     CHECK(h.id == "hesje" && h.name == "Hesje" && h.w == 1 && h.h == 4 && h.cost_timber == 2 && h.work == 40);
     CHECK(h.hay_rack && h.hay_capacity == 40 && !h.walkable && h.slots == 0 && h.cows_capacity == 0);
@@ -4649,6 +4649,53 @@ static void test_eat_fish_order() {
     CHECK(s.consumed(Good::Cheese) > 0 && s.consumed(Good::Fish) == 0);
 }
 
+// ---- M14 oppgave 2: byggtypen fiskebu og plassering ---------------------------------------
+static void test_fishery_type() {
+    const auto& types = default_building_types();
+    CHECK(types.size() == 14 && types[13].id == "fiskebu");
+    const BuildingType& t = types[13];
+    CHECK(t.fishery && t.w == 2 && t.h == 2 && t.cost_timber == 6 && t.work == 150 && t.slots == 2);
+    CHECK(t.fish_ticks == 60 && t.stack_capacity == 20 && !t.walkable && t.foundation_ok() && !t.size_ok(3, 2));
+    for (const BuildingType& b : types)
+        if (b.id != "fiskebu") CHECK(!b.fishery);
+}
+
+// Dal 160×160: hav langs venstre kant (x 0–3, fisk 0,6), innsjø 8×8 ved (100, 80), dam på 3 ruter ved (40, 120)
+static Valley fish_valley() {
+    Valley v = make_test_valley(160, 160);
+    for (int y = 0; y < 160; ++y)
+        for (int x = 0; x <= 3; ++x) { v.ocean(x, y) = 1; v.ground(x, y) = kGOcean; v.vegetation(x, y) = kVNone; v.fish(x, y) = 0.6f; }
+    for (int y = 80; y < 88; ++y)
+        for (int x = 100; x < 108; ++x) { set_lake(v, x, y); v.fish(x, y) = 0.25f; }
+    for (int x = 40; x <= 42; ++x) { set_lake(v, x, 120); v.fish(x, 120) = 0.25f; }
+    return v;
+}
+
+static void test_fishery_placement() {
+    PeopleData d = test_people_data();
+    Settlement s(share(fish_valley()), d, default_building_types(), 5, calm_params(10));
+    CHECK(s.start(80, 80));
+    const int fb = s.type_index("fiskebu"), barn = s.type_index("fjos");
+    CHECK(fb >= 0);
+    // Ved innsjøen: 2 ruter unna, ferskvann 0,25
+    const FishingWater lake = s.fishing_water(fb, 97, 82);
+    CHECK(lake.count >= 4 && std::abs(lake.richness - 0.25f) < 1e-4f && !lake.sea);
+    CHECK(s.fishery_ok(fb, 97, 82) && s.can_place(fb, 97, 82));
+    // Ved havet
+    const FishingWater sea = s.fishing_water(fb, 6, 50);
+    CHECK(sea.count >= 4 && std::abs(sea.richness - 0.6f) < 1e-4f && sea.sea);
+    CHECK(s.can_place(fb, 6, 50));
+    // Langt fra vann og ved en dam på 3 ruter: nei
+    CHECK(s.fishing_water(fb, 60, 60).count == 0 && !s.fishery_ok(fb, 60, 60) && !s.can_place(fb, 60, 60));
+    CHECK(s.fishing_water(fb, 40, 123).count == 3 && !s.fishery_ok(fb, 40, 123));
+    CHECK(s.fishery_ok(barn, 60, 60));   // andre typer påvirkes ikke
+    // Plassert bu husker fiskevannet
+    s.command_place(fb, 97, 82);
+    s.step();
+    const int b = s.building_at(97, 82);
+    CHECK(b >= 0 && std::abs(s.buildings()[b].fish_richness - 0.25f) < 1e-4f && !s.buildings()[b].fish_sea);
+}
+
 // ---- M13 oppgave 1: byggtypen bro og plassering ------------------------------------------
 static void test_bridge_type() {
     const auto& types = default_building_types();
@@ -5251,6 +5298,8 @@ int main() {
     test_fish_good();
     test_eat_fish();
     test_eat_fish_order();
+    test_fishery_type();
+    test_fishery_placement();
     test_bridge_type();
     test_bridge_placement();
     test_bridge_site_keeps_water();

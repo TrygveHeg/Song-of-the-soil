@@ -123,7 +123,8 @@ bool Settlement::can_place(int type, int x, int y, int w, int h) const {
     if (t.bridge) return bridge_ok(type, x, y, w, h);   // M13: egen regel for bro
     return placement_ok(*v_, objects_, occupied_, regions_, region_sizes_, p_.min_region, p_.max_build_slope,
                         t, x, y, w, h, home_region_) &&
-           field_ok(type, x, y, w, h) && quarry_ok(type, x, y) && seter_ok(type, x, y, w, h);
+           field_ok(type, x, y, w, h) && quarry_ok(type, x, y) && seter_ok(type, x, y, w, h) &&
+           fishery_ok(type, x, y, w, h);
 }
 
 bool Settlement::seter_ok(int type, int x, int y, int w, int h) const {
@@ -379,6 +380,11 @@ bool Settlement::place_building(int type, int x, int y, int w, int h, bool found
         b.frost_day = field_frost_day(type, x, y, b.w, b.h);
     }
     if (t.quarry) b.quarry_richness = std::min(1.f, quarry_stone(type, x, y));
+    if (t.fishery) {   // M14
+        const FishingWater f = fishing_water(type, x, y, b.w, b.h);
+        b.fish_richness = std::min(1.f, f.richness);
+        b.fish_sea = f.sea;
+    }
     buildings_.push_back(b);
     if (!t.walkable && !t.bridge) {
         displace_agents(region);
