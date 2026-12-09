@@ -51,6 +51,9 @@ struct BuildingType {
         return fits(bw, bh) || fits(bh, bw);
     }
 
+    // M11: grunnmur kan velges for tømmerbygg uten stein (ikke hesje eller åker); steinbygg har den alltid
+    bool foundation_ok() const { return cost_timber > 0 && cost_stone == 0 && !hay_rack && !field; }
+
     Good crop_good() const { return meadow ? Good::Grass : Good::Grain; }   // M10: slått gras er gras
 
     bool takes(Good g) const {
@@ -72,6 +75,7 @@ enum class BuildingState : uint8_t { Site = 0, Done = 1, Removed = 2 };  // M7: 
 struct Building {
     int id = -1, type = -1, x = 0, y = 0;  // (x, y) = øvre venstre hjørne
     int w = 0, h = 0;                       // M11: byggets eget fotavtrykk (valgt ved plassering)
+    bool foundation = false;                // M11: grunnmur av stein (valgt, eller alltid for steinbygg)
     BuildingState state = BuildingState::Site;
     int timber_delivered = 0, timber_reserved = 0;          // byggetomt
     int stone_delivered = 0, stone_reserved = 0;            // M8: byggetomt

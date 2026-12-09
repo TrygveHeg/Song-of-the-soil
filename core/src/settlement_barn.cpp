@@ -85,7 +85,6 @@ void Settlement::barn_day() {
 
 bool Settlement::job_barn(int id, Building& b) {
     Agent& a = agents_[id];
-    const BuildingType& t = types_[b.type];
     if (b.state != BuildingState::Done) return false;
     const int barn_tile = access_tile(b, a.x, a.y);
     if (barn_tile < 0) return false;

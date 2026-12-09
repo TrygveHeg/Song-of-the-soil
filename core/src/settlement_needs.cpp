@@ -234,7 +234,6 @@ std::pair<int, Good> Settlement::food_store(float x, float y) const {
     if (c < 0) return {g, Good::Grain};
     if (g < 0) return {c, Good::Cheese};
     auto d2 = [&](int b) {
-        const BuildingType& t = types_[buildings_[b].type];
         const float dx = buildings_[b].x + buildings_[b].w * 0.5f - x, dy = buildings_[b].y + buildings_[b].h * 0.5f - y;
         return dx * dx + dy * dy;
     };

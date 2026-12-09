@@ -582,9 +582,9 @@ Array SotsSettlement::get_buildings() const {
         d["h"] = b.h;
         d["state"] = b.state == sots::BuildingState::Done ? "ferdig" : b.state == sots::BuildingState::Removed ? "revet" : "tomt";
         d["timber_delivered"] = b.timber_delivered;
-        d["timber_cost"] = t.cost_timber;
+        d["timber_cost"] = sim_->cost_timber(b);   // M11: byggets egen kostnad
         d["stone_delivered"] = b.stone_delivered;
-        d["stone_cost"] = t.cost_stone;
+        d["stone_cost"] = sim_->cost_stone(b);
         d["stone_stack"] = b.stone_stack;
         d["quarry"] = t.quarry;
         d["quarry_richness"] = b.quarry_richness;
@@ -605,7 +605,7 @@ Array SotsSettlement::get_buildings() const {
         d["accepts"] = accepts;
         d["spoil_factor"] = t.spoil_factor;
         d["work_done"] = b.work_done;
-        d["work_total"] = t.work;
+        d["work_total"] = sim_->work_of(b);
         Array workers;
         for (int w : b.workers) workers.push_back(person_ref(w));
         d["workers"] = workers;

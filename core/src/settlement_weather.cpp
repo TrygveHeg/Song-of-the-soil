@@ -172,7 +172,6 @@ int Settlement::rack_for(float mx, float my, int n) const {
 
 bool Settlement::start_hang(int id, Building& m) {
     Agent& a = agents_[id];
-    const BuildingType& t = types_[m.type];
     const int avail = m.grain_stack - m.stack_reserved;
     if (avail <= 0) return false;
     const int r = rack_for(m.x + m.w * 0.5f, m.y + m.h * 0.5f, 1);   // nærmest slåttenga: én hesje fylles først

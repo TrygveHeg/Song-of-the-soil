@@ -67,7 +67,7 @@ func _init() -> void:
 	s.step(1)
 	var bs: Array = s.get_buildings()
 	assert(bs.size() == 2)
-	assert(bs[1]["state"] == "tomt" and bs[1]["timber_cost"] == 20)
+	assert(bs[1]["state"] == "tomt" and bs[1]["timber_cost"] == 36)   # M11: 4×4 koster 20 × 16/9
 	assert(bs[1]["w"] == 4 and bs[1]["h"] == 4 and bs[1]["firewood_capacity"] == 36)   # M11
 	assert(s.get_carrying().size() == 50)
 	assert(s.get_person(0).has("job") and s.get_person(0).has("task"))

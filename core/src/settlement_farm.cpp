@@ -270,7 +270,6 @@ void Settlement::complete(Building& b) {
 }
 
 void Settlement::assign_house(Building& b) {
-    const BuildingType& t = types_[b.type];
     std::vector<char> housed(founders_.households.size(), 0);
     for (const Building& o : buildings_)
         if (o.household >= 0) housed[o.household] = 1;

@@ -149,6 +149,11 @@ struct SettlementParams {
     float child_hunger_factor = 0.5f, childhood_hunger_days = 20.f;
 };
 
+// M11: hva et bygg koster (tømmer, stein, arbeid)
+struct BuildCost {
+    int timber = 0, stone = 0, work = 0;
+};
+
 class Settlement {
 public:
     Settlement(std::shared_ptr<const Valley> v, const PeopleData& data, uint64_t seed,
@@ -208,6 +213,11 @@ public:
     // M11: byggets størrelse mot typens standard; det som er «per bygg», skaleres med arealet
     float area_factor(const Building& b) const;
     int scaled(const Building& b, int base) const;    // base > 0 ? max(1, lround(base · f)) : 0
+    // M11: kostnad for type i størrelse w×h, med eller uten grunnmur (stein ⌈w·h/2⌉, arbeid + 5·w·h)
+    BuildCost build_cost(int type, int w, int h, bool foundation) const;
+    int cost_timber(const Building& b) const;
+    int cost_stone(const Building& b) const;          // typens stein skalert pluss grunnmursteinen
+    int work_of(const Building& b) const;
     int slots_of(const Building& b) const;
     int beds_of(const Building& b) const;
     int cows_capacity_of(const Building& b) const;

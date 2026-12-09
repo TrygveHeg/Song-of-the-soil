@@ -72,13 +72,13 @@ void Settlement::demolish(int id) {
             }
         }
     // 5. Tømmer på bakken midt i fotavtrykket
-    const int back = b.state == BuildingState::Site ? b.timber_delivered : t.cost_timber / 2;
+    const int back = b.state == BuildingState::Site ? b.timber_delivered : cost_timber(b) / 2;
     lost_[gi(Good::Timber)] += b.timber_delivered - back;
     b.timber_delivered = 0;
     b.timber_reserved = 0;
     // M8: stein tilbake (levert på tomt, halve kostnaden for ferdig bygg) til nærmeste lager med plass
     // målt fra byggets midte; det som ikke får plass, og resten, er tapt. Steinen flyttes, den lages ikke.
-    const int stone_back = b.state == BuildingState::Site ? b.stone_delivered : std::min(b.stone_delivered, t.cost_stone / 2);
+    const int stone_back = b.state == BuildingState::Site ? b.stone_delivered : std::min(b.stone_delivered, cost_stone(b) / 2);
     int stone_lost = b.stone_delivered - stone_back;
     if (stone_back > 0) {
         const int w = goods_[gi(Good::Stone)].weight;

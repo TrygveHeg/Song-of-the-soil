@@ -57,7 +57,6 @@ int Settlement::nearest_store(float x, float y, Good g, int need_space, bool nee
 }
 
 int Settlement::store_tile(const Building& b, float x, float y) const {
-    const BuildingType& t = types_[b.type];
     int tx = std::clamp(static_cast<int>(std::floor(x)), b.x, b.x + b.w - 1);
     int ty = std::clamp(static_cast<int>(std::floor(y)), b.y, b.y + b.h - 1);
     if (passable(tx, ty)) return ty * cost_.w + tx;
@@ -307,8 +306,7 @@ void Settlement::mark_unreachable(int building) {
 }
 
 bool Settlement::site_supplied(const Building& b) const {
-    const BuildingType& t = types_[b.type];
-    return b.timber_delivered >= t.cost_timber && b.stone_delivered >= t.cost_stone;
+    return b.timber_delivered >= cost_timber(b) && b.stone_delivered >= cost_stone(b);
 }
 
 bool Settlement::site_open(const Building& b) const {
@@ -342,8 +340,7 @@ int Settlement::access_tile(const Building& b, float x, float y, int region) con
 }
 
 void Settlement::check_complete(Building& b) {
-    const BuildingType& t = types_[b.type];
-    if (b.state != BuildingState::Site || !site_supplied(b) || b.work_done < t.work || site_has_trees(b)) return;
+    if (b.state != BuildingState::Site || !site_supplied(b) || b.work_done < work_of(b) || site_has_trees(b)) return;
     complete(b);  // husholdningen med lavest id som lever og mangler hus, flytter inn
 }
 
@@ -352,7 +349,7 @@ void Settlement::build_tick(int id) {
     Building& b = buildings_[a.job.dest_building];
     if (b.state != BuildingState::Site) { end_job(id); return; }
     ++b.work_done;
-    if (has_trait(id, t_handy_) && (tick_ + id) % p_.handy_every == 0 && b.work_done < types_[b.type].work) ++b.work_done;
+    if (has_trait(id, t_handy_) && (tick_ + id) % p_.handy_every == 0 && b.work_done < work_of(b)) ++b.work_done;
     check_complete(b);
     if (b.state == BuildingState::Done) end_job(id);
 }
@@ -376,10 +373,9 @@ bool Settlement::job_labourer(int id) {
         if (stores[0] >= 0 || stores[1] >= 0)
             for (const Building& b : buildings_) {
                 if (!site_open(b)) continue;
-                const BuildingType& t = types_[b.type];
                 Good g;
-                if (stores[0] >= 0 && b.timber_delivered + b.timber_reserved < t.cost_timber) g = Good::Timber;
-                else if (stores[1] >= 0 && b.stone_delivered + b.stone_reserved < t.cost_stone) g = Good::Stone;
+                if (stores[0] >= 0 && b.timber_delivered + b.timber_reserved < cost_timber(b)) g = Good::Timber;
+                else if (stores[1] >= 0 && b.stone_delivered + b.stone_reserved < cost_stone(b)) g = Good::Stone;
                 else continue;
                 float d = dist2(a.x, a.y, (b.y + b.h / 2) * cost_.w + b.x + b.w / 2, cost_.w);
                 if (best >= 0 && d >= best_d) continue;
@@ -393,10 +389,9 @@ bool Settlement::job_labourer(int id) {
         if (best >= 0 && best_tile >= 0) {
             Building& st = buildings_[store];
             Building& site = buildings_[best];
-            const BuildingType& t = types_[site.type];
             const int k = gi(best_good);
-            const int missing = best_good == Good::Stone ? t.cost_stone - site.stone_delivered - site.stone_reserved
-                                                         : t.cost_timber - site.timber_delivered - site.timber_reserved;
+            const int missing = best_good == Good::Stone ? cost_stone(site) - site.stone_delivered - site.stone_reserved
+                                                         : cost_timber(site) - site.timber_delivered - site.timber_reserved;
             const int n = std::min({goods_[k].carry, missing, st.stock[k] - st.stock_reserved_out[k]});
             st.stock_reserved_out[k] += n;
             (best_good == Good::Stone ? site.stone_reserved : site.timber_reserved) += n;
@@ -410,8 +405,7 @@ bool Settlement::job_labourer(int id) {
         int best = -1, best_tile = -1;
         float best_d = 0;
         for (const Building& b : buildings_) {
-            const BuildingType& t = types_[b.type];
-            if (!site_open(b) || !site_supplied(b) || b.work_done >= t.work || site_has_trees(b)) continue;
+            if (!site_open(b) || !site_supplied(b) || b.work_done >= work_of(b) || site_has_trees(b)) continue;
             int tile = access_tile(b, a.x, a.y);
             if (tile < 0) { if (region_at(a.x, a.y) == home_region_) mark_unreachable(b.id); continue; }
             float d = dist2(a.x, a.y, tile, cost_.w);
@@ -769,7 +763,6 @@ void Settlement::finish_work(int id) {
 
 void Settlement::assign_workers() {
     for (Building& b : buildings_) {
-        const BuildingType& t = types_[b.type];
         if (b.state != BuildingState::Done || slots_of(b) <= 0) continue;
         // M6: den som ikke lenger er i arbeidsalder (blitt for gammel), slutter
         for (size_t k = 0; k < b.workers.size();) {

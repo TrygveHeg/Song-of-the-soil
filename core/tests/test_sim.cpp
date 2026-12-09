@@ -4211,6 +4211,95 @@ static void test_workers_clamped() {
     CHECK(s.slots_of(s.buildings()[f]) == 1 && s.buildings()[f].workers_wanted == 1 && s.buildings()[f].workers.size() <= 1);
 }
 
+// ---- M11 oppgave 2: grunnmur ----------------------------------------------------------
+static void test_foundation_cost() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 5, calm_params(10));
+    CHECK(s.start(80, 80));
+    const int house = s.type_index("tommerhus");
+    const BuildCost with = s.build_cost(house, 3, 3, true), bare = s.build_cost(house, 3, 3, false);
+    CHECK(with.timber == 20 && with.stone == 5 && with.work == 645);
+    CHECK(bare.timber == 20 && bare.stone == 0 && bare.work == 600);
+    const BuildCost big = s.build_cost(house, 6, 3, true);
+    CHECK(big.timber == 40 && big.stone == 9 && big.work == 1290);
+    for (const char* id : {"tommerhus", "vedskjul", "tommerhogst", "steinbrudd", "fjos"})
+        CHECK(s.building_types()[s.type_index(id)].foundation_ok());
+    for (const char* id : {"lager", "aker", "slatteng", "hesje", "kornlave", "stabbur"})
+        CHECK(!s.building_types()[s.type_index(id)].foundation_ok());
+    const int barn = make_sized(s, "kornlave", 70, 66, 5, 4, 0);
+    CHECK(barn >= 0 && s.buildings()[barn].foundation && s.cost_stone(s.buildings()[barn]) == 12);
+    const int h = make_sized(s, "tommerhus", 95, 80, 3, 3, 0, true);
+    CHECK(h >= 0 && s.buildings()[h].foundation && s.cost_stone(s.buildings()[h]) == 5 &&
+          s.work_of(s.buildings()[h]) == 645 && s.cost_timber(s.buildings()[h]) == 20);
+}
+
+static void test_foundation_waits_for_stone() {
+    PeopleData d = test_people_data();
+    SettlementParams p;
+    p.start_goods = {60, 0, 900, 0};
+    Settlement s(mild_valley(), d, default_building_types(), 11, p);
+    CHECK(s.start(80, 80));
+    const int type = s.type_index("tommerhus");
+    auto [x, y] = find_place_sized(s, type, 70, 66, 3, 3);
+    s.command_place(type, x, y, 3, 3, true);
+    s.step();
+    const int h = s.building_at(x, y);
+    CHECK(h >= 0);
+    if (h < 0) return;
+    for (int t = 0; t < 6000; ++t) s.step();
+    CHECK(s.buildings()[h].state == BuildingState::Site && s.buildings()[h].stone_delivered == 0 &&
+          s.buildings()[h].work_done == 0);
+    s.debug_add(0, Good::Stone, 10);
+    bool books = true;
+    CHECK(run_until_done(s, h, 12000, &books));
+    CHECK(books && s.buildings()[h].stone_delivered == 5 && s.buildings()[h].timber_delivered == 20);
+}
+
+static void test_foundation_ignored() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 5, calm_params(10));
+    CHECK(s.start(80, 80));
+    const int field = make_sized(s, "aker", 100, 100, 8, 8, 0, true);
+    CHECK(field >= 0 && !s.buildings()[field].foundation && s.cost_stone(s.buildings()[field]) == 0);
+    const int rack = make_sized(s, "hesje", 60, 100, 1, 4, 0, true);
+    CHECK(rack >= 0 && !s.buildings()[rack].foundation);
+}
+
+static void test_demolish_refund_scaled() {
+    PeopleData d = test_people_data();
+    {
+        Settlement s(mild_valley(), d, default_building_types(), 92, calm_params(10));
+        CHECK(s.start(80, 80));
+        const int h = make_sized(s, "tommerhus", 95, 80, 6, 3, 0);
+        CHECK(h >= 0 && s.cost_timber(s.buildings()[h]) == 40);
+        const int before = ground_total(s);
+        s.command_demolish(h);
+        s.step();
+        CHECK(s.buildings()[h].state == BuildingState::Removed && ground_total(s) == before + 20);
+    }
+    {
+        SettlementParams p = calm_params(10);
+        p.start_goods = {60, 0, 900, 20};
+        Settlement s(mild_valley(), d, default_building_types(), 92, p);
+        CHECK(s.start(80, 80));
+        const int type = s.type_index("tommerhus");
+        auto [x, y] = find_place_sized(s, type, 95, 80, 6, 3);
+        s.command_place(type, x, y, 6, 3, true);
+        s.step();
+        const int h = s.building_at(x, y);
+        CHECK(h >= 0);
+        if (h < 0) return;
+        bool books = true;
+        CHECK(run_until_done(s, h, 20000, &books));
+        CHECK(books && s.buildings()[h].stone_delivered == 9);
+        const int stone = s.stock_totals()[gi(Good::Stone)];
+        s.command_demolish(h);
+        s.step();
+        std::printf("grunnmur: stein i lager %d → %d\n", stone, s.stock_totals()[gi(Good::Stone)]);
+        CHECK(s.stock_totals()[gi(Good::Stone)] == stone + 4 && s.books_ok());
+    }
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -4354,6 +4443,10 @@ int main() {
     test_turned_rack_hang();
     test_house_burn_scales();
     test_workers_clamped();
+    test_foundation_cost();
+    test_foundation_waits_for_stone();
+    test_foundation_ignored();
+    test_demolish_refund_scaled();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;

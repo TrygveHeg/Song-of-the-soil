@@ -26,7 +26,7 @@ int Settlement::region_at(float x, float y) const {
 bool Settlement::start(int origin_x, int origin_y) {
     const Valley& v = *v_;
     objects_ = v.objects.size() == static_cast<size_t>(v.w) * v.h ? v.objects : Grid<uint8_t>(v.w, v.h, 0);
-    cost_ = build_cost(v, objects_, p_.cost);
+    cost_ = sots::build_cost(v, objects_, p_.cost);
     regions_ = label_regions(cost_);
     region_sizes_ = region_sizes(regions_);
     const std::vector<int>& sizes = region_sizes_;
@@ -130,6 +130,29 @@ float Settlement::area_factor(const Building& b) const {
     return static_cast<float>(b.w * b.h) / static_cast<float>(t.w * t.h);
 }
 
+BuildCost Settlement::build_cost(int type, int w, int h, bool foundation) const {
+    const BuildingType& t = types_[type];
+    Building b;
+    b.type = type;
+    b.w = w < 0 ? t.w : w;
+    b.h = h < 0 ? t.h : h;
+    b.foundation = t.cost_stone > 0 || (foundation && t.foundation_ok());
+    return {cost_timber(b), cost_stone(b), work_of(b)};
+}
+
+int Settlement::cost_timber(const Building& b) const { return scaled(b, types_[b.type].cost_timber); }
+
+int Settlement::cost_stone(const Building& b) const {
+    const BuildingType& t = types_[b.type];
+    const int extra = b.foundation && t.foundation_ok() ? (b.w * b.h + 1) / 2 : 0;
+    return scaled(b, t.cost_stone) + extra;
+}
+
+int Settlement::work_of(const Building& b) const {
+    const BuildingType& t = types_[b.type];
+    return scaled(b, t.work) + (b.foundation && t.foundation_ok() ? 5 * b.w * b.h : 0);
+}
+
 int Settlement::scaled(const Building& b, int base) const {
     if (base <= 0) return 0;
     return std::max(1, static_cast<int>(std::lround(static_cast<double>(base) * b.w * b.h / (types_[b.type].w * types_[b.type].h))));
@@ -213,7 +236,6 @@ void Settlement::remove_object(size_t i) {
 }
 
 bool Settlement::place_building(int type, int x, int y, int w, int h, bool foundation) {
-    (void)foundation;
     if (!can_place(type, x, y, w, h)) return false;
     const BuildingType& t = types_[type];
     Building b;
@@ -222,6 +244,7 @@ bool Settlement::place_building(int type, int x, int y, int w, int h, bool found
     b.x = x;
     b.y = y;
     b.w = w < 0 ? t.w : w;
+    b.foundation = t.cost_stone > 0 || (foundation && t.foundation_ok());
     b.h = h < 0 ? t.h : h;
     bool trees = false;
     // Hele fotavtrykket ligger i ett område (plasseringsregelen); steinblokker (steinbrudd) har ingen region
@@ -238,7 +261,7 @@ bool Settlement::place_building(int type, int x, int y, int w, int h, bool found
                 regions_[i] = -1;
             }
         }
-    if (t.cost_timber == 0 && t.work == 0 && !trees) b.state = BuildingState::Done;
+    if (cost_timber(b) == 0 && work_of(b) == 0 && !trees) b.state = BuildingState::Done;
     if (t.field) {
         b.field.assign(static_cast<size_t>(b.w) * b.h, FieldTile::Fallow);
         b.sow_day.assign(b.field.size(), 0);
