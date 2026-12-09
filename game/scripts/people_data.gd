@@ -1,5 +1,5 @@
 class_name PeopleData
-## Leser navn, egenskaper og gener fra game/data/ og setter dem sammen til den Dictionary-en
+## Leser navn, egenskaper, gener og byggtyper fra game/data/ og setter dem sammen til den Dictionary-en
 ## SotsSettlement.start() tar imot.
 
 
@@ -25,4 +25,5 @@ static func load_all() -> Dictionary:
 		"female": PackedStringArray(names["female"]),
 		"traits": traits,
 		"genes": genes,
+		"buildings": _read("res://data/buildings.json"),
 	}

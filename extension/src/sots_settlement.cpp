@@ -10,7 +10,7 @@ namespace godot {
 namespace {
 std::string utf8(const String& s) { return s.utf8().get_data(); }
 String gstr(const std::string& s) { return String::utf8(s.c_str()); }
-const char* kStateNames[] = {"ledig", "venter på vei", "går"};
+const char* kStateNames[] = {"ledig", "venter på vei", "går", "arbeider"};
 }  // namespace
 
 void SotsSettlement::_bind_methods() {
@@ -29,6 +29,16 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_path", "id"), &SotsSettlement::get_path);
     ClassDB::bind_method(D_METHOD("get_object_image"), &SotsSettlement::get_object_image);
     ClassDB::bind_method(D_METHOD("command_all_go", "x", "y"), &SotsSettlement::command_all_go);
+    ClassDB::bind_method(D_METHOD("get_building_types"), &SotsSettlement::get_building_types);
+    ClassDB::bind_method(D_METHOD("can_place", "type_id", "x", "y"), &SotsSettlement::can_place);
+    ClassDB::bind_method(D_METHOD("place_building", "type_id", "x", "y"), &SotsSettlement::place_building);
+    ClassDB::bind_method(D_METHOD("set_workers", "building_id", "n"), &SotsSettlement::set_workers);
+    ClassDB::bind_method(D_METHOD("get_buildings"), &SotsSettlement::get_buildings);
+    ClassDB::bind_method(D_METHOD("get_building_at", "x", "y"), &SotsSettlement::get_building_at);
+    ClassDB::bind_method(D_METHOD("get_ground_items"), &SotsSettlement::get_ground_items);
+    ClassDB::bind_method(D_METHOD("get_stock_total"), &SotsSettlement::get_stock_total);
+    ClassDB::bind_method(D_METHOD("get_carrying"), &SotsSettlement::get_carrying);
+    ClassDB::bind_method(D_METHOD("take_object_changes"), &SotsSettlement::take_object_changes);
 }
 
 bool SotsSettlement::start(const Ref<SotsValley>& valley, int x, int y, const Dictionary& data, int64_t seed) {
@@ -50,7 +60,27 @@ bool SotsSettlement::start(const Ref<SotsValley>& valley, int x, int y, const Di
         pd.gene_allele_counts.push_back(static_cast<int>(PackedStringArray(Dictionary(genes[i]).get("alleles", PackedStringArray())).size()));
     ERR_FAIL_COND_V_MSG(pd.male.empty() || pd.female.empty(), false, "SotsSettlement: navnelistene er tomme");
 
-    auto sim = std::make_unique<sots::Settlement>(valley->get_shared(), pd, static_cast<uint64_t>(seed));
+    std::vector<sots::BuildingType> types;
+    Array bt = data.get("buildings", Array());
+    for (int i = 0; i < bt.size(); ++i) {
+        Dictionary b = bt[i];
+        sots::BuildingType t;
+        t.id = utf8(b.get("id", ""));
+        t.name = utf8(b.get("name", ""));
+        t.w = b.get("w", 1);
+        t.h = b.get("h", 1);
+        t.cost_timber = b.get("cost_timber", 0);
+        t.work = b.get("work", 0);
+        t.slots = b.get("slots", 0);
+        t.walkable = b.get("walkable", false);
+        t.radius = b.get("radius", 0);
+        t.capacity_per_tile = b.get("capacity_per_tile", 0);
+        t.housing = b.get("housing", 0);
+        ERR_FAIL_COND_V_MSG(t.id.empty() || t.w < 1 || t.h < 1, false, "SotsSettlement: ugyldig byggtype");
+        types.push_back(t);
+    }
+    if (types.empty()) types = sots::default_building_types();
+    auto sim = std::make_unique<sots::Settlement>(valley->get_shared(), pd, std::move(types), static_cast<uint64_t>(seed));
     if (!sim->start(x, y)) return false;
     sim_ = std::move(sim);
     return true;
@@ -136,6 +166,9 @@ Dictionary SotsSettlement::get_person(int id) const {
     for (int c : p.children) children.push_back(person_ref(c));
     d["children"] = children;
     d["state"] = String::utf8(kStateNames[static_cast<int>(a.state)]);
+    d["job"] = job_text(id);
+    d["task"] = task_text(id);
+    d["carrying"] = a.carry;
     d["target"] = Vector2i(a.tx, a.ty);
     return d;
 }
@@ -167,6 +200,135 @@ Ref<Image> SotsSettlement::get_object_image() const {
 void SotsSettlement::command_all_go(int x, int y) {
     ERR_FAIL_COND_MSG(!ready(), "SotsSettlement: kall start() først");
     sim_->command_all_go(x, y);
+}
+
+String SotsSettlement::building_label(int id) const {
+    if (id < 0 || id >= static_cast<int>(sim_->buildings().size())) return String();
+    const sots::Building& b = sim_->buildings()[id];
+    return gstr(sim_->building_types()[b.type].name) + " " + String::num_int64(id + 1);
+}
+
+String SotsSettlement::job_text(int id) const {
+    int wp = sim_->workplace(id);
+    if (wp >= 0) return String::utf8("tømmerhogger ved ") + building_label(wp);
+    if (sim_->can_work(id)) return "arbeidsfolk";
+    int64_t age = (sim_->tick() - sim_->people()[id].birth_tick) / sots::kTicksPerYear;
+    return age < 15 ? "barn" : "eldre";
+}
+
+String SotsSettlement::task_text(int id) const {
+    const sots::Agent& a = sim_->agents()[id];
+    const sots::Job& j = a.job;
+    switch (j.kind) {
+        case sots::JobKind::Deliver: return String::utf8("bærer tømmer til lager");
+        case sots::JobKind::PickupGround: return "henter stokk";
+        case sots::JobKind::Fell: return "feller tre";
+        case sots::JobKind::Clear: return String("rydder tomta til ") + building_label(j.dest_building);
+        case sots::JobKind::HaulToSite:
+            return j.stage == 0 ? String::utf8("henter tømmer til ") + building_label(j.dest_building)
+                                : String::utf8("bærer tømmer til ") + building_label(j.dest_building);
+        case sots::JobKind::Build: return String("bygger ") + building_label(j.dest_building);
+        default: break;
+    }
+    if (a.carry > 0) return String::utf8("bærer tømmer");
+    return a.state == sots::AgentState::Idle ? "ledig" : String::utf8("går");
+}
+
+Array SotsSettlement::get_building_types() const {
+    Array out;
+    if (!ready()) return out;
+    for (const sots::BuildingType& t : sim_->building_types()) {
+        Dictionary d;
+        d["id"] = gstr(t.id);
+        d["name"] = gstr(t.name);
+        d["w"] = t.w;
+        d["h"] = t.h;
+        d["cost_timber"] = t.cost_timber;
+        out.push_back(d);
+    }
+    return out;
+}
+
+bool SotsSettlement::can_place(const String& type_id, int x, int y) const {
+    if (!ready()) return false;
+    int t = sim_->type_index(utf8(type_id));
+    return t >= 0 && sim_->can_place(t, x, y);
+}
+
+void SotsSettlement::place_building(const String& type_id, int x, int y) {
+    ERR_FAIL_COND_MSG(!ready(), "SotsSettlement: kall start() først");
+    int t = sim_->type_index(utf8(type_id));
+    ERR_FAIL_COND_MSG(t < 0, "SotsSettlement: ukjent byggtype");
+    sim_->command_place(t, x, y);
+}
+
+void SotsSettlement::set_workers(int building_id, int n) {
+    ERR_FAIL_COND_MSG(!ready(), "SotsSettlement: kall start() først");
+    sim_->command_set_workers(building_id, n);
+}
+
+Array SotsSettlement::get_buildings() const {
+    Array out;
+    if (!ready()) return out;
+    for (const sots::Building& b : sim_->buildings()) {
+        const sots::BuildingType& t = sim_->building_types()[b.type];
+        Dictionary d;
+        d["id"] = b.id;
+        d["type"] = gstr(t.id);
+        d["name"] = building_label(b.id);
+        d["x"] = b.x;
+        d["y"] = b.y;
+        d["w"] = t.w;
+        d["h"] = t.h;
+        d["state"] = b.state == sots::BuildingState::Done ? "ferdig" : "tomt";
+        d["timber_delivered"] = b.timber_delivered;
+        d["timber_cost"] = t.cost_timber;
+        d["work_done"] = b.work_done;
+        d["work_total"] = t.work;
+        Array workers;
+        for (int w : b.workers) workers.push_back(person_ref(w));
+        d["workers"] = workers;
+        d["workers_wanted"] = b.workers_wanted;
+        d["slots"] = t.slots;
+        d["stock"] = b.stock;
+        d["capacity"] = t.w * t.h * t.capacity_per_tile;
+        d["household"] = b.household;
+        d["unreachable"] = sim_->unreachable(b);
+        out.push_back(d);
+    }
+    return out;
+}
+
+int SotsSettlement::get_building_at(int x, int y) const { return ready() ? sim_->building_at(x, y) : -1; }
+
+Array SotsSettlement::get_ground_items() const {
+    Array out;
+    if (!ready()) return out;
+    const int w = sim_->cost().w;
+    for (auto& [i, c] : sim_->ground_items()) {
+        Dictionary d;
+        d["x"] = i % w;
+        d["y"] = i / w;
+        d["count"] = c;
+        out.push_back(d);
+    }
+    return out;
+}
+
+int SotsSettlement::get_stock_total() const { return ready() ? sim_->stock_total() : 0; }
+
+PackedByteArray SotsSettlement::get_carrying() const {
+    PackedByteArray a;
+    if (!ready()) return a;
+    for (const sots::Agent& ag : sim_->agents()) a.push_back(static_cast<uint8_t>(ag.carry));
+    return a;
+}
+
+PackedInt32Array SotsSettlement::take_object_changes() {
+    PackedInt32Array a;
+    if (!ready()) return a;
+    for (int i : sim_->take_object_changes()) a.push_back(i);
+    return a;
 }
 
 }  // namespace godot

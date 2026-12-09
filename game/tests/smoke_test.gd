@@ -36,6 +36,25 @@ func _init() -> void:
 	var p0: Dictionary = s.get_person(0)
 	assert(p0["name"] != "" and p0["traits"].size() >= 2)
 	print("Bosetting: tick ", s.get_tick(), "  ", s.get_calendar(), "  første nybygger: ", p0["name"], " (", p0["age"], " år, ", p0["state"], ")")
+	# M4: bygg og varer
+	assert(s.get_stock_total() == 30)
+	assert(s.get_building_types().size() == 3)
+	var o: Vector2i = s.get_origin()
+	var placed := false
+	for r in range(5, 60):
+		for dx in range(-r, r + 1):
+			if not placed and s.can_place("tommerhus", o.x + dx, o.y - r):
+				s.place_building("tommerhus", o.x + dx, o.y - r)
+				placed = true
+	assert(placed)
+	s.step(1)
+	var bs: Array = s.get_buildings()
+	assert(bs.size() == 2)
+	assert(bs[1]["state"] == "tomt" and bs[1]["timber_cost"] == 20)
+	assert(s.get_carrying().size() == 50)
+	assert(s.get_person(0).has("job") and s.get_person(0).has("task"))
+	s.step(400)
+	print("Bygg: ", s.get_buildings()[1], "  tømmer i lager: ", s.get_stock_total(), "  stokker: ", s.get_ground_items().size(), "  endringer: ", s.take_object_changes().size())
 	w.generate(42, {})
 	assert(w.get_info()["shape"] == info["shape"])  # deterministisk
 	print("RØYKTEST OK -> ", ProjectSettings.globalize_path("user://smoke_terreng.png"))
