@@ -44,12 +44,16 @@ func show_load_list() -> void:
 	note.text = "" if load_list.visible else "Ingen lagringer ennå."
 
 
-## Kartvisningen tar over som aktiv scene og åpner lagringen i _ready
+## Kartvisningen tar over som aktiv scene og åpner lagringen i _ready; går det galt, blir menyen stående
 func _open(info: Dictionary) -> void:
-	note.text = "Laster …"
 	var map := MAP_SCENE.instantiate()
 	map.pending_load = info
 	var tree := get_tree()
 	tree.root.add_child(map)
+	if not map.load_ok:
+		note.text = "Kunne ikke laste: %s." % map.load_error
+		tree.root.remove_child(map)
+		map.queue_free()
+		return
 	tree.current_scene = map
 	queue_free()

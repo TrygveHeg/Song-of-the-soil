@@ -47,6 +47,8 @@ var world: SotsWorld
 var world_seed := -1               # seed og valg fra siste generering (lagres med bygda)
 var world_options := {}
 var pending_load := {}             # settes av hovedmenyen før scenen legges inn: lagring som åpnes straks
+var load_ok := false               # om pending_load ble åpnet (hovedmenyen sjekker etter add_child)
+var load_error := ""
 var _dragging := false
 var _valley_view: Node = null
 
@@ -82,9 +84,11 @@ func _ready() -> void:
 	markers.draw.connect(_draw_markers)
 	terrain.scale = Vector2(TILE_PX, TILE_PX)
 	overlay.scale = terrain.scale
-	if pending_load.is_empty() or not open_saved(pending_load):
-		if not world.is_generated():
-			_generate()
+	if not pending_load.is_empty():
+		load_ok = open_saved(pending_load)
+		if not load_ok:
+			return  # hovedmenyen fjerner kartet og viser feilen
+	_generate()
 
 
 func _generate() -> void:
@@ -171,25 +175,53 @@ func _apply_options(opts: Dictionary) -> void:
 
 
 ## Åpner en lagret bygd: info er en rad fra SaveGame.list() eller SaveGame.read(). Lager kontinentet på nytt
-## om seed eller valg er andre enn nå. false (med melding) om lagringen ikke kan leses eller lastes.
+## om seed eller valg er andre enn nå. Den nye bygda lastes før den gamle lukkes: går det galt, fortsetter
+## den gamle (eller kartet) og feilen vises der. false om lagringen ikke kan leses eller lastes.
 func open_saved(info: Dictionary) -> bool:
 	var data := info if info.has("settlement") else SaveGame.read(info.get("path", ""))
 	if data.is_empty():
-		hover.text = "Lagringen kan ikke leses."
+		_report_load_error("lagringen kan ikke leses")
 		return false
-	_close_valley()
+	var old_seed := world_seed
+	var old_options := world_options
+	var regenerated := false
 	if not world.is_generated() or world_seed != int(data["seed"]) or world_options != data["options"]:
 		seed_box.value = data["seed"]
 		_apply_options(data["options"])
 		_generate()
-	var v: SotsValley = world.generate_valley(data["valley_x"], data["valley_y"])
-	_show_valley(v)
-	if not _valley_view.load_settlement(data["settlement"]):
-		var err: String = _valley_view.last_load_error
-		_close_valley()
-		hover.text = "Kunne ikke laste bygda: %s." % err
+		regenerated = true
+	var view := _make_valley_view(world.generate_valley(data["valley_x"], data["valley_y"]))
+	add_child(view)
+	if not view.load_settlement(data["settlement"]):
+		var err: String = view.last_load_error
+		remove_child(view)
+		view.queue_free()
+		if regenerated and old_seed >= 0:
+			seed_box.value = old_seed
+			_apply_options(old_options)
+			_generate()
+		if _valley_view != null:
+			_valley_view.camera.make_current()
+		else:
+			camera.make_current()
+		_report_load_error(err)
 		return false
+	if _valley_view != null:
+		_valley_view.queue_free()
+	_valley_view = view
+	_set_map_visible(false)
 	return true
+
+
+## Feilen vises i bygda som går, ellers nederst i kartet
+func _report_load_error(err: String) -> void:
+	load_error = err
+	var text := "Kunne ikke laste bygda: %s." % err
+	if _valley_view != null:
+		_valley_view.status.text = text
+		_valley_view.pause_note.text = text
+	else:
+		hover.text = text
 
 
 func _open_valley() -> void:
@@ -210,14 +242,19 @@ func _open_valley() -> void:
 
 
 func _show_valley(v: SotsValley) -> void:
-	_valley_view = VALLEY_SCENE.instantiate()
-	_valley_view.setup(v)
-	_valley_view.world_meta = {"seed": world_seed, "options": world_options}
-	_valley_view.closed.connect(_close_valley)
-	_valley_view.to_main_menu.connect(func(): get_tree().change_scene_to_file(MAIN_MENU))
-	_valley_view.load_requested.connect(func(info): open_saved.call_deferred(info))
+	_valley_view = _make_valley_view(v)
 	_set_map_visible(false)
 	add_child(_valley_view)
+
+
+func _make_valley_view(v: SotsValley) -> Node:
+	var view := VALLEY_SCENE.instantiate()
+	view.setup(v)
+	view.world_meta = {"seed": world_seed, "options": world_options}
+	view.closed.connect(_close_valley)
+	view.to_main_menu.connect(func(): get_tree().change_scene_to_file(MAIN_MENU))
+	view.load_requested.connect(func(info): open_saved.call_deferred(info))
+	return view
 
 
 func _close_valley() -> void:

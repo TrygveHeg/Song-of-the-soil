@@ -238,7 +238,28 @@ func _initialize() -> void:
 	await process_frame
 	assert(map.world_seed == 42 and map._valley_view != null, "kartvisningen åpnet ikke lagringen")
 	assert(map._valley_view.settlement.get_tick() == s.get_tick())
+	# Gjennomgang: en lagring C++ avviser (hodet er greit) skal ikke kaste bygda som går, og feilen vises
+	var running: Node = map._valley_view
+	var rejected := {"seed": 42, "options": {}, "valley_x": saved["valley_x"], "valley_y": saved["valley_y"],
+		"tick": 1, "settlement": PackedByteArray([1, 2, 3])}
+	assert(not map.open_saved(rejected))
+	await process_frame
+	assert(map._valley_view == running and is_instance_valid(running) and not running.is_queued_for_deletion(),
+		"bygda som gikk ble kastet")
+	assert(running.settlement.get_tick() == s.get_tick())
+	assert(running.get_node("UI/Panel/VBox/Status").text.contains("Kunne ikke laste"))
 	map.queue_free()
+	await process_frame
+	# … og fra hovedmenyen blir man i menyen med en melding
+	var menu2: Control = load("res://scenes/main_menu.tscn").instantiate()
+	root.add_child(menu2)
+	await process_frame
+	menu2._open(rejected)
+	await process_frame
+	assert(is_instance_valid(menu2) and menu2.is_inside_tree() and not menu2.is_queued_for_deletion(),
+		"hovedmenyen forsvant etter en mislykket lasting")
+	assert(menu2.get_node("Center/VBox/Note").text.contains("Kunne ikke laste"))
+	menu2.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(path)
 	# Esc uten panel eller modus åpner pausemenyen i stedet for å lukke dalen
