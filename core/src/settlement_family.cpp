@@ -177,11 +177,16 @@ void Settlement::marry(int woman, int man) {
     founders_.people[man].partner = woman;
     events_.push_back({tick_, EventKind::Marriage, woman, man});
     const int hw = founders_.people[woman].household, hm = founders_.people[man].household;
-    std::vector<int> kids;  // hennes barn under arbeidsalder følger henne
-    for (int c : founders_.people[woman].children) {
-        const Person& k = founders_.people[c];
-        if (!k.dead && k.household == hw && life_age(c) < p_.work_age_min) kids.push_back(c);
-    }
+    // Barn under arbeidsalder følger sin forelder (hennes og hans fra tidligere ekteskap)
+    auto young = [&](int parent, int household) {
+        std::vector<int> out;
+        for (int c : founders_.people[parent].children) {
+            const Person& k = founders_.people[c];
+            if (!k.dead && k.household == household && life_age(c) < p_.work_age_min) out.push_back(c);
+        }
+        return out;
+    };
+    const std::vector<int> kids = young(woman, hw), his_kids = young(man, hm);
     // 1. Ledig hus: ny husholdning der
     for (Building& b : buildings_) {
         const BuildingType& t = types_[b.type];
@@ -195,6 +200,7 @@ void Settlement::marry(int woman, int man) {
         move_to_household(woman, id);
         move_to_household(man, id);
         for (int c : kids) move_to_household(c, id);
+        for (int c : his_kids) move_to_household(c, id);
         return;
     }
     // 2. Inn hos den som har hus (mannens husholdning om begge eller ingen har)
@@ -204,6 +210,7 @@ void Settlement::marry(int woman, int man) {
         for (int c : kids) move_to_household(c, hm);
     } else {
         move_to_household(man, hw);
+        for (int c : his_kids) move_to_household(c, hw);
     }
 }
 

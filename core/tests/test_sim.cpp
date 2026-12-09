@@ -2272,6 +2272,64 @@ static void test_m6_growth_performance() {
     CHECK(max_ms < 4.0);
     CHECK(sum_ms / steps < 1.0);
 }
+// Gjennomgang: en som blir for gammel mens hun bærer korn eller ved, leverer lasten likevel
+static void test_aged_out_delivers() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 71, calm_params());
+    CHECK(s.start(80, 80));
+    const int fid = make_field(s, 95, 80, 4);
+    CHECK(fid >= 0);
+    int who = -1;
+    while (who < 0 && s.day_of_year() < 250) {
+        s.step();
+        for (int w : s.buildings()[fid].workers) {
+            const Agent& a = s.agents()[w];
+            if (a.carry > 0 && a.carry_good == Good::Grain) { who = w; break; }
+        }
+    }
+    CHECK(who >= 0);
+    if (who < 0) return;
+    s.debug_set_age(who, 61);
+    for (int t = 0; t < 1500 && s.agents()[who].carry > 0; ++t) s.step();
+    CHECK(s.workplace(who) == -1);
+    CHECK(s.agents()[who].carry == 0);
+    CHECK(s.books_ok());
+}
+
+// Gjennomgang: en enkemanns barn under 15 følger ham når han gifter seg igjen (ledig hus / hennes hus)
+static void test_widower_children_follow() {
+    PeopleData d = test_people_data();
+    for (int variant = 0; variant < 2; ++variant) {
+        Settlement s(mild_valley(), d, default_building_types(), 41, pairing_params());
+        CHECK(s.start(80, 80));
+        int father = -1, kid = -1;
+        for (const Household& h : s.households()) {
+            if (h.id == 0) continue;
+            int f = -1, k = -1;
+            for (int id : h.members) {
+                const Person& p = s.people()[id];
+                if (p.mother >= 0 && k < 0) k = id;
+                if (p.mother < 0 && p.sex == Sex::Male && p.partner >= 0) f = id;
+            }
+            if (f >= 0 && k >= 0) { father = f; kid = k; }
+        }
+        auto [w, m] = woman_and_man(s);
+        (void)m;
+        CHECK(father >= 0 && w >= 0);
+        if (father < 0 || w < 0) return;
+        keep_only(s, {father, kid, w});
+        s.debug_set_age(father, 34);
+        s.debug_set_age(w, 32);
+        s.debug_set_age(kid, 5);
+        // 0: tre hus (begge har hus, ett ledig); 1: ett hus, og det får hennes husholdning (0, lavest id)
+        make_done(s, "tommerhus", 92, 72, 0);
+        if (variant == 0) { make_done(s, "tommerhus", 92, 86, 0); make_done(s, "tommerhus", 66, 72, 0); }
+        for (int t = 0; t < 200 && !married(s, w, father); ++t) s.step();
+        CHECK(married(s, w, father));
+        CHECK(s.people()[kid].household == s.people()[father].household);
+        if (variant == 1) CHECK(s.people()[father].household == 0);
+    }
+}
 
 int main() {
     test_valley_unchanged();
@@ -2340,6 +2398,8 @@ int main() {
     test_strong_fells_faster();
     test_m6_determinism();
     test_m6_growth_performance();
+    test_aged_out_delivers();
+    test_widower_children_follow();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;

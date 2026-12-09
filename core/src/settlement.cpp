@@ -284,6 +284,8 @@ void Settlement::update_idle(int id) {
     if (a.wait > 0 && !needs_urgent(id)) { --a.wait; return; }
     // Behov først (alle aldre), så ser arbeidsføre etter jobb før de vandrer
     if (job_needs(id)) return;
+    // Den som ikke lenger kan arbeide (for gammel) leverer det hun bærer før hun går ledig
+    if (!can_work(id) && a.carry > 0 && job_deliver(id)) return;
     if (can_work(id) && choose_job(id)) return;
     const Household& h = founders_.households[founders_.people[id].household];
     int hx = h.home_x, hy = h.home_y, rmin = p_.wander_min, rmax = p_.wander_max;
