@@ -37,6 +37,8 @@ struct BuildingType {
     int cows_capacity = 0, hay_capacity = 0, milk_ticks = 0;
     // M10: hesje (slått gras henges her og tørker; hay_capacity er plassen på hesja)
     bool hay_rack = false;
+    // M12: seter (fjøs i utmarka uten høy: kyrne er der om sommeren, budeiene yster)
+    bool seter = false;
     // M11: grenser for byggets størrelse (0 = fast, lik w/h); bygget kan snus (bredde og dybde byttes)
     int min_w = 0, max_w = 0, min_h = 0, max_h = 0;
 

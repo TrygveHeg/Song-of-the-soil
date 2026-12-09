@@ -45,7 +45,7 @@ func _init() -> void:
 	print("Bosetting: tick ", s.get_tick(), "  ", s.get_calendar(), "  første nybygger: ", p0["name"], " (", p0["age"], " år, ", p0["state"], ")")
 	# M4: bygg og varer
 	assert(s.get_stock_total() == 30)
-	assert(s.get_building_types().size() == 11)
+	assert(s.get_building_types().size() == 12)
 	assert(s.get_stock_totals().has("stein"))
 	assert(s.get_stock_totals().has("hoy") and s.get_stock_totals().has("ost"))
 	assert(s.get_stock_totals().has("gras"))   # M10
@@ -56,6 +56,10 @@ func _init() -> void:
 	# M11: størrelsesgrenser og bygg i valgt størrelse
 	assert(s.get_building_types()[0]["min_w"] == 4 and s.get_building_types()[0]["max_w"] == 10)
 	assert(s.get_place_reason("tommerhus", 0, 0, 9, 9) == "ugyldig størrelse")
+	# M12: setra står i utmarka
+	assert(s.get_building_types()[11]["id"] == "seter" and s.get_building_types()[11]["seter"])
+	var near: String = s.get_place_reason("seter", s.get_origin().x + 5, s.get_origin().y)
+	assert(near.begins_with("for nær bygda"), near)
 	var bc: Dictionary = s.get_build_cost("tommerhus", 4, 4, true)
 	assert(bc["timber"] == 36 and bc["stone"] == 8 and bc["work"] == 1147, str(bc))
 	assert(s.get_building_types()[2]["foundation_ok"] and not s.get_building_types()[0]["foundation_ok"])

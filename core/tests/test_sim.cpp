@@ -3619,7 +3619,7 @@ static void test_rack_type() {
     CHECK(g.size() == 7 && kGoodCount == 7);
     CHECK(g[gi(Good::Grass)].id == "gras" && g[6].name == "Gras" && g[6].weight == 2 && g[6].carry == 4);
     const auto& t = default_building_types();
-    CHECK(t.size() == 11);
+    CHECK(t.size() == 12);   // M12: seter etter hesja
     const BuildingType& h = t[10];
     CHECK(h.id == "hesje" && h.name == "Hesje" && h.w == 1 && h.h == 4 && h.cost_timber == 2 && h.work == 40);
     CHECK(h.hay_rack && h.hay_capacity == 40 && !h.walkable && h.slots == 0 && h.cows_capacity == 0);
@@ -4573,6 +4573,42 @@ static void test_overview_m11() {
     CHECK(s.overview().worn == 2);
 }
 
+// ---- M12 oppgave 1: byggtypen seter ------------------------------------------------------
+static void test_seter_type() {
+    const auto& types = default_building_types();
+    const BuildingType* t = nullptr;
+    for (const BuildingType& b : types)
+        if (b.id == "seter") t = &b;
+    CHECK(t != nullptr);
+    if (!t) return;
+    CHECK(t->seter && t->w == 3 && t->h == 3 && t->cost_timber == 12 && t->work == 400 && t->slots == 2);
+    CHECK(t->cows_capacity == 8 && t->stack_capacity == 30 && t->milk_ticks == 60 && t->hay_capacity == 0);
+    CHECK(t->foundation_ok() && t->size_ok(5, 4) && !t->size_ok(6, 3));
+    for (const BuildingType& b : types)
+        if (b.id != "seter") CHECK(!b.seter);
+}
+
+static void test_seter_placement() {
+    PeopleData d = test_people_data();
+    Valley v = make_test_valley(260, 260);
+    for (int y = 0; y < 260; ++y) v.lake(170, y) = v.lake(171, y) = 1;   // vann deler dalen: x ≥ 172 er et annet område
+    Settlement s(share(std::move(v)), d, default_building_types(), 5, calm_params(10));
+    CHECK(s.start(80, 80));
+    const int seter = s.type_index("seter"), barn = s.type_index("fjos");
+    const int ox = s.origin_x(), oy = s.origin_y();
+    // Nærmeste rute 59 ruter unna (til høyre for opphavet): for nær; 60: lov
+    CHECK(!s.seter_ok(seter, ox + 59, oy) && !s.can_place(seter, ox + 59, oy));
+    CHECK(s.seter_ok(seter, ox + 60, oy) && s.can_place(seter, ox + 60, oy));
+    // Til venstre: fotavtrykket må være helt 60 unna (x + w - 1 <= ox - 60)
+    CHECK(!s.seter_ok(seter, ox - 61, oy) && s.seter_ok(seter, ox - 62, oy));
+    CHECK(s.seter_ok(barn, ox + 5, oy));   // andre typer påvirkes ikke
+    CHECK(!s.seter_ok(seter, 180, oy));     // langt nok unna, men ikke i bygdas område
+    const int b = make_done(s, "seter", ox - 70, oy, 0);
+    CHECK(b >= 0);
+    if (b < 0) return;
+    CHECK(s.demolish_block_reason(b).empty());
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -4729,6 +4765,8 @@ int main() {
     test_demolish_refund_condition();
     test_save_m11_roundtrip();
     test_overview_m11();
+    test_seter_type();
+    test_seter_placement();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;

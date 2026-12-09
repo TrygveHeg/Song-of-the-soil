@@ -246,6 +246,7 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
         t.cows_capacity = read_int(b, "cows_capacity", 0);
         t.hay_capacity = read_int(b, "hay_capacity", 0);
         t.hay_rack = b.get("hay_rack", false);   // M10
+        t.seter = b.get("seter", false);         // M12
         t.milk_ticks = read_int(b, "milk_ticks", 0);
         Array acc = b.get("accepts", Array());
         for (int k = 0; k < acc.size(); ++k) {
@@ -551,6 +552,7 @@ Array SotsSettlement::get_building_types() const {
         d["cows_capacity"] = t.cows_capacity;
         d["hay_rack"] = t.hay_rack;   // M10
         d["foundation_ok"] = t.foundation_ok();   // M11
+        d["seter"] = t.seter;                     // M12
         out.push_back(d);
     }
     return out;
@@ -791,6 +793,14 @@ String SotsSettlement::get_place_reason(const String& type_id, int x, int y, int
     if (h < 0) h = bt.h;
     if (!bt.size_ok(w, h)) return String::utf8("ugyldig størrelse");
     if (x < 0 || y < 0 || x + w > sim_->cost().w || y + h > sim_->cost().h) return String::utf8("utenfor kartet");
+    if (!sim_->seter_ok(t, x, y, w, h)) {   // M12
+        const int ox = sim_->origin_x(), oy = sim_->origin_y();
+        const int dx = ox < x ? x - ox : ox > x + w - 1 ? ox - (x + w - 1) : 0;
+        const int dy = oy < y ? y - oy : oy > y + h - 1 ? oy - (y + h - 1) : 0;
+        if (std::max(dx, dy) < sim_->params().seter_min_dist)
+            return String::utf8("for nær bygda (setra må stå minst %d ruter unna)") % Array::make(sim_->params().seter_min_dist);
+        return String::utf8("kan ikke nås fra bygda");
+    }
     if (!sim_->field_ok(t, x, y, w, h)) return String::utf8("for kort vekstsesong");
     if (!sim_->quarry_ok(t, x, y))
         return String::utf8("for lite stein her (%d %%)") % Array::make(static_cast<int>(std::lround(sim_->quarry_stone(t, x, y) * 100)));

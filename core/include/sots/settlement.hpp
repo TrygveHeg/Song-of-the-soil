@@ -125,6 +125,7 @@ struct SettlementParams {
     // arbeid per stokk
     float life_bare_years = 4.f, life_founded_years = 50.f, decay_warn = 0.25f, repair_at = 0.7f;
     int repair_ticks = 60;
+    int seter_min_dist = 60;   // M12
     int fell_base = 60, fell_per_size = 8, assign_interval = 20;
     int unreachable_ticks = 2000, job_max_expansions = 100000, start_store_search = 30;
     float max_build_slope = 0.3f;
@@ -198,6 +199,9 @@ public:
     // quarry_ok er sann for andre typer og for steinbrudd med snitt >= quarry_min_stone.
     float quarry_stone(int type, int x, int y) const;
     bool quarry_ok(int type, int x, int y) const;
+    // M12: setra står i utmarka: hele fotavtrykket minst seter_min_dist ruter (Chebyshev) fra opphavet, og i
+    // bygdas område. Sann for alle andre typer.
+    bool seter_ok(int type, int x, int y, int w = -1, int h = -1) const;
     const std::vector<BuildingType>& building_types() const { return types_; }
     bool can_place(int type, int x, int y, int w = -1, int h = -1) const;
     bool field_ok(int type, int x, int y, int w = -1, int h = -1) const;      // åker: snitt grow_days ≥ crop_days + margin (andre: true)

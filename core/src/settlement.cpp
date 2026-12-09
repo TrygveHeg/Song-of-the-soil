@@ -122,7 +122,22 @@ bool Settlement::can_place(int type, int x, int y, int w, int h) const {
     if (!t.size_ok(w, h)) return false;
     return placement_ok(*v_, objects_, occupied_, regions_, region_sizes_, p_.min_region, p_.max_build_slope,
                         t, x, y, w, h) &&
-           field_ok(type, x, y, w, h) && quarry_ok(type, x, y);
+           field_ok(type, x, y, w, h) && quarry_ok(type, x, y) && seter_ok(type, x, y, w, h);
+}
+
+bool Settlement::seter_ok(int type, int x, int y, int w, int h) const {
+    if (type < 0 || type >= static_cast<int>(types_.size()) || !types_[type].seter) return true;
+    const BuildingType& t = types_[type];
+    if (w < 0) w = t.w;
+    if (h < 0) h = t.h;
+    // Avstand fra opphavet til nærmeste rute i fotavtrykket
+    const int dx = ox_ < x ? x - ox_ : ox_ > x + w - 1 ? ox_ - (x + w - 1) : 0;
+    const int dy = oy_ < y ? y - oy_ : oy_ > y + h - 1 ? oy_ - (y + h - 1) : 0;
+    if (std::max(dx, dy) < p_.seter_min_dist) return false;
+    for (int yy = y; yy < y + h; ++yy)
+        for (int xx = x; xx < x + w; ++xx)
+            if (!regions_.inside(xx, yy) || regions_(xx, yy) != home_region_) return false;
+    return true;
 }
 
 float Settlement::area_factor(const Building& b) const {

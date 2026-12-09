@@ -12,7 +12,7 @@ std::vector<BuildingType> with_sizes(std::vector<BuildingType> v) {
     static const Range ranges[] = {
         {"lager", 4, 10, 4, 10}, {"tommerhus", 3, 6, 3, 5}, {"aker", 4, 12, 4, 12}, {"vedskjul", 2, 3, 2, 3},
         {"kornlave", 4, 8, 3, 6}, {"stabbur", 2, 3, 2, 3}, {"slatteng", 4, 12, 4, 12}, {"fjos", 3, 6, 3, 5},
-        {"hesje", 1, 1, 2, 8},
+        {"hesje", 1, 1, 2, 8}, {"seter", 3, 5, 3, 4},
     };
     for (BuildingType& t : v) {
         t.min_w = t.max_w = t.w;
@@ -97,6 +97,14 @@ const std::vector<BuildingType>& default_building_types() {
             r.hay_rack = true;
             r.hay_capacity = 40;
             return r;
+        }(),
+        [] {
+            BuildingType s{"seter", "Seter", 3, 3, 12, 400, 2, false, 0, 0, 0};   // M12
+            s.seter = true;
+            s.cows_capacity = 8;
+            s.milk_ticks = 60;
+            s.stack_capacity = 30;
+            return s;
         }(),
     });
     return t;
