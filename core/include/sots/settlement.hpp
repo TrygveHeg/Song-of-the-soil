@@ -214,6 +214,9 @@ public:
     int bridge_problem(int type, int x, int y, int w = -1, int h = -1) const;
     bool bridge_ok(int type, int x, int y, int w = -1, int h = -1) const { return bridge_problem(type, x, y, w, h) == 0; }
     int home_region() const { return home_region_; }
+    // M13: merker alle områder på nytt (bro ferdig eller borte), finner bygdas område fra opphavet og nullstiller
+    // «kan ikke nås»-merkene
+    void relabel_regions();
     const GridI& regions() const { return regions_; }
     const std::vector<BuildingType>& building_types() const { return types_; }
     bool can_place(int type, int x, int y, int w = -1, int h = -1) const;

@@ -141,6 +141,24 @@ bool Settlement::seter_ok(int type, int x, int y, int w, int h) const {
     return true;
 }
 
+void Settlement::relabel_regions() {
+    regions_ = label_regions(cost_);
+    region_sizes_ = region_sizes(regions_);
+    // Bygdas område: nærmeste fremkommelige rute rundt opphavet i et stort nok område (som i start)
+    home_region_ = -1;
+    const int rmax = std::max(cost_.w, cost_.h);
+    for (int r = 0; r <= rmax && home_region_ < 0; ++r)
+        for (int y = oy_ - r; y <= oy_ + r && home_region_ < 0; ++y)
+            for (int x = ox_ - r; x <= ox_ + r; ++x) {
+                if (std::max(std::abs(x - ox_), std::abs(y - oy_)) != r) continue;
+                if (!passable(x, y) || region_sizes_[regions_(x, y)] < p_.min_region) continue;
+                home_region_ = regions_(x, y);
+                break;
+            }
+    unreachable_tiles_.clear();
+    for (Building& b : buildings_) b.unreachable_until = -1;
+}
+
 int Settlement::bridge_problem(int type, int x, int y, int w, int h) const {
     if (type < 0 || type >= static_cast<int>(types_.size()) || !types_[type].bridge) return 0;
     const BuildingType& t = types_[type];

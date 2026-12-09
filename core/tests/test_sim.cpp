@@ -4687,6 +4687,48 @@ static void test_bridge_site_keeps_water() {
     CHECK(s.cost()(61, 40) == c0 && s.regions()(61, 40) == r0);
 }
 
+// ---- M13 oppgave 2: ferdig bro slår sammen områdene --------------------------------------
+static int finish_bridge(Settlement& s, int x, int y, int w, int h) {
+    s.command_place(s.type_index("bro"), x, y, w, h);
+    s.step();
+    const int b = s.building_at(x, y);
+    if (b >= 0) s.debug_finish_building(b);
+    return b;
+}
+
+static void test_bridge_joins_regions() {
+    PeopleData d = test_people_data();
+    Settlement s(share(river_valley(50.f)), d, default_building_types(), 5, river_params());
+    CHECK(s.start(30, 40));
+    const int home0 = s.home_region();
+    CHECK(s.regions()(80, 40) >= 0 && s.regions()(80, 40) != home0);   // andre siden: eget område
+    CHECK(std::isinf(s.cost()(61, 40)));
+    for (int t = 0; t < 300; ++t) s.step();
+    const int b = finish_bridge(s, 60, 40, 3, 1);
+    CHECK(b >= 0 && s.buildings()[b].state == BuildingState::Done);
+    CHECK(!std::isinf(s.cost()(61, 40)) && s.cost()(61, 40) >= 1.f);
+    CHECK(s.regions()(80, 40) == s.home_region() && s.regions()(30, 40) == s.home_region());
+    CHECK(s.regions()(61, 40) == s.home_region());
+    for (const Building& o : s.buildings()) CHECK(o.unreachable_until <= s.tick());   // merker nullstilt
+}
+
+static void test_bridge_walk() {
+    PeopleData d = test_people_data();
+    SettlementParams p = river_params();
+    p.start_goods = {60, 40, 900, 0};
+    Settlement s(share(river_valley(50.f)), d, default_building_types(), 5, p);
+    CHECK(s.start(30, 40));
+    CHECK(finish_bridge(s, 60, 40, 3, 1) >= 0);
+    s.command_place(s.type_index("tommerhus"), 80, 40);
+    s.step();
+    const int site = s.building_at(80, 40);
+    CHECK(site >= 0);
+    if (site < 0) return;
+    for (int t = 0; t < 4000 && s.buildings()[site].state != BuildingState::Done; ++t) s.step();
+    CHECK(s.buildings()[site].state == BuildingState::Done);   // folk bar tømmer over broa og bygde
+    CHECK(s.books_ok());
+}
+
 // ---- M12 oppgave 2: buføring, heimføring og melk på setra --------------------------------
 struct SeterVillage {
     std::unique_ptr<Settlement> s;
@@ -5057,6 +5099,8 @@ int main() {
     test_bridge_type();
     test_bridge_placement();
     test_bridge_site_keeps_water();
+    test_bridge_joins_regions();
+    test_bridge_walk();
     test_buforing();
     test_seter_midsummer();
     test_cows_home();

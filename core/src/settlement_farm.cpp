@@ -267,6 +267,13 @@ bool Settlement::job_from_shed(int id) {
 void Settlement::complete(Building& b) {
     b.state = BuildingState::Done;
     b.condition = 1.f;   // M11
+    if (types_[b.type].bridge) {
+        // M13: ferdig bro er vei – flat mark (aldri billigere enn A*-heuristikken antar)
+        const float c = std::max(p_.cost.base, min_cost_);
+        for (int yy = b.y; yy < b.y + b.h; ++yy)
+            for (int xx = b.x; xx < b.x + b.w; ++xx) cost_(xx, yy) = c;
+        relabel_regions();
+    }
     if (types_[b.type].housing > 0 && b.household < 0) assign_house(b);
 }
 
