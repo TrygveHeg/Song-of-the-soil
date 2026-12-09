@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.11
+# Song Of The Soil – Designdokument v0.12
 
 *Sist oppdatert: 8. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
