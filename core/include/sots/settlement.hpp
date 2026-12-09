@@ -306,6 +306,10 @@ public:
     float restore_of(const Building& b) const;        // M11: tilstand per stokk = 2 / cost_timber(b)
     void debug_set_firewood(int building, int n);     // M11, bare for tester: ved i et hus (føres som produsert)
     void debug_carry(int person, Good g, int n);       // M10, bare for tester: hun bærer n (føres som produsert)
+    void debug_drop_timber(int x, int y, int n) {      // M13, bare for tester: tømmer på bakken (føres som produsert)
+        ground_[y * cost_.w + x] += n;
+        produced_[gi(Good::Timber)] += n;
+    }
     // M9: kyr (settlement_barn.cpp)
     int loose_cows() const { return loose_cows_; }     // kyr uten fjøs
     int cows_total() const;                            // i fjøs + løse
@@ -359,7 +363,7 @@ private:
     void remove_object(size_t i);                    // fjerner objekt, oppdaterer kost og endringsliste
     // Flytt nybyggere ut av ruter som er blitt stengt; foretrekk ruter i område region (bygget lå der)
     void displace_agents(int region);
-    void displace_ground(int x, int y, int w, int h);  // flytt stokker ut av et nytt fotavtrykk
+    void displace_ground(int x, int y, int w, int h, int region = -1);  // flytt stokker ut av et fotavtrykk (M13: til område)
     bool place_start_store();
 
     // Behov (settlement_needs.cpp)

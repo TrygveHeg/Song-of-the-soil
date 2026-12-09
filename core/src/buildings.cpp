@@ -130,7 +130,7 @@ const std::vector<GoodType>& default_goods() {
 
 bool placement_ok(const Valley& v, const Grid<uint8_t>& objects, const GridI& occupied, const GridI& regions,
                   const std::vector<int>& region_sizes, int min_region, float max_slope,
-                  const BuildingType& t, int x, int y, int w, int h) {
+                  const BuildingType& t, int x, int y, int w, int h, int home_region) {
     if (x < 0 || y < 0 || x + w > v.w || y + h > v.h) return false;
     int region = -2;
     for (int yy = y; yy < y + h; ++yy)
@@ -150,7 +150,8 @@ bool placement_ok(const Valley& v, const Grid<uint8_t>& objects, const GridI& oc
             if (region == -2) region = r;
             else if (r != region) return false;
         }
-    return region >= 0 && region_sizes[region] >= min_region;
+    // M13: bygdas område er alltid stort nok (ny merking gir ekte størrelser, der bygg ikke teller)
+    return region >= 0 && (region == home_region || region_sizes[region] >= min_region);
 }
 
 }  // namespace sots

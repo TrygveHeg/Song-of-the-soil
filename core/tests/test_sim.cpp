@@ -4783,6 +4783,44 @@ static void test_bridge_collapse() {
     CHECK(s.regions()(30, 40) == s.home_region() && all_home(s) && s.books_ok());
 }
 
+// ---- M13 sluttgjennomgang ----------------------------------------------------------------
+// Bygdas område beholdes når ny merking gir ekte størrelser (bygg teller ikke) under min_region
+static void test_bridge_keeps_home_region() {
+    PeopleData d = test_people_data();
+    SettlementParams p = river_params();
+    p.min_region = 4785;   // hjemmesida har 4790 fremkommelige ruter før byggene
+    Settlement s(share(river_valley(50.f)), d, default_building_types(), 5, p);
+    CHECK(s.start(30, 40));
+    CHECK(make_done(s, "fjos", 20, 20, 0) >= 0);
+    const int b = finish_bridge(s, 60, 40, 3, 1);
+    CHECK(b >= 0 && s.regions()(10, 10) == s.home_region());
+    s.collapse(b);
+    CHECK(s.home_region() >= 0 && s.regions()(10, 10) == s.home_region());
+    CHECK(all_home(s));
+    int x = -1;
+    for (int xx = 5; xx < 50 && x < 0; ++xx)
+        if (s.can_place(s.type_index("fjos"), xx, 70)) x = xx;
+    CHECK(x >= 0);   // det kan fortsatt bygges hjemme
+}
+
+// Tømmer som ligger på broa, havner på land når broa forsvinner
+static void test_bridge_deck_timber() {
+    PeopleData d = test_people_data();
+    Settlement s(share(river_valley(50.f)), d, default_building_types(), 5, river_params());
+    CHECK(s.start(30, 40));
+    const int b = finish_bridge(s, 60, 40, 3, 1);
+    CHECK(b >= 0);
+    s.debug_drop_timber(61, 40, 3);
+    s.collapse(b);
+    int on_land = 0;
+    for (const auto& [tile, n] : s.ground_items()) {
+        const int x = tile % 120, y = tile / 120;
+        CHECK(!std::isinf(s.cost()(x, y)) && s.regions()(x, y) == s.home_region());
+        on_land += n;
+    }
+    CHECK(on_land == 3 && s.books_ok());
+}
+
 // ---- M12 oppgave 2: buføring, heimføring og melk på setra --------------------------------
 struct SeterVillage {
     std::unique_ptr<Settlement> s;
@@ -5183,6 +5221,8 @@ int main() {
     test_bridge_walk();
     test_bridge_demolish_rescues();
     test_bridge_collapse();
+    test_bridge_keeps_home_region();
+    test_bridge_deck_timber();
     test_save_m13_roundtrip();
     test_buforing();
     test_seter_midsummer();

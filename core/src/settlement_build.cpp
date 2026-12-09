@@ -95,7 +95,10 @@ void Settlement::remove_building(int id, bool collapsed) {
             }
         }
     // M13: en ferdig bro er borte – vannet deler områdene igjen, og folk på feil side reddes hjem
-    if (t.bridge && b.state == BuildingState::Done) relabel_regions();
+    if (t.bridge && b.state == BuildingState::Done) {
+        relabel_regions();
+        displace_ground(b.x, b.y, b.w, b.h, home_region_);   // tømmer på broa havner på land, ikke i vannet
+    }
     // 5. Tømmer på bakken midt i fotavtrykket
     // M11: ferdig bygg: halve kostnaden × tilstanden (et råttent bygg gir lite); sammenfall: ingenting
     const int back = b.state == BuildingState::Site ? b.timber_delivered

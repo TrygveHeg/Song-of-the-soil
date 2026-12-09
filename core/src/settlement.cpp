@@ -122,7 +122,7 @@ bool Settlement::can_place(int type, int x, int y, int w, int h) const {
     if (!t.size_ok(w, h)) return false;
     if (t.bridge) return bridge_ok(type, x, y, w, h);   // M13: egen regel for bro
     return placement_ok(*v_, objects_, occupied_, regions_, region_sizes_, p_.min_region, p_.max_build_slope,
-                        t, x, y, w, h) &&
+                        t, x, y, w, h, home_region_) &&
            field_ok(type, x, y, w, h) && quarry_ok(type, x, y) && seter_ok(type, x, y, w, h);
 }
 
@@ -142,16 +142,24 @@ bool Settlement::seter_ok(int type, int x, int y, int w, int h) const {
 }
 
 void Settlement::relabel_regions() {
+    const GridI old = regions_;
+    const int old_home = home_region_;
     regions_ = label_regions(cost_);
     region_sizes_ = region_sizes(regions_);
-    // Bygdas område: nærmeste fremkommelige rute rundt opphavet i et stort nok område (som i start)
+    // Bygdas område: det nye området som har flest ruter fra det gamle (laveste id ved likt); ekte størrelser
+    // teller ikke bygg, så min_region brukes ikke her
+    std::vector<int> share(region_sizes_.size(), 0);
+    for (size_t i = 0; i < regions_.size(); ++i)
+        if (old[i] == old_home && regions_[i] >= 0) ++share[regions_[i]];
     home_region_ = -1;
+    for (size_t r = 0; r < share.size(); ++r)
+        if (share[r] > 0 && (home_region_ < 0 || share[r] > share[home_region_])) home_region_ = static_cast<int>(r);
+    // Ingen gamle ruter igjen: nærmeste fremkommelige rute rundt opphavet
     const int rmax = std::max(cost_.w, cost_.h);
     for (int r = 0; r <= rmax && home_region_ < 0; ++r)
         for (int y = oy_ - r; y <= oy_ + r && home_region_ < 0; ++y)
             for (int x = ox_ - r; x <= ox_ + r; ++x) {
-                if (std::max(std::abs(x - ox_), std::abs(y - oy_)) != r) continue;
-                if (!passable(x, y) || region_sizes_[regions_(x, y)] < p_.min_region) continue;
+                if (std::max(std::abs(x - ox_), std::abs(y - oy_)) != r || !passable(x, y)) continue;
                 home_region_ = regions_(x, y);
                 break;
             }
@@ -405,7 +413,7 @@ void Settlement::displace_agents(int region) {
     }
 }
 
-void Settlement::displace_ground(int bx, int by, int w, int h) {
+void Settlement::displace_ground(int bx, int by, int w, int h, int region) {
     for (int yy = by; yy < by + h; ++yy)
         for (int xx = bx; xx < bx + w; ++xx) {
             auto it = ground_.find(yy * cost_.w + xx);
@@ -418,7 +426,8 @@ void Settlement::displace_ground(int bx, int by, int w, int h) {
             for (int r = 1; r <= 40 && dest < 0; ++r)
                 for (int y = yy - r; y <= yy + r && dest < 0; ++y)
                     for (int x = xx - r; x <= xx + r; ++x)
-                        if (std::max(std::abs(x - xx), std::abs(y - yy)) == r && passable(x, y)) {
+                        if (std::max(std::abs(x - xx), std::abs(y - yy)) == r && passable(x, y) &&
+                            (region < 0 || regions_(x, y) == region)) {
                             dest = y * cost_.w + x;
                             break;
                         }

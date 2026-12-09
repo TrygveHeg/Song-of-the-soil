@@ -128,6 +128,6 @@ struct Building {
 // Trær er lov (de ryddes før bygging).
 bool placement_ok(const Valley& v, const Grid<uint8_t>& objects, const GridI& occupied, const GridI& regions,
                   const std::vector<int>& region_sizes, int min_region, float max_slope,
-                  const BuildingType& t, int x, int y, int w, int h);
+                  const BuildingType& t, int x, int y, int w, int h, int home_region = -1);
 
 }  // namespace sots
