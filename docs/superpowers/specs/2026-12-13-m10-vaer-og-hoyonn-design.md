@@ -113,3 +113,30 @@ hesjer og litt flaks (pilar 2). Været følger landskapet (pilar 1): Fjordlandet
   210; fjøset henter fra klar hesje, ikke fra uklar; riving; lagring rundt med vær; versjon 3 avvises; et år med
   to slåttenger og fire hesjer ved frø 42 gir minst 60 % av det slåtte høyet i hus.
 - Godot: røyktest (vær, hesjetype), flyttest (vær i klokkelinja, hesje i menyen, hesjepanel).
+
+## Avklaringer etter byggersjekk
+1. **Gras er en egen vare** `Good::Grass = 6` («gras», «Gras», vekt 2, bæres 4; `kGoodCount = 7`). Slått gras er
+   gras (slåttengstakk og hesjer); det blir høy først når en bærer tar det fra ei klar hesje (gras brukt, høy
+   produsert). **Ingen lager tar gras** (`nearest_store` gir -1 for gras). Den som bærer gras uten jobb (avbrutt,
+   revet hesje), henger det på nærmeste hesje med plass, ellers legger det i nærmeste slåttengstakk; finnes
+   ingen, eller er det vinter, er graset tapt. Gras kan aldri bli høy uten å ha tørket. *(Claudes valg)*
+2. **Oversikt**: `hay` = `goods_in_world(Hay)` (lager, fjøs, båret høy), `hay_drying` = `goods_in_world(Grass)`.
+   `hay_days` av `hay`.
+3. **Valg av hesje ved henging**: aldri ei hesje med `dryness ≥ dry_mix_max` (0,3) og gras på (ellers blandes
+   vått gras inn i nesten tørt); blant de andre med plass: nærmest slåttenga. Én hesje fylles da før neste tas.
+4. **Inn med klart høy** (`job_from_rack`) ligger rett etter `job_from_field` i arbeidsfolkets liste, hele året
+   utenom vinteren.
+5. **Klar sjekkes bare når bæreren reserverer**; reservert høy (`hay_reserved_out`) råtner ikke og tapes ikke dag
+   210.
+6. **Hesja er ikke gåbar** og nås med `access_tile` (ikke `store_tile`). `job_barn` henter fra lager og klare
+   hesjer (ikke slåttenger). FetchHay og release har egen gren for hesje (`hay_reserved_out`), og tar høy fra
+   hesja som gras → høy (konvertering som i 1).
+7. **Råte**: hesjer råtner når `wet_streak_ > rot_after` (altså fra 5. våte dag); slåttengstakker råtner hver våte
+   dag. Begge bruker nytt felt `rot_acc` (ikke `spoil_acc`). `rot_reported` nullstilles første tørre dag.
+   `HayRotted` og `HayLost`: a = bygg, b = mengde, én hendelse per bygg.
+8. **Dag 210**: alle `HangHay`-jobber avbrytes, gras som bæres er tapt, så tapes gras på hesjer og i stakker.
+9. **Tester**: uavhengighet vises med to løp uten slåtteng, ett med `rain_base = rain_per_precip = 0` og ett med
+   `rain_base = 1`: `rng_`-tilstand, personer og hendelser (unntatt vær) er like. Våt/tørr dal: testdaler med
+   `precip` 0,2 og 1,0 (p ≈ 0,19 og 0,45).
+10. **Mindre**: `rain_setback = 0.035` (en våt dag koster en halv tørkedag, ellers tørker graset nesten aldri i
+    Fjordlandet); `buildings.json` får hesje og extension leser `hay_rack`; `stack_of` får hesjegren.
