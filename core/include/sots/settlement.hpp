@@ -87,6 +87,7 @@ public:
     bool can_place(int type, int x, int y) const;
     const std::vector<Building>& buildings() const { return buildings_; }
     int building_at(int x, int y) const;              // bygg-id eller -1
+    bool unreachable(const Building& b) const { return b.unreachable_until > tick_; }  // «Kan ikke nås»
     std::vector<int> take_object_changes();           // rute-indekser med endrede objekter; tømmes
 
     // Varer (M4: bare tømmer). Regnskap: timber_in_world() == start_timber + timber_felled()
@@ -134,7 +135,8 @@ private:
     bool choose_job(int id);                          // velger jobb og ber om sti; false om ingen
     bool job_woodcutter(int id, const Building& wp);
     bool job_labourer(int id);                        // arbeidsfolk: bære til tomt → bygge → rydde → stokker til lager
-    bool site_open(const Building& b) const;          // byggetomt som ikke er merket utilgjengelig
+    bool site_open(const Building& b) const;
+    void mark_unreachable(int building);              // «Kan ikke nås» i unreachable_ticks          // byggetomt som ikke er merket utilgjengelig
     bool site_has_trees(const Building& b) const;
     // Nærmeste framkommelige rute inntil bygget (lager: på bygget) fra (x, y), i område region
     // (-2 = områdets til (x, y), -1 = hvilket som helst)

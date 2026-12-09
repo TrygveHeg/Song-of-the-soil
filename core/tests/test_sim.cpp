@@ -780,6 +780,66 @@ static void test_full_store() {
     CHECK(!spinning);
 }
 
+static void test_blocked_path() {
+    PeopleData d = test_people_data();
+    Settlement s(share(make_test_valley(170, 160)), d, 6);
+    CHECK(s.start(20, 80));
+    s.command_all_go(150, 80);
+    const int house = s.type_index("tommerhus");
+    std::vector<char> done(s.agents().size(), 0);
+    bool on_inf = false;
+    for (int t = 0; t < 3000; ++t) {
+        if (t == 30) {
+            int x = 34;
+            while (!s.can_place(house, x, 79)) ++x;
+            s.command_place(house, x, 79);
+        }
+        s.step();
+        for (size_t k = 0; k < s.agents().size(); ++k) {
+            const Agent& a = s.agents()[k];
+            if (std::isinf(s.cost()(static_cast<int>(std::floor(a.x)), static_cast<int>(std::floor(a.y))))) on_inf = true;
+            if (t > 31 && a.state == AgentState::Idle) done[k] = 1;
+        }
+    }
+    CHECK(!on_inf);
+    for (char c : done) CHECK(c);
+}
+
+static void test_unreachable_site() {
+    PeopleData d = test_people_data();
+    Valley v = make_test_valley(160, 160);
+    for (int y = 100; y < 113; ++y)
+        for (int x = 100; x < 113; ++x)
+            if (x < 103 || x >= 110 || y < 103 || y >= 110) set_lake(v, x, y);  // holme 7×7
+    SettlementParams p;
+    p.min_region = 1;
+    Settlement s(share(std::move(v)), d, default_building_types(), 7, p);
+    CHECK(s.start(60, 60));
+    const int house = s.type_index("tommerhus");
+    CHECK(s.can_place(house, 105, 105));
+    s.command_place(house, 105, 105);
+    s.step();
+    const int sid = s.building_at(105, 105);
+    CHECK(sid >= 0);
+    if (sid < 0) return;
+    int jobs = 0, first_marked = -1;
+    std::vector<char> had(s.agents().size(), 0);
+    for (int t = 0; t < 4000; ++t) {
+        s.step();
+        if (first_marked < 0 && s.unreachable(s.buildings()[sid])) first_marked = t;
+        for (size_t k = 0; k < s.agents().size(); ++k) {
+            const Job& j = s.agents()[k].job;
+            char now = j.kind != JobKind::None && j.dest_building == sid;
+            if (now && !had[k]) ++jobs;
+            had[k] = now;
+        }
+    }
+    std::printf("utilgjengelig tomt: merket ved tick %d, %d jobber mot den\n", first_marked, jobs);
+    CHECK(first_marked >= 0 && first_marked < 100);
+    CHECK(jobs <= 4000 / 2000 + 2);
+    CHECK(s.buildings()[sid].state == BuildingState::Site);
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -799,6 +859,8 @@ int main() {
     test_construction();
     test_empty_store();
     test_full_store();
+    test_blocked_path();
+    test_unreachable_site();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;

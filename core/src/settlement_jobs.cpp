@@ -124,17 +124,16 @@ void Settlement::end_job(int id) {
 void Settlement::job_failed(int id) {
     Agent& a = agents_[id];
     const Job& j = a.job;
-    int64_t until = tick_ + p_.unreachable_ticks;
     switch (j.kind) {
         case JobKind::Deliver:
         case JobKind::Build:
-            buildings_[j.dest_building].unreachable_until = until;
+            mark_unreachable(j.dest_building);
             break;
         case JobKind::HaulToSite:
-            buildings_[j.stage == 0 ? j.building : j.dest_building].unreachable_until = until;
+            mark_unreachable(j.stage == 0 ? j.building : j.dest_building);
             break;
         default:
-            if (j.target >= 0) unreachable_tiles_[j.target] = until;
+            if (j.target >= 0) unreachable_tiles_[j.target] = tick_ + p_.unreachable_ticks;
             break;
     }
     release_job(a);
@@ -215,6 +214,10 @@ bool Settlement::choose_job(int id) {
     return job_labourer(id);
 }
 
+void Settlement::mark_unreachable(int building) {
+    buildings_[building].unreachable_until = tick_ + p_.unreachable_ticks;
+}
+
 bool Settlement::site_open(const Building& b) const {
     return b.state == BuildingState::Site && b.unreachable_until <= tick_;
 }
@@ -287,7 +290,7 @@ bool Settlement::job_labourer(int id) {
                 if (!site_open(b) || b.timber_delivered + b.timber_reserved >= types_[b.type].cost_timber) continue;
                 float d = dist2(a.x, a.y, (b.y + types_[b.type].h / 2) * cost_.w + b.x + types_[b.type].w / 2, cost_.w);
                 if (best >= 0 && d >= best_d) continue;
-                if (access_tile(b, a.x, a.y) < 0) continue;
+                if (access_tile(b, a.x, a.y) < 0) { mark_unreachable(b.id); continue; }
                 best = b.id;
                 best_d = d;
             }
@@ -308,7 +311,7 @@ bool Settlement::job_labourer(int id) {
             const BuildingType& t = types_[b.type];
             if (!site_open(b) || b.timber_delivered < t.cost_timber || b.work_done >= t.work || site_has_trees(b)) continue;
             int tile = access_tile(b, a.x, a.y);
-            if (tile < 0) continue;
+            if (tile < 0) { mark_unreachable(b.id); continue; }
             float d = dist2(a.x, a.y, tile, cost_.w);
             if (best < 0 || d < best_d) { best = b.id; best_tile = tile; best_d = d; }
         }
@@ -324,6 +327,7 @@ bool Settlement::job_labourer(int id) {
         float best_d = 0;
         for (const Building& b : buildings_) {
             if (!site_open(b)) continue;
+            if (site_has_trees(b) && access_tile(b, a.x, a.y) < 0) { mark_unreachable(b.id); continue; }
             const BuildingType& t = types_[b.type];
             for (int y = b.y; y < b.y + t.h; ++y)
                 for (int x = b.x; x < b.x + t.w; ++x) {

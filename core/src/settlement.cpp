@@ -240,6 +240,13 @@ void Settlement::move(int id) {
         int ix = static_cast<int>(std::floor(a.x)), iy = static_cast<int>(std::floor(a.y));
         float c = cost_.inside(ix, iy) && !std::isinf(cost_(ix, iy)) ? cost_(ix, iy) : 1.f;
         int wp = a.path[a.path_i];
+        if (std::isinf(cost_[wp])) {  // stien er stengt (nytt bygg): søk ny vei til samme mål
+            a.path.clear();
+            a.path_i = 0;
+            a.state = AgentState::WaitingForPath;
+            path_queue_.push_back(id);
+            return;
+        }
         float wx = wp % cost_.w + 0.5f, wy = wp / cost_.w + 0.5f;
         float dx = wx - a.x, dy = wy - a.y;
         float dist = std::sqrt(dx * dx + dy * dy);
