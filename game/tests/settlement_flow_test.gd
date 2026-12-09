@@ -15,11 +15,11 @@ func _make_view(w: SotsWorld) -> Node:
 
 
 ## Nærmeste lovlige plass for et bygg, ring for ring rundt start
-func _find_place(s: SotsSettlement, type_id: String, start: Vector2i) -> Vector2i:
+func _find_place(s: SotsSettlement, type_id: String, start: Vector2i, w := -1, h := -1) -> Vector2i:
 	for r in 60:
 		for y in range(start.y - r, start.y + r + 1):
 			for x in range(start.x - r, start.x + r + 1):
-				if maxi(absi(x - start.x), absi(y - start.y)) == r and s.can_place(type_id, x, y):
+				if maxi(absi(x - start.x), absi(y - start.y)) == r and s.can_place(type_id, x, y, w, h):
 					return Vector2i(x, y)
 	return Vector2i(-1, -1)
 
@@ -256,6 +256,40 @@ func _initialize() -> void:
 	var wet_text := "\n".join(view.rack_lines(wet_rack, 1))
 	assert(wet_text.contains("Kan tas inn: nei") and wet_text.contains("Tørrhet: 60 %") and wet_text.contains("1 av 3"), wet_text)
 	assert(view.overview_text().contains("tørker"), view.overview_text())
+
+	# M11: størrelse og grunnmur i plasseringsmodus (E/C/Z bredde og dybde, R snu, F grunnmur)
+	view.begin_placement("tommerhus")
+	assert(view.placement_size() == Vector2i(3, 3) and not view.placement_foundation())
+	await _press(KEY_E)
+	assert(view.placement_size() == Vector2i(4, 3))
+	await _press(KEY_C)
+	assert(view.placement_size() == Vector2i(4, 4))
+	await _press(KEY_Z)
+	await _press(KEY_F)
+	assert(view.placement_foundation())
+	await _press(KEY_R)
+	assert(view.placement_size() == Vector2i(3, 4))
+	await _press(KEY_R)
+	assert(view.placement_size() == Vector2i(4, 3))
+	var place_text: String = view.get_node("UI/Panel/VBox/Status").text
+	assert(place_text.contains("4×3") and place_text.contains("27 tømmer") and place_text.contains("6 stein"), place_text)
+	var big_tile := _find_place(s, "tommerhus", o + Vector2i(30, 10), 4, 3)
+	assert(view.place_at(big_tile))
+	view.cancel_placement()
+	s.step(1)
+	var big_id := s.get_building_at(big_tile.x, big_tile.y)
+	assert(big_id >= 0)
+	var big: Dictionary = s.get_buildings()[big_id]
+	assert(big["w"] == 4 and big["h"] == 3 and big["foundation"] and big["stone_cost"] == 6, str(big))
+	view.select_building(hid)   # huset fra starten er ferdig og har stått noen dager
+	var house_text: String = view.get_node("UI/Building/VBox/Text").text
+	assert(house_text.contains("Tilstand: ") and house_text.contains("uten grunnmur – råtner"), house_text)
+	view.select_building(-1)
+	var bare_lines := "\n".join(view.condition_lines({"condition": 0.85, "foundation": false, "repairing": true, "timber_cost": 20}))
+	assert(bare_lines.contains("Tilstand: 85 %") and bare_lines.contains("uten grunnmur – råtner") and bare_lines.contains("Repareres"), bare_lines)
+	var founded_lines := "\n".join(view.condition_lines({"condition": 1.0, "foundation": true, "repairing": false, "timber_cost": 20}))
+	assert(founded_lines.contains("Tilstand: 100 % (grunnmur)"), founded_lines)
+	assert(view.overview_text().contains("Slitte bygg: 0"), view.overview_text())
 
 	# M7: rive. Lageret med korn kan ikke rives (knappen er av, grunnen i verktøytipset); en ny tomt kan.
 	view.select_building(0)

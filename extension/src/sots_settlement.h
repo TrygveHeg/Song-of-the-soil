@@ -52,7 +52,9 @@ public:
     // M4: bygg og varer
     Array get_building_types() const;                      // {id, name, w, h, cost_timber}
     bool can_place(const String& type_id, int x, int y, int w = -1, int h = -1) const;
-    void place_building(const String& type_id, int x, int y, int w = -1, int h = -1);  // kommando, utføres neste tick
+    void place_building(const String& type_id, int x, int y, int w = -1, int h = -1,
+                        bool foundation = false);  // kommando, utføres neste tick
+    Dictionary get_build_cost(const String& type_id, int w, int h, bool foundation) const;  // M11: {timber, stone, work}
     void set_workers(int building_id, int n);
     Array get_buildings() const;
     int get_building_at(int x, int y) const;

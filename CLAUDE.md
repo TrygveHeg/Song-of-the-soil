@@ -25,9 +25,10 @@ core/          Ren C++17, ingen Godot-avhengighet. All simulering og kartgenerer
                  settlement_family.cpp (partnere, fødsler, arv, alderdom, M6),
                  settlement_save.cpp (lagring), settlement_build.cpp (riving, M7),
                  settlement_quarry.cpp (steinbrudd, M8), settlement_barn.cpp (fjøs og kyr, M9),
-                 settlement_weather.cpp (vær, hesjer, tørking og råte, M10)
+                 settlement_weather.cpp (vær, hesjer, tørking og råte, M10),
+                 settlement_decay.cpp (forfall og vedlikehold, M11)
   tools/         mapgen_cli.cpp – genererer kart fra kommandolinjen og skriver PPM-bilder
-  tests/         test_core.cpp (kart) og test_sim.cpp (M3–M10) – enkle tester uten rammeverk (ctest)
+  tests/         test_core.cpp (kart) og test_sim.cpp (M3–M11) – enkle tester uten rammeverk (ctest)
 extension/     GDExtension: tynt lag mellom core og Godot
   godot-cpp/     git-submodul (gren 4.5, fungerer med Godot 4.5+ inkl. 4.7)
   src/           register_types.cpp, sots_world.{h,cpp} (SotsWorld), sots_valley.{h,cpp} (SotsValley),
@@ -89,7 +90,8 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M7 (lagring, grensesnitt, balanse): ferdig – hovedmeny, pausemeny, lagring/autolagring, riving, bygdeoversikt.
 - M8 (stein og lagerbygg): ferdig – stein, steinbrudd, kornlåve, stabbur, kornsvinn. MVP-lista er komplett.
 - M9 (husdyr og høy): ferdig – kyr, fjøs, slåtteng, høy, ost som mat.
-- M10 (vær og høyonn): ferdig – dagsvær med varsel, gras på hesjer, tørking, råte, tap ved vinter. Neste: M11 (byggevalg, grunnmur og forfall), M12 (seter).
+- M10 (vær og høyonn): ferdig – dagsvær med varsel, gras på hesjer, tørking, råte, tap ved vinter.
+- M11 (byggevalg, grunnmur og forfall): ferdig – størrelse per bygg, grunnmur, forfall, vedlikehold, sammenfall. Neste: M12 (seter).
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -143,6 +145,12 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   wet_streak, rain_chance: [3]}`; `get_buildings()` har `hay_rack`, `dryness`, `ready`; `get_overview()` har
   `hay_drying`. Været har egen generator (`weather_rng_`), så det endrer ingen annen tilfeldighet; tester
   styrer det med `debug_set_weather`. Lagringsformatet er versjon 4.
+  M11: hvert bygg har egen `w`/`h` (fotavtrykk) – bruk alltid byggets, aldri typens; kostnad og kapasitet via
+  `cost_timber(b)`, `cost_stone(b)`, `work_of(b)`, `slots_of(b)`, `beds_of(b)` osv. (skalert med arealet).
+  Typer har `min_w/max_w/min_h/max_h` (JSON, standard = fast) og `foundation_ok()`. Bygg har `foundation`,
+  `condition`, `repairing`. Extension: `place_building(type, x, y, w, h, foundation)`, `can_place`/
+  `get_place_reason` med `w`, `h`, `get_build_cost(type, w, h, foundation)`; `get_overview()` har `worn`.
+  Hendelser 10 (forfaller) og 11 (falt sammen). Lagringsformatet er versjon 5.
 - Når Godot-editoren er åpen, er `game/bin/libsots…dll` låst. Gi den nytt navn (`.dll.old`) før
   `scons`, og slett `.old`-fila når editoren er lukket.
 - Veisøk har et telt budsjett (`SettlementParams::path_budget`, 6000 utvidede ruter per tick) i

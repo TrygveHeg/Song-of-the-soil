@@ -56,12 +56,15 @@ func _init() -> void:
 	# M11: størrelsesgrenser og bygg i valgt størrelse
 	assert(s.get_building_types()[0]["min_w"] == 4 and s.get_building_types()[0]["max_w"] == 10)
 	assert(s.get_place_reason("tommerhus", 0, 0, 9, 9) == "ugyldig størrelse")
+	var bc: Dictionary = s.get_build_cost("tommerhus", 4, 4, true)
+	assert(bc["timber"] == 36 and bc["stone"] == 8 and bc["work"] == 1147, str(bc))
+	assert(s.get_building_types()[2]["foundation_ok"] and not s.get_building_types()[0]["foundation_ok"])
 	var o: Vector2i = s.get_origin()
 	var placed := false
 	for r in range(5, 60):
 		for dx in range(-r, r + 1):
 			if not placed and s.can_place("tommerhus", o.x + dx, o.y - r, 4, 4):
-				s.place_building("tommerhus", o.x + dx, o.y - r, 4, 4)
+				s.place_building("tommerhus", o.x + dx, o.y - r, 4, 4, true)
 				placed = true
 	assert(placed)
 	s.step(1)
@@ -69,6 +72,7 @@ func _init() -> void:
 	assert(bs.size() == 2)
 	assert(bs[1]["state"] == "tomt" and bs[1]["timber_cost"] == 36)   # M11: 4×4 koster 20 × 16/9
 	assert(bs[1]["w"] == 4 and bs[1]["h"] == 4 and bs[1]["firewood_capacity"] == 36)   # M11
+	assert(bs[1]["foundation"] and bs[1]["stone_cost"] == 8 and bs[1]["condition"] == 1.0 and not bs[1]["repairing"])
 	assert(s.get_carrying().size() == 50)
 	assert(s.get_person(0).has("job") and s.get_person(0).has("task"))
 	# M6: gener, graviditet, søsken og slektstre
@@ -98,6 +102,7 @@ func _init() -> void:
 		assert(c >= 0.0 and c <= 1.0)
 	assert(s.get_building_types()[10]["hay_rack"] and s.get_building_types()[10]["id"] == "hesje")
 	assert(ov.has("hay_drying"))
+	assert(ov.has("worn") and ov["worn"] == 0)   # M11
 	assert(b0.has("hay_rack") and b0.has("dryness") and b0.has("ready"))
 	assert(s.get_demolish_reason(0) != "")
 	assert(s.get_demolish_reason(99) != "")

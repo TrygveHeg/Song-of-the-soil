@@ -176,6 +176,14 @@ Design: `docs/superpowers/specs/2026-12-13-m10-vaer-og-hoyonn-design.md`, plan: 
 - [x] Lagringsformat versjon 4
 - [x] Godot: vær og varsel i klokkelinja, hesje i menyen, hesjepanel, tegning av hesjer, regnslør og snø
 
+## M11 – Byggevalg, grunnmur og forfall ✅
+Design: `docs/superpowers/specs/2026-12-14-m11-byggevalg-grunnmur-forfall-design.md`, plan: `docs/superpowers/plans/2026-12-14-m11-byggevalg-grunnmur-forfall.md`.
+- [x] Størrelse per bygg (grenser per type, snuing); kostnad, arbeid og kapasiteter skaleres med arealet
+- [x] Grunnmur (stein og arbeid), alltid for steinbygg
+- [x] Forfall, varsel, vedlikehold med tømmer, sammenfall (`core/src/settlement_decay.cpp`); riving etter tilstand
+- [x] Lagringsformat versjon 5; «Slitte bygg» i oversikten
+- [x] Godot: Q/E, Z/C, R og F i plasseringsmodus, kostnad i statuslinja, tilstand i byggpanelet, grunnmur og slitasje i tegningen
+
 ### Gjenstår / ideer (M9)
 1. [ ] M12: seter og stølsdrift (kyrne på fjellbeite om sommeren)
 2. [ ] Kyr som egne figurer; beite som tømmes; slakt, kjøtt og skinn

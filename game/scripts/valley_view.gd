@@ -67,6 +67,10 @@ var _types := {}                   # id → {id, name, w, h, cost_timber}
 var _selected_building := -1
 var _object_image: Image
 var _preview_tile := Vector2i(-1, -1)
+var _place_w := 0                  # M11: valgt bredde og dybde (typens grenser), snudd og grunnmur
+var _place_d := 0
+var _place_turned := false
+var _place_foundation := false
 var _events: Array = []            # [{text, left}] siste hendelser, nyeste sist
 var _game_over_shown := false
 var world_meta := {}               # {seed, options} fra kartvisningen, lagres med bygda
@@ -331,6 +335,7 @@ func overview_text() -> String:
 		"Ost: %d" % o["cheese"],
 		"Kalver i år: %d, døde kyr i år: %d" % [o["calves_year"], o["cows_died_year"]],
 		"Svinn i år: %d korn" % o["spoiled_year"],
+		"Slitte bygg: %d (under 50 %%)" % o["worn"],
 		"I år: %d fødsler, %d dødsfall" % [o["births_year"], o["deaths_year"]],
 	]
 	return "\n".join(lines)
@@ -360,6 +365,18 @@ static func rack_lines(b: Dictionary, dry_streak: int) -> Array[String]:
 	if b["hay"] > 0:
 		out.append("Tørrhet: %d %%" % floori(float(b["dryness"]) * 100.0 + 0.5))
 		out.append("Kan tas inn: %s (%d av 3 tørre dager)" % ["ja" if b["ready"] else "nei", mini(dry_streak, 3)])
+	return out
+
+
+## Tilstanden i byggpanelet (M11), for ferdige tømmerbygg
+static func condition_lines(b: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	if b["timber_cost"] <= 0:
+		return out
+	out.append("Tilstand: %d %% (%s)" % [floori(float(b["condition"]) * 100.0 + 0.5),
+		"grunnmur" if b["foundation"] else "uten grunnmur – råtner"])
+	if b["repairing"]:
+		out.append("Repareres")
 	return out
 
 
@@ -395,7 +412,55 @@ func begin_placement(type_id: String) -> void:
 	if settlement == null or not _types.has(type_id):
 		return
 	_placing = type_id
-	status.text = "Plasser %s: venstreklikk, høyreklikk eller Esc avbryter." % _types[type_id]["name"]
+	var t: Dictionary = _types[type_id]
+	_place_w = t["w"]
+	_place_d = t["h"]
+	_place_turned = false
+	_place_foundation = false
+	_refresh_placement()
+
+
+## Valgt fotavtrykk (bredde × dybde, snudd om R er trykket)
+func placement_size() -> Vector2i:
+	return Vector2i(_place_d, _place_w) if _place_turned else Vector2i(_place_w, _place_d)
+
+
+func placement_foundation() -> bool:
+	return _place_foundation
+
+
+## M11: Q/E bredde, Z/C dybde (innenfor typens grenser), R snu, F grunnmur (bare der den kan velges)
+func _placement_key(key: Key) -> bool:
+	var t: Dictionary = _types[_placing]
+	match key:
+		KEY_Q: _place_w = maxi(_place_w - 1, t["min_w"])
+		KEY_E: _place_w = mini(_place_w + 1, t["max_w"])
+		KEY_Z: _place_d = maxi(_place_d - 1, t["min_h"])
+		KEY_C: _place_d = mini(_place_d + 1, t["max_h"])
+		KEY_R: _place_turned = not _place_turned
+		KEY_F: _place_foundation = t["foundation_ok"] and not _place_foundation
+		_: return false
+	_refresh_placement()
+	return true
+
+
+## Statuslinja i plasseringsmodus: størrelse, kostnad, grunnmur og tastene, og grunnen om plassen ikke går
+func placement_status(reason := "") -> String:
+	var t: Dictionary = _types[_placing]
+	var sz := placement_size()
+	var c: Dictionary = settlement.get_build_cost(_placing, sz.x, sz.y, _place_foundation)
+	var parts: Array[String] = ["%d tømmer" % c["timber"]]
+	if c["stone"] > 0:
+		parts.append("%d stein" % c["stone"])
+	parts.append("grunnmur" if _place_foundation or t["cost_stone"] > 0 else
+		"uten grunnmur" if t["foundation_ok"] else "(ingen grunnmur)")
+	var text := "%s %d×%d: %s – Q/E bredde, Z/C dybde, R snu, F grunnmur" % [t["name"], sz.x, sz.y, ", ".join(parts)]
+	return text if reason == "" else text + ". " + reason.left(1).to_upper() + reason.substr(1) + "."
+
+
+func _refresh_placement() -> void:
+	_preview_tile = Vector2i(-1000000, -1000000)   # tvinger ny sjekk av plassen i _process
+	status.text = placement_status()
 	preview.queue_redraw()
 
 
@@ -411,16 +476,17 @@ func is_placing() -> bool:
 
 ## Øvre venstre hjørne når musa er midt på bygget
 func _placement_tile(p: Vector2) -> Vector2i:
-	var t: Dictionary = _types[_placing]
-	return Vector2i(int(floor(p.x - t["w"] * 0.5 + 0.5)), int(floor(p.y - t["h"] * 0.5 + 0.5)))
+	var sz := placement_size()
+	return Vector2i(int(floor(p.x - sz.x * 0.5 + 0.5)), int(floor(p.y - sz.y * 0.5 + 0.5)))
 
 
 ## Plasserer valgt bygg med øvre venstre hjørne i tile (kommando, utføres ved neste tick).
 ## Blir i plasseringsmodus. false om plassen ikke er lovlig.
 func place_at(tile: Vector2i) -> bool:
-	if settlement == null or _placing == "" or not settlement.can_place(_placing, tile.x, tile.y):
+	var sz := placement_size()
+	if settlement == null or _placing == "" or not settlement.can_place(_placing, tile.x, tile.y, sz.x, sz.y):
 		return false
-	settlement.place_building(_placing, tile.x, tile.y)
+	settlement.place_building(_placing, tile.x, tile.y, sz.x, sz.y, _place_foundation)
 	return true
 
 
@@ -428,7 +494,8 @@ func place_at(tile: Vector2i) -> bool:
 func get_place_reason_text(type_id: String, tile: Vector2i) -> String:
 	if settlement == null:
 		return ""
-	return settlement.get_place_reason(type_id, tile.x, tile.y)
+	var sz := placement_size() if type_id == _placing else Vector2i(-1, -1)
+	return settlement.get_place_reason(type_id, tile.x, tile.y, sz.x, sz.y)
 
 
 func refresh_buildings() -> void:
@@ -507,7 +574,10 @@ func _update_building_panel() -> void:
 	demolish_button.disabled = reason != ""
 	demolish_button.tooltip_text = reason
 	demolish_button.text = "Avbryt tomta" if b["state"] == "tomt" else "Riv"
-	var lines: Array[String] = [b["name"], "Tilstand: %s" % ("byggetomt" if b["state"] == "tomt" else "ferdig")]
+	var lines: Array[String] = [b["name"], "Status: %s%s" % ["byggetomt" if b["state"] == "tomt" else "ferdig",
+		" (%d×%d)" % [b["w"], b["h"]]]]
+	if b["state"] == "ferdig":
+		lines.append_array(condition_lines(b))
 	if b["timber_cost"] > 0:
 		lines.append("Tømmer: %d/%d" % [b["timber_delivered"], b["timber_cost"]])
 	if b["stone_cost"] > 0:
@@ -577,10 +647,10 @@ func _change_workers(d: int) -> void:
 func _draw_preview() -> void:
 	if _placing == "" or settlement == null:
 		return
-	var t: Dictionary = _types[_placing]
-	var ok := settlement.can_place(_placing, _preview_tile.x, _preview_tile.y)
+	var sz := placement_size()
+	var ok := settlement.can_place(_placing, _preview_tile.x, _preview_tile.y, sz.x, sz.y)
 	var col := Color(0.3, 0.9, 0.3, 0.45) if ok else Color(0.95, 0.25, 0.2, 0.45)
-	var r := Rect2(Vector2(_preview_tile), Vector2(t["w"], t["h"]))
+	var r := Rect2(Vector2(_preview_tile), Vector2(sz))
 	preview.draw_rect(r, col)
 	preview.draw_rect(r, Color(col, 0.9), false, 0.12)
 
@@ -801,6 +871,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			if event.keycode == KEY_ESCAPE:
 				show_pause_menu(false)
 			return
+		if _placing != "" and settlement != null and _placement_key(event.keycode):
+			return
 		match event.keycode:
 			KEY_ESCAPE:
 				if family_tree_panel.visible:
@@ -865,9 +937,7 @@ func _process(delta: float) -> void:
 			if tile != _preview_tile:
 				_preview_tile = tile
 				preview.queue_redraw()
-				var reason := get_place_reason_text(_placing, tile)
-				status.text = "Plasser %s: %s" % [_types[_placing]["name"],
-					"venstreklikk, høyreklikk eller Esc avbryter." if reason == "" else reason + "."]
+				status.text = placement_status(get_place_reason_text(_placing, tile))
 		for e in _events:
 			e["left"] -= delta
 		while not _events.is_empty() and _events[0]["left"] <= 0.0:

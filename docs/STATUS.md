@@ -1,4 +1,4 @@
-# Status – kartgenerering, nybyggere, økonomi, behov, familier og spillbar MVP (M0–M10)
+# Status – kartgenerering, nybyggere, økonomi, behov, familier og spillbar MVP (M0–M11)
 
 *Oppsummering for nye tråder, både i Claude Code og i claude.ai-prosjektet «Song Of The Soil».
 Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/kartgenerering-status.md`.*
@@ -105,6 +105,14 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
   slåttengas stakk, råtner fra første våte dag. Dag 210 er alt gras ute tapt. Ved frø 42 kommer ≈ 99 % i hus, i en dal med nedbør 1,0 og tolv hesjer ≈ 56 %;
   med to slåttenger og fire hesjer. «Bygda» viser høy i hus og høy som tørker. Lagringsformat versjon 4.
   Design: `docs/superpowers/specs/2026-12-13-m10-vaer-og-hoyonn-design.md`.
+- **M11 – Byggevalg, grunnmur og forfall:** Ved plassering velges bredde og dybde innenfor typens grenser
+  (Q/E, Z/C), bygget kan snus (R), og tømmerbygg kan få steingrunnmur (F). Tømmer, stein, arbeid,
+  arbeidsplasser, senger og kapasiteter følger arealet; store hus brenner mer ved. Grunnmur koster ⌈b·d/2⌉
+  stein og 5·b·d arbeid. Ferdige tømmerbygg forfaller: uten grunnmur er de borte etter 4 år, med grunnmur etter
+  50. Under 70 % bærer arbeidsfolk tømmer dit (hver stokk gir 2/tømmerkostnad), under 25 % kommer et varsel,
+  og ved 0 faller bygget sammen – alt i det er tapt. Riving gir tømmer etter tilstanden. Byggpanelet viser
+  tilstanden, «Bygda» slitte bygg; bygg med grunnmur har grå kant, slitte bygg brune flekker.
+  Lagringsformat versjon 5. Design: `docs/superpowers/specs/2026-12-14-m11-byggevalg-grunnmur-forfall-design.md`.
 
 ## Rettet etter første kjøring i Godot
 - Forekomster i dalen: antallet fulgte bare kontinentets malmverdier, som er 0 i det meste av
@@ -117,8 +125,7 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 - Generering i bakgrunnstråd, fargeskalaer og tegnforklaring på overlegg, grunnformer fra JSON.
 - Dalkart: spillbarhetskontroll for startsteder, litt stripete bekkemønster i bratte fjordlier.
 
-## Gjenstår etter M10
-- M11 – Byggevalg, grunnmur og forfall: størrelse og utførelse, trebygg uten grunnmur råtner.
+## Gjenstår etter M11
 - M12 – Seter og stølsdrift.
 - Humør, sorg og sykdom; mutasjoner og innavl. Jakt/fiske. Flytte og oppgradere bygg.
 - Lagringer med annen versjon avvises (ingen konvertering); kontinentkartets visning lagres ikke.

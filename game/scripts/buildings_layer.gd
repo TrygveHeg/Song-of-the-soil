@@ -5,6 +5,7 @@ extends Node2D
 ## M8: stein i lageret, steinbrudd (grop med blokker og stakk), kornlåve og stabbur, stein levert på tomta.
 ## M9: slåtteng, fjøs med høy, ost og kyr, løse kyr ved startlageret.
 ## M10: hesjer (staur med gras, gulere jo tørrere) og vær: blått regnslør eller snøprikker over dalen.
+## M11: grå steinkant rundt bygg med grunnmur; slitte bygg (under 50 %) mørkere med brune råteflekker.
 ## Få bygg, så alt tegnes med _draw; refresh() kalles noen ganger i sekundet fra dalvisningen.
 
 const WALL := Color(0.42, 0.29, 0.18)
@@ -18,6 +19,8 @@ const FENCE := Color(0.50, 0.40, 0.27)
 const YARD := Color(0.47, 0.42, 0.30, 0.55)
 const SITE := Color(0.95, 0.88, 0.60, 0.95)
 const WORK := Color(0.85, 0.85, 0.85)
+const FOUNDATION := Color(0.55, 0.55, 0.52)   # M11
+const ROT := Color(0.33, 0.22, 0.10, 0.85)
 const SELECT := Color(1.0, 0.9, 0.3)
 const BLOCKED := Color(0.9, 0.2, 0.15)
 const FALLOW := Color(0.45, 0.33, 0.20)
@@ -94,6 +97,8 @@ func _draw_building(b: Dictionary) -> void:
 	if b["state"] == "tomt":
 		_draw_site(b, r)
 	else:
+		if b.get("foundation", false) and b["timber_cost"] > 0:
+			draw_rect(r.grow(0.12), FOUNDATION)
 		match b["type"]:
 			"lager":
 				_draw_store(b, r)
@@ -123,11 +128,23 @@ func _draw_building(b: Dictionary) -> void:
 				_draw_house(r.grow(-0.2), SHINGLE, WALL_DARK)
 			_:
 				_draw_house(r, SHINGLE, WALL_DARK)
+	if b["state"] == "ferdig" and b.get("condition", 1.0) < 0.5:
+		_draw_worn(r, float(b["condition"]))
 	if b["unreachable"]:
 		draw_line(r.position, r.end, BLOCKED, 0.2)
 		draw_line(Vector2(r.end.x, r.position.y), Vector2(r.position.x, r.end.y), BLOCKED, 0.2)
 	if b["id"] == selected:
 		draw_rect(r.grow(0.3), SELECT, false, 0.15)
+
+
+## M11: slitt bygg – mørkere jo dårligere, med faste råteflekker (samme mønster hver gang)
+func _draw_worn(r: Rect2, condition: float) -> void:
+	draw_rect(r, Color(0, 0, 0, 0.45 * (1.0 - condition / 0.5)))
+	var n := 2 + int(r.size.x * r.size.y / 4.0)
+	for k in n:
+		var u := fposmod(sin(k * 12.9898 + r.position.x * 78.233) * 43758.5453, 1.0)
+		var v := fposmod(sin(k * 39.346 + r.position.y * 11.135) * 24634.6345, 1.0)
+		draw_circle(r.position + Vector2(u, v) * r.size, 0.18, ROT)
 
 
 ## Hus sett ovenfra: vegger, tak med møne langs den lengste siden

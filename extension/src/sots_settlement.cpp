@@ -46,7 +46,9 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("command_all_go", "x", "y"), &SotsSettlement::command_all_go);
     ClassDB::bind_method(D_METHOD("get_building_types"), &SotsSettlement::get_building_types);
     ClassDB::bind_method(D_METHOD("can_place", "type_id", "x", "y", "w", "h"), &SotsSettlement::can_place, DEFVAL(-1), DEFVAL(-1));
-    ClassDB::bind_method(D_METHOD("place_building", "type_id", "x", "y", "w", "h"), &SotsSettlement::place_building, DEFVAL(-1), DEFVAL(-1));
+    ClassDB::bind_method(D_METHOD("place_building", "type_id", "x", "y", "w", "h", "foundation"), &SotsSettlement::place_building,
+                         DEFVAL(-1), DEFVAL(-1), DEFVAL(false));
+    ClassDB::bind_method(D_METHOD("get_build_cost", "type_id", "w", "h", "foundation"), &SotsSettlement::get_build_cost);
     ClassDB::bind_method(D_METHOD("set_workers", "building_id", "n"), &SotsSettlement::set_workers);
     ClassDB::bind_method(D_METHOD("get_buildings"), &SotsSettlement::get_buildings);
     ClassDB::bind_method(D_METHOD("get_building_at", "x", "y"), &SotsSettlement::get_building_at);
@@ -136,6 +138,7 @@ Dictionary SotsSettlement::get_overview() const {
     d["calves_year"] = o.calves_year;
     d["cows_died_year"] = o.cows_died_year;
     d["hay_drying"] = o.hay_drying;       // M10
+    d["worn"] = o.worn;                   // M11
     return d;
 }
 
@@ -503,6 +506,9 @@ String SotsSettlement::task_text(int id) const {
         case sots::JobKind::FetchHay:
             return j.stage == 0 ? String::utf8("henter høy til ") + building_label(j.dest_building)
                                 : String::utf8("bærer høy til ") + building_label(j.dest_building);
+        case sots::JobKind::Repair:   // M11
+            return j.stage == 0 ? String::utf8("henter tømmer til ") + building_label(j.dest_building)
+                                : String::utf8("reparerer ") + building_label(j.dest_building);
         case sots::JobKind::FetchTimber:
             return j.stage == 0 ? String::utf8("henter tømmer til ") + building_label(j.dest_building)
                                 : String::utf8("bærer tømmer til ") + building_label(j.dest_building);
@@ -544,6 +550,7 @@ Array SotsSettlement::get_building_types() const {
         d["meadow"] = t.meadow;
         d["cows_capacity"] = t.cows_capacity;
         d["hay_rack"] = t.hay_rack;   // M10
+        d["foundation_ok"] = t.foundation_ok();   // M11
         out.push_back(d);
     }
     return out;
@@ -555,11 +562,23 @@ bool SotsSettlement::can_place(const String& type_id, int x, int y, int w, int h
     return t >= 0 && sim_->can_place(t, x, y, w, h);
 }
 
-void SotsSettlement::place_building(const String& type_id, int x, int y, int w, int h) {
+void SotsSettlement::place_building(const String& type_id, int x, int y, int w, int h, bool foundation) {
     ERR_FAIL_COND_MSG(!ready(), "SotsSettlement: kall start() først");
     int t = sim_->type_index(utf8(type_id));
     ERR_FAIL_COND_MSG(t < 0, "SotsSettlement: ukjent byggtype");
-    sim_->command_place(t, x, y, w, h);
+    sim_->command_place(t, x, y, w, h, foundation);
+}
+
+Dictionary SotsSettlement::get_build_cost(const String& type_id, int w, int h, bool foundation) const {
+    Dictionary d;
+    if (!ready()) return d;
+    const int t = sim_->type_index(utf8(type_id));
+    if (t < 0) return d;
+    const sots::BuildCost c = sim_->build_cost(t, w, h, foundation);
+    d["timber"] = c.timber;
+    d["stone"] = c.stone;
+    d["work"] = c.work;
+    return d;
 }
 
 void SotsSettlement::set_workers(int building_id, int n) {
@@ -599,6 +618,9 @@ Array SotsSettlement::get_buildings() const {
         d["hungry_days"] = b.hungry_days;
         d["hay_rack"] = t.hay_rack;   // M10: hesje (hay = gras på hesja)
         d["dryness"] = b.dryness;
+        d["foundation"] = b.foundation;   // M11
+        d["condition"] = b.condition;
+        d["repairing"] = b.repairing;
         d["ready"] = sim_->hay_ready(b);
         PackedStringArray accepts;
         for (sots::Good g : t.accepts) accepts.push_back(kGoodKeys[static_cast<int>(g)]);
@@ -748,6 +770,8 @@ Array SotsSettlement::take_events() {
                 text = String::num_int64(e.b) + String::utf8(" gras ble ikke tørt før vinteren") +
                        (e.a >= 0 ? String::utf8(" (") + building_label(e.a) + ")" : String());
                 break;
+            case sots::EventKind::BuildingDecaying: text = building_label(e.a) + String::utf8(" forfaller"); break;   // M11
+            case sots::EventKind::BuildingCollapsed: text = building_label(e.a) + String::utf8(" har falt sammen"); break;
         }
         Dictionary d;
         d["tick"] = e.tick;
