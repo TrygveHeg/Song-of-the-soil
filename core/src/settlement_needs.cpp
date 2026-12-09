@@ -90,7 +90,7 @@ float Settlement::grain_per_day() const {
 }
 
 float Settlement::firewood_per_day(bool winter) const {
-    const float c = winter && cold() > 0 ? cold() : base_cold_;
+    const float c = winter ? base_cold_ : cold();  // vinter: full kulde (også i senhøsten, når cold() er halv)
     int houses = 0;
     for (const Building& b : buildings_)
         houses += b.state == BuildingState::Done && types_[b.type].housing > 0 && b.household >= 0;

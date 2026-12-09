@@ -2640,6 +2640,24 @@ static void test_balance_two_winters() {
     CHECK(after2[1] < 0.5);
 #endif
 }
+// Gjennomgang: «ved per vinterdag» i senhøsten (dag 180–209, halv kulde) skal vise full vinterkulde
+static void test_overview_late_autumn() {
+    PeopleData d = test_people_data();
+    auto v = std::make_shared<const Valley>(valley42());
+    Settlement s(v, d, 42);
+    CHECK(s.start(500, 500));
+    CHECK(s.base_cold() > 0);
+    int house = -1;
+    for (int r = 6; r < 40 && house < 0; ++r) house = make_done(s, "tommerhus", s.origin_x() + r, s.origin_y() - r, 0);
+    CHECK(house >= 0);
+    while (s.day_of_year() < 190) s.step();
+    const Overview o = s.overview();
+    CHECK(o.houses == 1);
+    const float full = SettlementParams().burn_per_cold * s.base_cold();
+    std::printf("senhøst: dag %d, kulde nå %.2f, ved per vinterdag %.3f (full %.3f)\n", s.day_of_year(), s.cold(),
+                o.firewood_per_day, full);
+    CHECK(std::abs(o.firewood_per_day - full) < 1e-4f);
+}
 
 int main() {
     test_valley_unchanged();
@@ -2722,6 +2740,7 @@ int main() {
     test_demolish_winter_house();
     test_overview();
     test_balance_two_winters();
+    test_overview_late_autumn();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;

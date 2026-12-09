@@ -222,7 +222,7 @@ public:
     // M7: oversikt (settlement_needs.cpp)
     float hunger_rate(int id) const;                  // sult per tick (barn, nøysom)
     float grain_per_day() const;                      // alle levende: korn per dag
-    float firewood_per_day(bool winter) const;        // bebodde hus: ved per dag (vinter: kulden nå, ellers full vinter)
+    float firewood_per_day(bool winter) const;        // bebodde hus: ved per dag (winter: full vinterkulde, ellers kulden nå)
     Overview overview() const;
     void debug_set_traits(int id, std::vector<int> traits) { founders_.people[id].traits = std::move(traits); }
 
