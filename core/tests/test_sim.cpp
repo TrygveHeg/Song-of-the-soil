@@ -2419,7 +2419,7 @@ static void test_save_bad_input() {
     std::vector<uint8_t> good = s.save();
     std::vector<std::vector<uint8_t>> bad = {{}, {'X', 'X', 'X', 'X', 1, 0, 0, 0}};
     std::vector<uint8_t> ver = good;
-    ver[4] = 2;
+    ver[4] = 99;  // en versjon som ikke finnes
     bad.push_back(ver);
     bad.push_back(std::vector<uint8_t>(good.begin(), good.begin() + static_cast<long>(good.size() / 2)));
     for (const auto& b : bad) {
@@ -3025,6 +3025,40 @@ static void test_spoil_resets_year() {
     CHECK(s.overview().spoiled_year < 5);
     CHECK(s.overview().stone == 0);
 }
+// M8: lagring med steinbrudd i drift, halvt levert kornlåve og påbegynt svinn
+static void test_save_quarry_roundtrip() {
+    PeopleData d = test_people_data();
+    auto v = std::make_shared<const Valley>(valley42());
+    Settlement s(v, d, 42);
+    CHECK(s.start(500, 500));
+    auto spots = quarry_spots(s);
+    CHECK(!spots.empty());
+    const int q = quarry_at(s, spots[0].first, spots[0].second, 4);
+    const int barn = place_site(s, "kornlave", s.origin_x() - 15, s.origin_y() + 10);
+    CHECK(barn >= 0);
+    for (int t = 0; t < 3000; ++t) s.step();
+    const Building& b = s.buildings()[barn];
+    std::printf("lagring M8: kornlåve tømmer %d stein %d (res %d), steinbrudd stakk %d, svinn %.2f\n", b.timber_delivered,
+                b.stone_delivered, b.stone_reserved, s.buildings()[q].stone_stack, s.buildings()[0].spoil_acc);
+    CHECK(b.state == BuildingState::Site);
+    CHECK(s.buildings()[0].spoil_acc > 0);
+    const std::vector<uint8_t> bytes = s.save();
+    std::string err;
+    auto l = load_bytes(v, bytes, &err);
+    CHECK(l != nullptr);
+    if (!l) return;
+    CHECK(l->state_hash() == s.state_hash());
+    CHECK(l->save() == bytes);
+    for (int t = 0; t < 2000; ++t) {
+        s.step();
+        l->step();
+    }
+    CHECK(l->state_hash() == s.state_hash());
+    // Lagringer fra M7 (versjon 1) avvises
+    std::vector<uint8_t> old = bytes;
+    old[4] = 1; old[5] = old[6] = old[7] = 0;
+    CHECK(load_bytes(v, old, &err) == nullptr && err == "annen versjon (1)");
+}
 
 int main() {
     test_valley_unchanged();
@@ -3124,6 +3158,7 @@ int main() {
     test_spoil_storehouses();
     test_spoil_skips_reserved();
     test_spoil_resets_year();
+    test_save_quarry_roundtrip();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;

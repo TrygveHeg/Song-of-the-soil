@@ -9,7 +9,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 1;
+constexpr uint32_t kSaveVersion = 2;  // M8: stein, steinbrudd, svinn
 
 void put_goods(ByteWriter& w, const Goods& g) {
     for (int v : g) w.i32(v);
@@ -47,6 +47,7 @@ void put_job(ByteWriter& w, const Job& j) {
     w.i32(j.ticks_left);
     w.i32(j.stage);
     w.i32(j.amount);
+    w.u8(static_cast<uint8_t>(j.good));
 }
 Job get_job(ByteReader& r) {
     Job j;
@@ -57,6 +58,9 @@ Job get_job(ByteReader& r) {
     j.ticks_left = r.i32();
     j.stage = r.i32();
     j.amount = r.i32();
+    const uint8_t g = r.u8();
+    if (g >= kGoodCount) r.fail();
+    j.good = static_cast<Good>(g < kGoodCount ? g : 0);
     return j;
 }
 
@@ -76,6 +80,9 @@ void put_building(ByteWriter& w, const Building& b) {
     w.i32(b.frost_day); w.i32(b.grain_stack); w.i32(b.stack_reserved);
     w.i32(b.firewood); w.i32(b.firewood_reserved_in); w.i32(b.firewood_reserved_out);
     w.i32(b.timber_in); w.i32(b.timber_reserved_in); w.i32(b.chop_reserved);
+    w.i32(b.stone_delivered); w.i32(b.stone_reserved);
+    w.i32(b.stone_stack); w.i32(b.stone_stack_reserved); w.i32(b.quarry_reserved);
+    w.f32(b.quarry_richness); w.f32(b.spoil_acc);
     w.f32(b.burn_acc);
     w.i64(b.last_burn_tick);
 }
@@ -96,6 +103,9 @@ Building get_building(ByteReader& r) {
     b.frost_day = r.i32(); b.grain_stack = r.i32(); b.stack_reserved = r.i32();
     b.firewood = r.i32(); b.firewood_reserved_in = r.i32(); b.firewood_reserved_out = r.i32();
     b.timber_in = r.i32(); b.timber_reserved_in = r.i32(); b.chop_reserved = r.i32();
+    b.stone_delivered = r.i32(); b.stone_reserved = r.i32();
+    b.stone_stack = r.i32(); b.stone_stack_reserved = r.i32(); b.quarry_reserved = r.i32();
+    b.quarry_richness = r.f32(); b.spoil_acc = r.f32();
     b.burn_acc = r.f32();
     b.last_burn_tick = r.i64();
     return b;
@@ -214,6 +224,7 @@ std::vector<uint8_t> Settlement::save() const {
     w.f32(base_cold_); w.f32(min_cost_);
     w.i32(last_day_);
     w.i32(births_year_);
+    w.i32(grain_spoiled_year_);
     w.i32(deaths_year_);
     put_grid(w, objects_);
     put_grid(w, cost_);
@@ -276,6 +287,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     s->base_cold_ = r.f32(); s->min_cost_ = r.f32();
     s->last_day_ = r.i32();
     s->births_year_ = r.i32();
+    s->grain_spoiled_year_ = r.i32();
     s->deaths_year_ = r.i32();
     s->objects_ = get_grid<uint8_t>(r);
     s->cost_ = get_grid<float>(r);

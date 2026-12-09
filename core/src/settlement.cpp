@@ -497,6 +497,7 @@ uint64_t Settlement::state_hash() const {
         mix(&a.job.stage, sizeof a.job.stage);
         mix(&a.job.ticks_left, sizeof a.job.ticks_left);
         mix(&a.job.amount, sizeof a.job.amount);
+        mix(&a.job.good, sizeof a.job.good);
         mix(&a.need_cooldown, sizeof a.need_cooldown);
     }
     for (const Needs& n : needs_) mix(&n, sizeof n);
@@ -529,8 +530,11 @@ uint64_t Settlement::state_hash() const {
         for (int w : b.workers) mix(&w, sizeof w);
         // M5: ønsket antall, reservasjoner, åker og ved
         for (int v : {b.workers_wanted, b.timber_reserved, b.stock_reserved_in, b.frost_day, b.grain_stack, b.stack_reserved,
-                      b.firewood, b.firewood_reserved_in, b.firewood_reserved_out, b.timber_in, b.timber_reserved_in, b.chop_reserved})
+                      b.firewood, b.firewood_reserved_in, b.firewood_reserved_out, b.timber_in, b.timber_reserved_in, b.chop_reserved,
+                      b.stone_delivered, b.stone_reserved, b.stone_stack, b.stone_stack_reserved, b.quarry_reserved})  // M8
             mix(&v, sizeof v);
+        mix(&b.quarry_richness, sizeof b.quarry_richness);
+        mix(&b.spoil_acc, sizeof b.spoil_acc);
         mix(b.stock_reserved_out.data(), sizeof b.stock_reserved_out);
         mix(&b.burn_acc, sizeof b.burn_acc);
         mix(&b.last_burn_tick, sizeof b.last_burn_tick);
@@ -553,6 +557,7 @@ uint64_t Settlement::state_hash() const {
     // M7: objektendringene er bare en tegneliste for Godot (lagres ikke) – objektkartet selv er med
     mix(objects_.d.data(), objects_.d.size());
     mix(&births_year_, sizeof births_year_);
+    mix(&grain_spoiled_year_, sizeof grain_spoiled_year_);
     mix(&deaths_year_, sizeof deaths_year_);
     return h;
 }
