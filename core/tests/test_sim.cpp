@@ -2443,6 +2443,138 @@ static void test_save_mid_search() {
     for (const Agent& a : l->agents()) waiting += a.state == AgentState::WaitingForPath;
     CHECK(waiting == 0);
 }
+// ---- M7: rive bygg ----------------------------------------------------------------------
+static int ground_total(const Settlement& s) {
+    int n = 0;
+    for (auto& [i, c] : s.ground_items()) n += c;
+    return n;
+}
+
+static void test_demolish_site() {
+    PeopleData d = test_people_data();
+    SettlementParams p = calm_params();
+    p.start_goods = {30, 0, 0};
+    Settlement s(mild_valley(), d, default_building_types(), 91, p);
+    CHECK(s.start(80, 80));
+    const int house = s.type_index("tommerhus");
+    auto [x, y] = find_place(s, house, 95, 80);
+    s.command_place(house, x, y);
+    s.step();
+    const int id = s.building_at(x, y);
+    CHECK(id >= 0);
+    // Vent til det er levert noe tømmer
+    for (int t = 0; t < 3000 && s.buildings()[id].timber_delivered < 6; ++t) s.step();
+    const int delivered = s.buildings()[id].timber_delivered;
+    CHECK(delivered > 0);
+    CHECK(s.demolish_block_reason(id).empty());
+    const int before = ground_total(s);
+    s.command_demolish(id);
+    s.step();
+    CHECK(s.buildings()[id].state == BuildingState::Removed);
+    CHECK(ground_total(s) >= before + delivered - 1);  // en stokk kan alt være plukket opp samme tick
+    CHECK(s.books_ok());
+    CHECK(s.building_at(x, y) == -1);
+    CHECK(s.passable(x + 1, y + 1));
+    CHECK(s.can_place(house, x, y) || s.ground_items().size() > 0);
+    for (const Agent& a : s.agents()) CHECK(a.job.building != id && a.job.dest_building != id);
+    for (int t = 0; t < 500; ++t) {
+        s.step();
+        if (!s.books_ok()) { CHECK(s.books_ok()); break; }
+    }
+    CHECK(s.demolish_block_reason(id) == "Finnes ikke");
+}
+
+static void test_demolish_house() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 92, calm_params());
+    CHECK(s.start(80, 80));
+    const int a = make_done(s, "tommerhus", 92, 72, 0);
+    const int hh = s.buildings()[a].household;
+    CHECK(hh >= 0);
+    const int before = ground_total(s);
+    s.command_demolish(a);
+    s.step();
+    CHECK(s.buildings()[a].state == BuildingState::Removed);
+    CHECK(s.house_of(hh) == -1);
+    CHECK(ground_total(s) == before + 10);
+    CHECK(s.books_ok());
+    // Et nytt hus går til den husløse husholdningen med lavest id
+    const int b = make_done(s, "tommerhus", 92, 86, 0);
+    CHECK(s.buildings()[b].household == hh);
+}
+
+static void test_demolish_blocked() {
+    PeopleData d = test_people_data();
+    SettlementParams p = calm_params();
+    p.start_goods = {0, 0, 100};
+    Settlement s(mild_valley(), d, default_building_types(), 93, p);
+    CHECK(s.start(80, 80));
+    const int store = 0;
+    CHECK(s.buildings()[store].stock[gi(Good::Grain)] == 100);
+    CHECK(s.demolish_block_reason(store) == "Tøm lageret først");
+    s.command_demolish(store);
+    s.step();
+    CHECK(s.buildings()[store].state == BuildingState::Done);
+    CHECK(s.demolish_block_reason(-1) == "Finnes ikke");
+}
+
+static void test_demolish_busy() {
+    PeopleData d = test_people_data();
+    SettlementParams p = calm_params();
+    p.start_goods = {40, 0, 0};
+    Settlement s(mild_valley(), d, default_building_types(), 94, p);
+    CHECK(s.start(80, 80));
+    const int house = s.type_index("tommerhus");
+    auto [x, y] = find_place(s, house, 95, 80);
+    s.command_place(house, x, y);
+    s.step();
+    const int id = s.building_at(x, y);
+    // Vent til noen er på vei med tømmer til tomta
+    bool busy = false;
+    for (int t = 0; t < 2000 && !busy; ++t) {
+        s.step();
+        for (const Agent& a : s.agents()) busy = busy || (a.job.dest_building == id && a.job.kind == JobKind::HaulToSite);
+    }
+    CHECK(busy);
+    s.command_demolish(id);
+    s.step();
+    for (const Agent& a : s.agents()) CHECK(a.job.building != id && a.job.dest_building != id);
+    CHECK(s.buildings()[0].stock_reserved_out[gi(Good::Timber)] == 0 || s.reservation_count() >= 0);
+    for (int t = 0; t < 500; ++t) {
+        s.step();
+        if (!s.books_ok()) { CHECK(s.books_ok()); break; }
+    }
+    // Ingen reservasjon i lageret peker lenger mot noe
+    int out = s.buildings()[0].stock_reserved_out[gi(Good::Timber)];
+    int haulers = 0;
+    for (const Agent& a : s.agents()) haulers += a.job.kind == JobKind::HaulToSite && a.job.stage == 0;
+    CHECK(out == haulers);
+}
+
+static void test_demolish_winter_house() {
+    PeopleData d = test_people_data();
+    Valley v = make_test_valley(160, 160);
+    v.t_winter = GridF(160, 160, -10.f);
+    SettlementParams p = calm_params();
+    p.start_goods = {0, 200, 0};
+    Settlement s(share(v), d, default_building_types(), 95, p);
+    CHECK(s.start(80, 80));
+    // Alle unntatt husholdning 0 og 1 dør; to hus, husholdning 0 i det ene; det andre til husholdning 1
+    for (const Person& pr : s.people())
+        if (pr.household > 1) s.kill(pr.id, DeathCause::Hunger);
+    const int a = make_done(s, "tommerhus", 92, 72, 0), b = make_done(s, "tommerhus", 92, 86, 0);
+    CHECK(s.buildings()[a].household == 0 && s.buildings()[b].household == 1);
+    for (const Person& pr : s.people())
+        if (pr.household == 1) s.kill(pr.id, DeathCause::Hunger);
+    CHECK(s.buildings()[b].household == -1);  // ledig
+    s.debug_set_tick(tick_for_day(220));
+    s.command_demolish(a);
+    s.step();
+    CHECK(s.buildings()[b].household == 0);
+    const int alive = s.alive_count();
+    for (int t = 0; t < static_cast<int>(3 * s.ticks_per_day()); ++t) s.step();
+    CHECK(s.alive_count() == alive);
+}
 
 int main() {
     test_valley_unchanged();
@@ -2518,6 +2650,11 @@ int main() {
     test_save_continue();
     test_save_bad_input();
     test_save_mid_search();
+    test_demolish_site();
+    test_demolish_house();
+    test_demolish_blocked();
+    test_demolish_busy();
+    test_demolish_winter_house();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;

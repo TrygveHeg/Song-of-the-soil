@@ -32,7 +32,7 @@ const std::vector<BuildingType>& default_building_types();
 
 enum class FieldTile : uint8_t { Fallow = 0, Sown = 1, Ripe = 2 };   // M5: brakk, sådd, moden
 
-enum class BuildingState : uint8_t { Site = 0, Done = 1 };
+enum class BuildingState : uint8_t { Site = 0, Done = 1, Removed = 2 };  // M7: revet (id beholdes)
 
 struct Building {
     int id = -1, type = -1, x = 0, y = 0;  // (x, y) = øvre venstre hjørne

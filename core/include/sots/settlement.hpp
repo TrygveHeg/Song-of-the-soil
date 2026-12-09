@@ -131,6 +131,9 @@ public:
     void command_all_go(int x, int y);  // feilsøking; utføres ved starten av neste step()
     void command_place(int type, int x, int y);       // utføres neste tick og sjekkes på nytt
     void command_set_workers(int building, int n);
+    // M7: rive (settlement_build.cpp). Grunnen er tom når bygget kan rives.
+    void command_demolish(int building);
+    std::string demolish_block_reason(int building) const;
 
     // Bygg
     int type_index(const std::string& id) const;      // -1 om ukjent
@@ -193,6 +196,7 @@ public:
     const std::vector<Agent>& agents() const { return agents_; }
     const Grid<uint8_t>& objects() const { return objects_; }
     const GridF& cost() const { return cost_; }
+    bool passable(int x, int y) const;
     int person_at(float x, float y, float radius) const;  // nærmeste innen radius, ellers -1
     uint64_t state_hash() const;
 
@@ -208,10 +212,9 @@ public:
     void debug_set_traits(int id, std::vector<int> traits) { founders_.people[id].traits = std::move(traits); }
 
 private:
-    enum class CommandKind : uint8_t { AllGo, Place, SetWorkers };
+    enum class CommandKind : uint8_t { AllGo, Place, SetWorkers, Demolish };
     struct Command { CommandKind kind; int a, b, c; };
 
-    bool passable(int x, int y) const;
     int region_at(float x, float y) const;
     void update_idle(int id);
     void move(int id);
@@ -239,6 +242,7 @@ private:
     void marry(int woman, int man);                   // partnere og flytting
     void move_to_household(int person, int household);
     void old_age_day();                               // død av alderdom, først i den daglige rekkefølgen
+    void demolish(int building);                      // M7: utfører riving (kommandoen)
     void births_tick();                               // fødsler når svangerskapet er over
     void give_birth(int mother);
     std::string child_first_name(int mother, Sex sex);

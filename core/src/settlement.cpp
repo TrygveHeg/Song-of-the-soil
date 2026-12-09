@@ -396,6 +396,7 @@ void Settlement::process_paths() {
 void Settlement::apply_command(const Command& c) {
     switch (c.kind) {
         case CommandKind::Place: place_building(c.a, c.b, c.c); return;
+        case CommandKind::Demolish: demolish(c.a); return;
         case CommandKind::SetWorkers:
             if (c.a >= 0 && c.a < static_cast<int>(buildings_.size()))
                 buildings_[c.a].workers_wanted = std::clamp(c.b, 0, types_[buildings_[c.a].type].slots);

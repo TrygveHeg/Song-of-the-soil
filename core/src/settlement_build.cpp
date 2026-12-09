@@ -1,0 +1,86 @@
+// Riving av bygg og byggetomter (M7). Bygget blir stående i lista med tilstand Removed, så id-ene ikke
+// forskyves. Jobber mot bygget slippes, fotavtrykket blir ledig, og tømmer legges på bakken:
+// alt levert tømmer fra en tomt, halve kostnaden fra et ferdig bygg (resten regnes som tapt).
+#include <cmath>
+
+#include "sots/settlement.hpp"
+
+namespace sots {
+
+void Settlement::command_demolish(int building) { commands_.push_back({CommandKind::Demolish, building, 0, 0}); }
+
+std::string Settlement::demolish_block_reason(int id) const {
+    if (id < 0 || id >= static_cast<int>(buildings_.size()) || buildings_[id].state == BuildingState::Removed)
+        return "Finnes ikke";
+    const Building& b = buildings_[id];
+    const BuildingType& t = types_[b.type];
+    if (t.capacity_per_tile > 0) {
+        for (int g = 0; g < kGoodCount; ++g)
+            if (b.stock[g] > 0) return "Tøm lageret først";
+    }
+    if (t.field && b.grain_stack > 0) return "Åkeren har korn i stakken";
+    if (t.firewood_per_timber > 0 && (b.firewood > 0 || b.timber_in > 0)) return "Vedskjulet har ved eller tømmer";
+    return "";
+}
+
+void Settlement::demolish(int id) {
+    if (!demolish_block_reason(id).empty()) return;
+    Building& b = buildings_[id];
+    const BuildingType& t = types_[b.type];
+    // 1. Jobber mot bygget slippes; det som bæres, beholdes (leveres senere)
+    for (size_t k = 0; k < agents_.size(); ++k) {
+        Agent& a = agents_[k];
+        if (a.state == AgentState::Dead || (a.job.building != id && a.job.dest_building != id)) continue;
+        if (active_search_ == static_cast<int>(k)) active_search_ = -1;
+        release_job(a);
+        set_idle(a);
+        a.wait = 0;
+    }
+    // 2. Arbeidere mister arbeidsplassen
+    for (int w : b.workers) workplace_[w] = -1;
+    b.workers.clear();
+    b.workers_wanted = 0;
+    // 3. Hus: husholdningen blir husløs; ved i huset går tapt
+    const int household = b.household;
+    b.household = -1;
+    lost_[gi(Good::Firewood)] += b.firewood;
+    b.firewood = 0;
+    // 4. Fotavtrykket blir ledig
+    int region = -1;
+    for (int yy = b.y - 1; yy <= b.y + t.h && region < 0; ++yy)
+        for (int xx = b.x - 1; xx <= b.x + t.w; ++xx) {
+            const bool inside = xx >= b.x && xx < b.x + t.w && yy >= b.y && yy < b.y + t.h;
+            if (!inside && regions_.inside(xx, yy) && regions_(xx, yy) >= 0) { region = regions_(xx, yy); break; }
+        }
+    for (int yy = b.y; yy < b.y + t.h; ++yy)
+        for (int xx = b.x; xx < b.x + t.w; ++xx) {
+            const size_t i = static_cast<size_t>(yy) * v_->w + xx;
+            occupied_[i] = -1;
+            if (!t.walkable) {
+                cost_[i] = tile_cost(*v_, objects_, i, p_.cost);
+                regions_[i] = std::isinf(cost_[i]) ? -1 : region;
+            }
+        }
+    // 5. Tømmer på bakken midt i fotavtrykket
+    const int back = b.state == BuildingState::Site ? b.timber_delivered : t.cost_timber / 2;
+    lost_[gi(Good::Timber)] += b.timber_delivered - back;
+    b.timber_delivered = 0;
+    b.timber_reserved = 0;
+    b.stock_reserved_in = 0;
+    b.stock_reserved_out = {};
+    if (back > 0) {
+        int cx = b.x + t.w / 2, cy = b.y + t.h / 2;
+        if (!passable(cx, cy)) {
+            const int tile = access_tile(b, cx + 0.5f, cy + 0.5f, -1);
+            if (tile >= 0) { cx = tile % cost_.w; cy = tile / cost_.w; }
+        }
+        ground_[cy * cost_.w + cx] += back;
+    }
+    b.state = BuildingState::Removed;
+    // 6. Den husløse husholdningen får neste ledige hus
+    if (household >= 0)
+        for (Building& o : buildings_)
+            if (o.state == BuildingState::Done && types_[o.type].housing > 0 && o.household < 0) assign_house(o);
+}
+
+}  // namespace sots
