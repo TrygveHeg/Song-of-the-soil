@@ -12,6 +12,7 @@ namespace sots {
 inline constexpr int64_t kTicksPerYear = 24000;  // et år ≈ 20 min ved 1× (20 tick/s)
 
 enum class Sex : uint8_t { Male = 0, Female = 1 };
+enum class DeathCause : uint8_t { None = 0, Hunger = 1, Cold = 2, Both = 3 };  // M5
 
 struct MaleName { std::string name; std::string genitive; };  // tom genitive → regel (navn + «s»)
 
@@ -34,6 +35,9 @@ struct Person {
     int household = -1, mother = -1, father = -1, partner = -1;
     std::vector<int> children;
     Genome genome;
+    bool dead = false;                    // M5: døde blir liggende i datamodellen (slektstre i M6)
+    int64_t death_tick = -1;
+    DeathCause death_cause = DeathCause::None;
 };
 
 struct Household { int id = -1; std::vector<int> members; int home_x = 0, home_y = 0; };

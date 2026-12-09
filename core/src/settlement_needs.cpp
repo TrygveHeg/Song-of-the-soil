@@ -1,4 +1,7 @@
-// Behov og årstider (M5): kalender og kulde.
+// Behov og årstider (M5): kalender og kulde, sult/varme/helse, spising, varme seg, død og hendelser.
+// Alt i person-id-rekkefølge, så forløpet er deterministisk.
+#include <algorithm>
+
 #include "sots/settlement.hpp"
 
 namespace sots {
@@ -15,6 +18,130 @@ float Settlement::cold() const {
     if (d >= 210) return base_cold_;
     if (d >= 180) return base_cold_ * 0.5f;
     return 0.f;
+}
+
+int Settlement::alive_count() const {
+    int n = 0;
+    for (const Person& p : founders_.people) n += !p.dead;
+    return n;
+}
+
+std::vector<Event> Settlement::take_events() {
+    std::vector<Event> out;
+    out.swap(events_);
+    return out;
+}
+
+int Settlement::house_of(int household) const {
+    if (household < 0) return -1;
+    for (const Building& b : buildings_)
+        if (b.household == household && b.state == BuildingState::Done) return b.id;
+    return -1;
+}
+
+bool Settlement::household_heated(int household) const {
+    (void)household;
+    return false;  // oppvarming kommer med vedskjulet (Task 5)
+}
+
+int Settlement::reservation_count() const {
+    int n = static_cast<int>(tree_reserved_.size());
+    for (auto& [tile, c] : ground_reserved_) n += c;
+    return n;
+}
+
+void Settlement::kill(int id, DeathCause cause) {
+    Person& p = founders_.people[id];
+    if (p.dead) return;
+    Agent& a = agents_[id];
+    if (active_search_ == id) active_search_ = -1;
+    release_job(a);
+    // Tømmer legges på bakken; ved og korn går tapt (føres i regnskapet)
+    if (a.carry > 0 && a.carry_good != Good::Timber) {
+        lost_[gi(a.carry_good)] += a.carry;
+        a.carry = 0;
+    }
+    drop_carry(a);
+    if (workplace_[id] >= 0) {
+        std::vector<int>& w = buildings_[workplace_[id]].workers;
+        w.erase(std::remove(w.begin(), w.end(), id), w.end());
+        workplace_[id] = -1;
+    }
+    a.state = AgentState::Dead;
+    a.path.clear();
+    a.path_i = 0;
+    p.dead = true;
+    p.death_tick = tick_;
+    p.death_cause = cause;
+    events_.push_back({tick_, EventKind::Death, id, static_cast<int>(cause)});
+}
+
+void Settlement::new_day() {
+    const int d = day_of_year();
+    if (d == 0 || d == 60 || d == 150 || d == 210)
+        events_.push_back({tick_, EventKind::NewSeason, static_cast<int>(season()), 0});
+}
+
+void Settlement::update_needs() {
+    const float tpd = static_cast<float>(ticks_per_day());
+    const float c = cold();
+    std::vector<char> heated(founders_.households.size(), 0);
+    if (c > 0)
+        for (const Household& h : founders_.households) heated[h.id] = household_heated(h.id);
+    for (size_t id = 0; id < needs_.size(); ++id) {
+        if (founders_.people[id].dead) continue;
+        Needs& n = needs_[id];
+        const Agent& a = agents_[id];
+        n.hunger = std::min(1.f, n.hunger + 1.f / (p_.hunger_days * tpd));
+        if (c <= 0) n.warmth += 1.f / (p_.warm_mild_days * tpd);
+        else if (a.job.kind == JobKind::WarmUp && a.state == AgentState::Working) n.warmth += 1.f / (p_.warm_up_days * tpd);
+        else n.warmth -= c / ((heated[founders_.people[id].household] ? p_.cold_heated_days : p_.cold_out_days) * tpd);
+        n.warmth = std::clamp(n.warmth, 0.f, 1.f);
+        const bool starving = n.hunger >= 1.f, freezing = n.warmth <= 0.f;
+        if (starving) n.health -= 1.f / (p_.starve_days * tpd);
+        if (freezing) n.health -= 1.f / (p_.freeze_days * tpd);
+        if (n.hunger < 0.8f && n.warmth > 0.3f) n.health += 1.f / (p_.heal_days * tpd);
+        n.health = std::min(n.health, 1.f);
+        if (n.health <= 0.f) {
+            n.health = 0.f;
+            kill(static_cast<int>(id), starving && freezing ? DeathCause::Both : starving ? DeathCause::Hunger : DeathCause::Cold);
+        }
+    }
+}
+
+bool Settlement::needs_urgent(int id) const {
+    const Needs& n = needs_[id];
+    const Agent& a = agents_[id];
+    if (n.hunger >= p_.eat_at && nearest_store(a.x, a.y, Good::Grain, 0, true) >= 0) return true;
+    return n.warmth <= p_.warm_up_at && cold() > 0 && household_heated(founders_.people[id].household);
+}
+
+bool Settlement::job_needs(int id) {
+    Agent& a = agents_[id];
+    const Needs& n = needs_[id];
+    // 1. Spis: nærmeste lager med korn som ikke er reservert
+    if (n.hunger >= p_.eat_at) {
+        int s = nearest_store(a.x, a.y, Good::Grain, 0, true);
+        int tile = s >= 0 ? store_tile(buildings_[s], a.x, a.y) : -1;
+        if (tile >= 0) {
+            ++buildings_[s].stock_reserved_out[gi(Good::Grain)];
+            a.job = Job{JobKind::Eat, tile, s, -1, 0, 0};
+            request_path(id, tile);
+            return true;
+        }
+    }
+    // 2. Varm deg: gå til husets dør og bli der til varmen er tilbake
+    const int hh = founders_.people[id].household;
+    if (n.warmth <= p_.warm_up_at && cold() > 0 && household_heated(hh)) {
+        int house = house_of(hh);
+        int tile = house >= 0 ? access_tile(buildings_[house], a.x, a.y) : -1;
+        if (tile >= 0) {
+            a.job = Job{JobKind::WarmUp, tile, -1, house, 0, 1};
+            request_path(id, tile);
+            return true;
+        }
+    }
+    return false;
 }
 
 }  // namespace sots

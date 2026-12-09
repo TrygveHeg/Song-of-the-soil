@@ -403,16 +403,21 @@ static std::pair<int, int> find_place(const Settlement& s, int type, int x0, int
     return {-1, -1};
 }
 
-// Samme kommandoer til alle: tømmerhogst + hus ved tick 200, arbeidere ved tick 300
+// Samme kommandoer til alle: tømmerhogst ved tick 200, arbeidere ved tick 300, hus ved tick 1500
+// (husene kommer etter hoggstene, ellers kan husene ta alt starttømmeret)
 static void work_commands(std::vector<Settlement*> ss, int t, int ox, int oy, int huts, int houses, int workers) {
     if (t == 200)
         for (Settlement* s : ss) {
-            int hut = s->type_index("tommerhogst"), house = s->type_index("tommerhus");
+            int hut = s->type_index("tommerhogst");
             for (int k = 0; k < huts; ++k) {
                 auto [x, y] = find_place(*s, hut, ox + 15 - 30 * k, oy + 15);
                 if (x >= 0) s->command_place(hut, x, y);
                 s->step();  // plasseringen utføres før neste søk
             }
+        }
+    if (t == 1500)
+        for (Settlement* s : ss) {
+            int house = s->type_index("tommerhus");
             for (int k = 0; k < houses; ++k) {
                 auto [x, y] = find_place(*s, house, ox - 12 + 8 * k, oy - 12);
                 if (x >= 0) s->command_place(house, x, y);
@@ -767,10 +772,11 @@ static void test_construction() {
     CHECK(s.buildings()[uid].workers.size() == 2);
 }
 
-// M4-tester med et lite lager uten mat: ingen varer ved start (behovene slås av i M5 Task 3)
+// M4-tester med et lite lager uten mat: ingen varer ved start, og ingen blir sultne
 static SettlementParams no_needs_params() {
     SettlementParams p;
     p.start_goods = {0, 0, 0};
+    p.hunger_days = 1e9f;
     return p;
 }
 
@@ -1133,6 +1139,125 @@ static void test_goods_store() {
     CHECK(g.store_free(g.buildings()[0]) == 2);
 }
 
+// Spising: sultne går til lageret og spiser ett korn hver
+static void test_eating() {
+    PeopleData d = test_people_data();
+    Settlement s(share(make_test_valley(160, 160)), d, 11);
+    CHECK(s.start(80, 80));
+    for (int t = 0; t < 50; ++t) s.step();
+    const int grain0 = s.stock_totals()[gi(Good::Grain)];
+    for (size_t k = 0; k < s.people().size(); ++k) s.debug_set_needs(static_cast<int>(k), Needs{0.7f, 1.f, 1.f});
+    // Den som spiser tidlig blir sulten igjen etter 4 dager (≈ 263 tick): tell hvem som har spist minst én gang
+    std::vector<char> ate(s.people().size(), 0);
+    bool books = true;
+    int t = 0;
+    for (; t < 600; ++t) {
+        s.step();
+        books = books && s.books_ok();
+        for (size_t k = 0; k < ate.size(); ++k) ate[k] = ate[k] || s.needs()[k].hunger < 0.1f;
+        if (std::count(ate.begin(), ate.end(), 1) == 50) break;
+    }
+    std::printf("spising: alle har spist etter %d tick, %lld korn spist\n", t, static_cast<long long>(s.consumed(Good::Grain)));
+    CHECK(t < 600);
+    CHECK(books);
+    CHECK(s.alive_count() == 50);
+    CHECK(s.consumed(Good::Grain) >= 50);
+    CHECK(s.stock_totals()[gi(Good::Grain)] == grain0 - s.consumed(Good::Grain));
+}
+
+// Sult: uten korn dør alle av sult mellom dag 10 og dag 20
+static void test_starvation() {
+    PeopleData d = test_people_data();
+    SettlementParams p;
+    p.start_goods = {30, 40, 0};
+    Settlement s(share(make_test_valley(160, 160)), d, default_building_types(), 12, p);
+    CHECK(s.start(80, 80));
+    int first = -1, last = -1, deaths = 0;
+    bool hunger_only = true;
+    while (s.tick() < tick_for_day(25) && !s.game_over()) {
+        s.step();
+        for (const Event& e : s.take_events())
+            if (e.kind == EventKind::Death) {
+                ++deaths;
+                if (first < 0) first = s.day_of_year();
+                last = s.day_of_year();
+                hunger_only = hunger_only && s.people()[e.a].death_cause == DeathCause::Hunger;
+            }
+    }
+    std::printf("sult: første død dag %d, siste dag %d, %d døde\n", first, last, deaths);
+    CHECK(s.game_over());
+    CHECK(s.alive_count() == 0);
+    CHECK(deaths == 50);
+    CHECK(first >= 10);
+    CHECK(last < 20);
+    CHECK(hunger_only);
+    for (const Person& pr : s.people()) CHECK(pr.dead && pr.death_tick >= 0);
+    for (const Agent& a : s.agents()) CHECK(a.state == AgentState::Dead);
+    CHECK(s.books_ok());
+}
+
+// Kulde: en kald dal uten hus dreper alle i begynnelsen av vinteren
+static void test_freezing() {
+    PeopleData d = test_people_data();
+    Valley v = make_test_valley(160, 160);
+    v.t_winter = GridF(160, 160, -10.f);
+    Settlement s(share(v), d, 13);
+    CHECK(s.start(80, 80));
+    s.debug_set_tick(tick_for_day(205));
+    // Kulden dreper; den som også har gått sulten i 10 dager, dør av «sult og kulde»
+    int cold = 0, both = 0, other = 0;
+    while (s.day_of_year() < 230 && !s.game_over()) {
+        s.step();
+        for (const Event& e : s.take_events())
+            if (e.kind == EventKind::Death) {
+                DeathCause c = s.people()[e.a].death_cause;
+                (c == DeathCause::Cold ? cold : c == DeathCause::Both ? both : other) += 1;
+            }
+    }
+    std::printf("kulde: alle døde innen dag %d (%d kulde, %d sult og kulde)\n", s.day_of_year(), cold, both);
+    CHECK(s.game_over());
+    CHECK(other == 0);
+    CHECK(cold > both);
+    CHECK(s.books_ok());
+}
+
+// Død midt i en jobb: ingen reservasjon lekker, ingen arbeidsplass holdes, regnskapet stemmer
+static void test_death_mid_job() {
+    PeopleData d = test_people_data();
+    Settlement s(share(forest_valley(160, 0.2, 8, 41)), d, 14);
+    CHECK(s.start(60, 60));
+    const int hut = s.type_index("tommerhogst"), house = s.type_index("tommerhus");
+    auto [hx, hy] = find_place(s, hut, 80, 80);
+    s.command_place(hut, hx, hy);
+    auto [ux, uy] = find_place(s, house, 70, 50);
+    s.command_place(house, ux, uy);
+    s.step();
+    const int id = s.building_at(hx, hy);
+    s.debug_finish_building(id);
+    s.command_set_workers(id, 4);
+    for (int t = 0; t < 700; ++t) s.step();
+    std::set<int> kinds;
+    for (const Agent& a : s.agents()) kinds.insert(static_cast<int>(a.job.kind));
+    std::printf("død midt i jobb: %d ulike jobber, %d reservasjoner\n", static_cast<int>(kinds.size()), s.reservation_count());
+    CHECK(kinds.size() >= 3);
+    for (size_t k = 0; k < s.people().size(); ++k) {
+        s.kill(static_cast<int>(k), DeathCause::Cold);
+        CHECK(s.books_ok());
+    }
+    s.step();
+    CHECK(s.game_over());
+    CHECK(s.books_ok());
+    CHECK(s.reservation_count() == 0);
+    for (const Building& b : s.buildings()) {
+        CHECK(b.timber_reserved == 0 && b.stock_reserved_in == 0);
+        for (int g = 0; g < kGoodCount; ++g) CHECK(b.stock_reserved_out[g] == 0);
+        CHECK(b.workers.empty());
+    }
+    for (size_t k = 0; k < s.people().size(); ++k) CHECK(s.workplace(static_cast<int>(k)) == -1);
+    for (int t = 0; t < 100; ++t) s.step();  // døde gjør ingenting
+    CHECK(s.reservation_count() == 0);
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -1160,6 +1285,10 @@ int main() {
     test_displaced_stays_in_region();
     test_seasons();
     test_goods_store();
+    test_eating();
+    test_starvation();
+    test_freezing();
+    test_death_mid_job();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;

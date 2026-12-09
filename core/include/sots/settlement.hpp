@@ -21,11 +21,12 @@ namespace sots {
 
 inline constexpr int kTicksPerSecond = 20;  // ved 1×; 3× og 10× betyr flere tick per sekund
 
-enum class AgentState : uint8_t { Idle = 0, WaitingForPath = 1, Walking = 2, Working = 3 };
+enum class AgentState : uint8_t { Idle = 0, WaitingForPath = 1, Walking = 2, Working = 3, Dead = 4 };
 
 // Jobb (M4). target: rute-indeks (tre, stokk, stå-rute) eller -1; building: bygget jobben gjelder
 // (tomt, lager det hentes fra); dest_building: lager/tomt det leveres til.
-enum class JobKind : uint8_t { None, Deliver, PickupGround, Fell, HaulToSite, Build, Clear, HaulToStore };
+// M5: Eat (building = lager), WarmUp (dest_building = huset)
+enum class JobKind : uint8_t { None, Deliver, PickupGround, Fell, HaulToSite, Build, Clear, HaulToStore, Eat, WarmUp };
 struct Job {
     JobKind kind = JobKind::None;
     int target = -1, building = -1, dest_building = -1;
@@ -50,6 +51,14 @@ struct Agent {
 
 struct Calendar { int day; int year; };
 
+// Behov per person (M5), alle i [0, 1]
+struct Needs { float hunger = 0, warmth = 1, health = 1; };
+
+// Hendelser for varsellinja (M5). Death: a = person, b = DeathCause; FrostLoss: a = bygg, b = ruter;
+// NoFirewood: a = bygg; NewSeason: a = Season
+enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSeason = 3 };
+struct Event { int64_t tick; EventKind kind; int a, b; };
+
 // Årstider (M5): vår dag 0–59, sommer 60–149, høst 150–209, vinter 210–364. Dag 0 = første vårdag.
 enum class Season : uint8_t { Spring = 0, Summer = 1, Autumn = 2, Winter = 3 };
 
@@ -58,7 +67,7 @@ struct SettlementParams {
     int path_budget = 6000;         // utvidede ruter per tick, alle søk til sammen (≈ 1 ms)
     int max_expansions = 400000;    // tak for ett søk
     float speed = 0.2f;             // ruter per tick på kostnad 1 (4 ruter per spillsekund)
-    int wander_min = 50, wander_max = 250, idle_min = 20, idle_max = 200, target_tries = 10;
+    int wander_min = 5, wander_max = 40, idle_min = 20, idle_max = 200, target_tries = 10;
     int min_region = 10000, origin_search = 50;
     CostParams cost;
     // M4: bygg og arbeid
@@ -67,6 +76,13 @@ struct SettlementParams {
     int unreachable_ticks = 2000, job_max_expansions = 100000, start_store_search = 30;
     float max_build_slope = 0.3f;
     int work_age_min = 15, work_age_max = 60;
+    // M5: behov (dager = spilldager à 24000/365 tick)
+    float hunger_days = 10;                 // sult 0 → 1
+    float eat_at = 0.6f, start_hunger_max = 0.3f;
+    int eat_ticks = 30;
+    float cold_out_days = 4, cold_heated_days = 12, warm_up_days = 1, warm_mild_days = 2;
+    float warm_up_at = 0.4f, warm_up_done = 0.95f;
+    float starve_days = 8, freeze_days = 3, heal_days = 10;   // helse 1 → 0 (sult, kulde), 0 → 1
 };
 
 class Settlement {
@@ -129,6 +145,17 @@ public:
     float cold() const;                               // full om vinteren, halv dag 180–209, ellers 0
     double ticks_per_day() const { return static_cast<double>(kTicksPerYear) / 365; }
     void debug_set_tick(int64_t t) { tick_ = t; }     // bare for tester
+
+    // Behov, død og hendelser (M5, settlement_needs.cpp)
+    const std::vector<Needs>& needs() const { return needs_; }
+    void debug_set_needs(int id, const Needs& n) { needs_[id] = n; }   // bare for tester
+    int alive_count() const;
+    bool game_over() const { return alive_count() == 0; }
+    std::vector<Event> take_events();
+    int house_of(int household) const;                // ferdig hus med husholdningen, ellers -1
+    bool household_heated(int household) const;      // huset har ved eller brant ved siste dag
+    void kill(int id, DeathCause cause);              // slipper jobb, last og arbeidsplass
+    int reservation_count() const;                    // reserverte trær + stokker (tester)
     const std::vector<Person>& people() const { return founders_.people; }
     const std::vector<Household>& households() const { return founders_.households; }
     const std::vector<Agent>& agents() const { return agents_; }
@@ -154,6 +181,12 @@ private:
     void displace_agents(int region);
     void displace_ground(int x, int y, int w, int h);  // flytt stokker ut av et nytt fotavtrykk
     bool place_start_store();
+
+    // Behov (settlement_needs.cpp)
+    void update_needs();                              // hvert tick før agentene, i id-rekkefølge
+    bool needs_urgent(int id) const;                  // sulten med mat tilgjengelig, eller kald med varmt hus
+    bool job_needs(int id);                           // Spis eller Varm deg; false om ingen
+    void new_day();                                   // kalles når dagen skifter
 
     // Arbeid (settlement_jobs.cpp)
     void assign_workers();
@@ -208,8 +241,11 @@ private:
     std::vector<Command> commands_;
     int64_t tick_ = 0;
     int ox_ = -1, oy_ = -1;
-    int home_region_ = -1;
-    float base_cold_ = 0;           // bygdas område: bare nybyggere her merker mål «Kan ikke nås»
+    int home_region_ = -1;           // bygdas område: bare nybyggere her merker mål «Kan ikke nås»
+    float base_cold_ = 0;
+    std::vector<Needs> needs_;
+    std::vector<Event> events_;
+    int last_day_ = 0;
 };
 
 }  // namespace sots

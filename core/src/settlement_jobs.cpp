@@ -16,6 +16,7 @@ float dist2(float ax, float ay, int tile, int w) {
 }  // namespace
 
 bool Settlement::can_work(int person) const {
+    if (founders_.people[person].dead) return false;
     int64_t age = (tick_ - founders_.people[person].birth_tick) / kTicksPerYear;
     return age >= p_.work_age_min && age <= p_.work_age_max;
 }
@@ -97,6 +98,9 @@ void Settlement::release_job(Agent& a) {
             if (j.stage == 0) --buildings_[j.building].stock_reserved_out[gi(Good::Timber)];
             --buildings_[j.dest_building].timber_reserved;
             break;
+        case JobKind::Eat:
+            --buildings_[j.building].stock_reserved_out[gi(Good::Grain)];
+            break;
         default:
             break;
     }
@@ -130,6 +134,11 @@ void Settlement::job_failed(int id) {
             break;
         case JobKind::HaulToSite:
             mark_unreachable(j.stage == 0 ? j.building : j.dest_building);
+            break;
+        case JobKind::Eat:
+            mark_unreachable(j.building);
+            break;
+        case JobKind::WarmUp:
             break;
         default:
             if (j.target >= 0) unreachable_tiles_[j.target] = tick_ + p_.unreachable_ticks;
@@ -425,6 +434,13 @@ void Settlement::arrive(int id) {
             a.state = AgentState::Working;
             return;
         }
+        case JobKind::Eat:
+            a.state = AgentState::Working;
+            j.ticks_left = p_.eat_ticks;
+            return;
+        case JobKind::WarmUp:
+            a.state = AgentState::Working;
+            return;
         case JobKind::Fell:
         case JobKind::Clear: {
             if (!is_tree(objects_[j.target])) { release_job(a); end_job(id); return; }
@@ -451,6 +467,12 @@ void Settlement::finish_work(int id) {
         tree_reserved_.erase(j.target);
         // Også en tømmerhoggers tre kan stå på en tomt (plassert etter at hun tok jobben)
         if (occupied_[j.target] >= 0) check_complete(buildings_[occupied_[j.target]]);
+    } else if (j.kind == JobKind::Eat) {
+        Building& st = buildings_[j.building];
+        --st.stock_reserved_out[gi(Good::Grain)];
+        --st.stock[gi(Good::Grain)];
+        ++consumed_[gi(Good::Grain)];
+        needs_[id].hunger = 0;
     }
     end_job(id);
 }

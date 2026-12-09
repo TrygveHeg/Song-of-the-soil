@@ -75,6 +75,10 @@ bool Settlement::start(int origin_x, int origin_y) {
         a.y = py + 0.5f;
         a.wait = rng_.integers(p_.idle_min, p_.idle_max);
     }
+    needs_.assign(founders_.people.size(), Needs{});
+    for (Needs& n : needs_) n.hunger = static_cast<float>(rng_.uniform()) * p_.start_hunger_max;
+    events_.clear();
+    last_day_ = 0;
     tick_ = 0;
     place_start_store();
     return true;
@@ -180,7 +184,7 @@ bool Settlement::place_building(int type, int x, int y) {
 void Settlement::displace_agents(int region) {
     for (Agent& a : agents_) {
         int ax = static_cast<int>(std::floor(a.x)), ay = static_cast<int>(std::floor(a.y));
-        if (passable(ax, ay)) continue;
+        if (a.state == AgentState::Dead || passable(ax, ay)) continue;
         bool moved = false;
         // Først en rute i samme område som bygget, ellers hvilken som helst framkommelig
         for (int pass = 0; pass < 2 && !moved; ++pass)
@@ -262,8 +266,9 @@ void Settlement::set_idle(Agent& a) {
 
 void Settlement::update_idle(int id) {
     Agent& a = agents_[id];
-    if (a.wait > 0) { --a.wait; return; }
-    // Arbeidsføre ser etter jobb før de vandrer
+    if (a.wait > 0 && !needs_urgent(id)) { --a.wait; return; }
+    // Behov først (alle aldre), så ser arbeidsføre etter jobb før de vandrer
+    if (job_needs(id)) return;
     if (can_work(id) && choose_job(id)) return;
     const Household& h = founders_.households[founders_.people[id].household];
     int hx = h.home_x, hy = h.home_y, rmin = p_.wander_min, rmax = p_.wander_max;
@@ -382,6 +387,7 @@ void Settlement::apply_command(const Command& c) {
     path_queue_.clear();
     for (size_t id = 0; id < agents_.size(); ++id) {
         Agent& a = agents_[id];
+        if (a.state == AgentState::Dead) continue;
         release_job(a);
         a.path.clear();
         a.path_i = 0;
@@ -395,14 +401,31 @@ void Settlement::apply_command(const Command& c) {
 void Settlement::step() {
     for (const Command& c : commands_) apply_command(c);
     commands_.clear();
+    if (day_of_year() != last_day_) {
+        last_day_ = day_of_year();
+        new_day();
+    }
+    update_needs();
     if (tick_ % p_.assign_interval == 0) assign_workers();
     for (size_t id = 0; id < agents_.size(); ++id) {
         Agent& a = agents_[id];
-        if (a.state == AgentState::Idle) update_idle(static_cast<int>(id));
-        else if (a.state == AgentState::Walking) move(static_cast<int>(id));
-        else if (a.state == AgentState::Working) {
-            if (a.job.kind == JobKind::Build) build_tick(static_cast<int>(id));
-            else if (--a.job.ticks_left <= 0) finish_work(static_cast<int>(id));
+        const int i = static_cast<int>(id);
+        if (a.state == AgentState::Idle) update_idle(i);
+        else if (a.state == AgentState::Walking) {
+            // Vandring avbrytes når hun trenger mat eller varme
+            if (a.job.kind == JobKind::None && needs_urgent(i)) {
+                set_idle(a);
+                a.wait = 0;
+            } else {
+                move(i);
+            }
+        } else if (a.state == AgentState::Working) {
+            if (a.job.kind == JobKind::Build) build_tick(i);
+            else if (a.job.kind == JobKind::WarmUp) {
+                if (needs_[id].warmth >= p_.warm_up_done || cold() <= 0 ||
+                    !household_heated(founders_.people[id].household))
+                    end_job(i);
+            } else if (--a.job.ticks_left <= 0) finish_work(i);
         }
     }
     process_paths();
@@ -418,6 +441,7 @@ int Settlement::person_at(float x, float y, float radius) const {
     int best = -1;
     float best_d = radius * radius;
     for (size_t id = 0; id < agents_.size(); ++id) {
+        if (agents_[id].state == AgentState::Dead) continue;
         float dx = agents_[id].x - x, dy = agents_[id].y - y, d = dx * dx + dy * dy;
         if (d <= best_d && (best < 0 || d < best_d)) { best = static_cast<int>(id); best_d = d; }
     }
