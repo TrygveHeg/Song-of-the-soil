@@ -49,19 +49,23 @@ bool Settlement::job_from_quarry(int id) {
     for (const Building& b : buildings_) {
         const BuildingType& t = types_[b.type];
         if (!t.quarry || b.state != BuildingState::Done || b.unreachable_until > tick_) continue;
-        if (b.stone_stack - b.stone_stack_reserved < carry) continue;
+        // Fulle bører mens noen bryter; står bruddet stille, tas resten også (ellers blir én stein liggende)
+        const int avail = b.stone_stack - b.stone_stack_reserved;
+        const bool idle = b.workers.empty() && b.quarry_reserved == 0;
+        if (avail < (idle ? 1 : carry)) continue;
         float dx = b.x + t.w * 0.5f - a.x, dy = b.y + t.h * 0.5f - a.y, d = dx * dx + dy * dy;
         if (best < 0 || d < best_d) { best = b.id; best_d = d; }
     }
     if (best < 0) return false;
     Building& b = buildings_[best];
-    const int s = nearest_store(a.x, a.y, Good::Stone, carry * weight, false);
+    const int n = std::min(carry, b.stone_stack - b.stone_stack_reserved);
+    const int s = nearest_store(a.x, a.y, Good::Stone, n * weight, false);
     if (s < 0) return false;
     const int tile = access_tile(b, a.x, a.y);
     if (tile < 0) return false;
-    b.stone_stack_reserved += carry;
-    buildings_[s].stock_reserved_in += carry * weight;  // plassen holdes til hun er fremme
-    a.job = Job{JobKind::HaulFromStack, tile, b.id, s, 0, 0, carry};
+    b.stone_stack_reserved += n;
+    buildings_[s].stock_reserved_in += n * weight;  // plassen holdes til hun er fremme
+    a.job = Job{JobKind::HaulFromStack, tile, b.id, s, 0, 0, n};
     request_path(id, tile);
     return true;
 }

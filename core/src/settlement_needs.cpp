@@ -121,7 +121,9 @@ Overview Settlement::overview() const {
     if (o.firewood_per_day > 0) o.firewood_days = o.firewood / o.firewood_per_day;
     o.births_year = births_year_;
     o.deaths_year = deaths_year_;
-    o.stone = static_cast<int>(goods_in_world(Good::Stone));
+    // Stein som kan brukes: i lager og i steinbruddenes stakker, ikke det som er bygd inn eller ligger på tomter
+    for (const Building& b : buildings_)
+        if (b.state == BuildingState::Done) o.stone += b.stock[gi(Good::Stone)] + b.stone_stack;
     o.spoiled_year = grain_spoiled_year_;
     return o;
 }

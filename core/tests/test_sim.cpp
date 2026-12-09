@@ -2933,6 +2933,48 @@ static void test_quarry_store_demolished() {
     CHECK(s.buildings()[store].stock[gi(Good::Stone)] > 0);
 }
 
+// Gjennomgang: en stakk med oddetall stein må kunne tømmes når ingen bryter mer, ellers kan bruddet aldri rives
+static void test_quarry_stack_drains() {
+    PeopleData d = test_people_data();
+    SettlementParams p;
+    p.start_goods = {0, 0, 0, 0};
+    p.hunger_days = 100000;
+    Settlement s(std::make_shared<const Valley>(valley42()), d, 42, p);
+    CHECK(s.start(500, 500));
+    s.command_demolish(0);  // ingen lager mens stakken fylles
+    s.step();
+    auto spots = quarry_spots(s);
+    CHECK(!spots.empty());
+    const int b = quarry_at(s, spots[0].first, spots[0].second, 4);
+    int t = 0;
+    while (t < 8000 && s.buildings()[b].stone_stack < 7) { s.step(); ++t; }
+    s.command_set_workers(b, 0);
+    for (int k = 0; k < 600; ++k) s.step();  // den som bryter, gjør ferdig
+    const int left = s.buildings()[b].stone_stack;
+    std::printf("steinbrudd: %d stein i stakken uten arbeidere\n", left);
+    CHECK(left % 2 == 1);
+    const int store = make_done(s, "lager", s.origin_x() + 12, s.origin_y() + 12, 0);
+    CHECK(store >= 0);
+    for (int k = 0; k < 4000 && s.buildings()[b].stone_stack > 0; ++k) s.step();
+    CHECK(s.buildings()[b].stone_stack == 0);
+    CHECK(s.demolish_block_reason(b).empty());
+    CHECK(s.books_ok());
+}
+
+// Gjennomgang: «Bygda» viser stein som kan brukes, ikke stein som er bygd inn i ferdige bygg
+static void test_overview_stone_usable() {
+    PeopleData d = test_people_data();
+    SettlementParams p;
+    p.start_goods = {40, 0, 900, 20};
+    Settlement s(mild_valley(), d, default_building_types(), 11, p);
+    CHECK(s.start(80, 80));
+    const int bur = place_site(s, "stabbur", 92, 90);
+    CHECK(bur >= 0);
+    bool books = true;
+    CHECK(run_until_done(s, bur, 8000, &books));
+    CHECK(s.overview().stone == s.stock_totals()[gi(Good::Stone)]);
+}
+
 static void test_quarry_clears_boulders() {
     PeopleData d = test_people_data();
     Settlement s(std::make_shared<const Valley>(valley42()), d, 42);
@@ -3153,6 +3195,8 @@ int main() {
     test_quarry_rate();
     test_quarry_full_stack();
     test_quarry_store_demolished();
+    test_quarry_stack_drains();
+    test_overview_stone_usable();
     test_quarry_clears_boulders();
     test_spoil_store();
     test_spoil_storehouses();
