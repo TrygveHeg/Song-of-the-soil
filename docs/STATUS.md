@@ -1,4 +1,4 @@
-# Status – kartgenerering, nybyggere og økonomi (M0–M4)
+# Status – kartgenerering, nybyggere, økonomi og behov (M0–M5)
 
 *Oppsummering for nye tråder, både i Claude Code og i claude.ai-prosjektet «Song Of The Soil».
 Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/kartgenerering-status.md`.*
@@ -40,6 +40,18 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
   forhåndsvisning, byggpanel (fremdrift, arbeidere −/+, lager, beboere), «Tømmer: N» øverst,
   felte trær forsvinner fra kartet. Design: `docs/superpowers/specs/2026-12-08-m4-okonomi-design.md`.
 
+- **M5 – Behov og årstider:** Kalender med fire årstider (år = 24 000 tick, ca. 66 tick per dag)
+  og kulde etter dalens vintertemperatur. Tre varer (`game/data/goods.json`): tømmer, ved og korn,
+  med vekt og bæremengde; lageret har plass etter vekt. Hver person har sult, varme og helse:
+  sultne går og spiser korn fra lageret, kalde varmer seg i et oppvarmet hus; den som sulter eller
+  fryser for lenge, dør (hendelse, varsel øverst). Åker (8×8, gangbar, 4 plasser): sås om våren,
+  modner etter frostfrie dager, høstes til en kornstakk som bæres til lageret; frost dreper umoden
+  åker. Vedskjul (2×2): hogger tømmer til ved, som bæres til husene; hus brenner ved når det er
+  kaldt. Startlager: 30 tømmer, 40 ved, 900 korn. Uten bygg dør bygda første vinter; med åker,
+  vedskjul og hus overlever den (testet over ett år). I Godot: årstid i klokka, «Tømmer/Ved/Korn/Folk»,
+  søyler for sult/varme/helse, åker i farger, vedstabler, røyk, varsler, «Bygda er tom».
+  Design: `docs/superpowers/specs/2026-12-09-m5-behov-og-arstider-design.md`.
+
 ## Rettet etter første kjøring i Godot
 - Forekomster i dalen: antallet fulgte bare kontinentets malmverdier, som er 0 i det meste av
   lavlandet, så startstedsdalene fikk 0 forekomster. Nå følger antallet forholdene i dalen selv
@@ -51,9 +63,9 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 - Generering i bakgrunnstråd, fargeskalaer og tegnforklaring på overlegg, grunnformer fra JSON.
 - Dalkart: spillbarhetskontroll for startsteder, litt stripete bekkemønster i bratte fjordlier.
 
-## Gjenstår etter M4
-- Ingen behov, mat eller årstider ennå (M5). Ledige nybyggere vandrer rundt hjemmet.
-- Bare én vare (tømmer). Rive, flytte eller avbryte bygg kommer senere.
+## Gjenstår etter M5
+- Ingen fødsler, aldring gjennom år eller jakt/fiske ennå. Rive, flytte eller avbryte bygg kommer senere.
+- Balansen er grov (sult på 30 dager, vedforbruk 0,15 per dag per hus); juster etter spilling.
 - Plassholdergrafikk: trær fra `tools/make_object_atlas.py`, bygg tegnes med `_draw`; byttes mot ekte sprites.
 
 ## Grensesnitt som nybygger-arbeidet (M3) kan bygge på

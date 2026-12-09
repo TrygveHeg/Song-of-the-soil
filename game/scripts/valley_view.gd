@@ -7,6 +7,8 @@ extends Node2D
 ## F1 = feilsøkingsvisning (sti og mål), G i feilsøkingsvisning = alle går til ruta under musa.
 ## M4: byggemeny etter bosetting; valgt bygg følger musa (grønt = lovlig), venstreklikk plasserer,
 ## høyreklikk/Esc avbryter. Klikk på et bygg viser byggpanelet. Esc utenfor en modus lukker dalen.
+## M5: årstid i klokka, ressurslinje med tre varer og folketall, varsellinje (sulter/fryser og siste
+## hendelser), behov i personpanelet, åker/vedskjul/hus i byggpanelet, og «Bygda er tom» når alle er døde.
 
 signal closed
 
@@ -34,6 +36,12 @@ const MAX_BACKLOG_SECONDS := 0.25  # mer etterslep enn dette tas ikke igjen
 const COLOR_MAN := Color(0.35, 0.45, 0.65)
 const COLOR_WOMAN := Color(0.65, 0.33, 0.28)
 const COLOR_LOG := Color(0.58, 0.40, 0.21)
+const COLOR_FIREWOOD := Color(0.70, 0.50, 0.30)
+const COLOR_GRAIN := Color(0.90, 0.78, 0.35)
+const COLOR_HUNGRY := Color(0.95, 0.25, 0.20)
+const COLOR_COLD := Color(0.35, 0.65, 1.0)
+const COLOR_WARN := Color(1.0, 0.45, 0.35)
+const EVENT_SECONDS := 10.0          # hendelser står i varsellinja så lenge
 
 var valley: SotsValley
 var settlement: SotsSettlement = null
@@ -50,6 +58,8 @@ var _types := {}                   # id → {id, name, w, h, cost_timber}
 var _selected_building := -1
 var _object_image: Image
 var _preview_tile := Vector2i(-1, -1)
+var _events: Array = []            # [{text, left}] siste hendelser, nyeste sist
+var _game_over_shown := false
 
 @onready var terrain: Sprite2D = $Terrain
 @onready var objects: Sprite2D = $Objects
@@ -75,6 +85,8 @@ var _preview_tile := Vector2i(-1, -1)
 @onready var building_text: Label = $UI/Building/VBox/Text
 @onready var workers_row: HBoxContainer = $UI/Building/VBox/Workers
 @onready var resources: Label = $UI/Resources
+@onready var warnings: Label = $UI/Warnings
+@onready var game_over_panel: PanelContainer = $UI/GameOver
 
 
 ## Kalles før scenen legges inn i treet
@@ -97,6 +109,7 @@ func _ready() -> void:
 	$UI/Panel/VBox/Speed/X10.pressed.connect(func(): set_speed(10))
 	$UI/Building/VBox/Workers/Minus.pressed.connect(func(): _change_workers(-1))
 	$UI/Building/VBox/Workers/Plus.pressed.connect(func(): _change_workers(1))
+	$UI/GameOver/VBox/Back.pressed.connect(func(): closed.emit())
 	carry_layer.draw.connect(_draw_carry)
 	preview.draw.connect(_draw_preview)
 	# Knappene skal ikke ta tastaturfokus: ellers spiser de mellomrom (pause) og Esc
@@ -156,6 +169,7 @@ func settle_at(tile: Vector2i) -> bool:
 	_update_settlers()
 	_build_menu()
 	resources.visible = true
+	warnings.visible = true
 	refresh_buildings()
 	return true
 
@@ -207,13 +221,62 @@ func place_at(tile: Vector2i) -> bool:
 	return true
 
 
+## Hvorfor et bygg ikke kan stå her ("" om det kan)
+func get_place_reason_text(type_id: String, tile: Vector2i) -> String:
+	if settlement == null:
+		return ""
+	return settlement.get_place_reason(type_id, tile.x, tile.y)
+
+
 func refresh_buildings() -> void:
 	if settlement == null:
 		return
 	buildings_layer.refresh(settlement)
-	resources.text = "Tømmer: %d" % settlement.get_stock_total()
+	var st: Dictionary = settlement.get_stock_totals()
+	resources.text = "Tømmer: %d   Ved: %d   Korn: %d   Folk: %d" % [st["tommer"], st["ved"], st["korn"], settlement.get_alive_count()]
+	_collect_events()
+	warnings.text = warnings_text()
+	warnings.modulate = COLOR_WARN if warnings.text != "" else Color.WHITE
 	if _selected_building >= 0:
 		_update_building_panel()
+	if settlement.is_game_over() and not _game_over_shown:
+		show_game_over()
+
+
+## Hendelser fra simuleringen legges i varsellinja i EVENT_SECONDS sekunder
+func _collect_events() -> void:
+	for e in settlement.take_events():
+		_events.append({"text": e["text"], "left": EVENT_SECONDS})
+	while _events.size() > 4:
+		_events.pop_front()
+
+
+## «3 sulter, 2 fryser» og de siste hendelsene; "" når alt er rolig
+func warnings_text() -> String:
+	if settlement == null:
+		return ""
+	var hungry := 0
+	var cold := 0
+	for n in settlement.get_needs():
+		hungry += 1 if n & 1 else 0
+		cold += 1 if n & 2 else 0
+	var parts: Array[String] = []
+	if hungry > 0 or cold > 0:
+		var who: Array[String] = []
+		if hungry > 0:
+			who.append("%d sulter" % hungry)
+		if cold > 0:
+			who.append("%d fryser" % cold)
+		parts.append(", ".join(who))
+	for e in _events:
+		parts.append(e["text"])
+	return "   ·   ".join(parts)
+
+
+func show_game_over() -> void:
+	_game_over_shown = true
+	game_over_panel.visible = true
+	set_speed(0)
 
 
 func select_building(id: int) -> void:
@@ -241,7 +304,20 @@ func _update_building_panel() -> void:
 	if b["unreachable"]:
 		lines.append("Kan ikke nås")
 	if b["capacity"] > 0:
-		lines.append("Lager: %d/%d tømmer" % [b["stock"], b["capacity"]])
+		var st: Dictionary = b["stock"]
+		lines.append("Lager: tømmer %d, ved %d, korn %d" % [st["tommer"], st["ved"], st["korn"]])
+		lines.append("Plass: %d/%d brukt" % [b["used"], b["capacity"]])
+	if b.has("field"):
+		var f: Array = Array(b["field"])
+		lines.append("Frostfri: dag %d–%d%s" % [b["sow_start"] + 1, b["frost_day"], "  (såtid)" if b["sow_ok"] else ""])
+		lines.append("Brakk %d, sådd %d, moden %d" % [f.count(0), f.count(1), f.count(2)])
+		lines.append("Kornstakk: %d/%d" % [b["grain_stack"], b["stack_capacity"]])
+	if b["timber_capacity"] > 0 and b["state"] == "ferdig":
+		lines.append("Tømmer inn: %d/%d" % [b["timber_in"], b["timber_capacity"]])
+	if b["firewood_capacity"] > 0 and b["state"] == "ferdig":
+		lines.append("Ved: %d/%d" % [b["firewood"], b["firewood_capacity"]])
+		if b["type"] == "tommerhus" and b["household"] >= 0:
+			lines.append("Oppvarmet: %s" % ("ja" if b["heated"] else "nei"))
 	if b["household"] >= 0:
 		var names: Array[String] = []
 		for i in settlement.get_person_count():
@@ -276,16 +352,33 @@ func _draw_preview() -> void:
 	preview.draw_rect(r, Color(col, 0.9), false, 0.12)
 
 
-## Nybyggere som bærer tømmer: en liten stokk ved siden av
+## Nybyggere som bærer noe: stokk (tømmer), kløyvd ved eller en kornsekk ved siden av.
+## Sultne får en rød ring, de som fryser en blå.
 func _draw_carry() -> void:
 	if settlement == null:
 		return
 	var pos := settlement.get_positions()
 	var carry := settlement.get_carrying()
+	var goods := settlement.get_carrying_goods()
+	var needs := settlement.get_needs()
 	for i in pos.size():
-		if carry[i] > 0:
-			var p := pos[i] + Vector2(0.35, -0.55)
-			carry_layer.draw_line(p, p + Vector2(0.7, -0.15), COLOR_LOG, 0.22)
+		if needs[i] & 4:
+			continue
+		if needs[i] & 1:
+			carry_layer.draw_arc(pos[i], 0.95, 0, TAU, 16, COLOR_HUNGRY, 0.18)
+		elif needs[i] & 2:
+			carry_layer.draw_arc(pos[i], 0.95, 0, TAU, 16, COLOR_COLD, 0.18)
+		if carry[i] <= 0:
+			continue
+		var p := pos[i] + Vector2(0.35, -0.55)
+		match goods[i]:
+			0:
+				carry_layer.draw_line(p, p + Vector2(0.7, -0.15), COLOR_LOG, 0.22)
+			1:
+				for k in 2:
+					carry_layer.draw_line(p + Vector2(0.1, -0.15 * k), p + Vector2(0.5, -0.15 * k - 0.05), COLOR_FIREWOOD, 0.13)
+			_:
+				carry_layer.draw_circle(p + Vector2(0.3, -0.1), 0.25, COLOR_GRAIN)
 
 
 ## Felte trær: oppdater objektbildet og teksturen
@@ -333,7 +426,11 @@ func _update_settlers() -> void:
 	var pos := settlement.get_positions()
 	var sexes := settlement.get_sexes()
 	var ages := settlement.get_ages()
+	var needs := settlement.get_needs()
 	for i in pos.size():
+		if needs[i] & 4:  # død: vises ikke
+			mm.set_instance_transform_2d(i, Transform2D(Vector2.ZERO, Vector2.ZERO, pos[i]))
+			continue
 		mm.set_instance_transform_2d(i, Transform2D(0.0, pos[i]))
 		var c := COLOR_MAN if sexes[i] == 0 else COLOR_WOMAN
 		if ages[i] < 15.0:
@@ -348,7 +445,14 @@ func _update_clock() -> void:
 		return
 	var cal := settlement.get_calendar()
 	var fart := "pause" if speed == 0 else "%d×" % speed
-	clock.text = "Dag %d, år %d   (%s)" % [cal["day"] + 1, cal["year"] + 1, fart]
+	var season: String = cal["season"]
+	clock.text = "%s, dag %d – år %d   (%s)" % [season.capitalize(), cal["season_day"] + 1, cal["year"] + 1, fart]
+
+
+## Kort stolpe for et behov i [0, 1]: «███████░░░ 70 %»
+static func _bar(v: float) -> String:
+	var n := clampi(roundi(v * 10.0), 0, 10)
+	return "%s%s %d %%" % ["█".repeat(n), "░".repeat(10 - n), roundi(v * 100.0)]
 
 
 ## Teksten oppdateres jevnlig; familieknappene bare når en ny person velges
@@ -357,9 +461,15 @@ func _update_person_panel() -> void:
 		return
 	var p := settlement.get_person(selected)
 	var t: Vector2i = p["target"]
-	person_text.text = "%s\n%s, %d år\nEgenskaper: %s\nHusholdning %d\nArbeid: %s\nGjør: %s%s" % [
-		p["name"], p["sex"], p["age"], ", ".join(p["traits"]), p["household"], p["job"], p["task"],
-		"  → (%d, %d)" % [t.x, t.y] if p["state"] != "ledig" else ""]
+	var text := "%s\n%s, %d år\nEgenskaper: %s\nHusholdning %d\n" % [
+		p["name"], p["sex"], p["age"], ", ".join(p["traits"]), p["household"]]
+	if p["dead"]:
+		text += "Død av %s" % p["death_cause"]
+	else:
+		text += "Sult:  %s\nVarme: %s\nHelse: %s\nArbeid: %s\nGjør: %s%s" % [
+			_bar(p["hunger"]), _bar(p["warmth"]), _bar(p["health"]), p["job"], p["task"],
+			"  → (%d, %d)" % [t.x, t.y] if p["state"] != "ledig" else ""]
+	person_text.text = text
 
 
 func _rebuild_family_buttons() -> void:
@@ -480,6 +590,13 @@ func _process(delta: float) -> void:
 			if tile != _preview_tile:
 				_preview_tile = tile
 				preview.queue_redraw()
+				var reason := get_place_reason_text(_placing, tile)
+				status.text = "Plasser %s: %s" % [_types[_placing]["name"],
+					"venstreklikk, høyreklikk eller Esc avbryter." if reason == "" else reason + "."]
+		for e in _events:
+			e["left"] -= delta
+		while not _events.is_empty() and _events[0]["left"] <= 0.0:
+			_events.pop_front()
 		_info_timer += delta
 		if _info_timer > 0.25:
 			_info_timer = 0.0

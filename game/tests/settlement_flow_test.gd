@@ -111,8 +111,45 @@ func _initialize() -> void:
 	var panel_text: String = view.get_node("UI/Building/VBox/Text").text
 	assert(view.get_node("UI/Building").visible)
 	assert(panel_text.contains("Tømmerhus") and panel_text.contains("Tømmer: 20/20"))
-	assert(view.get_node("UI/Resources").text == "Tømmer: %d" % s.get_stock_total())
 	view.select_building(-1)
+
+	# M5: åker, årstid, ressurslinje, behov og varsler
+	var field_tile := _find_place(s, "aker", o + Vector2i(-25, 12))
+	assert(field_tile.x >= 0, "fant ingen plass til åker")
+	assert(view.get_place_reason_text("aker", Vector2i(-50, -50)) != "")
+	view.begin_placement("aker")
+	assert(view.place_at(field_tile))
+	view.cancel_placement()
+	s.step(1)
+	var fid := s.get_building_at(field_tile.x, field_tile.y)
+	assert(fid >= 0)
+	s.set_workers(fid, 4)
+	var ripe_seen := false
+	var harvested := false
+	while s.get_calendar()["day"] < 156 and not s.is_game_over():
+		s.step(100)
+		var f: Dictionary = s.get_buildings()[fid]
+		if f["state"] == "ferdig":
+			ripe_seen = ripe_seen or Array(f["field"]).has(2)
+			harvested = harvested or f["grain_stack"] > 0
+		for e in s.take_events():
+			assert(e["text"] != "")
+	print("Åker: ", s.get_buildings()[fid]["name"], " frost dag ", s.get_buildings()[fid]["frost_day"], ", moden sett ", ripe_seen, ", høstet ", harvested)
+	assert(ripe_seen and harvested, "åkeren ga ikke korn")
+	view.refresh_buildings()
+	var st: Dictionary = s.get_stock_totals()
+	assert(view.get_node("UI/Resources").text == "Tømmer: %d   Ved: %d   Korn: %d   Folk: %d" % [st["tommer"], st["ved"], st["korn"], s.get_alive_count()])
+	view._update_clock()
+	assert(view.get_node("UI/Panel/VBox/Clock").text.begins_with("Sommer") or view.get_node("UI/Panel/VBox/Clock").text.begins_with("Høst"))
+	view.select_person(0)
+	assert(view.get_node("UI/Person/VBox/Text").text.contains("Sult"))
+	view.select_person(-1)
+	view.select_building(fid)
+	assert(view.get_node("UI/Building/VBox/Text").text.contains("Frostfri"))
+	view.select_building(-1)
+	assert(view.warnings_text() is String)
+	view.show_game_over()
+	assert(view.get_node("UI/GameOver").visible)
 
 	# Lukk dalen og åpne en ny
 	view.closed.emit()

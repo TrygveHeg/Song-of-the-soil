@@ -105,4 +105,18 @@ Design: `docs/superpowers/specs/2026-12-08-m4-okonomi-design.md`, plan: `docs/su
 1. [ ] Ekte sprites for bygg (plassholderne tegnes med `_draw` i `buildings_layer.gd`)
 2. [ ] Arbeidsfolk søker gjennom alle stokker og tomter ved hvert jobbvalg; avgrens søket om det blir mange
 3. [ ] Stokker som havner under et nytt bygg kan ikke hentes (merkes utilgjengelige); flytt dem ut ved plassering
-4. [ ] Rive, flytte og avbryte bygg; flere varer (M5+)
+4. [ ] Rive, flytte og avbryte bygg
+
+## M5 – Behov og årstider ✅
+Design: `docs/superpowers/specs/2026-12-09-m5-behov-og-arstider-design.md`, plan: `docs/superpowers/plans/2026-12-09-m5-behov-og-arstider.md`.
+- [x] Kalender, årstider og kulde (`core/src/settlement_needs.cpp`)
+- [x] Varer (tømmer, ved, korn) med vekt og lager etter vekt (`core/include/sots/goods.hpp`)
+- [x] Sult, varme og helse; spising, oppvarming og død med hendelser
+- [x] Åker med såing, vekst, frost, høsting og kornstakk; vedskjul og oppvarmede hus (`core/src/settlement_farm.cpp`)
+- [x] Determinisme, ytelse og årsbalanse (med bygg overlever bygda, uten dør den)
+- [x] `SotsSettlement` og Godot: ressurslinje, årstid, behovssøyler, åker, ved, røyk, varsler, «Bygda er tom»
+
+### Gjenstår / ideer
+1. [ ] Fødsler, aldring og arv (genene er ennå ikke uttrykt)
+2. [ ] Jakt, fiske og flere matvarer; kosthold
+3. [ ] Balanse etter spilling (sult, vedforbruk, avling)

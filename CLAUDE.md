@@ -15,13 +15,15 @@ norsk; identifikatorer (klasser, funksjoner, variabler) på engelsk.
 ```
 core/          Ren C++17, ingen Godot-avhengighet. All simulering og kartgenerering.
   include/sots/  rng.hpp (PCG32), grid.hpp, noise.hpp, hydrology.hpp, world.hpp, render.hpp,
-                 objects.hpp, pathfinding.hpp, people.hpp, settlement.hpp (M3), buildings.hpp (M4)
+                 objects.hpp, pathfinding.hpp, people.hpp, settlement.hpp (M3), buildings.hpp (M4),
+                 goods.hpp (varer, M5)
   src/           noise.cpp, hydrology.cpp, world.cpp (trinn 1–5), world_resources.cpp (trinn 6–10),
                  valley.cpp (dalkart, M2), render.cpp, world_internal.hpp,
                  objects.cpp, pathfinding.cpp, people.cpp, settlement.cpp (nybyggere, M3),
-                 buildings.cpp, settlement_jobs.cpp (bygg, arbeid og varer, M4)
+                 buildings.cpp, settlement_jobs.cpp (bygg, arbeid og varer, M4),
+                 settlement_needs.cpp (kalender og behov), settlement_farm.cpp (åker, ved, hus, M5)
   tools/         mapgen_cli.cpp – genererer kart fra kommandolinjen og skriver PPM-bilder
-  tests/         test_core.cpp (kart) og test_sim.cpp (M3–M4) – enkle tester uten rammeverk (ctest)
+  tests/         test_core.cpp (kart) og test_sim.cpp (M3–M5) – enkle tester uten rammeverk (ctest)
 extension/     GDExtension: tynt lag mellom core og Godot
   godot-cpp/     git-submodul (gren 4.5, fungerer med Godot 4.5+ inkl. 4.7)
   src/           register_types.cpp, sots_world.{h,cpp} (SotsWorld), sots_valley.{h,cpp} (SotsValley),
@@ -31,8 +33,9 @@ game/          Godot-prosjektet (åpne game/project.godot)
   bin/           sots.gdextension + kompilerte biblioteker (ikke i git)
   scenes/        map_view.tscn – kontinentkart (M1), valley_view.tscn – dalkart (M2)
   scripts/       map_view.gd, valley_view.gd, people_data.gd (leser data/*.json),
-                 buildings_layer.gd (tegner bygg, tomter, stabler og stokker, M4)
-  data/          names.json, traits.json, genes.json, buildings.json (byggtyper, M4)
+                 buildings_layer.gd (tegner bygg, tomter, stabler, stokker, åker og ved, M4–M5)
+  data/          names.json, traits.json, genes.json, buildings.json (byggtyper, M4),
+                 goods.json (varer, M5)
   shaders/       objects.gdshader – trær og steinblokker
   assets/        objects_atlas.png (plassholder, lages av tools/make_object_atlas.py)
   tests/         smoke_test.gd – røyktest (godot --headless --path game --script res://tests/smoke_test.gd)
@@ -75,6 +78,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M2 (dalkart): generatoren er laget i C++ og testet; dalvisningen åpnes fra kartet.
 - M3 (nybyggere som går): ferdig – bosetting, klokke, veifinning, personer, trær. Se `docs/STATUS.md`.
 - M4 (økonomi): ferdig – lager, tømmerhogst, tømmerhus, hogst, bæring, bygging, husholdninger flytter inn.
+- M5 (behov og årstider): ferdig – årstider, kulde, sult/varme/helse, død, åker, vedskjul, oppvarming.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -96,6 +100,12 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `get_ground_items()`, `get_stock_total()`, `get_carrying()`, `take_object_changes()`; `get_person`
   har `job` og `task`. Tømmerregnskapet (`start_timber + felt == lager + bakke + båret + levert`)
   sjekkes hvert tick i testene.
+  M5: `get_stock_totals()` (tommer/ved/korn), `get_carrying_goods()`, `get_needs()` (bit 1 sulten,
+  2 kald, 4 død), `get_alive_count()`, `is_game_over()`, `take_events()` (med norsk `text`),
+  `get_place_reason(type_id, x, y)`; `get_calendar()` har `season` og `season_day`; `get_buildings()`
+  har `stock`, `firewood`, `heated`, `field`, `growth`, `frost_day`, `grain_stack` m.m.; `get_person`
+  har `hunger`, `warmth`, `health`, `dead`. Vareregnskapet (`start + produsert == i verden + brukt + tapt`)
+  sjekkes i testene (`books_ok`).
 - Når Godot-editoren er åpen, er `game/bin/libsots…dll` låst. Gi den nytt navn (`.dll.old`) før
   `scons`, og slett `.old`-fila når editoren er lukket.
 - Veisøk har et telt budsjett (`SettlementParams::path_budget`, 6000 utvidede ruter per tick) i
