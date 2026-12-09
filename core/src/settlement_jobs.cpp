@@ -107,12 +107,15 @@ void Settlement::release_job(Agent& a) {
             b.reserved_tile[(j.target / cost_.w - b.y) * types_[b.type].w + j.target % cost_.w - b.x] = 0;
             break;
         }
-        case JobKind::HaulFromStack:
-            if (j.stage == 0) {
-                Building& b = buildings_[j.building];
-                (types_[b.type].field ? b.stack_reserved : b.firewood_reserved_out) -= j.amount;
-            }
+        case JobKind::HaulFromStack: {
+            Building& b = buildings_[j.building];
+            const bool field = types_[b.type].field;
+            if (j.stage == 0) (field ? b.stack_reserved : b.firewood_reserved_out) -= j.amount;
+            if (j.dest_building >= 0)
+                buildings_[j.dest_building].stock_reserved_in -=
+                    j.amount * goods_[gi(field ? Good::Grain : Good::Firewood)].weight;
             break;
+        }
         case JobKind::FetchTimber:
             if (j.stage == 0) --buildings_[j.building].stock_reserved_out[gi(Good::Timber)];
             --buildings_[j.dest_building].timber_reserved_in;
@@ -165,6 +168,11 @@ void Settlement::job_failed(int id) {
         case JobKind::Eat:
         case JobKind::WarmUp:  // bare hun venter; lageret og huset er åpne for de andre
             a.need_cooldown = p_.need_retry_ticks;
+            break;
+        case JobKind::Sow:
+        case JobKind::Harvest:  // ruta og åkeren merkes, så arbeiderne går til annet arbeid
+            unreachable_tiles_[j.target] = tick_ + p_.unreachable_ticks;
+            mark_unreachable(j.building);
             break;
         case JobKind::HaulFromStack:
         case JobKind::Chop:
@@ -491,6 +499,8 @@ void Settlement::arrive(int id) {
                 a.carry_good = Good::Firewood;
             }
             a.carry = j.amount;
+            // Plassen i lageret ble holdt; slipp den rett før leveringen reserverer på nytt
+            if (j.dest_building >= 0) buildings_[j.dest_building].stock_reserved_in -= a.carry * goods_[gi(a.carry_good)].weight;
             j = Job{};
             if (!job_deliver(id)) end_job(id);
             return;

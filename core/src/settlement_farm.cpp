@@ -64,7 +64,7 @@ void Settlement::field_day_tick() {
 bool Settlement::job_farmer(int id, Building& b) {
     Agent& a = agents_[id];
     const BuildingType& t = types_[b.type];
-    if (b.state != BuildingState::Done) return false;
+    if (b.state != BuildingState::Done || b.unreachable_until > tick_) return false;
     // 1. Høste nærmeste modne rute (om stakken har plass), 2. så nærmeste brakkrute (om det rekker å modnes)
     for (int pass = 0; pass < 2; ++pass) {
         const FieldTile want = pass == 0 ? FieldTile::Ripe : FieldTile::Fallow;
@@ -75,7 +75,7 @@ bool Settlement::job_farmer(int id, Building& b) {
         for (int k = 0; k < t.w * t.h; ++k) {
             if (b.field[k] != want || b.reserved_tile[k]) continue;
             int tile = (b.y + k / t.w) * cost_.w + b.x + k % t.w;
-            if (!passable(tile % cost_.w, tile / cost_.w)) continue;
+            if (!passable(tile % cost_.w, tile / cost_.w) || tile_unreachable(tile)) continue;
             float d = dist2(a.x, a.y, tile, cost_.w);
             if (best < 0 || d < best_d) { best = k; best_d = d; }
         }
@@ -104,11 +104,13 @@ bool Settlement::job_from_field(int id) {
     if (best < 0) return false;
     Building& b = buildings_[best];
     const int n = std::min(carry, b.grain_stack - b.stack_reserved);
-    if (nearest_store(a.x, a.y, Good::Grain, n * weight, false) < 0) return false;
+    const int s = nearest_store(a.x, a.y, Good::Grain, n * weight, false);
+    if (s < 0) return false;
     int tile = store_tile(b, a.x, a.y);
     if (tile < 0) return false;
     b.stack_reserved += n;
-    a.job = Job{JobKind::HaulFromStack, tile, b.id, -1, 0, 0, n};
+    buildings_[s].stock_reserved_in += n * weight;  // plassen holdes til hun er fremme
+    a.job = Job{JobKind::HaulFromStack, tile, b.id, s, 0, 0, n};
     request_path(id, tile);
     return true;
 }
@@ -235,11 +237,13 @@ bool Settlement::job_from_shed(int id) {
     if (best < 0) return false;
     Building& b = buildings_[best];
     const int n = std::min(carry, b.firewood - b.firewood_reserved_out);
-    if (nearest_store(a.x, a.y, Good::Firewood, n * weight, false) < 0) return false;
+    const int s = nearest_store(a.x, a.y, Good::Firewood, n * weight, false);
+    if (s < 0) return false;
     int tile = access_tile(b, a.x, a.y);
     if (tile < 0) return false;
     b.firewood_reserved_out += n;
-    a.job = Job{JobKind::HaulFromStack, tile, b.id, -1, 0, 0, n};
+    buildings_[s].stock_reserved_in += n * weight;  // plassen holdes til hun er fremme
+    a.job = Job{JobKind::HaulFromStack, tile, b.id, s, 0, 0, n};
     request_path(id, tile);
     return true;
 }

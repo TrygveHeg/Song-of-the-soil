@@ -1671,6 +1671,54 @@ static void test_year_balance() {
     CHECK(share_alive[1] < 0.4);
 #endif
 }
+// Gjennomgang: henting fra kornstakk reserverer plass i lageret, så ingen blir stående med korn
+static void test_stack_haul_reserves_store() {
+    PeopleData d = test_people_data();
+    SettlementParams p;
+    p.start_goods = {0, 0, 1400};  // bare 40 enheter ledig i lageret
+    Settlement s(share(make_test_valley(160, 160)), d, default_building_types(), 16, p);
+    CHECK(s.start(80, 80));
+    make_field(s, 95, 80, 4);
+    int stuck_max = 0;
+    while (s.day_of_year() < 200) {
+        s.step();
+        int stuck = 0;
+        for (const Agent& a : s.agents())
+            if (a.carry > 0 && a.carry_good == Good::Grain && a.job.kind != JobKind::Deliver) ++stuck;
+        stuck_max = std::max(stuck_max, stuck);
+        if (!s.books_ok()) { CHECK(s.books_ok()); break; }
+    }
+    CHECK(stuck_max <= 1);
+}
+
+// Gjennomgang: åker bak en innsjø merkes «Kan ikke nås», og arbeiderne slutter å prøve
+static void test_field_unreachable() {
+    PeopleData d = test_people_data();
+    Valley v = make_test_valley(200, 160);
+    for (int y = 0; y < 160; ++y) set_lake(v, 100, y);
+    Settlement s(share(v), d, 16);
+    CHECK(s.start(60, 80));
+    const int aker = s.type_index("aker");
+    CHECK(s.can_place(aker, 130, 80));
+    s.command_place(aker, 130, 80);
+    s.step();
+    const int fid = s.building_at(130, 80);
+    s.debug_finish_building(fid);
+    s.command_set_workers(fid, 4);
+    s.debug_set_tick(tick_for_day(25));
+    bool marked = false;
+    for (int t = 0; t < 1000 && !marked; ++t) {
+        s.step();
+        marked = s.unreachable(s.buildings()[fid]);
+    }
+    CHECK(marked);
+    int sow_jobs = 0;
+    for (int t = 0; t < 500; ++t) {
+        s.step();
+        for (int w : s.buildings()[fid].workers) sow_jobs += s.agents()[w].job.kind == JobKind::Sow;
+    }
+    CHECK(sow_jobs == 0);
+}
 
 int main() {
     test_valley_unchanged();
@@ -1716,6 +1764,8 @@ int main() {
     test_m5_determinism();
     test_m5_performance();
     test_year_balance();
+    test_stack_haul_reserves_store();
+    test_field_unreachable();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;
