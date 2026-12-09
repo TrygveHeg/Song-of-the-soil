@@ -9,8 +9,8 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 6;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
-                                       // M11: størrelse, grunnmur, tilstand og vedlikehold; M12: beite (seter bruker fjøsets felt)
+constexpr uint32_t kSaveVersion = 7;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
+                                       // M11: størrelse, grunnmur, tilstand og vedlikehold; M12: beite (seter bruker fjøsets felt); M13: bro
 
 void put_goods(ByteWriter& w, const Goods& g) {
     for (int v : g) w.i32(v);

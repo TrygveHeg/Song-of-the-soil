@@ -94,6 +94,8 @@ void Settlement::remove_building(int id, bool collapsed) {
                 regions_[i] = std::isinf(cost_[i]) ? -1 : region;
             }
         }
+    // M13: en ferdig bro er borte – vannet deler områdene igjen, og folk på feil side reddes hjem
+    if (t.bridge && b.state == BuildingState::Done) relabel_regions();
     // 5. Tømmer på bakken midt i fotavtrykket
     // M11: ferdig bygg: halve kostnaden × tilstanden (et råttent bygg gir lite); sammenfall: ingenting
     const int back = b.state == BuildingState::Site ? b.timber_delivered
@@ -122,8 +124,10 @@ void Settlement::remove_building(int id, bool collapsed) {
     b.stock_reserved_out = {};
     if (back > 0) {
         int cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-        if (!passable(cx, cy)) {
-            const int tile = access_tile(b, cx + 0.5f, cy + 0.5f, -1);
+        if (!passable(cx, cy) || t.bridge) {
+            // M13: tømmer fra en bro legges på land, helst i bygdas område (aldri i vannet)
+            int tile = t.bridge ? access_tile(b, cx + 0.5f, cy + 0.5f, home_region_) : -1;
+            if (tile < 0) tile = access_tile(b, cx + 0.5f, cy + 0.5f, -1);
             if (tile >= 0) { cx = tile % cost_.w; cy = tile / cost_.w; }
         }
         ground_[cy * cost_.w + cx] += back;

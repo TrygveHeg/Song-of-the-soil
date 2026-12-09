@@ -4729,6 +4729,60 @@ static void test_bridge_walk() {
     CHECK(s.books_ok());
 }
 
+// ---- M13 oppgave 3: bro som forsvinner -----------------------------------------------------
+// Bro ferdig og et hus på andre siden; kjører til noen er på andre siden (x > 63)
+static int someone_across(const Settlement& s) {
+    for (size_t k = 0; k < s.agents().size(); ++k)
+        if (s.agents()[k].state != AgentState::Dead && s.agents()[k].x > 63.f) return static_cast<int>(k);
+    return -1;
+}
+
+static bool all_home(const Settlement& s) {
+    for (const Agent& a : s.agents()) {
+        if (a.state == AgentState::Dead) continue;
+        const int x = static_cast<int>(std::floor(a.x)), y = static_cast<int>(std::floor(a.y));
+        if (std::isinf(s.cost()(x, y)) || s.regions()(x, y) != s.home_region()) return false;
+    }
+    return true;
+}
+
+static void test_bridge_demolish_rescues() {
+    PeopleData d = test_people_data();
+    SettlementParams p = river_params();
+    p.start_goods = {60, 40, 900, 0};
+    Settlement s(share(river_valley(50.f)), d, default_building_types(), 5, p);
+    CHECK(s.start(30, 40));
+    const int b = finish_bridge(s, 60, 40, 3, 1);
+    CHECK(b >= 0);
+    s.command_place(s.type_index("tommerhus"), 80, 40);
+    for (int t = 0; t < 4000 && someone_across(s) < 0; ++t) s.step();
+    CHECK(someone_across(s) >= 0);
+    s.command_demolish(b);
+    s.step();
+    CHECK(s.buildings()[b].state == BuildingState::Removed);
+    CHECK(std::isinf(s.cost()(61, 40)) && s.regions()(80, 40) != s.home_region());
+    CHECK(someone_across(s) < 0 && all_home(s));
+    // Tømmeret fra rivingen (halve kostnaden) ligger på land i bygdas område
+    for (const auto& [tile, n] : s.ground_items()) {
+        const int x = tile % 120, y = tile / 120;
+        CHECK(!std::isinf(s.cost()(x, y)) && s.regions()(x, y) == s.home_region());
+    }
+    CHECK(s.books_ok());
+    for (int t = 0; t < 1500; ++t) s.step();
+    CHECK(all_home(s) && s.books_ok());
+}
+
+static void test_bridge_collapse() {
+    PeopleData d = test_people_data();
+    Settlement s(share(river_valley(50.f)), d, default_building_types(), 5, river_params());
+    CHECK(s.start(30, 40));
+    const int b = finish_bridge(s, 60, 40, 3, 1);
+    CHECK(b >= 0 && s.regions()(80, 40) == s.home_region());
+    s.collapse(b);
+    CHECK(std::isinf(s.cost()(61, 40)) && s.regions()(80, 40) != s.home_region());
+    CHECK(s.regions()(30, 40) == s.home_region() && all_home(s) && s.books_ok());
+}
+
 // ---- M12 oppgave 2: buføring, heimføring og melk på setra --------------------------------
 struct SeterVillage {
     std::unique_ptr<Settlement> s;
@@ -4938,6 +4992,32 @@ static void test_save_m12_roundtrip() {
     CHECK(load_bytes(v, old, &err) == nullptr && err == "annen versjon (5)");
 }
 
+// M13: lagring med ferdig bro; versjon 6 avvises
+static void test_save_m13_roundtrip() {
+    PeopleData d = test_people_data();
+    SettlementParams p = river_params();
+    auto v = share(river_valley(50.f));
+    Settlement s(v, d, default_building_types(), 5, p);
+    CHECK(s.start(30, 40));
+    CHECK(finish_bridge(s, 60, 40, 3, 1) >= 0);
+    for (int t = 0; t < 200; ++t) s.step();
+    const std::vector<uint8_t> bytes = s.save();
+    std::string err;
+    auto l = Settlement::load(v, test_people_data(), default_building_types(), p, bytes.data(), bytes.size(), &err);
+    CHECK(l != nullptr);
+    if (!l) return;
+    CHECK(l->state_hash() == s.state_hash() && l->save() == bytes);
+    CHECK(l->home_region() == s.home_region() && l->regions()(80, 40) == l->home_region());
+    for (int t = 0; t < 2000; ++t) {
+        s.step();
+        l->step();
+    }
+    CHECK(l->state_hash() == s.state_hash());
+    std::vector<uint8_t> old = bytes;
+    old[4] = 6; old[5] = old[6] = old[7] = 0;
+    CHECK(load_bytes(v, old, &err) == nullptr && err == "annen versjon (6)");
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -5101,6 +5181,9 @@ int main() {
     test_bridge_site_keeps_water();
     test_bridge_joins_regions();
     test_bridge_walk();
+    test_bridge_demolish_rescues();
+    test_bridge_collapse();
+    test_save_m13_roundtrip();
     test_buforing();
     test_seter_midsummer();
     test_cows_home();

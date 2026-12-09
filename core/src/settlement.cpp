@@ -157,6 +157,40 @@ void Settlement::relabel_regions() {
             }
     unreachable_tiles_.clear();
     for (Building& b : buildings_) b.unreachable_until = -1;
+    rescue_agents();
+}
+
+void Settlement::rescue_agents() {
+    if (home_region_ < 0) return;
+    for (size_t k = 0; k < agents_.size(); ++k) {
+        Agent& a = agents_[k];
+        if (a.state == AgentState::Dead) continue;
+        const int ax = static_cast<int>(std::floor(a.x)), ay = static_cast<int>(std::floor(a.y));
+        if (passable(ax, ay) && regions_(ax, ay) == home_region_) continue;
+        // Nærmeste rute i bygdas område, ringer utover uten grense; ellers husholdningens hjem
+        int px = -1, py = -1;
+        const int rmax = std::max(cost_.w, cost_.h);
+        for (int r = 1; r <= rmax && px < 0; ++r)
+            for (int y = ay - r; y <= ay + r && px < 0; ++y)
+                for (int x = ax - r; x <= ax + r; ++x) {
+                    if (std::max(std::abs(x - ax), std::abs(y - ay)) != r) continue;
+                    if (!passable(x, y) || regions_(x, y) != home_region_) continue;
+                    px = x;
+                    py = y;
+                    break;
+                }
+        if (px < 0) {
+            const int hh = founders_.people[k].household;
+            px = hh >= 0 ? founders_.households[hh].home_x : ox_;
+            py = hh >= 0 ? founders_.households[hh].home_y : oy_;
+        }
+        if (active_search_ == static_cast<int>(k)) active_search_ = -1;
+        release_job(a);   // det som bæres, beholdes
+        set_idle(a);
+        a.wait = 0;
+        a.x = px + 0.5f;
+        a.y = py + 0.5f;
+    }
 }
 
 int Settlement::bridge_problem(int type, int x, int y, int w, int h) const {
@@ -627,6 +661,7 @@ uint64_t Settlement::state_hash() const {
         for (size_t i = 0; i < n; ++i) { h ^= b[i]; h *= 1099511628211ULL; }
     };
     mix(&tick_, sizeof tick_);
+    mix(&home_region_, sizeof home_region_);   // M13: bro endrer bygdas område
     // M10: vær
     const uint64_t wr = weather_rng_.raw_state();
     mix(&wr, sizeof wr);
@@ -674,6 +709,8 @@ uint64_t Settlement::state_hash() const {
         mix(&b.type, sizeof b.type);
         mix(&b.x, sizeof b.x);
         mix(&b.y, sizeof b.y);
+        mix(&b.w, sizeof b.w);   // M13: størrelse (M11)
+        mix(&b.h, sizeof b.h);
         mix(&b.state, sizeof b.state);
         mix(&b.timber_delivered, sizeof b.timber_delivered);
         mix(&b.work_done, sizeof b.work_done);
