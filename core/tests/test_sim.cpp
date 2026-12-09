@@ -1120,6 +1120,7 @@ static void test_goods_store() {
 
     // Lager nesten fullt av korn: 10 enheter ledig gir plass til 2 tømmer (reservert inn teller med)
     p.start_goods = {0, 0, 150};
+    p.grain_spoil_per_day = 0;  // M8: eksakte kornmengder
     Settlement g(share(forest_valley(160, 0.3, 4, 21)), d, small_store_types(), 5, p);
     CHECK(g.start(60, 60));
     CHECK(g.store_free(g.buildings()[0]) == 10);
@@ -1315,7 +1316,9 @@ static int make_field(Settlement& s, int x0, int y0, int workers) {
 
 static void test_field_cycle() {
     PeopleData d = test_people_data();
-    Settlement s(share(make_test_valley(160, 160)), d, 16);  // grow_days 150, fertilitet 0,5
+    SettlementParams no_spoil;
+    no_spoil.grain_spoil_per_day = 0;  // M8: regnestykket under teller ikke svinn
+    Settlement s(share(make_test_valley(160, 160)), d, 16, no_spoil);  // grow_days 150, fertilitet 0,5
     CHECK(s.start(80, 80));
     const int fid = make_field(s, 95, 80, 4);
     CHECK(fid >= 0);
@@ -2955,6 +2958,73 @@ static void test_quarry_clears_boulders() {
         for (int xx = px; xx < px + 3; ++xx) CHECK(object_kind(s.objects()(xx, yy)) != kOBoulder);
     CHECK(books);
 }
+// M8: kornsvinn. Ingen spiser (sulten står stille), all mat i lagrene.
+static SettlementParams spoil_params(int grain) {
+    SettlementParams p;
+    p.start_goods = {0, 0, grain, 0};
+    p.hunger_days = 100000;
+    return p;
+}
+
+static void run_days(Settlement& s, int days) {
+    const int target = s.day_of_year() + days;
+    while (s.day_of_year() < target) s.step();
+}
+
+static void test_spoil_store() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 5, spoil_params(1000));
+    CHECK(s.start(80, 80));
+    run_days(s, 100);
+    const int lost = 1000 - s.stock_totals()[gi(Good::Grain)];
+    std::printf("svinn: %d av 1000 korn på 100 dager i lageret (spoiled_year %d)\n", lost, s.overview().spoiled_year);
+    CHECK(lost >= 46 && lost <= 52);
+    CHECK(s.overview().spoiled_year == lost);
+    CHECK(s.books_ok());
+}
+
+static void test_spoil_storehouses() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 5, spoil_params(1000));
+    CHECK(s.start(80, 80));
+    const int barn = make_done(s, "kornlave", 66, 66, 0);
+    const int bur = make_done(s, "stabbur", 94, 94, 0);
+    CHECK(barn >= 0 && bur >= 0);
+    s.debug_move_stock(0, barn, Good::Grain, 600);
+    s.debug_move_stock(0, bur, Good::Grain, 200);
+    run_days(s, 100);
+    const int in_store = s.buildings()[0].stock[gi(Good::Grain)], in_barn = s.buildings()[barn].stock[gi(Good::Grain)];
+    const int in_bur = s.buildings()[bur].stock[gi(Good::Grain)];
+    std::printf("svinn: lager 200 → %d, kornlåve 600 → %d, stabbur 200 → %d\n", in_store, in_barn, in_bur);
+    CHECK(200 - in_store >= 8 && 200 - in_store <= 11);
+    CHECK(600 - in_barn >= 4 && 600 - in_barn <= 7);
+    CHECK(in_bur == 200);
+    CHECK(s.books_ok());
+}
+
+// Gjennomgang: korn som er reservert for henting (spising, bæring) råtner ikke
+static void test_spoil_skips_reserved() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 5, spoil_params(1000));
+    CHECK(s.start(80, 80));
+    s.debug_reserve_out(0, Good::Grain, 1000);
+    run_days(s, 50);
+    CHECK(s.buildings()[0].stock[gi(Good::Grain)] == 1000);
+    CHECK(s.overview().spoiled_year == 0);
+}
+
+static void test_spoil_resets_year() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 5, spoil_params(1000));
+    CHECK(s.start(80, 80));
+    while (s.day_of_year() < 364) s.step();
+    const int before = s.overview().spoiled_year;
+    while (s.day_of_year() != 1) s.step();
+    std::printf("svinn: %d i år 1, %d etter nyttår\n", before, s.overview().spoiled_year);
+    CHECK(before > 100);
+    CHECK(s.overview().spoiled_year < 5);
+    CHECK(s.overview().stone == 0);
+}
 
 int main() {
     test_valley_unchanged();
@@ -3050,6 +3120,10 @@ int main() {
     test_quarry_full_stack();
     test_quarry_store_demolished();
     test_quarry_clears_boulders();
+    test_spoil_store();
+    test_spoil_storehouses();
+    test_spoil_skips_reserved();
+    test_spoil_resets_year();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;

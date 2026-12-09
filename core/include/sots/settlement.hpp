@@ -64,6 +64,7 @@ struct Overview {
     float grain_per_day = 0, firewood_per_day = 0;
     float food_days = -1, firewood_days = -1;
     int births_year = 0, deaths_year = 0;
+    int stone = 0, spoiled_year = 0;     // M8: stein i bygda, korn tapt til svinn i år
 };
 
 // Behov per person (M5), alle i [0, 1]
@@ -101,7 +102,7 @@ struct SettlementParams {
     float eat_at = 0.6f, start_hunger_max = 0.3f;
     int eat_ticks = 30;
     float cold_out_days = 4, cold_heated_days = 20, warm_up_days = 1, warm_mild_days = 2;
-    float warm_up_at = 0.4f, warm_up_done = 0.95f;
+    float warm_up_at = 0.5f, warm_up_done = 0.95f;
     float starve_days = 8, freeze_days = 3, heal_days = 10;   // helse 1 → 0 (sult, kulde), 0 → 1
     int need_retry_ticks = 200;             // pause etter et Spis/Varm deg-søk som ikke nådde fram
     // M5: åker – frostfri fra field_start_day til field_start_day + snitt grow_days (høyst field_max_grow)
@@ -206,6 +207,12 @@ public:
     // Behov, død og hendelser (M5, settlement_needs.cpp)
     const std::vector<Needs>& needs() const { return needs_; }
     void debug_set_needs(int id, const Needs& n) { needs_[id] = n; }   // bare for tester
+    // M8, bare for tester: flytt varer mellom lagre (regnskapet holder), reserver varer for henting
+    void debug_move_stock(int from, int to, Good g, int n) {
+        buildings_[from].stock[gi(g)] -= n;
+        buildings_[to].stock[gi(g)] += n;
+    }
+    void debug_reserve_out(int building, Good g, int n) { buildings_[building].stock_reserved_out[gi(g)] += n; }
     int alive_count() const;
     bool game_over() const { return alive_count() == 0; }
     std::vector<Event> take_events();
@@ -236,6 +243,7 @@ public:
     float grain_per_day() const;                      // alle levende: korn per dag
     float firewood_per_day(bool winter) const;        // bebodde hus: ved per dag (winter: full vinterkulde, ellers kulden nå)
     Overview overview() const;
+    void spoil_day();                                 // M8: kornsvinn i lager og åkerstakker, én gang per dag
     void debug_set_traits(int id, std::vector<int> traits) { founders_.people[id].traits = std::move(traits); }
 
 private:
@@ -351,6 +359,7 @@ private:
     std::vector<Event> events_;
     int last_day_ = 0;
     int births_year_ = 0, deaths_year_ = 0;  // M7: nullstilles dag 0
+    int grain_spoiled_year_ = 0;              // M8: nullstilles dag 0
     // M6: egenskaper med virkning (indeks i traits.json, -1 om de mangler)
     int t_short_ = -1, t_frugal_ = -1, t_healthy_ = -1, t_strong_ = -1, t_handy_ = -1;
 };

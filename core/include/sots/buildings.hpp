@@ -56,6 +56,7 @@ struct Building {
     // M8: steinbrudd: stein i stakken, reservert for bæring, stein under arbeid, og rikhet (fast fra plassering)
     int stone_stack = 0, stone_stack_reserved = 0, quarry_reserved = 0;
     float quarry_richness = 0;
+    float spoil_acc = 0;                                    // M8: påbegynt kornsvinn (lager og åkerstakk)
     int work_done = 0;
     int workers_wanted = 0;
     std::vector<int> workers;                               // person-id

@@ -121,11 +121,44 @@ Overview Settlement::overview() const {
     if (o.firewood_per_day > 0) o.firewood_days = o.firewood / o.firewood_per_day;
     o.births_year = births_year_;
     o.deaths_year = deaths_year_;
+    o.stone = static_cast<int>(goods_in_world(Good::Stone));
+    o.spoiled_year = grain_spoiled_year_;
     return o;
 }
 
+void Settlement::spoil_day() {
+    const int g = gi(Good::Grain);
+    for (Building& b : buildings_) {
+        if (b.state != BuildingState::Done) continue;
+        const BuildingType& t = types_[b.type];
+        int* stock;
+        int avail;
+        float factor;
+        if (t.capacity_per_tile > 0 && t.takes(Good::Grain)) {
+            stock = &b.stock[g];
+            avail = b.stock[g] - b.stock_reserved_out[g];   // det noen er på vei for å hente, røres ikke
+            factor = t.spoil_factor;
+        } else if (t.field) {
+            stock = &b.grain_stack;
+            avail = b.grain_stack - b.stack_reserved;
+            factor = 1.f;
+        } else {
+            continue;
+        }
+        if (avail <= 0 || factor <= 0) continue;
+        b.spoil_acc += avail * p_.grain_spoil_per_day * factor;
+        const int n = std::min(avail, static_cast<int>(b.spoil_acc));
+        if (n <= 0) continue;
+        b.spoil_acc -= n;
+        *stock -= n;
+        lost_[g] += n;
+        grain_spoiled_year_ += n;
+    }
+}
+
 void Settlement::new_day() {
-    if (day_of_year() == 0) births_year_ = deaths_year_ = 0;
+    if (day_of_year() == 0) births_year_ = deaths_year_ = grain_spoiled_year_ = 0;
+    spoil_day();
     field_day_tick();
     old_age_day();
     pair_day();
