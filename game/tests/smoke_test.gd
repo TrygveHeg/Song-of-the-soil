@@ -97,6 +97,26 @@ func _init() -> void:
 	assert(s2.get_load_error() != "" and s2.get_tick() == s.get_tick())
 	s.step(400)
 	print("Bygg: ", s.get_buildings()[1], "  tømmer i lager: ", s.get_stock_total(), "  stokker: ", s.get_ground_items().size(), "  endringer: ", s.take_object_changes().size())
+	# Gjennomgang M9: arbeiderne på slåttenga har riktig tittel
+	var mt := Vector2i(-1, -1)
+	for r in range(8, 60):
+		for dx in range(-r, r + 1):
+			if mt.x < 0 and s.can_place("slatteng", o.x + dx, o.y + r):
+				mt = Vector2i(o.x + dx, o.y + r)
+	assert(mt.x >= 0)
+	s.place_building("slatteng", mt.x, mt.y)
+	s.step(1)
+	var mid := s.get_building_at(mt.x, mt.y)
+	for i in 60:
+		if s.get_buildings()[mid]["state"] != "ferdig":
+			s.step(100)
+	assert(s.get_buildings()[mid]["state"] == "ferdig")
+	s.set_workers(mid, 2)
+	s.step(40)   # arbeidere fordeles med jevne mellomrom (assign_interval)
+	var titled := false
+	for i in s.get_person_count():
+		titled = titled or String(s.get_person(i)["job"]).begins_with("slåttekar på")
+	assert(titled, "ingen slåttekar")
 	w.generate(42, {})
 	assert(w.get_info()["shape"] == info["shape"])  # deterministisk
 	print("RØYKTEST OK -> ", ProjectSettings.globalize_path("user://smoke_terreng.png"))

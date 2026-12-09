@@ -219,6 +219,18 @@ func _initialize() -> void:
 	var fjos_text: String = view.get_node("UI/Building/VBox/Text").text
 	assert(fjos_text.contains("Kyr: 0/6") and fjos_text.contains("Tømmer: 0/20"), fjos_text)
 	view.select_building(-1)
+	# Gjennomgang: en ny slåtteng før dag 80 er ikke «slått», graset vokser
+	var meadow_tile := _find_place(s, "slatteng", o + Vector2i(-24, -20))
+	view.begin_placement("slatteng")
+	assert(view.place_at(meadow_tile))
+	view.cancel_placement()
+	s.step(1)
+	view.select_building(s.get_building_at(meadow_tile.x, meadow_tile.y))
+	var mb: Dictionary = s.get_buildings()[s.get_building_at(meadow_tile.x, meadow_tile.y)]
+	var spring := "\n".join(view.meadow_lines(mb, 30))
+	assert(spring.contains("Graset vokser") and not spring.contains("slått 64"), spring)
+	assert("\n".join(view.meadow_lines(mb, 90)).contains("Modent gras"))
+	view.select_building(-1)
 
 	# M7: rive. Lageret med korn kan ikke rives (knappen er av, grunnen i verktøytipset); en ny tomt kan.
 	view.select_building(0)

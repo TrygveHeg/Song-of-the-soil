@@ -2918,8 +2918,13 @@ static void test_barn_calves() {
     Settlement full(mild_valley(), d, default_building_types(), 21, p);
     CHECK(full.start(80, 80));
     const int fb = barn_at(full, 0);
-    run_to_day(full, 60);  // fullt fjøs: ingen kalver
-    CHECK(full.buildings()[fb].cows == 6 && full.calves_year() == 0);
+    run_to_day(full, 60);  // gjennomgang: fullt fjøs – kalvene blir løse kyr
+    CHECK(full.buildings()[fb].cows == 6 && full.calves_year() == 3 && full.loose_cows() == 3);
+    const int second = make_done(full, "fjos", full.origin_x() - 14, full.origin_y(), 0);
+    CHECK(second >= 0);
+    run_to_day(full, 62);   // de løse flytter inn i det nye fjøset
+    CHECK(full.buildings()[second].cows == 3 && full.loose_cows() == 0 && full.cows_total() == 9);
+    CHECK(full.books_ok());
 }
 
 // Riving: kyrne blir løse, høyet i fjøset er tapt, høy på vei leveres til lager; ost i stakken stopper riving

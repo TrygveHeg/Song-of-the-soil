@@ -196,7 +196,7 @@ func _draw_meadow(b: Dictionary, r: Rect2) -> void:
 			draw_line(t.position + Vector2(0.7, 0.8), t.position + Vector2(0.65, 0.35), MEADOW, 0.08)
 		else:
 			draw_rect(t, MEADOW)
-			if b["state"] == "ferdig":
+			if b["state"] == "ferdig" and b["day"] >= b["sow_start"] + b["crop_days"]:   # slått (ikke voksende) gras
 				draw_line(t.position + Vector2(0.0, 0.5), t.position + Vector2(1.0, 0.5), MEADOW_CUT, 0.06)
 	draw_rect(r, FENCE, false, 0.12)
 	if b["grain_stack"] > 0:

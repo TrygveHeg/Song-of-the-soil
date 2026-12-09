@@ -443,8 +443,11 @@ String SotsSettlement::job_text(int id) const {
     int wp = sim_->workplace(id);
     if (wp >= 0) {
         const sots::BuildingType& t = sim_->building_types()[sim_->buildings()[wp].type];
+        if (t.meadow) return String::utf8("slåttekar på ") + building_label(wp);
         if (t.field) return String::utf8("åkerarbeider på ") + building_label(wp);
         if (t.firewood_per_timber > 0) return String::utf8("vedhugger ved ") + building_label(wp);
+        if (t.quarry) return String::utf8("steinhogger ved ") + building_label(wp);
+        if (t.cows_capacity > 0) return String::utf8("fjøsarbeider ved ") + building_label(wp);
         return String::utf8("tømmerhogger ved ") + building_label(wp);
     }
     if (sim_->can_work(id)) return "arbeidsfolk";
@@ -603,6 +606,7 @@ Array SotsSettlement::get_buildings() const {
             d["frost_day"] = b.frost_day;
             d["sow_start"] = sim_->params().field_start_day;
             d["crop_days"] = t.crop_days;
+            d["day"] = sim_->day_of_year();
             d["sow_ok"] = b.state == sots::BuildingState::Done && sim_->sow_allowed(b);
             d["grain_stack"] = b.grain_stack;
             d["stack_capacity"] = t.stack_capacity;

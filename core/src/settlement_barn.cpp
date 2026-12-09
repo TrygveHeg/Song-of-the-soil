@@ -58,14 +58,17 @@ void Settlement::barn_day() {
         loose_hungry_days_ = 0;
         events_.push_back({tick_, EventKind::CowDied, -1, 0});
     }
-    // 3. Kalver første sommerdag i fjøs der kyrne er mette
+    // 3. Kalver første sommerdag i fjøs der kyrne er mette: én per to kyr. Kalver som ikke får plass, blir løse
+    //    kyr og flytter inn i neste fjøs med plass (ellers kunne buskapen aldri vokse forbi ett fjøs).
     if (d == 60)
         for (Building& b : buildings_) {
             const BuildingType& t = types_[b.type];
             if (b.state != BuildingState::Done || t.cows_capacity <= 0 || b.hungry_days > 0) continue;
-            const int n = std::min(b.cows / 2, t.cows_capacity - b.cows);
+            const int n = b.cows / 2;
             if (n <= 0) continue;
-            b.cows += n;
+            const int fit = std::min(n, t.cows_capacity - b.cows);
+            b.cows += fit;
+            loose_cows_ += n - fit;
             calves_year_ += n;
             events_.push_back({tick_, EventKind::Calves, b.id, n});
         }

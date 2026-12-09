@@ -338,6 +338,19 @@ static func _days_long(d: float) -> String:
 	return " – ikke i bruk ennå" if d < 0.0 else " – holder i %d dager" % floori(d)
 
 
+## Slåttenga i byggpanelet (dag = årets dag, 0-basert). Før modningsdagen vokser graset; etter er brakkruter slått.
+static func meadow_lines(b: Dictionary, day: int) -> Array[String]:
+	var f: Array = Array(b["field"])
+	var ripe: int = b["sow_start"] + b["crop_days"]
+	var out: Array[String] = []
+	if day < ripe:
+		out.append("Graset vokser – modent dag %d, frost dag %d" % [ripe + 1, b["frost_day"]])
+	else:
+		out.append("Modent gras %d, slått %d (frost dag %d)" % [f.count(2), f.count(0), b["frost_day"]])
+	out.append("Høy i stakken: %d/%d" % [b["grain_stack"], b["stack_capacity"]])
+	return out
+
+
 ## Riv valgt bygg (kommando, utføres neste tick)
 func _on_demolish() -> void:
 	if settlement == null or _selected_building < 0:
@@ -512,10 +525,7 @@ func _update_building_panel() -> void:
 			if b["hungry_days"] > 0:
 				lines.append("Sulter: %d dager" % b["hungry_days"])
 	if b.has("field") and b["meadow"]:
-		var f: Array = Array(b["field"])
-		lines.append("Graset er modent dag %d, frost dag %d" % [b["sow_start"] + b["crop_days"] + 1, b["frost_day"]])
-		lines.append("Modent gras %d, slått %d" % [f.count(2), f.count(0)])
-		lines.append("Høy i stakken: %d/%d" % [b["grain_stack"], b["stack_capacity"]])
+		lines.append_array(meadow_lines(b, int(settlement.get_calendar()["day"])))
 	elif b.has("field"):
 		var f: Array = Array(b["field"])
 		lines.append("Frostfri: dag %d–%d%s" % [b["sow_start"] + 1, b["frost_day"], "  (såtid)" if b["sow_ok"] else ""])

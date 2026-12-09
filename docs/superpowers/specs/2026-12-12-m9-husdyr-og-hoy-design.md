@@ -160,3 +160,5 @@ vare); her er kjeden høy → kyr → ost.
    er høy i lager, slåttengstakker og fjøs. Balansetesten skriver ut hvor mange kyr én slåtteng fôrer.
    *(Claudes valg)*
 9. Tester som endres: antall varer (6) og byggtyper (10), avvist versjon (nå 2).
+10. **Etter sluttgjennomgangen:** kalver som ikke får plass i fjøset, blir løse kyr (som flytter inn i neste
+    fjøs med plass); ellers kunne buskapen aldri vokse forbi ett fjøs. *(Claudes valg)*
