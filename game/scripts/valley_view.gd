@@ -46,6 +46,7 @@ const COLOR_GRAIN := Color(0.90, 0.78, 0.35)
 const COLOR_STONE := Color(0.62, 0.62, 0.60)
 const COLOR_HAY := Color(0.72, 0.74, 0.38)
 const COLOR_CHEESE := Color(0.95, 0.85, 0.45)
+const COLOR_GRASS := Color(0.40, 0.62, 0.25)   # M10: slått gras som bæres
 const COLOR_HUNGRY := Color(0.95, 0.25, 0.20)
 const COLOR_COLD := Color(0.35, 0.65, 1.0)
 const COLOR_WARN := Color(1.0, 0.45, 0.35)
@@ -158,6 +159,7 @@ func _ready() -> void:
 	terrain.texture = ImageTexture.create_from_image(valley.get_terrain_image())
 	set_object_image(valley.get_object_image())
 	camera.position = Vector2(valley.get_width(), valley.get_height()) * 0.5
+	buildings_layer.map_size = Vector2(valley.get_width(), valley.get_height())   # M10: værsløret
 	camera.zoom = Vector2(0.8, 0.8)
 	_update_object_detail()
 	var i := valley.get_info()
@@ -324,7 +326,8 @@ func overview_text() -> String:
 		"Ved: %d, %.1f per vinterdag%s" % [o["firewood"], o["firewood_per_day"], _days_long(o["firewood_days"])],
 		"Stein: %d" % o["stone"],
 		"Kyr: %d (%d uten fjøs)" % [o["cows"], o["loose_cows"]],
-		"Høy: %d, %.1f per vinterdag%s" % [o["hay"], o["hay_per_day"], _days_long(o["hay_days"])],
+		"Høy: %d i hus, %d tørker, %.1f per vinterdag%s" % [o["hay"], o["hay_drying"], o["hay_per_day"],
+			_days_long(o["hay_days"])],
 		"Ost: %d" % o["cheese"],
 		"Kalver i år: %d, døde kyr i år: %d" % [o["calves_year"], o["cows_died_year"]],
 		"Svinn i år: %d korn" % o["spoiled_year"],
@@ -347,7 +350,16 @@ static func meadow_lines(b: Dictionary, day: int) -> Array[String]:
 		out.append("Graset vokser – modent dag %d, frost dag %d" % [ripe + 1, b["frost_day"]])
 	else:
 		out.append("Modent gras %d, slått %d (frost dag %d)" % [f.count(2), f.count(0), b["frost_day"]])
-	out.append("Høy i stakken: %d/%d" % [b["grain_stack"], b["stack_capacity"]])
+	out.append("Gras i stakken: %d/%d" % [b["grain_stack"], b["stack_capacity"]])
+	return out
+
+
+## Hesja i byggpanelet (M10): gras, tørrhet og om høyet kan tas inn (tørt og de siste tre dagene tørre)
+static func rack_lines(b: Dictionary, dry_streak: int) -> Array[String]:
+	var out: Array[String] = ["Gras: %d/%d" % [b["hay"], b["hay_capacity"]]]
+	if b["hay"] > 0:
+		out.append("Tørrhet: %d %%" % floori(float(b["dryness"]) * 100.0 + 0.5))
+		out.append("Kan tas inn: %s (%d av 3 tørre dager)" % ["ja" if b["ready"] else "nei", mini(dry_streak, 3)])
 	return out
 
 
@@ -524,6 +536,8 @@ func _update_building_panel() -> void:
 			lines.append("Ost i stakken: %d/%d" % [b["cheese_stack"], b["cheese_capacity"]])
 			if b["hungry_days"] > 0:
 				lines.append("Sulter: %d dager" % b["hungry_days"])
+	if b["hay_rack"]:
+		lines.append_array(rack_lines(b, int(settlement.get_weather()["dry_streak"])))
 	if b.has("field") and b["meadow"]:
 		lines.append_array(meadow_lines(b, int(settlement.get_calendar()["day"])))
 	elif b.has("field"):
@@ -602,6 +616,8 @@ func _draw_carry() -> void:
 				carry_layer.draw_circle(p + Vector2(0.3, -0.1), 0.28, COLOR_HAY)
 			5:
 				carry_layer.draw_rect(Rect2(p + Vector2(0.12, -0.28), Vector2(0.36, 0.36)), COLOR_CHEESE)
+			6:
+				carry_layer.draw_circle(p + Vector2(0.3, -0.1), 0.28, COLOR_GRASS)
 			_:
 				carry_layer.draw_circle(p + Vector2(0.3, -0.1), 0.25, COLOR_GRAIN)
 
@@ -674,7 +690,20 @@ func _update_clock() -> void:
 	var cal := settlement.get_calendar()
 	var fart := "pause" if speed == 0 else "%d×" % speed
 	var season: String = cal["season"]
-	clock.text = "%s, dag %d – år %d   (%s)" % [season.capitalize(), cal["season_day"] + 1, cal["year"] + 1, fart]
+	clock.text = "%s, dag %d – år %d   (%s)   %s" % [season.capitalize(), cal["season_day"] + 1, cal["year"] + 1, fart,
+		weather_text(settlement.get_weather())]
+
+
+## «Regn   Varsel: 40 %, 35 %, 30 %» eller «Tørt (3 dager)   Varsel: …» (M10)
+static func weather_text(wx: Dictionary) -> String:
+	var w: String = wx["weather"]
+	var now := w.capitalize()
+	if w == "tørt":
+		now += " (%d %s)" % [wx["dry_streak"], "dag" if wx["dry_streak"] == 1 else "dager"]
+	var pct: Array[String] = []
+	for c in wx["rain_chance"]:
+		pct.append("%d %%" % roundi(float(c) * 100.0))
+	return "%s   Varsel: %s" % [now, ", ".join(pct)]
 
 
 ## Kort stolpe for et behov i [0, 1]: «███████░░░ 70 %»

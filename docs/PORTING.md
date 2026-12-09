@@ -168,7 +168,15 @@ Design: `docs/superpowers/specs/2026-12-12-m9-husdyr-og-hoy-design.md`, plan: `d
 - [x] Lagringsformat versjon 3
 - [x] Godot: byggmeny, ressurslinje, oversikt, byggpanel, tegning av fjøs, slåtteng og kyr, hendelser
 
-### Gjenstår / ideer
-1. [ ] M10: seter og stølsdrift (kyrne på fjellbeite om sommeren)
+## M10 – Vær og høyonn ✅
+Design: `docs/superpowers/specs/2026-12-13-m10-vaer-og-hoyonn-design.md`, plan: `docs/superpowers/plans/2026-12-13-m10-vaer-og-hoyonn.md`.
+- [x] Dagsvær (Markov-kjede, egen generator) og varsel for tre dager (`core/src/settlement_weather.cpp`)
+- [x] Varen gras og hesja; henging fra slåttengas stakk, nærmest slåttenga, ikke vått gras på nesten tørt
+- [x] Tørking, inn som høy etter tre tørre dager (til lager eller fjøs), råte i regnperioder, tap dag 210
+- [x] Lagringsformat versjon 4
+- [x] Godot: vær og varsel i klokkelinja, hesje i menyen, hesjepanel, tegning av hesjer, regnslør og snø
+
+### Gjenstår / ideer (M9)
+1. [ ] M12: seter og stølsdrift (kyrne på fjellbeite om sommeren)
 2. [ ] Kyr som egne figurer; beite som tømmes; slakt, kjøtt og skinn
 3. [ ] Balanse: ost er en sterk matkilde (6 kyr ≈ 1,5 ost per dag mot ≈ 2 måltider per dag for 50 folk)

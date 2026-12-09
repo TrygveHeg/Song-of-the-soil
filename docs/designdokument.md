@@ -1,6 +1,6 @@
-# Song Of The Soil – Designdokument v0.15
+# Song Of The Soil – Designdokument v0.16
 
-*Sist oppdatert: 8. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
+*Sist oppdatert: 9. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
 ## Visjon
 
@@ -261,7 +261,7 @@ Et **kompakt, oppdiktet kontinent** inspirert av norske landskap, ikke en kopi a
 Etter MVP:
 
 10. **M9 – Husdyr og høy:** Kyr i fjøs, slåtteng og høy, ost som mat. Høyet må i hus før vinteren, ellers dør dyrene. Grunnlaget for setra.
-11. **M10 – Vær og høyonn:** Dagsvær (tørt, regn, snø) fra seed og region, med varsel. Slått gras henges på hesjer og tørker i noen uker; det tas inn i løa bare etter tørre dager, og regn gir tap. *(Lagt inn i v0.15: M9 bærer høyet rett fra stakken, det er for enkelt.)*
+11. **M10 – Vær og høyonn:** Dagsvær (tørt, regn, snø) fra seed og region, med varsel. Slått gras henges på hesjer og tørker i noen uker; det tas inn i løa bare etter tørre dager, og regn gir tap. *(Lagt inn i v0.15: M9 bærer høyet rett fra stakken, det er for enkelt.)* ✅ Ferdig i v0.16.
 12. **M11 – Byggevalg, grunnmur og forfall:** Spilleren velger størrelse og utførelse på bygg. Trebygg uten steingrunnmur råtner og forfaller etter få år; vedlikehold koster tømmer.
 13. **M12 – Seter og stølsdrift:** Kyrne på fjellbeite om sommeren, slik at bygda kan slå høy på heimebøen.
 
@@ -284,6 +284,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.13:** Etter MVP: M9 Husdyr og høy (kyr, fjøs, slåtteng, høy, ost) og M10 Seter og stølsdrift. Setra forutsetter dyr, så husdyr kommer først. Seter tas ut av parkert-lista; husdyr utover kyr blir stående der. Design: `docs/superpowers/specs/2026-12-12-m9-husdyr-og-hoy-design.md`.
 - **v0.14:** M9 ferdig: kyr i fjøs, slåtteng og høy, ost som mat; uten høy dør kyrne om vinteren. Kornlåven tar også høy. Neste: M10 Seter og stølsdrift.
 - **v0.15:** Etter ønske fra Trygve: nytt kapittel «Vær, høyonn og byggeskikk». Høy må tørke på hesjer i noen uker og tas inn etter tørre dager (krever vær) – ny M10. Spilleren skal kunne velge størrelse og utførelse på bygg, og trebygg uten steingrunnmur råtner etter få år – ny M11. Seter flyttes til M12.
+- **v0.16:** M10 ferdig: dagsvær med varsel, gras på hesjer som tørker i et par uker og tas inn etter tre tørre dager, råte i lange regnperioder og tap ved vinter. Neste: M11 Byggevalg, grunnmur og forfall. Design: `docs/superpowers/specs/2026-12-13-m10-vaer-og-hoyonn-design.md`.
 
 ## Åpne spørsmål
 

@@ -4,6 +4,7 @@ extends Node2D
 ## røyk fra oppvarmede hus, og tre varer i lageret.
 ## M8: stein i lageret, steinbrudd (grop med blokker og stakk), kornlåve og stabbur, stein levert på tomta.
 ## M9: slåtteng, fjøs med høy, ost og kyr, løse kyr ved startlageret.
+## M10: hesjer (staur med gras, gulere jo tørrere) og vær: blått regnslør eller snøprikker over dalen.
 ## Få bygg, så alt tegnes med _draw; refresh() kalles noen ganger i sekundet fra dalvisningen.
 
 const WALL := Color(0.42, 0.29, 0.18)
@@ -39,17 +40,24 @@ const HAY := Color(0.72, 0.74, 0.38)
 const CHEESE := Color(0.95, 0.85, 0.45)
 const COW := Color(0.40, 0.25, 0.15)
 const COW_SPOT := Color(0.92, 0.90, 0.85)
+const RACK_POLE := Color(0.38, 0.27, 0.16)
+const GRASS_WET := Color(0.30, 0.55, 0.22)
+const RAIN_VEIL := Color(0.45, 0.55, 0.80, 0.12)
+const SNOW := Color(1.0, 1.0, 1.0, 0.75)
 
 var selected := -1
 var _buildings: Array = []
 var _ground: Array = []
 var _loose_cows := 0
+var _weather := "tørt"
+var map_size := Vector2.ZERO   # settes av dalvisningen (for værsløret)
 
 
 func refresh(s: SotsSettlement) -> void:
 	_buildings = s.get_buildings()
 	_ground = s.get_ground_items()
 	_loose_cows = s.get_loose_cows()
+	_weather = s.get_weather()["weather"]
 	queue_redraw()
 
 
@@ -63,6 +71,22 @@ func _draw() -> void:
 	if _loose_cows > 0 and not _buildings.is_empty():
 		var st: Dictionary = _buildings[0]
 		draw_cows(Vector2(st["x"] + st["w"] + 0.3, st["y"]), _loose_cows)
+	_draw_weather()
+
+
+## M10: lett blått slør når det regner, hvite prikker (fast mønster) når det snør
+func _draw_weather() -> void:
+	if map_size == Vector2.ZERO or _weather == "tørt":
+		return
+	if _weather == "regn":
+		draw_rect(Rect2(Vector2.ZERO, map_size), RAIN_VEIL)
+		return
+	draw_rect(Rect2(Vector2.ZERO, map_size), Color(1, 1, 1, 0.06))
+	var step := 14.0
+	for y in range(0, int(map_size.y / step)):
+		for x in range(0, int(map_size.x / step)):
+			var j := float((x * 7 + y * 13) % 11) / 11.0
+			draw_circle(Vector2((x + j) * step, (y + 1.0 - j) * step), 0.35, SNOW)
 
 
 func _draw_building(b: Dictionary) -> void:
@@ -83,6 +107,8 @@ func _draw_building(b: Dictionary) -> void:
 				_draw_meadow(b, r)
 			"fjos":
 				_draw_byre(b, r)
+			"hesje":
+				_draw_rack(b, r)
 			"vedskjul":
 				_draw_house(r, SHINGLE, WALL_DARK)
 				_draw_woodpile(Vector2(r.end.x + 0.1, r.position.y), int(b["firewood"]))
@@ -215,6 +241,19 @@ func _draw_byre(b: Dictionary, r: Rect2) -> void:
 	for i in mini(int(b["cheese_stack"]), 6):
 		draw_rect(Rect2(r.position.x + 0.2 + 0.35 * i, r.end.y + 0.1, 0.28, 0.28), CHEESE)
 	draw_cows(Vector2(r.position.x, r.end.y + 0.6), int(b["cows"]))
+
+
+## Hesje: staur langs midten, graset som en grønn stripe (gulere jo tørrere, tykkere jo mer)
+func _draw_rack(b: Dictionary, r: Rect2) -> void:
+	var vertical: bool = r.size.y >= r.size.x
+	var a := Vector2(r.get_center().x, r.position.y + 0.2) if vertical else Vector2(r.position.x + 0.2, r.get_center().y)
+	var e := Vector2(r.get_center().x, r.end.y - 0.2) if vertical else Vector2(r.end.x - 0.2, r.get_center().y)
+	if b["hay"] > 0:
+		var f := minf(1.0, float(b["hay"]) / maxf(1.0, float(b["hay_capacity"])))
+		draw_line(a, e, GRASS_WET.lerp(HAY, clampf(float(b["dryness"]), 0.0, 1.0)), 0.25 + 0.5 * f)
+	draw_line(a, e, RACK_POLE, 0.08)
+	for k in 4:
+		draw_circle(a.lerp(e, k / 3.0), 0.1, RACK_POLE)
 
 
 ## Kyr: brune prikker med en lys flekk, tre i hver rad

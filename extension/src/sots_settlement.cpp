@@ -65,6 +65,7 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_demolish_reason", "building_id"), &SotsSettlement::get_demolish_reason);
     ClassDB::bind_method(D_METHOD("get_overview"), &SotsSettlement::get_overview);
     ClassDB::bind_method(D_METHOD("get_loose_cows"), &SotsSettlement::get_loose_cows);
+    ClassDB::bind_method(D_METHOD("get_weather"), &SotsSettlement::get_weather);
 }
 
 bool SotsSettlement::start(const Ref<SotsValley>& valley, int x, int y, const Dictionary& data, int64_t seed) {
@@ -91,6 +92,19 @@ String SotsSettlement::get_demolish_reason(int building_id) const {
 }
 
 int SotsSettlement::get_loose_cows() const { return ready() ? sim_->loose_cows() : 0; }
+
+Dictionary SotsSettlement::get_weather() const {
+    Dictionary d;
+    static const char* kWeather[] = {"tørt", "regn", "snø"};
+    const int w = ready() ? static_cast<int>(sim_->weather()) : 0;
+    d["weather"] = String::utf8(kWeather[w]);
+    d["dry_streak"] = ready() ? sim_->dry_streak() : 0;
+    d["wet_streak"] = ready() ? sim_->wet_streak() : 0;
+    Array chance;
+    for (int k = 1; k <= 3; ++k) chance.push_back(ready() ? sim_->rain_chance(k) : 0.f);
+    d["rain_chance"] = chance;
+    return d;
+}
 
 Dictionary SotsSettlement::get_overview() const {
     Dictionary d;
@@ -121,6 +135,7 @@ Dictionary SotsSettlement::get_overview() const {
     d["hay_days"] = o.hay_days;
     d["calves_year"] = o.calves_year;
     d["cows_died_year"] = o.cows_died_year;
+    d["hay_drying"] = o.hay_drying;       // M10
     return d;
 }
 
@@ -469,7 +484,8 @@ String SotsSettlement::task_text(int id) const {
                    building_label(j.building);
         case sots::JobKind::HaulFromStack: {
             const sots::BuildingType& st = sim_->building_types()[sim_->buildings()[j.building].type];
-            return String::utf8("henter ") + good_name(static_cast<int>(st.field ? st.crop_good()
+            return String::utf8("henter ") + good_name(static_cast<int>(st.hay_rack ? sots::Good::Hay
+                                                                           : st.field ? st.crop_good()
                                                                            : st.quarry ? sots::Good::Stone
                                                                            : st.cows_capacity > 0 ? sots::Good::Cheese
                                                                                                   : sots::Good::Firewood)).to_lower() +
@@ -477,6 +493,9 @@ String SotsSettlement::task_text(int id) const {
         }
         case sots::JobKind::Quarry: return "bryter stein";
         case sots::JobKind::Milk: return "yster";
+        case sots::JobKind::HangHay:   // M10
+            return j.stage == 0 ? String::utf8("henter gras på ") + building_label(j.building)
+                                : String::utf8("henger gras på ") + building_label(j.dest_building);
         case sots::JobKind::FetchHay:
             return j.stage == 0 ? String::utf8("henter høy til ") + building_label(j.dest_building)
                                 : String::utf8("bærer høy til ") + building_label(j.dest_building);
@@ -516,6 +535,7 @@ Array SotsSettlement::get_building_types() const {
         d["walkable"] = t.walkable;
         d["meadow"] = t.meadow;
         d["cows_capacity"] = t.cows_capacity;
+        d["hay_rack"] = t.hay_rack;   // M10
         out.push_back(d);
     }
     return out;
@@ -569,6 +589,9 @@ Array SotsSettlement::get_buildings() const {
         d["cheese_stack"] = b.cheese_stack;
         d["cheese_capacity"] = t.cows_capacity > 0 ? t.stack_capacity : 0;
         d["hungry_days"] = b.hungry_days;
+        d["hay_rack"] = t.hay_rack;   // M10: hesje (hay = gras på hesja)
+        d["dryness"] = b.dryness;
+        d["ready"] = sim_->hay_ready(b);
         PackedStringArray accepts;
         for (sots::Good g : t.accepts) accepts.push_back(kGoodKeys[static_cast<int>(g)]);
         d["accepts"] = accepts;
@@ -709,6 +732,13 @@ Array SotsSettlement::take_events() {
             case sots::EventKind::CowDied:
                 text = e.a >= 0 ? String::utf8("En ku døde av sult i ") + building_label(e.a)
                                 : String::utf8("En ku uten fjøs døde av sult");
+                break;
+            case sots::EventKind::HayRotted:   // M10
+                text = String::utf8("Regnet har råtnet ") + String::num_int64(e.b) + String::utf8(" høy på ") + building_label(e.a);
+                break;
+            case sots::EventKind::HayLost:
+                text = String::num_int64(e.b) + String::utf8(" gras ble ikke tørt før vinteren") +
+                       (e.a >= 0 ? String::utf8(" (") + building_label(e.a) + ")" : String());
                 break;
         }
         Dictionary d;

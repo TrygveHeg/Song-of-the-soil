@@ -231,6 +231,31 @@ func _initialize() -> void:
 	assert(spring.contains("Graset vokser") and not spring.contains("slått 64"), spring)
 	assert("\n".join(view.meadow_lines(mb, 90)).contains("Modent gras"))
 	view.select_building(-1)
+	# M10: vær i klokkelinja, hesje i menyen og hesjepanelet
+	view._update_clock()
+	var clock_text: String = view.get_node("UI/Panel/VBox/Clock").text
+	assert(clock_text.contains("Varsel:") and clock_text.contains("%"), clock_text)
+	var rack_button := false
+	for b in view.get_node("UI/Panel/VBox/BuildMenu").get_children():
+		rack_button = rack_button or (b is Button and b.text.begins_with("Hesje (1×4, 2 tømmer)"))
+	assert(rack_button, "byggemenyen mangler hesje")
+	var rack_tile := _find_place(s, "hesje", o + Vector2i(-28, -10))
+	view.begin_placement("hesje")
+	assert(view.place_at(rack_tile))
+	view.cancel_placement()
+	s.step(1)
+	var rid := s.get_building_at(rack_tile.x, rack_tile.y)
+	assert(rid >= 0)
+	view.select_building(rid)
+	var rack_text: String = view.get_node("UI/Building/VBox/Text").text
+	assert(rack_text.contains("Gras: 0/40"), rack_text)
+	view.select_building(-1)
+	var ready_rack := {"hay": 40, "hay_capacity": 40, "dryness": 1.0, "ready": true}
+	var wet_rack := {"hay": 40, "hay_capacity": 40, "dryness": 0.6, "ready": false}
+	assert("\n".join(view.rack_lines(ready_rack, 3)).contains("Kan tas inn: ja"))
+	var wet_text := "\n".join(view.rack_lines(wet_rack, 1))
+	assert(wet_text.contains("Kan tas inn: nei") and wet_text.contains("Tørrhet: 60 %") and wet_text.contains("1 av 3"), wet_text)
+	assert(view.overview_text().contains("tørker"), view.overview_text())
 
 	# M7: rive. Lageret med korn kan ikke rives (knappen er av, grunnen i verktøytipset); en ny tomt kan.
 	view.select_building(0)

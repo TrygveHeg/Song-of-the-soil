@@ -1,4 +1,4 @@
-# Status – kartgenerering, nybyggere, økonomi, behov, familier og spillbar MVP (M0–M9)
+# Status – kartgenerering, nybyggere, økonomi, behov, familier og spillbar MVP (M0–M10)
 
 *Oppsummering for nye tråder, både i Claude Code og i claude.ai-prosjektet «Song Of The Soil».
 Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/kartgenerering-status.md`.*
@@ -95,6 +95,16 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
   nok til ≈ 1,7 kyr en vinter. Kornlåven tar også høy. Folk spiser ost som korn. «Bygda» viser kyr, høy
   (dager om vinteren), ost, kalver og døde kyr; ressurslinja viser høy, ost og kyr. Lagringsformat versjon 3.
   Design: `docs/superpowers/specs/2026-12-12-m9-husdyr-og-hoy-design.md`.
+- **M10 – Vær og høyonn:** Hver dag er tørr eller våt (regn, om vinteren snø), trukket fra en egen generator
+  (bosettingens seed) som en Markov-kjede: sjansen for nedbør er 0,12 + 0,33 × dalens snittnedbør, og regn
+  følger ofte regn. Klokkelinja viser været og et varsel for tre dager. Slått gras er en egen vare, gras (vekt
+  2, bæres 4), som aldri lagres: slåttekarene og ledige henger det på nærmeste hesje (1×4, 2 tømmer, plass til
+  40); ei nesten tørr hesje (30 %) får ikke nytt vått gras. Graset tørker 1/14 per tørr dag og mister 0,035 per
+  våt dag; det kan tas inn når det er tørt og de tre siste dagene var tørre, og blir høy først da (til lager
+  eller rett til fjøset). Etter fire våte dager på rad råtner 10 % per dag på hesjene; gras som ligger i
+  slåttengas stakk, råtner fra første våte dag. Dag 210 er alt gras ute tapt. Ved frø 42 kommer ≈ 99 % i hus
+  med to slåttenger og fire hesjer. «Bygda» viser høy i hus og høy som tørker. Lagringsformat versjon 4.
+  Design: `docs/superpowers/specs/2026-12-13-m10-vaer-og-hoyonn-design.md`.
 
 ## Rettet etter første kjøring i Godot
 - Forekomster i dalen: antallet fulgte bare kontinentets malmverdier, som er 0 i det meste av
@@ -107,8 +117,7 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 - Generering i bakgrunnstråd, fargeskalaer og tegnforklaring på overlegg, grunnformer fra JSON.
 - Dalkart: spillbarhetskontroll for startsteder, litt stripete bekkemønster i bratte fjordlier.
 
-## Gjenstår etter M9
-- M10 – Vær og høyonn: dagsvær, hesjer, tørking i noen uker, inn i løa etter tørre dager.
+## Gjenstår etter M10
 - M11 – Byggevalg, grunnmur og forfall: størrelse og utførelse, trebygg uten grunnmur råtner.
 - M12 – Seter og stølsdrift.
 - Humør, sorg og sykdom; mutasjoner og innavl. Jakt/fiske. Flytte og oppgradere bygg.

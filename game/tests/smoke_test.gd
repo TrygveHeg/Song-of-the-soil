@@ -84,6 +84,17 @@ func _init() -> void:
 	assert(s.get_loose_cows() == 4)
 	var b0: Dictionary = s.get_buildings()[0]
 	assert(b0.has("cows") and b0.has("hay") and b0.has("cheese_stack") and b0.has("meadow") and b0.has("cows_capacity"))
+	# M10: vær og hesjer
+	var wx: Dictionary = s.get_weather()
+	assert(wx.has("weather") and wx.has("dry_streak") and wx.has("rain_chance"), str(wx))
+	assert(wx["weather"] in ["tørt", "regn", "snø"])
+	var rc: Array = wx["rain_chance"]
+	assert(rc.size() == 3)
+	for c in rc:
+		assert(c >= 0.0 and c <= 1.0)
+	assert(s.get_building_types()[10]["hay_rack"] and s.get_building_types()[10]["id"] == "hesje")
+	assert(ov.has("hay_drying"))
+	assert(b0.has("hay_rack") and b0.has("dryness") and b0.has("ready"))
 	assert(s.get_demolish_reason(0) != "")
 	assert(s.get_demolish_reason(99) != "")
 	s.demolish(1)
