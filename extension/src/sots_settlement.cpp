@@ -16,7 +16,8 @@ const char* kSeasonNames[] = {"vår", "sommer", "høst", "vinter"};
 const int kSeasonStart[] = {0, 60, 150, 210};
 const char* kSeasonEvents[] = {"Våren er kommet", "Sommeren er kommet", "Høsten er kommet", "Vinteren er kommet"};
 const char* kDeathCauses[] = {"", "sult", "kulde", "sult og kulde", "alderdom"};
-const char* kGoodKeys[] = {"tommer", "ved", "korn"};
+const char* kGoodKeys[] = {"tommer", "ved", "korn", "stein"};
+static_assert(sizeof(kGoodKeys) / sizeof(kGoodKeys[0]) == sots::kGoodCount, "én nøkkel per vare");
 // Varselgrenser for varsellinja og fargene: sulten/fryser før helsen faller
 constexpr float kHungryAt = 0.9f, kFreezingAt = 0.25f;
 
@@ -202,6 +203,18 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
         t.timber_capacity = read_int(b, "timber_capacity", 0);
         t.firewood_capacity = read_int(b, "firewood_capacity", 0);
         t.beds = read_int(b, "beds", 0);
+        t.cost_stone = read_int(b, "cost_stone", 0);
+        t.spoil_factor = static_cast<float>(double(b.get("spoil_factor", 1.0)));
+        t.quarry = b.get("quarry", false);
+        t.quarry_ticks = read_int(b, "quarry_ticks", 0);
+        Array acc = b.get("accepts", Array());
+        for (int k = 0; k < acc.size(); ++k) {
+            int found = -1;
+            for (int g = 0; g < sots::kGoodCount; ++g)
+                if (String(acc[k]) == kGoodKeys[g]) found = g;
+            ERR_FAIL_COND_V_MSG(found < 0, false, "SotsSettlement: ukjent vare i accepts");
+            t.accepts.push_back(static_cast<sots::Good>(found));
+        }
         ERR_FAIL_COND_V_MSG(t.id.empty() || t.w < 1 || t.h < 1, false, "SotsSettlement: ugyldig byggtype");
         types.push_back(t);
     }

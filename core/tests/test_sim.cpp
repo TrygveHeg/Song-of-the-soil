@@ -2658,6 +2658,40 @@ static void test_overview_late_autumn() {
                 o.firewood_per_day, full);
     CHECK(std::abs(o.firewood_per_day - full) < 1e-4f);
 }
+// M8: stein som vare og de nye byggtypene
+static void test_stone_good_and_types() {
+    const auto& g = default_goods();
+    CHECK(g.size() == 4 && g[gi(Good::Stone)].id == "stein" && g[3].weight == 3 && g[3].carry == 2);
+    const auto& t = default_building_types();
+    CHECK(t.size() == 8);
+    CHECK(t[5].id == "steinbrudd" && t[5].quarry && t[5].quarry_ticks == 120 && t[5].stack_capacity == 30);
+    CHECK(t[5].w == 3 && t[5].h == 3 && t[5].cost_timber == 8 && t[5].work == 300 && t[5].slots == 4);
+    CHECK(t[6].id == "kornlave" && t[6].w == 5 && t[6].h == 4 && t[6].cost_timber == 24 && t[6].cost_stone == 12);
+    CHECK(t[6].capacity_per_tile == 60 && t[6].takes(Good::Grain) && !t[6].takes(Good::Stone) && !t[6].takes(Good::Timber));
+    CHECK(std::abs(t[6].spoil_factor - 0.2f) < 1e-6f);
+    CHECK(t[7].id == "stabbur" && t[7].cost_stone == 6 && t[7].spoil_factor == 0.f && t[7].takes(Good::Grain));
+    CHECK(t[0].takes(Good::Stone) && t[0].takes(Good::Grain) && t[0].spoil_factor == 1.f);
+    CHECK(SettlementParams().grain_spoil_per_day == 0.0005f && SettlementParams().quarry_min_stone == 0.2f);
+}
+
+// M8: kornlåve og stabbur tar bare korn
+static void test_store_accepts() {
+    PeopleData d = test_people_data();
+    SettlementParams p;
+    p.start_goods = {30, 40, 900, 0};
+    Settlement s(mild_valley(), d, default_building_types(), 7, p);
+    CHECK(s.start(80, 80));
+    const int barn = make_done(s, "kornlave", 70, 70, 0);
+    const int bur = make_done(s, "stabbur", 90, 92, 0);
+    CHECK(barn >= 0 && bur >= 0);
+    const Building& bb = s.buildings()[barn];
+    const float bx = bb.x + 2.5f, by = bb.y + 2.f;   // midt i kornlåven
+    for (Good g : {Good::Timber, Good::Firewood, Good::Stone}) {
+        const int st = s.nearest_store(bx, by, g, 1, false);
+        CHECK(st != barn && st != bur);
+    }
+    CHECK(s.nearest_store(bx, by, Good::Grain, 1, false) == barn);
+}
 
 int main() {
     test_valley_unchanged();
@@ -2741,6 +2775,8 @@ int main() {
     test_overview();
     test_balance_two_winters();
     test_overview_late_autumn();
+    test_stone_good_and_types();
+    test_store_accepts();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;

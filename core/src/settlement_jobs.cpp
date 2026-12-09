@@ -41,7 +41,7 @@ int Settlement::nearest_store(float x, float y, Good g, int need_space, bool nee
     float best_d = 0;
     for (const Building& b : buildings_) {
         const BuildingType& t = types_[b.type];
-        if (b.state != BuildingState::Done || t.capacity_per_tile <= 0) continue;
+        if (b.state != BuildingState::Done || t.capacity_per_tile <= 0 || !t.takes(g)) continue;
         if (b.unreachable_until > tick_) continue;
         if (need_space > 0 && store_free(b) < need_space) continue;
         if (need_stock && b.stock[gi(g)] - b.stock_reserved_out[gi(g)] <= 0) continue;

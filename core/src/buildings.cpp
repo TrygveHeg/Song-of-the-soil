@@ -33,6 +33,28 @@ const std::vector<BuildingType>& default_building_types() {
             v.firewood_capacity = 40;
             return v;
         }(),
+        [] {
+            BuildingType q{"steinbrudd", "Steinbrudd", 3, 3, 8, 300, 4, false, 0, 0, 0};
+            q.quarry = true;
+            q.quarry_ticks = 120;
+            q.stack_capacity = 30;
+            return q;
+        }(),
+        [] {
+            // Gåbare som lageret: folk går inn for å levere og hente
+            BuildingType k{"kornlave", "Kornlåve", 5, 4, 24, 800, 0, true, 0, 60, 0};
+            k.cost_stone = 12;
+            k.accepts = {Good::Grain};
+            k.spoil_factor = 0.2f;
+            return k;
+        }(),
+        [] {
+            BuildingType s{"stabbur", "Stabbur", 2, 2, 10, 400, 0, true, 0, 60, 0};
+            s.cost_stone = 6;
+            s.accepts = {Good::Grain};
+            s.spoil_factor = 0.f;
+            return s;
+        }(),
     };
     return t;
 }
@@ -42,6 +64,7 @@ const std::vector<GoodType>& default_goods() {
         {"tommer", "Tømmer", 4, 1},
         {"ved", "Ved", 2, 4},
         {"korn", "Korn", 1, 5},
+        {"stein", "Stein", 3, 2},
     };
     return g;
 }

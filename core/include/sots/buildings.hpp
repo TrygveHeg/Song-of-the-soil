@@ -25,9 +25,23 @@ struct BuildingType {
     // og vedlager (vedskjulets stakk, husets ved)
     int firewood_per_timber = 0, chop_ticks = 0, timber_capacity = 0, firewood_capacity = 0;
     int beds = 0;                       // M6: senger i et hus (fødsler krever ledig seng)
+    // M8: stein i byggekostnaden, lagre som bare tar visse varer (tom = alle) og svinn på korn,
+    // steinbrudd (quarry_ticks arbeids-tick per stein ved rikhet 1; stakken tar stack_capacity stein)
+    int cost_stone = 0;
+    std::vector<Good> accepts;
+    float spoil_factor = 1.f;
+    bool quarry = false;
+    int quarry_ticks = 0;
+
+    bool takes(Good g) const {
+        if (accepts.empty()) return true;
+        for (Good a : accepts)
+            if (a == g) return true;
+        return false;
+    }
 };
 
-// lager, tommerhogst, tommerhus, aker, vedskjul
+// lager, tommerhogst, tommerhus, aker, vedskjul, steinbrudd, kornlave, stabbur
 const std::vector<BuildingType>& default_building_types();
 
 enum class FieldTile : uint8_t { Fallow = 0, Sown = 1, Ripe = 2 };   // M5: brakk, sådd, moden

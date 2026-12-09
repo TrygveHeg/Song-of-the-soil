@@ -86,7 +86,11 @@ struct SettlementParams {
     int min_region = 10000, origin_search = 50;
     CostParams cost;
     // M4: bygg og arbeid
-    Goods start_goods = {30, 40, 900};   // i startlageret: tømmer, ved, korn
+    Goods start_goods = {30, 40, 900, 0};   // i startlageret: tømmer, ved, korn, stein
+    // M8: korn som forsvinner per dag i lager og åkerstakk (× lagerets spoil_factor), og minste snitt av
+    // dalens stein-lag over et steinbrudds fotavtrykk
+    float grain_spoil_per_day = 0.0005f;
+    float quarry_min_stone = 0.2f;
     int fell_base = 60, fell_per_size = 8, assign_interval = 20;
     int unreachable_ticks = 2000, job_max_expansions = 100000, start_store_search = 30;
     float max_build_slope = 0.3f;
@@ -147,6 +151,8 @@ public:
 
     // Bygg
     int type_index(const std::string& id) const;      // -1 om ukjent
+    // Nærmeste ferdige lager som tar varen g (med plass need_space vektenheter / med varen på lager)
+    int nearest_store(float x, float y, Good g, int need_space, bool need_stock) const;
     const std::vector<BuildingType>& building_types() const { return types_; }
     bool can_place(int type, int x, int y) const;
     bool field_ok(int type, int x, int y) const;      // åker: snitt grow_days ≥ crop_days + margin (andre: true)
@@ -297,7 +303,7 @@ private:
     void drop_carry(Agent& a);                        // legg det som bæres på bakken der hun står
     void end_job(int id);                             // jobben er fullført: ledig og klar for ny jobb straks
     // Nærmeste ferdige, nåbare lager med plass til need_space vektenheter og (need_stock) vare g å hente
-    int nearest_store(float x, float y, Good g, int need_space, bool need_stock) const;
+
     int store_tile(const Building& b, float x, float y) const;   // nærmeste lagerrute
     int stand_tile(int tile) const;                   // tre-ruta om framkommelig, ellers nærmeste framkommelige nabo
     bool tile_unreachable(int tile) const;
