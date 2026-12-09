@@ -31,6 +31,7 @@ struct Agent {
     std::vector<int> path;    // rute-indekser
     size_t path_i = 0;        // neste punkt på stien
     int wait = 0;             // tick til neste målvalg når ledig
+    int carry = 0;            // tømmer båret (0 eller 1)
 };
 
 struct Calendar { int day; int year; };
@@ -75,6 +76,14 @@ public:
     const std::vector<Building>& buildings() const { return buildings_; }
     int building_at(int x, int y) const;              // bygg-id eller -1
     std::vector<int> take_object_changes();           // rute-indekser med endrede objekter; tømmes
+
+    // Varer (M4: bare tømmer). Regnskap: timber_in_world() == start_timber + timber_felled()
+    const std::map<int, int>& ground_items() const { return ground_; }  // rute-indeks → stokker
+    int carrying(int person) const { return agents_[person].carry; }
+    int stock_total() const;                          // sum i ferdige lagre
+    int64_t timber_felled() const { return timber_felled_; }
+    int64_t timber_in_world() const;                  // lager + bakke + båret + levert til tomter/brukt i bygg
+    static int timber_yield(int size) { return size < 8 ? 1 : size < 12 ? 2 : 3; }
     void step();
 
     int64_t tick() const { return tick_; }
@@ -116,6 +125,8 @@ private:
     GridI occupied_;                 // bygg-id per rute, -1 = ledig
     std::vector<int> region_sizes_;
     std::vector<int> object_changes_;
+    std::map<int, int> ground_;      // stokker på bakken
+    int64_t timber_felled_ = 0;
     Founders founders_;
     std::vector<Agent> agents_;
     std::deque<int> path_queue_;

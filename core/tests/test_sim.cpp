@@ -540,6 +540,20 @@ static void test_placement() {
     }
 }
 
+static void test_timber_accounting_start() {
+    PeopleData d = test_people_data();
+    Settlement s(share(make_test_valley(120, 120)), d, 1);
+    CHECK(s.start(60, 60));
+    CHECK(s.timber_in_world() == 30);
+    CHECK(s.timber_felled() == 0);
+    CHECK(s.stock_total() == 30);
+    CHECK(s.ground_items().empty());
+    for (size_t k = 0; k < s.agents().size(); ++k) CHECK(s.carrying(static_cast<int>(k)) == 0);
+    CHECK(Settlement::timber_yield(0) == 1 && Settlement::timber_yield(7) == 1);
+    CHECK(Settlement::timber_yield(8) == 2 && Settlement::timber_yield(11) == 2);
+    CHECK(Settlement::timber_yield(12) == 3 && Settlement::timber_yield(15) == 3);
+}
+
 static void test_objects() {
     const Valley& a = valley42();
     CHECK(a.objects.w == 1000 && a.objects.h == 1000);
@@ -590,6 +604,7 @@ int main() {
     test_calendar();
     test_settlement_performance();
     test_placement();
+    test_timber_accounting_start();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;

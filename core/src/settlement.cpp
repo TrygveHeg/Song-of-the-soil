@@ -33,6 +33,8 @@ bool Settlement::start(int origin_x, int origin_y) {
     occupied_ = GridI(v.w, v.h, -1);
     buildings_.clear();
     object_changes_.clear();
+    ground_.clear();
+    timber_felled_ = 0;
     float min_cost = kImpassable;
     for (size_t i = 0; i < cost_.size(); ++i) min_cost = std::min(min_cost, cost_[i]);
     if (std::isinf(min_cost)) return false;
@@ -85,6 +87,21 @@ bool Settlement::can_place(int type, int x, int y) const {
 
 int Settlement::building_at(int x, int y) const {
     return occupied_.inside(x, y) ? occupied_(x, y) : -1;
+}
+
+int Settlement::stock_total() const {
+    int n = 0;
+    for (const Building& b : buildings_)
+        if (b.state == BuildingState::Done) n += b.stock;
+    return n;
+}
+
+int64_t Settlement::timber_in_world() const {
+    int64_t n = 0;
+    for (const Building& b : buildings_) n += b.stock + b.timber_delivered;
+    for (auto& [i, c] : ground_) n += c;
+    for (const Agent& a : agents_) n += a.carry;
+    return n;
 }
 
 std::vector<int> Settlement::take_object_changes() {
