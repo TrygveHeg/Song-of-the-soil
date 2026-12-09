@@ -57,6 +57,7 @@ bool Settlement::start(int origin_x, int origin_y) {
             }
     if (ox_ < 0) return false;
 
+    min_cost_ = min_cost;
     pf_ = std::make_unique<Pathfinder>(cost_, min_cost);
     founders_ = generate_founders(data_, p_.settler_count, 0, rng_);
     t_short_ = trait_index(data_, "kortlivet");
@@ -543,8 +544,8 @@ uint64_t Settlement::state_hash() const {
     mix(produced_.data(), sizeof produced_);
     mix(consumed_.data(), sizeof consumed_);
     mix(lost_.data(), sizeof lost_);
-    size_t changes = object_changes_.size();
-    mix(&changes, sizeof changes);
+    // M7: objektendringene er bare en tegneliste for Godot (lagres ikke) – objektkartet selv er med
+    mix(objects_.d.data(), objects_.d.size());
     return h;
 }
 

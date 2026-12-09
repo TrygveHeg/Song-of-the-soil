@@ -69,6 +69,11 @@ public:
         }
     }
 
+    // M7: lagring av tilstanden
+    uint64_t raw_state() const { return state_; }
+    uint64_t raw_inc() const { return inc_; }
+    void set_raw(uint64_t state, uint64_t inc) { state_ = state; inc_ = inc; }
+
 private:
     uint64_t state_, inc_;
 };

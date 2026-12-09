@@ -1,0 +1,334 @@
+// Lagring og lasting av en bosetting (M7). All endrbar tilstand skrives felt for felt i fast rekkefølge,
+// også rutenett som endres underveis, så en lastet bosetting er bit-lik den som ble lagret. Pågående
+// veisøk lagres ikke: den som søkte, legges først i køen og søker på nytt.
+#include "sots/serialize.hpp"
+#include "sots/settlement.hpp"
+
+namespace sots {
+
+namespace {
+
+constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
+constexpr uint32_t kSaveVersion = 1;
+
+void put_goods(ByteWriter& w, const Goods& g) {
+    for (int v : g) w.i32(v);
+}
+Goods get_goods(ByteReader& r) {
+    Goods g{};
+    for (int& v : g) v = r.i32();
+    return g;
+}
+
+template <class T>
+void put_grid(ByteWriter& w, const Grid<T>& g) {
+    w.i32(g.w);
+    w.i32(g.h);
+    w.pod_vec(g.d);
+}
+template <class T>
+Grid<T> get_grid(ByteReader& r) {
+    Grid<T> g;
+    g.w = r.i32();
+    g.h = r.i32();
+    g.d = r.pod_vec<T>();
+    if (static_cast<int64_t>(g.w) * g.h != static_cast<int64_t>(g.d.size())) r.fail();
+    return g;
+}
+
+void put_ints(ByteWriter& w, const std::vector<int>& v) { w.pod_vec(v); }
+std::vector<int> get_ints(ByteReader& r) { return r.pod_vec<int>(); }
+
+void put_job(ByteWriter& w, const Job& j) {
+    w.u8(static_cast<uint8_t>(j.kind));
+    w.i32(j.target);
+    w.i32(j.building);
+    w.i32(j.dest_building);
+    w.i32(j.ticks_left);
+    w.i32(j.stage);
+    w.i32(j.amount);
+}
+Job get_job(ByteReader& r) {
+    Job j;
+    j.kind = static_cast<JobKind>(r.u8());
+    j.target = r.i32();
+    j.building = r.i32();
+    j.dest_building = r.i32();
+    j.ticks_left = r.i32();
+    j.stage = r.i32();
+    j.amount = r.i32();
+    return j;
+}
+
+void put_building(ByteWriter& w, const Building& b) {
+    w.i32(b.id); w.i32(b.type); w.i32(b.x); w.i32(b.y);
+    w.u8(static_cast<uint8_t>(b.state));
+    w.i32(b.timber_delivered); w.i32(b.timber_reserved); w.i32(b.work_done); w.i32(b.workers_wanted);
+    put_ints(w, b.workers);
+    put_goods(w, b.stock);
+    put_goods(w, b.stock_reserved_out);
+    w.i32(b.stock_reserved_in);
+    w.i32(b.household);
+    w.i64(b.unreachable_until);
+    w.pod_vec(b.field);
+    w.pod_vec(b.sow_day);
+    w.pod_vec(b.reserved_tile);
+    w.i32(b.frost_day); w.i32(b.grain_stack); w.i32(b.stack_reserved);
+    w.i32(b.firewood); w.i32(b.firewood_reserved_in); w.i32(b.firewood_reserved_out);
+    w.i32(b.timber_in); w.i32(b.timber_reserved_in); w.i32(b.chop_reserved);
+    w.f32(b.burn_acc);
+    w.i64(b.last_burn_tick);
+}
+Building get_building(ByteReader& r) {
+    Building b;
+    b.id = r.i32(); b.type = r.i32(); b.x = r.i32(); b.y = r.i32();
+    b.state = static_cast<BuildingState>(r.u8());
+    b.timber_delivered = r.i32(); b.timber_reserved = r.i32(); b.work_done = r.i32(); b.workers_wanted = r.i32();
+    b.workers = get_ints(r);
+    b.stock = get_goods(r);
+    b.stock_reserved_out = get_goods(r);
+    b.stock_reserved_in = r.i32();
+    b.household = r.i32();
+    b.unreachable_until = r.i64();
+    b.field = r.pod_vec<FieldTile>();
+    b.sow_day = r.pod_vec<int16_t>();
+    b.reserved_tile = r.pod_vec<uint8_t>();
+    b.frost_day = r.i32(); b.grain_stack = r.i32(); b.stack_reserved = r.i32();
+    b.firewood = r.i32(); b.firewood_reserved_in = r.i32(); b.firewood_reserved_out = r.i32();
+    b.timber_in = r.i32(); b.timber_reserved_in = r.i32(); b.chop_reserved = r.i32();
+    b.burn_acc = r.f32();
+    b.last_burn_tick = r.i64();
+    return b;
+}
+
+void put_person(ByteWriter& w, const Person& p) {
+    w.i32(p.id);
+    w.str(p.first_name);
+    w.str(p.patronym);
+    w.u8(static_cast<uint8_t>(p.sex));
+    w.i64(p.birth_tick);
+    put_ints(w, p.traits);
+    w.i32(p.household); w.i32(p.mother); w.i32(p.father); w.i32(p.partner);
+    put_ints(w, p.children);
+    w.u64(p.genome.genes.size());
+    for (const auto& g : p.genome.genes) { w.u8(g[0]); w.u8(g[1]); }
+    w.u8(p.dead);
+    w.i64(p.death_tick);
+    w.u8(static_cast<uint8_t>(p.death_cause));
+    w.i64(p.pregnant_until);
+    w.i32(p.pregnancy_father);
+    w.i64(p.childhood_hunger_ticks);
+    w.u8(p.stunted);
+}
+Person get_person(ByteReader& r) {
+    Person p;
+    p.id = r.i32();
+    p.first_name = r.str();
+    p.patronym = r.str();
+    p.sex = static_cast<Sex>(r.u8());
+    p.birth_tick = r.i64();
+    p.traits = get_ints(r);
+    p.household = r.i32(); p.mother = r.i32(); p.father = r.i32(); p.partner = r.i32();
+    p.children = get_ints(r);
+    uint64_t genes = r.u64();
+    if (genes > r.left() / 2) { r.fail(); return p; }
+    p.genome.genes.resize(genes);
+    for (auto& g : p.genome.genes) { g[0] = r.u8(); g[1] = r.u8(); }
+    p.dead = r.u8() != 0;
+    p.death_tick = r.i64();
+    p.death_cause = static_cast<DeathCause>(r.u8());
+    p.pregnant_until = r.i64();
+    p.pregnancy_father = r.i32();
+    p.childhood_hunger_ticks = r.i64();
+    p.stunted = r.u8() != 0;
+    return p;
+}
+
+void put_agent(ByteWriter& w, const Agent& a) {
+    w.f32(a.x); w.f32(a.y);
+    w.u8(static_cast<uint8_t>(a.state));
+    w.i32(a.tx); w.i32(a.ty);
+    put_ints(w, a.path);
+    w.u64(a.path_i);
+    w.i32(a.wait); w.i32(a.need_cooldown); w.i32(a.carry);
+    w.u8(static_cast<uint8_t>(a.carry_good));
+    put_job(w, a.job);
+}
+Agent get_agent(ByteReader& r) {
+    Agent a;
+    a.x = r.f32(); a.y = r.f32();
+    a.state = static_cast<AgentState>(r.u8());
+    a.tx = r.i32(); a.ty = r.i32();
+    a.path = get_ints(r);
+    a.path_i = static_cast<size_t>(r.u64());
+    a.wait = r.i32(); a.need_cooldown = r.i32(); a.carry = r.i32();
+    a.carry_good = static_cast<Good>(r.u8());
+    a.job = get_job(r);
+    return a;
+}
+
+template <class K, class V>
+void put_map(ByteWriter& w, const std::map<K, V>& m) {
+    w.u64(m.size());
+    for (const auto& [k, v] : m) { w.i64(k); w.i64(v); }
+}
+template <class K, class V>
+std::map<K, V> get_map(ByteReader& r) {
+    std::map<K, V> m;
+    uint64_t n = r.u64();
+    if (n > r.left() / 16) { r.fail(); return m; }
+    for (uint64_t i = 0; i < n; ++i) {
+        K k = static_cast<K>(r.i64());
+        m[k] = static_cast<V>(r.i64());
+    }
+    return m;
+}
+
+template <class T, class F>
+void put_list(ByteWriter& w, const std::vector<T>& v, F put) {
+    w.u64(v.size());
+    for (const T& x : v) put(w, x);
+}
+template <class T, class F>
+std::vector<T> get_list(ByteReader& r, F get, size_t min_bytes) {
+    std::vector<T> v;
+    uint64_t n = r.u64();
+    if (n > r.left() / min_bytes) { r.fail(); return v; }
+    for (uint64_t i = 0; i < n && r.ok(); ++i) v.push_back(get(r));
+    return v;
+}
+
+}  // namespace
+
+std::vector<uint8_t> Settlement::save() const {
+    ByteWriter w;
+    w.raw(kMagic, 4);
+    w.u32(kSaveVersion);
+    w.i32(v_->w);
+    w.i32(v_->h);
+    w.u64(types_.size());
+    w.i64(tick_);
+    w.u64(rng_.raw_state());
+    w.u64(rng_.raw_inc());
+    w.i32(ox_); w.i32(oy_); w.i32(home_region_);
+    w.f32(base_cold_); w.f32(min_cost_);
+    w.i32(last_day_);
+    put_grid(w, objects_);
+    put_grid(w, cost_);
+    put_grid(w, regions_);
+    put_grid(w, occupied_);
+    put_ints(w, region_sizes_);
+    put_list(w, buildings_, put_building);
+    put_map(w, ground_);
+    for (int g = 0; g < kGoodCount; ++g) { w.i64(produced_[g]); w.i64(consumed_[g]); w.i64(lost_[g]); }
+    put_list(w, founders_.people, put_person);
+    put_list(w, founders_.households, [](ByteWriter& bw, const Household& h) {
+        bw.i32(h.id);
+        put_ints(bw, h.members);
+        bw.i32(h.home_x);
+        bw.i32(h.home_y);
+    });
+    put_list(w, agents_, put_agent);
+    put_list(w, needs_, [](ByteWriter& bw, const Needs& n) { bw.f32(n.hunger); bw.f32(n.warmth); bw.f32(n.health); });
+    put_ints(w, workplace_);
+    w.pod_vec(std::vector<int>(tree_reserved_.begin(), tree_reserved_.end()));
+    put_map(w, ground_reserved_);
+    put_map(w, unreachable_tiles_);
+    // Stikø: den som søkte nå, først (søket startes på nytt etter lasting)
+    std::vector<int> queue;
+    if (active_search_ >= 0) queue.push_back(active_search_);
+    queue.insert(queue.end(), path_queue_.begin(), path_queue_.end());
+    put_ints(w, queue);
+    put_list(w, commands_, [](ByteWriter& bw, const Command& c) {
+        bw.u8(static_cast<uint8_t>(c.kind)); bw.i32(c.a); bw.i32(c.b); bw.i32(c.c);
+    });
+    put_list(w, events_, [](ByteWriter& bw, const Event& e) {
+        bw.i64(e.tick); bw.u8(static_cast<uint8_t>(e.kind)); bw.i32(e.a); bw.i32(e.b);
+    });
+    return w.take();
+}
+
+std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, const PeopleData& data,
+                                             std::vector<BuildingType> types, const SettlementParams& p,
+                                             const uint8_t* bytes, size_t n, std::string* error) {
+    auto fail = [&](const std::string& msg) -> std::unique_ptr<Settlement> {
+        if (error) *error = msg;
+        return nullptr;
+    };
+    if (!v || bytes == nullptr || n < 8 || std::memcmp(bytes, kMagic, 4) != 0) return fail("ikke en lagringsfil");
+    ByteReader r(bytes + 4, n - 4);
+    const uint32_t version = r.u32();
+    if (version != kSaveVersion) return fail("annen versjon (" + std::to_string(version) + ")");
+    const int w = r.i32(), h = r.i32();
+    const uint64_t ntypes = r.u64();
+    if (!r.ok()) return fail("filen er ødelagt");
+    if (w != v->w || h != v->h) return fail("lagringen hører til en annen dal");
+    if (ntypes != types.size()) return fail("byggtypene er endret siden lagringen");
+
+    auto s = std::make_unique<Settlement>(v, data, std::move(types), 0, p);
+    s->tick_ = r.i64();
+    const uint64_t st = r.u64(), inc = r.u64();
+    s->rng_.set_raw(st, inc);
+    s->ox_ = r.i32(); s->oy_ = r.i32(); s->home_region_ = r.i32();
+    s->base_cold_ = r.f32(); s->min_cost_ = r.f32();
+    s->last_day_ = r.i32();
+    s->objects_ = get_grid<uint8_t>(r);
+    s->cost_ = get_grid<float>(r);
+    s->regions_ = get_grid<int32_t>(r);
+    s->occupied_ = get_grid<int32_t>(r);
+    s->region_sizes_ = get_ints(r);
+    s->buildings_ = get_list<Building>(r, get_building, 64);
+    s->ground_ = get_map<int, int>(r);
+    for (int g = 0; g < kGoodCount; ++g) { s->produced_[g] = r.i64(); s->consumed_[g] = r.i64(); s->lost_[g] = r.i64(); }
+    s->founders_.people = get_list<Person>(r, get_person, 32);
+    s->founders_.households = get_list<Household>(r, [](ByteReader& br) {
+        Household hh;
+        hh.id = br.i32();
+        hh.members = get_ints(br);
+        hh.home_x = br.i32();
+        hh.home_y = br.i32();
+        return hh;
+    }, 20);
+    s->agents_ = get_list<Agent>(r, get_agent, 32);
+    s->needs_ = get_list<Needs>(r, [](ByteReader& br) {
+        Needs nd;
+        nd.hunger = br.f32(); nd.warmth = br.f32(); nd.health = br.f32();
+        return nd;
+    }, 12);
+    s->workplace_ = get_ints(r);
+    for (int t : get_ints(r)) s->tree_reserved_.insert(t);
+    s->ground_reserved_ = get_map<int, int>(r);
+    s->unreachable_tiles_ = get_map<int, int64_t>(r);
+    for (int q : get_ints(r)) s->path_queue_.push_back(q);
+    s->commands_ = get_list<Command>(r, [](ByteReader& br) {
+        Command c;
+        c.kind = static_cast<CommandKind>(br.u8()); c.a = br.i32(); c.b = br.i32(); c.c = br.i32();
+        return c;
+    }, 13);
+    s->events_ = get_list<Event>(r, [](ByteReader& br) {
+        Event e;
+        e.tick = br.i64(); e.kind = static_cast<EventKind>(br.u8()); e.a = br.i32(); e.b = br.i32();
+        return e;
+    }, 17);
+    if (!r.ok() || r.left() != 0) return fail("filen er ødelagt");
+    // Samsvar mellom listene og rutenettene
+    const size_t people = s->founders_.people.size();
+    const bool sizes_ok = s->agents_.size() == people && s->needs_.size() == people && s->workplace_.size() == people &&
+                          s->objects_.w == w && s->objects_.h == h && s->cost_.w == w && s->cost_.h == h &&
+                          s->regions_.w == w && s->regions_.h == h && s->occupied_.w == w && s->occupied_.h == h;
+    if (!sizes_ok) return fail("filen er ødelagt");
+    for (const Building& b : s->buildings_)
+        if (b.type < 0 || b.type >= static_cast<int>(s->types_.size())) return fail("filen er ødelagt");
+    for (const Person& pr : s->founders_.people)
+        if (pr.household < 0 || pr.household >= static_cast<int>(s->founders_.households.size())) return fail("filen er ødelagt");
+    s->t_short_ = trait_index(s->data_, "kortlivet");
+    s->t_frugal_ = trait_index(s->data_, "noysom");
+    s->t_healthy_ = trait_index(s->data_, "frisk");
+    s->t_strong_ = trait_index(s->data_, "sterk");
+    s->t_handy_ = trait_index(s->data_, "flink_med_hendene");
+    s->pf_ = std::make_unique<Pathfinder>(s->cost_, s->min_cost_);
+    s->active_search_ = -1;
+    return s;
+}
+
+}  // namespace sots

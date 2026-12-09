@@ -2344,6 +2344,105 @@ static void test_many_founders() {
             }
         }
 }
+// ---- M7: lagring og lasting -----------------------------------------------------------
+static std::unique_ptr<Settlement> load_bytes(std::shared_ptr<const Valley> v, const std::vector<uint8_t>& b,
+                                              std::string* err) {
+    return Settlement::load(std::move(v), test_people_data(), default_building_types(), SettlementParams{},
+                            b.data(), b.size(), err);
+}
+
+// Bygd med bygg og åker midt i et år (bæring, gravide, bryllup)
+static void busy_settlement(Settlement& s, int until_tick) {
+    for (int t = 0; t < until_tick; ++t) {
+        m5_commands({&s}, t, 100, 100, 1, 2, 1, 6);
+        s.step();
+    }
+}
+
+static void test_save_roundtrip() {
+    PeopleData d = test_people_data();
+    auto v = share(lakes_and_trees(200, 8));
+    Settlement s(v, d, 81);
+    CHECK(s.start(100, 100));
+    busy_settlement(s, tick_for_day(120));
+    std::vector<uint8_t> bytes = s.save();
+    CHECK(bytes.size() > 100);
+    std::string err;
+    auto l = load_bytes(v, bytes, &err);
+    CHECK(l != nullptr);
+    if (!l) { std::printf("lasting feilet: %s\n", err.c_str()); return; }
+    CHECK(l->state_hash() == s.state_hash());
+    CHECK(l->tick() == s.tick());
+    CHECK(l->people().size() == s.people().size());
+    CHECK(l->households().size() == s.households().size());
+    CHECK(l->buildings().size() == s.buildings().size());
+    CHECK(l->books_ok());
+    CHECK(l->save() == bytes);  // lagret på nytt gir samme bytes
+    int carrying = 0;
+    for (const Agent& a : l->agents()) carrying += a.carry > 0;
+    std::printf("lagring: %zu bytes, %zu personer, %d bærer\n", bytes.size(), l->people().size(), carrying);
+}
+
+static void test_save_continue() {
+    PeopleData d = test_people_data();
+    auto v = share(lakes_and_trees(200, 8));
+    Settlement s(v, d, 82);
+    CHECK(s.start(100, 100));
+    busy_settlement(s, 3000);
+    const std::vector<uint8_t> bytes = s.save();
+    std::string err;
+    auto a = load_bytes(v, bytes, &err), b = load_bytes(v, bytes, &err);
+    CHECK(a && b);
+    if (!a || !b) return;
+    bool same = true;
+    for (int t = 0; t < 2000 && same; ++t) {
+        a->step();
+        b->step();
+        if (t % 100 == 0) same = a->state_hash() == b->state_hash();
+        if (!a->books_ok()) { CHECK(a->books_ok()); break; }
+    }
+    CHECK(same);
+}
+
+static void test_save_bad_input() {
+    PeopleData d = test_people_data();
+    auto v = share(lakes_and_trees(200, 8));
+    Settlement s(v, d, 83);
+    CHECK(s.start(100, 100));
+    std::vector<uint8_t> good = s.save();
+    std::vector<std::vector<uint8_t>> bad = {{}, {'X', 'X', 'X', 'X', 1, 0, 0, 0}};
+    std::vector<uint8_t> ver = good;
+    ver[4] = 2;
+    bad.push_back(ver);
+    bad.push_back(std::vector<uint8_t>(good.begin(), good.begin() + static_cast<long>(good.size() / 2)));
+    for (const auto& b : bad) {
+        std::string err;
+        auto l = load_bytes(v, b, &err);
+        CHECK(l == nullptr);
+        CHECK(!err.empty());
+    }
+    // Annen dalstørrelse
+    std::string err;
+    auto l = load_bytes(share(make_test_valley(50, 50)), good, &err);
+    CHECK(l == nullptr && !err.empty());
+}
+
+static void test_save_mid_search() {
+    PeopleData d = test_people_data();
+    auto v = share(lakes_and_trees(200, 8));
+    Settlement s(v, d, 84);
+    CHECK(s.start(100, 100));
+    s.command_all_go(160, 160);
+    s.step();
+    std::string err;
+    auto l = load_bytes(v, s.save(), &err);
+    CHECK(l != nullptr);
+    if (!l) return;
+    for (int t = 0; t < 300; ++t) l->step();
+    int waiting = 0;
+    for (const Agent& a : l->agents()) waiting += a.state == AgentState::WaitingForPath;
+    CHECK(waiting == 0);
+}
 
 int main() {
     test_valley_unchanged();
@@ -2415,6 +2514,10 @@ int main() {
     test_aged_out_delivers();
     test_widower_children_follow();
     test_many_founders();
+    test_save_roundtrip();
+    test_save_continue();
+    test_save_bad_input();
+    test_save_mid_search();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;

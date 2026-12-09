@@ -116,6 +116,11 @@ public:
                uint64_t seed, const SettlementParams& p = SettlementParams(),
                std::vector<GoodType> goods = default_goods());
     Settlement(const Settlement&) = delete;
+    // M7: lagring (settlement_save.cpp). load gir nullptr og en norsk feilmelding om bytene ikke passer.
+    std::vector<uint8_t> save() const;
+    static std::unique_ptr<Settlement> load(std::shared_ptr<const Valley> v, const PeopleData& data,
+                                            std::vector<BuildingType> types, const SettlementParams& p,
+                                            const uint8_t* bytes, size_t n, std::string* error);
     Settlement& operator=(const Settlement&) = delete;
 
     // Starter bosettingen ved nærmeste egnede rute; false om ingen finnes innen origin_search
@@ -285,6 +290,7 @@ private:
     GridF cost_;
     GridI regions_;
     std::unique_ptr<Pathfinder> pf_;
+    float min_cost_ = 1.f;           // laveste kost ved start (heuristikken i veisøket)
     std::vector<BuildingType> types_;
     std::vector<Building> buildings_;
     GridI occupied_;                 // bygg-id per rute, -1 = ledig
