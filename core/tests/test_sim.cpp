@@ -3887,12 +3887,12 @@ static void test_rot() {
     std::printf(", stakk");
     for (int h : ground) std::printf(" %d", h);
     std::printf("\n");
-    CHECK(rack[3] == 40 && rack[4] == 36 && rack[7] == 27);
+    CHECK(rack[3] == 40 && rack[4] == 38 && rack[7] == 33);   // 5 % per dag fra 5. våte dag
     CHECK(ground[0] == 45 && ground[7] < ground[6] && ground[6] < ground[0]);
     const std::vector<Event> ev = s.take_events();
     CHECK(count_events(ev, EventKind::HayRotted) == 2);
     for (const Event& e : ev)
-        if (e.kind == EventKind::HayRotted) CHECK((e.a == r && e.b == 4) || (e.a == m && e.b == 5));
+        if (e.kind == EventKind::HayRotted) CHECK((e.a == r && e.b == 2) || (e.a == m && e.b == 5));
     CHECK(s.lost(Good::Grass) == (40 - rack[7]) + (50 - ground[7]) && s.books_ok());
     // Første tørre dag nullstiller: neste regnperiode gir ny hendelse
     force_days(s, Weather::Dry, 1);
@@ -4042,6 +4042,37 @@ static void test_overview_m10() {
     CHECK(o.hay_drying == s.goods_in_world(Good::Grass) && o.hay == s.goods_in_world(Good::Hay));
 }
 
+// Review Focus 5: i en våt dal (nedbør 1,0, p ≈ 0,45) kan høyet berges med nok hesjer
+static void test_hay_season_wet() {
+    PeopleData d = test_people_data();
+    Settlement s(precip_valley(1.0f), d, default_building_types(), 43, calm_params(50));
+    CHECK(s.start(80, 80));
+    const int m1 = make_done(s, "slatteng", 92, 70, 4);
+    const int m2 = make_done(s, "slatteng", 92, 90, 4);
+    const int lave = make_done(s, "kornlave", 70, 70, 0);
+    int racks = 0;
+    for (int k = 0; k < 6; ++k) {
+        racks += make_done(s, "hesje", 104 + 2 * k, 70, 0) >= 0;
+        racks += make_done(s, "hesje", 104 + 2 * k, 90, 0) >= 0;
+    }
+    CHECK(m1 >= 0 && m2 >= 0 && lave >= 0 && racks == 12);
+    int wet = 0;
+    while (s.day_of_year() < 364) {
+        const int d0 = s.day_of_year();
+        s.step();
+        if (s.day_of_year() != d0) {
+            s.step();
+            wet += s.wet() && s.season() != Season::Winter;
+        }
+    }
+    const double share = s.produced(Good::Grass) > 0 ? static_cast<double>(s.produced(Good::Hay)) / s.produced(Good::Grass) : 0;
+    std::printf("høyonn våt dal: %lld gras slått, %lld høy i hus (%.0f %%), %lld råtnet/tapt, %d våte dager utenom vinteren\n",
+                static_cast<long long>(s.produced(Good::Grass)), static_cast<long long>(s.produced(Good::Hay)), share * 100,
+                static_cast<long long>(s.lost(Good::Grass)), wet);
+    CHECK(s.produced(Good::Grass) > 0 && share >= 0.4);
+    CHECK(s.books_ok());
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -4178,6 +4209,7 @@ int main() {
     test_hay_season_42();
     test_save_weather_roundtrip();
     test_overview_m10();
+    test_hay_season_wet();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;

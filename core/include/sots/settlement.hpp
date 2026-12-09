@@ -117,7 +117,7 @@ struct SettlementParams {
     int dry_days = 14, dry_last_days = 3;
     float rain_setback = 0.035f;
     int rot_after = 4;
-    float rot_rate = 0.1f, ground_rot_rate = 0.1f;
+    float rot_rate = 0.05f, ground_rot_rate = 0.1f;   // hesje 5 %: ellers berges nesten ikke høy i en våt dal
     float quarry_min_stone = 0.2f;
     int fell_base = 60, fell_per_size = 8, assign_interval = 20;
     int unreachable_ticks = 2000, job_max_expansions = 100000, start_store_search = 30;

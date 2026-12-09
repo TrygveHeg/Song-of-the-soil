@@ -101,8 +101,8 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
   2, bæres 4), som aldri lagres: slåttekarene og ledige henger det på nærmeste hesje (1×4, 2 tømmer, plass til
   40); ei nesten tørr hesje (30 %) får ikke nytt vått gras. Graset tørker 1/14 per tørr dag og mister 0,035 per
   våt dag; det kan tas inn når det er tørt og de tre siste dagene var tørre, og blir høy først da (til lager
-  eller rett til fjøset). Etter fire våte dager på rad råtner 10 % per dag på hesjene; gras som ligger i
-  slåttengas stakk, råtner fra første våte dag. Dag 210 er alt gras ute tapt. Ved frø 42 kommer ≈ 99 % i hus
+  eller rett til fjøset). Etter fire våte dager på rad råtner 5 % per dag på hesjene; gras som ligger i
+  slåttengas stakk, råtner fra første våte dag. Dag 210 er alt gras ute tapt. Ved frø 42 kommer ≈ 99 % i hus, i en dal med nedbør 1,0 ≈ 56 %,
   med to slåttenger og fire hesjer. «Bygda» viser høy i hus og høy som tørker. Lagringsformat versjon 4.
   Design: `docs/superpowers/specs/2026-12-13-m10-vaer-og-hoyonn-design.md`.
 
