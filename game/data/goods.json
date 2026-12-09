@@ -4,5 +4,6 @@
 	{"id": "korn", "name": "Korn", "weight": 1, "carry": 5},
 	{"id": "stein", "name": "Stein", "weight": 3, "carry": 2},
 	{"id": "hoy", "name": "Høy", "weight": 2, "carry": 4},
-	{"id": "ost", "name": "Ost", "weight": 1, "carry": 4}
+	{"id": "ost", "name": "Ost", "weight": 1, "carry": 4},
+	{"id": "gras", "name": "Gras", "weight": 2, "carry": 4}
 ]

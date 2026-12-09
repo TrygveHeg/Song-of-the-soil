@@ -133,6 +133,10 @@ void Settlement::release_job(Agent& a) {
         case JobKind::Milk:
             --buildings_[j.building].milk_reserved;
             break;
+        case JobKind::HangHay:
+            if (j.stage == 0 && j.building >= 0) buildings_[j.building].stack_reserved -= j.amount;
+            if (types_[buildings_[j.dest_building].type].hay_rack) buildings_[j.dest_building].hay_reserved_in -= j.amount;
+            break;
         case JobKind::FetchTimber:
             if (j.stage == 0) --buildings_[j.building].stock_reserved_out[gi(Good::Timber)];
             --buildings_[j.dest_building].timber_reserved_in;
@@ -200,6 +204,7 @@ void Settlement::job_failed(int id) {
         case JobKind::FetchHay:
         case JobKind::FetchTimber:
         case JobKind::HaulFirewood:
+        case JobKind::HangHay:
             mark_unreachable(j.stage == 0 ? j.building : j.dest_building);
             break;
         default:
@@ -212,6 +217,7 @@ void Settlement::job_failed(int id) {
 
 bool Settlement::job_deliver(int id) {
     Agent& a = agents_[id];
+    if (a.carry_good == Good::Grass) return deliver_grass(id);   // M10: gras lagres aldri
     const int units = a.carry * goods_[gi(a.carry_good)].weight;
     int s = nearest_store(a.x, a.y, a.carry_good, units, false);
     if (s < 0) {  // ingen lager med plass: tømmer legges fra seg, annet bæres til det blir plass
@@ -285,7 +291,8 @@ bool Settlement::choose_job(int id) {
     if (workplace_[id] >= 0) {
         Building& wp = buildings_[workplace_[id]];
         const BuildingType& t = types_[wp.type];
-        bool found = t.field                     ? job_farmer(id, wp)
+        bool found = t.meadow                    ? job_hang(id, wp) || job_farmer(id, wp)
+                     : t.field                   ? job_farmer(id, wp)
                      : t.firewood_per_timber > 0 ? job_chopper(id, wp)
                      : t.quarry                  ? job_quarry(id, wp)
                      : t.cows_capacity > 0       ? job_barn(id, wp)
@@ -595,6 +602,37 @@ void Settlement::arrive(int id) {
             Building& barn = buildings_[j.dest_building];
             barn.hay_reserved_in -= j.amount;
             barn.hay += a.carry;
+            a.carry = 0;
+            end_job(id);
+            return;
+        }
+        case JobKind::HangHay: {
+            if (j.stage == 0) {  // ved slåttengas stakk: ta graset og gå til hesja
+                Building& m = buildings_[j.building];
+                m.stack_reserved -= j.amount;
+                m.grain_stack -= j.amount;
+                a.carry = j.amount;
+                a.carry_good = Good::Grass;
+                j.stage = 1;
+                int tile = access_tile(buildings_[j.dest_building], a.x, a.y);
+                if (tile < 0) { release_job(a); end_job(id); return; }  // henges et annet sted neste gang
+                j.target = tile;
+                request_path(id, tile);
+                return;
+            }
+            Building& d = buildings_[j.dest_building];
+            if (d.state != BuildingState::Done) {
+                release_job(a);
+                if (!job_deliver(id)) end_job(id);
+                return;
+            }
+            if (types_[d.type].hay_rack) {   // tørrheten blir et snitt vektet etter mengde
+                d.hay_reserved_in -= j.amount;
+                d.dryness = d.dryness * d.hay / static_cast<float>(d.hay + a.carry);
+                d.hay += a.carry;
+            } else {
+                d.grain_stack += a.carry;    // tilbake i slåttengas stakk
+            }
             a.carry = 0;
             end_job(id);
             return;

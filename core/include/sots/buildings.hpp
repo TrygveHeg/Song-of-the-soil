@@ -35,10 +35,13 @@ struct BuildingType {
     // M9: slåtteng (åker uten såing, avlingen er høy) og fjøs (kyr, høy inn, ost i stakken på milk_ticks)
     bool meadow = false;
     int cows_capacity = 0, hay_capacity = 0, milk_ticks = 0;
+    // M10: hesje (slått gras henges her og tørker; hay_capacity er plassen på hesja)
+    bool hay_rack = false;
 
-    Good crop_good() const { return meadow ? Good::Hay : Good::Grain; }
+    Good crop_good() const { return meadow ? Good::Grass : Good::Grain; }   // M10: slått gras er gras
 
     bool takes(Good g) const {
+        if (g == Good::Grass) return false;   // M10: rått gras lagres aldri
         if (accepts.empty()) return true;
         for (Good a : accepts)
             if (a == g) return true;
@@ -46,7 +49,7 @@ struct BuildingType {
     }
 };
 
-// lager, tommerhogst, tommerhus, aker, vedskjul, steinbrudd, kornlave, stabbur, slatteng, fjos
+// lager, tommerhogst, tommerhus, aker, vedskjul, steinbrudd, kornlave, stabbur, slatteng, fjos, hesje
 const std::vector<BuildingType>& default_building_types();
 
 enum class FieldTile : uint8_t { Fallow = 0, Sown = 1, Ripe = 2 };   // M5: brakk, sådd, moden
@@ -85,6 +88,11 @@ struct Building {
     int cows = 0, hay = 0, hay_reserved_in = 0;
     float hay_acc = 0, milk_acc = 0;
     int milk_ready = 0, milk_reserved = 0, cheese_stack = 0, cheese_stack_reserved = 0, hungry_days = 0;
+    // M10: hesje – gras på hesja er hay (og hay_reserved_in på vei), hay_reserved_out reservert for å bæres inn,
+    // tørrhet 0–1, påbegynt råte, og om råten i denne regnperioden er meldt
+    int hay_reserved_out = 0;
+    float dryness = 0, rot_acc = 0;
+    bool rot_reported = false;
 };
 
 // Plasseringsregel: innenfor kartet, framkommelig, ikke vann/elv, ingen steinblokk, helning <= max_slope,

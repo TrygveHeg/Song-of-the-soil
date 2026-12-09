@@ -32,7 +32,7 @@ enum class AgentState : uint8_t { Idle = 0, WaitingForPath = 1, Walking = 2, Wor
 // HaulFirewood (building = vedskjul/lager det hentes fra, dest_building = huset, amount = ved)
 enum class JobKind : uint8_t { None, Deliver, PickupGround, Fell, HaulToSite, Build, Clear, HaulToStore, Eat, WarmUp,
                                Sow, Harvest, HaulFromStack, FetchTimber, Chop, HaulFirewood, Quarry,
-                               FetchHay, Milk };
+                               FetchHay, Milk, HangHay };
 struct Job {
     JobKind kind = JobKind::None;
     int target = -1, building = -1, dest_building = -1;
@@ -107,6 +107,8 @@ struct SettlementParams {
     // M10: vær – sjanse for nedbør p = rain_base + rain_per_precip × dalens snittnedbør; vedvarenhet r gir
     // P(vått | vått i går) = p + r(1 − p) og P(vått | tørt i går) = p(1 − r)
     float rain_base = 0.12f, rain_per_precip = 0.33f, rain_persist = 0.5f;
+    // M10: nytt gras henges ikke på ei hesje som er så tørr (og har gras)
+    float dry_mix_max = 0.3f;
     float quarry_min_stone = 0.2f;
     int fell_base = 60, fell_per_size = 8, assign_interval = 20;
     int unreachable_ticks = 2000, job_max_expansions = 100000, start_store_search = 30;
@@ -238,6 +240,8 @@ public:
     void debug_reserve_out(int building, Good g, int n) { buildings_[building].stock_reserved_out[gi(g)] += n; }
     void debug_add(int building, Good g, int n);       // M9, bare for tester: varer i et lager (føres som produsert)
     void debug_set_hay(int building, int n);           // M9, bare for tester: høy i et fjøs (føres som produsert)
+    void debug_set_rack(int building, int grass, float dryness);   // M10, bare for tester (gras føres som produsert)
+    void debug_carry(int person, Good g, int n);       // M10, bare for tester: hun bærer n (føres som produsert)
     // M9: kyr (settlement_barn.cpp)
     int loose_cows() const { return loose_cows_; }     // kyr uten fjøs
     int cows_total() const;                            // i fjøs + løse
@@ -329,6 +333,10 @@ private:
     // M9: fjøs (settlement_barn.cpp)
     void weather_day();                               // M10: trekk dagens vær, først i new_day
     void barn_day();                                  // innflytting, fôring, sult, kalver og melk, én gang per dag
+    int rack_for(float mx, float my, int n) const;    // M10: hesje å henge n gras på (nærmest (mx, my)), -1 = ingen
+    bool job_hang(int id, Building& meadow);          // M10: slåttekar: henge gras fra egen stakk
+    bool start_hang(int id, Building& meadow);        // M10: HangHay fra slåttengas stakk til hesje
+    bool deliver_grass(int id);                       // M10: båret gras uten jobb: hesje, slåttengstakk eller tapt
     bool job_barn(int id, Building& b);               // hente høy → yste; false om ingenting å gjøre
     bool job_from_barn(int id);                       // arbeidsfolk: ost fra fjøsets stakk → lager
     void complete(Building& b);                       // tomt → ferdig; hus får husholdning

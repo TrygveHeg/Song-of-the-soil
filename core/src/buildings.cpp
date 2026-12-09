@@ -73,6 +73,12 @@ const std::vector<BuildingType>& default_building_types() {
             f.stack_capacity = 20;
             return f;
         }(),
+        [] {
+            BuildingType r{"hesje", "Hesje", 1, 4, 2, 40, 0, false, 0, 0, 0};
+            r.hay_rack = true;
+            r.hay_capacity = 40;
+            return r;
+        }(),
     };
     return t;
 }
@@ -85,6 +91,7 @@ const std::vector<GoodType>& default_goods() {
         {"stein", "Stein", 3, 2},
         {"hoy", "Høy", 2, 4},
         {"ost", "Ost", 1, 4},
+        {"gras", "Gras", 2, 4},
     };
     return g;
 }

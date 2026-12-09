@@ -89,7 +89,7 @@ bool Settlement::job_barn(int id, Building& b) {
     if (b.state != BuildingState::Done) return false;
     const int barn_tile = access_tile(b, a.x, a.y);
     if (barn_tile < 0) return false;
-    // 1. Hente høy når fjøset har plass til en full bør: nærmeste lager med høy eller slåttengstakk
+    // 1. Hente høy når fjøset har plass til en full bør: nærmeste lager med høy (M10: ikke rått gras fra slåttenga)
     const int carry = goods_[gi(Good::Hay)].carry;
     if (b.hay + b.hay_reserved_in + carry <= t.hay_capacity) {
         int src = -1;
@@ -97,8 +97,7 @@ bool Settlement::job_barn(int id, Building& b) {
         for (const Building& o : buildings_) {
             const BuildingType& ot = types_[o.type];
             if (o.state != BuildingState::Done || o.unreachable_until > tick_) continue;
-            const int avail = ot.meadow ? o.grain_stack - o.stack_reserved
-                              : ot.capacity_per_tile > 0 ? o.stock[gi(Good::Hay)] - o.stock_reserved_out[gi(Good::Hay)] : 0;
+            const int avail = ot.capacity_per_tile > 0 ? o.stock[gi(Good::Hay)] - o.stock_reserved_out[gi(Good::Hay)] : 0;
             if (avail <= 0) continue;
             float dx = o.x + ot.w * 0.5f - a.x, dy = o.y + ot.h * 0.5f - a.y, dd = dx * dx + dy * dy;
             if (src < 0 || dd < src_d) { src = o.id; src_d = dd; }

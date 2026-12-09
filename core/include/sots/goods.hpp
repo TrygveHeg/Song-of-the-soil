@@ -1,4 +1,4 @@
-// Song Of The Soil - varer (M5): tømmer, ved og korn; M8: stein; M9: høy og ost. Fast liste; data i game/data/goods.json.
+// Song Of The Soil - varer (M5): tømmer, ved og korn; M8: stein; M9: høy og ost; M10: gras. Fast liste; data i game/data/goods.json.
 #pragma once
 #include <array>
 #include <cstdint>
@@ -7,8 +7,8 @@
 
 namespace sots {
 
-enum class Good : uint8_t { Timber = 0, Firewood = 1, Grain = 2, Stone = 3, Hay = 4, Cheese = 5 };
-inline constexpr int kGoodCount = 6;
+enum class Good : uint8_t { Timber = 0, Firewood = 1, Grain = 2, Stone = 3, Hay = 4, Cheese = 5, Grass = 6 };
+inline constexpr int kGoodCount = 7;
 using Goods = std::array<int, kGoodCount>;   // antall per vare, indeksert med Good
 
 inline constexpr int gi(Good g) { return static_cast<int>(g); }
@@ -19,6 +19,6 @@ struct GoodType {
     int weight = 1, carry = 1;
 };
 
-const std::vector<GoodType>& default_goods();  // tommer, ved, korn, stein, hoy, ost (i Good-rekkefølge)
+const std::vector<GoodType>& default_goods();  // tommer, ved, korn, stein, hoy, ost, gras (i Good-rekkefølge)
 
 }  // namespace sots

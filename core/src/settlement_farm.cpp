@@ -104,13 +104,15 @@ bool Settlement::job_from_field(int id) {
         const BuildingType& t = types_[b.type];
         if (!t.field || b.state != BuildingState::Done || b.unreachable_until > tick_) continue;
         if (b.grain_stack - b.stack_reserved <= 0) continue;
-        if (nearest_store(a.x, a.y, t.crop_good(), goods_[gi(t.crop_good())].weight, false) < 0) continue;
+        if (t.meadow ? rack_for(b.x + t.w * 0.5f, b.y + t.h * 0.5f, 1) < 0   // M10: gras går til hesje
+                     : nearest_store(a.x, a.y, t.crop_good(), goods_[gi(t.crop_good())].weight, false) < 0) continue;
         float dx = b.x + t.w * 0.5f - a.x, dy = b.y + t.h * 0.5f - a.y, d = dx * dx + dy * dy;
         if (best < 0 || d < best_d) { best = b.id; best_d = d; }
     }
     if (best < 0) return false;
     Building& b = buildings_[best];
-    const Good g = types_[b.type].crop_good();   // korn fra åker, høy fra slåtteng (M9)
+    if (types_[b.type].meadow) return start_hang(id, b);
+    const Good g = types_[b.type].crop_good();
     const int carry = goods_[gi(g)].carry, weight = goods_[gi(g)].weight;
     const int n = std::min(carry, b.grain_stack - b.stack_reserved);
     const int s = nearest_store(a.x, a.y, g, n * weight, false);

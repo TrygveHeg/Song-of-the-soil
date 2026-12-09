@@ -2664,9 +2664,9 @@ static void test_overview_late_autumn() {
 // M8: stein som vare og de nye byggtypene
 static void test_stone_good_and_types() {
     const auto& g = default_goods();
-    CHECK(g.size() == 6 && g[gi(Good::Stone)].id == "stein" && g[3].weight == 3 && g[3].carry == 2);
+    CHECK(g.size() >= 6 && g[gi(Good::Stone)].id == "stein" && g[3].weight == 3 && g[3].carry == 2);
     const auto& t = default_building_types();
-    CHECK(t.size() == 10);
+    CHECK(t.size() >= 10);
     CHECK(t[5].id == "steinbrudd" && t[5].quarry && t[5].quarry_ticks == 120 && t[5].stack_capacity == 30);
     CHECK(t[5].w == 3 && t[5].h == 3 && t[5].cost_timber == 8 && t[5].work == 300 && t[5].slots == 4);
     CHECK(t[6].id == "kornlave" && t[6].w == 5 && t[6].h == 4 && t[6].cost_timber == 24 && t[6].cost_stone == 12);
@@ -2680,14 +2680,14 @@ static void test_stone_good_and_types() {
 // M9: høy og ost, slåtteng og fjøs
 static void test_goods_m9() {
     const auto& g = default_goods();
-    CHECK(g.size() == 6 && kGoodCount == 6);
+    CHECK(g.size() >= 6 && kGoodCount >= 6);   // M10: gras som 7. vare
     CHECK(g[gi(Good::Hay)].id == "hoy" && g[4].name == "Høy" && g[4].weight == 2 && g[4].carry == 4);
     CHECK(g[gi(Good::Cheese)].id == "ost" && g[5].name == "Ost" && g[5].weight == 1 && g[5].carry == 4);
     const auto& t = default_building_types();
-    CHECK(t.size() == 10);
+    CHECK(t.size() >= 10);   // M10: hesje som 11. type
     const BuildingType& m = t[8];
     CHECK(m.id == "slatteng" && m.name == "Slåtteng" && m.w == 8 && m.h == 8 && m.field && m.meadow && m.slots == 4);
-    CHECK(m.crop_good() == Good::Hay && m.crop_days == 60 && m.harvest_ticks == 20 && m.yield_per_tile == 4 &&
+    CHECK(m.crop_good() == Good::Grass && m.crop_days == 60 && m.harvest_ticks == 20 && m.yield_per_tile == 4 &&
           m.stack_capacity == 200 && m.cost_timber == 0);
     const BuildingType& f = t[9];
     CHECK(f.id == "fjos" && f.name == "Fjøs" && f.w == 4 && f.h == 3 && f.cost_timber == 20 && f.work == 500 && f.slots == 2);
@@ -2722,7 +2722,7 @@ static void test_meadow_ripens_once() {
     int t = 0;
     while (t < 3000 && count_tiles(s.buildings()[m], FieldTile::Fallow) < 64) { s.step(); ++t; }
     CHECK(count_tiles(s.buildings()[m], FieldTile::Fallow) == 64);
-    const int64_t hay = s.produced(Good::Hay);
+    const int64_t hay = s.produced(Good::Grass);   // M10: slått gras er gras til det har tørket
     std::printf("slåtteng: %lld høy fra 64 ruter på %d tick\n", static_cast<long long>(hay), t);
     CHECK(hay == 64 * 2);
     run_to_day(s, 90);
@@ -2736,12 +2736,12 @@ static void test_meadow_ripens_once() {
                  count_tiles(s.buildings()[m], FieldTile::Fallow) == 64;
     }
     CHECK(fallow);
-    CHECK(s.produced(Good::Hay) == hay);
+    CHECK(s.produced(Good::Grass) == hay);
     CHECK(s.produced(Good::Grain) == 0);
     CHECK(s.books_ok());
 }
 
-// Slåtteng: aldri sådd, høyet bæres til lager, høy svinner ikke, og riving stoppes av høy i stakken
+// Slåtteng: aldri sådd, graset bæres aldri til lager (M10: uten hesjer blir det i stakken), svinner ikke, og riving stoppes av høy i stakken
 static void test_meadow_hay() {
     PeopleData d = test_people_data();
     SettlementParams p;
@@ -2759,10 +2759,10 @@ static void test_meadow_hay() {
         if (s.tick() % 100 == 0) books = books && s.books_ok();
         if (s.buildings()[m].grain_stack > 0) reason = reason || s.demolish_block_reason(m) == "Slåttenga har høy i stakken";
     }
-    std::printf("slåtteng: %d høy i lager, %lld tapt\n", s.stock_totals()[gi(Good::Hay)], static_cast<long long>(s.lost(Good::Hay)));
+    std::printf("slåtteng: %d gras i stakken, %lld tapt\n", s.buildings()[m].grain_stack, static_cast<long long>(s.lost(Good::Grass)));
     CHECK(!sown && books && reason);
-    CHECK(s.stock_totals()[gi(Good::Hay)] > 0);
-    CHECK(s.lost(Good::Hay) == 0);
+    CHECK(s.buildings()[m].grain_stack > 0 && s.stock_totals()[gi(Good::Grass)] == 0 && s.stock_totals()[gi(Good::Hay)] == 0);
+    CHECK(s.lost(Good::Grass) == 0);
     CHECK(s.produced(Good::Grain) == 0);
 }
 
@@ -2884,7 +2884,7 @@ static void test_barn_fetches_hay_first() {
     CHECK(s.books_ok());
 }
 
-// Høy hentes også rett fra slåttengas stakk
+// M10: fjøset henter aldri rått gras fra slåttengas stakk
 static void test_barn_fetch_from_meadow() {
     PeopleData d = test_people_data();
     Settlement s(mild_valley(), d, default_building_types(), 21, barn_params());
@@ -2899,8 +2899,8 @@ static void test_barn_fetch_from_meadow() {
         for (const Agent& a : s.agents()) from_meadow = from_meadow || (a.job.kind == JobKind::FetchHay && a.job.building == m);
         if (s.tick() % 100 == 0) books = books && s.books_ok() && s.buildings()[m].grain_stack >= 0;
     }
-    CHECK(from_meadow && books);
-    CHECK(s.buildings()[b].hay == 60);
+    CHECK(!from_meadow && books);
+    CHECK(s.buildings()[b].hay == 0 && s.buildings()[m].grain_stack > 0);
 }
 
 static void test_barn_calves() {
@@ -3027,9 +3027,9 @@ static void test_meadow_feeds() {
     CHECK(m >= 0);
     run_to_day(s, 200);
     const double per_cow = 155 * SettlementParams().hay_per_cow_day;
-    std::printf("slåtteng: %lld høy, fôrer %.1f kyr en vinter\n", static_cast<long long>(s.produced(Good::Hay)),
-                s.produced(Good::Hay) / per_cow);
-    CHECK(s.produced(Good::Hay) >= per_cow);
+    std::printf("slåtteng: %lld gras, fôrer %.1f kyr en vinter\n", static_cast<long long>(s.produced(Good::Grass)),
+                s.produced(Good::Grass) / per_cow);
+    CHECK(s.produced(Good::Grass) >= per_cow);
 }
 
 // M8: kornlåve og stabbur tar bare korn
@@ -3611,6 +3611,132 @@ static void test_weather_streaks() {
     }
 }
 
+// ---- M10: gras og hesjer ----------------------------------------------------------------
+static void test_rack_type() {
+    const auto& g = default_goods();
+    CHECK(g.size() == 7 && kGoodCount == 7);
+    CHECK(g[gi(Good::Grass)].id == "gras" && g[6].name == "Gras" && g[6].weight == 2 && g[6].carry == 4);
+    const auto& t = default_building_types();
+    CHECK(t.size() == 11);
+    const BuildingType& h = t[10];
+    CHECK(h.id == "hesje" && h.name == "Hesje" && h.w == 1 && h.h == 4 && h.cost_timber == 2 && h.work == 40);
+    CHECK(h.hay_rack && h.hay_capacity == 40 && !h.walkable && h.slots == 0 && h.cows_capacity == 0);
+    CHECK(t[8].crop_good() == Good::Grass && t[3].crop_good() == Good::Grain);
+    for (const BuildingType& b : t) CHECK(!b.takes(Good::Grass));
+    CHECK(SettlementParams().dry_mix_max == 0.3f);
+    PeopleData d = test_people_data();
+    Settlement s(share(make_test_valley(160, 160)), d, 16);
+    CHECK(s.start(80, 80));
+    CHECK(s.nearest_store(80, 80, Good::Grass, 0, false) == -1);
+    CHECK(s.nearest_store(80, 80, Good::Hay, 0, false) >= 0);
+}
+
+static int rack_grass(const Settlement& s) {
+    int n = 0;
+    for (const Building& b : s.buildings())
+        if (b.state == BuildingState::Done && s.building_types()[b.type].hay_rack) n += b.hay;
+    return n;
+}
+
+// Slått gras henges på hesjer, aldri i lager; den nærmeste hesja fylles først
+static void test_hang_grass() {
+    PeopleData d = test_people_data();
+    Settlement s(share(make_test_valley(160, 160)), d, 16);
+    CHECK(s.start(80, 80));
+    const int m = make_done(s, "slatteng", 95, 80, 4);
+    const int r1 = make_done(s, "hesje", 104, 80, 0);
+    const int r2 = make_done(s, "hesje", 108, 80, 0);
+    CHECK(m >= 0 && r1 >= 0 && r2 >= 0);
+    if (m < 0 || r1 < 0 || r2 < 0) return;
+    bool order = true, books = true;
+    while (s.day_of_year() < 90) {
+        s.step();
+        const Building &a = s.buildings()[r1], &b = s.buildings()[r2];
+        if (b.hay + b.hay_reserved_in > 0 && a.hay + a.hay_reserved_in < 40 && a.dryness < 0.3f) order = false;
+        if (s.tick() % 100 == 0) books = books && s.books_ok();
+    }
+    std::printf("hesjer: %d gras på hesjer (%d og %d), %d i stakken, %lld slått\n", rack_grass(s), s.buildings()[r1].hay,
+                s.buildings()[r2].hay, s.buildings()[m].grain_stack, static_cast<long long>(s.produced(Good::Grass)));
+    CHECK(s.produced(Good::Grass) > 0 && rack_grass(s) > 0);
+    CHECK(s.buildings()[r1].hay == 40 && s.buildings()[r2].hay > 0);
+    CHECK(s.stock_totals()[gi(Good::Grass)] == 0 && s.stock_totals()[gi(Good::Hay)] == 0);
+    CHECK(s.produced(Good::Hay) == 0);
+    CHECK(order && books && s.books_ok());
+}
+
+// Review Focus 1: hesja rives mens en bærer gras til den – graset havner på ei annen hesje eller i stakken
+static void test_grass_never_stored() {
+    PeopleData d = test_people_data();
+    Settlement s(share(make_test_valley(160, 160)), d, 16);
+    CHECK(s.start(80, 80));
+    const int m = make_done(s, "slatteng", 95, 80, 4);
+    const int r1 = make_done(s, "hesje", 104, 80, 0);
+    CHECK(m >= 0 && r1 >= 0);
+    if (m < 0 || r1 < 0) return;
+    int carrier = -1;
+    while (carrier < 0 && s.day_of_year() < 100) {
+        s.step();
+        for (size_t k = 0; k < s.agents().size(); ++k) {
+            const Agent& a = s.agents()[k];
+            if (a.job.kind == JobKind::HangHay && a.job.stage == 1 && a.job.dest_building == r1 && a.carry > 0 &&
+                s.buildings()[r1].hay == 0)
+                carrier = static_cast<int>(k);
+        }
+    }
+    CHECK(carrier >= 0);
+    if (carrier < 0) return;
+    const int r2 = make_done(s, "hesje", 108, 80, 0);
+    CHECK(r2 >= 0);
+    CHECK(s.demolish_block_reason(r1).empty());
+    s.command_demolish(r1);
+    bool redirected = false;
+    for (int t = 0; t < 2000 && s.agents()[carrier].carry > 0; ++t) {
+        s.step();
+        const Agent& a = s.agents()[carrier];
+        if (a.carry > 0 && a.job.kind == JobKind::HangHay && (a.job.dest_building == r2 || a.job.dest_building == m))
+            redirected = true;
+    }
+    CHECK(s.buildings()[r1].state == BuildingState::Removed);
+    CHECK(redirected && s.agents()[carrier].carry == 0);
+    CHECK(s.lost(Good::Grass) == 0 && s.stock_totals()[gi(Good::Grass)] == 0 && s.books_ok());
+    CHECK(s.goods_in_world(Good::Grass) == s.produced(Good::Grass) - s.consumed(Good::Grass));
+
+    // Uten hesjer: graset legges i slåttengstakken; uten slåtteng er det tapt
+    Settlement u(share(make_test_valley(160, 160)), d, 16);
+    CHECK(u.start(80, 80));
+    const int um = make_done(u, "slatteng", 95, 80, 0);
+    CHECK(um >= 0);
+    if (um < 0) return;
+    u.debug_carry(3, Good::Grass, 4);
+    for (int t = 0; t < 2000 && u.agents()[3].carry > 0; ++t) u.step();
+    CHECK(u.agents()[3].carry == 0 && u.buildings()[um].grain_stack == 4 && u.lost(Good::Grass) == 0 && u.books_ok());
+    Settlement w(share(make_test_valley(160, 160)), d, 16);
+    CHECK(w.start(80, 80));
+    w.debug_carry(3, Good::Grass, 4);
+    for (int t = 0; t < 200 && w.agents()[3].carry > 0; ++t) w.step();
+    CHECK(w.agents()[3].carry == 0 && w.lost(Good::Grass) == 4 && w.stock_totals()[gi(Good::Grass)] == 0 && w.books_ok());
+}
+
+// Nesten tørre hesjer får ikke nytt vått gras; ellers blir tørrheten et snitt vektet etter mengde
+static void test_rack_mix() {
+    PeopleData d = test_people_data();
+    Settlement s(share(make_test_valley(160, 160)), d, 16);
+    CHECK(s.start(80, 80));
+    const int m = make_done(s, "slatteng", 95, 80, 4);
+    const int dry = make_done(s, "hesje", 104, 80, 0);
+    const int wet = make_done(s, "hesje", 108, 80, 0);
+    CHECK(m >= 0 && dry >= 0 && wet >= 0);
+    if (m < 0 || dry < 0 || wet < 0) return;
+    s.debug_set_rack(dry, 10, 0.5f);
+    s.debug_set_rack(wet, 10, 0.2f);
+    while (s.buildings()[wet].hay == 10 && s.day_of_year() < 100) s.step();
+    const Building &a = s.buildings()[dry], &b = s.buildings()[wet];
+    std::printf("hesjer: tørrhet %.3f med %d gras\n", b.dryness, b.hay);
+    CHECK(a.hay == 10 && a.hay_reserved_in == 0 && std::fabs(a.dryness - 0.5f) < 1e-6f);
+    CHECK(b.hay > 10 && std::fabs(b.dryness - 2.f / b.hay) < 1e-4f);
+    CHECK(s.books_ok());
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -3735,6 +3861,10 @@ int main() {
     test_weather_forecast();
     test_weather_independent();
     test_weather_streaks();
+    test_rack_type();
+    test_hang_grass();
+    test_grass_never_stored();
+    test_rack_mix();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;
