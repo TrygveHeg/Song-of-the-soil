@@ -119,6 +119,7 @@ struct Building {
     bool repairing = false;
     int repair_reserved = 0;
     bool decay_warned = false;
+    float grazed = 0;                       // M12: slåtteng: andel av årets gras som kyrne hjemme har beitet
 };
 
 // Plasseringsregel: innenfor kartet, framkommelig, ikke vann/elv, ingen steinblokk, helning <= max_slope,

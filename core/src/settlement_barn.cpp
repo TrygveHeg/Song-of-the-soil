@@ -72,8 +72,9 @@ void Settlement::barn_day() {
             calves_year_ += n;
             events_.push_back({tick_, EventKind::Calves, b.id, n});
         }
-    // M12: buføring og heimføring (etter kalvingen)
+    // M12: buføring og heimføring (etter kalvingen), så beite for kyrne som er hjemme
     seter_day(d);
+    graze_day(d);
     // 4. Melk fra mette kyr; det som ikke får plass i stakken, er borte (melk er ikke en vare). M12: mer på setra
     for (Building& b : buildings_) {
         const BuildingType& t = types_[b.type];
@@ -119,6 +120,37 @@ void Settlement::seter_day(int d) {
             events_.push_back({tick_, EventKind::CowsHome, st.id, moved});
         }
     }
+}
+
+// M12: hjemmekyrne (fjøs og løse) spiser G = kyr × graze_per_cow_day gras, fordelt likt på alle ruter med gras som
+// står (modent, eller brakk før modningsdagen mens det vokser) på alle ferdige slåttenger. Nullstilles dag 0.
+void Settlement::graze_day(int d) {
+    if (d == 0)
+        for (Building& b : buildings_) b.grazed = 0;
+    if (d < p_.graze_start || season() == Season::Winter) return;
+    int cows = loose_cows_;
+    for (const Building& b : buildings_) {
+        const BuildingType& t = types_[b.type];
+        if (b.state == BuildingState::Done && t.cows_capacity > 0 && !t.seter) cows += b.cows;
+    }
+    if (cows <= 0) return;
+    auto standing = [&](const Building& b) {
+        const BuildingType& t = types_[b.type];
+        if (b.state != BuildingState::Done || !t.meadow || d >= b.frost_day) return 0;
+        const bool growing = d < p_.field_start_day + t.crop_days;
+        int n = 0;
+        for (FieldTile f : b.field) n += f == FieldTile::Ripe || (growing && f == FieldTile::Fallow);
+        return n;
+    };
+    int total = 0, yield = 0;
+    for (const Building& b : buildings_) {
+        const int n = standing(b);
+        if (n > 0) { total += n; yield = std::max(yield, types_[b.type].yield_per_tile); }
+    }
+    if (total <= 0) return;
+    const float q = cows * p_.graze_per_cow_day / (static_cast<float>(total) * static_cast<float>(yield));
+    for (Building& b : buildings_)
+        if (standing(b) > 0) b.grazed = std::min(1.f, b.grazed + q);
 }
 
 bool Settlement::job_barn(int id, Building& b) {

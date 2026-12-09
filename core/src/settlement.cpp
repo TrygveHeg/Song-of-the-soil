@@ -637,6 +637,7 @@ uint64_t Settlement::state_hash() const {
             mix(&v, sizeof v);
         mix(&b.dryness, sizeof b.dryness);
         mix(&b.condition, sizeof b.condition);   // M11
+        mix(&b.grazed, sizeof b.grazed);         // M12
         mix(&b.rot_acc, sizeof b.rot_acc);
         mix(&b.hay_acc, sizeof b.hay_acc);
         mix(&b.milk_acc, sizeof b.milk_acc);

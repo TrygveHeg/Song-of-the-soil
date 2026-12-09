@@ -131,6 +131,9 @@ struct SettlementParams {
     // M12: seterperioden (buføring fra buforing_day, heimføring heimforing_day) og melk på setra
     int buforing_day = 60, heimforing_day = 150;
     float seter_milk_factor = 1.5f;
+    // M12: kyr hjemme beiter på slåttengene fra graze_start til vinteren (gras per ku per dag)
+    int graze_start = 60;
+    float graze_per_cow_day = 0.5f;
     int fell_base = 60, fell_per_size = 8, assign_interval = 20;
     int unreachable_ticks = 2000, job_max_expansions = 100000, start_store_search = 30;
     float max_build_slope = 0.3f;
@@ -369,6 +372,7 @@ private:
     void remove_building(int building, bool collapsed);   // M11: felles for riving og sammenfall
     void decay_day();                                 // M11: forfall, varsel og sammenfall (settlement_decay.cpp)
     void seter_day(int day);                          // M12: buføring og heimføring (i barn_day)
+    void graze_day(int day);                          // M12: kyr hjemme beiter på slåttengene (i barn_day)
     bool job_repair(int id);                          // M11: arbeidsfolk: tømmer fra lager til bygg som forfaller
     void births_tick();                               // fødsler når svangerskapet er over
     void give_birth(int mother);

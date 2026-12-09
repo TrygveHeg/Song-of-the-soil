@@ -2711,7 +2711,9 @@ static void run_to_day(Settlement& s, int d) {
 
 static void test_meadow_ripens_once() {
     PeopleData d = test_people_data();
-    Settlement s(share(make_test_valley(160, 160)), d, 16);  // grow_days 150, fertilitet 0,5
+    SettlementParams p;
+    p.graze_per_cow_day = 0.f;   // M12: testen måler avlingen per rute, ikke beitet
+    Settlement s(share(make_test_valley(160, 160)), d, default_building_types(), 16, p);  // grow_days 150, fertilitet 0,5
     CHECK(s.start(80, 80));
     const int m = make_done(s, "slatteng", 95, 80, 0);
     CHECK(m >= 0);
@@ -3915,7 +3917,9 @@ static void test_winter_loses_grass() {
     run_to_day(s, 209);
     s.debug_set_rack(r1, 30, 0.f);
     s.debug_set_rack(m, 200, 0.f);
-    s.debug_carry(7, Good::Grass, 4);   // ingen slåttekar: hun bærer gras uten jobb
+    int carrier = 0;   // en levende som ikke er slåttekar (M12: beitet endrer forløpet, så hvem som lever, varierer)
+    while (s.people()[carrier].dead || s.workplace(carrier) == m) ++carrier;
+    s.debug_carry(carrier, Good::Grass, 4);   // hun bærer gras uten jobb
     int hanging = 0;
     while (s.day_of_year() == 209) {
         s.step();
@@ -4727,6 +4731,60 @@ static void test_seter_collapse() {
     CHECK(s.books_ok());
 }
 
+// ---- M12 oppgave 3: beite hjemme --------------------------------------------------------
+// Én slåtteng (8×8) med fire slåttekarer; kyr hjemme i fjøs, eventuelt seter. Returnerer slått gras til dag 140.
+static int64_t meadow_season(int cows, bool seter, float* grazed_at_100 = nullptr) {
+    PeopleData d = test_people_data();
+    SettlementParams p = calm_params(12);
+    p.start_cows = cows;
+    Settlement s(share(make_test_valley(260, 260)), d, default_building_types(), 5, p);
+    if (!s.start(80, 80)) return -1;
+    const int m = make_done(s, "slatteng", 100, 70, 4);
+    make_done(s, "fjos", 90, 95, 0);
+    if (seter) make_done(s, "seter", s.origin_x() - 70, s.origin_y(), 0);
+    run_to_day(s, 100);
+    if (grazed_at_100) *grazed_at_100 = s.buildings()[m].grazed;
+    run_to_day(s, 140);
+    CHECK(s.books_ok());
+    return s.produced(Good::Grass);
+}
+
+static void test_grazing_cuts_hay() {
+    float g_home = 0, g_seter = 0;
+    const int64_t none = meadow_season(0, false), home = meadow_season(4, false, &g_home), up = meadow_season(4, true, &g_seter);
+    std::printf("beite: gras uten kyr %lld, med fire kyr hjemme %lld (beitet %.2f), med seter %lld (beitet %.2f)\n",
+                static_cast<long long>(none), static_cast<long long>(home), g_home, static_cast<long long>(up), g_seter);
+    CHECK(none > 0 && home > 0);
+    CHECK(home >= 0.40 * none && home <= 0.85 * none);
+    CHECK(up >= 0.95 * none && g_seter == 0.f && g_home > 0.f);
+}
+
+static void test_grazing_reset() {
+    PeopleData d = test_people_data();
+    SettlementParams p = calm_params(12);
+    p.start_cows = 4;
+    Settlement s(share(make_test_valley(260, 260)), d, default_building_types(), 5, p);
+    CHECK(s.start(80, 80));
+    const int m = make_done(s, "slatteng", 100, 70, 0);   // ingen slåttekarer: graset står og beites
+    make_done(s, "fjos", 90, 95, 0);
+    run_to_day(s, 90);
+    CHECK(s.buildings()[m].grazed > 0.f && s.buildings()[m].grazed <= 1.f);
+    run_to_day(s, 364);
+    run_to_day(s, 0);
+    CHECK(s.buildings()[m].grazed == 0.f);
+}
+
+static void test_grazing_no_meadow() {
+    PeopleData d = test_people_data();
+    SettlementParams p = calm_params(10);
+    p.start_cows = 4;
+    Settlement s(share(make_test_valley(200, 200)), d, default_building_types(), 5, p);
+    CHECK(s.start(80, 80));
+    make_done(s, "fjos", 90, 95, 0);
+    run_to_day(s, 120);
+    CHECK(s.books_ok() && s.cows_total() >= 4);
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -4891,6 +4949,9 @@ int main() {
     test_seter_milk();
     test_seter_not_barn();
     test_seter_collapse();
+    test_grazing_cuts_hay();
+    test_grazing_reset();
+    test_grazing_no_meadow();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;

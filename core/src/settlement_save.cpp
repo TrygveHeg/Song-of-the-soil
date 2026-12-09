@@ -69,6 +69,7 @@ void put_building(ByteWriter& w, const Building& b) {
     w.i32(b.id); w.i32(b.type); w.i32(b.x); w.i32(b.y);
     w.i32(b.w); w.i32(b.h); w.u8(b.foundation ? 1 : 0);   // M11
     w.f32(b.condition); w.u8(b.repairing ? 1 : 0); w.i32(b.repair_reserved); w.u8(b.decay_warned ? 1 : 0);
+    w.f32(b.grazed);   // M12
     w.u8(static_cast<uint8_t>(b.state));
     w.i32(b.timber_delivered); w.i32(b.timber_reserved); w.i32(b.work_done); w.i32(b.workers_wanted);
     put_ints(w, b.workers);
@@ -99,6 +100,7 @@ Building get_building(ByteReader& r) {
     b.w = r.i32(); b.h = r.i32();
     b.foundation = r.u8() != 0;
     b.condition = r.f32(); b.repairing = r.u8() != 0; b.repair_reserved = r.i32(); b.decay_warned = r.u8() != 0;
+    b.grazed = r.f32();
     if (b.w <= 0 || b.h <= 0) r.fail();
     b.state = static_cast<BuildingState>(r.u8());
     b.timber_delivered = r.i32(); b.timber_reserved = r.i32(); b.work_done = r.i32(); b.workers_wanted = r.i32();
