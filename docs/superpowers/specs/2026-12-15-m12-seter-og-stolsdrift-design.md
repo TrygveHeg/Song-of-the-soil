@@ -103,3 +103,19 @@ og budeia og osten må gå den lange veien.
   melk på setra 1,5×; budeie yster og osten kommer til lager; sammenfall av seter med kyr; lagring rundt, versjon
   5 avvises; `books_ok()` gjennom en sommer.
 - Godot: røyktest (nye felt, kostnad for seter), flyttest (grunn for nær bygda, setrepanel, «Bygda»).
+
+## Avklaringer etter byggersjekk
+1. **Hvor mye høy beitet tar**: `graze_per_cow_day` 0,5 står. Mål: én slåtteng (8×8) med fire kyr hjemme hele
+   sommeren gir 40–85 % av høyet den gir uten kyr (et sted mellom en sjettedel og drøyt halvparten tapt), og
+   aldri 0. Med kyrne på setra fra dag 60 gir den minst 95 %. Testen vokter dette anti-målet. *(Claudes valg)*
+2. **Budeiene** følger vanlig regel for arbeidsplasser (som i SoS): har setra ingenting å gjøre, tar de
+   arbeidsfolk-jobber. Med 8 kyr kommer ≈ 3 melk per dag mot ≈ 1,1 ystet per budeie per dag, så de er stort
+   sett opptatt. Osten hentes som fra fjøs (nærmeste stakk). *(Claudes valg)*
+3. **Buføring hver dag i seterperioden** (dag 60–149), ikke bare dag 60: en seter med ledig plass fylles (løse
+   kyr først, så fjøs i id-rekkefølge). En seter som blir ferdig midt på sommeren, får kyr dagen etter.
+   Hendelsen kommer bare når noen flytter. *(Claudes valg)*
+4. **Setra må kunne nås**: `seter_ok` krever at fotavtrykket ligger i bygdas område (`home_region_`). Grunn i
+   Godot: «kan ikke nås fra bygda». *(Claudes valg)*
+5. **Dager i panelet** vises fra 1 (som resten av Godot-grensesnittet), så «på setra dag 61–150» tilsvarer
+   dag 60–149 i kjernen. Setra legges både i `buildings.cpp` (standardtypene) og `buildings.json`, og rives
+   ikke med ost i stakken («Setra har ost i stakken»). *(Claudes valg)*
