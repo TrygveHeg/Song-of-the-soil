@@ -6,6 +6,7 @@
 #include <deque>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -20,7 +21,17 @@ namespace sots {
 
 inline constexpr int kTicksPerSecond = 20;  // ved 1×; 3× og 10× betyr flere tick per sekund
 
-enum class AgentState : uint8_t { Idle = 0, WaitingForPath = 1, Walking = 2 };
+enum class AgentState : uint8_t { Idle = 0, WaitingForPath = 1, Walking = 2, Working = 3 };
+
+// Jobb (M4). target: rute-indeks (tre, stokk, stå-rute) eller -1; building: bygget jobben gjelder
+// (tomt, lager det hentes fra); dest_building: lager/tomt det leveres til.
+enum class JobKind : uint8_t { None, Deliver, PickupGround, Fell, HaulToSite, Build, Clear, HaulToStore };
+struct Job {
+    JobKind kind = JobKind::None;
+    int target = -1, building = -1, dest_building = -1;
+    int ticks_left = 0;
+    int stage = 0;   // 0 = på vei for å hente, 1 = på vei for å levere / arbeide
+};
 
 // Bevegelsestilstand for én nybygger (indeks = person-id).
 // Posisjon i ruter som flyttall: rute (i, j) dekker [i, i+1) × [j, j+1), sentrum i + 0.5.
@@ -32,6 +43,7 @@ struct Agent {
     size_t path_i = 0;        // neste punkt på stien
     int wait = 0;             // tick til neste målvalg når ledig
     int carry = 0;            // tømmer båret (0 eller 1)
+    Job job;
 };
 
 struct Calendar { int day; int year; };
@@ -84,6 +96,11 @@ public:
     int64_t timber_felled() const { return timber_felled_; }
     int64_t timber_in_world() const;                  // lager + bakke + båret + levert til tomter/brukt i bygg
     static int timber_yield(int size) { return size < 8 ? 1 : size < 12 ? 2 : 3; }
+
+    // Arbeid
+    int workplace(int person) const { return workplace_[person]; }   // bygg-id eller -1
+    bool can_work(int person) const;                                // alder work_age_min..work_age_max
+    void debug_finish_building(int id);                             // bare for tester: tomt → ferdig
     void step();
 
     int64_t tick() const { return tick_; }
@@ -103,7 +120,7 @@ private:
     bool passable(int x, int y) const;
     int region_at(float x, float y) const;
     void update_idle(int id);
-    void move(Agent& a);
+    void move(int id);
     void process_paths();
     void set_idle(Agent& a);
     void apply_command(const Command& c);
@@ -112,6 +129,22 @@ private:
     void displace_agents();                          // flytt nybyggere ut av ruter som er blitt stengt
     bool place_start_store();
 
+    // Arbeid (settlement_jobs.cpp)
+    void assign_workers();
+    bool choose_job(int id);                          // velger jobb og ber om sti; false om ingen
+    bool job_woodcutter(int id, const Building& wp);
+    bool job_deliver(int id);                         // lever det som bæres til nærmeste lager med plass
+    void request_path(int id, int tile);
+    void arrive(int id);                              // stien er gått
+    void finish_work(int id);                         // Working er ferdig
+    void job_failed(int id);                          // målet kan ikke nås
+    void release_job(Agent& a);                       // frigjør reservasjoner, jobb = None
+    void drop_carry(Agent& a);                        // legg det som bæres på bakken der hun står
+    void end_job(int id);                             // jobben er fullført: ledig og klar for ny jobb straks
+    int nearest_store(float x, float y, bool need_space, bool need_stock) const;
+    int store_tile(const Building& b, float x, float y) const;   // nærmeste lagerrute
+    int stand_tile(int tile) const;                   // tre-ruta om framkommelig, ellers nærmeste framkommelige nabo
+    bool tile_unreachable(int tile) const;
     std::shared_ptr<const Valley> v_;
     PeopleData data_;
     SettlementParams p_;
@@ -127,6 +160,10 @@ private:
     std::vector<int> object_changes_;
     std::map<int, int> ground_;      // stokker på bakken
     int64_t timber_felled_ = 0;
+    std::vector<int> workplace_;     // per person: bygg-id eller -1
+    std::set<int> tree_reserved_;
+    std::map<int, int> ground_reserved_;
+    std::map<int, int64_t> unreachable_tiles_;  // rute → tick merket utløper
     Founders founders_;
     std::vector<Agent> agents_;
     std::deque<int> path_queue_;

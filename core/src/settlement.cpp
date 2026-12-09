@@ -35,6 +35,9 @@ bool Settlement::start(int origin_x, int origin_y) {
     object_changes_.clear();
     ground_.clear();
     timber_felled_ = 0;
+    tree_reserved_.clear();
+    ground_reserved_.clear();
+    unreachable_tiles_.clear();
     float min_cost = kImpassable;
     for (size_t i = 0; i < cost_.size(); ++i) min_cost = std::min(min_cost, cost_[i]);
     if (std::isinf(min_cost)) return false;
@@ -55,6 +58,7 @@ bool Settlement::start(int origin_x, int origin_y) {
     pf_ = std::make_unique<Pathfinder>(cost_, min_cost);
     founders_ = generate_founders(data_, p_.settler_count, 0, rng_);
     for (auto& h : founders_.households) { h.home_x = ox_; h.home_y = oy_; }
+    workplace_.assign(founders_.people.size(), -1);
     const int home_region = regions_(ox_, oy_);
     agents_.assign(founders_.people.size(), Agent{});
     for (auto& a : agents_) {
@@ -202,13 +206,23 @@ void Settlement::set_idle(Agent& a) {
 void Settlement::update_idle(int id) {
     Agent& a = agents_[id];
     if (a.wait > 0) { --a.wait; return; }
+    // Arbeidsføre ser etter jobb før de vandrer
+    if (can_work(id) && choose_job(id)) return;
     const Household& h = founders_.households[founders_.people[id].household];
+    int hx = h.home_x, hy = h.home_y, rmin = p_.wander_min, rmax = p_.wander_max;
+    if (workplace_[id] >= 0) {  // tømmerhogger uten noe å gjøre: vent nær bua
+        const Building& b = buildings_[workplace_[id]];
+        hx = b.x + types_[b.type].w / 2;
+        hy = b.y + types_[b.type].h / 2;
+        rmin = 3;
+        rmax = 12;
+    }
     int region = region_at(a.x, a.y);
     for (int t = 0; t < p_.target_tries; ++t) {
         double ang = rng_.uniform() * 6.283185307179586;
-        int r = rng_.integers(p_.wander_min, p_.wander_max);
-        int x = h.home_x + static_cast<int>(std::lround(r * std::cos(ang)));
-        int y = h.home_y + static_cast<int>(std::lround(r * std::sin(ang)));
+        int r = rng_.integers(rmin, rmax);
+        int x = hx + static_cast<int>(std::lround(r * std::cos(ang)));
+        int y = hy + static_cast<int>(std::lround(r * std::sin(ang)));
         if (!passable(x, y) || regions_(x, y) != region) continue;
         a.tx = x;
         a.ty = y;
@@ -219,7 +233,8 @@ void Settlement::update_idle(int id) {
     a.wait = rng_.integers(p_.idle_min, p_.idle_max);
 }
 
-void Settlement::move(Agent& a) {
+void Settlement::move(int id) {
+    Agent& a = agents_[id];
     float remaining = p_.speed;
     while (remaining > 0 && a.path_i < a.path.size()) {
         int ix = static_cast<int>(std::floor(a.x)), iy = static_cast<int>(std::floor(a.y));
@@ -240,7 +255,10 @@ void Settlement::move(Agent& a) {
             remaining = 0;
         }
     }
-    if (a.path_i >= a.path.size()) set_idle(a);
+    if (a.path_i >= a.path.size()) {
+        if (a.job.kind != JobKind::None) arrive(id);
+        else set_idle(a);
+    }
 }
 
 void Settlement::process_paths() {
@@ -253,22 +271,34 @@ void Settlement::process_paths() {
             Agent& a = agents_[id];
             if (a.state != AgentState::WaitingForPath) continue;
             // Mål i et annet område (eller uframkommelig) kan ikke nås: ikke søk
-            if (!passable(a.tx, a.ty) || regions_(a.tx, a.ty) != region_at(a.x, a.y)) { set_idle(a); continue; }
+            if (!passable(a.tx, a.ty) || regions_(a.tx, a.ty) != region_at(a.x, a.y)) {
+                if (a.job.kind != JobKind::None) job_failed(id);
+                else set_idle(a);
+                continue;
+            }
             pf_->begin(static_cast<int>(std::floor(a.x)), static_cast<int>(std::floor(a.y)), a.tx, a.ty,
-                       p_.max_expansions);
+                       a.job.kind != JobKind::None ? p_.job_max_expansions : p_.max_expansions);
             active_search_ = id;
         }
         Agent& a = agents_[active_search_];
         Pathfinder::Status st = pf_->run(budget);
         if (st == Pathfinder::Status::Running) return;  // fortsetter neste tick
+        int id = active_search_;
+        active_search_ = -1;
         if (st == Pathfinder::Status::Found && pf_->path().size() > 1) {
             a.path = pf_->path();
             a.path_i = 1;
             a.state = AgentState::Walking;
+        } else if (st == Pathfinder::Status::Found) {  // står allerede på målet
+            a.path.clear();
+            a.path_i = 0;
+            if (a.job.kind != JobKind::None) arrive(id);
+            else set_idle(a);
+        } else if (a.job.kind != JobKind::None) {
+            job_failed(id);
         } else {
             set_idle(a);
         }
-        active_search_ = -1;
     }
 }
 
@@ -282,9 +312,10 @@ void Settlement::apply_command(const Command& c) {
         case CommandKind::AllGo: break;
     }
     active_search_ = -1;
-        path_queue_.clear();
+    path_queue_.clear();
     for (size_t id = 0; id < agents_.size(); ++id) {
         Agent& a = agents_[id];
+        release_job(a);
         a.path.clear();
         a.path_i = 0;
         a.tx = c.a;
@@ -297,10 +328,12 @@ void Settlement::apply_command(const Command& c) {
 void Settlement::step() {
     for (const Command& c : commands_) apply_command(c);
     commands_.clear();
+    if (tick_ % p_.assign_interval == 0) assign_workers();
     for (size_t id = 0; id < agents_.size(); ++id) {
         Agent& a = agents_[id];
         if (a.state == AgentState::Idle) update_idle(static_cast<int>(id));
-        else if (a.state == AgentState::Walking) move(a);
+        else if (a.state == AgentState::Walking) move(static_cast<int>(id));
+        else if (a.state == AgentState::Working && --a.job.ticks_left <= 0) finish_work(static_cast<int>(id));
     }
     process_paths();
     ++tick_;

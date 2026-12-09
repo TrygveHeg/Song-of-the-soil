@@ -554,6 +554,77 @@ static void test_timber_accounting_start() {
     CHECK(Settlement::timber_yield(12) == 3 && Settlement::timber_yield(15) == 3);
 }
 
+static Valley forest_valley(int n, double share, int size, uint64_t seed) {
+    Valley v = make_test_valley(n, n);
+    Pcg32 r(seed);
+    for (size_t i = 0; i < v.objects.size(); ++i)
+        if (r.uniform() < share) v.objects[i] = make_object(kOConifer, size);
+    return v;
+}
+static int count_trees(const Grid<uint8_t>& o) {
+    int n = 0;
+    for (size_t i = 0; i < o.size(); ++i) n += is_tree(o[i]);
+    return n;
+}
+
+static void test_woodcutting() {
+    PeopleData d = test_people_data();
+    Settlement s(share(forest_valley(160, 0.3, 8, 21)), d, 2);
+    CHECK(s.start(60, 60));
+    const int hut = s.type_index("tommerhogst");
+    Grid<uint8_t> before = s.objects();
+    int hx = 100, hy = 100;
+    while (!s.can_place(hut, hx, hy)) ++hx;
+    s.command_place(hut, hx, hy);
+    s.step();
+    int id = s.building_at(hx, hy);
+    CHECK(id >= 0);
+    s.debug_finish_building(id);
+    s.command_set_workers(id, 2);
+    bool books_ok = true, double_fell = false;
+    for (int t = 0; t < 3000; ++t) {
+        s.step();
+        books_ok = books_ok && s.timber_in_world() == 30 + s.timber_felled();
+        std::set<int> felling;
+        for (auto& a : s.agents())
+            if (a.job.kind == JobKind::Fell && a.state == AgentState::Working) {
+                if (felling.count(a.job.target)) double_fell = true;
+                felling.insert(a.job.target);
+            }
+    }
+    CHECK(books_ok);
+    CHECK(!double_fell);
+    int workers = 0;
+    bool bad_worker = false;
+    for (size_t k = 0; k < s.people().size(); ++k)
+        if (s.workplace(static_cast<int>(k)) == id) { ++workers; bad_worker = bad_worker || !s.can_work(static_cast<int>(k)); }
+    CHECK(workers == 2);
+    CHECK(!bad_worker);
+    CHECK(s.buildings()[id].workers.size() == 2);
+    // Trær felt, og bare innenfor radius 40 fra bua
+    int felled = 0;
+    bool outside = false;
+    const float cx = hx + 1.0f, cy = hy + 1.0f;
+    for (int y = 0; y < 160; ++y)
+        for (int x = 0; x < 160; ++x)
+            if (is_tree(before(x, y)) && !is_tree(s.objects()(x, y))) {
+                ++felled;
+                if (std::max(std::fabs(x + 0.5f - cx), std::fabs(y + 0.5f - cy)) > 40.5f) outside = true;
+            }
+    std::printf("hogst: %d trær felt, lager %d, på bakken %d\n", felled, s.stock_total(), static_cast<int>(s.timber_felled() - (s.stock_total() - 30)));
+    CHECK(felled >= 5);
+    CHECK(!outside);
+    CHECK(s.stock_total() > 30);
+    CHECK(count_trees(s.objects()) < count_trees(before));
+    for (auto& [i, c] : s.ground_items()) CHECK(c > 0);
+    // Ta alle av jobben: ingen arbeidsplass innen kort tid, regnskapet holder
+    s.command_set_workers(id, 0);
+    for (int t = 0; t < 45; ++t) { s.step(); books_ok = books_ok && s.timber_in_world() == 30 + s.timber_felled(); }
+    CHECK(books_ok);
+    for (size_t k = 0; k < s.people().size(); ++k) CHECK(s.workplace(static_cast<int>(k)) != id);
+    CHECK(s.buildings()[id].workers.empty());
+}
+
 static void test_objects() {
     const Valley& a = valley42();
     CHECK(a.objects.w == 1000 && a.objects.h == 1000);
@@ -605,6 +676,7 @@ int main() {
     test_settlement_performance();
     test_placement();
     test_timber_accounting_start();
+    test_woodcutting();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;
