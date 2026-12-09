@@ -3972,6 +3972,76 @@ static void test_hay_season_42() {
     CHECK(s.books_ok());
 }
 
+// ---- M10: lagring versjon 4 og oversikt -------------------------------------------------
+// Review Focus 4: lagre midt i en regnperiode med halvtørre hesjer gir samme vær og samme forløp
+static void test_save_weather_roundtrip() {
+    PeopleData d = test_people_data();
+    SettlementParams p = calm_params(12);
+    auto v = mild_valley();
+    Settlement s(v, d, default_building_types(), 81, p);
+    CHECK(s.start(80, 80));
+    const int m = make_done(s, "slatteng", 95, 80, 4);
+    const int r1 = make_done(s, "hesje", 104, 80, 0);
+    const int r2 = make_done(s, "hesje", 108, 80, 0);
+    CHECK(m >= 0 && r1 >= 0 && r2 >= 0);
+    if (m < 0 || r1 < 0 || r2 < 0) return;
+    run_to_day(s, 82);
+    auto half_dry = [&] {
+        for (int r : {r1, r2}) {
+            const Building& b = s.buildings()[r];
+            if (b.hay > 0 && b.dryness > 0.f && b.dryness < 1.f) return true;
+        }
+        return false;
+    };
+    while (s.day_of_year() < 200 && !(s.wet() && half_dry())) next_day(s);
+    for (int t = 0; t < 20; ++t) s.step();   // midt på dagen, med jobber i gang
+    std::printf("lagring M10: dag %d, %s, %d våte dager på rad, hesjer %d (%.2f) og %d (%.2f)\n", s.day_of_year(),
+                s.wet() ? "vått" : "tørt", s.wet_streak(), s.buildings()[r1].hay, s.buildings()[r1].dryness,
+                s.buildings()[r2].hay, s.buildings()[r2].dryness);
+    CHECK(s.wet() && half_dry());
+    const std::vector<uint8_t> bytes = s.save();
+    std::string err;
+    auto l = Settlement::load(v, test_people_data(), default_building_types(), p, bytes.data(), bytes.size(), &err);
+    CHECK(l != nullptr);
+    if (!l) return;
+    CHECK(l->state_hash() == s.state_hash() && l->save() == bytes);
+    CHECK(l->weather() == s.weather() && l->dry_streak() == s.dry_streak() && l->wet_streak() == s.wet_streak());
+    CHECK(l->wetness() == s.wetness() && l->rain_chance(1) == s.rain_chance(1) && l->rain_chance(3) == s.rain_chance(3));
+    for (int r : {r1, r2}) {
+        const Building &a = s.buildings()[r], &b = l->buildings()[r];
+        CHECK(a.hay == b.hay && a.dryness == b.dryness && a.rot_acc == b.rot_acc && a.hay_reserved_out == b.hay_reserved_out &&
+              a.rot_reported == b.rot_reported);
+    }
+    bool same = true;
+    for (int t = 0; t < 2000; ++t) {
+        s.step();
+        l->step();
+        same = same && s.weather() == l->weather();
+    }
+    CHECK(same && l->state_hash() == s.state_hash());
+    CHECK(l->produced(Good::Hay) == s.produced(Good::Hay) && l->lost(Good::Grass) == s.lost(Good::Grass));
+    // Lagringer fra M9 (versjon 3) avvises
+    std::vector<uint8_t> old = bytes;
+    old[4] = 3; old[5] = old[6] = old[7] = 0;
+    CHECK(load_bytes(v, old, &err) == nullptr && err == "annen versjon (3)");
+}
+
+static void test_overview_m10() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 82, calm_params(4));
+    CHECK(s.start(80, 80));
+    const int r = make_done(s, "hesje", 95, 80, 0);
+    CHECK(r >= 0);
+    if (r < 0) return;
+    Overview o = s.overview();
+    CHECK(o.hay == 0 && o.hay_drying == 0);
+    s.debug_set_rack(r, 30, 0.4f);
+    s.debug_add(0, Good::Hay, 20);
+    o = s.overview();
+    CHECK(o.hay == 20 && o.hay_drying == 30);
+    CHECK(o.hay_drying == s.goods_in_world(Good::Grass) && o.hay == s.goods_in_world(Good::Hay));
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -4106,6 +4176,8 @@ int main() {
     test_rot();
     test_winter_loses_grass();
     test_hay_season_42();
+    test_save_weather_roundtrip();
+    test_overview_m10();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;

@@ -129,6 +129,7 @@ Overview Settlement::overview() const {
     o.cows = cows_total();
     o.loose_cows = loose_cows_;
     o.hay = static_cast<int>(goods_in_world(Good::Hay));
+    o.hay_drying = static_cast<int>(goods_in_world(Good::Grass));
     o.hay_per_day = o.cows * p_.hay_per_cow_day;
     if (o.hay_per_day > 0) o.hay_days = o.hay / o.hay_per_day;
     o.calves_year = calves_year_;

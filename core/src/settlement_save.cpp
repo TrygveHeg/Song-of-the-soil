@@ -9,7 +9,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 3;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost
+constexpr uint32_t kSaveVersion = 4;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer
 
 void put_goods(ByteWriter& w, const Goods& g) {
     for (int v : g) w.i32(v);
@@ -88,6 +88,7 @@ void put_building(ByteWriter& w, const Building& b) {
     w.i32(b.cows); w.i32(b.hay); w.i32(b.hay_reserved_in);   // M9: fjøs
     w.f32(b.hay_acc); w.f32(b.milk_acc);
     w.i32(b.milk_ready); w.i32(b.milk_reserved); w.i32(b.cheese_stack); w.i32(b.cheese_stack_reserved); w.i32(b.hungry_days);
+    w.i32(b.hay_reserved_out); w.f32(b.dryness); w.f32(b.rot_acc); w.u8(b.rot_reported ? 1 : 0);   // M10: hesje
 }
 Building get_building(ByteReader& r) {
     Building b;
@@ -115,6 +116,10 @@ Building get_building(ByteReader& r) {
     b.hay_acc = r.f32(); b.milk_acc = r.f32();
     b.milk_ready = r.i32(); b.milk_reserved = r.i32(); b.cheese_stack = r.i32(); b.cheese_stack_reserved = r.i32();
     b.hungry_days = r.i32();
+    b.hay_reserved_out = r.i32(); b.dryness = r.f32(); b.rot_acc = r.f32();
+    const uint8_t rot = r.u8();
+    if (rot > 1) r.fail();
+    b.rot_reported = rot == 1;
     return b;
 }
 
@@ -234,6 +239,9 @@ std::vector<uint8_t> Settlement::save() const {
     w.i32(grain_spoiled_year_);
     w.i32(deaths_year_);
     w.i32(loose_cows_); w.i32(loose_hungry_days_); w.i32(calves_year_); w.i32(cows_died_year_);   // M9
+    // M10: vær og værets generator
+    w.u64(weather_rng_.raw_state()); w.u64(weather_rng_.raw_inc());
+    w.u8(static_cast<uint8_t>(weather_)); w.i32(dry_streak_); w.i32(wet_streak_); w.f32(wetness_);
     put_grid(w, objects_);
     put_grid(w, cost_);
     put_grid(w, regions_);
@@ -299,6 +307,14 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     s->deaths_year_ = r.i32();
     s->loose_cows_ = r.i32(); s->loose_hungry_days_ = r.i32(); s->calves_year_ = r.i32(); s->cows_died_year_ = r.i32();
     if (s->loose_cows_ < 0 || s->loose_hungry_days_ < 0) return fail("ugyldige kyr");
+    {
+        const uint64_t ws = r.u64(), wi = r.u64();
+        s->weather_rng_.set_raw(ws, wi);
+        const uint8_t wt = r.u8();
+        s->weather_ = static_cast<Weather>(wt <= 2 ? wt : 0);
+        s->dry_streak_ = r.i32(); s->wet_streak_ = r.i32(); s->wetness_ = r.f32();
+        if (wt > 2 || s->dry_streak_ < 0 || s->wet_streak_ < 0) return fail("ugyldig vær");
+    }
     s->objects_ = get_grid<uint8_t>(r);
     s->cost_ = get_grid<float>(r);
     s->regions_ = get_grid<int32_t>(r);

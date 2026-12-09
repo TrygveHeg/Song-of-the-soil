@@ -501,6 +501,13 @@ uint64_t Settlement::state_hash() const {
         for (size_t i = 0; i < n; ++i) { h ^= b[i]; h *= 1099511628211ULL; }
     };
     mix(&tick_, sizeof tick_);
+    // M10: vær
+    const uint64_t wr = weather_rng_.raw_state();
+    mix(&wr, sizeof wr);
+    mix(&weather_, sizeof weather_);
+    mix(&dry_streak_, sizeof dry_streak_);
+    mix(&wet_streak_, sizeof wet_streak_);
+    mix(&wetness_, sizeof wetness_);
     for (const Agent& a : agents_) {
         mix(&a.x, sizeof a.x);
         mix(&a.y, sizeof a.y);
@@ -552,8 +559,10 @@ uint64_t Settlement::state_hash() const {
                       b.firewood, b.firewood_reserved_in, b.firewood_reserved_out, b.timber_in, b.timber_reserved_in, b.chop_reserved,
                       b.stone_delivered, b.stone_reserved, b.stone_stack, b.stone_stack_reserved, b.quarry_reserved,  // M8
                       b.cows, b.hay, b.hay_reserved_in, b.milk_ready, b.milk_reserved, b.cheese_stack,       // M9
-                      b.cheese_stack_reserved, b.hungry_days})
+                      b.cheese_stack_reserved, b.hungry_days, b.hay_reserved_out, b.rot_reported ? 1 : 0})   // M10
             mix(&v, sizeof v);
+        mix(&b.dryness, sizeof b.dryness);
+        mix(&b.rot_acc, sizeof b.rot_acc);
         mix(&b.hay_acc, sizeof b.hay_acc);
         mix(&b.milk_acc, sizeof b.milk_acc);
         mix(&b.quarry_richness, sizeof b.quarry_richness);
