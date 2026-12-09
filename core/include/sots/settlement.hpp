@@ -79,7 +79,9 @@ struct Needs { float hunger = 0, warmth = 1, health = 1; };
 // NoFirewood: a = bygg; NewSeason: a = Season
 enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSeason = 3,
                                  Birth = 4 /* a = mor, b = barn */, Marriage = 5 /* a = kvinne, b = mann */,
-                                 Calves = 6 /* a = fjøs, b = antall */, CowDied = 7 /* a = fjøs (-1 = løs ku) */ };
+                                 Calves = 6 /* a = fjøs, b = antall */, CowDied = 7 /* a = fjøs (-1 = løs ku) */,
+                                 HayRotted = 8 /* a = bygg, b = antall */,
+                                 HayLost = 9 /* a = bygg (-1 = båret), b = antall */ };
 struct Event { int64_t tick; EventKind kind; int a, b; };
 
 // Årstider (M5): vår dag 0–59, sommer 60–149, høst 150–209, vinter 210–364. Dag 0 = første vårdag.
@@ -109,6 +111,12 @@ struct SettlementParams {
     float rain_base = 0.12f, rain_per_precip = 0.33f, rain_persist = 0.5f;
     // M10: nytt gras henges ikke på ei hesje som er så tørr (og har gras)
     float dry_mix_max = 0.3f;
+    // M10: tørking (tørr dag +1/dry_days, våt dag −rain_setback; klar ved tørrhet 1 og dry_last_days tørre dager),
+    // råte (hesje fra våt dag nr. rot_after + 1, stakk på bakken fra første våte dag; andel per dag)
+    int dry_days = 14, dry_last_days = 3;
+    float rain_setback = 0.035f;
+    int rot_after = 4;
+    float rot_rate = 0.1f, ground_rot_rate = 0.1f;
     float quarry_min_stone = 0.2f;
     int fell_base = 60, fell_per_size = 8, assign_interval = 20;
     int unreachable_ticks = 2000, job_max_expansions = 100000, start_store_search = 30;
@@ -226,6 +234,8 @@ public:
     int wet_streak() const { return wet_streak_; }
     float rain_chance(int days_ahead) const;          // sannsynlighet for nedbør om 1–3 dager (Markov)
     float wetness() const { return wetness_; }        // dalens snittnedbør over land
+    bool hay_ready(const Building& b) const;          // hesje: tørt og de siste dagene tørre (kan tas inn)
+    void debug_set_weather(Weather w) { forced_weather_.push_back(w); }   // bare for tester: neste dags vær
     uint64_t rng_state() const { return rng_.raw_state(); }   // bare for tester
     void debug_set_tick(int64_t t) { tick_ = t; }     // bare for tester
 
@@ -240,7 +250,8 @@ public:
     void debug_reserve_out(int building, Good g, int n) { buildings_[building].stock_reserved_out[gi(g)] += n; }
     void debug_add(int building, Good g, int n);       // M9, bare for tester: varer i et lager (føres som produsert)
     void debug_set_hay(int building, int n);           // M9, bare for tester: høy i et fjøs (føres som produsert)
-    void debug_set_rack(int building, int grass, float dryness);   // M10, bare for tester (gras føres som produsert)
+    void debug_set_rack(int building, int grass, float dryness);   // M10, bare for tester: gras på hesje eller i
+                                                       // slåttengstakk (føres som produsert)
     void debug_carry(int person, Good g, int n);       // M10, bare for tester: hun bærer n (føres som produsert)
     // M9: kyr (settlement_barn.cpp)
     int loose_cows() const { return loose_cows_; }     // kyr uten fjøs
@@ -332,6 +343,9 @@ private:
     StackRef stack_of(Building& b);                   // M8: åkerens, vedskjulets eller steinbruddets stakk (M9: fjøsets ost)
     // M9: fjøs (settlement_barn.cpp)
     void weather_day();                               // M10: trekk dagens vær, først i new_day
+    void hay_day();                                   // M10: tørking, råte og tap dag 210, etter været
+    bool job_from_rack(int id);                       // M10: arbeidsfolk: klart høy fra hesje → lager
+    void rack_took(Building& rack, int n);            // M10: n tas fra hesja: gras brukt, høy laget
     void barn_day();                                  // innflytting, fôring, sult, kalver og melk, én gang per dag
     int rack_for(float mx, float my, int n) const;    // M10: hesje å henge n gras på (nærmest (mx, my)), -1 = ingen
     bool job_hang(int id, Building& meadow);          // M10: slåttekar: henge gras fra egen stakk
@@ -377,6 +391,7 @@ private:
     Weather weather_ = Weather::Dry;
     int dry_streak_ = 1, wet_streak_ = 0;
     float wetness_ = 0;
+    std::deque<Weather> forced_weather_;   // bare for tester, lagres ikke
     Grid<uint8_t> objects_;
     GridF cost_;
     GridI regions_;

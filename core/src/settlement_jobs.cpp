@@ -125,7 +125,7 @@ void Settlement::release_job(Agent& a) {
         case JobKind::FetchHay:
             if (j.stage == 0) {
                 Building& s = buildings_[j.building];
-                if (types_[s.type].meadow) s.stack_reserved -= j.amount;
+                if (types_[s.type].hay_rack) s.hay_reserved_out -= j.amount;
                 else s.stock_reserved_out[gi(Good::Hay)] -= j.amount;
             }
             buildings_[j.dest_building].hay_reserved_in -= j.amount;
@@ -364,6 +364,8 @@ bool Settlement::job_labourer(int id) {
     if (season == Season::Winter && job_firewood_house(id)) return true;
     // 0. Korn fra åkerstakken til lager (ellers stopper høstingen og frosten tar resten)
     if (job_from_field(id)) return true;
+    // M10: klart høy fra hesjene til lager (om vinteren er det ikke noe gras igjen ute)
+    if (season != Season::Winter && job_from_rack(id)) return true;
     // 1. Bære til byggetomt: nærmeste tomt som mangler tømmer eller stein, fra nærmeste lager med varen.
     //    Tømmer først; stein når tomta ikke mangler tømmer eller intet lager har tømmer (M8).
     {
@@ -548,9 +550,11 @@ void Settlement::arrive(int id) {
             return;
         }
         case JobKind::HaulFromStack: {
-            const StackRef st = stack_of(buildings_[j.building]);
+            Building& src = buildings_[j.building];
+            const StackRef st = stack_of(src);
             *st.reserved -= j.amount;
-            *st.stack -= j.amount;
+            if (types_[src.type].hay_rack) rack_took(src, j.amount);
+            else *st.stack -= j.amount;
             a.carry_good = st.good;
             a.carry = j.amount;
             // Plassen i lageret ble holdt; slipp den rett før leveringen reserverer på nytt
@@ -583,9 +587,9 @@ void Settlement::arrive(int id) {
         case JobKind::FetchHay: {
             if (j.stage == 0) {  // ved kilden: ta høyet og gå til fjøset
                 Building& s = buildings_[j.building];
-                if (types_[s.type].meadow) {
-                    s.stack_reserved -= j.amount;
-                    s.grain_stack -= j.amount;
+                if (types_[s.type].hay_rack) {
+                    s.hay_reserved_out -= j.amount;
+                    rack_took(s, j.amount);
                 } else {
                     s.stock_reserved_out[gi(Good::Hay)] -= j.amount;
                     s.stock[gi(Good::Hay)] -= j.amount;

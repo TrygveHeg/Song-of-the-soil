@@ -24,6 +24,7 @@ bool Settlement::quarry_ok(int type, int x, int y) const {
 
 Settlement::StackRef Settlement::stack_of(Building& b) {
     const BuildingType& t = types_[b.type];
+    if (t.hay_rack) return {Good::Hay, &b.hay, &b.hay_reserved_out};   // M10: tørt høy fra hesja (gras → høy)
     if (t.field) return {t.crop_good(), &b.grain_stack, &b.stack_reserved};
     if (t.quarry) return {Good::Stone, &b.stone_stack, &b.stone_stack_reserved};
     if (t.cows_capacity > 0) return {Good::Cheese, &b.cheese_stack, &b.cheese_stack_reserved};

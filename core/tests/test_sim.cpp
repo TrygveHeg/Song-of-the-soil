@@ -2762,7 +2762,7 @@ static void test_meadow_hay() {
     std::printf("slåtteng: %d gras i stakken, %lld tapt\n", s.buildings()[m].grain_stack, static_cast<long long>(s.lost(Good::Grass)));
     CHECK(!sown && books && reason);
     CHECK(s.buildings()[m].grain_stack > 0 && s.stock_totals()[gi(Good::Grass)] == 0 && s.stock_totals()[gi(Good::Hay)] == 0);
-    CHECK(s.lost(Good::Grass) == 0);
+    CHECK(s.lost(Good::Grass) < s.produced(Good::Grass));   // M10: stakken på bakken kan råtne i regnvær
     CHECK(s.produced(Good::Grain) == 0);
 }
 
@@ -3727,13 +3727,248 @@ static void test_rack_mix() {
     const int wet = make_done(s, "hesje", 108, 80, 0);
     CHECK(m >= 0 && dry >= 0 && wet >= 0);
     if (m < 0 || dry < 0 || wet < 0) return;
+    run_to_day(s, 80);   // graset er modent; hesjene settes nå (M10: ellers tørker de i vær fra dag 0)
     s.debug_set_rack(dry, 10, 0.5f);
     s.debug_set_rack(wet, 10, 0.2f);
-    while (s.buildings()[wet].hay == 10 && s.day_of_year() < 100) s.step();
-    const Building &a = s.buildings()[dry], &b = s.buildings()[wet];
-    std::printf("hesjer: tørrhet %.3f med %d gras\n", b.dryness, b.hay);
-    CHECK(a.hay == 10 && a.hay_reserved_in == 0 && std::fabs(a.dryness - 0.5f) < 1e-6f);
-    CHECK(b.hay > 10 && std::fabs(b.dryness - 2.f / b.hay) < 1e-4f);
+    // Første gang det henges gras på den våte hesja (uten dagskifte i samme tick): vektet snitt
+    bool hung = false;
+    while (!hung && s.day_of_year() < 100) {
+        const int h0 = s.buildings()[wet].hay, d0 = s.day_of_year();
+        const float dry0 = s.buildings()[wet].dryness;
+        s.step();
+        const Building& b = s.buildings()[wet];
+        if (b.hay > h0 && s.day_of_year() == d0) {
+            hung = true;
+            std::printf("hesjer: tørrhet %.3f med %d gras\n", b.dryness, b.hay);
+            CHECK(std::fabs(b.dryness - dry0 * h0 / b.hay) < 1e-4f);
+        }
+    }
+    const Building& a = s.buildings()[dry];
+    CHECK(hung && a.hay == 10 && a.hay_reserved_in == 0 && a.dryness >= 0.3f);
+    CHECK(s.books_ok());
+}
+
+// ---- M10: tørking, inn i løa, råte og vinter ---------------------------------------------
+// Tving været de neste n dagene og kjør gjennom dem
+static void force_days(Settlement& s, Weather w, int n) {
+    for (int i = 0; i < n; ++i) {
+        s.debug_set_weather(w);
+        next_day(s);
+    }
+}
+
+static void test_drying() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 71, calm_params(4));
+    CHECK(s.start(80, 80));
+    const int r = make_done(s, "hesje", 95, 80, 0);
+    CHECK(r >= 0);
+    if (r < 0) return;
+    s.debug_set_rack(r, 40, 0.f);
+    force_days(s, Weather::Dry, 13);
+    CHECK(s.buildings()[r].dryness < 1.f && !s.hay_ready(s.buildings()[r]));
+    CHECK(std::fabs(s.buildings()[r].dryness - 13.f / 14.f) < 1e-4f);
+    force_days(s, Weather::Dry, 1);
+    CHECK(s.buildings()[r].dryness == 1.f && s.dry_streak() >= 3 && s.hay_ready(s.buildings()[r]));
+
+    // Én våt dag: tørrheten faller 0,035, og høyet er ikke klart før etter tre nye tørre dager
+    Settlement u(mild_valley(), d, default_building_types(), 72, calm_params(4));
+    CHECK(u.start(80, 80));
+    const int ur = make_done(u, "hesje", 95, 80, 0);
+    CHECK(ur >= 0);
+    if (ur < 0) return;
+    u.debug_set_rack(ur, 40, 1.f);
+    force_days(u, Weather::Rain, 1);
+    CHECK(u.wet() && std::fabs(u.buildings()[ur].dryness - 0.965f) < 1e-5f && !u.hay_ready(u.buildings()[ur]));
+    force_days(u, Weather::Dry, 2);
+    CHECK(u.buildings()[ur].dryness == 1.f && !u.hay_ready(u.buildings()[ur]));
+    force_days(u, Weather::Dry, 1);
+    CHECK(u.hay_ready(u.buildings()[ur]));
+    CHECK(u.books_ok());
+}
+
+// Klart høy bæres inn (gras brukt, høy laget); fjøset henter fra klar hesje, aldri fra uklar
+static void test_hay_in() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 73, calm_params(8));
+    CHECK(s.start(80, 80));
+    const int r = make_done(s, "hesje", 95, 80, 0);
+    CHECK(r >= 0);
+    if (r < 0) return;
+    s.debug_set_rack(r, 40, 1.f);
+    const int64_t grass0 = s.consumed(Good::Grass), hay0 = s.produced(Good::Hay);
+    force_days(s, Weather::Dry, 3);
+    for (int t = 0; t < 3000 && s.buildings()[r].hay > 0; ++t) s.step();
+    CHECK(s.buildings()[r].hay == 0 && s.buildings()[r].hay_reserved_out == 0 && s.buildings()[r].dryness == 0.f);
+    CHECK(s.consumed(Good::Grass) - grass0 == 40 && s.produced(Good::Hay) - hay0 == 40);
+    for (int t = 0; t < 1000; ++t) s.step();
+    CHECK(s.stock_totals()[gi(Good::Hay)] == 40 && s.books_ok());
+
+    Settlement b(mild_valley(), d, default_building_types(), 74, calm_params(4));
+    CHECK(b.start(80, 80));
+    const int ready = make_done(b, "hesje", 95, 80, 0);
+    const int wet = make_done(b, "hesje", 65, 80, 0);
+    const int barn = barn_at(b, 2);
+    CHECK(ready >= 0 && wet >= 0 && barn >= 0);
+    if (ready < 0 || wet < 0 || barn < 0) return;
+    b.debug_set_rack(ready, 40, 1.f);
+    b.debug_set_rack(wet, 40, 0.5f);
+    bool from_ready = false, from_wet = false;
+    for (int i = 0; i < 6; ++i) {
+        b.debug_set_weather(Weather::Dry);
+        const int d0 = b.day_of_year();
+        for (bool crossed = false; !crossed;) {   // til dagen etter er behandlet
+            crossed = b.day_of_year() != d0;
+            b.step();
+            for (const Agent& a : b.agents()) {
+                from_ready = from_ready || (a.job.kind == JobKind::FetchHay && a.job.building == ready);
+                from_wet = from_wet || (a.job.kind == JobKind::FetchHay && a.job.building == wet) ||
+                           (a.job.kind == JobKind::HaulFromStack && a.job.building == wet);
+            }
+        }
+    }
+    std::printf("hesjer: fjøset har %d høy, klar hesje %d, uklar %d\n", b.buildings()[barn].hay, b.buildings()[ready].hay,
+                b.buildings()[wet].hay);
+    CHECK(from_ready && !from_wet && b.buildings()[barn].hay > 0 && b.buildings()[wet].hay == 40);
+    CHECK(b.books_ok());
+}
+
+// Review Focus 2: høy som en bærer har reservert, råtner ikke i et regnvær
+static void test_reserved_hay_safe() {
+    PeopleData d = test_people_data();
+    SettlementParams p = calm_params(8);
+    p.rot_after = 0;   // råte fra første våte dag
+    Settlement s(mild_valley(), d, default_building_types(), 75, p);
+    CHECK(s.start(80, 80));
+    const int r = make_done(s, "hesje", 150, 80, 0);   // langt unna: bæreren er på vei over et dagskifte
+    CHECK(r >= 0);
+    if (r < 0) return;
+    s.debug_set_rack(r, 40, 1.f);
+    force_days(s, Weather::Dry, 2);
+    s.debug_set_weather(Weather::Dry);
+    while (s.buildings()[r].hay_reserved_out == 0 && s.day_of_year() < 30) s.step();
+    CHECK(s.buildings()[r].hay_reserved_out > 0);
+    bool safe = true, rotted_reserved = false;
+    for (int i = 0; i < 4; ++i) s.debug_set_weather(Weather::Rain);
+    for (int t = 0; t < 4 * 70; ++t) {
+        const int64_t lost0 = s.lost(Good::Grass);
+        const int reserved0 = s.buildings()[r].hay_reserved_out;
+        s.step();
+        const Building& b = s.buildings()[r];
+        safe = safe && b.hay >= b.hay_reserved_out;
+        if (s.lost(Good::Grass) > lost0 && reserved0 > 0) rotted_reserved = true;
+    }
+    std::printf("hesjer: %lld råtnet, %lld høy inn\n", static_cast<long long>(s.lost(Good::Grass)),
+                static_cast<long long>(s.produced(Good::Hay)));
+    CHECK(safe && rotted_reserved);
+    CHECK(s.lost(Good::Grass) + s.produced(Good::Hay) + s.buildings()[r].hay == 40);
+    CHECK(s.books_ok());
+}
+
+static void test_rot() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 76, calm_params(4));
+    CHECK(s.start(80, 80));
+    const int r = make_done(s, "hesje", 95, 80, 0);
+    const int m = make_done(s, "slatteng", 100, 80, 0);
+    CHECK(r >= 0 && m >= 0);
+    if (r < 0 || m < 0) return;
+    s.debug_set_rack(r, 40, 0.2f);
+    s.debug_set_rack(m, 50, 0.f);   // gras i slåttengas stakk
+    s.take_events();
+    std::vector<int> rack, ground;
+    for (int i = 0; i < 8; ++i) {
+        force_days(s, Weather::Rain, 1);
+        rack.push_back(s.buildings()[r].hay);
+        ground.push_back(s.buildings()[m].grain_stack);
+    }
+    std::printf("råte: hesje");
+    for (int h : rack) std::printf(" %d", h);
+    std::printf(", stakk");
+    for (int h : ground) std::printf(" %d", h);
+    std::printf("\n");
+    CHECK(rack[3] == 40 && rack[4] == 36 && rack[7] == 27);
+    CHECK(ground[0] == 45 && ground[7] < ground[6] && ground[6] < ground[0]);
+    const std::vector<Event> ev = s.take_events();
+    CHECK(count_events(ev, EventKind::HayRotted) == 2);
+    for (const Event& e : ev)
+        if (e.kind == EventKind::HayRotted) CHECK((e.a == r && e.b == 4) || (e.a == m && e.b == 5));
+    CHECK(s.lost(Good::Grass) == (40 - rack[7]) + (50 - ground[7]) && s.books_ok());
+    // Første tørre dag nullstiller: neste regnperiode gir ny hendelse
+    force_days(s, Weather::Dry, 1);
+    force_days(s, Weather::Rain, 1);
+    CHECK(count_events(s.take_events(), EventKind::HayRotted) == 1);   // bare stakken (hesja råtner fra 5. dag)
+}
+
+// Review Focus 3: vinteren kommer midt i henginga – alt gras ute og i hendene er tapt
+static void test_winter_loses_grass() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 77, calm_params(8));
+    CHECK(s.start(80, 80));
+    const int m = make_done(s, "slatteng", 95, 80, 4);
+    const int r1 = make_done(s, "hesje", 104, 80, 0);
+    const int r2 = make_done(s, "hesje", 108, 80, 0);
+    CHECK(m >= 0 && r1 >= 0 && r2 >= 0);
+    if (m < 0 || r1 < 0 || r2 < 0) return;
+    run_to_day(s, 209);
+    s.debug_set_rack(r1, 30, 0.f);
+    s.debug_set_rack(m, 200, 0.f);
+    s.debug_carry(7, Good::Grass, 4);   // ingen slåttekar: hun bærer gras uten jobb
+    int hanging = 0;
+    while (s.day_of_year() == 209) {
+        s.step();
+        hanging = 0;
+        for (const Agent& a : s.agents()) hanging += a.job.kind == JobKind::HangHay;
+    }
+    CHECK(hanging > 0);
+    s.take_events();
+    s.step();   // dag 210 behandles
+    int carried = 0;
+    hanging = 0;
+    for (const Agent& a : s.agents()) {
+        hanging += a.job.kind == JobKind::HangHay;
+        carried += a.carry_good == Good::Grass ? a.carry : 0;
+    }
+    const Building &a = s.buildings()[r1], &b = s.buildings()[r2], &mm = s.buildings()[m];
+    CHECK(hanging == 0 && carried == 0);
+    CHECK(a.hay == 0 && b.hay == 0 && mm.grain_stack == 0);
+    CHECK(a.hay_reserved_in == 0 && b.hay_reserved_in == 0 && mm.stack_reserved == 0);
+    CHECK(s.goods_in_world(Good::Grass) == 0 && s.lost(Good::Grass) > 0);
+    CHECK(count_events(s.take_events(), EventKind::HayLost) >= 2);
+    CHECK(s.books_ok());
+    for (int t = 0; t < 500; ++t) s.step();
+    CHECK(s.goods_in_world(Good::Grass) == 0 && s.books_ok());
+}
+
+// Review Focus 5: et år ved frø 42 med to slåttenger og fire hesjer – mesteparten av høyet kommer i hus
+static void test_hay_season_42() {
+    PeopleData d = test_people_data();
+    Settlement s(std::make_shared<const Valley>(valley42()), d, 42);
+    CHECK(s.start(500, 500));
+    const int ox = s.origin_x(), oy = s.origin_y();
+    const int m1 = make_done(s, "slatteng", ox + 12, oy + 12, 4);
+    const int m2 = make_done(s, "slatteng", ox - 20, oy + 12, 4);
+    const int lave = make_done(s, "kornlave", ox, oy - 12, 0);
+    int racks = 0;
+    for (int k = 0; k < 2; ++k) {
+        racks += make_done(s, "hesje", ox + 22 + 2 * k, oy + 12, 0) >= 0;
+        racks += make_done(s, "hesje", ox - 10 + 2 * k, oy + 12, 0) >= 0;
+    }
+    CHECK(m1 >= 0 && m2 >= 0 && lave >= 0 && racks == 4);
+    int wet = 0;
+    while (s.day_of_year() < 364) {
+        const int d0 = s.day_of_year();
+        s.step();
+        if (s.day_of_year() != d0) {
+            s.step();
+            wet += s.wet() && s.season() != Season::Winter;
+        }
+    }
+    const double share = s.produced(Good::Grass) > 0 ? static_cast<double>(s.produced(Good::Hay)) / s.produced(Good::Grass) : 0;
+    std::printf("høyonn frø 42: %lld gras slått, %lld høy i hus (%.0f %%), %lld råtnet/tapt, %d våte dager utenom vinteren\n",
+                static_cast<long long>(s.produced(Good::Grass)), static_cast<long long>(s.produced(Good::Hay)), share * 100,
+                static_cast<long long>(s.lost(Good::Grass)), wet);
+    CHECK(s.produced(Good::Grass) > 0 && share >= 0.6);
     CHECK(s.books_ok());
 }
 
@@ -3865,6 +4100,12 @@ int main() {
     test_hang_grass();
     test_grass_never_stored();
     test_rack_mix();
+    test_drying();
+    test_hay_in();
+    test_reserved_hay_safe();
+    test_rot();
+    test_winter_loses_grass();
+    test_hay_season_42();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;

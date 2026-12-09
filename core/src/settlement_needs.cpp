@@ -169,6 +169,7 @@ void Settlement::spoil_day() {
 void Settlement::new_day() {
     if (day_of_year() == 0) births_year_ = deaths_year_ = grain_spoiled_year_ = calves_year_ = cows_died_year_ = 0;
     weather_day();
+    hay_day();
     spoil_day();
     barn_day();
     field_day_tick();

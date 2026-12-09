@@ -89,7 +89,8 @@ bool Settlement::job_barn(int id, Building& b) {
     if (b.state != BuildingState::Done) return false;
     const int barn_tile = access_tile(b, a.x, a.y);
     if (barn_tile < 0) return false;
-    // 1. Hente høy når fjøset har plass til en full bør: nærmeste lager med høy (M10: ikke rått gras fra slåttenga)
+    // 1. Hente høy når fjøset har plass til en full bør: nærmeste lager med høy eller hesje med klart høy
+    //    (M10: aldri rått gras fra slåttenga)
     const int carry = goods_[gi(Good::Hay)].carry;
     if (b.hay + b.hay_reserved_in + carry <= t.hay_capacity) {
         int src = -1;
@@ -97,19 +98,20 @@ bool Settlement::job_barn(int id, Building& b) {
         for (const Building& o : buildings_) {
             const BuildingType& ot = types_[o.type];
             if (o.state != BuildingState::Done || o.unreachable_until > tick_) continue;
-            const int avail = ot.capacity_per_tile > 0 ? o.stock[gi(Good::Hay)] - o.stock_reserved_out[gi(Good::Hay)] : 0;
+            const int avail = ot.hay_rack ? (hay_ready(o) ? o.hay - o.hay_reserved_out : 0)
+                              : ot.capacity_per_tile > 0 ? o.stock[gi(Good::Hay)] - o.stock_reserved_out[gi(Good::Hay)] : 0;
             if (avail <= 0) continue;
             float dx = o.x + ot.w * 0.5f - a.x, dy = o.y + ot.h * 0.5f - a.y, dd = dx * dx + dy * dy;
             if (src < 0 || dd < src_d) { src = o.id; src_d = dd; }
         }
         if (src >= 0) {
             Building& s = buildings_[src];
-            const bool meadow = types_[s.type].meadow;
-            const int avail = meadow ? s.grain_stack - s.stack_reserved : s.stock[gi(Good::Hay)] - s.stock_reserved_out[gi(Good::Hay)];
+            const bool rack = types_[s.type].hay_rack;
+            const int avail = rack ? s.hay - s.hay_reserved_out : s.stock[gi(Good::Hay)] - s.stock_reserved_out[gi(Good::Hay)];
             const int n = std::min(carry, avail);
-            const int tile = store_tile(s, a.x, a.y);
+            const int tile = rack ? access_tile(s, a.x, a.y) : store_tile(s, a.x, a.y);
             if (tile >= 0) {
-                if (meadow) s.stack_reserved += n;
+                if (rack) s.hay_reserved_out += n;
                 else s.stock_reserved_out[gi(Good::Hay)] += n;
                 b.hay_reserved_in += n;
                 a.job = Job{JobKind::FetchHay, tile, src, b.id, 0, 0, n};

@@ -16,7 +16,11 @@ float base_chance(const SettlementParams& p, float wetness) {
 void Settlement::weather_day() {
     const float p = base_chance(p_, wetness_), r = p_.rain_persist;
     const float chance = wet() ? p + r * (1 - p) : p * (1 - r);
-    const bool w = weather_rng_.uniform() < chance;
+    bool w = weather_rng_.uniform() < chance;   // trekkes alltid, så tvunget vær ikke forskyver rekka
+    if (!forced_weather_.empty()) {
+        w = forced_weather_.front() != Weather::Dry;
+        forced_weather_.pop_front();
+    }
     weather_ = !w ? Weather::Dry : season() == Season::Winter ? Weather::Snow : Weather::Rain;
     if (w) {
         ++wet_streak_;
@@ -34,6 +38,124 @@ float Settlement::rain_chance(int days_ahead) const {
 }
 
 // ---- Hesjer --------------------------------------------------------------------------
+bool Settlement::hay_ready(const Building& b) const {
+    return types_[b.type].hay_rack && b.hay > 0 && b.dryness >= 1.f && dry_streak_ >= p_.dry_last_days;
+}
+
+void Settlement::rack_took(Building& b, int n) {
+    b.hay -= n;
+    consumed_[gi(Good::Grass)] += n;   // graset er blitt høy
+    produced_[gi(Good::Hay)] += n;
+    if (b.hay <= 0) b.dryness = b.rot_acc = 0;
+}
+
+void Settlement::hay_day() {
+    const int grass = gi(Good::Grass);
+    if (day_of_year() == 210) {
+        // Vinteren: henging avbrytes, og alt gras som ikke er tatt inn (og ikke reservert som høy) er tapt
+        int carried = 0;
+        for (size_t k = 0; k < agents_.size(); ++k) {
+            Agent& a = agents_[k];
+            if (a.state == AgentState::Dead) continue;
+            if (a.job.kind == JobKind::HangHay) {
+                if (active_search_ == static_cast<int>(k)) active_search_ = -1;
+                release_job(a);
+                set_idle(a);
+                a.wait = 0;
+            }
+            if (a.carry > 0 && a.carry_good == Good::Grass) {
+                carried += a.carry;
+                a.carry = 0;
+            }
+        }
+        lost_[grass] += carried;
+        if (carried > 0) events_.push_back({tick_, EventKind::HayLost, -1, carried});
+        for (Building& b : buildings_) {
+            const BuildingType& t = types_[b.type];
+            if (b.state != BuildingState::Done) continue;
+            int* stack = t.hay_rack ? &b.hay : t.meadow ? &b.grain_stack : nullptr;
+            if (!stack) continue;
+            const int n = *stack - (t.hay_rack ? b.hay_reserved_out : b.stack_reserved);
+            if (n <= 0) continue;
+            *stack -= n;
+            lost_[grass] += n;
+            if (t.hay_rack && b.hay <= 0) b.dryness = 0;
+            b.rot_acc = 0;
+            events_.push_back({tick_, EventKind::HayLost, b.id, n});
+        }
+        return;
+    }
+    if (season() == Season::Winter) return;
+    for (Building& b : buildings_) {
+        const BuildingType& t = types_[b.type];
+        if (b.state != BuildingState::Done || (!t.hay_rack && !t.meadow)) continue;
+        if (!wet()) {
+            b.rot_reported = false;
+            b.rot_acc = 0;
+        }
+        if (t.hay_rack && b.hay > 0) {   // tørking
+            if (wet()) {
+                b.dryness = std::max(0.f, b.dryness - p_.rain_setback);
+            } else {
+                b.dryness = std::min(1.f, b.dryness + 1.f / static_cast<float>(p_.dry_days));
+                if (b.dryness > 0.9999f) b.dryness = 1.f;   // 14 × 1/14 i flyttall
+            }
+        }
+        if (!wet()) continue;
+        // Råte: hesja etter rot_after våte dager på rad, stakken på bakken fra første våte dag; reservert røres ikke
+        int* stack;
+        int avail;
+        float rate;
+        if (t.hay_rack) {
+            if (wet_streak_ <= p_.rot_after) continue;
+            stack = &b.hay;
+            avail = b.hay - b.hay_reserved_out;
+            rate = p_.rot_rate;
+        } else {
+            stack = &b.grain_stack;
+            avail = b.grain_stack - b.stack_reserved;
+            rate = p_.ground_rot_rate;
+        }
+        if (avail <= 0) continue;
+        b.rot_acc += avail * rate;
+        const int n = std::min(avail, static_cast<int>(b.rot_acc));
+        if (n <= 0) continue;
+        b.rot_acc -= n;
+        *stack -= n;
+        lost_[grass] += n;
+        if (t.hay_rack && b.hay <= 0) b.dryness = b.rot_acc = 0;
+        if (!b.rot_reported) {
+            b.rot_reported = true;
+            events_.push_back({tick_, EventKind::HayRotted, b.id, n});
+        }
+    }
+}
+
+bool Settlement::job_from_rack(int id) {
+    Agent& a = agents_[id];
+    const int carry = goods_[gi(Good::Hay)].carry, weight = goods_[gi(Good::Hay)].weight;
+    int best = -1;
+    float best_d = 0;
+    for (const Building& b : buildings_) {
+        const BuildingType& t = types_[b.type];
+        if (!t.hay_rack || b.state != BuildingState::Done || b.unreachable_until > tick_) continue;
+        if (b.hay - b.hay_reserved_out <= 0 || !hay_ready(b)) continue;   // klar sjekkes bare her
+        float dx = b.x + t.w * 0.5f - a.x, dy = b.y + t.h * 0.5f - a.y, d = dx * dx + dy * dy;
+        if (best < 0 || d < best_d) { best = b.id; best_d = d; }
+    }
+    if (best < 0) return false;
+    Building& b = buildings_[best];
+    const int n = std::min(carry, b.hay - b.hay_reserved_out);
+    const int s = nearest_store(a.x, a.y, Good::Hay, n * weight, false);
+    if (s < 0) return false;
+    const int tile = access_tile(b, a.x, a.y);
+    if (tile < 0) return false;
+    b.hay_reserved_out += n;
+    buildings_[s].stock_reserved_in += n * weight;
+    a.job = Job{JobKind::HaulFromStack, tile, b.id, s, 0, 0, n};
+    request_path(id, tile);
+    return true;
+}
 int Settlement::rack_for(float mx, float my, int n) const {
     int best = -1;
     float best_d = 0;
@@ -108,9 +230,10 @@ bool Settlement::deliver_grass(int id) {
 
 void Settlement::debug_set_rack(int building, int grass, float dryness) {
     Building& b = buildings_[building];
-    produced_[gi(Good::Grass)] += grass - b.hay;
-    b.hay = grass;
-    b.dryness = dryness;
+    int& n = types_[b.type].meadow ? b.grain_stack : b.hay;
+    produced_[gi(Good::Grass)] += grass - n;
+    n = grass;
+    if (!types_[b.type].meadow) b.dryness = dryness;
 }
 
 void Settlement::debug_carry(int person, Good g, int n) {
