@@ -1,5 +1,6 @@
 #include "sots_settlement.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 
@@ -10,7 +11,16 @@ namespace godot {
 namespace {
 std::string utf8(const String& s) { return s.utf8().get_data(); }
 String gstr(const std::string& s) { return String::utf8(s.c_str()); }
-const char* kStateNames[] = {"ledig", "venter på vei", "går", "arbeider"};
+const char* kStateNames[] = {"ledig", "venter på vei", "går", "arbeider", "død"};
+const char* kSeasonNames[] = {"vår", "sommer", "høst", "vinter"};
+const int kSeasonStart[] = {0, 60, 150, 210};
+const char* kSeasonEvents[] = {"Våren er kommet", "Sommeren er kommet", "Høsten er kommet", "Vinteren er kommet"};
+const char* kDeathCauses[] = {"", "sult", "kulde", "sult og kulde"};
+const char* kGoodKeys[] = {"tommer", "ved", "korn"};
+// Varselgrenser for varsellinja og fargene: sulten/fryser før helsen faller
+constexpr float kHungryAt = 0.9f, kFreezingAt = 0.25f;
+
+int read_int(const Dictionary& d, const char* key, int def) { return d.get(key, def); }
 }  // namespace
 
 void SotsSettlement::_bind_methods() {
@@ -39,6 +49,13 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_stock_total"), &SotsSettlement::get_stock_total);
     ClassDB::bind_method(D_METHOD("get_carrying"), &SotsSettlement::get_carrying);
     ClassDB::bind_method(D_METHOD("take_object_changes"), &SotsSettlement::take_object_changes);
+    ClassDB::bind_method(D_METHOD("get_stock_totals"), &SotsSettlement::get_stock_totals);
+    ClassDB::bind_method(D_METHOD("get_carrying_goods"), &SotsSettlement::get_carrying_goods);
+    ClassDB::bind_method(D_METHOD("get_needs"), &SotsSettlement::get_needs);
+    ClassDB::bind_method(D_METHOD("get_alive_count"), &SotsSettlement::get_alive_count);
+    ClassDB::bind_method(D_METHOD("is_game_over"), &SotsSettlement::is_game_over);
+    ClassDB::bind_method(D_METHOD("take_events"), &SotsSettlement::take_events);
+    ClassDB::bind_method(D_METHOD("get_place_reason", "type_id", "x", "y"), &SotsSettlement::get_place_reason);
 }
 
 bool SotsSettlement::start(const Ref<SotsValley>& valley, int x, int y, const Dictionary& data, int64_t seed) {
@@ -76,11 +93,38 @@ bool SotsSettlement::start(const Ref<SotsValley>& valley, int x, int y, const Di
         t.radius = b.get("radius", 0);
         t.capacity_per_tile = b.get("capacity_per_tile", 0);
         t.housing = b.get("housing", 0);
+        t.field = b.get("field", false);
+        t.crop_days = read_int(b, "crop_days", 0);
+        t.sow_ticks = read_int(b, "sow_ticks", 0);
+        t.harvest_ticks = read_int(b, "harvest_ticks", 0);
+        t.yield_per_tile = read_int(b, "yield_per_tile", 0);
+        t.stack_capacity = read_int(b, "stack_capacity", 0);
+        t.firewood_per_timber = read_int(b, "firewood_per_timber", 0);
+        t.chop_ticks = read_int(b, "chop_ticks", 0);
+        t.timber_capacity = read_int(b, "timber_capacity", 0);
+        t.firewood_capacity = read_int(b, "firewood_capacity", 0);
         ERR_FAIL_COND_V_MSG(t.id.empty() || t.w < 1 || t.h < 1, false, "SotsSettlement: ugyldig byggtype");
         types.push_back(t);
     }
     if (types.empty()) types = sots::default_building_types();
-    auto sim = std::make_unique<sots::Settlement>(valley->get_shared(), pd, std::move(types), static_cast<uint64_t>(seed));
+    // Varer: fast rekkefølge (tømmer, ved, korn); data fra goods.json overstyrer vekt og bæremengde
+    std::vector<sots::GoodType> goods = sots::default_goods();
+    Array gd = data.get("goods", Array());
+    for (int i = 0; i < gd.size(); ++i) {
+        Dictionary g = gd[i];
+        const std::string id = utf8(g.get("id", ""));
+        bool known = false;
+        for (sots::GoodType& k : goods)
+            if (k.id == id) {
+                k.name = utf8(g.get("name", gstr(k.name)));
+                k.weight = read_int(g, "weight", k.weight);
+                k.carry = read_int(g, "carry", k.carry);
+                known = true;
+            }
+        ERR_FAIL_COND_V_MSG(!known, false, "SotsSettlement: ukjent vare i goods.json");
+    }
+    auto sim = std::make_unique<sots::Settlement>(valley->get_shared(), pd, std::move(types), static_cast<uint64_t>(seed),
+                                                  sots::SettlementParams(), std::move(goods));
     if (!sim->start(x, y)) return false;
     sim_ = std::move(sim);
     return true;
@@ -98,6 +142,9 @@ Dictionary SotsSettlement::get_calendar() const {
     sots::Calendar c = ready() ? sim_->calendar() : sots::Calendar{0, 0};
     d["day"] = c.day;
     d["year"] = c.year;
+    const int season = ready() ? static_cast<int>(sim_->season()) : 0;
+    d["season"] = String::utf8(kSeasonNames[season]);
+    d["season_day"] = c.day - kSeasonStart[season];
     return d;
 }
 
@@ -169,7 +216,14 @@ Dictionary SotsSettlement::get_person(int id) const {
     d["job"] = job_text(id);
     d["task"] = task_text(id);
     d["carrying"] = a.carry;
+    d["carrying_good"] = a.carry > 0 ? good_name(static_cast<int>(a.carry_good)) : String();
     d["target"] = Vector2i(a.tx, a.ty);
+    const sots::Needs& n = sim_->needs()[id];
+    d["hunger"] = n.hunger;
+    d["warmth"] = n.warmth;
+    d["health"] = n.health;
+    d["dead"] = p.dead;
+    d["death_cause"] = String::utf8(kDeathCauses[static_cast<int>(p.death_cause)]);
     return d;
 }
 
@@ -208,9 +262,20 @@ String SotsSettlement::building_label(int id) const {
     return gstr(sim_->building_types()[b.type].name) + " " + String::num_int64(id + 1);
 }
 
+String SotsSettlement::good_name(int g) const {
+    if (g < 0 || g >= static_cast<int>(sim_->goods().size())) return String();
+    return gstr(sim_->goods()[g].name).to_lower();
+}
+
 String SotsSettlement::job_text(int id) const {
+    if (sim_->people()[id].dead) return String::utf8("død");
     int wp = sim_->workplace(id);
-    if (wp >= 0) return String::utf8("tømmerhogger ved ") + building_label(wp);
+    if (wp >= 0) {
+        const sots::BuildingType& t = sim_->building_types()[sim_->buildings()[wp].type];
+        if (t.field) return String::utf8("åkerarbeider på ") + building_label(wp);
+        if (t.firewood_per_timber > 0) return String::utf8("vedhugger ved ") + building_label(wp);
+        return String::utf8("tømmerhogger ved ") + building_label(wp);
+    }
     if (sim_->can_work(id)) return "arbeidsfolk";
     int64_t age = (sim_->tick() - sim_->people()[id].birth_tick) / sots::kTicksPerYear;
     return age < 15 ? "barn" : "eldre";
@@ -219,8 +284,23 @@ String SotsSettlement::job_text(int id) const {
 String SotsSettlement::task_text(int id) const {
     const sots::Agent& a = sim_->agents()[id];
     const sots::Job& j = a.job;
+    if (a.state == sots::AgentState::Dead) return String::utf8("død");
     switch (j.kind) {
-        case sots::JobKind::Deliver: return String::utf8("bærer tømmer til lager");
+        case sots::JobKind::Deliver: return String::utf8("bærer ") + good_name(static_cast<int>(a.carry_good)) + " til lager";
+        case sots::JobKind::Eat: return "spiser";
+        case sots::JobKind::WarmUp: return "varmer seg";
+        case sots::JobKind::Sow: return String::utf8("sår på ") + building_label(j.building);
+        case sots::JobKind::Harvest: return String::utf8("høster på ") + building_label(j.building);
+        case sots::JobKind::HaulFromStack:
+            return String::utf8(sim_->building_types()[sim_->buildings()[j.building].type].field ? "henter korn fra " : "henter ved fra ") +
+                   building_label(j.building);
+        case sots::JobKind::FetchTimber:
+            return j.stage == 0 ? String::utf8("henter tømmer til ") + building_label(j.dest_building)
+                                : String::utf8("bærer tømmer til ") + building_label(j.dest_building);
+        case sots::JobKind::Chop: return "hugger ved";
+        case sots::JobKind::HaulFirewood:
+            return j.stage == 0 ? String::utf8("henter ved til ") + building_label(j.dest_building)
+                                : String::utf8("bærer ved til ") + building_label(j.dest_building);
         case sots::JobKind::PickupGround: return "henter stokk";
         case sots::JobKind::Fell: return "feller tre";
         case sots::JobKind::Clear: return String("rydder tomta til ") + building_label(j.dest_building);
@@ -230,7 +310,7 @@ String SotsSettlement::task_text(int id) const {
         case sots::JobKind::Build: return String("bygger ") + building_label(j.dest_building);
         default: break;
     }
-    if (a.carry > 0) return String::utf8("bærer tømmer");
+    if (a.carry > 0) return String::utf8("bærer ") + good_name(static_cast<int>(a.carry_good));
     return a.state == sots::AgentState::Idle ? "ledig" : String::utf8("går");
 }
 
@@ -244,6 +324,9 @@ Array SotsSettlement::get_building_types() const {
         d["w"] = t.w;
         d["h"] = t.h;
         d["cost_timber"] = t.cost_timber;
+        d["slots"] = t.slots;
+        d["field"] = t.field;
+        d["walkable"] = t.walkable;
         out.push_back(d);
     }
     return out;
@@ -290,10 +373,36 @@ Array SotsSettlement::get_buildings() const {
         d["workers"] = workers;
         d["workers_wanted"] = b.workers_wanted;
         d["slots"] = t.slots;
-        d["stock"] = b.stock;
-        d["capacity"] = t.w * t.h * t.capacity_per_tile;
+        Dictionary stock;
+        for (int g = 0; g < sots::kGoodCount; ++g) stock[kGoodKeys[g]] = b.stock[g];
+        d["stock"] = stock;
+        d["capacity"] = sim_->store_capacity(b);
+        d["used"] = t.capacity_per_tile > 0 ? sim_->store_capacity(b) - sim_->store_free(b) - b.stock_reserved_in : 0;
         d["household"] = b.household;
         d["unreachable"] = sim_->unreachable(b);
+        d["firewood"] = b.firewood;
+        d["firewood_capacity"] = t.firewood_capacity;
+        d["heated"] = t.housing > 0 && b.household >= 0 && sim_->household_heated(b.household);
+        d["timber_in"] = b.timber_in;
+        d["timber_capacity"] = t.timber_capacity;
+        if (t.field) {
+            PackedByteArray field;
+            PackedFloat32Array growth;  // 0..1 for sådde ruter
+            const int day = sim_->day_of_year();
+            for (size_t k = 0; k < b.field.size(); ++k) {
+                field.push_back(static_cast<uint8_t>(b.field[k]));
+                growth.push_back(b.field[k] == sots::FieldTile::Sown
+                                     ? std::clamp(static_cast<float>(day - b.sow_day[k]) / t.crop_days, 0.f, 1.f)
+                                     : b.field[k] == sots::FieldTile::Ripe ? 1.f : 0.f);
+            }
+            d["field"] = field;
+            d["growth"] = growth;
+            d["frost_day"] = b.frost_day;
+            d["sow_start"] = sim_->params().field_start_day;
+            d["sow_ok"] = b.state == sots::BuildingState::Done && sim_->sow_allowed(b);
+            d["grain_stack"] = b.grain_stack;
+            d["stack_capacity"] = t.stack_capacity;
+        }
         out.push_back(d);
     }
     return out;
@@ -322,6 +431,76 @@ PackedByteArray SotsSettlement::get_carrying() const {
     if (!ready()) return a;
     for (const sots::Agent& ag : sim_->agents()) a.push_back(static_cast<uint8_t>(ag.carry));
     return a;
+}
+
+Dictionary SotsSettlement::get_stock_totals() const {
+    Dictionary d;
+    sots::Goods g = ready() ? sim_->stock_totals() : sots::Goods{};
+    for (int k = 0; k < sots::kGoodCount; ++k) d[kGoodKeys[k]] = g[k];
+    return d;
+}
+
+PackedByteArray SotsSettlement::get_carrying_goods() const {
+    PackedByteArray a;
+    if (!ready()) return a;
+    for (const sots::Agent& ag : sim_->agents()) a.push_back(static_cast<uint8_t>(ag.carry_good));
+    return a;
+}
+
+PackedByteArray SotsSettlement::get_needs() const {
+    PackedByteArray a;
+    if (!ready()) return a;
+    for (size_t k = 0; k < sim_->people().size(); ++k) {
+        const sots::Needs& n = sim_->needs()[k];
+        uint8_t bits = 0;
+        if (sim_->people()[k].dead) bits |= 4;
+        else {
+            if (n.hunger >= kHungryAt) bits |= 1;
+            if (n.warmth <= kFreezingAt) bits |= 2;
+        }
+        a.push_back(bits);
+    }
+    return a;
+}
+
+int SotsSettlement::get_alive_count() const { return ready() ? sim_->alive_count() : 0; }
+
+bool SotsSettlement::is_game_over() const { return ready() && sim_->game_over(); }
+
+Array SotsSettlement::take_events() {
+    Array out;
+    if (!ready()) return out;
+    for (const sots::Event& e : sim_->take_events()) {
+        String text;
+        switch (e.kind) {
+            case sots::EventKind::Death: {
+                const sots::Person& p = sim_->people()[e.a];
+                text = gstr(p.first_name + " " + p.patronym) + String::utf8(" døde av ") + String::utf8(kDeathCauses[e.b]);
+                break;
+            }
+            case sots::EventKind::FrostLoss:
+                text = String("Frosten tok ") + String::num_int64(e.b) + String::utf8(" ruter på ") + building_label(e.a);
+                break;
+            case sots::EventKind::NoFirewood: text = building_label(e.a) + " er tom for ved"; break;
+            case sots::EventKind::NewSeason: text = String::utf8(kSeasonEvents[e.a]); break;
+        }
+        Dictionary d;
+        d["tick"] = e.tick;
+        d["text"] = text;
+        out.push_back(d);
+    }
+    return out;
+}
+
+String SotsSettlement::get_place_reason(const String& type_id, int x, int y) const {
+    if (!ready()) return "ingen bosetting";
+    int t = sim_->type_index(utf8(type_id));
+    if (t < 0) return String::utf8("ukjent byggtype");
+    if (sim_->can_place(t, x, y)) return String();
+    const sots::BuildingType& bt = sim_->building_types()[t];
+    if (x < 0 || y < 0 || x + bt.w > sim_->cost().w || y + bt.h > sim_->cost().h) return String::utf8("utenfor kartet");
+    if (!sim_->field_ok(t, x, y)) return String::utf8("for kort vekstsesong");
+    return String::utf8("kan ikke bygges her");
 }
 
 PackedInt32Array SotsSettlement::take_object_changes() {

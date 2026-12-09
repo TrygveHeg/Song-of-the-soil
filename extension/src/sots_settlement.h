@@ -56,6 +56,15 @@ public:
     PackedByteArray get_carrying() const;
     PackedInt32Array take_object_changes();
 
+    // M5: varer, behov, årstider, åker og ved
+    Dictionary get_stock_totals() const;                   // {tommer, ved, korn} i ferdige lagre
+    PackedByteArray get_carrying_goods() const;            // vare-indeks per person (0 tømmer, 1 ved, 2 korn)
+    PackedByteArray get_needs() const;                     // bit 1 sulten, 2 fryser, 4 død
+    int get_alive_count() const;
+    bool is_game_over() const;
+    Array take_events();                                   // {tick, text} ferdig formulert
+    String get_place_reason(const String& type_id, int x, int y) const;  // "" om det går
+
 protected:
     static void _bind_methods();
 
@@ -65,6 +74,7 @@ private:
     String building_label(int id) const;  // «Tømmerhus 3»
     String job_text(int id) const;
     String task_text(int id) const;
+    String good_name(int g) const;                         // «tømmer», «ved», «korn»
 
     std::unique_ptr<sots::Settlement> sim_;
     PackedStringArray trait_names_;

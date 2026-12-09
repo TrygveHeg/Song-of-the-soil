@@ -1,5 +1,7 @@
 [
-	{"id": "lager", "name": "Lager", "w": 6, "h": 6, "cost_timber": 0, "work": 0, "slots": 0, "walkable": true, "radius": 0, "capacity_per_tile": 10, "housing": 0},
+	{"id": "lager", "name": "Lager", "w": 6, "h": 6, "cost_timber": 0, "work": 0, "slots": 0, "walkable": true, "radius": 0, "capacity_per_tile": 40, "housing": 0},
 	{"id": "tommerhogst", "name": "Tømmerhogst", "w": 2, "h": 2, "cost_timber": 6, "work": 200, "slots": 4, "walkable": false, "radius": 40, "capacity_per_tile": 0, "housing": 0},
-	{"id": "tommerhus", "name": "Tømmerhus", "w": 3, "h": 3, "cost_timber": 20, "work": 600, "slots": 0, "walkable": false, "radius": 0, "capacity_per_tile": 0, "housing": 1}
+	{"id": "tommerhus", "name": "Tømmerhus", "w": 3, "h": 3, "cost_timber": 20, "work": 600, "slots": 0, "walkable": false, "radius": 0, "capacity_per_tile": 0, "housing": 1, "firewood_capacity": 20},
+	{"id": "aker", "name": "Åker", "w": 8, "h": 8, "cost_timber": 0, "work": 0, "slots": 4, "walkable": true, "radius": 0, "capacity_per_tile": 0, "housing": 0, "field": true, "crop_days": 80, "sow_ticks": 20, "harvest_ticks": 20, "yield_per_tile": 16, "stack_capacity": 200},
+	{"id": "vedskjul", "name": "Vedskjul", "w": 2, "h": 2, "cost_timber": 4, "work": 150, "slots": 2, "walkable": false, "radius": 0, "capacity_per_tile": 0, "housing": 0, "firewood_per_timber": 4, "chop_ticks": 120, "timber_capacity": 4, "firewood_capacity": 40}
 ]

@@ -31,6 +31,13 @@ func _init() -> void:
 	assert(v.get_object_image().get_format() == Image.FORMAT_R8)
 	var s := SotsSettlement.new()
 	assert(s.start(v, 500, 500, PeopleData.load_all(), 1))
+	# M5: varer, årstid, behov
+	assert(s.get_stock_totals()["korn"] == 900 and s.get_stock_totals()["ved"] == 40)
+	assert(s.get_calendar()["season"] == "vår" and s.get_calendar()["season_day"] == 0)
+	assert(s.get_needs().size() == 50)
+	assert(s.get_alive_count() == 50 and not s.is_game_over())
+	var p_needs: Dictionary = s.get_person(0)
+	assert(p_needs.has("hunger") and p_needs["warmth"] == 1.0 and p_needs["dead"] == false)
 	s.step(1000)
 	assert(s.get_positions().size() == 50)
 	var p0: Dictionary = s.get_person(0)
@@ -38,7 +45,10 @@ func _init() -> void:
 	print("Bosetting: tick ", s.get_tick(), "  ", s.get_calendar(), "  første nybygger: ", p0["name"], " (", p0["age"], " år, ", p0["state"], ")")
 	# M4: bygg og varer
 	assert(s.get_stock_total() == 30)
-	assert(s.get_building_types().size() == 3)
+	assert(s.get_building_types().size() == 5)
+	assert(s.get_carrying_goods().size() == 50)
+	assert(s.take_events() is Array)
+	assert(s.get_place_reason("aker", -5, -5) != "")
 	var o: Vector2i = s.get_origin()
 	var placed := false
 	for r in range(5, 60):

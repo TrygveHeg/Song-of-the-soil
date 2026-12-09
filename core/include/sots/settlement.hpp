@@ -129,6 +129,7 @@ public:
 
     // Varer (M5). Regnskap per vare: start + produsert == i verden + forbrukt + tapt (books_ok)
     const std::vector<GoodType>& goods() const { return goods_; }
+    const SettlementParams& params() const { return p_; }
     const std::map<int, int>& ground_items() const { return ground_; }  // rute-indeks → stokker
     int carrying(int person) const { return agents_[person].carry; }
     Goods stock_totals() const;                       // sum i ferdige lagre
