@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.10
+# Song Of The Soil – Designdokument v0.11
 
 *Sist oppdatert: 8. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -233,6 +233,7 @@ Et **kompakt, oppdiktet kontinent** inspirert av norske landskap, ikke en kopi a
 6. **M5 – Behov og årstider:** Mat, varme og husly. Vinteren kan drepe.
 7. **M6 – Familier og arv:** Partnere, fødsler, aldring, død og enkel genarv. Slektstre i grensesnittet.
 8. **M7 – Spillbar MVP:** Grensesnitt, balanse og lagring. Det skal være mulig å vinne en vinter og tape den neste.
+9. **M8 – Stein og lagerbygg:** Stein, steinbrudd, kornlåve og stabbur – siste del av MVP-lista. *(Skilt ut fra M7 i v0.11: nye varer og bygg er et eget arbeid, og lagring/grensesnitt/balanse bør være på plass først.)*
 
 ## Regel for endringer
 
@@ -248,6 +249,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.8:** Asymmetrisk terrengprofil: bratt fra vest, slak og gradvis senkning østover ned til Flatbygdene (ingen stup). Fjellbeltet flyttet litt vestover og riksgrensen litt østover, slik at Flatbygdene beholder mest dyrkbar jord. Myke kanter på høyfjellsvidden.
 - **v0.9:** Dalkartet (M2) beskrevet: 3×3 km, 1000×1000 ruter à 3 m, bosetting på hvilken som helst landrute, arv fra kontinentet og lokal forming. Laget rett i C++.
 - **v0.10:** M3 får trær og steinblokker som enkeltobjekter i dalkartet, fordi hogst og steinbrudd i M4 trenger dem, og veifinningen må testes i ekte terreng. Dyr i dalen venter (husdyr og jakt er parkert). Design: `docs/superpowers/specs/2026-12-08-m3-nybyggere-design.md`.
+- **v0.11:** M7 deles: lagring, grensesnitt og balanse blir M7; stein, steinbrudd, kornlåve og stabbur blir ny milepæl M8. Design: `docs/superpowers/specs/2026-12-10-m7-lagring-grensesnitt-balanse-design.md`.
 
 ## Åpne spørsmål
 
