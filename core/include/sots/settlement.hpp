@@ -20,6 +20,7 @@
 namespace sots {
 
 inline constexpr int kTicksPerSecond = 20;  // ved 1×; 3× og 10× betyr flere tick per sekund
+inline constexpr uint64_t kWeatherSeq = 0x5eed0f0a11ULL;  // M10: egen sekvens for værets generator
 
 enum class AgentState : uint8_t { Idle = 0, WaitingForPath = 1, Walking = 2, Working = 3, Dead = 4 };
 
@@ -83,6 +84,8 @@ struct Event { int64_t tick; EventKind kind; int a, b; };
 
 // Årstider (M5): vår dag 0–59, sommer 60–149, høst 150–209, vinter 210–364. Dag 0 = første vårdag.
 enum class Season : uint8_t { Spring = 0, Summer = 1, Autumn = 2, Winter = 3 };
+// M10: dagens vær; vått er regn utenom vinteren og snø om vinteren
+enum class Weather : uint8_t { Dry = 0, Rain = 1, Snow = 2 };
 
 struct SettlementParams {
     int settler_count = 50;
@@ -101,6 +104,9 @@ struct SettlementParams {
     int start_cows = 4;
     float hay_per_cow_day = 0.5f, cheese_per_cow_day = 0.25f;
     int cow_starve_days = 15;
+    // M10: vær – sjanse for nedbør p = rain_base + rain_per_precip × dalens snittnedbør; vedvarenhet r gir
+    // P(vått | vått i går) = p + r(1 − p) og P(vått | tørt i går) = p(1 − r)
+    float rain_base = 0.12f, rain_per_precip = 0.33f, rain_persist = 0.5f;
     float quarry_min_stone = 0.2f;
     int fell_base = 60, fell_per_size = 8, assign_interval = 20;
     int unreachable_ticks = 2000, job_max_expansions = 100000, start_store_search = 30;
@@ -211,6 +217,14 @@ public:
     float base_cold() const { return base_cold_; }    // max(0, -t_winter ved opphavet) / 10
     float cold() const;                               // full om vinteren, halv dag 180–209, ellers 0
     double ticks_per_day() const { return static_cast<double>(kTicksPerYear) / 365; }
+    // Vær (M10, settlement_weather.cpp)
+    Weather weather() const { return weather_; }
+    bool wet() const { return weather_ != Weather::Dry; }
+    int dry_streak() const { return dry_streak_; }    // tørre dager i strekk, dagens med
+    int wet_streak() const { return wet_streak_; }
+    float rain_chance(int days_ahead) const;          // sannsynlighet for nedbør om 1–3 dager (Markov)
+    float wetness() const { return wetness_; }        // dalens snittnedbør over land
+    uint64_t rng_state() const { return rng_.raw_state(); }   // bare for tester
     void debug_set_tick(int64_t t) { tick_ = t; }     // bare for tester
 
     // Behov, død og hendelser (M5, settlement_needs.cpp)
@@ -313,6 +327,7 @@ private:
     struct StackRef { Good good; int* stack; int* reserved; };
     StackRef stack_of(Building& b);                   // M8: åkerens, vedskjulets eller steinbruddets stakk (M9: fjøsets ost)
     // M9: fjøs (settlement_barn.cpp)
+    void weather_day();                               // M10: trekk dagens vær, først i new_day
     void barn_day();                                  // innflytting, fôring, sult, kalver og melk, én gang per dag
     bool job_barn(int id, Building& b);               // hente høy → yste; false om ingenting å gjøre
     bool job_from_barn(int id);                       // arbeidsfolk: ost fra fjøsets stakk → lager
@@ -350,6 +365,10 @@ private:
     PeopleData data_;
     SettlementParams p_;
     Pcg32 rng_;
+    Pcg32 weather_rng_;              // M10: egen generator, så været ikke endrer annen tilfeldighet
+    Weather weather_ = Weather::Dry;
+    int dry_streak_ = 1, wet_streak_ = 0;
+    float wetness_ = 0;
     Grid<uint8_t> objects_;
     GridF cost_;
     GridI regions_;

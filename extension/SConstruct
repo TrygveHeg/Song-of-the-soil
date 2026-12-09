@@ -32,6 +32,7 @@ sources = Glob("src/*.cpp") + [
     "../core/src/settlement_build.cpp",
     "../core/src/settlement_quarry.cpp",
     "../core/src/settlement_barn.cpp",
+    "../core/src/settlement_weather.cpp",
 ]
 
 libname = "libsots"

@@ -14,7 +14,7 @@ Settlement::Settlement(std::shared_ptr<const Valley> v, const PeopleData& data, 
 
 Settlement::Settlement(std::shared_ptr<const Valley> v, const PeopleData& data, std::vector<BuildingType> types,
                        uint64_t seed, const SettlementParams& p, std::vector<GoodType> goods)
-    : v_(std::move(v)), data_(data), p_(p), rng_(seed), types_(std::move(types)), goods_(std::move(goods)) {}
+    : v_(std::move(v)), data_(data), p_(p), rng_(seed), weather_rng_(seed, kWeatherSeq), types_(std::move(types)), goods_(std::move(goods)) {}
 
 bool Settlement::passable(int x, int y) const { return cost_.inside(x, y) && !std::isinf(cost_(x, y)); }
 
@@ -39,6 +39,21 @@ bool Settlement::start(int origin_x, int origin_y) {
     lost_ = {};
     loose_cows_ = p_.start_cows;   // M9: kyrne kommer med nybyggerne og står ute til et fjøs er ferdig
     loose_hungry_days_ = calves_year_ = cows_died_year_ = 0;
+    // M10: dag 0 er tørr; dalens snittnedbør over land (hav og innsjø teller ikke)
+    weather_ = Weather::Dry;
+    dry_streak_ = 1;
+    wet_streak_ = 0;
+    {
+        double sum = 0;
+        long n = 0;
+        for (int y = 0; y < v.h; ++y)
+            for (int x = 0; x < v.w; ++x) {
+                if (v.ocean(x, y) || v.lake(x, y)) continue;
+                sum += v.precip(x, y);
+                ++n;
+            }
+        wetness_ = n > 0 ? static_cast<float>(sum / n) : 0.f;
+    }
     tree_reserved_.clear();
     ground_reserved_.clear();
     unreachable_tiles_.clear();

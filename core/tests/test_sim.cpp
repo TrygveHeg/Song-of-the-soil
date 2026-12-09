@@ -3496,6 +3496,121 @@ static void test_save_barn_roundtrip() {
     CHECK(load_bytes(v, old, &err) == nullptr && err == "annen versjon (2)");
 }
 
+// ---- M10: vær ---------------------------------------------------------------------------
+// Testdal med jevn nedbør og mild vinter (ingen frost å dø av)
+static std::shared_ptr<const Valley> precip_valley(float precip) {
+    Valley v = make_test_valley(160, 160);
+    v.t_winter = GridF(160, 160, 2.f);
+    v.precip = GridF(160, 160, precip);
+    return share(v);
+}
+
+// Kjør til neste dag er behandlet (været trekkes i første tick etter dagskiftet)
+static void next_day(Settlement& s) {
+    const int d0 = s.day_of_year();
+    while (s.day_of_year() == d0) s.step();
+    s.step();
+}
+
+// Andel våte dager over tre år; sjekker samtidig snø om vinteren og regn ellers
+static double wet_share(float precip) {
+    PeopleData d = test_people_data();
+    Settlement s(precip_valley(precip), d, default_building_types(), 61, calm_params(4));
+    CHECK(s.start(80, 80));
+    int wet = 0, n = 0;
+    for (int i = 0; i < 3 * 365; ++i) {
+        next_day(s);
+        ++n;
+        if (!s.wet()) { CHECK(s.weather() == Weather::Dry); continue; }
+        ++wet;
+        CHECK(s.weather() == (s.season() == Season::Winter ? Weather::Snow : Weather::Rain));
+    }
+    return static_cast<double>(wet) / n;
+}
+
+static void test_weather_share() {
+    const double dry = wet_share(0.2f), wetv = wet_share(1.0f);
+    std::printf("  vær: våte dager %.3f (nedbør 0,2) og %.3f (nedbør 1,0)\n", dry, wetv);
+    CHECK(dry >= 0.12 && dry <= 0.26);
+    CHECK(wetv >= 0.38 && wetv <= 0.52);
+    CHECK(wetv - dry >= 0.15);
+}
+
+static void test_weather_persist() {
+    PeopleData d = test_people_data();
+    Settlement s(precip_valley(1.0f), d, default_building_types(), 62, calm_params(4));
+    CHECK(s.start(80, 80));
+    int ww = 0, w = 0, dw = 0, dd = 0;
+    bool prev = s.wet();
+    for (int i = 0; i < 3 * 365; ++i) {
+        next_day(s);
+        if (prev) { ++w; ww += s.wet(); }
+        else { ++dd; dw += s.wet(); }
+        prev = s.wet();
+    }
+    CHECK(w > 0 && dd > 0);
+    const double pww = static_cast<double>(ww) / w, pdw = static_cast<double>(dw) / dd;
+    std::printf("  vær: P(vått|vått) %.3f, P(vått|tørt) %.3f\n", pww, pdw);
+    CHECK(pww > pdw + 0.2);
+}
+
+static void test_weather_forecast() {
+    PeopleData d = test_people_data();
+    SettlementParams p = calm_params(4);
+    Settlement s(precip_valley(0.6f), d, default_building_types(), 63, p);
+    CHECK(s.start(80, 80));
+    CHECK(std::fabs(s.wetness() - 0.6f) < 1e-4f);
+    CHECK(!s.wet());   // dag 0 er tørr
+    const float pr = p.rain_base + p.rain_per_precip * s.wetness(), r = p.rain_persist;
+    bool seen_wet = false, seen_dry = false;
+    for (int i = 0; i < 120; ++i) {
+        next_day(s);
+        const float want1 = s.wet() ? pr + r * (1 - pr) : pr * (1 - r);
+        CHECK(std::fabs(s.rain_chance(1) - want1) < 1e-4f);
+        CHECK(std::fabs(s.rain_chance(3) - pr) < std::fabs(s.rain_chance(1) - pr));
+        CHECK(s.rain_chance(2) >= 0.f && s.rain_chance(2) <= 1.f);
+        (s.wet() ? seen_wet : seen_dry) = true;
+    }
+    CHECK(seen_wet && seen_dry);
+}
+
+// Været har egen generator: alt annet går likt om det regner hele tiden eller aldri
+static void test_weather_independent() {
+    PeopleData d = test_people_data();
+    SettlementParams p0 = pairing_params(), p1 = pairing_params();
+    p0.rain_base = p0.rain_per_precip = 0.f;
+    p1.rain_base = 1.f;
+    Settlement a(mild_valley(), d, default_building_types(), 64, p0);
+    Settlement b(mild_valley(), d, default_building_types(), 64, p1);
+    CHECK(a.start(80, 80));
+    CHECK(b.start(80, 80));
+    for (int t = 0; t < kTicksPerYear; ++t) { a.step(); b.step(); }
+    int wet_a = 0, wet_b = 0;
+    next_day(a); next_day(b);
+    wet_a += a.wet(); wet_b += b.wet();
+    CHECK(wet_a == 0 && wet_b == 1);
+    CHECK(a.rng_state() == b.rng_state());
+    CHECK(a.people().size() == b.people().size());
+    for (size_t i = 0; i < a.people().size() && i < b.people().size(); ++i) {
+        const Person &x = a.people()[i], &y = b.people()[i];
+        CHECK(x.dead == y.dead && x.partner == y.partner && x.children == y.children);
+    }
+}
+
+static void test_weather_streaks() {
+    PeopleData d = test_people_data();
+    Settlement s(precip_valley(0.6f), d, default_building_types(), 65, calm_params(4));
+    CHECK(s.start(80, 80));
+    int dry = 1, wet = 0;   // dag 0 er tørr
+    CHECK(s.dry_streak() == 1 && s.wet_streak() == 0);
+    for (int i = 0; i < 300; ++i) {
+        next_day(s);
+        if (s.wet()) { ++wet; dry = 0; }
+        else { ++dry; wet = 0; }
+        CHECK(s.dry_streak() == dry && s.wet_streak() == wet);
+    }
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -3615,6 +3730,11 @@ int main() {
     test_spoil_resets_year();
     test_save_quarry_roundtrip();
     test_save_barn_roundtrip();
+    test_weather_share();
+    test_weather_persist();
+    test_weather_forecast();
+    test_weather_independent();
+    test_weather_streaks();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;
