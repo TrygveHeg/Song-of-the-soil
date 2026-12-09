@@ -61,6 +61,7 @@ bool Settlement::start(int origin_x, int origin_y) {
     workplace_.assign(founders_.people.size(), -1);
     const int home_region = regions_(ox_, oy_);
     home_region_ = home_region;
+    base_cold_ = std::max(0.f, -v.t_winter(ox_, oy_)) / 10.f;
     agents_.assign(founders_.people.size(), Agent{});
     for (auto& a : agents_) {
         int px = ox_, py = oy_;

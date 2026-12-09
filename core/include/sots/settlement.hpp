@@ -48,6 +48,9 @@ struct Agent {
 
 struct Calendar { int day; int year; };
 
+// Årstider (M5): vår dag 0–59, sommer 60–149, høst 150–209, vinter 210–364. Dag 0 = første vårdag.
+enum class Season : uint8_t { Spring = 0, Summer = 1, Autumn = 2, Winter = 3 };
+
 struct SettlementParams {
     int settler_count = 50;
     int path_budget = 6000;         // utvidede ruter per tick, alle søk til sammen (≈ 1 ms)
@@ -106,6 +109,13 @@ public:
 
     int64_t tick() const { return tick_; }
     Calendar calendar() const;
+    // Kalender og kulde (M5, settlement_needs.cpp)
+    int day_of_year() const;
+    Season season() const;
+    float base_cold() const { return base_cold_; }    // max(0, -t_winter ved opphavet) / 10
+    float cold() const;                               // full om vinteren, halv dag 180–209, ellers 0
+    double ticks_per_day() const { return static_cast<double>(kTicksPerYear) / 365; }
+    void debug_set_tick(int64_t t) { tick_ = t; }     // bare for tester
     const std::vector<Person>& people() const { return founders_.people; }
     const std::vector<Household>& households() const { return founders_.households; }
     const std::vector<Agent>& agents() const { return agents_; }
@@ -183,7 +193,8 @@ private:
     std::vector<Command> commands_;
     int64_t tick_ = 0;
     int ox_ = -1, oy_ = -1;
-    int home_region_ = -1;           // bygdas område: bare nybyggere her merker mål «Kan ikke nås»
+    int home_region_ = -1;
+    float base_cold_ = 0;           // bygdas område: bare nybyggere her merker mål «Kan ikke nås»
 };
 
 }  // namespace sots

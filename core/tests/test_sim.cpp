@@ -1026,6 +1026,41 @@ static void test_displaced_stays_in_region() {
     CHECK(s.buildings()[hid].state == BuildingState::Done);
 }
 
+// ---- M5: kalender, behov, åker, ved ---------------------------------------------------
+static int64_t tick_for_day(int day) { return (static_cast<int64_t>(day) * kTicksPerYear + 364) / 365; }
+
+static void test_seasons() {
+    PeopleData d = test_people_data();
+    Valley v = make_test_valley(120, 120);
+    v.t_winter = GridF(120, 120, -10.f);
+    Settlement s(share(v), d, 1);
+    CHECK(s.start(60, 60));
+    CHECK(s.season() == Season::Spring && s.day_of_year() == 0 && s.cold() == 0.f);
+    CHECK(std::fabs(s.base_cold() - 1.f) < 1e-5f);
+    struct Case { int day; Season season; float cold; };
+    const Case cases[] = {{59, Season::Spring, 0}, {60, Season::Summer, 0}, {149, Season::Summer, 0},
+                          {150, Season::Autumn, 0}, {179, Season::Autumn, 0}, {180, Season::Autumn, 0.5f},
+                          {209, Season::Autumn, 0.5f}, {210, Season::Winter, 1}, {364, Season::Winter, 1}};
+    for (const Case& c : cases) {
+        s.debug_set_tick(tick_for_day(c.day));
+        CHECK(s.day_of_year() == c.day);
+        CHECK(s.season() == c.season);
+        CHECK(std::fabs(s.cold() - c.cold) < 1e-5f);
+    }
+    s.debug_set_tick(kTicksPerYear + tick_for_day(0));
+    CHECK(s.day_of_year() == 0 && s.season() == Season::Spring && s.calendar().year == 1);
+    CHECK(std::fabs(s.ticks_per_day() - 24000.0 / 365) < 1e-9);
+    // Mild dal: ingen kulde
+    Valley m = make_test_valley(120, 120);
+    m.t_winter = GridF(120, 120, 2.f);
+    Settlement w(share(m), d, 1);
+    CHECK(w.start(60, 60));
+    for (int day = 0; day < 365; day += 5) {
+        w.debug_set_tick(tick_for_day(day));
+        CHECK(w.cold() == 0.f);
+    }
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -1051,6 +1086,7 @@ int main() {
     test_store_finished_by_woodcutter();
     test_logs_moved_out_of_building();
     test_displaced_stays_in_region();
+    test_seasons();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;
