@@ -3025,7 +3025,9 @@ static void test_overview_m9() {
 // Hvor mange kyr fôrer én slåtteng i dalen ved frø 42?
 static void test_meadow_feeds() {
     PeopleData d = test_people_data();
-    Settlement s(std::make_shared<const Valley>(valley42()), d, 42);
+    SettlementParams p;
+    p.graze_per_cow_day = 0;   // M12: måler slåttenga alene (beitet har egne tester)
+    Settlement s(std::make_shared<const Valley>(valley42()), d, default_building_types(), 42, p);
     CHECK(s.start(500, 500));
     const int m = make_done(s, "slatteng", s.origin_x() + 12, s.origin_y() + 12, 4);
     CHECK(m >= 0);
@@ -3033,7 +3035,7 @@ static void test_meadow_feeds() {
     const double per_cow = 155 * SettlementParams().hay_per_cow_day;
     std::printf("slåtteng: %lld gras, fôrer %.1f kyr en vinter\n", static_cast<long long>(s.produced(Good::Grass)),
                 s.produced(Good::Grass) / per_cow);
-    CHECK(s.produced(Good::Grass) >= per_cow);
+    CHECK(s.produced(Good::Grass) >= 1.4 * per_cow);   // M9: ≈ 1,5 kyr uten beite (med beite ≈ 1,2)
 }
 
 // M8: kornlåve og stabbur tar bare korn
