@@ -28,6 +28,17 @@ std::string Settlement::demolish_block_reason(int id) const {
 
 void Settlement::demolish(int id) {
     if (!demolish_block_reason(id).empty()) return;
+    remove_building(id, false);
+}
+
+// M11: et bygg som faller sammen, rives uten sjekk; alt som er igjen i det, er tapt, og ingenting kommer tilbake
+void Settlement::collapse(int id) {
+    if (id < 0 || id >= static_cast<int>(buildings_.size()) || buildings_[id].state == BuildingState::Removed) return;
+    remove_building(id, true);
+    events_.push_back({tick_, EventKind::BuildingCollapsed, id, 0});
+}
+
+void Settlement::remove_building(int id, bool collapsed) {
     Building& b = buildings_[id];
     const BuildingType& t = types_[b.type];
     // 1. Jobber mot bygget slippes; det som bæres, beholdes (leveres senere)
@@ -55,6 +66,18 @@ void Settlement::demolish(int id) {
     b.hay = b.hay_reserved_in = b.hay_reserved_out = 0;
     b.hay_acc = b.milk_acc = 0;
     b.milk_ready = b.milk_reserved = b.hungry_days = 0;
+    // M11: det som ellers hindrer riving (bare ved sammenfall), er tapt, ført på riktig vare
+    for (int g = 0; g < kGoodCount; ++g) lost_[g] += b.stock[g];
+    b.stock = {};
+    lost_[gi(t.crop_good())] += b.grain_stack;
+    lost_[gi(Good::Timber)] += b.timber_in;
+    lost_[gi(Good::Stone)] += b.stone_stack;
+    lost_[gi(Good::Cheese)] += b.cheese_stack;
+    b.grain_stack = b.stack_reserved = b.timber_in = b.timber_reserved_in = b.chop_reserved = 0;
+    b.stone_stack = b.stone_stack_reserved = b.quarry_reserved = b.cheese_stack = b.cheese_stack_reserved = 0;
+    b.firewood_reserved_in = b.firewood_reserved_out = 0;
+    b.repairing = false;
+    b.repair_reserved = 0;
     // 4. Fotavtrykket blir ledig
     int region = -1;
     for (int yy = b.y - 1; yy <= b.y + b.h && region < 0; ++yy)
@@ -72,13 +95,18 @@ void Settlement::demolish(int id) {
             }
         }
     // 5. Tømmer på bakken midt i fotavtrykket
-    const int back = b.state == BuildingState::Site ? b.timber_delivered : cost_timber(b) / 2;
+    // M11: ferdig bygg: halve kostnaden × tilstanden (et råttent bygg gir lite); sammenfall: ingenting
+    const int back = b.state == BuildingState::Site ? b.timber_delivered
+                     : collapsed                     ? 0
+                                                     : static_cast<int>(std::floor(cost_timber(b) / 2 * b.condition));
     lost_[gi(Good::Timber)] += b.timber_delivered - back;
     b.timber_delivered = 0;
     b.timber_reserved = 0;
     // M8: stein tilbake (levert på tomt, halve kostnaden for ferdig bygg) til nærmeste lager med plass
     // målt fra byggets midte; det som ikke får plass, og resten, er tapt. Steinen flyttes, den lages ikke.
-    const int stone_back = b.state == BuildingState::Site ? b.stone_delivered : std::min(b.stone_delivered, cost_stone(b) / 2);
+    const int stone_back = b.state == BuildingState::Site ? b.stone_delivered
+                           : collapsed                     ? 0
+                                                           : std::min(b.stone_delivered, cost_stone(b) / 2);
     int stone_lost = b.stone_delivered - stone_back;
     if (stone_back > 0) {
         const int w = goods_[gi(Good::Stone)].weight;

@@ -2206,7 +2206,9 @@ static void test_strong_fells_faster() {
 // Rikelig mat og ingen kulde (behovene er slått av), mange hus: bygda vokser til husene er fulle
 static std::unique_ptr<Settlement> growth_settlement(uint64_t seed, int houses) {
     PeopleData d = test_people_data();
-    auto s = std::make_unique<Settlement>(mild_valley(200, 200), d, default_building_types(), seed, no_needs_params());
+    SettlementParams p = no_needs_params();
+    p.life_bare_years = 1e6f;   // M11: husene står i ti år uten tømmer til vedlikehold
+    auto s = std::make_unique<Settlement>(mild_valley(200, 200), d, default_building_types(), seed, p);
     if (!s->start(100, 100)) return nullptr;
     for (int k = 0; k < houses; ++k) make_done(*s, "tommerhus", 100 + (k % 6) * 5 - 12, 100 + (k / 6) * 5 - 15, 0);
     return s;
@@ -4300,6 +4302,200 @@ static void test_demolish_refund_scaled() {
     }
 }
 
+// ---- M11 oppgave 3: forfall, vedlikehold og sammenfall ----------------------------------
+static int count_events(std::vector<Event> ev, EventKind k, int a) {
+    int n = 0;
+    for (const Event& e : ev) n += e.kind == k && e.a == a;
+    return n;
+}
+
+static void test_decay_rates() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 5, calm_params(10));
+    CHECK(s.start(80, 80));
+    const int bare = make_sized(s, "tommerhus", 95, 80, 3, 3, 0);
+    const int founded = make_sized(s, "tommerhus", 60, 80, 3, 3, 0, true);
+    const int field = make_done(s, "aker", 100, 100, 0);
+    CHECK(bare >= 0 && founded >= 0 && field >= 0);
+    if (bare < 0 || founded < 0 || field < 0) return;
+    CHECK(s.buildings()[bare].condition == 1.f);
+    for (int k = 0; k < 365; ++k) next_day(s);
+    const float cb = s.buildings()[bare].condition, cf = s.buildings()[founded].condition;
+    std::printf("forfall: uten grunnmur %.4f, med %.4f etter ett år\n", cb, cf);
+    CHECK(std::fabs(cb - 0.75f) < 0.005f && std::fabs(cf - 0.98f) < 0.001f);
+    CHECK(s.buildings()[0].condition == 1.f && s.buildings()[field].condition == 1.f);
+}
+
+static void test_decay_warning() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 5, calm_params(10));
+    CHECK(s.start(80, 80));
+    const int h = make_done(s, "tommerhus", 95, 80, 0);
+    CHECK(h >= 0);
+    if (h < 0) return;
+    s.take_events();
+    s.debug_set_condition(h, 0.2505f);
+    next_day(s);
+    CHECK(count_events(s.take_events(), EventKind::BuildingDecaying, h) == 1);
+    next_day(s);
+    CHECK(count_events(s.take_events(), EventKind::BuildingDecaying, h) == 0);
+    CHECK(s.buildings()[h].repairing);
+}
+
+static void test_repair() {
+    PeopleData d = test_people_data();
+    SettlementParams p = calm_params(10);
+    p.start_goods = {30, 0, 0};
+    Settlement s(mild_valley(), d, default_building_types(), 5, p);
+    CHECK(s.start(80, 80));
+    const int h = make_done(s, "tommerhus", 95, 80, 0);
+    CHECK(h >= 0);
+    if (h < 0) return;
+    const int64_t used = s.consumed(Good::Timber);
+    s.debug_set_condition(h, 0.5f);
+    int days = 0;
+    next_day(s);
+    CHECK(s.buildings()[h].repairing);
+    for (int t = 0; t < 60 * 66 && s.buildings()[h].repairing; ++t) { s.step(); days = t / 66; }
+    const int64_t n = s.consumed(Good::Timber) - used;
+    std::printf("vedlikehold: tilstand %.3f etter %d dager, %lld tømmer\n", s.buildings()[h].condition, days,
+                static_cast<long long>(n));
+    // 5 stokker à 0,1; forfallet underveis kan kreve én til
+    CHECK(s.buildings()[h].condition >= 1.f && (n == 5 || n == 6));
+    CHECK(!s.buildings()[h].repairing && s.buildings()[h].repair_reserved == 0 && s.books_ok());
+}
+
+// Review Focus 2: reparatøren får en arbeidsplass mens hun bærer tømmeret
+static void test_repair_interrupted() {
+    PeopleData d = test_people_data();
+    SettlementParams p = calm_params(3);
+    p.start_goods = {30, 0, 0};
+    Settlement s(mild_valley(), d, default_building_types(), 5, p);
+    CHECK(s.start(80, 80));
+    const int h = make_done(s, "tommerhus", 95, 80, 0);
+    const int field = make_sized(s, "aker", 60, 100, 12, 12, 0);
+    CHECK(h >= 0 && field >= 0);
+    if (h < 0 || field < 0) return;
+    s.debug_set_condition(h, 0.5f);
+    next_day(s);
+    int who = -1;
+    for (int t = 0; t < 3000 && who < 0; ++t) {
+        s.step();
+        for (size_t k = 0; k < s.agents().size(); ++k) {
+            const Agent& a = s.agents()[k];
+            if (a.job.kind == JobKind::Repair && a.job.stage == 1 && a.carry == 1) who = static_cast<int>(k);
+        }
+    }
+    CHECK(who >= 0);
+    if (who < 0) return;
+    const int ground = ground_total(s);
+    s.command_set_workers(field, 9);
+    for (int t = 0; t < 40 && s.workplace(who) != field; ++t) s.step();
+    // Jobben er sluppet, hun beholder stokken, og byggets reservasjon stemmer med jobbene som er igjen
+    int pending = 0;
+    for (const Agent& a : s.agents()) pending += a.job.kind == JobKind::Repair && a.job.dest_building == h;
+    CHECK(s.workplace(who) == field && s.agents()[who].job.kind != JobKind::Repair && s.agents()[who].carry == 1);
+    CHECK(s.buildings()[h].repair_reserved == pending);
+    for (int t = 0; t < 600 && s.agents()[who].carry > 0; ++t) s.step();
+    CHECK(s.agents()[who].carry == 0 && ground_total(s) == ground && s.books_ok());   // levert til lager, ikke sluppet
+    s.command_set_workers(field, 0);
+    for (int k = 0; k < 30 && s.buildings()[h].condition < 0.9f; ++k) next_day(s);
+    CHECK(s.buildings()[h].condition >= 0.9f && s.books_ok());
+}
+
+static void test_collapse() {
+    PeopleData d = test_people_data();
+    SettlementParams p = calm_params(10);
+    Settlement s(mild_valley(), d, default_building_types(), 5, p);
+    CHECK(s.start(80, 80));
+    const int barn = make_done(s, "kornlave", 95, 80, 0);
+    const int fjos = make_done(s, "fjos", 60, 80, 0);
+    const int house = make_done(s, "tommerhus", 80, 100, 0);
+    CHECK(barn >= 0 && fjos >= 0 && house >= 0);
+    if (barn < 0 || fjos < 0 || house < 0) return;
+    next_day(s);   // kyrne flytter inn
+    s.debug_add(barn, Good::Grain, 50);
+    s.debug_set_hay(fjos, 20);
+    const int cows = s.buildings()[fjos].cows, loose = s.loose_cows();
+    CHECK(cows > 0 && s.buildings()[house].household >= 0);
+    const int64_t lost_grain = s.lost(Good::Grain), lost_hay = s.lost(Good::Hay);
+    s.take_events();
+    s.debug_set_condition(barn, 0.00001f);   // kornlåven har grunnmur og forfaller sakte
+    s.debug_set_condition(fjos, 0.00001f);
+    s.debug_set_condition(house, 0.00001f);
+    next_day(s);
+    const std::vector<Event> ev = s.take_events();
+    CHECK(s.buildings()[barn].state == BuildingState::Removed && s.buildings()[fjos].state == BuildingState::Removed &&
+          s.buildings()[house].state == BuildingState::Removed);
+    CHECK(count_events(ev, EventKind::BuildingCollapsed, barn) == 1 && count_events(ev, EventKind::BuildingCollapsed, fjos) == 1);
+    CHECK(s.lost(Good::Grain) - lost_grain >= 50 && s.lost(Good::Hay) - lost_hay >= 15);
+    CHECK(s.loose_cows() == loose + cows && s.buildings()[house].household == -1 && s.books_ok());
+}
+
+// Review Focus 1: et lager faller mens noen bærer til det og noen henter fra det
+static void test_collapse_with_jobs() {
+    PeopleData d = test_people_data();
+    SettlementParams p = calm_params(10);
+    p.start_goods = {0, 0, 0, 1440 / 3};   // startlageret er fullt av stein
+    Settlement s(mild_valley(), d, default_building_types(), 5, p);
+    CHECK(s.start(80, 80));
+    const int barn = make_done(s, "kornlave", s.origin_x() + 4, s.origin_y() + 4, 0);
+    const int bur = make_done(s, "stabbur", s.origin_x() + 30, s.origin_y() + 30, 0);
+    CHECK(barn >= 0 && bur >= 0);
+    if (barn < 0 || bur < 0) return;
+    s.debug_add(barn, Good::Grain, 200);
+    for (int k = 0; k < 4; ++k) s.debug_carry(k, Good::Grain, 3);
+    for (int k = 4; k < 10; ++k) {
+        Needs n = s.needs()[k];
+        n.hunger = 1.f;
+        s.debug_set_needs(k, n);
+    }
+    bool to = false, from = false;
+    for (int t = 0; t < 400 && !(to && from); ++t) {
+        s.step();
+        to = from = false;
+        for (const Agent& a : s.agents()) {
+            to = to || (a.job.dest_building == barn && a.carry > 0);
+            from = from || (a.job.building == barn && a.job.kind == JobKind::Eat);
+        }
+    }
+    CHECK(to && from);
+    s.collapse(barn);
+    for (const Agent& a : s.agents()) CHECK(a.job.building != barn && a.job.dest_building != barn);
+    for (const Building& b : s.buildings()) {
+        if (b.state != BuildingState::Done) continue;
+        int in = 0;
+        Goods out{};
+        for (const Agent& a : s.agents()) {
+            if (a.job.kind == JobKind::Deliver && a.job.dest_building == b.id) in += a.job.amount;
+            if (a.job.kind == JobKind::Eat && a.job.building == b.id) ++out[gi(a.job.good)];
+        }
+        CHECK(b.stock_reserved_in == in);
+        CHECK(b.stock_reserved_out[gi(Good::Grain)] == out[gi(Good::Grain)]);
+    }
+    CHECK(s.books_ok());
+    for (int t = 0; t < 3000; ++t) {
+        s.step();
+        if (!s.books_ok()) { CHECK(s.books_ok()); break; }
+    }
+    std::printf("sammenfall: stabburet fikk %d korn\n", s.buildings()[bur].stock[gi(Good::Grain)]);
+    CHECK(s.buildings()[bur].stock[gi(Good::Grain)] > 0);
+}
+
+static void test_demolish_refund_condition() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 92, calm_params(10));
+    CHECK(s.start(80, 80));
+    const int h = make_done(s, "tommerhus", 95, 80, 0);
+    CHECK(h >= 0);
+    if (h < 0) return;
+    s.debug_set_condition(h, 0.5f);
+    const int before = ground_total(s);
+    s.command_demolish(h);
+    s.step();
+    CHECK(s.buildings()[h].state == BuildingState::Removed && ground_total(s) == before + 5);
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -4447,6 +4643,13 @@ int main() {
     test_foundation_waits_for_stone();
     test_foundation_ignored();
     test_demolish_refund_scaled();
+    test_decay_rates();
+    test_decay_warning();
+    test_repair();
+    test_repair_interrupted();
+    test_collapse();
+    test_collapse_with_jobs();
+    test_demolish_refund_condition();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;

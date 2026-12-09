@@ -32,7 +32,7 @@ enum class AgentState : uint8_t { Idle = 0, WaitingForPath = 1, Walking = 2, Wor
 // HaulFirewood (building = vedskjul/lager det hentes fra, dest_building = huset, amount = ved)
 enum class JobKind : uint8_t { None, Deliver, PickupGround, Fell, HaulToSite, Build, Clear, HaulToStore, Eat, WarmUp,
                                Sow, Harvest, HaulFromStack, FetchTimber, Chop, HaulFirewood, Quarry,
-                               FetchHay, Milk, HangHay };
+                               FetchHay, Milk, HangHay, Repair };
 struct Job {
     JobKind kind = JobKind::None;
     int target = -1, building = -1, dest_building = -1;
@@ -82,7 +82,8 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  Birth = 4 /* a = mor, b = barn */, Marriage = 5 /* a = kvinne, b = mann */,
                                  Calves = 6 /* a = fjøs, b = antall */, CowDied = 7 /* a = fjøs (-1 = løs ku) */,
                                  HayRotted = 8 /* a = bygg, b = antall */,
-                                 HayLost = 9 /* a = bygg (-1 = båret), b = antall */ };
+                                 HayLost = 9 /* a = bygg (-1 = båret), b = antall */,
+                                 BuildingDecaying = 10 /* a = bygg */, BuildingCollapsed = 11 /* a = bygg */ };
 struct Event { int64_t tick; EventKind kind; int a, b; };
 
 // Årstider (M5): vår dag 0–59, sommer 60–149, høst 150–209, vinter 210–364. Dag 0 = første vårdag.
@@ -119,6 +120,10 @@ struct SettlementParams {
     int rot_after = 4;
     float rot_rate = 0.05f, ground_rot_rate = 0.1f;   // hesje 5 %: ellers berges nesten ikke høy i en våt dal
     float quarry_min_stone = 0.2f;
+    // M11: levetid i år uten og med grunnmur, varsel under decay_warn, vedlikehold fra repair_at (til 1),
+    // arbeid per stokk
+    float life_bare_years = 4.f, life_founded_years = 50.f, decay_warn = 0.25f, repair_at = 0.7f;
+    int repair_ticks = 60;
     int fell_base = 60, fell_per_size = 8, assign_interval = 20;
     int unreachable_ticks = 2000, job_max_expansions = 100000, start_store_search = 30;
     float max_build_slope = 0.3f;
@@ -274,6 +279,9 @@ public:
     void debug_set_hay(int building, int n);           // M9, bare for tester: høy i et fjøs (føres som produsert)
     void debug_set_rack(int building, int grass, float dryness);   // M10, bare for tester: gras på hesje eller i
                                                        // slåttengstakk (føres som produsert)
+    void debug_set_condition(int building, float c) { buildings_[building].condition = c; }   // M11, bare for tester
+    void collapse(int building);                      // M11: bygget faller sammen (alt i det er tapt)
+    float restore_of(const Building& b) const;        // M11: tilstand per stokk = 2 / cost_timber(b)
     void debug_set_firewood(int building, int n);     // M11, bare for tester: ved i et hus (føres som produsert)
     void debug_carry(int person, Good g, int n);       // M10, bare for tester: hun bærer n (føres som produsert)
     // M9: kyr (settlement_barn.cpp)
@@ -348,6 +356,9 @@ private:
     void move_to_household(int person, int household);
     void old_age_day();                               // død av alderdom, først i den daglige rekkefølgen
     void demolish(int building);                      // M7: utfører riving (kommandoen)
+    void remove_building(int building, bool collapsed);   // M11: felles for riving og sammenfall
+    void decay_day();                                 // M11: forfall, varsel og sammenfall (settlement_decay.cpp)
+    bool job_repair(int id);                          // M11: arbeidsfolk: tømmer fra lager til bygg som forfaller
     void births_tick();                               // fødsler når svangerskapet er over
     void give_birth(int mother);
     std::string child_first_name(int mother, Sex sex);

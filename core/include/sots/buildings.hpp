@@ -111,6 +111,12 @@ struct Building {
     int hay_reserved_out = 0;
     float dryness = 0, rot_acc = 0;
     bool rot_reported = false;
+    // M11: tilstand 0–1 (1 når bygget blir ferdig), under vedlikehold (fra repair_at til 1), stokker på vei eller
+    // under arbeid, og om varselet er gitt
+    float condition = 1.f;
+    bool repairing = false;
+    int repair_reserved = 0;
+    bool decay_warned = false;
 };
 
 // Plasseringsregel: innenfor kartet, framkommelig, ikke vann/elv, ingen steinblokk, helning <= max_slope,

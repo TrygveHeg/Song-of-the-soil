@@ -266,6 +266,7 @@ bool Settlement::job_from_shed(int id) {
 // ---- Hus ------------------------------------------------------------------------------
 void Settlement::complete(Building& b) {
     b.state = BuildingState::Done;
+    b.condition = 1.f;   // M11
     if (types_[b.type].housing > 0 && b.household < 0) assign_house(b);
 }
 

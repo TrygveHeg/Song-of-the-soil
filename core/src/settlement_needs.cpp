@@ -177,6 +177,7 @@ void Settlement::new_day() {
     old_age_day();
     pair_day();
     pregnancy_day();
+    decay_day();   // M11
     const int d = day_of_year();
     if (d == 0 || d == 60 || d == 150 || d == 210)
         events_.push_back({tick_, EventKind::NewSeason, static_cast<int>(season()), 0});

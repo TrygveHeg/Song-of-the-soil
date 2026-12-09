@@ -140,6 +140,10 @@ void Settlement::release_job(Agent& a) {
             if (j.stage == 0) --buildings_[j.building].stock_reserved_out[gi(Good::Timber)];
             --buildings_[j.dest_building].timber_reserved_in;
             break;
+        case JobKind::Repair:   // M11: i steg 1 bærer hun stokken og leverer den til lager senere
+            if (j.stage == 0) --buildings_[j.building].stock_reserved_out[gi(Good::Timber)];
+            --buildings_[j.dest_building].repair_reserved;
+            break;
         case JobKind::Chop:
             --buildings_[j.building].chop_reserved;
             break;
@@ -204,6 +208,7 @@ void Settlement::job_failed(int id) {
         case JobKind::FetchTimber:
         case JobKind::HaulFirewood:
         case JobKind::HangHay:
+        case JobKind::Repair:
             mark_unreachable(j.stage == 0 ? j.building : j.dest_building);
             break;
         default:
@@ -417,6 +422,8 @@ bool Settlement::job_labourer(int id) {
             return true;
         }
     }
+    // M11: vedlikehold av bygg som forfaller
+    if (job_repair(id)) return true;
     // Om høsten: ved til husene
     if (season == Season::Autumn && job_firewood_house(id)) return true;
     // 3. Rydde tomt: ureservert tre på en tomts fotavtrykk, felles fra en rute inntil
@@ -576,6 +583,25 @@ void Settlement::arrive(int id) {
             shed.timber_in += a.carry;
             a.carry = 0;
             end_job(id);
+            return;
+        }
+        case JobKind::Repair: {
+            if (j.stage == 0) {  // M11: ved lageret: ta én stokk og gå til bygget
+                Building& st = buildings_[j.building];
+                --st.stock_reserved_out[gi(Good::Timber)];
+                --st.stock[gi(Good::Timber)];
+                a.carry = 1;
+                a.carry_good = Good::Timber;
+                j.stage = 1;
+                int tile = access_tile(buildings_[j.dest_building], a.x, a.y);
+                if (tile < 0) { release_job(a); end_job(id); return; }
+                j.target = tile;
+                request_path(id, tile);
+                return;
+            }
+            if (buildings_[j.dest_building].state != BuildingState::Done) { release_job(a); end_job(id); return; }
+            a.state = AgentState::Working;
+            j.ticks_left = p_.repair_ticks;
             return;
         }
         case JobKind::FetchHay: {
@@ -751,6 +777,13 @@ void Settlement::finish_work(int id) {
         b.firewood += t.firewood_per_timber;
         ++consumed_[gi(Good::Timber)];
         produced_[gi(Good::Firewood)] += t.firewood_per_timber;
+    } else if (j.kind == JobKind::Repair) {   // M11: stokken er brukt
+        Building& b = buildings_[j.dest_building];
+        --b.repair_reserved;
+        b.condition = std::min(1.f, b.condition + restore_of(b));
+        if (b.condition >= 1.f) b.repairing = false;
+        a.carry = 0;
+        ++consumed_[gi(Good::Timber)];
     } else if (j.kind == JobKind::Eat) {
         Building& st = buildings_[j.building];
         --st.stock_reserved_out[gi(j.good)];
