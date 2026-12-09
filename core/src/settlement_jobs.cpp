@@ -627,14 +627,15 @@ void Settlement::assign_workers() {
             a.path_i = 0;
             a.wait = 0;
         }
-        // For få: nærmeste ledige voksne uten jobb og last
+        // For få: nærmeste arbeidsføre uten arbeidsplass. En arbeidsfolk-jobb avbrytes (som i SoS); den som
+        // spiser eller varmer seg, får være i fred. Det hun bærer, leverer hun først.
         const float cx = b.x + t.w * 0.5f, cy = b.y + t.h * 0.5f;
         while (static_cast<int>(b.workers.size()) < b.workers_wanted) {
             int best = -1;
             float best_d = 0;
             for (size_t k = 0; k < agents_.size(); ++k) {
                 const Agent& a = agents_[k];
-                if (workplace_[k] >= 0 || a.job.kind != JobKind::None || a.carry > 0) continue;
+                if (workplace_[k] >= 0 || a.job.kind == JobKind::Eat || a.job.kind == JobKind::WarmUp) continue;
                 if (!can_work(static_cast<int>(k))) continue;
                 float dx = a.x - cx, dy = a.y - cy, d = dx * dx + dy * dy;
                 if (best < 0 || d < best_d) { best = static_cast<int>(k); best_d = d; }
@@ -644,7 +645,8 @@ void Settlement::assign_workers() {
             b.workers.push_back(best);
             Agent& a = agents_[best];
             if (active_search_ == best) active_search_ = -1;
-            a.state = AgentState::Idle;  // avbryt vandring
+            release_job(a);
+            a.state = AgentState::Idle;  // avbryt vandring eller arbeidsfolk-jobb
             a.path.clear();
             a.path_i = 0;
             a.wait = 0;

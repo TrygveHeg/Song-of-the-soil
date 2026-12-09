@@ -82,17 +82,17 @@ struct SettlementParams {
     float max_build_slope = 0.3f;
     int work_age_min = 15, work_age_max = 60;
     // M5: behov (dager = spilldager à 24000/365 tick)
-    float hunger_days = 10;                 // sult 0 → 1
+    float hunger_days = 30;                 // sult 0 → 1 (en dag er bare ≈ 66 tick: et måltid holder ≈ 3 uker)
     float eat_at = 0.6f, start_hunger_max = 0.3f;
     int eat_ticks = 30;
-    float cold_out_days = 4, cold_heated_days = 12, warm_up_days = 1, warm_mild_days = 2;
+    float cold_out_days = 4, cold_heated_days = 20, warm_up_days = 1, warm_mild_days = 2;
     float warm_up_at = 0.4f, warm_up_done = 0.95f;
     float starve_days = 8, freeze_days = 3, heal_days = 10;   // helse 1 → 0 (sult, kulde), 0 → 1
     int need_retry_ticks = 200;             // pause etter et Spis/Varm deg-søk som ikke nådde fram
     // M5: åker – frostfri fra field_start_day til field_start_day + snitt grow_days (høyst field_max_grow)
     int field_start_day = 20, field_max_grow = 190, field_margin_days = 10;
     // M5: ved
-    float burn_per_cold = 0.5f;             // ved per dag per hus ved kulde 1
+    float burn_per_cold = 0.15f;            // ved per dag per hus ved kulde 1 (ett vedskjul holder ≈ 12 hus varme)
     int shed_haul_min = 8;                  // arbeidsfolk bærer ved fra vedskjulet til lager når stakken har så mye
 };
 

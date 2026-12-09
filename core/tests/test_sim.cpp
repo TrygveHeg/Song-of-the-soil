@@ -1189,16 +1189,18 @@ static void test_eat_path_fails() {
     CHECK(starts <= 50 * 4);
 }
 
-// Sult: uten korn dør alle av sult mellom dag 10 og dag 20
+// Sult: uten korn dør alle av sult etter (1 − startsult) × hunger_days + starve_days dager
 static void test_starvation() {
     PeopleData d = test_people_data();
     SettlementParams p;
     p.start_goods = {30, 40, 0};
+    const int earliest = static_cast<int>(p.hunger_days * (1 - p.start_hunger_max) + p.starve_days) - 1;
+    const int latest = static_cast<int>(p.hunger_days + p.starve_days) + 2;
     Settlement s(share(make_test_valley(160, 160)), d, default_building_types(), 12, p);
     CHECK(s.start(80, 80));
     int first = -1, last = -1, deaths = 0;
     bool hunger_only = true;
-    while (s.tick() < tick_for_day(25) && !s.game_over()) {
+    while (s.tick() < tick_for_day(latest + 5) && !s.game_over()) {
         s.step();
         for (const Event& e : s.take_events())
             if (e.kind == EventKind::Death) {
@@ -1212,8 +1214,8 @@ static void test_starvation() {
     CHECK(s.game_over());
     CHECK(s.alive_count() == 0);
     CHECK(deaths == 50);
-    CHECK(first >= 10);
-    CHECK(last < 20);
+    CHECK(first >= earliest);
+    CHECK(last < latest);
     CHECK(hunger_only);
     for (const Person& pr : s.people()) CHECK(pr.dead && pr.death_tick >= 0);
     for (const Agent& a : s.agents()) CHECK(a.state == AgentState::Dead);
@@ -1383,6 +1385,31 @@ static void test_field_placement() {
     }
 }
 
+// Arbeidsplasser får folk selv om alle er opptatt med arbeidsfolk-jobber (jobben avbrytes)
+static void test_assign_busy_labourers() {
+    PeopleData d = test_people_data();
+    SettlementParams p;
+    p.start_goods = {300, 0, 200};  // nok tømmer til at alle bærer hele tiden
+    Settlement s(share(forest_valley(160, 0.05, 4, 51)), d, default_building_types(), 22, p);
+    CHECK(s.start(80, 80));
+    int adults = 0;
+    for (size_t k = 0; k < s.people().size(); ++k) adults += s.can_work(static_cast<int>(k));
+    // Mange tomter: alle arbeidsføre er opptatt med å bære og bygge
+    const int house = s.type_index("tommerhus");
+    for (int k = 0; k < 6; ++k) {
+        auto [x, y] = find_place(s, house, 60 + 6 * k, 60);
+        s.command_place(house, x, y);
+        s.step();
+    }
+    for (int t = 0; t < 300; ++t) s.step();
+    const int fid = make_field(s, 95, 95, 4);
+    for (int t = 0; t < 60; ++t) s.step();
+    std::printf("travle arbeidsfolk: %d arbeidsføre, åkeren har %d arbeidere\n", adults, static_cast<int>(s.buildings()[fid].workers.size()));
+    CHECK(s.buildings()[fid].workers.size() == 4);
+    CHECK(s.books_ok());
+    CHECK(s.reservation_count() >= 0);
+}
+
 // Åkerarbeidere uten noe å gjøre (vinter) tar arbeidsfolk-jobber og beholder plassen
 static void test_field_workers_idle_in_winter() {
     PeopleData d = test_people_data();
@@ -1457,7 +1484,7 @@ static std::vector<int> members(const Settlement& s, int household) { return s.h
 static void test_heating() {
     PeopleData d = test_people_data();
     Valley v = make_test_valley(160, 160);
-    v.t_winter = GridF(160, 160, -10.f);  // kulde 1: huset brenner 0,5 ved per dag
+    v.t_winter = GridF(160, 160, -10.f);  // kulde 1: huset brenner burn_per_cold ved per dag
     Settlement s(share(v), d, 20);
     CHECK(s.start(80, 80));
     const int house = make_done(s, "tommerhus", 92, 72, 0);
@@ -1482,7 +1509,7 @@ static void test_heating() {
                 static_cast<long long>(burned_235 - burned_215), wood_max, alive_hh, static_cast<int>(members(s, hh).size()), alive_other);
     CHECK(books);
     CHECK(wood_max > 0 && wood_max <= 20);
-    CHECK(std::llabs(burned_235 - burned_215 - 10) <= 1);
+    CHECK(std::llabs(burned_235 - burned_215 - std::llround(20 * SettlementParams().burn_per_cold)) <= 1);
     CHECK(alive_hh == static_cast<int>(members(s, hh).size()));
     CHECK(alive_other == 0);
     CHECK(s.household_heated(hh));
@@ -1515,6 +1542,134 @@ static void test_vacant_house() {
     CHECK(s.buildings()[b].firewood == 0);
     CHECK(s.buildings()[a].firewood > 0);
     CHECK(s.books_ok());
+}
+
+// ---- M5: determinisme, ytelse og et helt år --------------------------------------------
+// state_hash dekker behov, døde, ønsket antall arbeidere og åkerruter – ikke bare posisjoner
+static void test_hash_m5() {
+    PeopleData d = test_people_data();
+    auto v = share(make_test_valley(160, 160));
+    // Like bosettinger med et ferdig vedskjul og en åker; change endrer bare e
+    auto differs = [&](auto change) {
+        Settlement e(v, d, 30), f(v, d, 30);
+        CHECK(e.start(80, 80) && f.start(80, 80));
+        int shed = -1, field = -1;
+        for (Settlement* s : {&e, &f}) {
+            shed = make_done(*s, "vedskjul", 92, 80, 0);
+            field = make_field(*s, 95, 95, 0);
+        }
+        while (e.tick() % 20 != 7) { e.step(); f.step(); }  // ikke et tick der arbeidere fordeles
+        CHECK(e.state_hash() == f.state_hash());
+        change(e, shed, field);
+        e.step();
+        f.step();
+        return e.state_hash() != f.state_hash();
+    };
+    CHECK(differs([](Settlement& s, int, int) { Needs n = s.needs()[3]; n.hunger += 0.01f; s.debug_set_needs(3, n); }));
+    CHECK(differs([](Settlement& s, int, int) { s.kill(4, DeathCause::Hunger); }));
+    CHECK(differs([](Settlement& s, int shed, int) { s.command_set_workers(shed, 1); }));
+}
+
+// Samme kommandoer til alle: tømmerhogst, åkrer og vedskjul ved tick 100, arbeidere ved tick 200, hus ved tick 1500
+static void m5_commands(std::vector<Settlement*> ss, int t, int ox, int oy, int huts, int fields, int sheds, int houses) {
+    auto place = [](Settlement* s, const char* id, int x0, int y0) {
+        const int type = s->type_index(id);
+        auto [x, y] = find_place(*s, type, x0, y0);
+        if (x >= 0) s->command_place(type, x, y);
+        s->step();  // plasseringen utføres før neste søk
+    };
+    if (t == 100)
+        for (Settlement* s : ss) {
+            for (int k = 0; k < huts; ++k) place(s, "tommerhogst", ox + 25 - 50 * k, oy + 25);
+            for (int k = 0; k < fields; ++k) place(s, "aker", ox - 30 + 11 * k, oy + 12);
+            for (int k = 0; k < sheds; ++k) place(s, "vedskjul", ox + 8 + 4 * k, oy - 8);
+        }
+    if (t == 200)
+        for (Settlement* s : ss)
+            for (const Building& b : s->buildings())
+                if (s->building_types()[b.type].slots > 0) s->command_set_workers(b.id, s->building_types()[b.type].slots);
+    if (t == 1500)
+        for (Settlement* s : ss)
+            for (int k = 0; k < houses; ++k) place(s, "tommerhus", ox - 20 + 5 * (k % 8), oy - 14 - 5 * (k / 8));
+}
+
+static void test_m5_determinism() {
+    PeopleData d = test_people_data();
+    auto v = share(lakes_and_trees(200, 8));
+    Settlement a(v, d, 77), b(v, d, 77), c(v, d, 78);
+    CHECK(a.start(100, 100) && b.start(100, 100) && c.start(100, 100));
+    for (int t = 0; t < 10000; ++t) {
+        m5_commands({&a, &b, &c}, t, 100, 100, 1, 2, 1, 2);
+        a.step(); b.step(); c.step();
+    }
+    int fields = 0;
+    for (const Building& bb : a.buildings()) fields += a.building_types()[bb.type].field;
+    std::printf("M5-determinisme: %d bygg (%d åkrer), korn høstet %lld, ved hugget %lld, %d lever\n",
+                static_cast<int>(a.buildings().size()), fields, static_cast<long long>(a.produced(Good::Grain)),
+                static_cast<long long>(a.produced(Good::Firewood)), a.alive_count());
+    CHECK(fields == 2);
+    CHECK(a.produced(Good::Grain) > 0);
+    CHECK(a.state_hash() == b.state_hash());
+    CHECK(a.state_hash() != c.state_hash());
+}
+
+static void test_m5_performance() {
+#ifdef NDEBUG
+    PeopleData d = test_people_data();
+    auto v = std::make_shared<const Valley>(valley42());
+    Settlement s1(v, d, 42), s2(v, d, 42);
+    CHECK(s1.start(500, 500) && s2.start(500, 500));
+    auto timed = [](Settlement& s) {
+        auto t0 = std::chrono::steady_clock::now();
+        s.step();
+        return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    };
+    double total = 0, worst = 0;
+    int worst_t = -1;
+    for (int t = 0; t < 10000; ++t) {
+        m5_commands({&s1, &s2}, t, s1.origin_x(), s1.origin_y(), 1, 3, 1, 4);
+        double ms = std::min(timed(s1), timed(s2));
+        total += ms;
+        if (ms > worst) { worst = ms; worst_t = t; }
+    }
+    CHECK(s1.state_hash() == s2.state_hash());
+    std::printf("M5-ytelse: snitt %.3f ms, maks %.3f ms (tick %d), %d bygg, korn %lld, %d lever\n", total / 10000, worst, worst_t,
+                static_cast<int>(s1.buildings().size()), static_cast<long long>(s1.produced(Good::Grain)), s1.alive_count());
+    CHECK(s1.buildings().size() == 1 + 1 + 3 + 1 + 4);
+    CHECK(total / 10000 < 1.0);
+    CHECK(worst < 4.0);
+#endif
+}
+
+// Et helt år i startdalen: med åkrer, vedskjul og hus overlever de fleste; uten dør mange
+static void test_year_balance() {
+#ifdef NDEBUG
+    PeopleData d = test_people_data();
+    auto v = std::make_shared<const Valley>(valley42());
+    double share_alive[2] = {0, 0};
+    for (int run = 0; run < 2; ++run) {
+        Settlement s(v, d, 42);
+        CHECK(s.start(500, 500));
+        const int houses = run == 0 ? static_cast<int>(s.households().size()) : 0;
+        bool books = true;
+        for (int t = 0; t < kTicksPerYear; ++t) {
+            if (run == 0) m5_commands({&s}, t, s.origin_x(), s.origin_y(), 2, 4, 1, houses);
+            s.step();
+            if (t % 100 == 0) books = books && s.books_ok();
+        }
+        int done = 0;
+        for (const Building& b : s.buildings()) done += b.state == BuildingState::Done;
+        share_alive[run] = s.alive_count() / 50.0;
+        std::printf("år %s: %d/50 lever, kulde %.2f, bygg %d/%d ferdige, korn høstet %lld spist %lld, ved hugget %lld brent %lld, lager %d/%d/%d\n",
+                    run == 0 ? "med åker og hus" : "uten", s.alive_count(), s.base_cold(), done, static_cast<int>(s.buildings().size()),
+                    static_cast<long long>(s.produced(Good::Grain)), static_cast<long long>(s.consumed(Good::Grain)),
+                    static_cast<long long>(s.produced(Good::Firewood)), static_cast<long long>(s.consumed(Good::Firewood)),
+                    s.stock_totals()[0], s.stock_totals()[1], s.stock_totals()[2]);
+        CHECK(books);
+    }
+    CHECK(share_alive[0] >= 0.6);
+    CHECK(share_alive[1] < 0.4);
+#endif
 }
 
 int main() {
@@ -1552,10 +1707,15 @@ int main() {
     test_field_cycle();
     test_field_frost();
     test_field_placement();
+    test_assign_busy_labourers();
     test_field_workers_idle_in_winter();
     test_firewood();
     test_heating();
     test_vacant_house();
+    test_hash_m5();
+    test_m5_determinism();
+    test_m5_performance();
+    test_year_balance();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;

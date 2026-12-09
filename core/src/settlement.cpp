@@ -478,6 +478,18 @@ uint64_t Settlement::state_hash() const {
         mix(&a.job.kind, sizeof a.job.kind);
         mix(&a.job.target, sizeof a.job.target);
         mix(&a.job.dest_building, sizeof a.job.dest_building);
+        mix(&a.job.building, sizeof a.job.building);
+        mix(&a.job.stage, sizeof a.job.stage);
+        mix(&a.job.ticks_left, sizeof a.job.ticks_left);
+        mix(&a.job.amount, sizeof a.job.amount);
+        mix(&a.need_cooldown, sizeof a.need_cooldown);
+    }
+    for (const Needs& n : needs_) mix(&n, sizeof n);
+    for (int w : workplace_) mix(&w, sizeof w);
+    for (int t : tree_reserved_) mix(&t, sizeof t);
+    for (auto& [t, c] : ground_reserved_) {
+        mix(&t, sizeof t);
+        mix(&c, sizeof c);
     }
     for (const Building& b : buildings_) {
         mix(&b.type, sizeof b.type);
@@ -489,7 +501,22 @@ uint64_t Settlement::state_hash() const {
         mix(&b.stock, sizeof b.stock);
         mix(&b.household, sizeof b.household);
         for (int w : b.workers) mix(&w, sizeof w);
+        // M5: ønsket antall, reservasjoner, åker og ved
+        for (int v : {b.workers_wanted, b.timber_reserved, b.stock_reserved_in, b.frost_day, b.grain_stack, b.stack_reserved,
+                      b.firewood, b.firewood_reserved_in, b.firewood_reserved_out, b.timber_in, b.timber_reserved_in, b.chop_reserved})
+            mix(&v, sizeof v);
+        mix(b.stock_reserved_out.data(), sizeof b.stock_reserved_out);
+        mix(&b.burn_acc, sizeof b.burn_acc);
+        mix(&b.last_burn_tick, sizeof b.last_burn_tick);
+        mix(&b.unreachable_until, sizeof b.unreachable_until);
+        if (!b.field.empty()) {
+            mix(b.field.data(), b.field.size() * sizeof(FieldTile));
+            mix(b.sow_day.data(), b.sow_day.size() * sizeof(int16_t));
+            mix(b.reserved_tile.data(), b.reserved_tile.size());
+        }
     }
+    size_t events = events_.size();
+    mix(&events, sizeof events);
     for (auto& [i, c] : ground_) {
         mix(&i, sizeof i);
         mix(&c, sizeof c);
