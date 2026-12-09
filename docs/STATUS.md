@@ -108,7 +108,9 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 - Dalkart: spillbarhetskontroll for startsteder, litt stripete bekkemønster i bratte fjordlier.
 
 ## Gjenstår etter M9
-- M10 – Seter og stølsdrift.
+- M10 – Vær og høyonn: dagsvær, hesjer, tørking i noen uker, inn i løa etter tørre dager.
+- M11 – Byggevalg, grunnmur og forfall: størrelse og utførelse, trebygg uten grunnmur råtner.
+- M12 – Seter og stølsdrift.
 - Humør, sorg og sykdom; mutasjoner og innavl. Jakt/fiske. Flytte og oppgradere bygg.
 - Lagringer med annen versjon avvises (ingen konvertering); kontinentkartets visning lagres ikke.
 - Balansen er bare sjekket for én dal (seed 42); juster etter spilling.

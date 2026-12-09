@@ -87,7 +87,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M6 (familier og arv): ferdig – leveår, partnere, fødsler, genarv, egenskaper med virkning, alderdom, slektstre.
 - M7 (lagring, grensesnitt, balanse): ferdig – hovedmeny, pausemeny, lagring/autolagring, riving, bygdeoversikt.
 - M8 (stein og lagerbygg): ferdig – stein, steinbrudd, kornlåve, stabbur, kornsvinn. MVP-lista er komplett.
-- M9 (husdyr og høy): ferdig – kyr, fjøs, slåtteng, høy, ost som mat. Neste: M10 (seter og stølsdrift).
+- M9 (husdyr og høy): ferdig – kyr, fjøs, slåtteng, høy, ost som mat. Neste: M10 (vær og høyonn), M11 (byggevalg, grunnmur og forfall), M12 (seter).
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 

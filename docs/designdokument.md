@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.14
+# Song Of The Soil – Designdokument v0.15
 
 *Sist oppdatert: 8. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -205,6 +205,30 @@ Et **kompakt, oppdiktet kontinent** inspirert av norske landskap, ikke en kopi a
 - **MVP:** 4–6 gener med enkel dominant/recessiv arv.
 - **Senere:** Flere gener, mutasjoner, innavlsrisiko i små og isolerte samfunn, og regionale trekk som utvikler seg over tid.
 
+## Vær, høyonn og byggeskikk
+
+### Vær
+- Hver dag i dalen har vær: **tørt**, **regn** eller (om vinteren) **snø**. Været trekkes fra dalens seed, så samme
+  bygd får samme år, og følger regionen: Fjordlandet er vått, Flatbygdene tørrere. Spilleren ser dagens vær og en
+  kort varsel (noen dager fram, usikker som i virkeligheten).
+- Været påvirker først og fremst høyonna. Senere kan det styre andre ting (vekst, ras, flom, fiske).
+
+### Høyonn med hesjer
+- Gras som skal bli høy, **slås og henges på hesjer** på slåttenga. Ei hesje er en innretning av staur og streng
+  (koster litt tømmer) med plass til en viss mengde gras.
+- Graset må henge **i noen uker** for å tørke. Det kan bare tas inn når **de siste dagene har vært tørre**; regn
+  setter tørkingen tilbake, og langvarig regn gjør at noe av graset råtner (tapt).
+- Først når graset er tørt, **bæres høyet inn i løa** (låve eller fjøs). Gras som ikke er tørt innen frosten, er tapt.
+- Dette gjør sommeren hektisk og værutsatt (pilar 2): nok folk på slåtten, nok hesjer og litt flaks med været.
+
+### Byggevalg og forfall
+- Spilleren velger **størrelse** innenfor grenser for hver byggtype (lengde og bredde), og kostnad, arbeid og
+  kapasitet følger arealet.
+- Spilleren velger **utførelse**, først og fremst om bygget skal stå på **steingrunnmur** (koster stein og arbeid).
+- **Tre som står på bakken, råtner**: et trebygg uten grunnmur forfaller og blir ubrukelig etter få år. Med
+  grunnmur holder det i mange tiår. Bygg har en tilstand som synker over tid; arbeidsfolk kan vedlikeholde
+  (koster tømmer), og et bygg som når null, faller sammen. Som i SoS slites bygg og må holdes ved like.
+
 ## Teknisk arkitektur
 
 - **Motor:** Godot 4 (MIT, gratis).
@@ -237,7 +261,9 @@ Et **kompakt, oppdiktet kontinent** inspirert av norske landskap, ikke en kopi a
 Etter MVP:
 
 10. **M9 – Husdyr og høy:** Kyr i fjøs, slåtteng og høy, ost som mat. Høyet må i hus før vinteren, ellers dør dyrene. Grunnlaget for setra.
-11. **M10 – Seter og stølsdrift:** Kyrne på fjellbeite om sommeren, slik at bygda kan slå høy på heimebøen.
+11. **M10 – Vær og høyonn:** Dagsvær (tørt, regn, snø) fra seed og region, med varsel. Slått gras henges på hesjer og tørker i noen uker; det tas inn i løa bare etter tørre dager, og regn gir tap. *(Lagt inn i v0.15: M9 bærer høyet rett fra stakken, det er for enkelt.)*
+12. **M11 – Byggevalg, grunnmur og forfall:** Spilleren velger størrelse og utførelse på bygg. Trebygg uten steingrunnmur råtner og forfaller etter få år; vedlikehold koster tømmer.
+13. **M12 – Seter og stølsdrift:** Kyrne på fjellbeite om sommeren, slik at bygda kan slå høy på heimebøen.
 
 ## Regel for endringer
 
@@ -257,6 +283,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.12:** M8 ferdig: stein, steinbrudd, kornlåve og stabbur, med kornsvinn som gjør lagerbyggene verdt å bygge. MVP-lista er komplett. Design: `docs/superpowers/specs/2026-12-11-m8-stein-og-lagerbygg-design.md`.
 - **v0.13:** Etter MVP: M9 Husdyr og høy (kyr, fjøs, slåtteng, høy, ost) og M10 Seter og stølsdrift. Setra forutsetter dyr, så husdyr kommer først. Seter tas ut av parkert-lista; husdyr utover kyr blir stående der. Design: `docs/superpowers/specs/2026-12-12-m9-husdyr-og-hoy-design.md`.
 - **v0.14:** M9 ferdig: kyr i fjøs, slåtteng og høy, ost som mat; uten høy dør kyrne om vinteren. Kornlåven tar også høy. Neste: M10 Seter og stølsdrift.
+- **v0.15:** Etter ønske fra Trygve: nytt kapittel «Vær, høyonn og byggeskikk». Høy må tørke på hesjer i noen uker og tas inn etter tørre dager (krever vær) – ny M10. Spilleren skal kunne velge størrelse og utførelse på bygg, og trebygg uten steingrunnmur råtner etter få år – ny M11. Seter flyttes til M12.
 
 ## Åpne spørsmål
 
