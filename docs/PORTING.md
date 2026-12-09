@@ -192,6 +192,14 @@ Design: `docs/superpowers/specs/2026-12-15-m12-seter-og-stolsdrift-design.md`, p
 - [x] Lagringsformat versjon 6
 - [x] Godot: setrepanel, «Beitet» på slåttenga, kyr på setra i «Bygda», hendelser, «budeie ved», tegning
 
+## M13 – Bro ✅
+Design: `docs/superpowers/specs/2026-12-16-m13-bro-design.md`, plan: `docs/superpowers/plans/2026-12-16-m13-bro.md`.
+- [x] Byggtypen bro med egen plasseringsregel (`bridge_problem`: vann, land i begge ender, én ende i bygda)
+- [x] Ferdig bro er vei; `relabel_regions()` slår sammen områdene og redder folk som står innestengt
+- [x] Riving og sammenfall deler områdene igjen; tømmer på land
+- [x] Lagringsformat versjon 7
+- [x] Godot: bro i menyen, grunner, tegning med planker og rekkverk
+
 ### Gjenstår / ideer (M9)
 1. [x] M12: seter og stølsdrift (kyrne på fjellbeite om sommeren)
 2. [ ] Kyr som egne figurer; beite som tømmes; slakt, kjøtt og skinn

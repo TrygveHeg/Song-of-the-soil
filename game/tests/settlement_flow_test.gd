@@ -240,6 +240,8 @@ func _initialize() -> void:
 	var seter_text := "\n".join(view.seter_lines({"cows": 6, "cows_capacity": 8, "cheese_stack": 3, "cheese_capacity": 30}))
 	assert(seter_text.contains("Kyr: 6/8 (på setra dag 61–150)") and seter_text.contains("Ost i stakken: 3/30"), seter_text)
 	assert(view.get_place_reason_text("seter", o + Vector2i(5, 0)).begins_with("for nær bygda"))
+	# M13: bro må stå på vann
+	assert(view.get_place_reason_text("bro", o + Vector2i(5, 0)).begins_with("en bro må stå på vann"))
 	assert(view.overview_text().contains("på setra"), view.overview_text())
 	# M10: vær i klokkelinja, hesje i menyen og hesjepanelet
 	view._update_clock()

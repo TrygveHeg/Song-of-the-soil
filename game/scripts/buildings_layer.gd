@@ -7,6 +7,7 @@ extends Node2D
 ## M10: hesjer (staur med gras, gulere jo tørrere) og vær: blått regnslør eller snøprikker over dalen.
 ## M11: grå steinkant rundt bygg med grunnmur; slitte bygg (under 50 %) mørkere med brune råteflekker.
 ## M12: setra – lite hus med torvtak og skigard rundt, kyrne inne i gjerdet og oststakken foran.
+## M13: bro – tømmerplanker på tvers og mørke rekkverk langs langsidene.
 ## Få bygg, så alt tegnes med _draw; refresh() kalles noen ganger i sekundet fra dalvisningen.
 
 const WALL := Color(0.42, 0.29, 0.18)
@@ -115,6 +116,8 @@ func _draw_building(b: Dictionary) -> void:
 				_draw_byre(b, r)
 			"seter":
 				_draw_seter(b, r)
+			"bro":
+				_draw_bridge(r)
 			"hesje":
 				_draw_rack(b, r)
 			"vedskjul":
@@ -277,6 +280,26 @@ func _draw_rack(b: Dictionary, r: Rect2) -> void:
 
 
 ## Kyr: brune prikker med en lys flekk, tre i hver rad
+## Bro (M13): dekke av planker på tvers av lengden, rekkverk langs langsidene
+func _draw_bridge(r: Rect2) -> void:
+	draw_rect(r, LOG)
+	var along_x := r.size.x >= r.size.y
+	var length := r.size.x if along_x else r.size.y
+	var n := int(length / 0.5)
+	for i in range(1, n):
+		var t := 0.5 * i
+		if along_x:
+			draw_line(Vector2(r.position.x + t, r.position.y), Vector2(r.position.x + t, r.end.y), WALL_DARK, 0.05)
+		else:
+			draw_line(Vector2(r.position.x, r.position.y + t), Vector2(r.end.x, r.position.y + t), WALL_DARK, 0.05)
+	if along_x:
+		draw_line(Vector2(r.position.x, r.position.y + 0.08), Vector2(r.end.x, r.position.y + 0.08), WALL_DARK, 0.14)
+		draw_line(Vector2(r.position.x, r.end.y - 0.08), Vector2(r.end.x, r.end.y - 0.08), WALL_DARK, 0.14)
+	else:
+		draw_line(Vector2(r.position.x + 0.08, r.position.y), Vector2(r.position.x + 0.08, r.end.y), WALL_DARK, 0.14)
+		draw_line(Vector2(r.end.x - 0.08, r.position.y), Vector2(r.end.x - 0.08, r.end.y), WALL_DARK, 0.14)
+
+
 ## Seter (M12): skigard langs kanten, lite torvtakshus i ett hjørne, kyrne på vollen
 func _draw_seter(b: Dictionary, r: Rect2) -> void:
 	draw_rect(r, MEADOW)

@@ -1,4 +1,4 @@
-# Status – kartgenerering, nybyggere, økonomi, behov, familier og spillbar MVP (M0–M12)
+# Status – kartgenerering, nybyggere, økonomi, behov, familier og spillbar MVP (M0–M13)
 
 *Oppsummering for nye tråder, både i Claude Code og i claude.ai-prosjektet «Song Of The Soil».
 Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/kartgenerering-status.md`.*
@@ -121,6 +121,12 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
   1,5 ganger melk; budeiene yster der, og arbeidsfolk bærer osten ned. Byggpanelet viser «Beitet» på slåttenga,
   «Bygda» kyr på setra; hendelser for buføring og heimføring. Lagringsformat versjon 6.
   Design: `docs/superpowers/specs/2026-12-15-m12-seter-og-stolsdrift-design.md`.
+- **M13 – Bro:** Tømmerbro over elv eller innsjø (ikke hav), 1–2 ruter bred og 2–16 lang (2 tømmer og 25 arbeid
+  per rute), kan snus og få steinkar. Begge endene må nå land, og minst én må ligge i bygdas område. Arbeidsfolk
+  bygger fra land; tomta endrer ikke vannet (vadesteder er åpne mens broa bygges). Ferdig bro er vei: områdene
+  merkes på nytt, og landet på andre siden blir en del av bygda. Rives broa eller faller den sammen, deles
+  områdene igjen, og folk på feil side flyttes hjem; tømmeret fra rivingen legges på land. Lagringsformat versjon 7.
+  Design: `docs/superpowers/specs/2026-12-16-m13-bro-design.md`.
 
 ## Rettet etter første kjøring i Godot
 - Forekomster i dalen: antallet fulgte bare kontinentets malmverdier, som er 0 i det meste av
@@ -133,8 +139,8 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 - Generering i bakgrunnstråd, fargeskalaer og tegnforklaring på overlegg, grunnformer fra JSON.
 - Dalkart: spillbarhetskontroll for startsteder, litt stripete bekkemønster i bratte fjordlier.
 
-## Gjenstår etter M12
-- Ny milepæl er ikke satt i designdokumentet (lista M0–M12 er ferdig).
+## Gjenstår etter M13
+- Ny milepæl er ikke satt i designdokumentet (lista M0–M13 er ferdig).
 - Humør, sorg og sykdom; mutasjoner og innavl. Jakt/fiske. Flytte og oppgradere bygg.
 - Lagringer med annen versjon avvises (ingen konvertering); kontinentkartets visning lagres ikke.
 - Balansen er bare sjekket for én dal (seed 42); juster etter spilling.
