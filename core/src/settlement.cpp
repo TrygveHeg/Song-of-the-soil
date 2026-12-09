@@ -1,5 +1,7 @@
 #include "sots/settlement.hpp"
 
+#include "sots/objects.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -8,7 +10,11 @@ namespace sots {
 
 Settlement::Settlement(std::shared_ptr<const Valley> v, const PeopleData& data, uint64_t seed,
                        const SettlementParams& p)
-    : v_(std::move(v)), data_(data), p_(p), rng_(seed) {}
+    : Settlement(std::move(v), data, default_building_types(), seed, p) {}
+
+Settlement::Settlement(std::shared_ptr<const Valley> v, const PeopleData& data, std::vector<BuildingType> types,
+                       uint64_t seed, const SettlementParams& p)
+    : v_(std::move(v)), data_(data), p_(p), rng_(seed), types_(std::move(types)) {}
 
 bool Settlement::passable(int x, int y) const { return cost_.inside(x, y) && !std::isinf(cost_(x, y)); }
 
@@ -22,7 +28,11 @@ bool Settlement::start(int origin_x, int origin_y) {
     objects_ = v.objects.size() == static_cast<size_t>(v.w) * v.h ? v.objects : Grid<uint8_t>(v.w, v.h, 0);
     cost_ = build_cost(v, objects_, p_.cost);
     regions_ = label_regions(cost_);
-    std::vector<int> sizes = region_sizes(regions_);
+    region_sizes_ = region_sizes(regions_);
+    const std::vector<int>& sizes = region_sizes_;
+    occupied_ = GridI(v.w, v.h, -1);
+    buildings_.clear();
+    object_changes_.clear();
     float min_cost = kImpassable;
     for (size_t i = 0; i < cost_.size(); ++i) min_cost = std::min(min_cost, cost_[i]);
     if (std::isinf(min_cost)) return false;
@@ -56,10 +66,114 @@ bool Settlement::start(int origin_x, int origin_y) {
         a.wait = rng_.integers(p_.idle_min, p_.idle_max);
     }
     tick_ = 0;
+    place_start_store();
     return true;
 }
 
-void Settlement::command_all_go(int x, int y) { commands_.push_back({x, y}); }
+// ---- Bygg ---------------------------------------------------------------------------
+int Settlement::type_index(const std::string& id) const {
+    for (size_t k = 0; k < types_.size(); ++k)
+        if (types_[k].id == id) return static_cast<int>(k);
+    return -1;
+}
+
+bool Settlement::can_place(int type, int x, int y) const {
+    if (type < 0 || type >= static_cast<int>(types_.size()) || occupied_.size() == 0) return false;
+    return placement_ok(*v_, objects_, occupied_, regions_, region_sizes_, p_.min_region, p_.max_build_slope,
+                        types_[type], x, y);
+}
+
+int Settlement::building_at(int x, int y) const {
+    return occupied_.inside(x, y) ? occupied_(x, y) : -1;
+}
+
+std::vector<int> Settlement::take_object_changes() {
+    std::vector<int> out;
+    out.swap(object_changes_);
+    return out;
+}
+
+void Settlement::remove_object(size_t i) {
+    objects_[i] = 0;
+    object_changes_.push_back(static_cast<int>(i));
+    if (occupied_[i] < 0 || types_[buildings_[occupied_[i]].type].walkable) cost_[i] = tile_cost(*v_, objects_, i, p_.cost);
+}
+
+bool Settlement::place_building(int type, int x, int y) {
+    if (!can_place(type, x, y)) return false;
+    const BuildingType& t = types_[type];
+    Building b;
+    b.id = static_cast<int>(buildings_.size());
+    b.type = type;
+    b.x = x;
+    b.y = y;
+    bool trees = false;
+    for (int yy = y; yy < y + t.h; ++yy)
+        for (int xx = x; xx < x + t.w; ++xx) {
+            size_t i = static_cast<size_t>(yy) * v_->w + xx;
+            occupied_[i] = b.id;
+            trees = trees || is_tree(objects_[i]);
+            if (!t.walkable) {
+                cost_[i] = kImpassable;
+                regions_[i] = -1;
+            }
+        }
+    if (t.cost_timber == 0 && t.work == 0 && !trees) b.state = BuildingState::Done;
+    buildings_.push_back(b);
+    if (!t.walkable) displace_agents();
+    return true;
+}
+
+void Settlement::displace_agents() {
+    for (Agent& a : agents_) {
+        int ax = static_cast<int>(std::floor(a.x)), ay = static_cast<int>(std::floor(a.y));
+        if (passable(ax, ay)) continue;
+        bool moved = false;
+        for (int r = 1; r <= 20 && !moved; ++r)
+            for (int y = ay - r; y <= ay + r && !moved; ++y)
+                for (int x = ax - r; x <= ax + r; ++x) {
+                    if (std::max(std::abs(x - ax), std::abs(y - ay)) != r || !passable(x, y)) continue;
+                    a.x = x + 0.5f;
+                    a.y = y + 0.5f;
+                    moved = true;
+                    break;
+                }
+        a.path.clear();
+        a.path_i = 0;
+        if (a.state == AgentState::Walking) {  // stien kan gå gjennom bygget: søk på nytt
+            a.state = AgentState::WaitingForPath;
+            path_queue_.push_back(static_cast<int>(&a - agents_.data()));
+        }
+    }
+}
+
+bool Settlement::place_start_store() {
+    int store = type_index("lager");
+    if (store < 0) return false;
+    const BuildingType& t = types_[store];
+    int x0 = ox_ - t.w / 2, y0 = oy_ - t.h / 2;
+    for (int r = 0; r <= p_.start_store_search; ++r)
+        for (int y = y0 - r; y <= y0 + r; ++y)
+            for (int x = x0 - r; x <= x0 + r; ++x) {
+                if (std::max(std::abs(x - x0), std::abs(y - y0)) != r || !can_place(store, x, y)) continue;
+                // Startlageret ryddes ved oppstart (uten stokker) og er ferdig fra første tick
+                for (int yy = y; yy < y + t.h; ++yy)
+                    for (int xx = x; xx < x + t.w; ++xx) {
+                        size_t i = static_cast<size_t>(yy) * v_->w + xx;
+                        if (objects_[i] != 0) remove_object(i);
+                    }
+                place_building(store, x, y);
+                Building& b = buildings_.back();
+                b.state = BuildingState::Done;
+                b.stock = p_.start_timber;
+                return true;
+            }
+    return false;
+}
+
+void Settlement::command_all_go(int x, int y) { commands_.push_back({CommandKind::AllGo, x, y, 0}); }
+void Settlement::command_place(int type, int x, int y) { commands_.push_back({CommandKind::Place, type, x, y}); }
+void Settlement::command_set_workers(int building, int n) { commands_.push_back({CommandKind::SetWorkers, building, n, 0}); }
 
 void Settlement::set_idle(Agent& a) {
     a.state = AgentState::Idle;
@@ -141,20 +255,30 @@ void Settlement::process_paths() {
     }
 }
 
-void Settlement::step() {
-    for (const Command& c : commands_) {
-        active_search_ = -1;
-        path_queue_.clear();
-        for (size_t id = 0; id < agents_.size(); ++id) {
-            Agent& a = agents_[id];
-            a.path.clear();
-            a.path_i = 0;
-            a.tx = c.x;
-            a.ty = c.y;
-            a.state = AgentState::WaitingForPath;
-            path_queue_.push_back(static_cast<int>(id));
-        }
+void Settlement::apply_command(const Command& c) {
+    switch (c.kind) {
+        case CommandKind::Place: place_building(c.a, c.b, c.c); return;
+        case CommandKind::SetWorkers:
+            if (c.a >= 0 && c.a < static_cast<int>(buildings_.size()))
+                buildings_[c.a].workers_wanted = std::clamp(c.b, 0, types_[buildings_[c.a].type].slots);
+            return;
+        case CommandKind::AllGo: break;
     }
+    active_search_ = -1;
+        path_queue_.clear();
+    for (size_t id = 0; id < agents_.size(); ++id) {
+        Agent& a = agents_[id];
+        a.path.clear();
+        a.path_i = 0;
+        a.tx = c.a;
+        a.ty = c.b;
+        a.state = AgentState::WaitingForPath;
+        path_queue_.push_back(static_cast<int>(id));
+    }
+}
+
+void Settlement::step() {
+    for (const Command& c : commands_) apply_command(c);
     commands_.clear();
     for (size_t id = 0; id < agents_.size(); ++id) {
         Agent& a = agents_[id];

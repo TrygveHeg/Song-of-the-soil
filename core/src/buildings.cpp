@@ -1,0 +1,39 @@
+#include "sots/buildings.hpp"
+
+#include "sots/objects.hpp"
+#include "sots/valley.hpp"
+
+namespace sots {
+
+const std::vector<BuildingType>& default_building_types() {
+    static const std::vector<BuildingType> t = {
+        {"lager", "Lager", 6, 6, 0, 0, 0, true, 0, 10, 0},
+        {"tommerhogst", "Tømmerhogst", 2, 2, 6, 200, 4, false, 40, 0, 0},
+        {"tommerhus", "Tømmerhus", 3, 3, 20, 600, 0, false, 0, 0, 1},
+    };
+    return t;
+}
+
+bool placement_ok(const Valley& v, const Grid<uint8_t>& objects, const GridI& occupied, const GridI& regions,
+                  const std::vector<int>& region_sizes, int min_region, float max_slope,
+                  const BuildingType& t, int x, int y) {
+    if (x < 0 || y < 0 || x + t.w > v.w || y + t.h > v.h) return false;
+    int region = -2;
+    for (int yy = y; yy < y + t.h; ++yy)
+        for (int xx = x; xx < x + t.w; ++xx) {
+            size_t i = static_cast<size_t>(yy) * v.w + xx;
+            if (v.ocean[i] || v.lake[i] || v.river[i]) return false;
+            uint8_t g = v.ground[i];
+            if (g == kGOcean || g == kGLake || g == kGRiver || g == kGIce) return false;
+            if (object_kind(objects[i]) == kOBoulder) return false;
+            if (v.slope[i] > max_slope) return false;
+            if (occupied[i] >= 0) return false;
+            int r = regions[i];
+            if (r < 0) return false;
+            if (region == -2) region = r;
+            else if (r != region) return false;
+        }
+    return region >= 0 && region_sizes[region] >= min_region;
+}
+
+}  // namespace sots

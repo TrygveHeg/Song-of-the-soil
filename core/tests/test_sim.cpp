@@ -10,6 +10,7 @@
 #include <queue>
 #include <vector>
 
+#include "sots/buildings.hpp"
 #include "sots/objects.hpp"
 #include "sots/pathfinding.hpp"
 #include "sots/people.hpp"
@@ -478,6 +479,67 @@ static void test_settlement_performance() {
 #endif
 }
 
+// ---- M4: bygg -----------------------------------------------------------------------
+static bool contains(const std::vector<int>& v, int x) { return std::find(v.begin(), v.end(), x) != v.end(); }
+
+static void test_placement() {
+    PeopleData d = test_people_data();
+    Valley v = make_test_valley(120, 120);
+    for (int y = 20; y <= 25; ++y)
+        for (int x = 20; x <= 25; ++x) set_lake(v, x, y);
+    v.objects(40, 40) = make_object(kOBoulder, 3);
+    for (int y = 80; y <= 82; ++y)
+        for (int x = 80; x <= 82; ++x) v.slope(x, y) = 0.4f;
+    v.objects(90, 30) = make_object(kOConifer, 5);
+    v.objects(91, 31) = make_object(kOConifer, 9);
+    v.objects(60, 60) = make_object(kODeciduous, 4);  // på startlageret
+    Settlement s(share(v), d, 1);
+    CHECK(s.start(60, 60));
+    const int store = s.type_index("lager"), house = s.type_index("tommerhus");
+    CHECK(store >= 0 && house >= 0 && s.type_index("tommerhogst") >= 0 && s.type_index("finnes-ikke") == -1);
+
+    // Startlageret: ferdig, 30 tømmer, ryddet, og ryddingen står i endringslista
+    CHECK(s.buildings().size() == 1);
+    const Building& b0 = s.buildings()[0];
+    CHECK(b0.type == store && b0.state == BuildingState::Done && b0.stock == 30);
+    CHECK(s.objects()(60, 60) == 0);
+    std::vector<int> ch = s.take_object_changes();
+    CHECK(contains(ch, 60 * 120 + 60));
+    CHECK(s.take_object_changes().empty());
+    CHECK(!std::isinf(s.cost()(b0.x + 1, b0.y + 1)));  // lageret er gangbart
+
+    CHECK(!s.can_place(house, 21, 21));    // innsjø
+    CHECK(!s.can_place(house, 39, 39));    // steinblokk
+    CHECK(!s.can_place(house, 79, 79));    // for bratt
+    CHECK(!s.can_place(house, 118, 118));  // utenfor kartet
+    CHECK(!s.can_place(house, b0.x + 1, b0.y + 1));  // oppå lageret
+    CHECK(s.can_place(house, 90, 30));     // trær på tomta er lov
+
+    s.command_place(house, 90, 30);
+    s.command_place(house, 100, 100);
+    s.command_place(house, 100, 100);      // samme sted to ganger: bare ett bygg
+    s.step();
+    CHECK(s.buildings().size() == 3);
+    int hid = s.building_at(91, 31);
+    CHECK(hid >= 0 && s.buildings()[hid].type == house && s.buildings()[hid].state == BuildingState::Site);
+    CHECK(std::isinf(s.cost()(90, 30)) && std::isinf(s.cost()(92, 32)));
+    CHECK(s.building_at(101, 101) >= 0 && s.building_at(103, 103) == -1);
+
+    // Et bygg oppå en nybygger: hun flyttes til en framkommelig rute
+    int who = -1, wx = 0, wy = 0;
+    for (size_t k = 0; k < s.agents().size() && who < 0; ++k) {
+        int ax = static_cast<int>(std::floor(s.agents()[k].x)), ay = static_cast<int>(std::floor(s.agents()[k].y));
+        if (s.building_at(ax, ay) < 0 && s.can_place(house, ax - 1, ay - 1)) { who = static_cast<int>(k); wx = ax; wy = ay; }
+    }
+    CHECK(who >= 0);
+    if (who >= 0) {
+        s.command_place(house, wx - 1, wy - 1);
+        s.step();
+        const Agent& a = s.agents()[who];
+        CHECK(!std::isinf(s.cost()(static_cast<int>(std::floor(a.x)), static_cast<int>(std::floor(a.y)))));
+    }
+}
+
 static void test_objects() {
     const Valley& a = valley42();
     CHECK(a.objects.w == 1000 && a.objects.h == 1000);
@@ -527,6 +589,7 @@ int main() {
     test_settlement_little_land();
     test_calendar();
     test_settlement_performance();
+    test_placement();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;

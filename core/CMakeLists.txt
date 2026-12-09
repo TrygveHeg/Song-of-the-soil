@@ -20,6 +20,7 @@ add_library(sots_core STATIC
   src/pathfinding.cpp
   src/people.cpp
   src/settlement.cpp
+  src/buildings.cpp
 )
 target_include_directories(sots_core PUBLIC include)
 if(MSVC)

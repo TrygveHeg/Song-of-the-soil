@@ -4,9 +4,12 @@
 #pragma once
 #include <cstdint>
 #include <deque>
+#include <map>
 #include <memory>
+#include <string>
 #include <vector>
 
+#include "sots/buildings.hpp"
 #include "sots/grid.hpp"
 #include "sots/pathfinding.hpp"
 #include "sots/people.hpp"
@@ -40,12 +43,19 @@ struct SettlementParams {
     int wander_min = 50, wander_max = 250, idle_min = 20, idle_max = 200, target_tries = 10;
     int min_region = 10000, origin_search = 50;
     CostParams cost;
+    // M4: bygg og arbeid
+    int start_timber = 30, fell_base = 60, fell_per_size = 8, assign_interval = 20;
+    int unreachable_ticks = 2000, job_max_expansions = 100000, start_store_search = 30;
+    float max_build_slope = 0.3f;
+    int work_age_min = 15, work_age_max = 60;
 };
 
 class Settlement {
 public:
     Settlement(std::shared_ptr<const Valley> v, const PeopleData& data, uint64_t seed,
                const SettlementParams& p = SettlementParams());
+    Settlement(std::shared_ptr<const Valley> v, const PeopleData& data, std::vector<BuildingType> types,
+               uint64_t seed, const SettlementParams& p = SettlementParams());
     Settlement(const Settlement&) = delete;
     Settlement& operator=(const Settlement&) = delete;
 
@@ -55,6 +65,16 @@ public:
     int origin_y() const { return oy_; }
 
     void command_all_go(int x, int y);  // feilsøking; utføres ved starten av neste step()
+    void command_place(int type, int x, int y);       // utføres neste tick og sjekkes på nytt
+    void command_set_workers(int building, int n);
+
+    // Bygg
+    int type_index(const std::string& id) const;      // -1 om ukjent
+    const std::vector<BuildingType>& building_types() const { return types_; }
+    bool can_place(int type, int x, int y) const;
+    const std::vector<Building>& buildings() const { return buildings_; }
+    int building_at(int x, int y) const;              // bygg-id eller -1
+    std::vector<int> take_object_changes();           // rute-indekser med endrede objekter; tømmes
     void step();
 
     int64_t tick() const { return tick_; }
@@ -68,7 +88,8 @@ public:
     uint64_t state_hash() const;
 
 private:
-    struct Command { int x, y; };
+    enum class CommandKind : uint8_t { AllGo, Place, SetWorkers };
+    struct Command { CommandKind kind; int a, b, c; };
 
     bool passable(int x, int y) const;
     int region_at(float x, float y) const;
@@ -76,6 +97,11 @@ private:
     void move(Agent& a);
     void process_paths();
     void set_idle(Agent& a);
+    void apply_command(const Command& c);
+    bool place_building(int type, int x, int y);    // uten kø; false om regelen ikke holder
+    void remove_object(size_t i);                    // fjerner objekt, oppdaterer kost og endringsliste
+    void displace_agents();                          // flytt nybyggere ut av ruter som er blitt stengt
+    bool place_start_store();
 
     std::shared_ptr<const Valley> v_;
     PeopleData data_;
@@ -85,6 +111,11 @@ private:
     GridF cost_;
     GridI regions_;
     std::unique_ptr<Pathfinder> pf_;
+    std::vector<BuildingType> types_;
+    std::vector<Building> buildings_;
+    GridI occupied_;                 // bygg-id per rute, -1 = ledig
+    std::vector<int> region_sizes_;
+    std::vector<int> object_changes_;
     Founders founders_;
     std::vector<Agent> agents_;
     std::deque<int> path_queue_;
