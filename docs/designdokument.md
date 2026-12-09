@@ -250,6 +250,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.9:** Dalkartet (M2) beskrevet: 3×3 km, 1000×1000 ruter à 3 m, bosetting på hvilken som helst landrute, arv fra kontinentet og lokal forming. Laget rett i C++.
 - **v0.10:** M3 får trær og steinblokker som enkeltobjekter i dalkartet, fordi hogst og steinbrudd i M4 trenger dem, og veifinningen må testes i ekte terreng. Dyr i dalen venter (husdyr og jakt er parkert). Design: `docs/superpowers/specs/2026-12-08-m3-nybyggere-design.md`.
 - **v0.11:** M7 deles: lagring, grensesnitt og balanse blir M7; stein, steinbrudd, kornlåve og stabbur blir ny milepæl M8. Design: `docs/superpowers/specs/2026-12-10-m7-lagring-grensesnitt-balanse-design.md`.
+- **v0.12:** M8 ferdig: stein, steinbrudd, kornlåve og stabbur, med kornsvinn som gjør lagerbyggene verdt å bygge. MVP-lista er komplett. Design: `docs/superpowers/specs/2026-12-11-m8-stein-og-lagerbygg-design.md`.
 
 ## Åpne spørsmål
 

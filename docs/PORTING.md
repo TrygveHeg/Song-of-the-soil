@@ -143,6 +143,18 @@ Design: `docs/superpowers/specs/2026-12-10-m7-lagring-grensesnitt-balanse-design
 - [x] Godot: hovedmeny (ny hovedscene), pausemeny, lagringsfiler (`save_game.gd`), autolagring, Riv-knapp, «Bygda»-panel
 
 ### Gjenstår / ideer
-1. [ ] M8: stein, steinbrudd, kornlåve, stabbur
+1. [x] M8: stein, steinbrudd, kornlåve, stabbur
 2. [ ] Flere lagringer med navn; lagre kontinentkartets visning
 3. [ ] Balanse for flere daler og regioner
+
+## M8 – Stein og lagerbygg ✅
+Design: `docs/superpowers/specs/2026-12-11-m8-stein-og-lagerbygg-design.md`, plan: `docs/superpowers/plans/2026-12-11-m8-stein-og-lagerbygg.md`.
+- [x] Varen stein; byggekostnad i stein, levering av stein til tomter, stein tilbake ved riving
+- [x] Steinbrudd (`core/src/settlement_quarry.cpp`): plassering etter steinverdi, rydding av steinblokker, stakk
+- [x] Kornlåve og stabbur (lager som bare tar imot korn), kornsvinn per dag
+- [x] Lagringsformat versjon 2
+- [x] Godot: byggmeny, ressurslinje, bygdeoversikt, byggpanel og tegning av de nye byggene
+
+### Gjenstår / ideer
+1. [ ] Steinbrudd tømmes ikke; steinverdien er fast
+2. [ ] Stein brukes ennå bare til kornlåve og stabbur

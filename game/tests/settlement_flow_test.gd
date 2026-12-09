@@ -176,6 +176,30 @@ func _initialize() -> void:
 	assert(view.overview_text().contains("Mat") and view.overview_text().contains("dager"), view.overview_text())
 	view.show_overview(false)
 	assert(not view.get_node("UI/Overview").visible)
+	# M8: stein, steinbrudd og lagerbygg
+	var stone_button := false
+	for b in view.get_node("UI/Panel/VBox/BuildMenu").get_children():
+		stone_button = stone_button or (b is Button and b.text.contains("12 stein"))
+	assert(stone_button, "byggemenyen viser ikke steinkostnaden")
+	view.refresh_buildings()
+	assert(view.get_node("UI/Resources").text.contains("Stein: "))
+	assert(view.overview_text().contains("Svinn i år"))
+	var no_stone := false
+	for y in range(o.y - 30, o.y + 30):
+		for x in range(o.x - 30, o.x + 30):
+			if not no_stone and s.can_place("stabbur", x, y) and s.can_place("stabbur", x + 1, y + 1):
+				no_stone = view.get_place_reason_text("steinbrudd", Vector2i(x, y)).begins_with("for lite stein her")
+	assert(no_stone, "fant ingen plass med grunnen «for lite stein her»")
+	var barn_tile := _find_place(s, "kornlave", o + Vector2i(-12, 22))
+	view.begin_placement("kornlave")
+	assert(view.place_at(barn_tile))
+	view.cancel_placement()
+	s.step(1)
+	var barn := s.get_building_at(barn_tile.x, barn_tile.y)
+	view.select_building(barn)
+	assert(view.get_node("UI/Building/VBox/Text").text.contains("Stein: 0/12"), view.get_node("UI/Building/VBox/Text").text)
+	view.select_building(-1)
+
 	# M7: rive. Lageret med korn kan ikke rives (knappen er av, grunnen i verktøytipset); en ny tomt kan.
 	view.select_building(0)
 	var riv: Button = view.get_node("UI/Building/VBox/Demolish")

@@ -2,6 +2,7 @@ extends Node2D
 ## Tegner bygg, byggetomter, lagerstabler og stokker på bakken (M4). 1 enhet = 1 rute.
 ## M5: åker med en farge per rute (brakk, sådd → grønn etter vekst, moden), vedskjul med vedstabel,
 ## røyk fra oppvarmede hus, og tre varer i lageret.
+## M8: stein i lageret, steinbrudd (grop med blokker og stakk), kornlåve og stabbur, stein levert på tomta.
 ## Få bygg, så alt tegnes med _draw; refresh() kalles noen ganger i sekundet fra dalvisningen.
 
 const WALL := Color(0.42, 0.29, 0.18)
@@ -24,6 +25,10 @@ const RIPE := Color(0.86, 0.73, 0.30)
 const FIREWOOD := Color(0.70, 0.50, 0.30)
 const GRAIN := Color(0.90, 0.78, 0.35)
 const SMOKE := Color(0.75, 0.75, 0.75, 0.7)
+const STONE := Color(0.62, 0.62, 0.60)
+const STONE_DARK := Color(0.40, 0.40, 0.39)
+const PIT := Color(0.33, 0.31, 0.29)
+const BARN_ROOF := Color(0.48, 0.30, 0.20)
 
 var selected := -1
 var _buildings: Array = []
@@ -61,6 +66,15 @@ func _draw_building(b: Dictionary) -> void:
 			"vedskjul":
 				_draw_house(r, SHINGLE, WALL_DARK)
 				_draw_woodpile(Vector2(r.end.x + 0.1, r.position.y), int(b["firewood"]))
+			"steinbrudd":
+				_draw_quarry(b, r)
+			"kornlave":
+				_draw_house(r, BARN_ROOF, WALL_DARK)
+			"stabbur":
+				# Stabbur: lite hus på steinstolper
+				for c in [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]:
+					draw_circle(c.lerp(r.get_center(), 0.15), 0.2, STONE)
+				_draw_house(r.grow(-0.2), SHINGLE, WALL_DARK)
 			_:
 				_draw_house(r, SHINGLE, WALL_DARK)
 	if b["unreachable"]:
@@ -108,6 +122,28 @@ func _draw_store(b: Dictionary, r: Rect2) -> void:
 			var p := Vector2(b["x"] + k % w + 0.5, b["y"] + k / w + 0.55)
 			draw_circle(p, 0.18 + 0.17 * minf(1.0, (grain - i * 100) / 100.0), GRAIN)
 		k += 1
+	var stone: int = st.get("stein", 0)
+	for i in ceili(stone / 10.0):
+		if k < tiles:
+			_draw_stones(Vector2(b["x"] + k % w, b["y"] + k / w), mini(10, stone - i * 10))
+		k += 1
+
+
+## Steinbrudd: grå grop med blokker, stakken med brutt stein i hjørnet
+func _draw_quarry(b: Dictionary, r: Rect2) -> void:
+	draw_rect(r.grow(-0.05), PIT)
+	draw_rect(r.grow(-0.05), STONE_DARK, false, 0.15)
+	for p in [Vector2(0.8, 0.9), Vector2(1.9, 0.7), Vector2(1.3, 1.9), Vector2(2.2, 2.1)]:
+		draw_circle(r.position + p, 0.32, STONE_DARK)
+		draw_circle(r.position + p - Vector2(0.06, 0.06), 0.24, STONE)
+	_draw_stones(Vector2(r.end.x + 0.05, r.end.y - 1.0), mini(10, int(b["stone_stack"])))
+
+
+## Steinhaug: opptil ti små steiner i en rute
+func _draw_stones(p: Vector2, n: int) -> void:
+	for i in n:
+		var q := p + Vector2(0.2 + 0.3 * (i % 3), 0.75 - 0.22 * (i / 3))
+		draw_circle(q, 0.13, STONE)
 
 
 ## Åker: en farge per rute, gjerde rundt, kornstakk i hjørnet
@@ -160,9 +196,14 @@ func _draw_site(b: Dictionary, r: Rect2) -> void:
 		draw_dashed_line(c[i], c[(i + 1) % 4], SITE, 0.12, 0.4)
 	if b["timber_delivered"] > 0:
 		_draw_stack(r.position, mini(10, int(b["timber_delivered"]) / 2))
+	if b.get("stone_delivered", 0) > 0:
+		_draw_stones(Vector2(r.end.x - 1.0, r.position.y), mini(10, int(b["stone_delivered"])))
 	var y := r.end.y + 0.3
 	if b["timber_cost"] > 0:
 		_draw_bar(Vector2(r.position.x, y), r.size.x, float(b["timber_delivered"]) / b["timber_cost"], LOG)
+		y += 0.45
+	if b.get("stone_cost", 0) > 0:
+		_draw_bar(Vector2(r.position.x, y), r.size.x, float(b["stone_delivered"]) / b["stone_cost"], STONE)
 		y += 0.45
 	if b["work_total"] > 0:
 		_draw_bar(Vector2(r.position.x, y), r.size.x, float(b["work_done"]) / b["work_total"], WORK)

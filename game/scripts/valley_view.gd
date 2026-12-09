@@ -43,6 +43,7 @@ const COLOR_WOMAN := Color(0.65, 0.33, 0.28)
 const COLOR_LOG := Color(0.58, 0.40, 0.21)
 const COLOR_FIREWOOD := Color(0.70, 0.50, 0.30)
 const COLOR_GRAIN := Color(0.90, 0.78, 0.35)
+const COLOR_STONE := Color(0.62, 0.62, 0.60)
 const COLOR_HUNGRY := Color(0.95, 0.25, 0.20)
 const COLOR_COLD := Color(0.35, 0.65, 1.0)
 const COLOR_WARN := Color(1.0, 0.45, 0.35)
@@ -288,13 +289,13 @@ func _begin(s: SotsSettlement) -> void:
 	refresh_buildings()
 
 
-## «Tømmer: 30   Ved: 40 (12 dager)   Korn: 900 (85 dager)   Folk: 50». Dagene regnes av all ved og alt
-## korn i bygda (også i stakker, skjul, hus og det som bæres).
+## «Tømmer: 30   Ved: 40 (12 dager)   Stein: 0   Korn: 900 (85 dager)   Folk: 50». Dagene regnes av all ved og
+## alt korn i bygda (også i stakker, skjul, hus og det som bæres).
 func resources_text() -> String:
 	var st: Dictionary = settlement.get_stock_totals()
 	var ov: Dictionary = settlement.get_overview()
-	return "Tømmer: %d   Ved: %d%s   Korn: %d%s   Folk: %d" % [st["tommer"], st["ved"], _days(ov["firewood_days"]),
-		st["korn"], _days(ov["food_days"]), settlement.get_alive_count()]
+	return "Tømmer: %d   Ved: %d%s   Stein: %d   Korn: %d%s   Folk: %d" % [st["tommer"], st["ved"],
+		_days(ov["firewood_days"]), st["stein"], st["korn"], _days(ov["food_days"]), settlement.get_alive_count()]
 
 
 ## « (12 dager)», tom når forbruket er 0
@@ -318,6 +319,8 @@ func overview_text() -> String:
 		"Husløse: %d" % o["homeless"],
 		"Mat: %d korn, %.1f per dag%s" % [o["grain"], o["grain_per_day"], _days_long(o["food_days"])],
 		"Ved: %d, %.1f per vinterdag%s" % [o["firewood"], o["firewood_per_day"], _days_long(o["firewood_days"])],
+		"Stein: %d" % o["stone"],
+		"Svinn i år: %d korn" % o["spoiled_year"],
 		"I år: %d fødsler, %d dødsfall" % [o["births_year"], o["deaths_year"]],
 	]
 	return "\n".join(lines)
@@ -347,7 +350,8 @@ func _build_menu() -> void:
 	for t in settlement.get_building_types():
 		_types[t["id"]] = t
 		var b := Button.new()
-		b.text = "%s (%d×%d, %d tømmer)" % [t["name"], t["w"], t["h"], t["cost_timber"]]
+		b.text = "%s (%d×%d, %d tømmer%s)" % [t["name"], t["w"], t["h"], t["cost_timber"],
+			", %d stein" % t["cost_stone"] if t.get("cost_stone", 0) > 0 else ""]
 		b.focus_mode = Control.FOCUS_NONE
 		var id: String = t["id"]
 		b.pressed.connect(func(): begin_placement(id))
@@ -474,14 +478,24 @@ func _update_building_panel() -> void:
 	var lines: Array[String] = [b["name"], "Tilstand: %s" % ("byggetomt" if b["state"] == "tomt" else "ferdig")]
 	if b["timber_cost"] > 0:
 		lines.append("Tømmer: %d/%d" % [b["timber_delivered"], b["timber_cost"]])
+	if b["stone_cost"] > 0:
+		lines.append("Stein: %d/%d" % [b["stone_delivered"], b["stone_cost"]])
+	if b["quarry"]:
+		lines.append("Steinrikhet: %d %%" % roundi(b["quarry_richness"] * 100.0))
+		lines.append("Stein i stakken: %d/%d" % [b["stone_stack"], b["quarry_capacity"]])
 	if b["work_total"] > 0:
 		lines.append("Arbeid: %d/%d" % [b["work_done"], b["work_total"]])
 	if b["unreachable"]:
 		lines.append("Kan ikke nås")
 	if b["capacity"] > 0:
 		var st: Dictionary = b["stock"]
-		lines.append("Lager: tømmer %d, ved %d, korn %d" % [st["tommer"], st["ved"], st["korn"]])
+		lines.append("Lager: tømmer %d, ved %d, korn %d, stein %d" % [st["tommer"], st["ved"], st["korn"], st["stein"]])
 		lines.append("Plass: %d/%d brukt" % [b["used"], b["capacity"]])
+		var acc: PackedStringArray = b["accepts"]
+		if not acc.is_empty():
+			lines.append("Tar imot: %s" % ", ".join(acc))
+		var f: float = b["spoil_factor"]
+		lines.append("Svinn på korn: %s" % ("ingen" if f <= 0.0 else "lite" if f < 1.0 else "vanlig"))
 	if b.has("field"):
 		var f: Array = Array(b["field"])
 		lines.append("Frostfri: dag %d–%d%s" % [b["sow_start"] + 1, b["frost_day"], "  (såtid)" if b["sow_ok"] else ""])
@@ -552,6 +566,8 @@ func _draw_carry() -> void:
 			1:
 				for k in 2:
 					carry_layer.draw_line(p + Vector2(0.1, -0.15 * k), p + Vector2(0.5, -0.15 * k - 0.05), COLOR_FIREWOOD, 0.13)
+			3:
+				carry_layer.draw_circle(p + Vector2(0.3, -0.1), 0.22, COLOR_STONE)
 			_:
 				carry_layer.draw_circle(p + Vector2(0.3, -0.1), 0.25, COLOR_GRAIN)
 

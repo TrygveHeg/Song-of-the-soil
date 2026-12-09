@@ -108,6 +108,8 @@ Dictionary SotsSettlement::get_overview() const {
     d["firewood_days"] = o.firewood_days;
     d["births_year"] = o.births_year;
     d["deaths_year"] = o.deaths_year;
+    d["stone"] = o.stone;
+    d["spoiled_year"] = o.spoiled_year;
     return d;
 }
 
@@ -528,6 +530,7 @@ Array SotsSettlement::get_buildings() const {
         d["stone_stack"] = b.stone_stack;
         d["quarry"] = t.quarry;
         d["quarry_richness"] = b.quarry_richness;
+        d["quarry_capacity"] = t.quarry ? t.stack_capacity : 0;
         PackedStringArray accepts;
         for (sots::Good g : t.accepts) accepts.push_back(kGoodKeys[static_cast<int>(g)]);
         d["accepts"] = accepts;

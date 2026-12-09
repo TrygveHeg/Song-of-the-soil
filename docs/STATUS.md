@@ -1,4 +1,4 @@
-# Status – kartgenerering, nybyggere, økonomi, behov, familier og spillbar MVP (M0–M7)
+# Status – kartgenerering, nybyggere, økonomi, behov, familier og spillbar MVP (M0–M8)
 
 *Oppsummering for nye tråder, både i Claude Code og i claude.ai-prosjektet «Song Of The Soil».
 Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/kartgenerering-status.md`.*
@@ -75,6 +75,16 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
   sjekket med to scriptede spill: med åker lever ≥ 90 % etter to år, uten åker overlever de første
   vinteren og dør den andre. `generate_founders` henger ikke lenger med mange personer.
   Design: `docs/superpowers/specs/2026-12-10-m7-lagring-grensesnitt-balanse-design.md`.
+- **M8 – Stein og lagerbygg:** Ny vare stein (vekt 3, bæres 2). Steinbrudd (3×3, 8 tømmer) må stå der
+  dalens steinverdi er minst 20 %; steinblokker på tomta ryddes, fire arbeidere bryter stein inn i en
+  stakk (30), og bærere tar den til lager. Jo mer stein i grunnen, jo raskere brudd. Kornlåve (5×4,
+  24 tømmer + 12 stein) og stabbur (2×2, 10 tømmer + 6 stein) tar bare imot korn; bærere fyller dem
+  som andre lager. Korn svinner (0,05 % per dag): i vanlig lager fullt, i kornlåven en femtedel, i
+  stabburet ikke, og i kornstakken på åkeren fullt. Tomter får stein levert etter tømmeret; riving gir
+  levert stein tilbake (ferdig bygg: halvparten). Lagringsformatet er versjon 2 (versjon 1 avvises).
+  «Bygda» viser stein og svinn i år; byggpanelet viser steinrikhet, stakk, hva lageret tar imot og
+  svinn. Varme hjemover fra 50 % (før 40 %), så folk med hus ikke fryser i hjel med svinn.
+  Design: `docs/superpowers/specs/2026-12-11-m8-stein-og-lagerbygg-design.md`.
 
 ## Rettet etter første kjøring i Godot
 - Forekomster i dalen: antallet fulgte bare kontinentets malmverdier, som er 0 i det meste av
@@ -87,8 +97,7 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 - Generering i bakgrunnstråd, fargeskalaer og tegnforklaring på overlegg, grunnformer fra JSON.
 - Dalkart: spillbarhetskontroll for startsteder, litt stripete bekkemønster i bratte fjordlier.
 
-## Gjenstår etter M7
-- M8 – Stein og lagerbygg: stein, steinbrudd, kornlåve, stabbur.
+## Gjenstår etter M8
 - Humør, sorg og sykdom; mutasjoner og innavl. Jakt/fiske. Flytte og oppgradere bygg.
 - Lagringer med annen versjon avvises (ingen konvertering); kontinentkartets visning lagres ikke.
 - Balansen er bare sjekket for én dal (seed 42); juster etter spilling.

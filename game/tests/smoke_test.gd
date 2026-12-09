@@ -73,6 +73,8 @@ func _init() -> void:
 	# M7: oversikt, riving og lagring
 	var ov: Dictionary = s.get_overview()
 	assert(ov.has("food_days") and ov["grain"] > 0 and ov["grain"] <= 900 and ov["food_days"] > 0 and ov["adults"] + ov["children"] + ov["elders"] == 50)
+	assert(ov.has("stone") and ov.has("spoiled_year"))
+	assert(s.get_building_types()[6]["cost_stone"] == 12)
 	assert(s.get_demolish_reason(0) != "")
 	assert(s.get_demolish_reason(99) != "")
 	s.demolish(1)
