@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.12
+# Song Of The Soil – Designdokument v0.13
 
 *Sist oppdatert: 8. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -35,11 +35,10 @@ Alle nye ideer måles opp mot disse seks. Passer en idé ikke inn i minst én av
 ## Ute av MVP (parkert, ikke glemt)
 
 - Fullt gensystem med mange gener, dominans og mutasjoner. Datamodellen bygges for det allerede i MVP.
-- Seter og stølsdrift (første kandidat etter MVP)
 - Vannkraft: sagbruk og kvernhus ved fosser og stryk (sterk kandidat, passer Fjordlandet)
 - Prospektering: leting etter skjulte ressurser (malm, fiskeplasser)
 - Fiske og båter: kystfiske, fiskebanker, skreifiske og laks (ressurskartet lages allerede nå)
-- Husdyr og jakt
+- Jakt, og flere husdyr enn kyr (geit, sau, gris, hest), slakt, kjøtt og ull
 - Naturfarer: ras, flom og dårlige år
 - Bosetting i flere regioner, skipstrafikk mellom dem
 - Handel med nabolandet over riksgrensen
@@ -235,6 +234,11 @@ Et **kompakt, oppdiktet kontinent** inspirert av norske landskap, ikke en kopi a
 8. **M7 – Spillbar MVP:** Grensesnitt, balanse og lagring. Det skal være mulig å vinne en vinter og tape den neste.
 9. **M8 – Stein og lagerbygg:** Stein, steinbrudd, kornlåve og stabbur – siste del av MVP-lista. *(Skilt ut fra M7 i v0.11: nye varer og bygg er et eget arbeid, og lagring/grensesnitt/balanse bør være på plass først.)*
 
+Etter MVP:
+
+10. **M9 – Husdyr og høy:** Kyr i fjøs, slåtteng og høy, ost som mat. Høyet må i hus før vinteren, ellers dør dyrene. Grunnlaget for setra.
+11. **M10 – Seter og stølsdrift:** Kyrne på fjellbeite om sommeren, slik at bygda kan slå høy på heimebøen.
+
 ## Regel for endringer
 
 Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før** de kodes, sammen med en kort begrunnelse. Nye ideer går til listen over parkerte ting, ikke rett inn i koden.
@@ -251,6 +255,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.10:** M3 får trær og steinblokker som enkeltobjekter i dalkartet, fordi hogst og steinbrudd i M4 trenger dem, og veifinningen må testes i ekte terreng. Dyr i dalen venter (husdyr og jakt er parkert). Design: `docs/superpowers/specs/2026-12-08-m3-nybyggere-design.md`.
 - **v0.11:** M7 deles: lagring, grensesnitt og balanse blir M7; stein, steinbrudd, kornlåve og stabbur blir ny milepæl M8. Design: `docs/superpowers/specs/2026-12-10-m7-lagring-grensesnitt-balanse-design.md`.
 - **v0.12:** M8 ferdig: stein, steinbrudd, kornlåve og stabbur, med kornsvinn som gjør lagerbyggene verdt å bygge. MVP-lista er komplett. Design: `docs/superpowers/specs/2026-12-11-m8-stein-og-lagerbygg-design.md`.
+- **v0.13:** Etter MVP: M9 Husdyr og høy (kyr, fjøs, slåtteng, høy, ost) og M10 Seter og stølsdrift. Setra forutsetter dyr, så husdyr kommer først. Seter tas ut av parkert-lista; husdyr utover kyr blir stående der. Design: `docs/superpowers/specs/2026-12-12-m9-husdyr-og-hoy-design.md`.
 
 ## Åpne spørsmål
 
