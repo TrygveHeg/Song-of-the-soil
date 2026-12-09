@@ -26,6 +26,7 @@ Settlement::StackRef Settlement::stack_of(Building& b) {
     const BuildingType& t = types_[b.type];
     if (t.field) return {t.crop_good(), &b.grain_stack, &b.stack_reserved};
     if (t.quarry) return {Good::Stone, &b.stone_stack, &b.stone_stack_reserved};
+    if (t.cows_capacity > 0) return {Good::Cheese, &b.cheese_stack, &b.cheese_stack_reserved};
     return {Good::Firewood, &b.firewood, &b.firewood_reserved_out};
 }
 

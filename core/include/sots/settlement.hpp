@@ -30,7 +30,8 @@ enum class AgentState : uint8_t { Idle = 0, WaitingForPath = 1, Walking = 2, Wor
 // FetchTimber (building = lager, dest_building = vedskjul), Chop (building = vedskjul),
 // HaulFirewood (building = vedskjul/lager det hentes fra, dest_building = huset, amount = ved)
 enum class JobKind : uint8_t { None, Deliver, PickupGround, Fell, HaulToSite, Build, Clear, HaulToStore, Eat, WarmUp,
-                               Sow, Harvest, HaulFromStack, FetchTimber, Chop, HaulFirewood, Quarry };
+                               Sow, Harvest, HaulFromStack, FetchTimber, Chop, HaulFirewood, Quarry,
+                               FetchHay, Milk };
 struct Job {
     JobKind kind = JobKind::None;
     int target = -1, building = -1, dest_building = -1;
@@ -73,7 +74,8 @@ struct Needs { float hunger = 0, warmth = 1, health = 1; };
 // Hendelser for varsellinja (M5). Death: a = person, b = DeathCause; FrostLoss: a = bygg, b = ruter;
 // NoFirewood: a = bygg; NewSeason: a = Season
 enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSeason = 3,
-                                 Birth = 4 /* a = mor, b = barn */, Marriage = 5 /* a = kvinne, b = mann */ };
+                                 Birth = 4 /* a = mor, b = barn */, Marriage = 5 /* a = kvinne, b = mann */,
+                                 Calves = 6 /* a = fjøs, b = antall */, CowDied = 7 /* a = fjøs (-1 = løs ku) */ };
 struct Event { int64_t tick; EventKind kind; int a, b; };
 
 // Årstider (M5): vår dag 0–59, sommer 60–149, høst 150–209, vinter 210–364. Dag 0 = første vårdag.
@@ -217,6 +219,13 @@ public:
         buildings_[to].stock[gi(g)] += n;
     }
     void debug_reserve_out(int building, Good g, int n) { buildings_[building].stock_reserved_out[gi(g)] += n; }
+    void debug_add(int building, Good g, int n);       // M9, bare for tester: varer i et lager (føres som produsert)
+    void debug_set_hay(int building, int n);           // M9, bare for tester: høy i et fjøs (føres som produsert)
+    // M9: kyr (settlement_barn.cpp)
+    int loose_cows() const { return loose_cows_; }     // kyr uten fjøs
+    int cows_total() const;                            // i fjøs + løse
+    int calves_year() const { return calves_year_; }
+    int cows_died_year() const { return cows_died_year_; }
     int alive_count() const;
     bool game_over() const { return alive_count() == 0; }
     std::vector<Event> take_events();
@@ -298,7 +307,11 @@ private:
     bool job_quarry(int id, Building& b);             // M8: bryte stein; false når stakken er full
     bool job_from_quarry(int id);                     // M8: arbeidsfolk: stein fra steinbruddets stakk → lager
     struct StackRef { Good good; int* stack; int* reserved; };
-    StackRef stack_of(Building& b);                   // M8: åkerens, vedskjulets eller steinbruddets stakk
+    StackRef stack_of(Building& b);                   // M8: åkerens, vedskjulets eller steinbruddets stakk (M9: fjøsets ost)
+    // M9: fjøs (settlement_barn.cpp)
+    void barn_day();                                  // innflytting, fôring, sult, kalver og melk, én gang per dag
+    bool job_barn(int id, Building& b);               // hente høy → yste; false om ingenting å gjøre
+    bool job_from_barn(int id);                       // arbeidsfolk: ost fra fjøsets stakk → lager
     void complete(Building& b);                       // tomt → ferdig; hus får husholdning
     void assign_house(Building& b);                   // husholdningen med lavest id som lever og mangler hus
     void vacate_if_empty(int household);              // alle døde: huset blir ledig
@@ -364,6 +377,8 @@ private:
     int last_day_ = 0;
     int births_year_ = 0, deaths_year_ = 0;  // M7: nullstilles dag 0
     int grain_spoiled_year_ = 0;              // M8: nullstilles dag 0
+    int loose_cows_ = 0, loose_hungry_days_ = 0;   // M9: kyr uten fjøs, og deres sultedager
+    int calves_year_ = 0, cows_died_year_ = 0;     // M9: nullstilles dag 0
     // M6: egenskaper med virkning (indeks i traits.json, -1 om de mangler)
     int t_short_ = -1, t_frugal_ = -1, t_healthy_ = -1, t_strong_ = -1, t_handy_ = -1;
 };

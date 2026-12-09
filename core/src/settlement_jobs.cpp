@@ -122,6 +122,17 @@ void Settlement::release_job(Agent& a) {
         case JobKind::Quarry:
             --buildings_[j.building].quarry_reserved;
             break;
+        case JobKind::FetchHay:
+            if (j.stage == 0) {
+                Building& s = buildings_[j.building];
+                if (types_[s.type].meadow) s.stack_reserved -= j.amount;
+                else s.stock_reserved_out[gi(Good::Hay)] -= j.amount;
+            }
+            buildings_[j.dest_building].hay_reserved_in -= j.amount;
+            break;
+        case JobKind::Milk:
+            --buildings_[j.building].milk_reserved;
+            break;
         case JobKind::FetchTimber:
             if (j.stage == 0) --buildings_[j.building].stock_reserved_out[gi(Good::Timber)];
             --buildings_[j.dest_building].timber_reserved_in;
@@ -183,8 +194,10 @@ void Settlement::job_failed(int id) {
         case JobKind::HaulFromStack:
         case JobKind::Chop:
         case JobKind::Quarry:
+        case JobKind::Milk:
             mark_unreachable(j.building);
             break;
+        case JobKind::FetchHay:
         case JobKind::FetchTimber:
         case JobKind::HaulFirewood:
             mark_unreachable(j.stage == 0 ? j.building : j.dest_building);
@@ -275,6 +288,7 @@ bool Settlement::choose_job(int id) {
         bool found = t.field                     ? job_farmer(id, wp)
                      : t.firewood_per_timber > 0 ? job_chopper(id, wp)
                      : t.quarry                  ? job_quarry(id, wp)
+                     : t.cows_capacity > 0       ? job_barn(id, wp)
                                                  : job_woodcutter(id, wp);
         if (found) return true;
     }
@@ -436,6 +450,7 @@ bool Settlement::job_labourer(int id) {
     // Ved fra vedskjulets stakk til lager, stein fra steinbruddet (M8)
     if (job_from_shed(id)) return true;
     if (job_from_quarry(id)) return true;
+    if (job_from_barn(id)) return true;
     // 4. Stokker på bakken hvor som helst → nærmeste lager med plass
     if (nearest_store(a.x, a.y, Good::Timber, goods_[gi(Good::Timber)].weight, false) >= 0) {
         int best = -1;
@@ -558,6 +573,39 @@ void Settlement::arrive(int id) {
             end_job(id);
             return;
         }
+        case JobKind::FetchHay: {
+            if (j.stage == 0) {  // ved kilden: ta høyet og gå til fjøset
+                Building& s = buildings_[j.building];
+                if (types_[s.type].meadow) {
+                    s.stack_reserved -= j.amount;
+                    s.grain_stack -= j.amount;
+                } else {
+                    s.stock_reserved_out[gi(Good::Hay)] -= j.amount;
+                    s.stock[gi(Good::Hay)] -= j.amount;
+                }
+                a.carry = j.amount;
+                a.carry_good = Good::Hay;
+                j.stage = 1;
+                int tile = access_tile(buildings_[j.dest_building], a.x, a.y);
+                if (tile < 0) { release_job(a); end_job(id); return; }  // leveres til lager neste gang
+                j.target = tile;
+                request_path(id, tile);
+                return;
+            }
+            Building& barn = buildings_[j.dest_building];
+            barn.hay_reserved_in -= j.amount;
+            barn.hay += a.carry;
+            a.carry = 0;
+            end_job(id);
+            return;
+        }
+        case JobKind::Milk: {
+            const Building& b = buildings_[j.building];
+            if (b.state != BuildingState::Done) { release_job(a); end_job(id); return; }
+            a.state = AgentState::Working;
+            j.ticks_left = types_[b.type].milk_ticks;
+            return;
+        }
         case JobKind::Chop:
             a.state = AgentState::Working;
             j.ticks_left = types_[buildings_[j.building].type].chop_ticks;
@@ -653,6 +701,12 @@ void Settlement::finish_work(int id) {
         --b.quarry_reserved;
         ++b.stone_stack;
         ++produced_[gi(Good::Stone)];
+    } else if (j.kind == JobKind::Milk) {
+        Building& b = buildings_[j.building];
+        --b.milk_reserved;
+        --b.milk_ready;
+        ++b.cheese_stack;
+        ++produced_[gi(Good::Cheese)];
     } else if (j.kind == JobKind::Chop) {
         Building& b = buildings_[j.building];
         const BuildingType& t = types_[b.type];

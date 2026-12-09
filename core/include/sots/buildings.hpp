@@ -80,6 +80,11 @@ struct Building {
     int timber_in = 0, timber_reserved_in = 0, chop_reserved = 0;
     float burn_acc = 0;                                     // hus: påbegynt ved
     int64_t last_burn_tick = -1;
+    // M9: fjøs – kyr, høy (inne, og reservert på vei inn), påbegynt høy og melk, melk klar til ysting (og under
+    // ysting), ost i stakken (og reservert for bæring), dager i strekk kyrne har sultet
+    int cows = 0, hay = 0, hay_reserved_in = 0;
+    float hay_acc = 0, milk_acc = 0;
+    int milk_ready = 0, milk_reserved = 0, cheese_stack = 0, cheese_stack_reserved = 0, hungry_days = 0;
 };
 
 // Plasseringsregel: innenfor kartet, framkommelig, ikke vann/elv, ingen steinblokk, helning <= max_slope,

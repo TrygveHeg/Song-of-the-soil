@@ -21,6 +21,7 @@ std::string Settlement::demolish_block_reason(int id) const {
     if (t.field && b.grain_stack > 0) return t.meadow ? "Slåttenga har høy i stakken" : "Åkeren har korn i stakken";
     if (t.firewood_per_timber > 0 && (b.firewood > 0 || b.timber_in > 0)) return "Vedskjulet har ved eller tømmer";
     if (t.quarry && b.stone_stack > 0) return "Steinbruddet har stein i stakken";
+    if (t.cows_capacity > 0 && b.cheese_stack > 0) return "Fjøset har ost i stakken";
     return "";
 }
 
@@ -46,6 +47,13 @@ void Settlement::demolish(int id) {
     b.household = -1;
     lost_[gi(Good::Firewood)] += b.firewood;
     b.firewood = 0;
+    // M9: fjøs: kyrne blir løse, høyet inne går tapt, melka er borte
+    loose_cows_ += b.cows;
+    b.cows = 0;
+    lost_[gi(Good::Hay)] += b.hay;
+    b.hay = b.hay_reserved_in = 0;
+    b.hay_acc = b.milk_acc = 0;
+    b.milk_ready = b.milk_reserved = b.hungry_days = 0;
     // 4. Fotavtrykket blir ledig
     int region = -1;
     for (int yy = b.y - 1; yy <= b.y + t.h && region < 0; ++yy)

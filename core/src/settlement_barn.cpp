@@ -1,0 +1,165 @@
+// Fjøs og kyr (M9): innflytting, fôring om vinteren, sult, kalver og melk – én gang per dag i id-rekkefølge –
+// og fjøsarbeidernes jobber (hente høy, yste) og bæring av oststakken.
+#include <algorithm>
+
+#include "sots/settlement.hpp"
+
+namespace sots {
+
+int Settlement::cows_total() const {
+    int n = loose_cows_;
+    for (const Building& b : buildings_)
+        if (b.state == BuildingState::Done && types_[b.type].cows_capacity > 0) n += b.cows;
+    return n;
+}
+
+void Settlement::barn_day() {
+    const int d = day_of_year();
+    const bool winter = season() == Season::Winter;
+    // 1. Løse kyr flytter inn i ferdige fjøs med plass
+    for (Building& b : buildings_) {
+        const BuildingType& t = types_[b.type];
+        if (b.state != BuildingState::Done || t.cows_capacity <= 0 || loose_cows_ <= 0) continue;
+        const int n = std::min(loose_cows_, t.cows_capacity - b.cows);
+        b.cows += n;
+        loose_cows_ -= n;
+    }
+    // 2. Fôring: om vinteren står kyrne inne og eter høy; høy som mangler, skyldes ikke
+    for (Building& b : buildings_) {
+        const BuildingType& t = types_[b.type];
+        if (b.state != BuildingState::Done || t.cows_capacity <= 0) continue;
+        if (!winter || b.cows <= 0) {
+            b.hungry_days = 0;
+            b.hay_acc = 0;
+            continue;
+        }
+        b.hay_acc += b.cows * p_.hay_per_cow_day;
+        const int due = static_cast<int>(b.hay_acc);
+        b.hay_acc -= due;
+        const int eat = std::min(due, b.hay);
+        b.hay -= eat;
+        consumed_[gi(Good::Hay)] += eat;
+        const bool hungry = eat < due || (b.hay == 0 && b.hay_acc > 0);
+        if (!hungry) {
+            b.hungry_days = 0;
+        } else if (++b.hungry_days >= p_.cow_starve_days) {
+            --b.cows;
+            ++cows_died_year_;
+            b.hungry_days = 0;
+            events_.push_back({tick_, EventKind::CowDied, b.id, 0});
+        }
+    }
+    // Løse kyr har ikke høy: de sulter hver vinterdag
+    if (!winter || loose_cows_ <= 0) {
+        loose_hungry_days_ = 0;
+    } else if (++loose_hungry_days_ >= p_.cow_starve_days) {
+        --loose_cows_;
+        ++cows_died_year_;
+        loose_hungry_days_ = 0;
+        events_.push_back({tick_, EventKind::CowDied, -1, 0});
+    }
+    // 3. Kalver første sommerdag i fjøs der kyrne er mette
+    if (d == 60)
+        for (Building& b : buildings_) {
+            const BuildingType& t = types_[b.type];
+            if (b.state != BuildingState::Done || t.cows_capacity <= 0 || b.hungry_days > 0) continue;
+            const int n = std::min(b.cows / 2, t.cows_capacity - b.cows);
+            if (n <= 0) continue;
+            b.cows += n;
+            calves_year_ += n;
+            events_.push_back({tick_, EventKind::Calves, b.id, n});
+        }
+    // 4. Melk fra mette kyr; det som ikke får plass i stakken, er borte (melk er ikke en vare)
+    for (Building& b : buildings_) {
+        const BuildingType& t = types_[b.type];
+        if (b.state != BuildingState::Done || t.cows_capacity <= 0 || b.hungry_days > 0) continue;
+        b.milk_acc += b.cows * p_.cheese_per_cow_day;
+        const int whole = static_cast<int>(b.milk_acc);
+        b.milk_acc -= whole;
+        b.milk_ready = std::min(b.milk_ready + whole, std::max(b.milk_reserved, t.stack_capacity - b.cheese_stack));
+    }
+}
+
+bool Settlement::job_barn(int id, Building& b) {
+    Agent& a = agents_[id];
+    const BuildingType& t = types_[b.type];
+    if (b.state != BuildingState::Done) return false;
+    const int barn_tile = access_tile(b, a.x, a.y);
+    if (barn_tile < 0) return false;
+    // 1. Hente høy når fjøset har plass til en full bør: nærmeste lager med høy eller slåttengstakk
+    const int carry = goods_[gi(Good::Hay)].carry;
+    if (b.hay + b.hay_reserved_in + carry <= t.hay_capacity) {
+        int src = -1;
+        float src_d = 0;
+        for (const Building& o : buildings_) {
+            const BuildingType& ot = types_[o.type];
+            if (o.state != BuildingState::Done || o.unreachable_until > tick_) continue;
+            const int avail = ot.meadow ? o.grain_stack - o.stack_reserved
+                              : ot.capacity_per_tile > 0 ? o.stock[gi(Good::Hay)] - o.stock_reserved_out[gi(Good::Hay)] : 0;
+            if (avail <= 0) continue;
+            float dx = o.x + ot.w * 0.5f - a.x, dy = o.y + ot.h * 0.5f - a.y, dd = dx * dx + dy * dy;
+            if (src < 0 || dd < src_d) { src = o.id; src_d = dd; }
+        }
+        if (src >= 0) {
+            Building& s = buildings_[src];
+            const bool meadow = types_[s.type].meadow;
+            const int avail = meadow ? s.grain_stack - s.stack_reserved : s.stock[gi(Good::Hay)] - s.stock_reserved_out[gi(Good::Hay)];
+            const int n = std::min(carry, avail);
+            const int tile = store_tile(s, a.x, a.y);
+            if (tile >= 0) {
+                if (meadow) s.stack_reserved += n;
+                else s.stock_reserved_out[gi(Good::Hay)] += n;
+                b.hay_reserved_in += n;
+                a.job = Job{JobKind::FetchHay, tile, src, b.id, 0, 0, n};
+                request_path(id, tile);
+                return true;
+            }
+        }
+    }
+    // 2. Yste: melk som ingen andre arbeider med
+    if (b.milk_ready - b.milk_reserved > 0) {
+        ++b.milk_reserved;
+        a.job = Job{JobKind::Milk, barn_tile, b.id, -1, 0, 1};
+        request_path(id, barn_tile);
+        return true;
+    }
+    return false;  // 3. arbeidsfolk-jobber
+}
+
+bool Settlement::job_from_barn(int id) {
+    Agent& a = agents_[id];
+    const int carry = goods_[gi(Good::Cheese)].carry, weight = goods_[gi(Good::Cheese)].weight;
+    int best = -1;
+    float best_d = 0;
+    for (const Building& b : buildings_) {
+        const BuildingType& t = types_[b.type];
+        if (t.cows_capacity <= 0 || b.state != BuildingState::Done || b.unreachable_until > tick_) continue;
+        if (b.cheese_stack - b.cheese_stack_reserved <= 0) continue;
+        float dx = b.x + t.w * 0.5f - a.x, dy = b.y + t.h * 0.5f - a.y, d = dx * dx + dy * dy;
+        if (best < 0 || d < best_d) { best = b.id; best_d = d; }
+    }
+    if (best < 0) return false;
+    Building& b = buildings_[best];
+    const int n = std::min(carry, b.cheese_stack - b.cheese_stack_reserved);   // alltid det som er der (lærdom fra M8)
+    const int s = nearest_store(a.x, a.y, Good::Cheese, n * weight, false);
+    if (s < 0) return false;
+    const int tile = access_tile(b, a.x, a.y);
+    if (tile < 0) return false;
+    b.cheese_stack_reserved += n;
+    buildings_[s].stock_reserved_in += n * weight;
+    a.job = Job{JobKind::HaulFromStack, tile, b.id, s, 0, 0, n};
+    request_path(id, tile);
+    return true;
+}
+
+void Settlement::debug_add(int building, Good g, int n) {
+    buildings_[building].stock[gi(g)] += n;
+    produced_[gi(g)] += n;
+}
+
+void Settlement::debug_set_hay(int building, int n) {
+    produced_[gi(Good::Hay)] += n - buildings_[building].hay;
+    buildings_[building].hay = n;
+}
+
+}  // namespace sots

@@ -37,6 +37,8 @@ bool Settlement::start(int origin_x, int origin_y) {
     produced_ = {};
     consumed_ = {};
     lost_ = {};
+    loose_cows_ = p_.start_cows;   // M9: kyrne kommer med nybyggerne og står ute til et fjøs er ferdig
+    loose_hungry_days_ = calves_year_ = cows_died_year_ = 0;
     tree_reserved_.clear();
     ground_reserved_.clear();
     unreachable_tiles_.clear();
@@ -137,6 +139,8 @@ int64_t Settlement::goods_in_world(Good g) const {
         if (b.type >= 0 && types_[b.type].field && types_[b.type].crop_good() == g) n += b.grain_stack;  // åker: korn, slåtteng: høy
         if (g == Good::Firewood) n += b.firewood;
         if (g == Good::Timber) n += b.timber_in;
+        if (g == Good::Hay) n += b.hay;                // M9: fjøs
+        if (g == Good::Cheese) n += b.cheese_stack;
     }
     if (g == Good::Timber)
         for (auto& [i, c] : ground_) n += c;

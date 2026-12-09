@@ -2766,6 +2766,210 @@ static void test_meadow_hay() {
     CHECK(s.produced(Good::Grain) == 0);
 }
 
+// M9: fjøs og kyr. Mild dal (ingen kulde) og ingen sult, så bare kyrne og høyet teller.
+static SettlementParams barn_params() {
+    SettlementParams p;
+    p.hunger_days = 100000;
+    p.grain_spoil_per_day = 0;
+    return p;
+}
+
+static int barn_at(Settlement& s, int workers) { return make_done(s, "fjos", s.origin_x() + 14, s.origin_y(), workers); }
+
+static int count_events(const std::vector<Event>& ev, EventKind k) {
+    int n = 0;
+    for (const Event& e : ev) n += e.kind == k;
+    return n;
+}
+
+static void test_barn_takes_loose_cows() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 21, barn_params());
+    CHECK(s.start(80, 80));
+    CHECK(s.loose_cows() == 4 && s.cows_total() == 4);
+    const int b = barn_at(s, 0);
+    CHECK(b >= 0);
+    if (b < 0) return;
+    run_to_day(s, s.day_of_year() + 1);
+    CHECK(s.buildings()[b].cows == 4 && s.loose_cows() == 0 && s.cows_total() == 4);
+    SettlementParams p = barn_params();
+    p.start_cows = 8;
+    Settlement s2(mild_valley(), d, default_building_types(), 21, p);
+    CHECK(s2.start(80, 80));
+    const int b2 = barn_at(s2, 0);
+    run_to_day(s2, s2.day_of_year() + 1);
+    CHECK(s2.buildings()[b2].cows == 6 && s2.loose_cows() == 2 && s2.cows_total() == 8);
+}
+
+// Uten fjøs sulter kyrne hver vinterdag: én dør hver 15. dag fra dag 210
+static void test_loose_cows_starve() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 21, barn_params());
+    CHECK(s.start(80, 80));
+    run_to_day(s, 223);
+    CHECK(s.loose_cows() == 4);
+    run_to_day(s, 269);
+    CHECK(s.loose_cows() == 0 && s.cows_died_year() == 4);
+    CHECK(count_events(s.take_events(), EventKind::CowDied) == 4);
+    CHECK(s.books_ok());
+}
+
+static void test_barn_feeds_in_winter() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 21, barn_params());
+    CHECK(s.start(80, 80));
+    const int b = barn_at(s, 0);
+    run_to_day(s, 209);
+    s.debug_set_hay(b, 60);
+    run_to_day(s, 219);  // dag 210–219: 6 kyr (2 kalver dag 60) × 0,5 × 10 dager
+    CHECK(s.buildings()[b].hay == 30 && s.buildings()[b].hungry_days == 0 && s.consumed(Good::Hay) == 30);
+    CHECK(s.buildings()[b].cows == 6 && s.books_ok());
+    Settlement h(mild_valley(), d, default_building_types(), 21, barn_params());
+    CHECK(h.start(80, 80));
+    const int hb = barn_at(h, 0);
+    run_to_day(h, 223);
+    CHECK(h.buildings()[hb].cows == 6 && h.buildings()[hb].hungry_days == 14);
+    run_to_day(h, 224);
+    CHECK(h.buildings()[hb].cows == 5 && h.buildings()[hb].hungry_days == 0 && h.cows_died_year() == 1);
+}
+
+// Utenom vinteren eter kyrne ikke høy og sulter ikke; sultedagene nullstilles når vinteren er over
+static void test_barn_no_food_outside_winter() {
+    PeopleData d = test_people_data();
+    SettlementParams p = barn_params();
+    p.cow_starve_days = 1000;
+    Settlement s(mild_valley(), d, default_building_types(), 21, p);
+    CHECK(s.start(80, 80));
+    const int b = barn_at(s, 0);
+    run_to_day(s, 100);
+    run_to_day(s, 130);
+    CHECK(s.buildings()[b].cows == 6 && s.buildings()[b].hungry_days == 0 && s.consumed(Good::Hay) == 0);
+    run_to_day(s, 364);
+    CHECK(s.buildings()[b].hungry_days == 155 && s.buildings()[b].cows == 6);
+    run_to_day(s, 0);
+    CHECK(s.buildings()[b].hungry_days == 0);
+}
+
+static void test_barn_makes_cheese() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 21, barn_params());
+    CHECK(s.start(80, 80));
+    const int b = barn_at(s, 2);
+    run_to_day(s, 41);
+    std::printf("fjøs: %lld ost på 40 dager, %d i lager, %d i stakken\n", static_cast<long long>(s.produced(Good::Cheese)),
+                s.stock_totals()[gi(Good::Cheese)], s.buildings()[b].cheese_stack);
+    CHECK(s.produced(Good::Cheese) >= 30);
+    CHECK(s.stock_totals()[gi(Good::Cheese)] > 0);
+    CHECK(s.books_ok());
+}
+
+// Fjøsarbeiderne henter høy før de yster: seks kyr sulter ikke når lageret har høy
+static void test_barn_fetches_hay_first() {
+    PeopleData d = test_people_data();
+    SettlementParams p = barn_params();
+    p.start_cows = 6;
+    Settlement s(mild_valley(), d, default_building_types(), 21, p);
+    CHECK(s.start(80, 80));
+    const int b = barn_at(s, 2);
+    run_to_day(s, 180);
+    s.debug_add(0, Good::Hay, 120);
+    run_to_day(s, 209);
+    CHECK(s.buildings()[b].hay == 60);
+    bool fed = true;
+    while (s.day_of_year() < 240) {
+        s.step();
+        fed = fed && s.buildings()[b].hungry_days == 0;
+    }
+    CHECK(fed && s.buildings()[b].cows == 6);
+    CHECK(s.books_ok());
+}
+
+// Høy hentes også rett fra slåttengas stakk
+static void test_barn_fetch_from_meadow() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 21, barn_params());
+    CHECK(s.start(80, 80));
+    const int m = make_done(s, "slatteng", s.origin_x() - 14, s.origin_y(), 4);
+    const int b = barn_at(s, 2);
+    CHECK(m >= 0 && b >= 0);
+    if (m < 0 || b < 0) return;
+    bool from_meadow = false, books = true;
+    while (s.day_of_year() < 150) {
+        s.step();
+        for (const Agent& a : s.agents()) from_meadow = from_meadow || (a.job.kind == JobKind::FetchHay && a.job.building == m);
+        if (s.tick() % 100 == 0) books = books && s.books_ok() && s.buildings()[m].grain_stack >= 0;
+    }
+    CHECK(from_meadow && books);
+    CHECK(s.buildings()[b].hay == 60);
+}
+
+static void test_barn_calves() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 21, barn_params());
+    CHECK(s.start(80, 80));
+    const int b = barn_at(s, 0);
+    run_to_day(s, 59);
+    CHECK(s.buildings()[b].cows == 4);
+    run_to_day(s, 60);
+    CHECK(s.buildings()[b].cows == 6 && s.calves_year() == 2);
+    CHECK(count_events(s.take_events(), EventKind::Calves) == 1);
+    SettlementParams p = barn_params();
+    p.start_cows = 6;
+    Settlement full(mild_valley(), d, default_building_types(), 21, p);
+    CHECK(full.start(80, 80));
+    const int fb = barn_at(full, 0);
+    run_to_day(full, 60);  // fullt fjøs: ingen kalver
+    CHECK(full.buildings()[fb].cows == 6 && full.calves_year() == 0);
+}
+
+// Riving: kyrne blir løse, høyet i fjøset er tapt, høy på vei leveres til lager; ost i stakken stopper riving
+static void test_barn_demolish() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 21, barn_params());
+    CHECK(s.start(80, 80));
+    const int b = barn_at(s, 2);
+    bool reason = false;
+    while (s.day_of_year() < 30) {
+        s.step();
+        if (s.buildings()[b].cheese_stack > 0) reason = reason || s.demolish_block_reason(b) == "Fjøset har ost i stakken";
+    }
+    CHECK(reason);
+    s.command_set_workers(b, 0);   // ingen ost til lageret blir fullt; oststakken bæres bort
+    run_to_day(s, 190);
+    CHECK(s.buildings()[b].cheese_stack == 0);
+    s.command_set_workers(b, 2);
+    s.debug_add(0, Good::Hay, 200);
+    bool carrying = false;
+    for (int t = 0; t < 4000 && !carrying; ++t) {
+        s.step();
+        for (const Agent& a : s.agents()) carrying = carrying || (a.job.kind == JobKind::FetchHay && a.job.stage == 1);
+    }
+    CHECK(carrying && s.demolish_block_reason(b).empty());
+    CHECK(make_done(s, "lager", s.origin_x() - 12, s.origin_y() + 12, 0) >= 0);  // startlageret er overfylt av testen
+    const int hay = s.buildings()[b].hay;
+    const int64_t lost = s.lost(Good::Hay);
+    s.command_demolish(b);
+    s.step();
+    CHECK(s.buildings()[b].state == BuildingState::Removed);
+    CHECK(s.loose_cows() == 6 && s.lost(Good::Hay) == lost + hay);
+    for (int t = 0; t < 1000; ++t) s.step();
+    int held = 0;
+    for (const Agent& a : s.agents()) held += a.carry_good == Good::Hay ? a.carry : 0;
+    CHECK(held == 0 && s.books_ok());
+}
+
+static void test_cheese_stack_drains() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 21, barn_params());
+    CHECK(s.start(80, 80));
+    const int b = barn_at(s, 2);
+    for (int t = 0; t < 6000 && s.buildings()[b].cheese_stack < 3; ++t) s.step();
+    s.command_set_workers(b, 0);
+    for (int t = 0; t < 1500 && s.buildings()[b].cheese_stack > 0; ++t) s.step();
+    CHECK(s.buildings()[b].cheese_stack == 0);
+    CHECK(s.demolish_block_reason(b).empty());
+}
+
 // M8: kornlåve og stabbur tar bare korn
 static void test_store_accepts() {
     PeopleData d = test_people_data();
@@ -3277,6 +3481,16 @@ int main() {
     test_goods_m9();
     test_meadow_ripens_once();
     test_meadow_hay();
+    test_barn_takes_loose_cows();
+    test_loose_cows_starve();
+    test_barn_feeds_in_winter();
+    test_barn_no_food_outside_winter();
+    test_barn_makes_cheese();
+    test_barn_fetches_hay_first();
+    test_barn_fetch_from_meadow();
+    test_barn_calves();
+    test_barn_demolish();
+    test_cheese_stack_drains();
     test_store_accepts();
     test_build_with_stone();
     test_build_waits_for_stone();
