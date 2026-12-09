@@ -69,7 +69,14 @@ func _init() -> void:
 	assert(p6["genes"].size() == 5 and String(p6["genes"][0]["alleles"]).length() == 2)
 	var tree: Dictionary = s.get_family_tree(0)
 	assert(tree.has("children") and tree.has("parents") and tree.has("grandparents") and tree["self"].size() == 1)
-	# M7: lagring og lasting
+	# M7: oversikt, riving og lagring
+	var ov: Dictionary = s.get_overview()
+	assert(ov.has("food_days") and ov["grain"] > 0 and ov["grain"] <= 900 and ov["food_days"] > 0 and ov["adults"] + ov["children"] + ov["elders"] == 50)
+	assert(s.get_demolish_reason(0) != "")
+	assert(s.get_demolish_reason(99) != "")
+	s.demolish(1)
+	s.step(1)
+	assert(s.get_buildings()[1]["state"] == "revet")
 	var bytes: PackedByteArray = s.save_state()
 	assert(bytes.size() > 0)
 	var s2 := SotsSettlement.new()

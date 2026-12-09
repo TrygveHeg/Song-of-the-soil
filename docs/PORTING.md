@@ -133,3 +133,16 @@ Design: `docs/superpowers/specs/2026-12-09-m6-familier-og-arv-design.md`, plan: 
 1. [ ] Humør og sorg ved dødsfall i familien; utholdende og trassig får virkning
 2. [ ] Mutasjoner, innavlsrisiko, regionale trekk
 3. [ ] Grunnleggersøsken kan få samme fornavn
+
+## M7 – Lagring, grensesnitt og balanse ✅
+Design: `docs/superpowers/specs/2026-12-10-m7-lagring-grensesnitt-balanse-design.md`, plan: `docs/superpowers/plans/2026-12-10-m7-lagring-grensesnitt-balanse.md`.
+- [x] `generate_founders` legger til familier i stedet for å henge (M3 #7)
+- [x] Lagring og lasting i C++ (`core/src/settlement_save.cpp`, `core/include/sots/serialize.hpp`)
+- [x] Riving og avbrutte tomter (`core/src/settlement_build.cpp`)
+- [x] Bygdeoversikt (`Settlement::overview`) og balansetest over to vintre
+- [x] Godot: hovedmeny (ny hovedscene), pausemeny, lagringsfiler (`save_game.gd`), autolagring, Riv-knapp, «Bygda»-panel
+
+### Gjenstår / ideer
+1. [ ] M8: stein, steinbrudd, kornlåve, stabbur
+2. [ ] Flere lagringer med navn; lagre kontinentkartets visning
+3. [ ] Balanse for flere daler og regioner

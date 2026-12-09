@@ -22,9 +22,10 @@ core/          Ren C++17, ingen Godot-avhengighet. All simulering og kartgenerer
                  objects.cpp, pathfinding.cpp, people.cpp, settlement.cpp (nybyggere, M3),
                  buildings.cpp, settlement_jobs.cpp (bygg, arbeid og varer, M4),
                  settlement_needs.cpp (kalender og behov), settlement_farm.cpp (åker, ved, hus, M5),
-                 settlement_family.cpp (partnere, fødsler, arv, alderdom, M6)
+                 settlement_family.cpp (partnere, fødsler, arv, alderdom, M6),
+                 settlement_save.cpp (lagring), settlement_build.cpp (riving, M7)
   tools/         mapgen_cli.cpp – genererer kart fra kommandolinjen og skriver PPM-bilder
-  tests/         test_core.cpp (kart) og test_sim.cpp (M3–M6) – enkle tester uten rammeverk (ctest)
+  tests/         test_core.cpp (kart) og test_sim.cpp (M3–M7) – enkle tester uten rammeverk (ctest)
 extension/     GDExtension: tynt lag mellom core og Godot
   godot-cpp/     git-submodul (gren 4.5, fungerer med Godot 4.5+ inkl. 4.7)
   src/           register_types.cpp, sots_world.{h,cpp} (SotsWorld), sots_valley.{h,cpp} (SotsValley),
@@ -32,8 +33,10 @@ extension/     GDExtension: tynt lag mellom core og Godot
   SConstruct     bygger core + extension til game/bin/
 game/          Godot-prosjektet (åpne game/project.godot)
   bin/           sots.gdextension + kompilerte biblioteker (ikke i git)
-  scenes/        map_view.tscn – kontinentkart (M1), valley_view.tscn – dalkart (M2)
-  scripts/       map_view.gd, valley_view.gd, people_data.gd (leser data/*.json),
+  scenes/        main_menu.tscn – hovedmeny og hovedscene (M7), map_view.tscn – kontinentkart (M1),
+                 valley_view.tscn – dalkart (M2)
+  scripts/       main_menu.gd, map_view.gd, valley_view.gd, people_data.gd (leser data/*.json),
+                 save_game.gd (lagringsfiler i user://saves/, M7),
                  buildings_layer.gd (tegner bygg, tomter, stabler, stokker, åker og ved, M4–M5)
   data/          names.json, traits.json, genes.json, buildings.json (byggtyper, M4),
                  goods.json (varer, M5)
@@ -81,6 +84,8 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M4 (økonomi): ferdig – lager, tømmerhogst, tømmerhus, hogst, bæring, bygging, husholdninger flytter inn.
 - M5 (behov og årstider): ferdig – årstider, kulde, sult/varme/helse, død, åker, vedskjul, oppvarming.
 - M6 (familier og arv): ferdig – leveår, partnere, fødsler, genarv, egenskaper med virkning, alderdom, slektstre.
+- M7 (lagring, grensesnitt, balanse): ferdig – hovedmeny, pausemeny, lagring/autolagring, riving, bygdeoversikt.
+  Neste: M8 (stein og lagerbygg).
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -112,6 +117,13 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `kTicksPerYear`). `get_person` har `pregnant`, `genes` (`{name, alleles, expressed}`), `siblings`,
   `stunted`; `get_family_tree(id)` gir `grandparents/parents/self/partner/siblings/children/grandchildren`.
   Personer legges til underveis (fødsler): alle per-person-vektorer vokser, id endres aldri.
+  M7: `save_state()` → bytes, `load_state(valley, data, bytes)` → bool (beholder bygda ved feil,
+  `get_load_error()`), `demolish(id)` (kommando), `get_demolish_reason(id)` ("" = kan rives),
+  `get_overview()` (`adults/children/elders/houses/beds/beds_used/homeless/grain/firewood/
+  grain_per_day/firewood_per_day/food_days/firewood_days/births_year/deaths_year`); `get_buildings()`
+  har tilstand `revet`. Nytt felt i `Settlement` som endres underveis må også i `settlement_save.cpp`
+  (og helst i `state_hash`), ellers blir lastet spill et annet. `class_name`-skript (`SaveGame`) krever
+  `godot --headless --path game --import` før skripttestene ser dem første gang.
 - Når Godot-editoren er åpen, er `game/bin/libsots…dll` låst. Gi den nytt navn (`.dll.old`) før
   `scons`, og slett `.old`-fila når editoren er lukket.
 - Veisøk har et telt budsjett (`SettlementParams::path_budget`, 6000 utvidede ruter per tick) i

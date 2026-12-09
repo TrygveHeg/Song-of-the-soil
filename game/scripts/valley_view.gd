@@ -11,7 +11,7 @@ extends Node2D
 ## hendelser), behov i personpanelet, åker/vedskjul/hus i byggpanelet, og «Bygda er tom» når alle er døde.
 ## M7: Esc lukker først modus og paneler, deretter åpnes pausemenyen (Fortsett, Lagre, Last inn, Tilbake til
 ## kontinentet, Hovedmeny). Å forlate en bygd som ikke er lagret siden siste tick krever bekreftelse.
-## Autolagring dag 0 hvert år fra år 2.
+## Autolagring dag 0 hvert år fra år 2. «Riv» i byggpanelet; «Bygda» (B) viser folk, hus, mat og ved i dager.
 
 signal closed
 signal to_main_menu
@@ -104,6 +104,8 @@ var _pending_leave := Callable()
 @onready var pause_note: Label = $UI/Pause/VBox/Note
 @onready var load_list: VBoxContainer = $UI/Pause/VBox/LoadList
 @onready var confirm: ConfirmationDialog = $UI/Confirm
+@onready var overview_panel: PanelContainer = $UI/Overview
+@onready var demolish_button: Button = $UI/Building/VBox/Demolish
 
 
 ## Kalles før scenen legges inn i treet
@@ -127,6 +129,9 @@ func _ready() -> void:
 	$UI/Building/VBox/Workers/Minus.pressed.connect(func(): _change_workers(-1))
 	$UI/Building/VBox/Workers/Plus.pressed.connect(func(): _change_workers(1))
 	$UI/GameOver/VBox/Back.pressed.connect(func(): confirm_leave(func(): closed.emit()))
+	$UI/Building/VBox/Demolish.pressed.connect(_on_demolish)
+	$UI/Panel/VBox/OverviewButton.pressed.connect(func(): show_overview(not overview_panel.visible))
+	$UI/Overview/VBox/Close.pressed.connect(func(): show_overview(false))
 	$UI/Pause/VBox/Resume.pressed.connect(func(): show_pause_menu(false))
 	$UI/Pause/VBox/Save.pressed.connect(func():
 		var path := save_now()
@@ -279,7 +284,58 @@ func _begin(s: SotsSettlement) -> void:
 	_build_menu()
 	resources.visible = true
 	warnings.visible = true
+	$UI/Panel/VBox/OverviewButton.visible = true
 	refresh_buildings()
+
+
+## «Tømmer: 30   Ved: 40 (12 dager)   Korn: 900 (85 dager)   Folk: 50». Dagene regnes av all ved og alt
+## korn i bygda (også i stakker, skjul, hus og det som bæres).
+func resources_text() -> String:
+	var st: Dictionary = settlement.get_stock_totals()
+	var ov: Dictionary = settlement.get_overview()
+	return "Tømmer: %d   Ved: %d%s   Korn: %d%s   Folk: %d" % [st["tommer"], st["ved"], _days(ov["firewood_days"]),
+		st["korn"], _days(ov["food_days"]), settlement.get_alive_count()]
+
+
+## « (12 dager)», tom når forbruket er 0
+static func _days(d: float) -> String:
+	return "" if d < 0.0 else " (%d dager)" % floori(d)
+
+
+func show_overview(on: bool) -> void:
+	overview_panel.visible = on and settlement != null
+	if overview_panel.visible:
+		$UI/Overview/VBox/Text.text = overview_text()
+
+
+func overview_text() -> String:
+	if settlement == null:
+		return ""
+	var o: Dictionary = settlement.get_overview()
+	var lines: Array[String] = [
+		"Folk: %d voksne, %d barn, %d gamle" % [o["adults"], o["children"], o["elders"]],
+		"Hus: %d, senger %d (%d brukt)" % [o["houses"], o["beds"], o["beds_used"]],
+		"Husløse: %d" % o["homeless"],
+		"Mat: %d korn, %.1f per dag%s" % [o["grain"], o["grain_per_day"], _days_long(o["food_days"])],
+		"Ved: %d, %.1f per vinterdag%s" % [o["firewood"], o["firewood_per_day"], _days_long(o["firewood_days"])],
+		"I år: %d fødsler, %d dødsfall" % [o["births_year"], o["deaths_year"]],
+	]
+	return "\n".join(lines)
+
+
+## « – holder i 85 dager», eller « – ikke i bruk ennå» når forbruket er 0
+static func _days_long(d: float) -> String:
+	return " – ikke i bruk ennå" if d < 0.0 else " – holder i %d dager" % floori(d)
+
+
+## Riv valgt bygg (kommando, utføres neste tick)
+func _on_demolish() -> void:
+	if settlement == null or _selected_building < 0:
+		return
+	if settlement.get_demolish_reason(_selected_building) != "":
+		return
+	settlement.demolish(_selected_building)
+	status.text = "Bygget rives."
 
 
 ## Én knapp per byggtype
@@ -343,8 +399,9 @@ func refresh_buildings() -> void:
 	if settlement == null:
 		return
 	buildings_layer.refresh(settlement)
-	var st: Dictionary = settlement.get_stock_totals()
-	resources.text = "Tømmer: %d   Ved: %d   Korn: %d   Folk: %d" % [st["tommer"], st["ved"], st["korn"], settlement.get_alive_count()]
+	resources.text = resources_text()
+	if overview_panel.visible:
+		$UI/Overview/VBox/Text.text = overview_text()
 	_collect_events()
 	warnings.text = warnings_text()
 	warnings.modulate = COLOR_WARN if warnings.text != "" else Color.WHITE
@@ -407,6 +464,13 @@ func _update_building_panel() -> void:
 	if _selected_building >= bs.size():
 		return
 	var b: Dictionary = bs[_selected_building]
+	if b["state"] == "revet":
+		select_building(-1)
+		return
+	var reason := settlement.get_demolish_reason(_selected_building)
+	demolish_button.disabled = reason != ""
+	demolish_button.tooltip_text = reason
+	demolish_button.text = "Avbryt tomta" if b["state"] == "tomt" else "Riv"
 	var lines: Array[String] = [b["name"], "Tilstand: %s" % ("byggetomt" if b["state"] == "tomt" else "ferdig")]
 	if b["timber_cost"] > 0:
 		lines.append("Tømmer: %d/%d" % [b["timber_delivered"], b["timber_cost"]])
@@ -667,6 +731,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				elif _settle_mode:
 					_settle_mode = false
 					status.text = ""
+				elif overview_panel.visible:
+					show_overview(false)
 				elif person_panel.visible:
 					select_person(-1)
 				elif building_panel.visible:
@@ -675,6 +741,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					show_pause_menu(true)
 			KEY_SPACE:
 				set_speed(_last_speed if speed == 0 else 0)
+			KEY_B:
+				show_overview(not overview_panel.visible)
 			KEY_F1:
 				_debug = not _debug
 				markers.queue_redraw()

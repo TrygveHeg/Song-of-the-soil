@@ -1,4 +1,4 @@
-# Status – kartgenerering, nybyggere, økonomi, behov og familier (M0–M6)
+# Status – kartgenerering, nybyggere, økonomi, behov, familier og spillbar MVP (M0–M7)
 
 *Oppsummering for nye tråder, både i Claude Code og i claude.ai-prosjektet «Song Of The Soil».
 Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/kartgenerering-status.md`.*
@@ -63,6 +63,18 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
   slutter å arbeide. I Godot: gener, «gravid», søsken og slektstre (tre generasjoner, døde med †),
   barn tegnes mindre, hendelser for bryllup og fødsler.
   Design: `docs/superpowers/specs/2026-12-09-m6-familier-og-arv-design.md`.
+- **M7 – Lagring, grensesnitt og balanse:** Spillet starter i en hovedmeny (Nytt spill, Fortsett,
+  Last inn, Avslutt). Bosettingen lagres binært fra C++ (`Settlement::save/load`, «SOTS» versjon 1,
+  all tilstand rått, så `state_hash` er lik etter lasting); Godot skriver én zstd-fil per lagring i
+  `user://saves/` med kontinentets seed og valg og dalens rute, så kontinent og dal lages på nytt.
+  Autolagring dag 0 hvert år fra år 2. Esc i dalen lukker paneler og åpner så pausemenyen (Fortsett,
+  Lagre, Last inn, Tilbake til kontinentet, Hovedmeny); å forlate en ulagret bygd spør først. Bygg kan
+  rives og tomter avbrytes («Riv» i byggpanelet; lager, åker og vedskjul må tømmes først): tomta gir
+  levert tømmer tilbake, et ferdig bygg halve kostnaden. «Bygda» (B) viser voksne/barn/gamle, hus og
+  senger, husløse, mat og ved i dager, fødsler og dødsfall i år; ressurslinja viser dager. Balansen er
+  sjekket med to scriptede spill: med åker lever ≥ 90 % etter to år, uten åker overlever de første
+  vinteren og dør den andre. `generate_founders` henger ikke lenger med mange personer.
+  Design: `docs/superpowers/specs/2026-12-10-m7-lagring-grensesnitt-balanse-design.md`.
 
 ## Rettet etter første kjøring i Godot
 - Forekomster i dalen: antallet fulgte bare kontinentets malmverdier, som er 0 i det meste av
@@ -75,10 +87,11 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 - Generering i bakgrunnstråd, fargeskalaer og tegnforklaring på overlegg, grunnformer fra JSON.
 - Dalkart: spillbarhetskontroll for startsteder, litt stripete bekkemønster i bratte fjordlier.
 
-## Gjenstår etter M6
-- Humør, sorg og sykdom; mutasjoner og innavl. Jakt/fiske. Rive, flytte eller avbryte bygg kommer senere.
-- `generate_founders` henger med mange personer (> ≈ 60 barn, PORTING M3 #7).
-- Balansen er grov (sult på 30 dager, vedforbruk 0,15 per dag per hus); juster etter spilling.
+## Gjenstår etter M7
+- M8 – Stein og lagerbygg: stein, steinbrudd, kornlåve, stabbur.
+- Humør, sorg og sykdom; mutasjoner og innavl. Jakt/fiske. Flytte og oppgradere bygg.
+- Lagringer med annen versjon avvises (ingen konvertering); kontinentkartets visning lagres ikke.
+- Balansen er bare sjekket for én dal (seed 42); juster etter spilling.
 - Plassholdergrafikk: trær fra `tools/make_object_atlas.py`, bygg tegnes med `_draw`; byttes mot ekte sprites.
 
 ## Grensesnitt som nybygger-arbeidet (M3) kan bygge på

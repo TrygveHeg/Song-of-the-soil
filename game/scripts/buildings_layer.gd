@@ -38,7 +38,8 @@ func refresh(s: SotsSettlement) -> void:
 
 func _draw() -> void:
 	for b in _buildings:
-		_draw_building(b)
+		if b["state"] != "revet":
+			_draw_building(b)
 	for g in _ground:
 		_draw_logs(Vector2(g["x"], g["y"]), int(g["count"]))
 

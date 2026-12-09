@@ -60,6 +60,9 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("is_game_over"), &SotsSettlement::is_game_over);
     ClassDB::bind_method(D_METHOD("take_events"), &SotsSettlement::take_events);
     ClassDB::bind_method(D_METHOD("get_place_reason", "type_id", "x", "y"), &SotsSettlement::get_place_reason);
+    ClassDB::bind_method(D_METHOD("demolish", "building_id"), &SotsSettlement::demolish);
+    ClassDB::bind_method(D_METHOD("get_demolish_reason", "building_id"), &SotsSettlement::get_demolish_reason);
+    ClassDB::bind_method(D_METHOD("get_overview"), &SotsSettlement::get_overview);
 }
 
 bool SotsSettlement::start(const Ref<SotsValley>& valley, int x, int y, const Dictionary& data, int64_t seed) {
@@ -73,6 +76,38 @@ bool SotsSettlement::start(const Ref<SotsValley>& valley, int x, int y, const Di
     if (!sim->start(x, y)) return false;
     sim_ = std::move(sim);
     return true;
+}
+
+void SotsSettlement::demolish(int building_id) {
+    ERR_FAIL_COND_MSG(!ready(), "SotsSettlement: kall start() først");
+    sim_->command_demolish(building_id);
+}
+
+String SotsSettlement::get_demolish_reason(int building_id) const {
+    if (!ready()) return String::utf8("Ingen bygd");
+    return String::utf8(sim_->demolish_block_reason(building_id).c_str());
+}
+
+Dictionary SotsSettlement::get_overview() const {
+    Dictionary d;
+    if (!ready()) return d;
+    const sots::Overview o = sim_->overview();
+    d["adults"] = o.adults;
+    d["children"] = o.children;
+    d["elders"] = o.elders;
+    d["houses"] = o.houses;
+    d["beds"] = o.beds;
+    d["beds_used"] = o.beds_used;
+    d["homeless"] = o.homeless;
+    d["grain"] = o.grain;
+    d["firewood"] = o.firewood;
+    d["grain_per_day"] = o.grain_per_day;
+    d["firewood_per_day"] = o.firewood_per_day;
+    d["food_days"] = o.food_days;
+    d["firewood_days"] = o.firewood_days;
+    d["births_year"] = o.births_year;
+    d["deaths_year"] = o.deaths_year;
+    return d;
 }
 
 PackedByteArray SotsSettlement::save_state() const {
@@ -468,7 +503,7 @@ Array SotsSettlement::get_buildings() const {
         d["y"] = b.y;
         d["w"] = t.w;
         d["h"] = t.h;
-        d["state"] = b.state == sots::BuildingState::Done ? "ferdig" : "tomt";
+        d["state"] = b.state == sots::BuildingState::Done ? "ferdig" : b.state == sots::BuildingState::Removed ? "revet" : "tomt";
         d["timber_delivered"] = b.timber_delivered;
         d["timber_cost"] = t.cost_timber;
         d["work_done"] = b.work_done;

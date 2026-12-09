@@ -80,6 +80,11 @@ autowrap_mode = 3
 visible = false
 layout_mode = 2
 
+[node name="OverviewButton" type="Button" parent="UI/Panel/VBox"]
+visible = false
+layout_mode = 2
+text = "Bygda (B)"
+
 [node name="BuildMenu" type="VBoxContainer" parent="UI/Panel/VBox"]
 visible = false
 layout_mode = 2
@@ -165,6 +170,10 @@ layout_mode = 2
 [node name="Plus" type="Button" parent="UI/Building/VBox/Workers"]
 layout_mode = 2
 text = "+"
+
+[node name="Demolish" type="Button" parent="UI/Building/VBox"]
+layout_mode = 2
+text = "Riv"
 
 [node name="Resources" type="Label" parent="UI"]
 visible = false
@@ -265,9 +274,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -200.0
-offset_top = -180.0
+offset_top = -110.0
 offset_right = 200.0
-offset_bottom = 180.0
+offset_bottom = 110.0
 grow_horizontal = 2
 grow_vertical = 2
 
@@ -313,3 +322,33 @@ title = "Forlate bygda?"
 ok_button_text = "Forlat"
 cancel_button_text = "Bli"
 dialog_text = "Bygda er ikke lagret siden siste endring. Vil du forlate den likevel?"
+
+[node name="Overview" type="PanelContainer" parent="UI"]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -210.0
+offset_top = -100.0
+offset_right = 210.0
+offset_bottom = 100.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="UI/Overview"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="UI/Overview/VBox"]
+layout_mode = 2
+text = "Bygda"
+horizontal_alignment = 1
+
+[node name="Text" type="Label" parent="UI/Overview/VBox"]
+layout_mode = 2
+
+[node name="Close" type="Button" parent="UI/Overview/VBox"]
+layout_mode = 2
+focus_mode = 0
+text = "Lukk"
