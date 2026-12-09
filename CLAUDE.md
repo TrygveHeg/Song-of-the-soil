@@ -15,12 +15,13 @@ norsk; identifikatorer (klasser, funksjoner, variabler) på engelsk.
 ```
 core/          Ren C++17, ingen Godot-avhengighet. All simulering og kartgenerering.
   include/sots/  rng.hpp (PCG32), grid.hpp, noise.hpp, hydrology.hpp, world.hpp, render.hpp,
-                 objects.hpp, pathfinding.hpp, people.hpp, settlement.hpp (M3)
+                 objects.hpp, pathfinding.hpp, people.hpp, settlement.hpp (M3), buildings.hpp (M4)
   src/           noise.cpp, hydrology.cpp, world.cpp (trinn 1–5), world_resources.cpp (trinn 6–10),
                  valley.cpp (dalkart, M2), render.cpp, world_internal.hpp,
-                 objects.cpp, pathfinding.cpp, people.cpp, settlement.cpp (nybyggere, M3)
+                 objects.cpp, pathfinding.cpp, people.cpp, settlement.cpp (nybyggere, M3),
+                 buildings.cpp, settlement_jobs.cpp (bygg, arbeid og varer, M4)
   tools/         mapgen_cli.cpp – genererer kart fra kommandolinjen og skriver PPM-bilder
-  tests/         test_core.cpp (kart) og test_sim.cpp (M3) – enkle tester uten rammeverk (ctest)
+  tests/         test_core.cpp (kart) og test_sim.cpp (M3–M4) – enkle tester uten rammeverk (ctest)
 extension/     GDExtension: tynt lag mellom core og Godot
   godot-cpp/     git-submodul (gren 4.5, fungerer med Godot 4.5+ inkl. 4.7)
   src/           register_types.cpp, sots_world.{h,cpp} (SotsWorld), sots_valley.{h,cpp} (SotsValley),
@@ -29,12 +30,13 @@ extension/     GDExtension: tynt lag mellom core og Godot
 game/          Godot-prosjektet (åpne game/project.godot)
   bin/           sots.gdextension + kompilerte biblioteker (ikke i git)
   scenes/        map_view.tscn – kontinentkart (M1), valley_view.tscn – dalkart (M2)
-  scripts/       map_view.gd, valley_view.gd, people_data.gd (leser data/*.json)
-  data/          names.json, traits.json, genes.json
+  scripts/       map_view.gd, valley_view.gd, people_data.gd (leser data/*.json),
+                 buildings_layer.gd (tegner bygg, tomter, stabler og stokker, M4)
+  data/          names.json, traits.json, genes.json, buildings.json (byggtyper, M4)
   shaders/       objects.gdshader – trær og steinblokker
   assets/        objects_atlas.png (plassholder, lages av tools/make_object_atlas.py)
   tests/         smoke_test.gd – røyktest (godot --headless --path game --script res://tests/smoke_test.gd)
-                 settlement_flow_test.gd – bosetting i dalvisningen, headless
+                 settlement_flow_test.gd – bosetting og bygging av et hus i dalvisningen, headless
 prototype/     mapgen.py – Python-referanse for kartgeneratoren (fasit for formlene)
 tools/         make_object_atlas.py – plassholdergrafikk for objekter
 docs/          designdokument.md, PORTING.md (arbeidsliste), STATUS.md (oppsummering)
@@ -72,6 +74,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   spillbarhetskontrollene. Extension og røyktest er kjørt i Godot.
 - M2 (dalkart): generatoren er laget i C++ og testet; dalvisningen åpnes fra kartet.
 - M3 (nybyggere som går): ferdig – bosetting, klokke, veifinning, personer, trær. Se `docs/STATUS.md`.
+- M4 (økonomi): ferdig – lager, tømmerhogst, tømmerhus, hogst, bæring, bygging, husholdninger flytter inn.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -88,6 +91,13 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `get_tick()`, `get_calendar()`, `get_positions()`, `get_states()`, `get_sexes()`, `get_ages()`,
   `get_person(id)`, `get_person_at(x, y, r)`, `get_path(id)`, `get_object_image()`, `command_all_go(x, y)`.
   Godot driver klokka (`valley_view.gd: advance()`); simuleringen er én tråd og deterministisk.
+  M4: `get_building_types()`, `can_place(type_id, x, y)`, `place_building(type_id, x, y)` (kommando,
+  utføres neste tick), `set_workers(id, n)`, `get_buildings()`, `get_building_at(x, y)`,
+  `get_ground_items()`, `get_stock_total()`, `get_carrying()`, `take_object_changes()`; `get_person`
+  har `job` og `task`. Tømmerregnskapet (`start_timber + felt == lager + bakke + båret + levert`)
+  sjekkes hvert tick i testene.
+- Når Godot-editoren er åpen, er `game/bin/libsots…dll` låst. Gi den nytt navn (`.dll.old`) før
+  `scons`, og slett `.old`-fila når editoren er lukket.
 - Veisøk har et telt budsjett (`SettlementParams::path_budget`, 6000 utvidede ruter per tick) i
   stedet for tidsgrense, slik at determinismen holder. Ytelsestesten krever under 4 ms per tick.
 - Generering av 320×448 tar ca. 1,5 s i Release. Flytt den til en bakgrunnstråd

@@ -1,5 +1,6 @@
 extends SceneTree
-## Hele flyten i dalvisningen uten mus: bosett, klokke, valg av nybygger, lang pause, lukk og åpne igjen.
+## Hele flyten i dalvisningen uten mus: bosett, klokke, valg av nybygger, lang pause, bygg et hus
+## (M4), lukk og åpne igjen.
 ## Kjør: godot --headless --path game --script res://tests/settlement_flow_test.gd
 
 const VALLEY_SCENE := preload("res://scenes/valley_view.tscn")
@@ -11,6 +12,29 @@ func _make_view(w: SotsWorld) -> Node:
 	view.setup(w.generate_valley(s0["x"], s0["y"]))
 	root.add_child(view)
 	return view
+
+
+## Nærmeste lovlige plass for et bygg, ring for ring rundt start
+func _find_place(s: SotsSettlement, type_id: String, start: Vector2i) -> Vector2i:
+	for r in 60:
+		for y in range(start.y - r, start.y + r + 1):
+			for x in range(start.x - r, start.x + r + 1):
+				if maxi(absi(x - start.x), absi(y - start.y)) == r and s.can_place(type_id, x, y):
+					return Vector2i(x, y)
+	return Vector2i(-1, -1)
+
+
+func _press(key: Key) -> void:
+	var e := InputEventKey.new()
+	e.keycode = key
+	e.physical_keycode = key
+	e.pressed = true
+	root.push_input(e)
+	await process_frame
+	var r := e.duplicate()
+	r.pressed = false
+	root.push_input(r)
+	await process_frame
 
 
 func _initialize() -> void:
@@ -53,6 +77,42 @@ func _initialize() -> void:
 	view.set_speed(10)
 	view.advance(30.0)
 	assert(view.settlement.get_tick() - t <= 40)
+
+	# M4: tømmerhus og tømmerhogst; Esc i plasseringsmodus avbryter bare plasseringen
+	var s: SotsSettlement = view.settlement
+	var o: Vector2i = s.get_origin()
+	var closes := [0]
+	view.closed.connect(func(): closes[0] += 1)
+	var house_tile := _find_place(s, "tommerhus", o + Vector2i(0, -10))
+	view.begin_placement("tommerhus")
+	assert(view.is_placing())
+	assert(view.place_at(house_tile))
+	assert(view.is_placing(), "blir i plasseringsmodus etter et klikk")
+	await _press(KEY_ESCAPE)
+	assert(not view.is_placing())
+	assert(closes[0] == 0, "Esc i plasseringsmodus lukket dalen")
+	var hut_tile := _find_place(s, "tommerhogst", o + Vector2i(14, 8))
+	view.begin_placement("tommerhogst")
+	assert(view.place_at(hut_tile))
+	view.cancel_placement()
+	s.step(1)
+	var hid := s.get_building_at(house_tile.x, house_tile.y)
+	var uid := s.get_building_at(hut_tile.x, hut_tile.y)
+	assert(hid >= 0 and uid >= 0)
+	s.set_workers(uid, 2)
+	var ticks := 0
+	while s.get_buildings()[hid]["state"] != "ferdig" and ticks < 30000:
+		s.step(200)
+		ticks += 200
+	assert(s.get_buildings()[hid]["state"] == "ferdig", "huset ble ikke ferdig")
+	print("Huset sto etter ", ticks, " tick")
+	view.refresh_buildings()
+	view.select_building(hid)
+	var panel_text: String = view.get_node("UI/Building/VBox/Text").text
+	assert(view.get_node("UI/Building").visible)
+	assert(panel_text.contains("Tømmerhus") and panel_text.contains("Tømmer: 20/20"))
+	assert(view.get_node("UI/Resources").text == "Tømmer: %d" % s.get_stock_total())
+	view.select_building(-1)
 
 	# Lukk dalen og åpne en ny
 	view.closed.emit()

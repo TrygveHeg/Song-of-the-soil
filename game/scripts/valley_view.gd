@@ -5,6 +5,8 @@ extends Node2D
 ## M3: «Bosett» og et venstreklikk starter en bosetting. Klokka drives herfra (advance), simuleringen
 ## ligger i C++ (SotsSettlement). Venstreklikk på en nybygger viser infopanelet. Mellomrom = pause,
 ## F1 = feilsøkingsvisning (sti og mål), G i feilsøkingsvisning = alle går til ruta under musa.
+## M4: byggemeny etter bosetting; valgt bygg følger musa (grønt = lovlig), venstreklikk plasserer,
+## høyreklikk/Esc avbryter. Klikk på et bygg viser byggpanelet. Esc utenfor en modus lukker dalen.
 
 signal closed
 
@@ -31,6 +33,7 @@ const MAX_TICKS_PER_FRAME := 40
 const MAX_BACKLOG_SECONDS := 0.25  # mer etterslep enn dette tas ikke igjen
 const COLOR_MAN := Color(0.35, 0.45, 0.65)
 const COLOR_WOMAN := Color(0.65, 0.33, 0.28)
+const COLOR_LOG := Color(0.58, 0.40, 0.21)
 
 var valley: SotsValley
 var settlement: SotsSettlement = null
@@ -42,6 +45,11 @@ var _settle_mode := false
 var _debug := false
 var _info_timer := 0.0
 var _dragging := false
+var _placing := ""                 # byggtype som plasseres, "" = ingen
+var _types := {}                   # id → {id, name, w, h, cost_timber}
+var _selected_building := -1
+var _object_image: Image
+var _preview_tile := Vector2i(-1, -1)
 
 @onready var terrain: Sprite2D = $Terrain
 @onready var objects: Sprite2D = $Objects
@@ -59,6 +67,14 @@ var _dragging := false
 @onready var person_panel: PanelContainer = $UI/Person
 @onready var person_text: Label = $UI/Person/VBox/Text
 @onready var family_box: VBoxContainer = $UI/Person/VBox/Family
+@onready var buildings_layer: Node2D = $Buildings
+@onready var carry_layer: Node2D = $Carry
+@onready var preview: Node2D = $Preview
+@onready var build_menu: VBoxContainer = $UI/Panel/VBox/BuildMenu
+@onready var building_panel: PanelContainer = $UI/Building
+@onready var building_text: Label = $UI/Building/VBox/Text
+@onready var workers_row: HBoxContainer = $UI/Building/VBox/Workers
+@onready var resources: Label = $UI/Resources
 
 
 ## Kalles før scenen legges inn i treet
@@ -79,6 +95,10 @@ func _ready() -> void:
 	$UI/Panel/VBox/Speed/X1.pressed.connect(func(): set_speed(1))
 	$UI/Panel/VBox/Speed/X3.pressed.connect(func(): set_speed(3))
 	$UI/Panel/VBox/Speed/X10.pressed.connect(func(): set_speed(10))
+	$UI/Building/VBox/Workers/Minus.pressed.connect(func(): _change_workers(-1))
+	$UI/Building/VBox/Workers/Plus.pressed.connect(func(): _change_workers(1))
+	carry_layer.draw.connect(_draw_carry)
+	preview.draw.connect(_draw_preview)
 	# Knappene skal ikke ta tastaturfokus: ellers spiser de mellomrom (pause) og Esc
 	for b in find_children("*", "BaseButton", true, false):
 		(b as BaseButton).focus_mode = Control.FOCUS_NONE
@@ -101,6 +121,7 @@ func _ready() -> void:
 
 ## Trær og steinblokker. Bildet kommer fra dalen før bosetting, og fra bosettingen etterpå.
 func set_object_image(img: Image) -> void:
+	_object_image = img
 	objects.texture = ImageTexture.create_from_image(img)
 	(objects.material as ShaderMaterial).set_shader_parameter("object_map", objects.texture)
 
@@ -133,7 +154,149 @@ func settle_at(tile: Vector2i) -> bool:
 	settlers.multimesh = mm
 	_acc = 0.0
 	_update_settlers()
+	_build_menu()
+	resources.visible = true
+	refresh_buildings()
 	return true
+
+
+## Én knapp per byggtype
+func _build_menu() -> void:
+	_types.clear()
+	for t in settlement.get_building_types():
+		_types[t["id"]] = t
+		var b := Button.new()
+		b.text = "%s (%d×%d, %d tømmer)" % [t["name"], t["w"], t["h"], t["cost_timber"]]
+		b.focus_mode = Control.FOCUS_NONE
+		var id: String = t["id"]
+		b.pressed.connect(func(): begin_placement(id))
+		build_menu.add_child(b)
+	build_menu.visible = true
+
+
+func begin_placement(type_id: String) -> void:
+	if settlement == null or not _types.has(type_id):
+		return
+	_placing = type_id
+	status.text = "Plasser %s: venstreklikk, høyreklikk eller Esc avbryter." % _types[type_id]["name"]
+	preview.queue_redraw()
+
+
+func cancel_placement() -> void:
+	_placing = ""
+	status.text = ""
+	preview.queue_redraw()
+
+
+func is_placing() -> bool:
+	return _placing != ""
+
+
+## Øvre venstre hjørne når musa er midt på bygget
+func _placement_tile(p: Vector2) -> Vector2i:
+	var t: Dictionary = _types[_placing]
+	return Vector2i(int(floor(p.x - t["w"] * 0.5 + 0.5)), int(floor(p.y - t["h"] * 0.5 + 0.5)))
+
+
+## Plasserer valgt bygg med øvre venstre hjørne i tile (kommando, utføres ved neste tick).
+## Blir i plasseringsmodus. false om plassen ikke er lovlig.
+func place_at(tile: Vector2i) -> bool:
+	if settlement == null or _placing == "" or not settlement.can_place(_placing, tile.x, tile.y):
+		return false
+	settlement.place_building(_placing, tile.x, tile.y)
+	return true
+
+
+func refresh_buildings() -> void:
+	if settlement == null:
+		return
+	buildings_layer.refresh(settlement)
+	resources.text = "Tømmer: %d" % settlement.get_stock_total()
+	if _selected_building >= 0:
+		_update_building_panel()
+
+
+func select_building(id: int) -> void:
+	_selected_building = id
+	buildings_layer.selected = id
+	building_panel.visible = id >= 0
+	if id >= 0 and selected >= 0:
+		select_person(-1)
+	_update_building_panel()
+	buildings_layer.queue_redraw()
+
+
+func _update_building_panel() -> void:
+	if settlement == null or _selected_building < 0:
+		return
+	var bs: Array = settlement.get_buildings()
+	if _selected_building >= bs.size():
+		return
+	var b: Dictionary = bs[_selected_building]
+	var lines: Array[String] = [b["name"], "Tilstand: %s" % ("byggetomt" if b["state"] == "tomt" else "ferdig")]
+	if b["timber_cost"] > 0:
+		lines.append("Tømmer: %d/%d" % [b["timber_delivered"], b["timber_cost"]])
+	if b["work_total"] > 0:
+		lines.append("Arbeid: %d/%d" % [b["work_done"], b["work_total"]])
+	if b["unreachable"]:
+		lines.append("Kan ikke nås")
+	if b["capacity"] > 0:
+		lines.append("Lager: %d/%d tømmer" % [b["stock"], b["capacity"]])
+	if b["household"] >= 0:
+		var names: Array[String] = []
+		for i in settlement.get_person_count():
+			if settlement.get_person(i)["household"] == b["household"]:
+				names.append(settlement.get_person(i)["first_name"])
+		lines.append("Bor her: husholdning %d (%s)" % [b["household"], ", ".join(names)])
+	if b["slots"] > 0:
+		var names: Array[String] = []
+		for w in b["workers"]:
+			names.append(w["name"])
+		lines.append("Arbeidere: %s" % (", ".join(names) if not names.is_empty() else "ingen"))
+	building_text.text = "\n".join(lines)
+	workers_row.visible = b["slots"] > 0
+	$UI/Building/VBox/Workers/Count.text = "  %d/%d ønsket (av %d)  " % [b["workers"].size(), b["workers_wanted"], b["slots"]]
+
+
+func _change_workers(d: int) -> void:
+	if settlement == null or _selected_building < 0:
+		return
+	var b: Dictionary = settlement.get_buildings()[_selected_building]
+	settlement.set_workers(_selected_building, clampi(int(b["workers_wanted"]) + d, 0, int(b["slots"])))
+
+
+func _draw_preview() -> void:
+	if _placing == "" or settlement == null:
+		return
+	var t: Dictionary = _types[_placing]
+	var ok := settlement.can_place(_placing, _preview_tile.x, _preview_tile.y)
+	var col := Color(0.3, 0.9, 0.3, 0.45) if ok else Color(0.95, 0.25, 0.2, 0.45)
+	var r := Rect2(Vector2(_preview_tile), Vector2(t["w"], t["h"]))
+	preview.draw_rect(r, col)
+	preview.draw_rect(r, Color(col, 0.9), false, 0.12)
+
+
+## Nybyggere som bærer tømmer: en liten stokk ved siden av
+func _draw_carry() -> void:
+	if settlement == null:
+		return
+	var pos := settlement.get_positions()
+	var carry := settlement.get_carrying()
+	for i in pos.size():
+		if carry[i] > 0:
+			var p := pos[i] + Vector2(0.35, -0.55)
+			carry_layer.draw_line(p, p + Vector2(0.7, -0.15), COLOR_LOG, 0.22)
+
+
+## Felte trær: oppdater objektbildet og teksturen
+func _apply_object_changes() -> void:
+	var changes := settlement.take_object_changes()
+	if changes.is_empty() or _object_image == null:
+		return
+	var w := _object_image.get_width()
+	for i in changes:
+		_object_image.set_pixel(i % w, i / w, Color(0, 0, 0))
+	(objects.texture as ImageTexture).update(_object_image)
 
 
 ## 0 = pause, ellers 1, 3 eller 10
@@ -158,6 +321,8 @@ func advance(delta: float) -> void:
 func select_person(id: int) -> void:
 	selected = id
 	person_panel.visible = id >= 0
+	if id >= 0 and _selected_building >= 0:
+		select_building(-1)
 	_update_person_panel()
 	_rebuild_family_buttons()
 	markers.queue_redraw()
@@ -192,8 +357,8 @@ func _update_person_panel() -> void:
 		return
 	var p := settlement.get_person(selected)
 	var t: Vector2i = p["target"]
-	person_text.text = "%s\n%s, %d år\nEgenskaper: %s\nHusholdning %d\nTilstand: %s%s" % [
-		p["name"], p["sex"], p["age"], ", ".join(p["traits"]), p["household"], p["state"],
+	person_text.text = "%s\n%s, %d år\nEgenskaper: %s\nHusholdning %d\nArbeid: %s\nGjør: %s%s" % [
+		p["name"], p["sex"], p["age"], ", ".join(p["traits"]), p["household"], p["job"], p["task"],
 		"  → (%d, %d)" % [t.x, t.y] if p["state"] != "ledig" else ""]
 
 
@@ -251,6 +416,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_zoom(1.15)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
 			_zoom(1.0 / 1.15)
+		elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed and _placing != "":
+			cancel_placement()
 		elif event.button_index in [MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
 			_dragging = event.pressed
 		elif event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
@@ -262,7 +429,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_ESCAPE:
-				closed.emit()
+				if _placing != "":
+					cancel_placement()
+				elif _settle_mode:
+					_settle_mode = false
+					status.text = ""
+				else:
+					closed.emit()
 			KEY_SPACE:
 				set_speed(_last_speed if speed == 0 else 0)
 			KEY_F1:
@@ -277,9 +450,17 @@ func _unhandled_input(event: InputEvent) -> void:
 func _left_click(p: Vector2) -> void:
 	if _settle_mode:
 		settle_at(Vector2i(int(p.x), int(p.y)))
+	elif settlement != null and _placing != "":
+		place_at(_placement_tile(p))
 	elif settlement != null:
 		# Klikkradius i ruter: minst 1,5 rute, og minst ca. 6 piksler på skjermen
-		select_person(settlement.get_person_at(p.x, p.y, maxf(1.5, 6.0 / camera.zoom.x)))
+		var person := settlement.get_person_at(p.x, p.y, maxf(1.5, 6.0 / camera.zoom.x))
+		if person >= 0:
+			select_person(person)
+			return
+		var b := settlement.get_building_at(int(floor(p.x)), int(floor(p.y)))
+		select_person(-1)
+		select_building(b)
 
 
 func _process(delta: float) -> void:
@@ -292,9 +473,17 @@ func _process(delta: float) -> void:
 		advance(delta)
 		_update_settlers()
 		_update_clock()
+		_apply_object_changes()
+		carry_layer.queue_redraw()
+		if _placing != "":
+			var tile := _placement_tile(get_global_mouse_position())
+			if tile != _preview_tile:
+				_preview_tile = tile
+				preview.queue_redraw()
 		_info_timer += delta
 		if _info_timer > 0.25:
 			_info_timer = 0.0
+			refresh_buildings()
 			if selected >= 0:
 				_update_person_panel()
 			if _debug:

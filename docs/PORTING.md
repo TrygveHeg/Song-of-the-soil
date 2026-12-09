@@ -85,8 +85,24 @@ Design: `docs/superpowers/specs/2026-12-08-m3-nybyggere-design.md`, plan: `docs/
 2. [ ] Interpolasjon av posisjoner mellom tick (glattere bevegelse på 1×)
 3. [ ] Stiglatting (line-of-sight) om stiene ser for kantete ut
 4. [ ] HPA* om veisøkene blir for trege med flere nybyggere
-5. [ ] Endringsliste for objekter (`objects_version` + endrede ruter, `get_object_changes()`) – utsatt til M4, der hogst endrer objektene
+5. [x] Endringsliste for objekter – løst i M4 (`take_object_changes()`)
 6. [ ] «Alle hit» over hele dalen: 50 like søk tar ca. 2300 tick før alle går. Del ett søk fra målet når M4 får arbeidsordrer
 7. [ ] `generate_founders` med mer enn ca. 110 personer (flere husholdninger), og `Settlement::start()` kalt to ganger
 8. [ ] Utzoomet trelag: tone etter tetthet med mipmaps i stedet for én rute per piksel (kan flimre ved panorering)
-9. [ ] Esc i «Bosett»-modus bør avbryte bosettingen, ikke lukke dalen
+9. [x] Esc i «Bosett»-modus avbryter bosettingen – løst i M4
+
+## M4 – Økonomi (tømmer → hus) ✅
+Design: `docs/superpowers/specs/2026-12-08-m4-okonomi-design.md`, plan: `docs/superpowers/plans/2026-12-08-m4-okonomi.md`.
+- [x] Byggtyper, plassering, byggetomter og kartendringer (`core/src/buildings.cpp`)
+- [x] Tømmer: stokker på bakken, lager, båret, levert; regnskapet testes hvert tick
+- [x] Arbeidsplasser og tømmerhogger, arbeidsfolk og bygging (`core/src/settlement_jobs.cpp`)
+- [x] Stengte stier og mål som ikke kan nås («Kan ikke nås» i 2000 tick)
+- [x] Determinisme (`state_hash` med bygg, varer og jobber) og ytelse med arbeid (< 1 ms snitt, < 4 ms maks)
+- [x] `SotsSettlement`: bygg og varer; `game/data/buildings.json`
+- [x] Godot: byggemeny, forhåndsvisning, byggpanel, ressurslinje, felte trær, båret tømmer
+
+### Gjenstår / ideer
+1. [ ] Ekte sprites for bygg (plassholderne tegnes med `_draw` i `buildings_layer.gd`)
+2. [ ] Arbeidsfolk søker gjennom alle stokker og tomter ved hvert jobbvalg; avgrens søket om det blir mange
+3. [ ] Stokker som havner under et nytt bygg kan ikke hentes (merkes utilgjengelige); flytt dem ut ved plassering
+4. [ ] Rive, flytte og avbryte bygg; flere varer (M5+)

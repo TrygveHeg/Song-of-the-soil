@@ -1,7 +1,7 @@
-# Status – kartgenerering og nybyggere (M0–M3)
+# Status – kartgenerering, nybyggere og økonomi (M0–M4)
 
 *Oppsummering for nye tråder, både i Claude Code og i claude.ai-prosjektet «Song Of The Soil».
-Sist oppdatert: 8. desember 2026. Samme innhold ligger i prosjektet som `status/kartgenerering-status.md`.*
+Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/kartgenerering-status.md`.*
 
 ## Hvor ting ligger
 - **Kode:** https://github.com/TrygveHeg/Song-of-the-soil (gren `main`)
@@ -30,6 +30,16 @@ Sist oppdatert: 8. desember 2026. Samme innhold ligger i prosjektet som `status/
   tegnet med shader. I Godot: «Bosett», hastighet (pause/1×/3×/10×, mellomrom), infopanel med
   familie, F1 feilsøking (sti), G = alle hit. Design: `docs/superpowers/specs/2026-12-08-m3-nybyggere-design.md`.
 
+- **M4 – Økonomi (tømmer → hus):** Bygg fra `game/data/buildings.json`: lager (6×6, gangbart,
+  10 tømmer per rute), tømmerhogst (2×2, 6 tømmer, 4 plasser, radius 40) og tømmerhus (3×3,
+  20 tømmer, 1 husholdning). Startlager med 30 tømmer ved bosettingspunktet. Tømmerhoggere feller
+  trær og bærer stokker til lageret; arbeidsfolk (15–60 år uten fast plass) bærer tømmer til tomter,
+  rydder trær på tomta, bygger og bærer løse stokker til lager. Alt er reservert, så ingen stokk
+  hentes av to og ingen tomt får for mye. Mål som ikke kan nås merkes «Kan ikke nås» i 2000 tick.
+  Ferdig hus → husholdningen med lavest id uten hus flytter inn. I Godot: byggemeny med
+  forhåndsvisning, byggpanel (fremdrift, arbeidere −/+, lager, beboere), «Tømmer: N» øverst,
+  felte trær forsvinner fra kartet. Design: `docs/superpowers/specs/2026-12-08-m4-okonomi-design.md`.
+
 ## Rettet etter første kjøring i Godot
 - Forekomster i dalen: antallet fulgte bare kontinentets malmverdier, som er 0 i det meste av
   lavlandet, så startstedsdalene fikk 0 forekomster. Nå følger antallet forholdene i dalen selv
@@ -41,10 +51,10 @@ Sist oppdatert: 8. desember 2026. Samme innhold ligger i prosjektet som `status/
 - Generering i bakgrunnstråd, fargeskalaer og tegnforklaring på overlegg, grunnformer fra JSON.
 - Dalkart: spillbarhetskontroll for startsteder, litt stripete bekkemønster i bratte fjordlier.
 
-## Gjenstår etter M3
-- Ingen behov, bygg eller årstider ennå (M4/M5). Nybyggerne vandrer tilfeldig rundt hjemmet.
-- Endringsliste for objekter (`get_object_changes`) kommer med hogst i M4.
-- Plassholdergrafikk for trær er tegnet av `tools/make_object_atlas.py`; byttes mot ekte sprites.
+## Gjenstår etter M4
+- Ingen behov, mat eller årstider ennå (M5). Ledige nybyggere vandrer rundt hjemmet.
+- Bare én vare (tømmer). Rive, flytte eller avbryte bygg kommer senere.
+- Plassholdergrafikk: trær fra `tools/make_object_atlas.py`, bygg tegnes med `_draw`; byttes mot ekte sprites.
 
 ## Grensesnitt som nybygger-arbeidet (M3) kan bygge på
 - Dalen (`sots::Valley`, i Godot `SotsValley`): `height_m`, `slope`, `ground` (hav, innsjø, elv,
