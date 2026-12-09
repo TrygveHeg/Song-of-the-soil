@@ -31,6 +31,7 @@ struct Job {
     int target = -1, building = -1, dest_building = -1;
     int ticks_left = 0;
     int stage = 0;   // 0 = på vei for å hente, 1 = på vei for å levere / arbeide
+    int amount = 0;  // Deliver: vektenheter reservert i lageret
 };
 
 // Bevegelsestilstand for én nybygger (indeks = person-id).
@@ -42,7 +43,8 @@ struct Agent {
     std::vector<int> path;    // rute-indekser
     size_t path_i = 0;        // neste punkt på stien
     int wait = 0;             // tick til neste målvalg når ledig
-    int carry = 0;            // tømmer båret (0 eller 1)
+    int carry = 0;            // antall båret (høyst carry for varen)
+    Good carry_good = Good::Timber;
     Job job;
 };
 
@@ -60,7 +62,8 @@ struct SettlementParams {
     int min_region = 10000, origin_search = 50;
     CostParams cost;
     // M4: bygg og arbeid
-    int start_timber = 30, fell_base = 60, fell_per_size = 8, assign_interval = 20;
+    Goods start_goods = {30, 40, 900};   // i startlageret: tømmer, ved, korn
+    int fell_base = 60, fell_per_size = 8, assign_interval = 20;
     int unreachable_ticks = 2000, job_max_expansions = 100000, start_store_search = 30;
     float max_build_slope = 0.3f;
     int work_age_min = 15, work_age_max = 60;
@@ -71,7 +74,8 @@ public:
     Settlement(std::shared_ptr<const Valley> v, const PeopleData& data, uint64_t seed,
                const SettlementParams& p = SettlementParams());
     Settlement(std::shared_ptr<const Valley> v, const PeopleData& data, std::vector<BuildingType> types,
-               uint64_t seed, const SettlementParams& p = SettlementParams());
+               uint64_t seed, const SettlementParams& p = SettlementParams(),
+               std::vector<GoodType> goods = default_goods());
     Settlement(const Settlement&) = delete;
     Settlement& operator=(const Settlement&) = delete;
 
@@ -93,12 +97,21 @@ public:
     bool unreachable(const Building& b) const { return b.unreachable_until > tick_; }  // «Kan ikke nås»
     std::vector<int> take_object_changes();           // rute-indekser med endrede objekter; tømmes
 
-    // Varer (M4: bare tømmer). Regnskap: timber_in_world() == start_timber + timber_felled()
+    // Varer (M5). Regnskap per vare: start + produsert == i verden + forbrukt + tapt (books_ok)
+    const std::vector<GoodType>& goods() const { return goods_; }
     const std::map<int, int>& ground_items() const { return ground_; }  // rute-indeks → stokker
     int carrying(int person) const { return agents_[person].carry; }
-    int stock_total() const;                          // sum i ferdige lagre
-    int64_t timber_felled() const { return timber_felled_; }
-    int64_t timber_in_world() const;                  // lager + bakke + båret + levert til tomter/brukt i bygg
+    Goods stock_totals() const;                       // sum i ferdige lagre
+    int stock_total() const { return stock_totals()[gi(Good::Timber)]; }
+    int store_capacity(const Building& b) const;      // vektenheter
+    int store_free(const Building& b) const;          // kapasitet − brukt − reservert inn (vektenheter)
+    int64_t goods_in_world(Good g) const;             // lagre + bygg + bakke + båret
+    int64_t produced(Good g) const { return produced_[gi(g)]; }
+    int64_t consumed(Good g) const { return consumed_[gi(g)]; }
+    int64_t lost(Good g) const { return lost_[gi(g)]; }
+    bool books_ok() const;
+    int64_t timber_felled() const { return produced_[gi(Good::Timber)]; }
+    int64_t timber_in_world() const { return goods_in_world(Good::Timber); }
     static int timber_yield(int size) { return size < 8 ? 1 : size < 12 ? 2 : 3; }
 
     // Arbeid
@@ -163,7 +176,8 @@ private:
     void release_job(Agent& a);                       // frigjør reservasjoner, jobb = None
     void drop_carry(Agent& a);                        // legg det som bæres på bakken der hun står
     void end_job(int id);                             // jobben er fullført: ledig og klar for ny jobb straks
-    int nearest_store(float x, float y, bool need_space, bool need_stock) const;
+    // Nærmeste ferdige, nåbare lager med plass til need_space vektenheter og (need_stock) vare g å hente
+    int nearest_store(float x, float y, Good g, int need_space, bool need_stock) const;
     int store_tile(const Building& b, float x, float y) const;   // nærmeste lagerrute
     int stand_tile(int tile) const;                   // tre-ruta om framkommelig, ellers nærmeste framkommelige nabo
     bool tile_unreachable(int tile) const;
@@ -181,7 +195,8 @@ private:
     std::vector<int> region_sizes_;
     std::vector<int> object_changes_;
     std::map<int, int> ground_;      // stokker på bakken
-    int64_t timber_felled_ = 0;
+    std::vector<GoodType> goods_;
+    std::array<int64_t, kGoodCount> produced_{}, consumed_{}, lost_{};
     std::vector<int> workplace_;     // per person: bygg-id eller -1
     std::set<int> tree_reserved_;
     std::map<int, int> ground_reserved_;

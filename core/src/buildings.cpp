@@ -7,11 +7,20 @@ namespace sots {
 
 const std::vector<BuildingType>& default_building_types() {
     static const std::vector<BuildingType> t = {
-        {"lager", "Lager", 6, 6, 0, 0, 0, true, 0, 10, 0},
+        {"lager", "Lager", 6, 6, 0, 0, 0, true, 0, 40, 0},
         {"tommerhogst", "Tømmerhogst", 2, 2, 6, 200, 4, false, 40, 0, 0},
         {"tommerhus", "Tømmerhus", 3, 3, 20, 600, 0, false, 0, 0, 1},
     };
     return t;
+}
+
+const std::vector<GoodType>& default_goods() {
+    static const std::vector<GoodType> g = {
+        {"tommer", "Tømmer", 4, 1},
+        {"ved", "Ved", 2, 4},
+        {"korn", "Korn", 1, 5},
+    };
+    return g;
 }
 
 bool placement_ok(const Valley& v, const Grid<uint8_t>& objects, const GridI& occupied, const GridI& regions,

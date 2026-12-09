@@ -13,8 +13,8 @@ Settlement::Settlement(std::shared_ptr<const Valley> v, const PeopleData& data, 
     : Settlement(std::move(v), data, default_building_types(), seed, p) {}
 
 Settlement::Settlement(std::shared_ptr<const Valley> v, const PeopleData& data, std::vector<BuildingType> types,
-                       uint64_t seed, const SettlementParams& p)
-    : v_(std::move(v)), data_(data), p_(p), rng_(seed), types_(std::move(types)) {}
+                       uint64_t seed, const SettlementParams& p, std::vector<GoodType> goods)
+    : v_(std::move(v)), data_(data), p_(p), rng_(seed), types_(std::move(types)), goods_(std::move(goods)) {}
 
 bool Settlement::passable(int x, int y) const { return cost_.inside(x, y) && !std::isinf(cost_(x, y)); }
 
@@ -34,7 +34,9 @@ bool Settlement::start(int origin_x, int origin_y) {
     buildings_.clear();
     object_changes_.clear();
     ground_.clear();
-    timber_felled_ = 0;
+    produced_ = {};
+    consumed_ = {};
+    lost_ = {};
     tree_reserved_.clear();
     ground_reserved_.clear();
     unreachable_tiles_.clear();
@@ -95,19 +97,43 @@ int Settlement::building_at(int x, int y) const {
     return occupied_.inside(x, y) ? occupied_(x, y) : -1;
 }
 
-int Settlement::stock_total() const {
-    int n = 0;
+Goods Settlement::stock_totals() const {
+    Goods n{};
     for (const Building& b : buildings_)
-        if (b.state == BuildingState::Done) n += b.stock;
+        if (b.state == BuildingState::Done)
+            for (int g = 0; g < kGoodCount; ++g) n[g] += b.stock[g];
     return n;
 }
 
-int64_t Settlement::timber_in_world() const {
+int Settlement::store_capacity(const Building& b) const {
+    const BuildingType& t = types_[b.type];
+    return t.w * t.h * t.capacity_per_tile;
+}
+
+int Settlement::store_free(const Building& b) const {
+    int used = b.stock_reserved_in;
+    for (int g = 0; g < kGoodCount; ++g) used += b.stock[g] * goods_[g].weight;
+    return store_capacity(b) - used;
+}
+
+int64_t Settlement::goods_in_world(Good g) const {
+    const int k = gi(g);
     int64_t n = 0;
-    for (const Building& b : buildings_) n += b.stock + b.timber_delivered;
-    for (auto& [i, c] : ground_) n += c;
-    for (const Agent& a : agents_) n += a.carry;
+    for (const Building& b : buildings_) {
+        n += b.stock[k];
+        if (g == Good::Timber) n += b.timber_delivered;
+    }
+    if (g == Good::Timber)
+        for (auto& [i, c] : ground_) n += c;
+    for (const Agent& a : agents_)
+        if (a.carry_good == g) n += a.carry;
     return n;
+}
+
+bool Settlement::books_ok() const {
+    for (int g = 0; g < kGoodCount; ++g)
+        if (p_.start_goods[g] + produced_[g] != goods_in_world(static_cast<Good>(g)) + consumed_[g] + lost_[g]) return false;
+    return true;
 }
 
 std::vector<int> Settlement::take_object_changes() {
@@ -217,7 +243,7 @@ bool Settlement::place_start_store() {
                 place_building(store, x, y);
                 Building& b = buildings_.back();
                 b.state = BuildingState::Done;
-                b.stock = p_.start_timber;
+                b.stock = p_.start_goods;
                 return true;
             }
     return false;
@@ -412,6 +438,7 @@ uint64_t Settlement::state_hash() const {
         mix(&a.tx, sizeof a.tx);
         mix(&a.ty, sizeof a.ty);
         mix(&a.carry, sizeof a.carry);
+        mix(&a.carry_good, sizeof a.carry_good);
         mix(&a.job.kind, sizeof a.job.kind);
         mix(&a.job.target, sizeof a.job.target);
         mix(&a.job.dest_building, sizeof a.job.dest_building);
@@ -431,7 +458,9 @@ uint64_t Settlement::state_hash() const {
         mix(&i, sizeof i);
         mix(&c, sizeof c);
     }
-    mix(&timber_felled_, sizeof timber_felled_);
+    mix(produced_.data(), sizeof produced_);
+    mix(consumed_.data(), sizeof consumed_);
+    mix(lost_.data(), sizeof lost_);
     size_t changes = object_changes_.size();
     mix(&changes, sizeof changes);
     return h;

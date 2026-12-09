@@ -548,7 +548,7 @@ static void test_placement() {
     // Startlageret: ferdig, 30 tømmer, ryddet, og ryddingen står i endringslista
     CHECK(s.buildings().size() == 1);
     const Building& b0 = s.buildings()[0];
-    CHECK(b0.type == store && b0.state == BuildingState::Done && b0.stock == 30);
+    CHECK(b0.type == store && b0.state == BuildingState::Done && b0.stock[0] == 30);
     CHECK(s.objects()(60, 60) == 0);
     std::vector<int> ch = s.take_object_changes();
     CHECK(contains(ch, 60 * 120 + 60));
@@ -767,10 +767,17 @@ static void test_construction() {
     CHECK(s.buildings()[uid].workers.size() == 2);
 }
 
+// M4-tester med et lite lager uten mat: ingen varer ved start (behovene slås av i M5 Task 3)
+static SettlementParams no_needs_params() {
+    SettlementParams p;
+    p.start_goods = {0, 0, 0};
+    return p;
+}
+
 static void test_empty_store() {
     PeopleData d = test_people_data();
     SettlementParams p;
-    p.start_timber = 0;
+    p.start_goods = {0, 40, 900};
     Settlement s(share(make_test_valley(160, 160)), d, default_building_types(), 4, p);
     CHECK(s.start(60, 60));
     const int house = s.type_index("tommerhus");
@@ -794,9 +801,8 @@ static void test_full_store() {
     PeopleData d = test_people_data();
     std::vector<BuildingType> types = default_building_types();
     for (BuildingType& t : types)
-        if (t.id == "lager") { t.w = 2; t.h = 2; t.capacity_per_tile = 1; }  // plass til 4
-    SettlementParams p;
-    p.start_timber = 0;
+        if (t.id == "lager") { t.w = 2; t.h = 2; t.capacity_per_tile = 4; }  // 16 vektenheter: plass til 4 tømmer
+    SettlementParams p = no_needs_params();
     Settlement s(share(forest_valley(160, 0.3, 4, 21)), d, types, 5, p);
     CHECK(s.start(60, 60));
     const int hut = s.type_index("tommerhogst");
@@ -958,11 +964,10 @@ static void test_store_finished_by_woodcutter() {
 // I2: stokker under et nytt bygg flyttes ut, så de kan hentes
 static void test_logs_moved_out_of_building() {
     PeopleData d = test_people_data();
-    SettlementParams p;
-    p.start_timber = 0;
+    SettlementParams p = no_needs_params();
     std::vector<BuildingType> types = default_building_types();
     for (BuildingType& t : types)
-        if (t.id == "lager") { t.w = 2; t.h = 2; t.capacity_per_tile = 1; }  // fullt fort: stokker blir liggende
+        if (t.id == "lager") { t.w = 2; t.h = 2; t.capacity_per_tile = 4; }  // fullt fort: stokker blir liggende
     Settlement s(share(forest_valley(160, 0.3, 4, 21)), d, types, 9, p);
     CHECK(s.start(60, 60));
     const int hut = s.type_index("tommerhogst"), house = s.type_index("tommerhus");
@@ -1061,6 +1066,73 @@ static void test_seasons() {
     }
 }
 
+// Varer og vektet lager: tømmer 4, ved 2, korn 1 per enhet; 40 enheter per rute
+static std::vector<BuildingType> small_store_types() {
+    std::vector<BuildingType> types = default_building_types();
+    for (BuildingType& t : types)
+        if (t.id == "lager") { t.w = 2; t.h = 2; }  // 4 ruter × 40 = 160 enheter
+    return types;
+}
+
+static void test_goods_store() {
+    PeopleData d = test_people_data();
+    CHECK(default_goods().size() == kGoodCount);
+    CHECK(default_goods()[0].id == "tommer" && default_goods()[0].weight == 4 && default_goods()[0].carry == 1);
+    CHECK(default_goods()[1].id == "ved" && default_goods()[1].weight == 2 && default_goods()[1].carry == 4);
+    CHECK(default_goods()[2].id == "korn" && default_goods()[2].weight == 1 && default_goods()[2].carry == 5);
+    Settlement s(share(make_test_valley(120, 120)), d, 1);
+    CHECK(s.start(60, 60));
+    CHECK((s.stock_totals() == Goods{30, 40, 900}));
+    CHECK(s.stock_total() == 30);
+    CHECK(s.books_ok());
+    const Building& b0 = s.buildings()[0];
+    CHECK(s.store_free(b0) == 1440 - (30 * 4 + 40 * 2 + 900));
+    for (int g = 0; g < kGoodCount; ++g) CHECK(s.goods_in_world(static_cast<Good>(g)) == s.stock_totals()[g]);
+
+    // Lager fullt av tømmer: tømmerhoggerne kan ikke levere, stokkene blir på bakken
+    SettlementParams p = no_needs_params();
+    p.start_goods = {40, 0, 0};
+    Settlement f(share(forest_valley(160, 0.3, 4, 21)), d, small_store_types(), 5, p);
+    CHECK(f.start(60, 60));
+    CHECK(f.store_free(f.buildings()[0]) == 0);
+    const int hut = f.type_index("tommerhogst");
+    int hx = 100, hy = 100;
+    while (!f.can_place(hut, hx, hy)) ++hx;
+    f.command_place(hut, hx, hy);
+    f.step();
+    const int id = f.building_at(hx, hy);
+    f.debug_finish_building(id);
+    f.command_set_workers(id, 2);
+    bool books = true;
+    for (int t = 0; t < 1500; ++t) { f.step(); books = books && f.books_ok(); }
+    CHECK(books);
+    CHECK(f.stock_totals()[0] == 40);
+    CHECK(f.timber_felled() > 0);
+    CHECK(f.goods_in_world(Good::Timber) == 40 + f.timber_felled());
+
+    // Lager nesten fullt av korn: 10 enheter ledig gir plass til 2 tømmer (reservert inn teller med)
+    p.start_goods = {0, 0, 150};
+    Settlement g(share(forest_valley(160, 0.3, 4, 21)), d, small_store_types(), 5, p);
+    CHECK(g.start(60, 60));
+    CHECK(g.store_free(g.buildings()[0]) == 10);
+    g.command_place(hut, hx, hy);
+    g.step();
+    g.debug_finish_building(g.building_at(hx, hy));
+    g.command_set_workers(g.building_at(hx, hy), 4);
+    bool over = false;
+    books = true;
+    for (int t = 0; t < 2000; ++t) {
+        g.step();
+        books = books && g.books_ok();
+        over = over || g.store_free(g.buildings()[0]) < 0;
+    }
+    std::printf("vektet lager: tømmer %d, korn %d, ledig %d\n", g.stock_totals()[0], g.stock_totals()[2], g.store_free(g.buildings()[0]));
+    CHECK(books);
+    CHECK(!over);
+    CHECK(g.stock_totals()[0] == 2 && g.stock_totals()[2] == 150);
+    CHECK(g.store_free(g.buildings()[0]) == 2);
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -1087,6 +1159,7 @@ int main() {
     test_logs_moved_out_of_building();
     test_displaced_stays_in_region();
     test_seasons();
+    test_goods_store();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;

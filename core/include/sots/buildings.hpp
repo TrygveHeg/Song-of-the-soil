@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "sots/goods.hpp"
 #include "sots/grid.hpp"
 
 namespace sots {
@@ -16,7 +17,7 @@ struct BuildingType {
     int w = 1, h = 1;
     int cost_timber = 0, work = 0, slots = 0;
     bool walkable = false;
-    int radius = 0, capacity_per_tile = 0, housing = 0;
+    int radius = 0, capacity_per_tile = 0, housing = 0;   // capacity_per_tile i vektenheter (M5)
 };
 
 const std::vector<BuildingType>& default_building_types();  // lager, tommerhogst, tommerhus
@@ -30,7 +31,8 @@ struct Building {
     int work_done = 0;
     int workers_wanted = 0;
     std::vector<int> workers;                               // person-id
-    int stock = 0, stock_reserved_out = 0, stock_reserved_in = 0;  // lager
+    Goods stock{}, stock_reserved_out{};                    // lager: varer, og stk. reservert for henting
+    int stock_reserved_in = 0;                              // lager: vektenheter reservert for levering
     int household = -1;                                     // hus
     int64_t unreachable_until = -1;
 };
