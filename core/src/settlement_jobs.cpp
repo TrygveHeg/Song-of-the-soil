@@ -645,7 +645,7 @@ void Settlement::finish_work(int id) {
             const int n = std::max(1, static_cast<int>(std::lround(t.yield_per_tile * v_->fertility[j.target])));
             b.field[k] = FieldTile::Fallow;
             b.grain_stack += n;
-            produced_[gi(Good::Grain)] += n;
+            produced_[gi(t.crop_good())] += n;
         }
         b.reserved_tile[k] = 0;
     } else if (j.kind == JobKind::Quarry) {

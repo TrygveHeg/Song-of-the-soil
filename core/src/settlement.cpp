@@ -134,7 +134,7 @@ int64_t Settlement::goods_in_world(Good g) const {
         n += b.stock[k];
         if (g == Good::Timber) n += b.timber_delivered;
         if (g == Good::Stone) n += b.stone_delivered + b.stone_stack;
-        if (g == Good::Grain) n += b.grain_stack;
+        if (b.type >= 0 && types_[b.type].field && types_[b.type].crop_good() == g) n += b.grain_stack;  // åker: korn, slåtteng: høy
         if (g == Good::Firewood) n += b.firewood;
         if (g == Good::Timber) n += b.timber_in;
     }

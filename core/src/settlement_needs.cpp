@@ -140,7 +140,7 @@ void Settlement::spoil_day() {
             stock = &b.stock[g];
             avail = b.stock[g] - b.stock_reserved_out[g];   // det noen er på vei for å hente, røres ikke
             factor = t.spoil_factor;
-        } else if (t.field) {
+        } else if (t.field && t.crop_good() == Good::Grain) {   // slåttengas høy svinner ikke
             stock = &b.grain_stack;
             avail = b.grain_stack - b.stack_reserved;
             factor = 1.f;

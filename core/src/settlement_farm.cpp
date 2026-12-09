@@ -56,6 +56,13 @@ void Settlement::field_day_tick() {
             if (lost > 0) events_.push_back({tick_, EventKind::FrostLoss, b.id, lost});
             continue;
         }
+        if (t.meadow) {
+            // M9: graset på slåttenga er modent én dag i året; slått eng står brakk til neste år
+            if (d == p_.field_start_day + t.crop_days)
+                for (FieldTile& f : b.field)
+                    if (f == FieldTile::Fallow) f = FieldTile::Ripe;
+            continue;
+        }
         for (size_t k = 0; k < b.field.size(); ++k)
             if (b.field[k] == FieldTile::Sown && d >= b.sow_day[k] + t.crop_days) b.field[k] = FieldTile::Ripe;
     }
@@ -69,7 +76,7 @@ bool Settlement::job_farmer(int id, Building& b) {
     for (int pass = 0; pass < 2; ++pass) {
         const FieldTile want = pass == 0 ? FieldTile::Ripe : FieldTile::Fallow;
         if (pass == 0 && b.grain_stack >= t.stack_capacity) continue;
-        if (pass == 1 && !sow_allowed(b)) continue;
+        if (pass == 1 && (t.meadow || !sow_allowed(b))) continue;   // slåtteng sås ikke
         int best = -1;
         float best_d = 0;
         for (int k = 0; k < t.w * t.h; ++k) {
@@ -91,20 +98,22 @@ bool Settlement::job_farmer(int id, Building& b) {
 
 bool Settlement::job_from_field(int id) {
     Agent& a = agents_[id];
-    const int carry = goods_[gi(Good::Grain)].carry, weight = goods_[gi(Good::Grain)].weight;
     int best = -1;
     float best_d = 0;
     for (const Building& b : buildings_) {
         const BuildingType& t = types_[b.type];
         if (!t.field || b.state != BuildingState::Done || b.unreachable_until > tick_) continue;
         if (b.grain_stack - b.stack_reserved <= 0) continue;
+        if (nearest_store(a.x, a.y, t.crop_good(), goods_[gi(t.crop_good())].weight, false) < 0) continue;
         float dx = b.x + t.w * 0.5f - a.x, dy = b.y + t.h * 0.5f - a.y, d = dx * dx + dy * dy;
         if (best < 0 || d < best_d) { best = b.id; best_d = d; }
     }
     if (best < 0) return false;
     Building& b = buildings_[best];
+    const Good g = types_[b.type].crop_good();   // korn fra åker, høy fra slåtteng (M9)
+    const int carry = goods_[gi(g)].carry, weight = goods_[gi(g)].weight;
     const int n = std::min(carry, b.grain_stack - b.stack_reserved);
-    const int s = nearest_store(a.x, a.y, Good::Grain, n * weight, false);
+    const int s = nearest_store(a.x, a.y, g, n * weight, false);
     if (s < 0) return false;
     int tile = store_tile(b, a.x, a.y);
     if (tile < 0) return false;

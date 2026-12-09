@@ -2700,6 +2700,72 @@ static void test_goods_m9() {
     CHECK((p.start_goods == Goods{30, 40, 900, 0, 0, 0}));
 }
 
+// M9: slåtteng modnes én gang i året (dag 80), sås aldri og står brakk etter slåtten
+// Kjør til dagen d er behandlet (new_day kjøres i første tick etter dagskiftet)
+static void run_to_day(Settlement& s, int d) {
+    while (s.day_of_year() != d) s.step();
+    s.step();
+}
+
+static void test_meadow_ripens_once() {
+    PeopleData d = test_people_data();
+    Settlement s(share(make_test_valley(160, 160)), d, 16);  // grow_days 150, fertilitet 0,5
+    CHECK(s.start(80, 80));
+    const int m = make_done(s, "slatteng", 95, 80, 0);
+    CHECK(m >= 0);
+    if (m < 0) return;
+    run_to_day(s, 79);
+    CHECK(count_tiles(s.buildings()[m], FieldTile::Fallow) == 64);
+    run_to_day(s, 80);
+    CHECK(count_tiles(s.buildings()[m], FieldTile::Ripe) == 64);
+    s.command_set_workers(m, 4);
+    int t = 0;
+    while (t < 3000 && count_tiles(s.buildings()[m], FieldTile::Fallow) < 64) { s.step(); ++t; }
+    CHECK(count_tiles(s.buildings()[m], FieldTile::Fallow) == 64);
+    const int64_t hay = s.produced(Good::Hay);
+    std::printf("slåtteng: %lld høy fra 64 ruter på %d tick\n", static_cast<long long>(hay), t);
+    CHECK(hay == 64 * 2);
+    run_to_day(s, 90);
+    const int late = make_done(s, "slatteng", 95, 100, 4);  // ferdig etter dag 80: ikke høy før neste år
+    CHECK(late >= 0);
+    if (late < 0) return;
+    bool fallow = true;
+    while (s.day_of_year() < 200) {
+        s.step();
+        fallow = fallow && count_tiles(s.buildings()[late], FieldTile::Fallow) == 64 &&
+                 count_tiles(s.buildings()[m], FieldTile::Fallow) == 64;
+    }
+    CHECK(fallow);
+    CHECK(s.produced(Good::Hay) == hay);
+    CHECK(s.produced(Good::Grain) == 0);
+    CHECK(s.books_ok());
+}
+
+// Slåtteng: aldri sådd, høyet bæres til lager, høy svinner ikke, og riving stoppes av høy i stakken
+static void test_meadow_hay() {
+    PeopleData d = test_people_data();
+    SettlementParams p;
+    p.grain_spoil_per_day = 0.5f;
+    p.hunger_days = 100000;   // kornet svinner bort; ingen skal sulte i hjel i testen
+    Settlement s(share(make_test_valley(160, 160)), d, 16, p);
+    CHECK(s.start(80, 80));
+    const int m = make_done(s, "slatteng", 95, 80, 4);
+    CHECK(m >= 0);
+    if (m < 0) return;
+    bool sown = false, books = true, reason = false;
+    while (s.day_of_year() < 150) {
+        s.step();
+        sown = sown || count_tiles(s.buildings()[m], FieldTile::Sown) > 0;
+        if (s.tick() % 100 == 0) books = books && s.books_ok();
+        if (s.buildings()[m].grain_stack > 0) reason = reason || s.demolish_block_reason(m) == "Slåttenga har høy i stakken";
+    }
+    std::printf("slåtteng: %d høy i lager, %lld tapt\n", s.stock_totals()[gi(Good::Hay)], static_cast<long long>(s.lost(Good::Hay)));
+    CHECK(!sown && books && reason);
+    CHECK(s.stock_totals()[gi(Good::Hay)] > 0);
+    CHECK(s.lost(Good::Hay) == 0);
+    CHECK(s.produced(Good::Grain) == 0);
+}
+
 // M8: kornlåve og stabbur tar bare korn
 static void test_store_accepts() {
     PeopleData d = test_people_data();
@@ -3209,6 +3275,8 @@ int main() {
     test_overview_late_autumn();
     test_stone_good_and_types();
     test_goods_m9();
+    test_meadow_ripens_once();
+    test_meadow_hay();
     test_store_accepts();
     test_build_with_stone();
     test_build_waits_for_stone();
