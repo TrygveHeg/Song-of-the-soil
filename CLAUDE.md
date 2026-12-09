@@ -28,7 +28,7 @@ core/          Ren C++17, ingen Godot-avhengighet. All simulering og kartgenerer
                  settlement_weather.cpp (vær, hesjer, tørking og råte, M10),
                  settlement_decay.cpp (forfall og vedlikehold, M11)
   tools/         mapgen_cli.cpp – genererer kart fra kommandolinjen og skriver PPM-bilder
-  tests/         test_core.cpp (kart) og test_sim.cpp (M3–M13) – enkle tester uten rammeverk (ctest)
+  tests/         test_core.cpp (kart) og test_sim.cpp (M3–M14) – enkle tester uten rammeverk (ctest)
 extension/     GDExtension: tynt lag mellom core og Godot
   godot-cpp/     git-submodul (gren 4.5, fungerer med Godot 4.5+ inkl. 4.7)
   src/           register_types.cpp, sots_world.{h,cpp} (SotsWorld), sots_valley.{h,cpp} (SotsValley),
@@ -94,6 +94,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M11 (byggevalg, grunnmur og forfall): ferdig – størrelse per bygg, grunnmur, forfall, vedlikehold, sammenfall.
 - M12 (seter og stølsdrift): ferdig – seter i utmarka, buføring og heimføring, beite hjemme, mer melk på setra.
 - M13 (bro): ferdig – tømmerbro over vann, områdene slås sammen og deles, folk reddes hjem.
+- M14 (fiske): ferdig – varen fisk, fiskebu ved vann, is på ferskvann om vinteren.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -163,6 +164,11 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   nullstiller «kan ikke nås», `rescue_agents()`). `remove_building` gjør det samme for ferdig bro. Områdenes
   id-er endres ved ny merking – hold aldri på en område-id over en bro som blir ferdig eller forsvinner.
   Lagringsformatet er versjon 7.
+  M14: `Good::Fish` (id `fisk`, `kGoodCount` 8). Typer har `fishery`, `fish_ticks`; bygg har `fish_stack`,
+  `fish_stack_reserved`, `fish_reserved`, `fish_richness`, `fish_sea`. `fishing_water`/`fishery_ok` styrer
+  plassering; `JobKind::Fish` (sist i lista); `job_from_stack` henter fra steinbrudd og fiskebu. Extension: bygg
+  har `fishery`, `fish_stack`, `fish_capacity`, `fish_richness`, `fish_sea`; oversikten har `fish`.
+  Lagringsformatet er versjon 8.
 - Når Godot-editoren er åpen, er `game/bin/libsots…dll` låst. Gi den nytt navn (`.dll.old`) før
   `scons`, og slett `.old`-fila når editoren er lukket.
 - Veisøk har et telt budsjett (`SettlementParams::path_budget`, 6000 utvidede ruter per tick) i

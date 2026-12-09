@@ -297,14 +297,14 @@ func _begin(s: SotsSettlement) -> void:
 	refresh_buildings()
 
 
-## «Tømmer: 30   Ved: 40 (12 dager)   Stein: 0   Korn: 900 (85 dager)   Høy: 0   Ost: 0   Kyr: 4   Folk: 50».
-## Dagene regnes av all ved og all mat (korn og ost) i bygda (også i stakker, skjul, hus og det som bæres).
+## «Tømmer: 30   Ved: 40 (12 dager)   Stein: 0   Korn: 900 (85 dager)   Høy: 0   Ost: 0   Fisk: 0   Kyr: 4   Folk: 50».
+## Dagene regnes av all ved og all mat (korn, ost og fisk) i bygda (også i stakker, skjul, hus og det som bæres).
 func resources_text() -> String:
 	var st: Dictionary = settlement.get_stock_totals()
 	var ov: Dictionary = settlement.get_overview()
-	return "Tømmer: %d   Ved: %d%s   Stein: %d   Korn: %d%s   Høy: %d   Ost: %d   Kyr: %d   Folk: %d" % [st["tommer"],
-		st["ved"], _days(ov["firewood_days"]), st["stein"], st["korn"], _days(ov["food_days"]), st["hoy"], st["ost"],
-		ov["cows"], settlement.get_alive_count()]
+	return "Tømmer: %d   Ved: %d%s   Stein: %d   Korn: %d%s   Høy: %d   Ost: %d   Fisk: %d   Kyr: %d   Folk: %d" % [
+		st["tommer"], st["ved"], _days(ov["firewood_days"]), st["stein"], st["korn"], _days(ov["food_days"]), st["hoy"],
+		st["ost"], st["fisk"], ov["cows"], settlement.get_alive_count()]
 
 
 ## « (12 dager)», tom når forbruket er 0
@@ -333,6 +333,7 @@ func overview_text() -> String:
 		"Høy: %d i hus, %d tørker, %.1f per vinterdag%s" % [o["hay"], o["hay_drying"], o["hay_per_day"],
 			_days_long(o["hay_days"])],
 		"Ost: %d" % o["cheese"],
+		"Fisk: %d" % o["fish"],
 		"Kalver i år: %d, døde kyr i år: %d" % [o["calves_year"], o["cows_died_year"]],
 		"Svinn i år: %d korn" % o["spoiled_year"],
 		"Slitte bygg: %d (under 50 %%)" % o["worn"],
@@ -359,6 +360,14 @@ static func meadow_lines(b: Dictionary, day: int) -> Array[String]:
 	var grazed: float = b.get("grazed", 0.0)
 	if grazed > 0.0:
 		out.append("Beitet: %d %% (kyr hjemme spiser av enga)" % floori(grazed * 100.0 + 0.5))
+	return out
+
+
+## Fiskebua i byggpanelet (M14): fiskevannet (hav fisker hele året, ferskvann islegges om vinteren) og stakken
+static func fishery_lines(b: Dictionary) -> Array[String]:
+	var water := "hav" if b["fish_sea"] else "ferskvann, islagt om vinteren"
+	var out: Array[String] = ["Fiskevann: %d %% (%s)" % [roundi(float(b["fish_richness"]) * 100.0), water]]
+	out.append("Fisk i stakken: %d/%d" % [b["fish_stack"], b["fish_capacity"]])
 	return out
 
 
@@ -597,6 +606,8 @@ func _update_building_panel() -> void:
 		lines.append("Tømmer: %d/%d" % [b["timber_delivered"], b["timber_cost"]])
 	if b["stone_cost"] > 0:
 		lines.append("Stein: %d/%d" % [b["stone_delivered"], b["stone_cost"]])
+	if b.get("fishery", false) and b["state"] == "ferdig":
+		lines.append_array(fishery_lines(b))
 	if b["quarry"]:
 		lines.append("Steinrikhet: %d %%" % roundi(b["quarry_richness"] * 100.0))
 		lines.append("Stein i stakken: %d/%d" % [b["stone_stack"], b["quarry_capacity"]])
@@ -606,8 +617,8 @@ func _update_building_panel() -> void:
 		lines.append("Kan ikke nås")
 	if b["capacity"] > 0:
 		var st: Dictionary = b["stock"]
-		lines.append("Lager: tømmer %d, ved %d, korn %d, stein %d, høy %d, ost %d" % [st["tommer"], st["ved"], st["korn"],
-			st["stein"], st["hoy"], st["ost"]])
+		lines.append("Lager: tømmer %d, ved %d, korn %d, stein %d, høy %d, ost %d, fisk %d" % [st["tommer"], st["ved"],
+			st["korn"], st["stein"], st["hoy"], st["ost"], st["fisk"]])
 		lines.append("Plass: %d/%d brukt" % [b["used"], b["capacity"]])
 		var acc: PackedStringArray = b["accepts"]
 		if not acc.is_empty():

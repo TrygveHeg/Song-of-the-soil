@@ -243,6 +243,13 @@ func _initialize() -> void:
 	# M13: bro må stå på vann
 	assert(view.get_place_reason_text("bro", o + Vector2i(5, 0)).begins_with("en bro må stå på vann"))
 	assert(view.overview_text().contains("på setra"), view.overview_text())
+	# M14: fiskebu
+	var fish_text := "\n".join(view.fishery_lines({"fish_richness": 0.25, "fish_sea": false, "fish_stack": 3, "fish_capacity": 20}))
+	assert(fish_text.contains("Fiskevann: 25 % (ferskvann, islagt om vinteren)") and fish_text.contains("Fisk i stakken: 3/20"), fish_text)
+	assert("\n".join(view.fishery_lines({"fish_richness": 0.6, "fish_sea": true, "fish_stack": 0, "fish_capacity": 20})).contains("Fiskevann: 60 % (hav)"))
+	assert(view.get_place_reason_text("fiskebu", o + Vector2i(5, 0)).begins_with("for lite fiskevann her"))
+	assert(view.overview_text().contains("Fisk: "), view.overview_text())
+	assert(view.resources_text().contains("Fisk: "), view.resources_text())
 	# M10: vær i klokkelinja, hesje i menyen og hesjepanelet
 	view._update_clock()
 	var clock_text: String = view.get_node("UI/Panel/VBox/Clock").text

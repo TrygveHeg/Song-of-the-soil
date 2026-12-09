@@ -476,6 +476,7 @@ String SotsSettlement::job_text(int id) const {
         if (t.field) return String::utf8("åkerarbeider på ") + building_label(wp);
         if (t.firewood_per_timber > 0) return String::utf8("vedhugger ved ") + building_label(wp);
         if (t.quarry) return String::utf8("steinhogger ved ") + building_label(wp);
+        if (t.fishery) return String::utf8("fisker ved ") + building_label(wp);   // M14
         if (t.seter) return String::utf8("budeie ved ") + building_label(wp);   // M12
         if (t.cows_capacity > 0) return String::utf8("fjøsarbeider ved ") + building_label(wp);
         return String::utf8("tømmerhogger ved ") + building_label(wp);
@@ -501,11 +502,13 @@ String SotsSettlement::task_text(int id) const {
             return String::utf8("henter ") + good_name(static_cast<int>(st.hay_rack ? sots::Good::Hay
                                                                            : st.field ? st.crop_good()
                                                                            : st.quarry ? sots::Good::Stone
+                                                                           : st.fishery ? sots::Good::Fish
                                                                            : st.cows_capacity > 0 ? sots::Good::Cheese
                                                                                                   : sots::Good::Firewood)).to_lower() +
                    " fra " + building_label(j.building);
         }
         case sots::JobKind::Quarry: return "bryter stein";
+        case sots::JobKind::Fish: return "fisker";   // M14
         case sots::JobKind::Milk: return "yster";
         case sots::JobKind::HangHay:   // M10
             return j.stage == 0 ? String::utf8("henter gras på ") + building_label(j.building)
@@ -560,6 +563,7 @@ Array SotsSettlement::get_building_types() const {
         d["foundation_ok"] = t.foundation_ok();   // M11
         d["seter"] = t.seter;                     // M12
         d["bridge"] = t.bridge;                   // M13
+        d["fishery"] = t.fishery;                 // M14
         out.push_back(d);
     }
     return out;
@@ -632,6 +636,11 @@ Array SotsSettlement::get_buildings() const {
         d["repairing"] = b.repairing;
         d["seter"] = t.seter;   // M12
         d["bridge"] = t.bridge;   // M13
+        d["fishery"] = t.fishery;   // M14
+        d["fish_stack"] = b.fish_stack;
+        d["fish_capacity"] = t.fishery ? t.stack_capacity : 0;
+        d["fish_richness"] = b.fish_richness;
+        d["fish_sea"] = b.fish_sea;
         d["grazed"] = b.grazed;
         d["ready"] = sim_->hay_ready(b);
         PackedStringArray accepts;

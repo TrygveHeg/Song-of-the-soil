@@ -8,6 +8,7 @@ extends Node2D
 ## M11: grå steinkant rundt bygg med grunnmur; slitte bygg (under 50 %) mørkere med brune råteflekker.
 ## M12: setra – lite hus med torvtak og skigard rundt, kyrne inne i gjerdet og oststakken foran.
 ## M13: bro – tømmerplanker på tvers og mørke rekkverk langs langsidene.
+## M14: fiskebu – lite hus med skifertak og en tørkehjell med fisk ved siden av.
 ## Få bygg, så alt tegnes med _draw; refresh() kalles noen ganger i sekundet fra dalvisningen.
 
 const WALL := Color(0.42, 0.29, 0.18)
@@ -49,6 +50,7 @@ const RACK_POLE := Color(0.38, 0.27, 0.16)
 const GRASS_WET := Color(0.30, 0.55, 0.22)
 const RAIN_VEIL := Color(0.45, 0.55, 0.80, 0.12)
 const SNOW := Color(1.0, 1.0, 1.0, 0.75)
+const FISH := Color(0.70, 0.72, 0.75)   # M14: tørrfisk på hjellen
 
 var selected := -1
 var _buildings: Array = []
@@ -118,6 +120,8 @@ func _draw_building(b: Dictionary) -> void:
 				_draw_seter(b, r)
 			"bro":
 				_draw_bridge(r)
+			"fiskebu":
+				_draw_fishery(b, r)
 			"hesje":
 				_draw_rack(b, r)
 			"vedskjul":
@@ -280,6 +284,22 @@ func _draw_rack(b: Dictionary, r: Rect2) -> void:
 
 
 ## Kyr: brune prikker med en lys flekk, tre i hver rad
+## Fiskebu (M14): hus, og en hjell (to staur og en slå) med fisk som henger – flere jo fullere stakken er
+func _draw_fishery(b: Dictionary, r: Rect2) -> void:
+	_draw_house(r, SHINGLE, WALL_DARK)
+	var x0 := r.end.x + 0.2
+	var x1 := x0 + 1.4
+	var y0 := r.position.y + 0.2
+	draw_line(Vector2(x0, y0), Vector2(x0, y0 + 1.2), RACK_POLE, 0.1)
+	draw_line(Vector2(x1, y0), Vector2(x1, y0 + 1.2), RACK_POLE, 0.1)
+	draw_line(Vector2(x0, y0 + 0.1), Vector2(x1, y0 + 0.1), RACK_POLE, 0.08)
+	var cap := maxi(1, int(b.get("fish_capacity", 20)))
+	var n := ceili(6.0 * float(b.get("fish_stack", 0)) / cap)
+	for i in n:
+		var fx := x0 + 0.2 + 0.2 * i
+		draw_line(Vector2(fx, y0 + 0.15), Vector2(fx, y0 + 0.75), FISH, 0.1)
+
+
 ## Bro (M13): dekke av planker på tvers av lengden, rekkverk langs langsidene
 func _draw_bridge(r: Rect2) -> void:
 	draw_rect(r, LOG)

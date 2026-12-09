@@ -45,10 +45,10 @@ func _init() -> void:
 	print("Bosetting: tick ", s.get_tick(), "  ", s.get_calendar(), "  første nybygger: ", p0["name"], " (", p0["age"], " år, ", p0["state"], ")")
 	# M4: bygg og varer
 	assert(s.get_stock_total() == 30)
-	assert(s.get_building_types().size() == 13)
 	assert(s.get_stock_totals().has("stein"))
 	assert(s.get_stock_totals().has("hoy") and s.get_stock_totals().has("ost"))
 	assert(s.get_stock_totals().has("gras"))   # M10
+	assert(s.get_stock_totals().has("fisk"))   # M14
 	assert(s.get_building_types()[8]["meadow"] and s.get_building_types()[9]["cows_capacity"] == 6)
 	assert(s.get_carrying_goods().size() == 50)
 	assert(s.take_events() is Array)
@@ -60,6 +60,9 @@ func _init() -> void:
 	assert(s.get_building_types()[11]["id"] == "seter" and s.get_building_types()[11]["seter"])
 	assert(s.get_building_types()[12]["id"] == "bro" and s.get_building_types()[12]["bridge"])   # M13
 	assert(not s.get_building_types()[11]["bridge"])
+	assert(s.get_building_types().size() == 14)   # M14
+	assert(s.get_building_types()[13]["id"] == "fiskebu" and s.get_building_types()[13]["fishery"])
+	assert(not s.get_building_types()[12]["fishery"])
 	var near: String = s.get_place_reason("seter", s.get_origin().x + 5, s.get_origin().y)
 	assert(near.begins_with("for nær bygda"), near)
 	var bc: Dictionary = s.get_build_cost("tommerhus", 4, 4, true)
@@ -80,6 +83,7 @@ func _init() -> void:
 	assert(bs[1]["w"] == 4 and bs[1]["h"] == 4 and bs[1]["firewood_capacity"] == 36)   # M11
 	assert(bs[1]["foundation"] and bs[1]["stone_cost"] == 8 and bs[1]["condition"] == 1.0 and not bs[1]["repairing"])
 	assert(not bs[1]["seter"] and bs[1]["grazed"] == 0.0)   # M12
+	assert(not bs[1]["fishery"] and bs[1]["fish_stack"] == 0 and bs[1]["fish_richness"] == 0.0 and not bs[1]["fish_sea"])   # M14
 	assert(s.get_carrying().size() == 50)
 	assert(s.get_person(0).has("job") and s.get_person(0).has("task"))
 	# M6: gener, graviditet, søsken og slektstre
@@ -111,6 +115,7 @@ func _init() -> void:
 	assert(ov.has("hay_drying"))
 	assert(ov.has("worn") and ov["worn"] == 0)   # M11
 	assert(ov.has("cows_seter") and ov["cows_seter"] == 0)   # M12
+	assert(ov.has("fish") and ov["fish"] == 0)   # M14
 	assert(b0.has("hay_rack") and b0.has("dryness") and b0.has("ready"))
 	assert(s.get_demolish_reason(0) != "")
 	assert(s.get_demolish_reason(99) != "")

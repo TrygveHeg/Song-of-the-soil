@@ -200,6 +200,14 @@ Design: `docs/superpowers/specs/2026-12-16-m13-bro-design.md`, plan: `docs/super
 - [x] Lagringsformat versjon 7
 - [x] Godot: bro i menyen, grunner, tegning med planker og rekkverk
 
+## M14 – Fiske ✅
+Design: `docs/superpowers/specs/2026-12-17-m14-fiske-design.md`, plan: `docs/superpowers/plans/2026-12-17-m14-fiske.md`.
+- [x] Varen fisk som mat (`food_store` velger nærmeste av korn, ost og fisk)
+- [x] Fiskebu med fiskevann (`fishing_water`, `fishery_ok`), hav eller ferskvann
+- [x] Fiske (`JobKind::Fish`), is om vinteren, felles henting `job_from_stack`
+- [x] Lagringsformat versjon 8
+- [x] Godot: fisk i ressurslinja, lagerpanel og «Bygda», fiskebupanel, tegning med hjell
+
 ### Gjenstår / ideer (M9)
 1. [x] M12: seter og stølsdrift (kyrne på fjellbeite om sommeren)
 2. [ ] Kyr som egne figurer; beite som tømmes; slakt, kjøtt og skinn
