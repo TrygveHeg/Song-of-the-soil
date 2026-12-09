@@ -120,6 +120,7 @@ bool Settlement::can_place(int type, int x, int y, int w, int h) const {
     if (w < 0) w = t.w;
     if (h < 0) h = t.h;
     if (!t.size_ok(w, h)) return false;
+    if (t.bridge) return bridge_ok(type, x, y, w, h);   // M13: egen regel for bro
     return placement_ok(*v_, objects_, occupied_, regions_, region_sizes_, p_.min_region, p_.max_build_slope,
                         t, x, y, w, h) &&
            field_ok(type, x, y, w, h) && quarry_ok(type, x, y) && seter_ok(type, x, y, w, h);
@@ -138,6 +139,40 @@ bool Settlement::seter_ok(int type, int x, int y, int w, int h) const {
         for (int xx = x; xx < x + w; ++xx)
             if (!regions_.inside(xx, yy) || regions_(xx, yy) != home_region_) return false;
     return true;
+}
+
+int Settlement::bridge_problem(int type, int x, int y, int w, int h) const {
+    if (type < 0 || type >= static_cast<int>(types_.size()) || !types_[type].bridge) return 0;
+    const BuildingType& t = types_[type];
+    if (w < 0) w = t.w;
+    if (h < 0) h = t.h;
+    const Valley& v = *v_;
+    if (x < 0 || y < 0 || x + w > v.w || y + h > v.h) return 1;
+    for (int yy = y; yy < y + h; ++yy)
+        for (int xx = x; xx < x + w; ++xx) {
+            const size_t i = static_cast<size_t>(yy) * v.w + xx;
+            const uint8_t g = v.ground[i];
+            const bool water = v.river[i] || v.lake[i] || g == kGRiver || g == kGLake;
+            if (!water || v.ocean[i] || g == kGOcean || occupied_[i] >= 0) return 1;
+        }
+    // Endene: radene rett utenfor kortsidene (lengden er den lengste siden; 2×2 prøver begge retninger)
+    int best = 2;
+    for (int dir = 0; dir < 2; ++dir) {
+        const bool along_x = dir == 0;
+        if (along_x ? w < h : h < w) continue;
+        bool land = true, home[2] = {true, true};
+        for (int e = 0; e < 2; ++e)
+            for (int k = 0; k < (along_x ? h : w); ++k) {
+                const int ex = along_x ? (e == 0 ? x - 1 : x + w) : x + k;
+                const int ey = along_x ? y + k : (e == 0 ? y - 1 : y + h);
+                if (!passable(ex, ey)) { land = false; continue; }
+                if (regions_(ex, ey) != home_region_) home[e] = false;
+            }
+        if (!land) continue;
+        if (home[0] || home[1]) return 0;
+        best = 3;
+    }
+    return best;
 }
 
 float Settlement::area_factor(const Building& b) const {
@@ -271,7 +306,7 @@ bool Settlement::place_building(int type, int x, int y, int w, int h, bool found
             size_t i = static_cast<size_t>(yy) * v_->w + xx;
             occupied_[i] = b.id;
             trees = trees || is_tree(objects_[i]) || object_kind(objects_[i]) == kOBoulder;
-            if (!t.walkable) {
+            if (!t.walkable && !t.bridge) {   // M13: brotomta beholder vannet (ferdig bro blir vei)
                 cost_[i] = kImpassable;
                 regions_[i] = -1;
             }
@@ -285,7 +320,7 @@ bool Settlement::place_building(int type, int x, int y, int w, int h, bool found
     }
     if (t.quarry) b.quarry_richness = std::min(1.f, quarry_stone(type, x, y));
     buildings_.push_back(b);
-    if (!t.walkable) {
+    if (!t.walkable && !t.bridge) {
         displace_agents(region);
         displace_ground(x, y, b.w, b.h);
     }

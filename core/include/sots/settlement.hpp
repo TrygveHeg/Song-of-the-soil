@@ -210,6 +210,11 @@ public:
     // M12: setra står i utmarka: hele fotavtrykket minst seter_min_dist ruter (Chebyshev) fra opphavet, og i
     // bygdas område. Sann for alle andre typer.
     bool seter_ok(int type, int x, int y, int w = -1, int h = -1) const;
+    // M13: bro – 0 = lov (eller ikke bro), 1 = ikke vann (eller opptatt), 2 = en ende når ikke land, 3 = ingen ende i bygda
+    int bridge_problem(int type, int x, int y, int w = -1, int h = -1) const;
+    bool bridge_ok(int type, int x, int y, int w = -1, int h = -1) const { return bridge_problem(type, x, y, w, h) == 0; }
+    int home_region() const { return home_region_; }
+    const GridI& regions() const { return regions_; }
     const std::vector<BuildingType>& building_types() const { return types_; }
     bool can_place(int type, int x, int y, int w = -1, int h = -1) const;
     bool field_ok(int type, int x, int y, int w = -1, int h = -1) const;      // åker: snitt grow_days ≥ crop_days + margin (andre: true)

@@ -248,6 +248,7 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
         t.hay_capacity = read_int(b, "hay_capacity", 0);
         t.hay_rack = b.get("hay_rack", false);   // M10
         t.seter = b.get("seter", false);         // M12
+        t.bridge = b.get("bridge", false);       // M13
         t.milk_ticks = read_int(b, "milk_ticks", 0);
         Array acc = b.get("accepts", Array());
         for (int k = 0; k < acc.size(); ++k) {
@@ -555,6 +556,7 @@ Array SotsSettlement::get_building_types() const {
         d["hay_rack"] = t.hay_rack;   // M10
         d["foundation_ok"] = t.foundation_ok();   // M11
         d["seter"] = t.seter;                     // M12
+        d["bridge"] = t.bridge;                   // M13
         out.push_back(d);
     }
     return out;
@@ -626,6 +628,7 @@ Array SotsSettlement::get_buildings() const {
         d["condition"] = b.condition;
         d["repairing"] = b.repairing;
         d["seter"] = t.seter;   // M12
+        d["bridge"] = t.bridge;   // M13
         d["grazed"] = b.grazed;
         d["ready"] = sim_->hay_ready(b);
         PackedStringArray accepts;
@@ -803,6 +806,12 @@ String SotsSettlement::get_place_reason(const String& type_id, int x, int y, int
     if (h < 0) h = bt.h;
     if (!bt.size_ok(w, h)) return String::utf8("ugyldig størrelse");
     if (x < 0 || y < 0 || x + w > sim_->cost().w || y + h > sim_->cost().h) return String::utf8("utenfor kartet");
+    switch (sim_->bridge_problem(t, x, y, w, h)) {   // M13
+        case 1: return String::utf8("en bro må stå på vann");
+        case 2: return String::utf8("begge ender må nå land");
+        case 3: return String::utf8("ingen ende når bygda");
+        default: break;
+    }
     if (!sim_->seter_ok(t, x, y, w, h)) {   // M12
         const int ox = sim_->origin_x(), oy = sim_->origin_y();
         const int dx = ox < x ? x - ox : ox > x + w - 1 ? ox - (x + w - 1) : 0;

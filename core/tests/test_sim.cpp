@@ -3623,7 +3623,7 @@ static void test_rack_type() {
     CHECK(g.size() == 7 && kGoodCount == 7);
     CHECK(g[gi(Good::Grass)].id == "gras" && g[6].name == "Gras" && g[6].weight == 2 && g[6].carry == 4);
     const auto& t = default_building_types();
-    CHECK(t.size() == 12);   // M12: seter etter hesja
+    CHECK(t.size() == 13);   // M12: seter etter hesja, M13: bro etter setra
     const BuildingType& h = t[10];
     CHECK(h.id == "hesje" && h.name == "Hesje" && h.w == 1 && h.h == 4 && h.cost_timber == 2 && h.work == 40);
     CHECK(h.hay_rack && h.hay_capacity == 40 && !h.walkable && h.slots == 0 && h.cows_capacity == 0);
@@ -4615,6 +4615,78 @@ static void test_seter_placement() {
     CHECK(s.demolish_block_reason(b).empty());
 }
 
+// ---- M13 oppgave 1: byggtypen bro og plassering ------------------------------------------
+static void test_bridge_type() {
+    const auto& types = default_building_types();
+    const BuildingType* t = nullptr;
+    for (const BuildingType& b : types)
+        if (b.id == "bro") t = &b;
+    CHECK(t != nullptr);
+    if (!t) return;
+    CHECK(t->bridge && t->w == 1 && t->h == 4 && t->cost_timber == 8 && t->work == 100 && !t->walkable);
+    CHECK(t->foundation_ok() && t->size_ok(2, 16) && t->size_ok(16, 2) && t->size_ok(1, 2) && !t->size_ok(1, 17));
+    CHECK(!t->size_ok(3, 4));
+    for (const BuildingType& b : types)
+        if (b.id != "bro") CHECK(!b.bridge);
+}
+
+// Dal 120×80 med ei elv (x 60–62) som deler den; hav øverst i elva, små vann på begge sider.
+// Hver side er under 5000 ruter, så testene bruker river_params (min_region 2000).
+static Valley river_valley(float flow) {
+    Valley v = make_test_valley(120, 80);
+    for (int y = 0; y < 80; ++y)
+        for (int x = 60; x <= 62; ++x) set_river(v, x, y, flow);
+    for (int y = 0; y < 5; ++y)
+        for (int x = 60; x <= 62; ++x) { v.river(x, y) = 0; v.ocean(x, y) = 1; v.ground(x, y) = kGOcean; }
+    set_lake(v, 90, 40); set_lake(v, 91, 40);                 // på andre siden
+    set_lake(v, 20, 60); set_lake(v, 21, 60);                 // hjemme
+    for (int y = 65; y <= 66; ++y)
+        for (int x = 39; x <= 42; ++x) set_lake(v, x, y);    // 4×2: bare loddrett bro med bredde 2 når land
+    return v;
+}
+
+static SettlementParams river_params() {
+    SettlementParams p = calm_params(10);
+    p.min_region = 2000;
+    return p;
+}
+
+static void test_bridge_placement() {
+    PeopleData d = test_people_data();
+    Settlement s(share(river_valley(50.f)), d, default_building_types(), 5, river_params());
+    CHECK(s.start(30, 40));
+    const int bro = s.type_index("bro"), barn = s.type_index("fjos");
+    CHECK(bro >= 0);
+    CHECK(s.bridge_ok(bro, 60, 40, 3, 1) && s.can_place(bro, 60, 40, 3, 1));   // over elva, land i begge ender
+    CHECK(!s.can_place(bro, 59, 40, 3, 1));                                      // én rute på land
+    CHECK(!s.can_place(bro, 30, 30, 1, 4));                                      // på land
+    CHECK(!s.can_place(bro, 60, 40, 2, 1));                                      // enden ligger i vannet
+    CHECK(!s.can_place(bro, 60, 2, 3, 1));                                       // hav
+    CHECK(!s.can_place(bro, 90, 40, 2, 1));                                      // ingen ende i bygda
+    CHECK(s.can_place(bro, 20, 60, 2, 1));                                       // lite vann hjemme
+    CHECK(s.can_place(bro, 40, 65, 2, 2));                                       // 2×2: loddrett retning når land
+    CHECK(!s.can_place(barn, 60, 40));                                           // andre bygg står ikke på vann
+    CHECK(s.bridge_ok(barn, 60, 40));                                            // regelen gjelder bare bro
+    CHECK(s.bridge_problem(bro, 30, 30, 1, 4) == 1);                             // ikke vann
+    CHECK(s.bridge_problem(bro, 60, 40, 2, 1) == 2);                             // ende i vann
+    CHECK(s.bridge_problem(bro, 90, 40, 2, 1) == 3);                             // ingen ende i bygda
+}
+
+static void test_bridge_site_keeps_water() {
+    PeopleData d = test_people_data();
+    Settlement s(share(river_valley(10.f)), d, default_building_types(), 5, river_params());
+    CHECK(s.start(30, 40));
+    const int bro = s.type_index("bro");
+    const float c0 = s.cost()(61, 40);
+    const int r0 = s.regions()(61, 40);
+    CHECK(!std::isinf(c0) && r0 == s.home_region());   // vadbar elv: samme område
+    s.command_place(bro, 60, 40, 3, 1);
+    s.step();
+    const int b = s.building_at(61, 40);
+    CHECK(b >= 0 && s.buildings()[b].state == BuildingState::Site);
+    CHECK(s.cost()(61, 40) == c0 && s.regions()(61, 40) == r0);
+}
+
 // ---- M12 oppgave 2: buføring, heimføring og melk på setra --------------------------------
 struct SeterVillage {
     std::unique_ptr<Settlement> s;
@@ -4982,6 +5054,9 @@ int main() {
     test_overview_m11();
     test_seter_type();
     test_seter_placement();
+    test_bridge_type();
+    test_bridge_placement();
+    test_bridge_site_keeps_water();
     test_buforing();
     test_seter_midsummer();
     test_cows_home();
