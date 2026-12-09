@@ -3452,6 +3452,45 @@ static void test_save_quarry_roundtrip() {
     CHECK(load_bytes(v, old, &err) == nullptr && err == "annen versjon (1)");
 }
 
+// M9: lagring midt i vinteren: ett fjøs sulter, ett yster (ost i stakken), slåtteng og løse kyr
+static void test_save_barn_roundtrip() {
+    PeopleData d = test_people_data();
+    SettlementParams p = barn_params();
+    p.start_cows = 14;   // 6 + 6 i fjøs, 2 løse
+    auto v = mild_valley();
+    Settlement s(v, d, default_building_types(), 21, p);
+    CHECK(s.start(80, 80));
+    const int fed = barn_at(s, 2);
+    const int hungry = make_done(s, "fjos", s.origin_x() - 14, s.origin_y(), 0);
+    const int m = make_done(s, "slatteng", s.origin_x(), s.origin_y() + 14, 2);
+    CHECK(fed >= 0 && hungry >= 0 && m >= 0);
+    run_to_day(s, 205);
+    s.debug_set_hay(fed, 60);
+    run_to_day(s, 215);
+    for (int t = 0; t < 3000 && s.buildings()[fed].cheese_stack == 0; ++t) s.step();
+    std::printf("lagring M9: sulter %d dager, ost i stakken %d, løse kyr %d, høy %d\n", s.buildings()[hungry].hungry_days,
+                s.buildings()[fed].cheese_stack, s.loose_cows(), s.buildings()[fed].hay);
+    CHECK(s.buildings()[hungry].hungry_days > 0 && s.buildings()[fed].cheese_stack > 0 && s.loose_cows() > 0);
+    const std::vector<uint8_t> bytes = s.save();
+    std::string err;
+    auto l = Settlement::load(v, test_people_data(), default_building_types(), p, bytes.data(), bytes.size(), &err);  // samme parametre
+    CHECK(l != nullptr);
+    if (!l) return;
+    CHECK(l->state_hash() == s.state_hash());
+    CHECK(l->save() == bytes);
+    CHECK(l->loose_cows() == s.loose_cows() && l->cows_died_year() == s.cows_died_year() && l->calves_year() == s.calves_year());
+    for (int t = 0; t < 2000; ++t) {
+        s.step();
+        l->step();
+    }
+    CHECK(l->state_hash() == s.state_hash());
+    CHECK(l->overview().cows == s.overview().cows);
+    // Lagringer fra M8 (versjon 2) avvises
+    std::vector<uint8_t> old = bytes;
+    old[4] = 2; old[5] = old[6] = old[7] = 0;
+    CHECK(load_bytes(v, old, &err) == nullptr && err == "annen versjon (2)");
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -3570,6 +3609,7 @@ int main() {
     test_spoil_skips_reserved();
     test_spoil_resets_year();
     test_save_quarry_roundtrip();
+    test_save_barn_roundtrip();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;

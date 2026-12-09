@@ -9,7 +9,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 2;  // M8: stein, steinbrudd, svinn
+constexpr uint32_t kSaveVersion = 3;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost
 
 void put_goods(ByteWriter& w, const Goods& g) {
     for (int v : g) w.i32(v);
@@ -85,6 +85,9 @@ void put_building(ByteWriter& w, const Building& b) {
     w.f32(b.quarry_richness); w.f32(b.spoil_acc);
     w.f32(b.burn_acc);
     w.i64(b.last_burn_tick);
+    w.i32(b.cows); w.i32(b.hay); w.i32(b.hay_reserved_in);   // M9: fjøs
+    w.f32(b.hay_acc); w.f32(b.milk_acc);
+    w.i32(b.milk_ready); w.i32(b.milk_reserved); w.i32(b.cheese_stack); w.i32(b.cheese_stack_reserved); w.i32(b.hungry_days);
 }
 Building get_building(ByteReader& r) {
     Building b;
@@ -108,6 +111,10 @@ Building get_building(ByteReader& r) {
     b.quarry_richness = r.f32(); b.spoil_acc = r.f32();
     b.burn_acc = r.f32();
     b.last_burn_tick = r.i64();
+    b.cows = r.i32(); b.hay = r.i32(); b.hay_reserved_in = r.i32();
+    b.hay_acc = r.f32(); b.milk_acc = r.f32();
+    b.milk_ready = r.i32(); b.milk_reserved = r.i32(); b.cheese_stack = r.i32(); b.cheese_stack_reserved = r.i32();
+    b.hungry_days = r.i32();
     return b;
 }
 
@@ -226,6 +233,7 @@ std::vector<uint8_t> Settlement::save() const {
     w.i32(births_year_);
     w.i32(grain_spoiled_year_);
     w.i32(deaths_year_);
+    w.i32(loose_cows_); w.i32(loose_hungry_days_); w.i32(calves_year_); w.i32(cows_died_year_);   // M9
     put_grid(w, objects_);
     put_grid(w, cost_);
     put_grid(w, regions_);
@@ -289,6 +297,8 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     s->births_year_ = r.i32();
     s->grain_spoiled_year_ = r.i32();
     s->deaths_year_ = r.i32();
+    s->loose_cows_ = r.i32(); s->loose_hungry_days_ = r.i32(); s->calves_year_ = r.i32(); s->cows_died_year_ = r.i32();
+    if (s->loose_cows_ < 0 || s->loose_hungry_days_ < 0) return fail("ugyldige kyr");
     s->objects_ = get_grid<uint8_t>(r);
     s->cost_ = get_grid<float>(r);
     s->regions_ = get_grid<int32_t>(r);

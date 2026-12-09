@@ -535,8 +535,12 @@ uint64_t Settlement::state_hash() const {
         // M5: ønsket antall, reservasjoner, åker og ved
         for (int v : {b.workers_wanted, b.timber_reserved, b.stock_reserved_in, b.frost_day, b.grain_stack, b.stack_reserved,
                       b.firewood, b.firewood_reserved_in, b.firewood_reserved_out, b.timber_in, b.timber_reserved_in, b.chop_reserved,
-                      b.stone_delivered, b.stone_reserved, b.stone_stack, b.stone_stack_reserved, b.quarry_reserved})  // M8
+                      b.stone_delivered, b.stone_reserved, b.stone_stack, b.stone_stack_reserved, b.quarry_reserved,  // M8
+                      b.cows, b.hay, b.hay_reserved_in, b.milk_ready, b.milk_reserved, b.cheese_stack,       // M9
+                      b.cheese_stack_reserved, b.hungry_days})
             mix(&v, sizeof v);
+        mix(&b.hay_acc, sizeof b.hay_acc);
+        mix(&b.milk_acc, sizeof b.milk_acc);
         mix(&b.quarry_richness, sizeof b.quarry_richness);
         mix(&b.spoil_acc, sizeof b.spoil_acc);
         mix(b.stock_reserved_out.data(), sizeof b.stock_reserved_out);
@@ -563,6 +567,7 @@ uint64_t Settlement::state_hash() const {
     mix(&births_year_, sizeof births_year_);
     mix(&grain_spoiled_year_, sizeof grain_spoiled_year_);
     mix(&deaths_year_, sizeof deaths_year_);
+    for (int v : {loose_cows_, loose_hungry_days_, calves_year_, cows_died_year_}) mix(&v, sizeof v);   // M9
     return h;
 }
 
