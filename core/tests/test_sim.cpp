@@ -4496,6 +4496,74 @@ static void test_demolish_refund_condition() {
     CHECK(s.buildings()[h].state == BuildingState::Removed && ground_total(s) == before + 5);
 }
 
+// ---- M11 oppgave 4: lagring og oversikt -------------------------------------------------
+static void test_save_m11_roundtrip() {
+    PeopleData d = test_people_data();
+    SettlementParams p = calm_params(12);
+    p.start_goods = {40, 0, 900, 20};
+    auto v = mild_valley();
+    Settlement s(v, d, default_building_types(), 83, p);
+    CHECK(s.start(80, 80));
+    const int big = make_sized(s, "tommerhus", 95, 80, 4, 4, 0, true);
+    const int bare = make_sized(s, "tommerhus", 60, 80, 3, 3, 0);
+    const int store = make_sized(s, "lager", 100, 100, 8, 5, 0);
+    const int house = s.type_index("tommerhus");
+    auto [x, y] = find_place_sized(s, house, 60, 100, 5, 3);
+    s.command_place(house, x, y, 5, 3, true);
+    s.step();
+    const int site = s.building_at(x, y);
+    CHECK(big >= 0 && bare >= 0 && store >= 0 && site >= 0);
+    if (big < 0 || bare < 0 || store < 0 || site < 0) return;
+    s.debug_set_condition(bare, 0.5f);
+    next_day(s);
+    bool busy = false;
+    for (int t = 0; t < 2000 && !busy; ++t) {
+        s.step();
+        for (const Agent& a : s.agents()) busy = busy || (a.job.kind == JobKind::Repair && a.job.stage == 1);
+    }
+    CHECK(busy && s.buildings()[bare].repairing && s.buildings()[site].foundation);
+    const std::vector<uint8_t> bytes = s.save();
+    std::string err;
+    auto l = Settlement::load(v, test_people_data(), default_building_types(), p, bytes.data(), bytes.size(), &err);
+    CHECK(l != nullptr);
+    if (!l) return;
+    CHECK(l->state_hash() == s.state_hash() && l->save() == bytes);
+    for (int b : {big, bare, store, site}) {
+        const Building &a = s.buildings()[b], &c = l->buildings()[b];
+        CHECK(a.w == c.w && a.h == c.h && a.foundation == c.foundation && a.condition == c.condition &&
+              a.repairing == c.repairing && a.repair_reserved == c.repair_reserved && a.decay_warned == c.decay_warned);
+    }
+    for (int t = 0; t < 2000; ++t) {
+        s.step();
+        l->step();
+    }
+    CHECK(l->state_hash() == s.state_hash());
+    // Tilstanden er med i hashen
+    const uint64_t h0 = s.state_hash();
+    s.debug_set_condition(big, 0.9f);
+    CHECK(s.state_hash() != h0);
+    // Lagringer fra M10 (versjon 4) avvises
+    std::vector<uint8_t> old = bytes;
+    old[4] = 4; old[5] = old[6] = old[7] = 0;
+    CHECK(load_bytes(v, old, &err) == nullptr && err == "annen versjon (4)");
+}
+
+static void test_overview_m11() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 5, calm_params(10));
+    CHECK(s.start(80, 80));
+    const int a = make_done(s, "tommerhus", 95, 80, 0);
+    const int b = make_done(s, "tommerhus", 60, 80, 0);
+    const int c = make_done(s, "vedskjul", 80, 100, 0);
+    CHECK(a >= 0 && b >= 0 && c >= 0);
+    if (a < 0 || b < 0 || c < 0) return;
+    CHECK(s.overview().worn == 0);
+    s.debug_set_condition(a, 0.4f);
+    s.debug_set_condition(b, 0.49f);
+    s.debug_set_condition(c, 0.5f);
+    CHECK(s.overview().worn == 2);
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -4650,6 +4718,8 @@ int main() {
     test_collapse();
     test_collapse_with_jobs();
     test_demolish_refund_condition();
+    test_save_m11_roundtrip();
+    test_overview_m11();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;

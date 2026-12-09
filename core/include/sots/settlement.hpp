@@ -71,6 +71,7 @@ struct Overview {
     int cows = 0, loose_cows = 0, hay = 0, cheese = 0, calves_year = 0, cows_died_year = 0;
     float hay_per_day = 0, hay_days = -1;
     int hay_drying = 0;                  // M10: slått gras som ikke er tørt ennå (på bakken, på hesjer, båret)
+    int worn = 0;                        // M11: ferdige bygg med tilstand under 0,5
 };
 
 // Behov per person (M5), alle i [0, 1]

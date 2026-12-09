@@ -617,9 +617,11 @@ uint64_t Settlement::state_hash() const {
                       b.firewood, b.firewood_reserved_in, b.firewood_reserved_out, b.timber_in, b.timber_reserved_in, b.chop_reserved,
                       b.stone_delivered, b.stone_reserved, b.stone_stack, b.stone_stack_reserved, b.quarry_reserved,  // M8
                       b.cows, b.hay, b.hay_reserved_in, b.milk_ready, b.milk_reserved, b.cheese_stack,       // M9
-                      b.cheese_stack_reserved, b.hungry_days, b.hay_reserved_out, b.rot_reported ? 1 : 0})   // M10
+                      b.cheese_stack_reserved, b.hungry_days, b.hay_reserved_out, b.rot_reported ? 1 : 0,     // M10
+                      b.w, b.h, b.foundation ? 1 : 0, b.repairing ? 1 : 0, b.repair_reserved, b.decay_warned ? 1 : 0})   // M11
             mix(&v, sizeof v);
         mix(&b.dryness, sizeof b.dryness);
+        mix(&b.condition, sizeof b.condition);   // M11
         mix(&b.rot_acc, sizeof b.rot_acc);
         mix(&b.hay_acc, sizeof b.hay_acc);
         mix(&b.milk_acc, sizeof b.milk_acc);
