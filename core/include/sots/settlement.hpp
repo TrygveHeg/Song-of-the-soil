@@ -27,8 +27,10 @@ enum class AgentState : uint8_t { Idle = 0, WaitingForPath = 1, Walking = 2, Wor
 // (tomt, lager det hentes fra); dest_building: lager/tomt det leveres til.
 // M5: Eat (building = lager), WarmUp (dest_building = huset), Sow/Harvest (target = rute, building = åker),
 // HaulFromStack (building = åker, amount = korn reservert i stakken)
+// FetchTimber (building = lager, dest_building = vedskjul), Chop (building = vedskjul),
+// HaulFirewood (building = vedskjul/lager det hentes fra, dest_building = huset, amount = ved)
 enum class JobKind : uint8_t { None, Deliver, PickupGround, Fell, HaulToSite, Build, Clear, HaulToStore, Eat, WarmUp,
-                               Sow, Harvest, HaulFromStack };
+                               Sow, Harvest, HaulFromStack, FetchTimber, Chop, HaulFirewood };
 struct Job {
     JobKind kind = JobKind::None;
     int target = -1, building = -1, dest_building = -1;
@@ -89,6 +91,9 @@ struct SettlementParams {
     int need_retry_ticks = 200;             // pause etter et Spis/Varm deg-søk som ikke nådde fram
     // M5: åker – frostfri fra field_start_day til field_start_day + snitt grow_days (høyst field_max_grow)
     int field_start_day = 20, field_max_grow = 190, field_margin_days = 10;
+    // M5: ved
+    float burn_per_cold = 0.5f;             // ved per dag per hus ved kulde 1
+    int shed_haul_min = 8;                  // arbeidsfolk bærer ved fra vedskjulet til lager når stakken har så mye
 };
 
 class Settlement {
@@ -201,6 +206,14 @@ private:
     void field_day_tick();                            // modning og frost, én gang per dag
     bool job_farmer(int id, Building& b);             // høste → så; false om ingenting å gjøre
     bool job_from_field(int id);                      // arbeidsfolk: korn fra åkerstakk → lager
+    // Ved (settlement_farm.cpp)
+    void burn_tick();                                 // husene brenner ved når det er kaldt
+    bool job_chopper(int id, Building& b);            // hugge ved → hente tømmer; false om ingenting å gjøre
+    bool job_firewood_house(int id);                  // arbeidsfolk: ved fra vedskjul/lager → hus
+    bool job_from_shed(int id);                       // arbeidsfolk: ved fra vedskjulets stakk → lager
+    void complete(Building& b);                       // tomt → ferdig; hus får husholdning
+    void assign_house(Building& b);                   // husholdningen med lavest id som lever og mangler hus
+    void vacate_if_empty(int household);              // alle døde: huset blir ledig
 
     // Arbeid (settlement_jobs.cpp)
     void assign_workers();

@@ -128,6 +128,8 @@ int64_t Settlement::goods_in_world(Good g) const {
         n += b.stock[k];
         if (g == Good::Timber) n += b.timber_delivered;
         if (g == Good::Grain) n += b.grain_stack;
+        if (g == Good::Firewood) n += b.firewood;
+        if (g == Good::Timber) n += b.timber_in;
     }
     if (g == Good::Timber)
         for (auto& [i, c] : ground_) n += c;
@@ -414,6 +416,7 @@ void Settlement::step() {
         last_day_ = day_of_year();
         new_day();
     }
+    burn_tick();
     update_needs();
     if (tick_ % p_.assign_interval == 0) assign_workers();
     for (size_t id = 0; id < agents_.size(); ++id) {

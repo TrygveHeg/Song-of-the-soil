@@ -21,6 +21,9 @@ struct BuildingType {
     // M5: åker (korn per rute = round(yield_per_tile × fertilitet), minst 1; stakken tar stack_capacity korn)
     bool field = false;
     int crop_days = 0, sow_ticks = 0, harvest_ticks = 0, yield_per_tile = 0, stack_capacity = 0;
+    // M5: vedskjul (1 tømmer → firewood_per_timber ved på chop_ticks; timber_capacity tømmer inn)
+    // og vedlager (vedskjulets stakk, husets ved)
+    int firewood_per_timber = 0, chop_ticks = 0, timber_capacity = 0, firewood_capacity = 0;
 };
 
 // lager, tommerhogst, tommerhus, aker, vedskjul
@@ -47,6 +50,11 @@ struct Building {
     std::vector<uint8_t> reserved_tile;                     // 1 = en arbeider sår eller høster her
     int frost_day = 0;                                      // dagen frosten tar det som står igjen
     int grain_stack = 0, stack_reserved = 0;                // korn i stakken, og reservert for bæring
+    // M5: ved (vedskjulets stakk eller husets ved) og tømmer inn til vedskjulet
+    int firewood = 0, firewood_reserved_in = 0, firewood_reserved_out = 0;
+    int timber_in = 0, timber_reserved_in = 0, chop_reserved = 0;
+    float burn_acc = 0;                                     // hus: påbegynt ved
+    int64_t last_burn_tick = -1;
 };
 
 // Plasseringsregel: innenfor kartet, framkommelig, ikke vann/elv, ingen steinblokk, helning <= max_slope,

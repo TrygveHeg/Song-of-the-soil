@@ -21,7 +21,7 @@ bool Settlement::can_work(int person) const {
     return age >= p_.work_age_min && age <= p_.work_age_max;
 }
 
-void Settlement::debug_finish_building(int id) { buildings_[id].state = BuildingState::Done; }
+void Settlement::debug_finish_building(int id) { complete(buildings_[id]); }
 
 bool Settlement::tile_unreachable(int tile) const {
     auto it = unreachable_tiles_.find(tile);
@@ -108,7 +108,25 @@ void Settlement::release_job(Agent& a) {
             break;
         }
         case JobKind::HaulFromStack:
-            if (j.stage == 0) buildings_[j.building].stack_reserved -= j.amount;
+            if (j.stage == 0) {
+                Building& b = buildings_[j.building];
+                (types_[b.type].field ? b.stack_reserved : b.firewood_reserved_out) -= j.amount;
+            }
+            break;
+        case JobKind::FetchTimber:
+            if (j.stage == 0) --buildings_[j.building].stock_reserved_out[gi(Good::Timber)];
+            --buildings_[j.dest_building].timber_reserved_in;
+            break;
+        case JobKind::Chop:
+            --buildings_[j.building].chop_reserved;
+            break;
+        case JobKind::HaulFirewood:
+            if (j.stage == 0) {
+                Building& s = buildings_[j.building];
+                if (types_[s.type].firewood_per_timber > 0) s.firewood_reserved_out -= j.amount;
+                else s.stock_reserved_out[gi(Good::Firewood)] -= j.amount;
+            }
+            buildings_[j.dest_building].firewood_reserved_in -= j.amount;
             break;
         default:
             break;
@@ -149,7 +167,12 @@ void Settlement::job_failed(int id) {
             a.need_cooldown = p_.need_retry_ticks;
             break;
         case JobKind::HaulFromStack:
+        case JobKind::Chop:
             mark_unreachable(j.building);
+            break;
+        case JobKind::FetchTimber:
+        case JobKind::HaulFirewood:
+            mark_unreachable(j.stage == 0 ? j.building : j.dest_building);
             break;
         default:
             if (j.target >= 0) unreachable_tiles_[j.target] = tick_ + p_.unreachable_ticks;
@@ -234,7 +257,8 @@ bool Settlement::choose_job(int id) {
     if (workplace_[id] >= 0) {
         Building& wp = buildings_[workplace_[id]];
         const BuildingType& t = types_[wp.type];
-        if (t.field ? job_farmer(id, wp) : job_woodcutter(id, wp)) return true;
+        bool found = t.field ? job_farmer(id, wp) : t.firewood_per_timber > 0 ? job_chopper(id, wp) : job_woodcutter(id, wp);
+        if (found) return true;
     }
     return job_labourer(id);
 }
@@ -276,22 +300,7 @@ void Settlement::check_complete(Building& b) {
     const BuildingType& t = types_[b.type];
     if (b.state != BuildingState::Site || b.timber_delivered < t.cost_timber || b.work_done < t.work || site_has_trees(b))
         return;
-    b.state = BuildingState::Done;
-    if (t.housing <= 0) return;
-    // Husholdningen med lavest id uten hus flytter inn
-    std::vector<char> housed(founders_.households.size(), 0);
-    for (const Building& o : buildings_)
-        if (o.household >= 0) housed[o.household] = 1;
-    for (Household& h : founders_.households) {
-        if (housed[h.id]) continue;
-        int home = access_tile(b, b.x + t.w * 0.5f, b.y + t.h * 0.5f, -1);
-        b.household = h.id;
-        if (home >= 0) {
-            h.home_x = home % cost_.w;
-            h.home_y = home / cost_.w;
-        }
-        return;
-    }
+    complete(b);  // husholdningen med lavest id som lever og mangler hus, flytter inn
 }
 
 void Settlement::build_tick(int id) {
@@ -305,6 +314,9 @@ void Settlement::build_tick(int id) {
 
 bool Settlement::job_labourer(int id) {
     Agent& a = agents_[id];
+    const Season season = this->season();
+    // Om vinteren: ved til husene først
+    if (season == Season::Winter && job_firewood_house(id)) return true;
     // 0. Korn fra åkerstakken til lager (ellers stopper høstingen og frosten tar resten)
     if (job_from_field(id)) return true;
     // 1. Bære til byggetomt: nærmeste tomt som mangler tømmer, fra nærmeste lager med tømmer
@@ -348,6 +360,8 @@ bool Settlement::job_labourer(int id) {
             return true;
         }
     }
+    // Om høsten: ved til husene
+    if (season == Season::Autumn && job_firewood_house(id)) return true;
     // 3. Rydde tomt: ureservert tre på en tomts fotavtrykk, felles fra en rute inntil
     {
         int best = -1, best_stand = -1, best_site = -1;
@@ -379,6 +393,8 @@ bool Settlement::job_labourer(int id) {
             return true;
         }
     }
+    // Ved fra vedskjulets stakk til lager
+    if (job_from_shed(id)) return true;
     // 4. Stokker på bakken hvor som helst → nærmeste lager med plass
     if (nearest_store(a.x, a.y, Good::Timber, goods_[gi(Good::Timber)].weight, false) >= 0) {
         int best = -1;
@@ -465,12 +481,69 @@ void Settlement::arrive(int id) {
         }
         case JobKind::HaulFromStack: {
             Building& b = buildings_[j.building];
-            b.stack_reserved -= j.amount;
-            b.grain_stack -= j.amount;
+            if (types_[b.type].field) {
+                b.stack_reserved -= j.amount;
+                b.grain_stack -= j.amount;
+                a.carry_good = Good::Grain;
+            } else {
+                b.firewood_reserved_out -= j.amount;
+                b.firewood -= j.amount;
+                a.carry_good = Good::Firewood;
+            }
             a.carry = j.amount;
-            a.carry_good = Good::Grain;
             j = Job{};
             if (!job_deliver(id)) end_job(id);
+            return;
+        }
+        case JobKind::FetchTimber: {
+            if (j.stage == 0) {  // ved lageret: ta én stokk og gå til vedskjulet
+                Building& st = buildings_[j.building];
+                --st.stock_reserved_out[gi(Good::Timber)];
+                --st.stock[gi(Good::Timber)];
+                a.carry = 1;
+                a.carry_good = Good::Timber;
+                j.stage = 1;
+                int tile = access_tile(buildings_[j.dest_building], a.x, a.y);
+                if (tile < 0) { release_job(a); end_job(id); return; }
+                j.target = tile;
+                request_path(id, tile);
+                return;
+            }
+            Building& shed = buildings_[j.dest_building];
+            --shed.timber_reserved_in;
+            shed.timber_in += a.carry;
+            a.carry = 0;
+            end_job(id);
+            return;
+        }
+        case JobKind::Chop:
+            a.state = AgentState::Working;
+            j.ticks_left = types_[buildings_[j.building].type].chop_ticks;
+            return;
+        case JobKind::HaulFirewood: {
+            if (j.stage == 0) {  // ved kilden: ta veden og gå til huset
+                Building& s = buildings_[j.building];
+                if (types_[s.type].firewood_per_timber > 0) {
+                    s.firewood_reserved_out -= j.amount;
+                    s.firewood -= j.amount;
+                } else {
+                    s.stock_reserved_out[gi(Good::Firewood)] -= j.amount;
+                    s.stock[gi(Good::Firewood)] -= j.amount;
+                }
+                a.carry = j.amount;
+                a.carry_good = Good::Firewood;
+                j.stage = 1;
+                int tile = access_tile(buildings_[j.dest_building], a.x, a.y);
+                if (tile < 0) { release_job(a); end_job(id); return; }
+                j.target = tile;
+                request_path(id, tile);
+                return;
+            }
+            Building& h = buildings_[j.dest_building];
+            h.firewood_reserved_in -= j.amount;
+            h.firewood += a.carry;
+            a.carry = 0;
+            end_job(id);
             return;
         }
         case JobKind::WarmUp:
@@ -517,6 +590,14 @@ void Settlement::finish_work(int id) {
             produced_[gi(Good::Grain)] += n;
         }
         b.reserved_tile[k] = 0;
+    } else if (j.kind == JobKind::Chop) {
+        Building& b = buildings_[j.building];
+        const BuildingType& t = types_[b.type];
+        --b.chop_reserved;
+        --b.timber_in;
+        b.firewood += t.firewood_per_timber;
+        ++consumed_[gi(Good::Timber)];
+        produced_[gi(Good::Firewood)] += t.firewood_per_timber;
     } else if (j.kind == JobKind::Eat) {
         Building& st = buildings_[j.building];
         --st.stock_reserved_out[gi(Good::Grain)];

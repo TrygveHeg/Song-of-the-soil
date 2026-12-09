@@ -39,10 +39,6 @@ int Settlement::house_of(int household) const {
     return -1;
 }
 
-bool Settlement::household_heated(int household) const {
-    (void)household;
-    return false;  // oppvarming kommer med vedskjulet (Task 5)
-}
 
 int Settlement::reservation_count() const {
     int n = static_cast<int>(tree_reserved_.size());
@@ -74,6 +70,7 @@ void Settlement::kill(int id, DeathCause cause) {
     p.death_tick = tick_;
     p.death_cause = cause;
     events_.push_back({tick_, EventKind::Death, id, static_cast<int>(cause)});
+    vacate_if_empty(p.household);
 }
 
 void Settlement::new_day() {

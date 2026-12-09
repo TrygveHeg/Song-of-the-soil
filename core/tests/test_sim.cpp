@@ -1407,6 +1407,116 @@ static void test_field_workers_idle_in_winter() {
     CHECK(s.buildings()[fid].workers.size() == 4);
 }
 
+// ---- M5: vedskjul og oppvarming ------------------------------------------------------
+// Ferdig bygg av typen id nær (x0, y0) med n arbeidere; returnerer bygg-id
+static int make_done(Settlement& s, const char* id, int x0, int y0, int workers) {
+    const int type = s.type_index(id);
+    auto [x, y] = find_place(s, type, x0, y0);
+    if (x < 0) return -1;
+    s.command_place(type, x, y);
+    s.step();
+    const int b = s.building_at(x, y);
+    s.debug_finish_building(b);
+    if (workers > 0) s.command_set_workers(b, workers);
+    return b;
+}
+
+static void test_firewood() {
+    PeopleData d = test_people_data();
+    SettlementParams p;
+    p.start_goods = {40, 40, 900};
+    Settlement s(share(make_test_valley(160, 160)), d, default_building_types(), 19, p);
+    CHECK(s.start(80, 80));
+    const int shed = make_done(s, "vedskjul", 92, 80, 2);
+    CHECK(shed >= 0);
+    if (shed < 0) return;
+    CHECK(s.buildings()[shed].workers.empty());  // arbeidere fordeles ved neste assign
+    bool books = true, over = false;
+    int store_wood_max = 0;
+    for (int t = 0; t < 3000; ++t) {
+        s.step();
+        books = books && s.books_ok();
+        const Building& b = s.buildings()[shed];
+        over = over || b.firewood > s.building_types()[b.type].firewood_capacity || b.timber_in > s.building_types()[b.type].timber_capacity;
+        store_wood_max = std::max(store_wood_max, s.stock_totals()[gi(Good::Firewood)]);
+    }
+    std::printf("vedskjul: hugget %lld ved av %lld tømmer, lager ved høyst %d, skjulet %d ved / %d tømmer\n",
+                static_cast<long long>(s.produced(Good::Firewood)), static_cast<long long>(s.consumed(Good::Timber)), store_wood_max,
+                s.buildings()[shed].firewood, s.buildings()[shed].timber_in);
+    CHECK(books);
+    CHECK(!over);
+    CHECK(s.buildings()[shed].workers.size() == 2);
+    CHECK(s.consumed(Good::Timber) >= 8);
+    CHECK(s.produced(Good::Firewood) == 4 * s.consumed(Good::Timber));
+    CHECK(store_wood_max > 40);  // ved fra skjulet er båret til lageret
+}
+
+// Første husholdning uten hus (lavest id) og dens medlemmer
+static std::vector<int> members(const Settlement& s, int household) { return s.households()[household].members; }
+
+static void test_heating() {
+    PeopleData d = test_people_data();
+    Valley v = make_test_valley(160, 160);
+    v.t_winter = GridF(160, 160, -10.f);  // kulde 1: huset brenner 0,5 ved per dag
+    Settlement s(share(v), d, 20);
+    CHECK(s.start(80, 80));
+    const int house = make_done(s, "tommerhus", 92, 72, 0);
+    CHECK(house >= 0);
+    if (house < 0) return;
+    const int hh = s.buildings()[house].household;
+    CHECK(hh == 0);
+    s.debug_set_tick(tick_for_day(205));
+    bool books = true;
+    int64_t burned_215 = -1, burned_235 = -1;
+    int wood_max = 0;
+    while (s.day_of_year() < 260) {
+        s.step();
+        books = books && s.books_ok();
+        wood_max = std::max(wood_max, s.buildings()[house].firewood);
+        if (s.day_of_year() == 215 && burned_215 < 0) burned_215 = s.consumed(Good::Firewood);
+        if (s.day_of_year() == 235 && burned_235 < 0) burned_235 = s.consumed(Good::Firewood);
+    }
+    int alive_hh = 0, alive_other = 0;
+    for (const Person& pr : s.people()) (pr.household == hh ? alive_hh : alive_other) += !pr.dead;
+    std::printf("oppvarming: brent %lld ved på 20 dager, høyst %d ved i huset, %d/%d i huset lever, %d andre lever\n",
+                static_cast<long long>(burned_235 - burned_215), wood_max, alive_hh, static_cast<int>(members(s, hh).size()), alive_other);
+    CHECK(books);
+    CHECK(wood_max > 0 && wood_max <= 20);
+    CHECK(std::llabs(burned_235 - burned_215 - 10) <= 1);
+    CHECK(alive_hh == static_cast<int>(members(s, hh).size()));
+    CHECK(alive_other == 0);
+    CHECK(s.household_heated(hh));
+}
+
+static void test_vacant_house() {
+    PeopleData d = test_people_data();
+    Settlement s(share(make_test_valley(160, 160)), d, 21);
+    CHECK(s.start(80, 80));
+    const int a = make_done(s, "tommerhus", 92, 72, 0), b = make_done(s, "tommerhus", 92, 86, 0);
+    CHECK(a >= 0 && b >= 0);
+    if (a < 0 || b < 0) return;
+    CHECK(s.buildings()[a].household == 0 && s.buildings()[b].household == 1);
+    // Hele husholdning 0 dør: hus a går til neste husholdning uten hus (2)
+    for (int id : members(s, 0)) s.kill(id, DeathCause::Cold);
+    CHECK(s.buildings()[a].household == 2);
+    // Alle unntatt husholdning 2 dør: hus b blir stående tomt
+    for (const Person& pr : s.people())
+        if (pr.household != 2) s.kill(pr.id, DeathCause::Hunger);
+    CHECK(s.buildings()[b].household == -1);
+    CHECK(s.buildings()[a].household == 2);
+    s.debug_set_tick(tick_for_day(200));  // høst: ved bæres til husene
+    bool to_empty = false;
+    for (int t = 0; t < 2000; ++t) {
+        s.step();
+        for (const Agent& ag : s.agents()) to_empty = to_empty || (ag.job.kind == JobKind::HaulFirewood && ag.job.dest_building == b);
+    }
+    std::printf("tomt hus: hus a %d ved, hus b %d ved\n", s.buildings()[a].firewood, s.buildings()[b].firewood);
+    CHECK(!to_empty);
+    CHECK(s.buildings()[b].firewood == 0);
+    CHECK(s.buildings()[a].firewood > 0);
+    CHECK(s.books_ok());
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -1443,6 +1553,9 @@ int main() {
     test_field_frost();
     test_field_placement();
     test_field_workers_idle_in_winter();
+    test_firewood();
+    test_heating();
+    test_vacant_house();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;

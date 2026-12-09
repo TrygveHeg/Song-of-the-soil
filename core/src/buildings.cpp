@@ -9,7 +9,11 @@ const std::vector<BuildingType>& default_building_types() {
     static const std::vector<BuildingType> t = {
         {"lager", "Lager", 6, 6, 0, 0, 0, true, 0, 40, 0},
         {"tommerhogst", "Tømmerhogst", 2, 2, 6, 200, 4, false, 40, 0, 0},
-        {"tommerhus", "Tømmerhus", 3, 3, 20, 600, 0, false, 0, 0, 1},
+        [] {
+            BuildingType h{"tommerhus", "Tømmerhus", 3, 3, 20, 600, 0, false, 0, 0, 1};
+            h.firewood_capacity = 20;
+            return h;
+        }(),
         [] {
             BuildingType a{"aker", "Åker", 8, 8, 0, 0, 4, true, 0, 0, 0};
             a.field = true;
@@ -19,6 +23,14 @@ const std::vector<BuildingType>& default_building_types() {
             a.yield_per_tile = 16;
             a.stack_capacity = 200;
             return a;
+        }(),
+        [] {
+            BuildingType v{"vedskjul", "Vedskjul", 2, 2, 4, 150, 2, false, 0, 0, 0};
+            v.firewood_per_timber = 4;
+            v.chop_ticks = 120;
+            v.timber_capacity = 4;
+            v.firewood_capacity = 40;
+            return v;
         }(),
     };
     return t;
