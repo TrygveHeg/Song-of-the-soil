@@ -316,6 +316,7 @@ void Settlement::build_tick(int id) {
     Building& b = buildings_[a.job.dest_building];
     if (b.state != BuildingState::Site) { end_job(id); return; }
     ++b.work_done;
+    if (has_trait(id, t_handy_) && (tick_ + id) % p_.handy_every == 0 && b.work_done < types_[b.type].work) ++b.work_done;
     check_complete(b);
     if (b.state == BuildingState::Done) end_job(id);
 }
@@ -529,6 +530,7 @@ void Settlement::arrive(int id) {
         case JobKind::Chop:
             a.state = AgentState::Working;
             j.ticks_left = types_[buildings_[j.building].type].chop_ticks;
+            if (has_trait(id, t_strong_)) j.ticks_left = std::max(1, static_cast<int>(std::lround(j.ticks_left * p_.strong_factor)));
             return;
         case JobKind::HaulFirewood: {
             if (j.stage == 0) {  // ved kilden: ta veden og gå til huset
@@ -564,6 +566,7 @@ void Settlement::arrive(int id) {
             if (!is_tree(objects_[j.target])) { release_job(a); end_job(id); return; }
             a.state = AgentState::Working;
             j.ticks_left = p_.fell_base + p_.fell_per_size * object_size(objects_[j.target]);
+            if (has_trait(id, t_strong_)) j.ticks_left = std::max(1, static_cast<int>(std::lround(j.ticks_left * p_.strong_factor)));
             return;
         }
         default:
@@ -622,6 +625,21 @@ void Settlement::assign_workers() {
     for (Building& b : buildings_) {
         const BuildingType& t = types_[b.type];
         if (b.state != BuildingState::Done || t.slots <= 0) continue;
+        // M6: den som ikke lenger er i arbeidsalder (blitt for gammel), slutter
+        for (size_t k = 0; k < b.workers.size();) {
+            const int pid = b.workers[k];
+            if (can_work(pid)) { ++k; continue; }
+            b.workers.erase(b.workers.begin() + static_cast<long>(k));
+            workplace_[pid] = -1;
+            Agent& a = agents_[pid];
+            if (active_search_ == pid) active_search_ = -1;
+            release_job(a);
+            drop_carry(a);
+            a.state = AgentState::Idle;
+            a.path.clear();
+            a.path_i = 0;
+            a.wait = 0;
+        }
         // For mange: frigjør høyest id først; de slipper det de bærer
         std::sort(b.workers.begin(), b.workers.end());
         while (static_cast<int>(b.workers.size()) > b.workers_wanted) {

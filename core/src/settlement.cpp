@@ -59,6 +59,11 @@ bool Settlement::start(int origin_x, int origin_y) {
 
     pf_ = std::make_unique<Pathfinder>(cost_, min_cost);
     founders_ = generate_founders(data_, p_.settler_count, 0, rng_);
+    t_short_ = trait_index(data_, "kortlivet");
+    t_frugal_ = trait_index(data_, "noysom");
+    t_healthy_ = trait_index(data_, "frisk");
+    t_strong_ = trait_index(data_, "sterk");
+    t_handy_ = trait_index(data_, "flink_med_hendene");
     for (auto& h : founders_.households) { h.home_x = ox_; h.home_y = oy_; }
     workplace_.assign(founders_.people.size(), -1);
     const int home_region = regions_(ox_, oy_);
@@ -493,6 +498,9 @@ uint64_t Settlement::state_hash() const {
         mix(&p.pregnancy_father, sizeof p.pregnancy_father);
         mix(&p.partner, sizeof p.partner);
         mix(&p.household, sizeof p.household);
+        mix(&p.childhood_hunger_ticks, sizeof p.childhood_hunger_ticks);
+        mix(&p.stunted, sizeof p.stunted);
+        for (int t : p.traits) mix(&t, sizeof t);
     }
     for (int w : workplace_) mix(&w, sizeof w);
     for (int t : tree_reserved_) mix(&t, sizeof t);

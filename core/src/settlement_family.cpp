@@ -207,4 +207,24 @@ void Settlement::marry(int woman, int man) {
     }
 }
 
+// ---- Alderdom --------------------------------------------------------------------------
+bool Settlement::has_trait(int id, int trait) const {
+    if (trait < 0) return false;
+    const auto& t = founders_.people[id].traits;
+    return std::find(t.begin(), t.end(), trait) != t.end();
+}
+
+void Settlement::old_age_day() {
+    const size_t n = founders_.people.size();
+    for (size_t id = 0; id < n; ++id) {
+        const Person& p = founders_.people[id];
+        if (p.dead) continue;
+        int age = life_age(static_cast<int>(id));
+        if (has_trait(static_cast<int>(id), t_short_)) age += p_.short_lived_years;
+        if (age < p_.old_age_start) continue;
+        const float per_year = std::min(1.f, p_.old_age_base * std::exp((age - 50) / p_.old_age_scale));
+        if (rng_.uniform() < per_day(per_year)) kill(static_cast<int>(id), DeathCause::OldAge);
+    }
+}
+
 }  // namespace sots

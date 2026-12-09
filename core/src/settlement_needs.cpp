@@ -75,6 +75,7 @@ void Settlement::kill(int id, DeathCause cause) {
 
 void Settlement::new_day() {
     field_day_tick();
+    old_age_day();
     pair_day();
     pregnancy_day();
     const int d = day_of_year();
@@ -93,14 +94,28 @@ void Settlement::update_needs() {
         Needs& n = needs_[id];
         Agent& a = agents_[id];
         if (a.need_cooldown > 0) --a.need_cooldown;
-        n.hunger = std::min(1.f, n.hunger + 1.f / (p_.hunger_days * tpd));
+        const bool child = life_age(static_cast<int>(id)) < p_.work_age_min;
+        float hunger_rate = 1.f / (p_.hunger_days * tpd);
+        if (child) hunger_rate *= p_.child_hunger_factor;
+        if (has_trait(static_cast<int>(id), t_frugal_)) hunger_rate *= p_.frugal_factor;
+        n.hunger = std::min(1.f, n.hunger + hunger_rate);
+        if (child && n.hunger >= 0.9f) {  // sult i oppveksten: sterk og frisk kommer ikke til uttrykk
+            Person& pr = founders_.people[id];
+            if (!pr.stunted && ++pr.childhood_hunger_ticks >= static_cast<int64_t>(p_.childhood_hunger_days * tpd)) {
+                pr.stunted = true;
+                pr.traits.erase(std::remove_if(pr.traits.begin(), pr.traits.end(),
+                                               [&](int t) { return t == t_strong_ || t == t_healthy_; }),
+                                pr.traits.end());
+            }
+        }
         if (c <= 0) n.warmth += 1.f / (p_.warm_mild_days * tpd);
         else if (a.job.kind == JobKind::WarmUp && a.state == AgentState::Working) n.warmth += 1.f / (p_.warm_up_days * tpd);
         else n.warmth -= c / ((heated[founders_.people[id].household] ? p_.cold_heated_days : p_.cold_out_days) * tpd);
         n.warmth = std::clamp(n.warmth, 0.f, 1.f);
         const bool starving = n.hunger >= 1.f, freezing = n.warmth <= 0.f;
-        if (starving) n.health -= 1.f / (p_.starve_days * tpd);
-        if (freezing) n.health -= 1.f / (p_.freeze_days * tpd);
+        const float frail = has_trait(static_cast<int>(id), t_healthy_) ? p_.healthy_factor : 1.f;
+        if (starving) n.health -= frail / (p_.starve_days * tpd);
+        if (freezing) n.health -= frail / (p_.freeze_days * tpd);
         if (n.hunger < 0.8f && n.warmth > 0.3f) n.health += 1.f / (p_.heal_days * tpd);
         n.health = std::min(n.health, 1.f);
         if (n.health <= 0.f) {

@@ -101,6 +101,11 @@ struct SettlementParams {
     float pregnancy_life_years = 0.75f, birth_health_min = 0.5f;
     float pair_per_year = 0.5f;
     int pair_age_min = 18, pair_age_gap = 12;
+    // M6: alderdom og egenskaper
+    int old_age_start = 50, short_lived_years = 10, handy_every = 4;
+    float old_age_base = 0.01f, old_age_scale = 7.f;   // dødsrisiko per leveår = base · e^((alder − 50) / scale)
+    float frugal_factor = 0.8f, healthy_factor = 0.75f, strong_factor = 0.8f;
+    float child_hunger_factor = 0.5f, childhood_hunger_days = 20.f;
 };
 
 class Settlement {
@@ -194,6 +199,8 @@ public:
     void debug_set_age(int id, double life_years);    // bare for tester
     bool close_kin(int a, int b) const;               // forelder/barn, besteforelder/barnebarn, felles forelder
     bool unmarried(int id) const;                     // lever og har ingen levende partner
+    bool has_trait(int id, int trait) const;
+    void debug_set_traits(int id, std::vector<int> traits) { founders_.people[id].traits = std::move(traits); }
 
 private:
     enum class CommandKind : uint8_t { AllGo, Place, SetWorkers };
@@ -226,6 +233,7 @@ private:
     void pair_day();                                  // nye par, én gang per dag (før graviditet)
     void marry(int woman, int man);                   // partnere og flytting
     void move_to_household(int person, int household);
+    void old_age_day();                               // død av alderdom, først i den daglige rekkefølgen
     void births_tick();                               // fødsler når svangerskapet er over
     void give_birth(int mother);
     std::string child_first_name(int mother, Sex sex);
@@ -301,6 +309,8 @@ private:
     std::vector<Needs> needs_;
     std::vector<Event> events_;
     int last_day_ = 0;
+    // M6: egenskaper med virkning (indeks i traits.json, -1 om de mangler)
+    int t_short_ = -1, t_frugal_ = -1, t_healthy_ = -1, t_strong_ = -1, t_handy_ = -1;
 };
 
 }  // namespace sots

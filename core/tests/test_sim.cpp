@@ -1192,9 +1192,19 @@ static void test_eat_path_fails() {
 }
 
 // Sult: uten korn dør alle av sult etter (1 − startsult) × hunger_days + starve_days dager
+// M5-tester av sult og kulde: alle sulter og fryser like fort (M6-faktorer for barn og egenskaper av)
+static SettlementParams uniform_needs(SettlementParams p) {
+    p.child_hunger_factor = 1.f;
+    p.frugal_factor = 1.f;
+    p.healthy_factor = 1.f;
+    p.fertility_per_year = 0.f;
+    p.old_age_base = 0.f;
+    return p;
+}
+
 static void test_starvation() {
     PeopleData d = test_people_data();
-    SettlementParams p;
+    SettlementParams p = uniform_needs(SettlementParams{});
     p.start_goods = {30, 40, 0};
     const int earliest = static_cast<int>(p.hunger_days * (1 - p.start_hunger_max) + p.starve_days) - 1;
     const int latest = static_cast<int>(p.hunger_days + p.starve_days) + 2;
@@ -1229,7 +1239,7 @@ static void test_freezing() {
     PeopleData d = test_people_data();
     Valley v = make_test_valley(160, 160);
     v.t_winter = GridF(160, 160, -10.f);
-    Settlement s(share(v), d, 13);
+    Settlement s(share(v), d, 13, uniform_needs(SettlementParams{}));
     CHECK(s.start(80, 80));
     s.debug_set_tick(tick_for_day(205));
     // Kulden dreper; den som også har gått sulten i 10 dager, dør av «sult og kulde»
@@ -2057,6 +2067,138 @@ static void test_children_follow_mother() {
     CHECK(s.people()[small].household == s.people()[mother].household);
     CHECK(s.people()[big].household != s.people()[mother].household);
 }
+// ---- M6: alderdom og egenskapenes virkning ---------------------------------------------
+static SettlementParams calm_params(int count = 50) {
+    SettlementParams p = no_needs_params();
+    p.settler_count = count;
+    p.fertility_per_year = 0.f;
+    p.pair_per_year = 0.f;
+    return p;
+}
+
+static int old_age_deaths(const Settlement& s) {
+    int n = 0;
+    for (const Person& p : s.people()) n += p.dead && p.death_cause == DeathCause::OldAge;
+    return n;
+}
+
+static void test_old_age() {
+    PeopleData d = test_people_data();
+    for (double age : {80.0, 40.0}) {
+        Settlement s(mild_valley(), d, default_building_types(), 51, calm_params(50));
+        CHECK(s.start(80, 80));
+        const int n = static_cast<int>(s.people().size());
+        for (int i = 0; i < n; ++i) {
+            s.debug_set_traits(i, {});
+            s.debug_set_age(i, age);
+        }
+        for (int t = 0; t < 2 * kTicksPerLifeYear; ++t) s.step();
+        if (age > 50) CHECK(old_age_deaths(s) >= n * 3 / 4);
+        else CHECK(old_age_deaths(s) == 0);
+        CHECK(s.books_ok());
+    }
+}
+
+static void test_short_lived() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 52, calm_params(50));
+    CHECK(s.start(80, 80));
+    const int n = static_cast<int>(s.people().size()), shortl = trait_index(d, "kortlivet");
+    for (int i = 0; i < n; ++i) {
+        s.debug_set_traits(i, i % 2 ? std::vector<int>{} : std::vector<int>{shortl});
+        s.debug_set_age(i, 65);
+    }
+    for (int t = 0; t < 3 * kTicksPerLifeYear; ++t) s.step();
+    int dead_short = 0, dead_normal = 0;
+    for (int i = 0; i < n; ++i) (i % 2 ? dead_normal : dead_short) += s.people()[i].dead;
+    std::printf("kortlivet: %d/%d døde, ellers %d/%d\n", dead_short, (n + 1) / 2, dead_normal, n / 2);
+    CHECK(dead_short > dead_normal);
+}
+
+static void test_frugal_hunger() {
+    PeopleData d = test_people_data();
+    SettlementParams p;
+    p.start_goods = {0, 0, 0};
+    p.fertility_per_year = 0.f;
+    p.pair_per_year = 0.f;
+    Settlement s(mild_valley(), d, default_building_types(), 53, p);
+    CHECK(s.start(80, 80));
+    const int normal = 0, frugal = 1, child = 2;
+    s.debug_set_traits(normal, {});
+    s.debug_set_traits(frugal, {trait_index(d, "noysom")});
+    s.debug_set_traits(child, {});
+    s.debug_set_age(normal, 30);
+    s.debug_set_age(frugal, 30);
+    s.debug_set_age(child, 5);
+    for (int id : {normal, frugal, child}) s.debug_set_needs(id, Needs{0.f, 1.f, 1.f});
+    for (int t = 0; t < 1000; ++t) s.step();
+    const float hn = s.needs()[normal].hunger, hf = s.needs()[frugal].hunger, hc = s.needs()[child].hunger;
+    CHECK(hn > 0.3f);
+    CHECK(std::abs(hf / hn - 0.8f) < 0.02f);
+    CHECK(std::abs(hc / hn - 0.5f) < 0.02f);
+}
+
+static void test_stunted() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 54, calm_params());
+    CHECK(s.start(80, 80));
+    const int kid = 3, strong = trait_index(d, "sterk"), healthy = trait_index(d, "frisk");
+    s.debug_set_traits(kid, {strong, healthy});
+    s.debug_set_age(kid, 5);
+    const Genome before = s.people()[kid].genome;
+    const int ticks = static_cast<int>(21 * s.ticks_per_day());
+    for (int t = 0; t < ticks; ++t) {
+        s.debug_set_needs(kid, Needs{0.95f, 1.f, 1.f});
+        s.step();
+    }
+    CHECK(s.people()[kid].stunted);
+    CHECK(s.people()[kid].traits.empty());
+    CHECK(s.people()[kid].genome.genes == before.genes);
+}
+
+static void test_old_lose_work() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 55, calm_params());
+    CHECK(s.start(80, 80));
+    const int hut = make_done(s, "tommerhogst", 95, 80, 4);
+    for (int t = 0; t < 60; ++t) s.step();
+    CHECK(!s.buildings()[hut].workers.empty());
+    const int w = s.buildings()[hut].workers.front();
+    s.debug_set_age(w, 61);
+    // Barn på 14 år: aldri arbeid
+    std::vector<int> kids;
+    for (const Person& p : s.people())
+        if (p.mother >= 0 && p.id != w) { s.debug_set_age(p.id, 14); kids.push_back(p.id); }
+    for (int t = 0; t < 200; ++t) s.step();
+    CHECK(s.workplace(w) == -1);
+    for (int k : kids) CHECK(s.workplace(k) == -1);
+}
+
+static void test_strong_fells_faster() {
+    PeopleData d = test_people_data();
+    for (bool strong : {false, true}) {
+        Settlement s(share(forest_valley(160, 0.3, 8, 21)), d, default_building_types(), 56, calm_params());
+        CHECK(s.start(60, 60));
+        const int n = static_cast<int>(s.people().size());
+        for (int i = 0; i < n; ++i) s.debug_set_traits(i, strong ? std::vector<int>{trait_index(d, "sterk")} : std::vector<int>{});
+        make_done(s, "tommerhogst", 100, 100, 4);
+        bool seen = false;
+        for (int t = 0; t < 3000 && !seen; ++t) {
+            std::vector<int> before(n);
+            for (int i = 0; i < n; ++i) before[i] = s.agents()[i].state == AgentState::Working;
+            s.step();
+            for (int i = 0; i < n && !seen; ++i) {
+                const Agent& a = s.agents()[i];
+                if (a.job.kind != JobKind::Fell || a.state != AgentState::Working || before[i]) continue;
+                const int base = SettlementParams{}.fell_base + SettlementParams{}.fell_per_size * object_size(s.objects()[a.job.target]);
+                const int expect = strong ? std::max(1, static_cast<int>(std::lround(base * 0.8))) : base;
+                CHECK(a.job.ticks_left == expect || a.job.ticks_left == expect - 1);  // ett tick kan alt være brukt
+                seen = true;
+            }
+        }
+        CHECK(seen);
+    }
+}
 
 int main() {
     test_valley_unchanged();
@@ -2117,6 +2259,12 @@ int main() {
     test_marriage_vacant_house();
     test_no_close_kin();
     test_children_follow_mother();
+    test_old_age();
+    test_short_lived();
+    test_frugal_hunger();
+    test_stunted();
+    test_old_lose_work();
+    test_strong_fells_faster();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;
