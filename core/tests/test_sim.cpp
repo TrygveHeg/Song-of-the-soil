@@ -4785,6 +4785,43 @@ static void test_grazing_no_meadow() {
     CHECK(s.books_ok() && s.cows_total() >= 4);
 }
 
+// ---- M12 oppgave 4: lagring ---------------------------------------------------------------
+static void test_save_m12_roundtrip() {
+    PeopleData d = test_people_data();
+    SettlementParams p = calm_params(12);
+    p.start_cows = 10;
+    auto v = share(make_test_valley(260, 260));
+    Settlement s(v, d, default_building_types(), 84, p);
+    CHECK(s.start(80, 80));
+    const int m = make_done(s, "slatteng", 100, 70, 0);
+    make_done(s, "fjos", 90, 95, 0);
+    make_done(s, "fjos", 100, 95, 0);
+    const int st = make_sized(s, "seter", s.origin_x() - 70, s.origin_y(), 3, 3, 0);
+    CHECK(m >= 0 && st >= 0);
+    if (m < 0 || st < 0) return;
+    // Setra er full; de som ikke får plass, er hjemme og beiter
+    run_to_day(s, 70);
+    s.command_set_workers(st, 2);
+    for (int t = 0; t < 30; ++t) s.step();
+    CHECK(s.buildings()[st].cows == 8 && s.buildings()[m].grazed > 0.f);
+    const std::vector<uint8_t> bytes = s.save();
+    std::string err;
+    auto l = Settlement::load(v, test_people_data(), default_building_types(), p, bytes.data(), bytes.size(), &err);
+    CHECK(l != nullptr);
+    if (!l) return;
+    CHECK(l->state_hash() == s.state_hash() && l->save() == bytes);
+    CHECK(l->buildings()[m].grazed == s.buildings()[m].grazed && l->buildings()[st].cows == 8);
+    for (int t = 0; t < 2000; ++t) {
+        s.step();
+        l->step();
+    }
+    CHECK(l->state_hash() == s.state_hash());
+    // Lagringer fra M11 (versjon 5) avvises
+    std::vector<uint8_t> old = bytes;
+    old[4] = 5; old[5] = old[6] = old[7] = 0;
+    CHECK(load_bytes(v, old, &err) == nullptr && err == "annen versjon (5)");
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -4952,6 +4989,7 @@ int main() {
     test_grazing_cuts_hay();
     test_grazing_reset();
     test_grazing_no_meadow();
+    test_save_m12_roundtrip();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;
