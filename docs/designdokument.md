@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.17
+# Song Of The Soil – Designdokument v0.18
 
 *Sist oppdatert: 9. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -263,7 +263,7 @@ Etter MVP:
 10. **M9 – Husdyr og høy:** Kyr i fjøs, slåtteng og høy, ost som mat. Høyet må i hus før vinteren, ellers dør dyrene. Grunnlaget for setra.
 11. **M10 – Vær og høyonn:** Dagsvær (tørt, regn, snø) fra seed og region, med varsel. Slått gras henges på hesjer og tørker i noen uker; det tas inn i løa bare etter tørre dager, og regn gir tap. *(Lagt inn i v0.15: M9 bærer høyet rett fra stakken, det er for enkelt.)* ✅ Ferdig i v0.16.
 12. **M11 – Byggevalg, grunnmur og forfall:** Spilleren velger størrelse og utførelse på bygg. Trebygg uten steingrunnmur råtner og forfaller etter få år; vedlikehold koster tømmer. ✅ Ferdig i v0.17.
-13. **M12 – Seter og stølsdrift:** Kyrne på fjellbeite om sommeren, slik at bygda kan slå høy på heimebøen.
+13. **M12 – Seter og stølsdrift:** Kyrne på fjellbeite om sommeren, slik at bygda kan slå høy på heimebøen. ✅ Ferdig i v0.18.
 
 ## Regel for endringer
 
@@ -286,6 +286,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.15:** Etter ønske fra Trygve: nytt kapittel «Vær, høyonn og byggeskikk». Høy må tørke på hesjer i noen uker og tas inn etter tørre dager (krever vær) – ny M10. Spilleren skal kunne velge størrelse og utførelse på bygg, og trebygg uten steingrunnmur råtner etter få år – ny M11. Seter flyttes til M12.
 - **v0.16:** M10 ferdig: dagsvær med varsel, gras på hesjer som tørker i et par uker og tas inn etter tre tørre dager, råte i lange regnperioder og tap ved vinter. Neste: M11 Byggevalg, grunnmur og forfall. Design: `docs/superpowers/specs/2026-12-13-m10-vaer-og-hoyonn-design.md`.
 - **v0.17:** M11 ferdig: bredde og dybde per bygg innenfor typens grenser (kostnad og kapasitet følger arealet), steingrunnmur for tømmerbygg, forfall (4 år uten grunnmur, 50 med), vedlikehold med tømmer og sammenfall. Neste: M12 Seter og stølsdrift. Design: `docs/superpowers/specs/2026-12-14-m11-byggevalg-grunnmur-forfall-design.md`.
+- **v0.18:** M12 ferdig: kyr hjemme beiter ned slåttenga fra sommeren av, setra må stå minst 60 ruter fra bygda, buføring i seterperioden (dag 60–149) og heimføring dag 150, 1,5 ganger melk på setra. Neste milepæl er ikke satt. Design: `docs/superpowers/specs/2026-12-15-m12-seter-og-stolsdrift-design.md`.
 
 ## Åpne spørsmål
 

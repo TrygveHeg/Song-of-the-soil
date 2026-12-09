@@ -139,6 +139,7 @@ Dictionary SotsSettlement::get_overview() const {
     d["cows_died_year"] = o.cows_died_year;
     d["hay_drying"] = o.hay_drying;       // M10
     d["worn"] = o.worn;                   // M11
+    d["cows_seter"] = o.cows_seter;       // M12
     return d;
 }
 
@@ -471,6 +472,7 @@ String SotsSettlement::job_text(int id) const {
         if (t.field) return String::utf8("åkerarbeider på ") + building_label(wp);
         if (t.firewood_per_timber > 0) return String::utf8("vedhugger ved ") + building_label(wp);
         if (t.quarry) return String::utf8("steinhogger ved ") + building_label(wp);
+        if (t.seter) return String::utf8("budeie ved ") + building_label(wp);   // M12
         if (t.cows_capacity > 0) return String::utf8("fjøsarbeider ved ") + building_label(wp);
         return String::utf8("tømmerhogger ved ") + building_label(wp);
     }
@@ -623,6 +625,8 @@ Array SotsSettlement::get_buildings() const {
         d["foundation"] = b.foundation;   // M11
         d["condition"] = b.condition;
         d["repairing"] = b.repairing;
+        d["seter"] = t.seter;   // M12
+        d["grazed"] = b.grazed;
         d["ready"] = sim_->hay_ready(b);
         PackedStringArray accepts;
         for (sots::Good g : t.accepts) accepts.push_back(kGoodKeys[static_cast<int>(g)]);
@@ -774,6 +778,12 @@ Array SotsSettlement::take_events() {
                 break;
             case sots::EventKind::BuildingDecaying: text = building_label(e.a) + String::utf8(" forfaller"); break;   // M11
             case sots::EventKind::BuildingCollapsed: text = building_label(e.a) + String::utf8(" har falt sammen"); break;
+            case sots::EventKind::CowsToSeter:   // M12
+                text = String::utf8("Buføring: ") + String::num_int64(e.b) + String::utf8(e.b == 1 ? " ku til " : " kyr til ") + building_label(e.a);
+                break;
+            case sots::EventKind::CowsHome:
+                text = String::utf8("Heimføring: ") + String::num_int64(e.b) + String::utf8(e.b == 1 ? " ku hjem fra " : " kyr hjem fra ") + building_label(e.a);
+                break;
         }
         Dictionary d;
         d["tick"] = e.tick;

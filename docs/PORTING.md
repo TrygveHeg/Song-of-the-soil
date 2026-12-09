@@ -184,7 +184,15 @@ Design: `docs/superpowers/specs/2026-12-14-m11-byggevalg-grunnmur-forfall-design
 - [x] Lagringsformat versjon 5; «Slitte bygg» i oversikten
 - [x] Godot: Q/E, Z/C, R og F i plasseringsmodus, kostnad i statuslinja, tilstand i byggpanelet, grunnmur og slitasje i tegningen
 
+## M12 – Seter og stølsdrift ✅
+Design: `docs/superpowers/specs/2026-12-15-m12-seter-og-stolsdrift-design.md`, plan: `docs/superpowers/plans/2026-12-15-m12-seter-og-stolsdrift.md`.
+- [x] Byggtypen seter, minst 60 ruter fra bygda og i bygdas område (`seter_ok`)
+- [x] Buføring hver dag i seterperioden (dag 60–149), heimføring dag 150, melk × 1,5 på setra
+- [x] Beite hjemme: `grazed` per slåtteng, slått × (1 − grazed), nullstilles dag 0
+- [x] Lagringsformat versjon 6
+- [x] Godot: setrepanel, «Beitet» på slåttenga, kyr på setra i «Bygda», hendelser, «budeie ved», tegning
+
 ### Gjenstår / ideer (M9)
-1. [ ] M12: seter og stølsdrift (kyrne på fjellbeite om sommeren)
+1. [x] M12: seter og stølsdrift (kyrne på fjellbeite om sommeren)
 2. [ ] Kyr som egne figurer; beite som tømmes; slakt, kjøtt og skinn
 3. [ ] Balanse: ost er en sterk matkilde (6 kyr ≈ 1,5 ost per dag mot ≈ 2 måltider per dag for 50 folk)

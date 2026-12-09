@@ -6,6 +6,7 @@ extends Node2D
 ## M9: slåtteng, fjøs med høy, ost og kyr, løse kyr ved startlageret.
 ## M10: hesjer (staur med gras, gulere jo tørrere) og vær: blått regnslør eller snøprikker over dalen.
 ## M11: grå steinkant rundt bygg med grunnmur; slitte bygg (under 50 %) mørkere med brune råteflekker.
+## M12: setra – lite hus med torvtak og skigard rundt, kyrne inne i gjerdet og oststakken foran.
 ## Få bygg, så alt tegnes med _draw; refresh() kalles noen ganger i sekundet fra dalvisningen.
 
 const WALL := Color(0.42, 0.29, 0.18)
@@ -112,6 +113,8 @@ func _draw_building(b: Dictionary) -> void:
 				_draw_meadow(b, r)
 			"fjos":
 				_draw_byre(b, r)
+			"seter":
+				_draw_seter(b, r)
 			"hesje":
 				_draw_rack(b, r)
 			"vedskjul":
@@ -274,6 +277,17 @@ func _draw_rack(b: Dictionary, r: Rect2) -> void:
 
 
 ## Kyr: brune prikker med en lys flekk, tre i hver rad
+## Seter (M12): skigard langs kanten, lite torvtakshus i ett hjørne, kyrne på vollen
+func _draw_seter(b: Dictionary, r: Rect2) -> void:
+	draw_rect(r, MEADOW)
+	draw_rect(r.grow(-0.1), FENCE, false, 0.12)
+	var hut := Rect2(r.position + Vector2(0.25, 0.25), Vector2(1.6, 1.4))
+	_draw_house(hut, TURF, RIDGE)
+	for i in mini(int(b["cheese_stack"]), 6):
+		draw_rect(Rect2(hut.position.x + 0.05 + 0.27 * i, hut.end.y + 0.1, 0.22, 0.22), CHEESE)
+	draw_cows(Vector2(r.position.x + 1.7, r.position.y + 0.1), mini(int(b["cows"]), 9))
+
+
 func draw_cows(p: Vector2, n: int) -> void:
 	for i in n:
 		var q := p + Vector2(0.4 + 0.9 * (i % 3), 0.4 + 0.7 * (i / 3))

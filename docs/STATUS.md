@@ -1,4 +1,4 @@
-# Status – kartgenerering, nybyggere, økonomi, behov, familier og spillbar MVP (M0–M11)
+# Status – kartgenerering, nybyggere, økonomi, behov, familier og spillbar MVP (M0–M12)
 
 *Oppsummering for nye tråder, både i Claude Code og i claude.ai-prosjektet «Song Of The Soil».
 Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/kartgenerering-status.md`.*
@@ -113,6 +113,14 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
   og ved 0 faller bygget sammen – alt i det er tapt. Riving gir tømmer etter tilstanden. Byggpanelet viser
   tilstanden, «Bygda» slitte bygg; bygg med grunnmur har grå kant, slitte bygg brune flekker.
   Lagringsformat versjon 5. Design: `docs/superpowers/specs/2026-12-14-m11-byggevalg-grunnmur-forfall-design.md`.
+- **M12 – Seter og stølsdrift:** Kyr som er hjemme (i fjøs eller løse) beiter på slåttengene fra dag 60 til
+  vinteren; hver ku spiser 0,5 gras om dagen, fordelt på alt gras som står, og det avbeitede blir ikke høy
+  (fire kyr på én 8×8-eng tar omtrent halvparten). Setra (3×3 til 5×4, 12 tømmer, 8 kyr, 2 budeier) må stå minst
+  60 ruter fra startlageret i bygdas område. Hver dag fra dag 60 til 149 fylles ledig plass på setrene (løse kyr
+  først, så fra fjøsene), og dag 150 går kyrne hjem til fjøs med plass, ellers blir de løse. Kyr på setra gir
+  1,5 ganger melk; budeiene yster der, og arbeidsfolk bærer osten ned. Byggpanelet viser «Beitet» på slåttenga,
+  «Bygda» kyr på setra; hendelser for buføring og heimføring. Lagringsformat versjon 6.
+  Design: `docs/superpowers/specs/2026-12-15-m12-seter-og-stolsdrift-design.md`.
 
 ## Rettet etter første kjøring i Godot
 - Forekomster i dalen: antallet fulgte bare kontinentets malmverdier, som er 0 i det meste av
@@ -125,8 +133,8 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 - Generering i bakgrunnstråd, fargeskalaer og tegnforklaring på overlegg, grunnformer fra JSON.
 - Dalkart: spillbarhetskontroll for startsteder, litt stripete bekkemønster i bratte fjordlier.
 
-## Gjenstår etter M11
-- M12 – Seter og stølsdrift.
+## Gjenstår etter M12
+- Ny milepæl er ikke satt i designdokumentet (lista M0–M12 er ferdig).
 - Humør, sorg og sykdom; mutasjoner og innavl. Jakt/fiske. Flytte og oppgradere bygg.
 - Lagringer med annen versjon avvises (ingen konvertering); kontinentkartets visning lagres ikke.
 - Balansen er bare sjekket for én dal (seed 42); juster etter spilling.

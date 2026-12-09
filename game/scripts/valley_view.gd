@@ -329,7 +329,7 @@ func overview_text() -> String:
 		"Mat: %d korn, %.1f per dag%s" % [o["grain"], o["grain_per_day"], _days_long(o["food_days"])],
 		"Ved: %d, %.1f per vinterdag%s" % [o["firewood"], o["firewood_per_day"], _days_long(o["firewood_days"])],
 		"Stein: %d" % o["stone"],
-		"Kyr: %d (%d uten fjøs)" % [o["cows"], o["loose_cows"]],
+		"Kyr: %d (%d på setra, %d uten fjøs)" % [o["cows"], o["cows_seter"], o["loose_cows"]],
 		"Høy: %d i hus, %d tørker, %.1f per vinterdag%s" % [o["hay"], o["hay_drying"], o["hay_per_day"],
 			_days_long(o["hay_days"])],
 		"Ost: %d" % o["cheese"],
@@ -356,6 +356,16 @@ static func meadow_lines(b: Dictionary, day: int) -> Array[String]:
 	else:
 		out.append("Modent gras %d, slått %d (frost dag %d)" % [f.count(2), f.count(0), b["frost_day"]])
 	out.append("Gras i stakken: %d/%d" % [b["grain_stack"], b["stack_capacity"]])
+	var grazed: float = b.get("grazed", 0.0)
+	if grazed > 0.0:
+		out.append("Beitet: %d %% (kyr hjemme spiser av enga)" % floori(grazed * 100.0 + 0.5))
+	return out
+
+
+## Setra i byggpanelet (M12): kyrne er der fra buføring til heimføring (dag 61–150 vist fra 1)
+static func seter_lines(b: Dictionary) -> Array[String]:
+	var out: Array[String] = ["Kyr: %d/%d (på setra dag 61–150)" % [b["cows"], b["cows_capacity"]]]
+	out.append("Ost i stakken: %d/%d" % [b["cheese_stack"], b["cheese_capacity"]])
 	return out
 
 
@@ -604,7 +614,9 @@ func _update_building_panel() -> void:
 			lines.append("Tar imot: %s" % ", ".join(acc))
 		var f: float = b["spoil_factor"]
 		lines.append("Svinn på korn: %s" % ("ingen" if f <= 0.0 else "lite" if f < 1.0 else "vanlig"))
-	if b["cows_capacity"] > 0:
+	if b.get("seter", false):
+		lines.append_array(seter_lines(b))
+	elif b["cows_capacity"] > 0:
 		lines.append("Kyr: %d/%d" % [b["cows"], b["cows_capacity"]])
 		if b["state"] == "ferdig":
 			lines.append("Høy: %d/%d" % [b["hay"], b["hay_capacity"]])

@@ -231,6 +231,16 @@ func _initialize() -> void:
 	assert(spring.contains("Graset vokser") and not spring.contains("slått 64"), spring)
 	assert("\n".join(view.meadow_lines(mb, 90)).contains("Modent gras"))
 	view.select_building(-1)
+	# M12: beite, seter og stølsdrift
+	var grazed_mb := mb.duplicate()
+	grazed_mb["grazed"] = 0.3
+	var grazed_text := "\n".join(view.meadow_lines(grazed_mb, 90))
+	assert(grazed_text.contains("Beitet: 30 %"), grazed_text)
+	assert(not "\n".join(view.meadow_lines(mb, 90)).contains("Beitet"))
+	var seter_text := "\n".join(view.seter_lines({"cows": 6, "cows_capacity": 8, "cheese_stack": 3, "cheese_capacity": 30}))
+	assert(seter_text.contains("Kyr: 6/8 (på setra dag 61–150)") and seter_text.contains("Ost i stakken: 3/30"), seter_text)
+	assert(view.get_place_reason_text("seter", o + Vector2i(5, 0)).begins_with("for nær bygda"))
+	assert(view.overview_text().contains("på setra"), view.overview_text())
 	# M10: vær i klokkelinja, hesje i menyen og hesjepanelet
 	view._update_clock()
 	var clock_text: String = view.get_node("UI/Panel/VBox/Clock").text

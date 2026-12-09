@@ -77,6 +77,7 @@ func _init() -> void:
 	assert(bs[1]["state"] == "tomt" and bs[1]["timber_cost"] == 36)   # M11: 4×4 koster 20 × 16/9
 	assert(bs[1]["w"] == 4 and bs[1]["h"] == 4 and bs[1]["firewood_capacity"] == 36)   # M11
 	assert(bs[1]["foundation"] and bs[1]["stone_cost"] == 8 and bs[1]["condition"] == 1.0 and not bs[1]["repairing"])
+	assert(not bs[1]["seter"] and bs[1]["grazed"] == 0.0)   # M12
 	assert(s.get_carrying().size() == 50)
 	assert(s.get_person(0).has("job") and s.get_person(0).has("task"))
 	# M6: gener, graviditet, søsken og slektstre
@@ -107,6 +108,7 @@ func _init() -> void:
 	assert(s.get_building_types()[10]["hay_rack"] and s.get_building_types()[10]["id"] == "hesje")
 	assert(ov.has("hay_drying"))
 	assert(ov.has("worn") and ov["worn"] == 0)   # M11
+	assert(ov.has("cows_seter") and ov["cows_seter"] == 0)   # M12
 	assert(b0.has("hay_rack") and b0.has("dryness") and b0.has("ready"))
 	assert(s.get_demolish_reason(0) != "")
 	assert(s.get_demolish_reason(99) != "")
