@@ -547,6 +547,8 @@ uint64_t Settlement::state_hash() const {
     mix(lost_.data(), sizeof lost_);
     // M7: objektendringene er bare en tegneliste for Godot (lagres ikke) – objektkartet selv er med
     mix(objects_.d.data(), objects_.d.size());
+    mix(&births_year_, sizeof births_year_);
+    mix(&deaths_year_, sizeof deaths_year_);
     return h;
 }
 

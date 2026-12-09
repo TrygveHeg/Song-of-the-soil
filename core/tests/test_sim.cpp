@@ -2575,6 +2575,67 @@ static void test_demolish_winter_house() {
     for (int t = 0; t < static_cast<int>(3 * s.ticks_per_day()); ++t) s.step();
     CHECK(s.alive_count() == alive);
 }
+// ---- M7: bygdeoversikt og balanse over to vintre ----------------------------------------
+static void test_overview() {
+    PeopleData d = test_people_data();
+    SettlementParams p;
+    p.start_goods = {30, 40, 900};
+    Settlement s(mild_valley(), d, default_building_types(), 101, p);
+    CHECK(s.start(80, 80));
+    Overview o = s.overview();
+    CHECK(o.adults + o.children + o.elders == 50);
+    CHECK(o.grain == 900 && o.firewood == 40);
+    CHECK(o.grain_per_day > 0);
+    CHECK(std::abs(o.food_days - 900 / o.grain_per_day) < 1.f);
+    CHECK(o.houses == 0 && o.beds == 0);
+    CHECK(o.homeless == 50);
+    CHECK(o.firewood_per_day == 0 && o.firewood_days == -1);  // mild dal: ingen kulde, ingen hus
+    const int house = make_done(s, "tommerhus", 92, 72, 0);
+    CHECK(house >= 0);
+    o = s.overview();
+    CHECK(o.houses == 1 && o.beds == 8);
+    CHECK(o.beds_used > 0 && o.homeless == 50 - o.beds_used);
+    for (const Person& pr : s.people()) s.kill(pr.id, DeathCause::Hunger);
+    o = s.overview();
+    CHECK(o.grain_per_day == 0 && o.food_days == -1);
+    CHECK(o.deaths_year == 50);
+}
+
+static void test_balance_two_winters() {
+#ifdef NDEBUG
+    PeopleData d = test_people_data();
+    auto v = std::make_shared<const Valley>(valley42());
+    double after1[2] = {0, 0}, after2[2] = {0, 0};
+    for (int run = 0; run < 2; ++run) {
+        Settlement s(v, d, 42);
+        CHECK(s.start(500, 500));
+        const int houses = static_cast<int>(s.households().size());
+        bool books = true;
+        for (int t = 0; t < 2 * kTicksPerYear; ++t) {
+            m5_commands({&s}, t, s.origin_x(), s.origin_y(), 2, run == 0 ? 2 : 0, 1, houses);
+            s.step();
+            if (t % 100 == 0) books = books && s.books_ok();
+            if (t == kTicksPerYear - 1) {
+                int founders_alive = 0;
+                for (int i = 0; i < 50; ++i) founders_alive += !s.people()[i].dead;
+                after1[run] = founders_alive / 50.0;
+            }
+        }
+        int founders_alive = 0;
+        for (int i = 0; i < 50; ++i) founders_alive += !s.people()[i].dead;
+        after2[run] = founders_alive / 50.0;
+        Overview o = s.overview();
+        std::printf("to vintre %s: grunnleggere i live %.0f %% etter år 1, %.0f %% etter år 2; %d lever i alt, "
+                    "korn %d (%.0f dager), ved %d, høstet %lld\n", run == 0 ? "med åker" : "uten åker",
+                    after1[run] * 100, after2[run] * 100, s.alive_count(), o.grain, o.food_days, o.firewood,
+                    static_cast<long long>(s.produced(Good::Grain)));
+        CHECK(books);
+    }
+    CHECK(after1[0] >= 0.9 && after2[0] >= 0.9);
+    CHECK(after1[1] >= 0.9);
+    CHECK(after2[1] < 0.5);
+#endif
+}
 
 int main() {
     test_valley_unchanged();
@@ -2655,6 +2716,8 @@ int main() {
     test_demolish_blocked();
     test_demolish_busy();
     test_demolish_winter_house();
+    test_overview();
+    test_balance_two_winters();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;

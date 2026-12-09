@@ -56,6 +56,15 @@ struct Agent {
 
 struct Calendar { int day; int year; };
 
+// M7: bygdeoversikt. *_days = -1 når forbruket er 0.
+struct Overview {
+    int adults = 0, children = 0, elders = 0, houses = 0, beds = 0, beds_used = 0, homeless = 0;
+    int grain = 0, firewood = 0;
+    float grain_per_day = 0, firewood_per_day = 0;
+    float food_days = -1, firewood_days = -1;
+    int births_year = 0, deaths_year = 0;
+};
+
 // Behov per person (M5), alle i [0, 1]
 struct Needs { float hunger = 0, warmth = 1, health = 1; };
 
@@ -209,6 +218,11 @@ public:
     bool close_kin(int a, int b) const;               // forelder/barn, besteforelder/barnebarn, felles forelder
     bool unmarried(int id) const;                     // lever og har ingen levende partner
     bool has_trait(int id, int trait) const;
+    // M7: oversikt (settlement_needs.cpp)
+    float hunger_rate(int id) const;                  // sult per tick (barn, nøysom)
+    float grain_per_day() const;                      // alle levende: korn per dag
+    float firewood_per_day(bool winter) const;        // bebodde hus: ved per dag (vinter: kulden nå, ellers full vinter)
+    Overview overview() const;
     void debug_set_traits(int id, std::vector<int> traits) { founders_.people[id].traits = std::move(traits); }
 
 private:
@@ -319,6 +333,7 @@ private:
     std::vector<Needs> needs_;
     std::vector<Event> events_;
     int last_day_ = 0;
+    int births_year_ = 0, deaths_year_ = 0;  // M7: nullstilles dag 0
     // M6: egenskaper med virkning (indeks i traits.json, -1 om de mangler)
     int t_short_ = -1, t_frugal_ = -1, t_healthy_ = -1, t_strong_ = -1, t_handy_ = -1;
 };

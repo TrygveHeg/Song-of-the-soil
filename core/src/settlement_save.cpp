@@ -213,6 +213,8 @@ std::vector<uint8_t> Settlement::save() const {
     w.i32(ox_); w.i32(oy_); w.i32(home_region_);
     w.f32(base_cold_); w.f32(min_cost_);
     w.i32(last_day_);
+    w.i32(births_year_);
+    w.i32(deaths_year_);
     put_grid(w, objects_);
     put_grid(w, cost_);
     put_grid(w, regions_);
@@ -272,6 +274,8 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     s->ox_ = r.i32(); s->oy_ = r.i32(); s->home_region_ = r.i32();
     s->base_cold_ = r.f32(); s->min_cost_ = r.f32();
     s->last_day_ = r.i32();
+    s->births_year_ = r.i32();
+    s->deaths_year_ = r.i32();
     s->objects_ = get_grid<uint8_t>(r);
     s->cost_ = get_grid<float>(r);
     s->regions_ = get_grid<int32_t>(r);

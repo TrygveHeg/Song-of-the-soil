@@ -70,10 +70,62 @@ void Settlement::kill(int id, DeathCause cause) {
     p.death_tick = tick_;
     p.death_cause = cause;
     events_.push_back({tick_, EventKind::Death, id, static_cast<int>(cause)});
+    ++deaths_year_;
     vacate_if_empty(p.household);
 }
 
+float Settlement::hunger_rate(int id) const {
+    float r = 1.f / (p_.hunger_days * static_cast<float>(ticks_per_day()));
+    if (life_age(id) < p_.work_age_min) r *= p_.child_hunger_factor;
+    if (has_trait(id, t_frugal_)) r *= p_.frugal_factor;
+    return r;
+}
+
+float Settlement::grain_per_day() const {
+    // Ett måltid (1 korn) tar sulten fra eat_at til 0
+    double sum = 0;
+    for (const Person& p : founders_.people)
+        if (!p.dead) sum += hunger_rate(p.id);
+    return static_cast<float>(sum * ticks_per_day() / p_.eat_at);
+}
+
+float Settlement::firewood_per_day(bool winter) const {
+    const float c = winter && cold() > 0 ? cold() : base_cold_;
+    int houses = 0;
+    for (const Building& b : buildings_)
+        houses += b.state == BuildingState::Done && types_[b.type].housing > 0 && b.household >= 0;
+    return houses * p_.burn_per_cold * c;
+}
+
+Overview Settlement::overview() const {
+    Overview o;
+    for (const Person& p : founders_.people) {
+        if (p.dead) continue;
+        const int age = life_age(p.id);
+        if (age < p_.work_age_min) ++o.children;
+        else if (age > p_.work_age_max) ++o.elders;
+        else ++o.adults;
+        if (house_of(p.household) < 0) ++o.homeless;
+        else ++o.beds_used;
+    }
+    for (const Building& b : buildings_)
+        if (b.state == BuildingState::Done && types_[b.type].housing > 0) {
+            ++o.houses;
+            o.beds += types_[b.type].beds;
+        }
+    o.grain = static_cast<int>(goods_in_world(Good::Grain));
+    o.firewood = static_cast<int>(goods_in_world(Good::Firewood));
+    o.grain_per_day = grain_per_day();
+    o.firewood_per_day = firewood_per_day(true);
+    if (o.grain_per_day > 0) o.food_days = o.grain / o.grain_per_day;
+    if (o.firewood_per_day > 0) o.firewood_days = o.firewood / o.firewood_per_day;
+    o.births_year = births_year_;
+    o.deaths_year = deaths_year_;
+    return o;
+}
+
 void Settlement::new_day() {
+    if (day_of_year() == 0) births_year_ = deaths_year_ = 0;
     field_day_tick();
     old_age_day();
     pair_day();
@@ -95,10 +147,7 @@ void Settlement::update_needs() {
         Agent& a = agents_[id];
         if (a.need_cooldown > 0) --a.need_cooldown;
         const bool child = life_age(static_cast<int>(id)) < p_.work_age_min;
-        float hunger_rate = 1.f / (p_.hunger_days * tpd);
-        if (child) hunger_rate *= p_.child_hunger_factor;
-        if (has_trait(static_cast<int>(id), t_frugal_)) hunger_rate *= p_.frugal_factor;
-        n.hunger = std::min(1.f, n.hunger + hunger_rate);
+        n.hunger = std::min(1.f, n.hunger + hunger_rate(static_cast<int>(id)));
         if (child && n.hunger >= 0.9f) {  // sult i oppveksten: sterk og frisk kommer ikke til uttrykk
             Person& pr = founders_.people[id];
             if (!pr.stunted && ++pr.childhood_hunger_ticks >= static_cast<int64_t>(p_.childhood_hunger_days * tpd)) {

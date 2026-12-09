@@ -121,6 +121,7 @@ void Settlement::give_birth(int mother) {
     founders_.people[mother].children.push_back(id);
     founders_.people[father].children.push_back(id);
     events_.push_back({tick_, EventKind::Birth, mother, id});
+    ++births_year_;
 }
 
 // ---- Partnere --------------------------------------------------------------------------
