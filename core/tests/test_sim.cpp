@@ -2692,6 +2692,94 @@ static void test_store_accepts() {
     }
     CHECK(s.nearest_store(bx, by, Good::Grain, 1, false) == barn);
 }
+// M8: bygg som koster stein. Plasserer type ved (x0, y0) (nærmeste lovlige plass) og gir id-en.
+static int place_site(Settlement& s, const char* id, int x0, int y0) {
+    const int type = s.type_index(id);
+    auto [x, y] = find_place(s, type, x0, y0);
+    if (x < 0) return -1;
+    s.command_place(type, x, y);
+    s.step();
+    return s.building_at(x, y);
+}
+
+static bool run_until_done(Settlement& s, int b, int max_ticks, bool* books) {
+    for (int t = 0; t < max_ticks && s.buildings()[b].state != BuildingState::Done; ++t) {
+        s.step();
+        if (t % 100 == 0) *books = *books && s.books_ok();
+    }
+    return s.buildings()[b].state == BuildingState::Done;
+}
+
+static void test_build_with_stone() {
+    PeopleData d = test_people_data();
+    SettlementParams p;
+    p.start_goods = {60, 0, 900, 20};
+    Settlement s(mild_valley(), d, default_building_types(), 11, p);
+    CHECK(s.start(80, 80));
+    const int barn = place_site(s, "kornlave", 70, 66);
+    CHECK(barn >= 0);
+    bool books = true;
+    CHECK(run_until_done(s, barn, 8000, &books));
+    CHECK(books);
+    CHECK(s.buildings()[barn].stone_delivered == 12 && s.buildings()[barn].timber_delivered == 24);
+    CHECK(s.stock_totals()[gi(Good::Stone)] == 8);
+}
+
+static void test_build_waits_for_stone() {
+    PeopleData d = test_people_data();
+    SettlementParams p;
+    p.start_goods = {60, 0, 900, 0};
+    Settlement s(mild_valley(), d, default_building_types(), 11, p);
+    CHECK(s.start(80, 80));
+    const int barn = place_site(s, "kornlave", 70, 66);
+    CHECK(barn >= 0);
+    for (int t = 0; t < 6000; ++t) s.step();
+    const Building& b = s.buildings()[barn];
+    CHECK(b.state == BuildingState::Site && b.timber_delivered == 24 && b.stone_delivered == 0 && b.work_done == 0);
+}
+
+// Gjennomgang: riving med stein levert og stein på vei
+static void test_demolish_stone_site() {
+    PeopleData d = test_people_data();
+    SettlementParams p;
+    p.start_goods = {60, 0, 900, 20};
+    Settlement s(mild_valley(), d, default_building_types(), 11, p);
+    CHECK(s.start(80, 80));
+    const int barn = place_site(s, "kornlave", 70, 66);
+    CHECK(barn >= 0);
+    int t = 0;
+    while (t < 6000 && !(s.buildings()[barn].stone_delivered > 0 && s.buildings()[barn].stone_reserved > 0)) { s.step(); ++t; }
+    CHECK(s.buildings()[barn].stone_delivered > 0 && s.buildings()[barn].stone_reserved > 0);
+    s.command_demolish(barn);
+    s.step();
+    CHECK(s.buildings()[barn].state == BuildingState::Removed);
+    CHECK(s.buildings()[barn].stone_reserved == 0 && s.buildings()[barn].stone_delivered == 0);
+    for (const Agent& a : s.agents()) CHECK(a.job.dest_building != barn && a.job.building != barn);
+    for (int k = 0; k < 500; ++k) s.step();
+    CHECK(s.books_ok());
+    CHECK(s.goods_in_world(Good::Stone) == 20);   // all steinen tilbake (lageret har plass)
+    CHECK(s.stock_totals()[gi(Good::Stone)] == 20);
+}
+
+static void test_demolish_stabbur() {
+    PeopleData d = test_people_data();
+    SettlementParams p;
+    p.start_goods = {40, 0, 900, 20};
+    Settlement s(mild_valley(), d, default_building_types(), 11, p);
+    CHECK(s.start(80, 80));
+    const int bur = place_site(s, "stabbur", 92, 90);
+    CHECK(bur >= 0);
+    bool books = true;
+    CHECK(run_until_done(s, bur, 8000, &books));
+    CHECK(s.stock_totals()[gi(Good::Stone)] == 14);
+    const int64_t timber = s.goods_in_world(Good::Timber);
+    s.command_demolish(bur);
+    s.step();
+    CHECK(s.buildings()[bur].state == BuildingState::Removed);
+    CHECK(s.stock_totals()[gi(Good::Stone)] == 17);           // halve steinkostnaden tilbake i lageret
+    CHECK(s.goods_in_world(Good::Timber) == timber - 10 + 5); // halve tømmerkostnaden på bakken
+    CHECK(s.books_ok() && books);
+}
 
 int main() {
     test_valley_unchanged();
@@ -2777,6 +2865,10 @@ int main() {
     test_overview_late_autumn();
     test_stone_good_and_types();
     test_store_accepts();
+    test_build_with_stone();
+    test_build_waits_for_stone();
+    test_demolish_stone_site();
+    test_demolish_stabbur();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;

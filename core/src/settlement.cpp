@@ -133,6 +133,7 @@ int64_t Settlement::goods_in_world(Good g) const {
     for (const Building& b : buildings_) {
         n += b.stock[k];
         if (g == Good::Timber) n += b.timber_delivered;
+        if (g == Good::Stone) n += b.stone_delivered;
         if (g == Good::Grain) n += b.grain_stack;
         if (g == Good::Firewood) n += b.firewood;
         if (g == Good::Timber) n += b.timber_in;

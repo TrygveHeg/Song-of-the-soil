@@ -52,6 +52,7 @@ struct Building {
     int id = -1, type = -1, x = 0, y = 0;  // (x, y) = øvre venstre hjørne
     BuildingState state = BuildingState::Site;
     int timber_delivered = 0, timber_reserved = 0;          // byggetomt
+    int stone_delivered = 0, stone_reserved = 0;            // M8: byggetomt
     int work_done = 0;
     int workers_wanted = 0;
     std::vector<int> workers;                               // person-id

@@ -36,7 +36,8 @@ struct Job {
     int target = -1, building = -1, dest_building = -1;
     int ticks_left = 0;
     int stage = 0;   // 0 = på vei for å hente, 1 = på vei for å levere / arbeide
-    int amount = 0;  // Deliver: vektenheter reservert i lageret
+    int amount = 0;  // Deliver: vektenheter reservert i lageret; HaulToSite: stk.
+    Good good = Good::Timber;  // M8: HaulToSite: tømmer eller stein
 };
 
 // Bevegelsestilstand for én nybygger (indeks = person-id).
@@ -153,6 +154,7 @@ public:
     int type_index(const std::string& id) const;      // -1 om ukjent
     // Nærmeste ferdige lager som tar varen g (med plass need_space vektenheter / med varen på lager)
     int nearest_store(float x, float y, Good g, int need_space, bool need_stock) const;
+    bool site_supplied(const Building& b) const;      // M8: tomta har fått alt tømmer og all stein
     const std::vector<BuildingType>& building_types() const { return types_; }
     bool can_place(int type, int x, int y) const;
     bool field_ok(int type, int x, int y) const;      // åker: snitt grow_days ≥ crop_days + margin (andre: true)

@@ -66,6 +66,20 @@ void Settlement::demolish(int id) {
     lost_[gi(Good::Timber)] += b.timber_delivered - back;
     b.timber_delivered = 0;
     b.timber_reserved = 0;
+    // M8: stein tilbake (levert på tomt, halve kostnaden for ferdig bygg) til nærmeste lager med plass
+    // målt fra byggets midte; det som ikke får plass, og resten, er tapt. Steinen flyttes, den lages ikke.
+    const int stone_back = b.state == BuildingState::Site ? b.stone_delivered : std::min(b.stone_delivered, t.cost_stone / 2);
+    int stone_lost = b.stone_delivered - stone_back;
+    if (stone_back > 0) {
+        const int w = goods_[gi(Good::Stone)].weight;
+        const int s = nearest_store(b.x + t.w * 0.5f, b.y + t.h * 0.5f, Good::Stone, w, false);
+        const int fit = s >= 0 ? std::min(stone_back, store_free(buildings_[s]) / w) : 0;
+        if (fit > 0) buildings_[s].stock[gi(Good::Stone)] += fit;
+        stone_lost += stone_back - fit;
+    }
+    lost_[gi(Good::Stone)] += stone_lost;
+    b.stone_delivered = 0;
+    b.stone_reserved = 0;
     b.stock_reserved_in = 0;
     b.stock_reserved_out = {};
     if (back > 0) {
