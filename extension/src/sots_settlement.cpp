@@ -16,7 +16,7 @@ const char* kSeasonNames[] = {"vår", "sommer", "høst", "vinter"};
 const int kSeasonStart[] = {0, 60, 150, 210};
 const char* kSeasonEvents[] = {"Våren er kommet", "Sommeren er kommet", "Høsten er kommet", "Vinteren er kommet"};
 const char* kDeathCauses[] = {"", "sult", "kulde", "sult og kulde", "alderdom"};
-const char* kGoodKeys[] = {"tommer", "ved", "korn", "stein", "hoy", "ost", "gras"};
+const char* kGoodKeys[] = {"tommer", "ved", "korn", "stein", "hoy", "ost", "gras", "fisk"};
 static_assert(sizeof(kGoodKeys) / sizeof(kGoodKeys[0]) == sots::kGoodCount, "én nøkkel per vare");
 // Varselgrenser for varsellinja og fargene: sulten/fryser før helsen faller
 constexpr float kHungryAt = 0.9f, kFreezingAt = 0.25f;
@@ -133,6 +133,7 @@ Dictionary SotsSettlement::get_overview() const {
     d["loose_cows"] = o.loose_cows;
     d["hay"] = o.hay;
     d["cheese"] = o.cheese;
+    d["fish"] = o.fish;   // M14
     d["hay_per_day"] = o.hay_per_day;
     d["hay_days"] = o.hay_days;
     d["calves_year"] = o.calves_year;

@@ -3620,7 +3620,7 @@ static void test_weather_streaks() {
 // ---- M10: gras og hesjer ----------------------------------------------------------------
 static void test_rack_type() {
     const auto& g = default_goods();
-    CHECK(g.size() == 7 && kGoodCount == 7);
+    CHECK(g.size() == 8 && kGoodCount == 8);   // M14: fisk sist
     CHECK(g[gi(Good::Grass)].id == "gras" && g[6].name == "Gras" && g[6].weight == 2 && g[6].carry == 4);
     const auto& t = default_building_types();
     CHECK(t.size() == 13);   // M12: seter etter hesja, M13: bro etter setra
@@ -4615,6 +4615,40 @@ static void test_seter_placement() {
     CHECK(s.demolish_block_reason(b).empty());
 }
 
+// ---- M14 oppgave 1: varen fisk som mat ----------------------------------------------------
+static void test_fish_good() {
+    const auto& g = default_goods();
+    CHECK(g.size() == 8 && g[gi(Good::Fish)].id == "fisk" && g[7].name == "Fisk" && g[7].weight == 1 && g[7].carry == 4);
+}
+
+// Bare fisk i bygda: ingen sulter i hjel, fisken spises
+static void test_eat_fish() {
+    PeopleData d = test_people_data();
+    SettlementParams p;
+    p.start_goods = {30, 40, 0, 0, 0, 0, 0, 200};
+    Settlement s(mild_valley(), d, default_building_types(), 21, p);
+    CHECK(s.start(80, 80));
+    run_to_day(s, 60);
+    int starved = 0;
+    for (const Event& e : s.take_events())
+        starved += e.kind == EventKind::Death && (e.b == static_cast<int>(DeathCause::Hunger) || e.b == static_cast<int>(DeathCause::Both));
+    CHECK(starved == 0 && s.consumed(Good::Fish) > 0 && s.consumed(Good::Grain) == 0);
+    CHECK(s.books_ok());
+}
+
+// Ost og fisk i samme lager: lik avstand gir ost; oversikten teller fisk som mat
+static void test_eat_fish_order() {
+    PeopleData d = test_people_data();
+    SettlementParams p;
+    p.start_goods = {30, 40, 0, 0, 0, 100, 0, 100};
+    Settlement s(mild_valley(), d, default_building_types(), 21, p);
+    CHECK(s.start(80, 80));
+    Overview o = s.overview();
+    CHECK(o.fish == 100 && std::abs(o.food_days - (100 + 100) / o.grain_per_day) < 1e-3f);
+    run_to_day(s, 20);
+    CHECK(s.consumed(Good::Cheese) > 0 && s.consumed(Good::Fish) == 0);
+}
+
 // ---- M13 oppgave 1: byggtypen bro og plassering ------------------------------------------
 static void test_bridge_type() {
     const auto& types = default_building_types();
@@ -5214,6 +5248,9 @@ int main() {
     test_overview_m11();
     test_seter_type();
     test_seter_placement();
+    test_fish_good();
+    test_eat_fish();
+    test_eat_fish_order();
     test_bridge_type();
     test_bridge_placement();
     test_bridge_site_keeps_water();

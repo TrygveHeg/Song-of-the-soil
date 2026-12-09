@@ -7,8 +7,8 @@
 
 namespace sots {
 
-enum class Good : uint8_t { Timber = 0, Firewood = 1, Grain = 2, Stone = 3, Hay = 4, Cheese = 5, Grass = 6 };
-inline constexpr int kGoodCount = 7;
+enum class Good : uint8_t { Timber = 0, Firewood = 1, Grain = 2, Stone = 3, Hay = 4, Cheese = 5, Grass = 6, Fish = 7 };
+inline constexpr int kGoodCount = 8;
 using Goods = std::array<int, kGoodCount>;   // antall per vare, indeksert med Good
 
 inline constexpr int gi(Good g) { return static_cast<int>(g); }
@@ -19,6 +19,6 @@ struct GoodType {
     int weight = 1, carry = 1;
 };
 
-const std::vector<GoodType>& default_goods();  // tommer, ved, korn, stein, hoy, ost, gras (i Good-rekkefølge)
+const std::vector<GoodType>& default_goods();  // tommer, ved, korn, stein, hoy, ost, gras, fisk (i Good-rekkefølge)
 
 }  // namespace sots

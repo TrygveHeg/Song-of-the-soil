@@ -118,7 +118,8 @@ Overview Settlement::overview() const {
     o.grain_per_day = grain_per_day();
     o.firewood_per_day = firewood_per_day(true);
     o.cheese = static_cast<int>(goods_in_world(Good::Cheese));
-    if (o.grain_per_day > 0) o.food_days = (o.grain + o.cheese) / o.grain_per_day;   // M9: ost er mat
+    o.fish = static_cast<int>(goods_in_world(Good::Fish));
+    if (o.grain_per_day > 0) o.food_days = (o.grain + o.cheese + o.fish) / o.grain_per_day;   // M9: ost, M14: fisk er mat
     if (o.firewood_per_day > 0) o.firewood_days = o.firewood / o.firewood_per_day;
     o.births_year = births_year_;
     o.deaths_year = deaths_year_;
@@ -234,14 +235,17 @@ bool Settlement::needs_urgent(int id) const {
 }
 
 std::pair<int, Good> Settlement::food_store(float x, float y) const {
-    const int g = nearest_store(x, y, Good::Grain, 0, true), c = nearest_store(x, y, Good::Cheese, 0, true);
-    if (c < 0) return {g, Good::Grain};
-    if (g < 0) return {c, Good::Cheese};
     auto d2 = [&](int b) {
         const float dx = buildings_[b].x + buildings_[b].w * 0.5f - x, dy = buildings_[b].y + buildings_[b].h * 0.5f - y;
         return dx * dx + dy * dy;
     };
-    return d2(c) < d2(g) ? std::pair<int, Good>{c, Good::Cheese} : std::pair<int, Good>{g, Good::Grain};  // lik avstand: korn
+    // Nærmeste lager med mat; lik avstand: korn, så ost (M9), så fisk (M14)
+    std::pair<int, Good> best{-1, Good::Grain};
+    for (Good f : {Good::Grain, Good::Cheese, Good::Fish}) {
+        const int st = nearest_store(x, y, f, 0, true);
+        if (st >= 0 && (best.first < 0 || d2(st) < d2(best.first))) best = {st, f};
+    }
+    return best;
 }
 
 bool Settlement::job_needs(int id) {

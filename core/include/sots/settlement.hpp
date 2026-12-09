@@ -69,6 +69,7 @@ struct Overview {
     int stone = 0, spoiled_year = 0;     // M8: stein i bygda, korn tapt til svinn i år
     // M9: kyr (i fjøs og løse), høy og ost i bygda, høy per vinterdag og hvor mange vinterdager høyet rekker
     int cows = 0, loose_cows = 0, hay = 0, cheese = 0, calves_year = 0, cows_died_year = 0;
+    int fish = 0;   // M14
     float hay_per_day = 0, hay_days = -1;
     int hay_drying = 0;                  // M10: slått gras som ikke er tørt ennå (på bakken, på hesjer, båret)
     int worn = 0;                        // M11: ferdige bygg med tilstand under 0,5

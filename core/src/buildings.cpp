@@ -124,6 +124,7 @@ const std::vector<GoodType>& default_goods() {
         {"hoy", "Høy", 2, 4},
         {"ost", "Ost", 1, 4},
         {"gras", "Gras", 2, 4},
+        {"fisk", "Fisk", 1, 4},   // M14
     };
     return g;
 }
