@@ -139,3 +139,25 @@ framtida.
   husholdning; lagring rundt; versjon 4 avvises; M7-balansen holder.
 - Godot: røyktest (nye felt), flyttest (taster endrer størrelse og grunnmur, kostnaden i statuslinja, panelet
   viser tilstand).
+
+## Avklaringer etter byggersjekk
+1. **Balansen over to vintre** (`test_balance_two_winters`) skal holde uendret. Om vinteren går ved til husene
+   foran vedlikehold (som før står vedjobben først i arbeidsfolkets liste). Holder den ikke, justeres
+   prioriteten eller `repair_at` (ikke testen), og det føres som en avgjørelse. *(Claudes valg)*
+2. **Riving** gir tilbake etter byggets egne kostnader: tømmer `⌊cost_timber(b) / 2 × condition⌋` (et råttent
+   bygg gir lite), stein `min(stone_delivered, cost_stone(b) / 2)` (stein råtner ikke). `cost_stone(b)` er typens
+   stein skalert **pluss** grunnmursteinen; det er den som bæres til tomta. Tomt: alt levert, som før.
+   *(Claudes valg)*
+3. **Ved**: et hus brenner `burn_per_cold × f` (f = arealfaktoren), så store hus koster mer ved. Én husholdning
+   per hus som før. *(Claudes valg, som SoS der større rom trenger mer)*
+4. **Grunnmur** er avledet, ikke i JSON: `foundation_ok = cost_timber > 0 && cost_stone == 0 && !hay_rack &&
+   !field`. Det omfatter også tømmerhogst, vedskjul og steinbrudd (de forfaller også). F gjør ingenting for typer
+   uten valget; statuslinja sier «(ingen grunnmur)». *(Claudes valg)*
+5. **Sammenfall**: først slippes alle jobber mot bygget (som ved riving; den som bærer noe, beholder det), så er
+   alt som er igjen i bygget tapt, ført på riktig vare: lager per vare, åker-/slåttengstakk som `crop_good()`
+   (gras for slåtteng), ved, tømmer inn, stein i stakk, ost, høy i fjøs (høy) og på hesje (gras). Kyr blir løse.
+6. **Arbeidsplasser** skaleres ved plassering og endres aldri etterpå; `command_set_workers` og Godot-panelet
+   bruker byggets egne plasser (`slots_of(b)`).
+7. **Hesja kan snus** (1×4 eller 4×1). All M10-kode bruker byggets `w`/`h`; en test henger gras på en snudd hesje.
+8. **Avrunding**: `round` = `std::lround` (halve opp); `⌈w·h/2⌉` = `(w·h + 1) / 2` i heltall. Eksempel: fjøs 3×3
+   gir `lround(6 × 9/12)` = 5 kyr.
