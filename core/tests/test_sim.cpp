@@ -661,6 +661,125 @@ static void test_objects() {
     CHECK(object_names().size() == kObjectKindCount);
 }
 
+static int chebyshev_to_rect(int x, int y, int bx, int by, int w, int h) {
+    int dx = x < bx ? bx - x : (x >= bx + w ? x - (bx + w - 1) : 0);
+    int dy = y < by ? by - y : (y >= by + h ? y - (by + h - 1) : 0);
+    return std::max(dx, dy);
+}
+
+static void test_construction() {
+    PeopleData d = test_people_data();
+    Valley v = make_test_valley(160, 160);
+    const int hx = 75, hy = 60;
+    v.objects(hx, hy) = make_object(kOConifer, 8);      // 2 tømmer
+    v.objects(hx + 2, hy + 1) = make_object(kOConifer, 4);  // 1 tømmer (midt på siden)
+    v.objects(hx + 1, hy + 1) = make_object(kOConifer, 4);  // midt i huset: må felles fra ringen
+    Settlement s(share(std::move(v)), d, 3);
+    CHECK(s.start(60, 60));
+    const int house = s.type_index("tommerhus"), hut = s.type_index("tommerhogst");
+    CHECK(s.can_place(house, hx, hy));
+    s.command_place(house, hx, hy);
+    int ux = 60, uy = 75;
+    while (!s.can_place(hut, ux, uy)) ++ux;
+    s.command_place(hut, ux, uy);
+    s.step();
+    const int hid = s.building_at(hx, hy), uid = s.building_at(ux, uy);
+    CHECK(hid >= 0 && uid >= 0 && hid != uid);
+    if (hid < 0 || uid < 0) return;
+    s.command_set_workers(uid, 2);
+    bool books_ok = true, over = false;
+    int t = 0;
+    for (; t < 6000; ++t) {
+        s.step();
+        books_ok = books_ok && s.timber_in_world() == 30 + s.timber_felled();
+        for (const Building& b : s.buildings()) {
+            const BuildingType& ty = s.building_types()[b.type];
+            if (b.state == BuildingState::Site && b.timber_delivered + b.timber_reserved > ty.cost_timber) over = true;
+        }
+        if (s.buildings()[hid].state == BuildingState::Done && s.buildings()[uid].state == BuildingState::Done) break;
+    }
+    std::printf("bygging: ferdig etter %d tick, felt %lld\n", t, static_cast<long long>(s.timber_felled()));
+    CHECK(books_ok);
+    CHECK(!over);
+    const Building& h = s.buildings()[hid];
+    CHECK(h.state == BuildingState::Done);
+    CHECK(s.buildings()[uid].state == BuildingState::Done);
+    CHECK(h.timber_delivered == 20);
+    CHECK(s.timber_felled() == 4);
+    for (int y = hy; y < hy + 3; ++y)
+        for (int x = hx; x < hx + 3; ++x) CHECK(!is_tree(s.objects()(x, y)));
+    for (auto& [i, c] : s.ground_items()) CHECK(chebyshev_to_rect(i % 160, i / 160, hx, hy, 3, 3) > 0);
+    CHECK(h.household >= 0);
+    if (h.household >= 0) {
+        const Household& hh = s.households()[h.household];
+        CHECK(chebyshev_to_rect(hh.home_x, hh.home_y, hx, hy, 3, 3) == 1);
+        for (const Household& o : s.households()) if (o.id < hh.id) CHECK(o.home_x != hh.home_x || o.home_y != hh.home_y);
+    }
+    // Ferdig tømmerhogst får arbeidere uten test-kroken
+    for (int k = 0; k < 100; ++k) s.step();
+    CHECK(s.buildings()[uid].workers.size() == 2);
+}
+
+static void test_empty_store() {
+    PeopleData d = test_people_data();
+    SettlementParams p;
+    p.start_timber = 0;
+    Settlement s(share(make_test_valley(160, 160)), d, default_building_types(), 4, p);
+    CHECK(s.start(60, 60));
+    const int house = s.type_index("tommerhus");
+    CHECK(s.can_place(house, 75, 60));
+    s.command_place(house, 75, 60);
+    bool hauled = false;
+    for (int t = 0; t < 2000; ++t) {
+        s.step();
+        for (auto& a : s.agents()) hauled = hauled || a.job.kind == JobKind::HaulToSite;
+    }
+    const int hid = s.building_at(75, 60);
+    CHECK(hid >= 0);
+    if (hid < 0) return;
+    CHECK(s.buildings()[hid].state == BuildingState::Site);
+    CHECK(s.buildings()[hid].timber_delivered == 0);
+    CHECK(!hauled);
+    CHECK(s.tick() == 2000);
+}
+
+static void test_full_store() {
+    PeopleData d = test_people_data();
+    std::vector<BuildingType> types = default_building_types();
+    for (BuildingType& t : types)
+        if (t.id == "lager") { t.w = 2; t.h = 2; t.capacity_per_tile = 1; }  // plass til 4
+    SettlementParams p;
+    p.start_timber = 0;
+    Settlement s(share(forest_valley(160, 0.3, 4, 21)), d, types, 5, p);
+    CHECK(s.start(60, 60));
+    const int hut = s.type_index("tommerhogst");
+    int hx = 100, hy = 100;
+    while (!s.can_place(hut, hx, hy)) ++hx;
+    s.command_place(hut, hx, hy);
+    s.step();
+    const int id = s.building_at(hx, hy);
+    CHECK(id >= 0);
+    if (id < 0) return;
+    s.debug_finish_building(id);
+    s.command_set_workers(id, 4);
+    bool books_ok = true, spinning = false;
+    for (int t = 0; t < 3000; ++t) {
+        s.step();
+        books_ok = books_ok && s.timber_in_world() == s.timber_felled();
+        if (t >= 2500)
+            for (auto& a : s.agents())
+                spinning = spinning || a.job.kind == JobKind::PickupGround || a.job.kind == JobKind::Deliver;
+    }
+    int ground = 0;
+    for (auto& [i, c] : s.ground_items()) ground += c;
+    std::printf("fullt lager: lager %d, bakken %d, felt %lld\n", s.stock_total(), ground, static_cast<long long>(s.timber_felled()));
+    CHECK(books_ok);
+    CHECK(s.stock_total() == 4);
+    CHECK(s.timber_felled() > 4);
+    CHECK(ground == s.timber_felled() - 4);
+    CHECK(!spinning);
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -677,6 +796,9 @@ int main() {
     test_placement();
     test_timber_accounting_start();
     test_woodcutting();
+    test_construction();
+    test_empty_store();
+    test_full_store();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;

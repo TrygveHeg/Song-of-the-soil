@@ -333,7 +333,10 @@ void Settlement::step() {
         Agent& a = agents_[id];
         if (a.state == AgentState::Idle) update_idle(static_cast<int>(id));
         else if (a.state == AgentState::Walking) move(static_cast<int>(id));
-        else if (a.state == AgentState::Working && --a.job.ticks_left <= 0) finish_work(static_cast<int>(id));
+        else if (a.state == AgentState::Working) {
+            if (a.job.kind == JobKind::Build) build_tick(static_cast<int>(id));
+            else if (--a.job.ticks_left <= 0) finish_work(static_cast<int>(id));
+        }
     }
     process_paths();
     ++tick_;

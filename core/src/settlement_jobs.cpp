@@ -94,6 +94,10 @@ void Settlement::release_job(Agent& a) {
         case JobKind::Deliver:
             if (j.dest_building >= 0) --buildings_[j.dest_building].stock_reserved_in;
             break;
+        case JobKind::HaulToSite:
+            if (j.stage == 0) --buildings_[j.building].stock_reserved_out;
+            --buildings_[j.dest_building].timber_reserved;
+            break;
         default:
             break;
     }
@@ -121,10 +125,18 @@ void Settlement::job_failed(int id) {
     Agent& a = agents_[id];
     const Job& j = a.job;
     int64_t until = tick_ + p_.unreachable_ticks;
-    if (j.kind == JobKind::Deliver && j.dest_building >= 0) buildings_[j.dest_building].unreachable_until = until;
-    else if (j.building >= 0 && (j.kind == JobKind::HaulToSite || j.kind == JobKind::Build))
-        buildings_[j.stage == 0 && j.kind == JobKind::HaulToSite ? j.building : j.dest_building].unreachable_until = until;
-    else if (j.target >= 0) unreachable_tiles_[j.target] = until;
+    switch (j.kind) {
+        case JobKind::Deliver:
+        case JobKind::Build:
+            buildings_[j.dest_building].unreachable_until = until;
+            break;
+        case JobKind::HaulToSite:
+            buildings_[j.stage == 0 ? j.building : j.dest_building].unreachable_until = until;
+            break;
+        default:
+            if (j.target >= 0) unreachable_tiles_[j.target] = until;
+            break;
+    }
     release_job(a);
     set_idle(a);
 }
@@ -200,7 +212,161 @@ bool Settlement::choose_job(int id) {
     Agent& a = agents_[id];
     if (a.carry > 0) return job_deliver(id);
     if (workplace_[id] >= 0) return job_woodcutter(id, buildings_[workplace_[id]]);
-    return false;  // arbeidsfolk: Task 4
+    return job_labourer(id);
+}
+
+bool Settlement::site_open(const Building& b) const {
+    return b.state == BuildingState::Site && b.unreachable_until <= tick_;
+}
+
+bool Settlement::site_has_trees(const Building& b) const {
+    const BuildingType& t = types_[b.type];
+    for (int y = b.y; y < b.y + t.h; ++y)
+        for (int x = b.x; x < b.x + t.w; ++x)
+            if (is_tree(objects_(x, y))) return true;
+    return false;
+}
+
+int Settlement::access_tile(const Building& b, float x, float y, int region) const {
+    const BuildingType& t = types_[b.type];
+    if (t.walkable) return store_tile(b, x, y);
+    if (region == -2) region = region_at(x, y);
+    int best = -1;
+    float best_d = 0;
+    for (int yy = b.y - 1; yy <= b.y + t.h; ++yy)
+        for (int xx = b.x - 1; xx <= b.x + t.w; ++xx) {
+            if (yy >= b.y && yy < b.y + t.h && xx >= b.x && xx < b.x + t.w) continue;  // fotavtrykket
+            if (!passable(xx, yy) || (region >= 0 && regions_(xx, yy) != region)) continue;
+            int i = yy * cost_.w + xx;
+            float d = dist2(x, y, i, cost_.w);
+            if (best < 0 || d < best_d) { best = i; best_d = d; }
+        }
+    return best;
+}
+
+void Settlement::check_complete(Building& b) {
+    const BuildingType& t = types_[b.type];
+    if (b.state != BuildingState::Site || b.timber_delivered < t.cost_timber || b.work_done < t.work || site_has_trees(b))
+        return;
+    b.state = BuildingState::Done;
+    if (t.housing <= 0) return;
+    // Husholdningen med lavest id uten hus flytter inn
+    std::vector<char> housed(founders_.households.size(), 0);
+    for (const Building& o : buildings_)
+        if (o.household >= 0) housed[o.household] = 1;
+    for (Household& h : founders_.households) {
+        if (housed[h.id]) continue;
+        int home = access_tile(b, b.x + t.w * 0.5f, b.y + t.h * 0.5f, -1);
+        b.household = h.id;
+        if (home >= 0) {
+            h.home_x = home % cost_.w;
+            h.home_y = home / cost_.w;
+        }
+        return;
+    }
+}
+
+void Settlement::build_tick(int id) {
+    Agent& a = agents_[id];
+    Building& b = buildings_[a.job.dest_building];
+    if (b.state != BuildingState::Site) { end_job(id); return; }
+    ++b.work_done;
+    check_complete(b);
+    if (b.state == BuildingState::Done) end_job(id);
+}
+
+bool Settlement::job_labourer(int id) {
+    Agent& a = agents_[id];
+    // 1. Bære til byggetomt: nærmeste tomt som mangler tømmer, fra nærmeste lager med tømmer
+    {
+        int best = -1, best_tile = -1;
+        float best_d = 0;
+        int store = nearest_store(a.x, a.y, false, true);
+        if (store >= 0)
+            for (const Building& b : buildings_) {
+                if (!site_open(b) || b.timber_delivered + b.timber_reserved >= types_[b.type].cost_timber) continue;
+                float d = dist2(a.x, a.y, (b.y + types_[b.type].h / 2) * cost_.w + b.x + types_[b.type].w / 2, cost_.w);
+                if (best >= 0 && d >= best_d) continue;
+                if (access_tile(b, a.x, a.y) < 0) continue;
+                best = b.id;
+                best_d = d;
+            }
+        if (best >= 0) best_tile = store_tile(buildings_[store], a.x, a.y);
+        if (best >= 0 && best_tile >= 0) {
+            ++buildings_[store].stock_reserved_out;
+            ++buildings_[best].timber_reserved;
+            a.job = Job{JobKind::HaulToSite, best_tile, store, best, 0, 0};
+            request_path(id, best_tile);
+            return true;
+        }
+    }
+    // 2. Bygge: tomt med alt tømmer levert og ryddet
+    {
+        int best = -1, best_tile = -1;
+        float best_d = 0;
+        for (const Building& b : buildings_) {
+            const BuildingType& t = types_[b.type];
+            if (!site_open(b) || b.timber_delivered < t.cost_timber || b.work_done >= t.work || site_has_trees(b)) continue;
+            int tile = access_tile(b, a.x, a.y);
+            if (tile < 0) continue;
+            float d = dist2(a.x, a.y, tile, cost_.w);
+            if (best < 0 || d < best_d) { best = b.id; best_tile = tile; best_d = d; }
+        }
+        if (best >= 0) {
+            a.job = Job{JobKind::Build, best_tile, -1, best, 0, 1};
+            request_path(id, best_tile);
+            return true;
+        }
+    }
+    // 3. Rydde tomt: ureservert tre på en tomts fotavtrykk, felles fra en rute inntil
+    {
+        int best = -1, best_stand = -1, best_site = -1;
+        float best_d = 0;
+        for (const Building& b : buildings_) {
+            if (!site_open(b)) continue;
+            const BuildingType& t = types_[b.type];
+            for (int y = b.y; y < b.y + t.h; ++y)
+                for (int x = b.x; x < b.x + t.w; ++x) {
+                    int i = y * cost_.w + x;
+                    if (!is_tree(objects_[i]) || tree_reserved_.count(i) || tile_unreachable(i)) continue;
+                    float d = dist2(a.x, a.y, i, cost_.w);
+                    if (best >= 0 && d >= best_d) continue;
+                    int st = stand_tile(i);
+                    const int region = region_at(a.x, a.y);
+                    if (st < 0 || regions_[st] != region) st = access_tile(b, x + 0.5f, y + 0.5f, region);
+                    if (st < 0) continue;
+                    best = i;
+                    best_stand = st;
+                    best_site = b.id;
+                    best_d = d;
+                }
+        }
+        if (best >= 0) {
+            tree_reserved_.insert(best);
+            a.job = Job{JobKind::Clear, best, -1, best_site, 0, 0};
+            request_path(id, best_stand);
+            return true;
+        }
+    }
+    // 4. Stokker på bakken hvor som helst → nærmeste lager med plass
+    if (nearest_store(a.x, a.y, true, false) >= 0) {
+        int best = -1;
+        float best_d = 0;
+        for (auto& [tile, count] : ground_) {
+            auto r = ground_reserved_.find(tile);
+            int free = count - (r == ground_reserved_.end() ? 0 : r->second);
+            if (free <= 0 || tile_unreachable(tile)) continue;
+            float d = dist2(a.x, a.y, tile, cost_.w);
+            if (best < 0 || d < best_d) { best = tile; best_d = d; }
+        }
+        if (best >= 0) {
+            ++ground_reserved_[best];
+            a.job = Job{JobKind::PickupGround, best, -1, -1, 0, 0};
+            request_path(id, best);
+            return true;
+        }
+    }
+    return false;  // 5. vandre rundt hjemmet
 }
 
 void Settlement::arrive(int id) {
@@ -224,6 +390,33 @@ void Settlement::arrive(int id) {
             b.stock += a.carry;
             a.carry = 0;
             end_job(id);
+            return;
+        }
+        case JobKind::HaulToSite: {
+            if (j.stage == 0) {  // ved lageret: ta én stokk
+                Building& st = buildings_[j.building];
+                --st.stock_reserved_out;
+                --st.stock;
+                a.carry = 1;
+                j.stage = 1;
+                int tile = access_tile(buildings_[j.dest_building], a.x, a.y);
+                if (tile < 0) { release_job(a); end_job(id); return; }  // leveres til lager neste gang
+                j.target = tile;
+                request_path(id, tile);
+                return;
+            }
+            Building& site = buildings_[j.dest_building];
+            --site.timber_reserved;
+            site.timber_delivered += a.carry;
+            a.carry = 0;
+            check_complete(site);
+            end_job(id);
+            return;
+        }
+        case JobKind::Build: {
+            Building& b = buildings_[j.dest_building];
+            if (b.state != BuildingState::Site) { end_job(id); return; }
+            a.state = AgentState::Working;
             return;
         }
         case JobKind::Fell:
@@ -250,6 +443,7 @@ void Settlement::finish_work(int id) {
         int x = static_cast<int>(std::floor(a.x)), y = static_cast<int>(std::floor(a.y));
         ground_[y * cost_.w + x] += yield;
         tree_reserved_.erase(j.target);
+        if (j.kind == JobKind::Clear) check_complete(buildings_[j.dest_building]);
     }
     end_job(id);
 }

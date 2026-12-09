@@ -133,6 +133,14 @@ private:
     void assign_workers();
     bool choose_job(int id);                          // velger jobb og ber om sti; false om ingen
     bool job_woodcutter(int id, const Building& wp);
+    bool job_labourer(int id);                        // arbeidsfolk: bære til tomt → bygge → rydde → stokker til lager
+    bool site_open(const Building& b) const;          // byggetomt som ikke er merket utilgjengelig
+    bool site_has_trees(const Building& b) const;
+    // Nærmeste framkommelige rute inntil bygget (lager: på bygget) fra (x, y), i område region
+    // (-2 = områdets til (x, y), -1 = hvilket som helst)
+    int access_tile(const Building& b, float x, float y, int region = -2) const;
+    void check_complete(Building& b);                 // tomt → ferdig når alt er levert, bygget og ryddet
+    void build_tick(int id);                          // én byggers arbeid dette ticket
     bool job_deliver(int id);                         // lever det som bæres til nærmeste lager med plass
     void request_path(int id, int tile);
     void arrive(int id);                              // stien er gått
