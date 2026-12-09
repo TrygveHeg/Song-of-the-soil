@@ -432,6 +432,9 @@ func placement_foundation() -> bool:
 ## M11: Q/E bredde, Z/C dybde (innenfor typens grenser), R snu, F grunnmur (bare der den kan velges)
 func _placement_key(key: Key) -> bool:
 	var t: Dictionary = _types[_placing]
+	# Snudd bygg: Q/E og Z/C gjelder fortsatt bredde og dybde slik de står på skjermen
+	if _place_turned:
+		key = {KEY_Q: KEY_Z, KEY_E: KEY_C, KEY_Z: KEY_Q, KEY_C: KEY_E}.get(key, key)
 	match key:
 		KEY_Q: _place_w = maxi(_place_w - 1, t["min_w"])
 		KEY_E: _place_w = mini(_place_w + 1, t["max_w"])
@@ -455,7 +458,9 @@ func placement_status(reason := "") -> String:
 	parts.append("grunnmur" if _place_foundation or t["cost_stone"] > 0 else
 		"uten grunnmur" if t["foundation_ok"] else "(ingen grunnmur)")
 	var text := "%s %d×%d: %s – Q/E bredde, Z/C dybde, R snu, F grunnmur" % [t["name"], sz.x, sz.y, ", ".join(parts)]
-	return text if reason == "" else text + ". " + reason.left(1).to_upper() + reason.substr(1) + "."
+	if reason == "":
+		return text + ". Venstreklikk plasserer, høyreklikk eller Esc avbryter."
+	return text + ". " + reason.left(1).to_upper() + reason.substr(1) + "."
 
 
 func _refresh_placement() -> void:

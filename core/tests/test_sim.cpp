@@ -4494,6 +4494,15 @@ static void test_demolish_refund_condition() {
     s.command_demolish(h);
     s.step();
     CHECK(s.buildings()[h].state == BuildingState::Removed && ground_total(s) == before + 5);
+    // Gjennomgang: ⌊27/2 × 0,75⌋ = 10 (ikke ⌊27/2⌋ × 0,75 = 9)
+    const int odd = make_sized(s, "tommerhus", 60, 80, 4, 3, 0);
+    CHECK(odd >= 0 && s.cost_timber(s.buildings()[odd]) == 27);
+    if (odd < 0) return;
+    s.debug_set_condition(odd, 0.75f);
+    const int before2 = ground_total(s);
+    s.command_demolish(odd);
+    s.step();
+    CHECK(ground_total(s) == before2 + 10);
 }
 
 // ---- M11 oppgave 4: lagring og oversikt -------------------------------------------------

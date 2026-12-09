@@ -269,10 +269,14 @@ func _initialize() -> void:
 	assert(view.placement_foundation())
 	await _press(KEY_R)
 	assert(view.placement_size() == Vector2i(3, 4))
+	await _press(KEY_E)   # snudd: E gjør fortsatt bygget bredere på skjermen
+	assert(view.placement_size() == Vector2i(4, 4), str(view.placement_size()))
+	await _press(KEY_Q)
 	await _press(KEY_R)
 	assert(view.placement_size() == Vector2i(4, 3))
 	var place_text: String = view.get_node("UI/Panel/VBox/Status").text
 	assert(place_text.contains("4×3") and place_text.contains("27 tømmer") and place_text.contains("6 stein"), place_text)
+	assert(view.placement_status().contains("Esc avbryter"), view.placement_status())
 	var big_tile := _find_place(s, "tommerhus", o + Vector2i(30, 10), 4, 3)
 	assert(view.place_at(big_tile))
 	view.cancel_placement()

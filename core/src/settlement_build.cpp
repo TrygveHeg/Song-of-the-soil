@@ -98,7 +98,7 @@ void Settlement::remove_building(int id, bool collapsed) {
     // M11: ferdig bygg: halve kostnaden × tilstanden (et råttent bygg gir lite); sammenfall: ingenting
     const int back = b.state == BuildingState::Site ? b.timber_delivered
                      : collapsed                     ? 0
-                                                     : static_cast<int>(std::floor(cost_timber(b) / 2 * b.condition));
+                                                     : static_cast<int>(std::floor(cost_timber(b) * 0.5 * b.condition));
     lost_[gi(Good::Timber)] += b.timber_delivered - back;
     b.timber_delivered = 0;
     b.timber_reserved = 0;
