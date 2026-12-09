@@ -1919,6 +1919,144 @@ static void test_single_name_list() {
     for (int t = 0; t < 4 * kTicksPerLifeYear && s.people().size() < before + 3; ++t) s.step();
     CHECK(s.people().size() >= before + 3);
 }
+// ---- M6: partnere og flytting ----------------------------------------------------------
+static SettlementParams pairing_params() {
+    SettlementParams p = no_needs_params();
+    p.pair_per_year = 1000.f;  // gifter seg første dag det finnes en kandidat
+    p.fertility_per_year = 0.f;
+    return p;
+}
+
+// Drep alle unntatt keep
+static void keep_only(Settlement& s, std::vector<int> keep) {
+    for (const Person& p : s.people())
+        if (!p.dead && std::find(keep.begin(), keep.end(), p.id) == keep.end()) s.kill(p.id, DeathCause::Hunger);
+}
+
+// Mor i husholdning 0 og far i husholdning 1 (ulike, ubeslektede grunnleggere)
+static std::pair<int, int> woman_and_man(const Settlement& s) {
+    int w = -1, m = -1;
+    for (const Person& p : s.people()) {
+        if (w < 0 && p.household == 0 && p.sex == Sex::Female && p.partner >= 0) w = p.id;
+        if (m < 0 && p.household == 1 && p.sex == Sex::Male) m = p.id;
+    }
+    return {w, m};
+}
+
+static bool married(const Settlement& s, int a, int b) {
+    return s.people()[a].partner == b && s.people()[b].partner == a;
+}
+
+static void test_marriage() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 41, pairing_params());
+    CHECK(s.start(80, 80));
+    auto [w, m] = woman_and_man(s);
+    CHECK(w >= 0 && m >= 0);
+    if (w < 0 || m < 0) return;
+    keep_only(s, {w, m});
+    s.debug_set_age(w, 25);
+    s.debug_set_age(m, 28);
+    CHECK(s.unmarried(w) && s.unmarried(m));
+    s.take_events();
+    for (int t = 0; t < 200 && !married(s, w, m); ++t) {
+        s.step();
+        CHECK(s.books_ok());
+    }
+    CHECK(married(s, w, m));
+    CHECK(s.people()[w].household == s.people()[m].household);
+    CHECK(s.people()[w].household == 1);  // ingen hus: hun flytter til ham
+    const auto& mem = s.households()[1].members;
+    CHECK(std::find(mem.begin(), mem.end(), w) != mem.end());
+    const auto& old = s.households()[0].members;
+    CHECK(std::find(old.begin(), old.end(), w) == old.end());
+    bool ev = false;
+    for (const Event& e : s.take_events()) ev = ev || (e.kind == EventKind::Marriage && e.a == w && e.b == m);
+    CHECK(ev);
+}
+
+static void test_marriage_vacant_house() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 41, pairing_params());
+    CHECK(s.start(80, 80));
+    auto [w, m] = woman_and_man(s);
+    keep_only(s, {w, m});
+    s.debug_set_age(w, 25);
+    s.debug_set_age(m, 28);
+    const int h1 = make_done(s, "tommerhus", 92, 72, 0), h2 = make_done(s, "tommerhus", 92, 86, 0),
+              h3 = make_done(s, "tommerhus", 66, 72, 0);
+    CHECK(h1 >= 0 && h2 >= 0 && h3 >= 0);
+    if (h3 < 0) return;
+    CHECK(s.buildings()[h3].household == -1);
+    const int new_h = static_cast<int>(s.households().size());
+    for (int t = 0; t < 200 && !married(s, w, m); ++t) s.step();
+    CHECK(married(s, w, m));
+    CHECK(s.people()[w].household == new_h && s.people()[m].household == new_h);
+    CHECK(s.buildings()[h3].household == new_h);
+    CHECK(s.buildings()[h1].household == -1 && s.buildings()[h2].household == -1);  // de gamle husene er ledige
+}
+
+static void test_no_close_kin() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 41, pairing_params());
+    CHECK(s.start(80, 80));
+    int bro = -1, sis = -1, mother = -1;
+    for (const Household& h : s.households()) {
+        int b = -1, g = -1;
+        for (int id : h.members) {
+            const Person& p = s.people()[id];
+            if (p.mother < 0) continue;
+            if (p.sex == Sex::Male && b < 0) b = id;
+            if (p.sex == Sex::Female && g < 0) g = id;
+        }
+        if (b >= 0 && g >= 0) { bro = b; sis = g; mother = s.people()[b].mother; break; }
+    }
+    CHECK(bro >= 0);
+    if (bro < 0) return;
+    CHECK(s.close_kin(bro, sis) && s.close_kin(sis, bro));
+    CHECK(s.close_kin(mother, bro) && s.close_kin(bro, mother));
+    auto [w, m] = woman_and_man(s);
+    CHECK(!s.close_kin(w, m));
+    // Bror og søster som eneste ugifte voksne: gifter seg aldri
+    keep_only(s, {bro, sis});
+    s.debug_set_age(bro, 22);
+    s.debug_set_age(sis, 20);
+    for (int t = 0; t < 2000; ++t) s.step();
+    CHECK(s.people()[bro].partner < 0 && s.people()[sis].partner < 0);
+}
+
+static void test_children_follow_mother() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 41, pairing_params());
+    CHECK(s.start(80, 80));
+    // Familie med minst to barn; mor blir enke
+    int mother = -1, small = -1, big = -1;
+    for (const Household& h : s.households()) {
+        std::vector<int> kids;
+        int mo = -1;
+        for (int id : h.members) {
+            const Person& p = s.people()[id];
+            if (p.mother >= 0) kids.push_back(id);
+            else if (p.sex == Sex::Female && p.partner >= 0) mo = id;
+        }
+        if (mo >= 0 && kids.size() >= 2) { mother = mo; small = kids[0]; big = kids[1]; break; }
+    }
+    CHECK(mother >= 0);
+    if (mother < 0) return;
+    int man = -1;
+    for (const Person& p : s.people())
+        if (p.sex == Sex::Male && p.household != s.people()[mother].household && p.partner >= 0) { man = p.id; break; }
+    keep_only(s, {mother, small, big, man});
+    s.debug_set_age(mother, 34);
+    s.debug_set_age(man, 36);
+    s.debug_set_age(small, 5);
+    s.debug_set_age(big, 16);
+    CHECK(s.unmarried(mother));  // enke: partneren er død
+    for (int t = 0; t < 200 && !married(s, mother, man); ++t) s.step();
+    CHECK(married(s, mother, man));
+    CHECK(s.people()[small].household == s.people()[mother].household);
+    CHECK(s.people()[big].household != s.people()[mother].household);
+}
 
 int main() {
     test_valley_unchanged();
@@ -1975,6 +2113,10 @@ int main() {
     test_mother_dies_pregnant();
     test_father_dead_birth();
     test_single_name_list();
+    test_marriage();
+    test_marriage_vacant_house();
+    test_no_close_kin();
+    test_children_follow_mother();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;

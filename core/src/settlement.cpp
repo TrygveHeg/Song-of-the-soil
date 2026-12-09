@@ -491,6 +491,8 @@ uint64_t Settlement::state_hash() const {
     for (const Person& p : founders_.people) {
         mix(&p.pregnant_until, sizeof p.pregnant_until);
         mix(&p.pregnancy_father, sizeof p.pregnancy_father);
+        mix(&p.partner, sizeof p.partner);
+        mix(&p.household, sizeof p.household);
     }
     for (int w : workplace_) mix(&w, sizeof w);
     for (int t : tree_reserved_) mix(&t, sizeof t);

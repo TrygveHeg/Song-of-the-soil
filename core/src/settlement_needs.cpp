@@ -75,6 +75,7 @@ void Settlement::kill(int id, DeathCause cause) {
 
 void Settlement::new_day() {
     field_day_tick();
+    pair_day();
     pregnancy_day();
     const int d = day_of_year();
     if (d == 0 || d == 60 || d == 150 || d == 210)

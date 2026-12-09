@@ -123,4 +123,88 @@ void Settlement::give_birth(int mother) {
     events_.push_back({tick_, EventKind::Birth, mother, id});
 }
 
+// ---- Partnere --------------------------------------------------------------------------
+bool Settlement::close_kin(int a, int b) const {
+    if (a == b) return true;
+    const Person& x = founders_.people[a];
+    const Person& y = founders_.people[b];
+    auto parent_of = [](const Person& child, int p) { return p >= 0 && (child.mother == p || child.father == p); };
+    if (parent_of(x, b) || parent_of(y, a)) return true;
+    for (int g : {x.mother, x.father})  // besteforelder
+        if (g >= 0 && parent_of(founders_.people[g], b)) return true;
+    for (int g : {y.mother, y.father})
+        if (g >= 0 && parent_of(founders_.people[g], a)) return true;
+    return (x.mother >= 0 && x.mother == y.mother) || (x.father >= 0 && x.father == y.father);
+}
+
+bool Settlement::unmarried(int id) const {
+    const Person& p = founders_.people[id];
+    return !p.dead && (p.partner < 0 || founders_.people[p.partner].dead);
+}
+
+void Settlement::move_to_household(int person, int household) {
+    Person& p = founders_.people[person];
+    const int old = p.household;
+    if (old == household) return;
+    auto& m = founders_.households[old].members;
+    m.erase(std::remove(m.begin(), m.end(), person), m.end());
+    founders_.households[household].members.push_back(person);
+    p.household = household;
+    vacate_if_empty(old);
+}
+
+void Settlement::pair_day() {
+    const double chance = per_day(p_.pair_per_year);
+    const int64_t gap = static_cast<int64_t>(p_.pair_age_gap) * kTicksPerLifeYear;
+    for (size_t wi = 0; wi < founders_.people.size(); ++wi) {
+        const Person& w = founders_.people[wi];
+        if (w.sex != Sex::Female || !unmarried(w.id) || life_age(w.id) < p_.pair_age_min) continue;
+        if (rng_.uniform() >= chance) continue;
+        int best = -1;
+        int64_t best_d = 0;
+        for (const Person& m : founders_.people) {
+            if (m.sex != Sex::Male || !unmarried(m.id) || life_age(m.id) < p_.pair_age_min) continue;
+            const int64_t d = std::abs(m.birth_tick - w.birth_tick);
+            if (d > gap || close_kin(w.id, m.id)) continue;
+            if (best < 0 || d < best_d) { best = m.id; best_d = d; }
+        }
+        if (best >= 0) marry(w.id, best);
+    }
+}
+
+void Settlement::marry(int woman, int man) {
+    founders_.people[woman].partner = man;
+    founders_.people[man].partner = woman;
+    events_.push_back({tick_, EventKind::Marriage, woman, man});
+    const int hw = founders_.people[woman].household, hm = founders_.people[man].household;
+    std::vector<int> kids;  // hennes barn under arbeidsalder følger henne
+    for (int c : founders_.people[woman].children) {
+        const Person& k = founders_.people[c];
+        if (!k.dead && k.household == hw && life_age(c) < p_.work_age_min) kids.push_back(c);
+    }
+    // 1. Ledig hus: ny husholdning der
+    for (Building& b : buildings_) {
+        const BuildingType& t = types_[b.type];
+        if (b.state != BuildingState::Done || t.housing <= 0 || b.household >= 0) continue;
+        const int id = static_cast<int>(founders_.households.size());
+        Household h{id, {}, b.x + t.w / 2, b.y + t.h / 2};
+        const int home = access_tile(b, b.x + t.w * 0.5f, b.y + t.h * 0.5f, -1);
+        if (home >= 0) { h.home_x = home % cost_.w; h.home_y = home / cost_.w; }
+        founders_.households.push_back(h);
+        b.household = id;
+        move_to_household(woman, id);
+        move_to_household(man, id);
+        for (int c : kids) move_to_household(c, id);
+        return;
+    }
+    // 2. Inn hos den som har hus (mannens husholdning om begge eller ingen har)
+    if (hw == hm) return;
+    if (house_of(hm) >= 0 || house_of(hw) < 0) {
+        move_to_household(woman, hm);
+        for (int c : kids) move_to_household(c, hm);
+    } else {
+        move_to_household(man, hw);
+    }
+}
+
 }  // namespace sots

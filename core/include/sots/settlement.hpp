@@ -192,6 +192,8 @@ public:
     std::vector<int> siblings(int id) const;          // felles forelder, id-rekkefølge
     int beds_free(int household) const;               // -1 uten hus; ellers senger − levende − gravide
     void debug_set_age(int id, double life_years);    // bare for tester
+    bool close_kin(int a, int b) const;               // forelder/barn, besteforelder/barnebarn, felles forelder
+    bool unmarried(int id) const;                     // lever og har ingen levende partner
 
 private:
     enum class CommandKind : uint8_t { AllGo, Place, SetWorkers };
@@ -221,6 +223,9 @@ private:
     int add_person(Person p, float x, float y);       // ny person: alle per-person-vektorer vokser
     double per_day(float per_life_year) const;        // sannsynlighet per leveår → per dag
     void pregnancy_day();                             // nye graviditeter, én gang per dag
+    void pair_day();                                  // nye par, én gang per dag (før graviditet)
+    void marry(int woman, int man);                   // partnere og flytting
+    void move_to_household(int person, int household);
     void births_tick();                               // fødsler når svangerskapet er over
     void give_birth(int mother);
     std::string child_first_name(int mother, Sex sex);
