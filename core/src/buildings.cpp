@@ -10,6 +10,16 @@ const std::vector<BuildingType>& default_building_types() {
         {"lager", "Lager", 6, 6, 0, 0, 0, true, 0, 40, 0},
         {"tommerhogst", "Tømmerhogst", 2, 2, 6, 200, 4, false, 40, 0, 0},
         {"tommerhus", "Tømmerhus", 3, 3, 20, 600, 0, false, 0, 0, 1},
+        [] {
+            BuildingType a{"aker", "Åker", 8, 8, 0, 0, 4, true, 0, 0, 0};
+            a.field = true;
+            a.crop_days = 80;
+            a.sow_ticks = 20;
+            a.harvest_ticks = 20;
+            a.yield_per_tile = 16;
+            a.stack_capacity = 200;
+            return a;
+        }(),
     };
     return t;
 }

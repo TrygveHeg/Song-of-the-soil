@@ -77,6 +77,7 @@ void Settlement::kill(int id, DeathCause cause) {
 }
 
 void Settlement::new_day() {
+    field_day_tick();
     const int d = day_of_year();
     if (d == 0 || d == 60 || d == 150 || d == 210)
         events_.push_back({tick_, EventKind::NewSeason, static_cast<int>(season()), 0});

@@ -94,7 +94,8 @@ int Settlement::type_index(const std::string& id) const {
 bool Settlement::can_place(int type, int x, int y) const {
     if (type < 0 || type >= static_cast<int>(types_.size()) || occupied_.size() == 0) return false;
     return placement_ok(*v_, objects_, occupied_, regions_, region_sizes_, p_.min_region, p_.max_build_slope,
-                        types_[type], x, y);
+                        types_[type], x, y) &&
+           field_ok(type, x, y);
 }
 
 int Settlement::building_at(int x, int y) const {
@@ -126,6 +127,7 @@ int64_t Settlement::goods_in_world(Good g) const {
     for (const Building& b : buildings_) {
         n += b.stock[k];
         if (g == Good::Timber) n += b.timber_delivered;
+        if (g == Good::Grain) n += b.grain_stack;
     }
     if (g == Good::Timber)
         for (auto& [i, c] : ground_) n += c;
@@ -173,6 +175,12 @@ bool Settlement::place_building(int type, int x, int y) {
             }
         }
     if (t.cost_timber == 0 && t.work == 0 && !trees) b.state = BuildingState::Done;
+    if (t.field) {
+        b.field.assign(static_cast<size_t>(t.w) * t.h, FieldTile::Fallow);
+        b.sow_day.assign(b.field.size(), 0);
+        b.reserved_tile.assign(b.field.size(), 0);
+        b.frost_day = field_frost_day(type, x, y);
+    }
     buildings_.push_back(b);
     if (!t.walkable) {
         displace_agents(region);

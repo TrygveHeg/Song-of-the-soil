@@ -101,6 +101,15 @@ void Settlement::release_job(Agent& a) {
         case JobKind::Eat:
             --buildings_[j.building].stock_reserved_out[gi(Good::Grain)];
             break;
+        case JobKind::Sow:
+        case JobKind::Harvest: {
+            Building& b = buildings_[j.building];
+            b.reserved_tile[(j.target / cost_.w - b.y) * types_[b.type].w + j.target % cost_.w - b.x] = 0;
+            break;
+        }
+        case JobKind::HaulFromStack:
+            if (j.stage == 0) buildings_[j.building].stack_reserved -= j.amount;
+            break;
         default:
             break;
     }
@@ -138,6 +147,9 @@ void Settlement::job_failed(int id) {
         case JobKind::Eat:
         case JobKind::WarmUp:  // bare hun venter; lageret og huset er åpne for de andre
             a.need_cooldown = p_.need_retry_ticks;
+            break;
+        case JobKind::HaulFromStack:
+            mark_unreachable(j.building);
             break;
         default:
             if (j.target >= 0) unreachable_tiles_[j.target] = tick_ + p_.unreachable_ticks;
@@ -218,7 +230,12 @@ bool Settlement::job_woodcutter(int id, const Building& wp) {
 bool Settlement::choose_job(int id) {
     Agent& a = agents_[id];
     if (a.carry > 0) return job_deliver(id);
-    if (workplace_[id] >= 0) return job_woodcutter(id, buildings_[workplace_[id]]);
+    // Arbeidsplassen først; har den ingenting å gjøre, tar hun arbeidsfolk-jobber og beholder plassen
+    if (workplace_[id] >= 0) {
+        Building& wp = buildings_[workplace_[id]];
+        const BuildingType& t = types_[wp.type];
+        if (t.field ? job_farmer(id, wp) : job_woodcutter(id, wp)) return true;
+    }
     return job_labourer(id);
 }
 
@@ -288,6 +305,8 @@ void Settlement::build_tick(int id) {
 
 bool Settlement::job_labourer(int id) {
     Agent& a = agents_[id];
+    // 0. Korn fra åkerstakken til lager (ellers stopper høstingen og frosten tar resten)
+    if (job_from_field(id)) return true;
     // 1. Bære til byggetomt: nærmeste tomt som mangler tømmer, fra nærmeste lager med tømmer
     {
         int best = -1, best_tile = -1;
@@ -437,6 +456,23 @@ void Settlement::arrive(int id) {
             a.state = AgentState::Working;
             j.ticks_left = p_.eat_ticks;
             return;
+        case JobKind::Sow:
+        case JobKind::Harvest: {
+            a.state = AgentState::Working;
+            const BuildingType& t = types_[buildings_[j.building].type];
+            j.ticks_left = j.kind == JobKind::Sow ? t.sow_ticks : t.harvest_ticks;
+            return;
+        }
+        case JobKind::HaulFromStack: {
+            Building& b = buildings_[j.building];
+            b.stack_reserved -= j.amount;
+            b.grain_stack -= j.amount;
+            a.carry = j.amount;
+            a.carry_good = Good::Grain;
+            j = Job{};
+            if (!job_deliver(id)) end_job(id);
+            return;
+        }
         case JobKind::WarmUp:
             a.state = AgentState::Working;
             return;
@@ -466,6 +502,21 @@ void Settlement::finish_work(int id) {
         tree_reserved_.erase(j.target);
         // Også en tømmerhoggers tre kan stå på en tomt (plassert etter at hun tok jobben)
         if (occupied_[j.target] >= 0) check_complete(buildings_[occupied_[j.target]]);
+    } else if (j.kind == JobKind::Sow || j.kind == JobKind::Harvest) {
+        Building& b = buildings_[j.building];
+        const BuildingType& t = types_[b.type];
+        const int k = (j.target / cost_.w - b.y) * t.w + j.target % cost_.w - b.x;
+        // Frosten kan ha tatt ruta mens hun arbeidet: da blir det ingenting
+        if (j.kind == JobKind::Sow && b.field[k] == FieldTile::Fallow && sow_allowed(b)) {
+            b.field[k] = FieldTile::Sown;
+            b.sow_day[k] = static_cast<int16_t>(day_of_year());
+        } else if (j.kind == JobKind::Harvest && b.field[k] == FieldTile::Ripe) {
+            const int n = std::max(1, static_cast<int>(std::lround(t.yield_per_tile * v_->fertility[j.target])));
+            b.field[k] = FieldTile::Fallow;
+            b.grain_stack += n;
+            produced_[gi(Good::Grain)] += n;
+        }
+        b.reserved_tile[k] = 0;
     } else if (j.kind == JobKind::Eat) {
         Building& st = buildings_[j.building];
         --st.stock_reserved_out[gi(Good::Grain)];

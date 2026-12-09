@@ -1282,6 +1282,131 @@ static void test_death_mid_job() {
     CHECK(s.reservation_count() == 0);
 }
 
+// ---- M5: åker ----------------------------------------------------------------------
+static int count_tiles(const Building& b, FieldTile t) { return static_cast<int>(std::count(b.field.begin(), b.field.end(), t)); }
+static int count_reserved(const Building& b) { return static_cast<int>(std::count(b.reserved_tile.begin(), b.reserved_tile.end(), 1)); }
+
+// Ferdig åker med n arbeidere nær (x0, y0); returnerer bygg-id
+static int make_field(Settlement& s, int x0, int y0, int workers) {
+    const int aker = s.type_index("aker");
+    auto [x, y] = find_place(s, aker, x0, y0);
+    if (x < 0) return -1;
+    s.command_place(aker, x, y);
+    s.step();
+    const int id = s.building_at(x, y);
+    s.debug_finish_building(id);
+    s.command_set_workers(id, workers);
+    return id;
+}
+
+static void test_field_cycle() {
+    PeopleData d = test_people_data();
+    Settlement s(share(make_test_valley(160, 160)), d, 16);  // grow_days 150, fertilitet 0,5
+    CHECK(s.start(80, 80));
+    const int fid = make_field(s, 95, 80, 4);
+    CHECK(fid >= 0);
+    if (fid < 0) return;
+    const Building& f = s.buildings()[fid];
+    CHECK(f.field.size() == 64 && f.frost_day == 170);
+    const int grain0 = s.stock_totals()[gi(Good::Grain)];
+    bool books = true, early = false, all_sown_by_36 = false;
+    while (s.day_of_year() < 20 + 80 + 15) {
+        s.step();
+        books = books && s.books_ok();
+        if (s.day_of_year() < 20) early = early || count_tiles(f, FieldTile::Fallow) != 64;
+        if (s.day_of_year() == 36) all_sown_by_36 = count_tiles(f, FieldTile::Sown) == 64;
+    }
+    const int grain = s.stock_totals()[gi(Good::Grain)];
+    std::printf("åker: høstet %lld korn, stakk %d, lager %d → %d, spist %lld, brakk %d\n", static_cast<long long>(s.produced(Good::Grain)),
+                f.grain_stack, grain0, grain, static_cast<long long>(s.consumed(Good::Grain)), count_tiles(f, FieldTile::Fallow));
+    CHECK(books);
+    CHECK(!early);
+    CHECK(all_sown_by_36);
+    CHECK(count_tiles(f, FieldTile::Fallow) >= 48);
+    CHECK(s.produced(Good::Grain) >= 64 * 8 * 3 / 4);
+    CHECK(grain - grain0 >= 64 * 8 * 8 / 10 - s.consumed(Good::Grain) - f.grain_stack);
+    CHECK(s.workplace(f.workers.empty() ? 0 : f.workers[0]) == fid);
+}
+
+// Frost: det som ikke er høstet på frostdagen går tapt; ingen reservasjon lekker
+static void test_field_frost() {
+    PeopleData d = test_people_data();
+    Valley v = make_test_valley(160, 160);
+    v.grow_days = GridF(160, 160, 95.f);  // frostdag 115: så dag 20–34
+    std::vector<BuildingType> types = default_building_types();
+    for (BuildingType& t : types)
+        if (t.id == "aker") t.harvest_ticks = 200;  // treg høsting: frosten tar noe
+    Settlement s(share(v), d, types, 17);
+    CHECK(s.start(80, 80));
+    const int fid = make_field(s, 95, 80, 1);
+    CHECK(fid >= 0);
+    if (fid < 0) return;
+    const Building& f = s.buildings()[fid];
+    CHECK(f.frost_day == 115);
+    bool books = true, late_sow = false;
+    int sown_max = 0, frost_events = 0, frost_tiles = 0, harvesting_at_frost = 0;
+    while (s.day_of_year() < 125) {
+        const int before = s.day_of_year();
+        s.step();
+        books = books && s.books_ok();
+        sown_max = std::max(sown_max, 64 - count_tiles(f, FieldTile::Fallow));
+        if (before == 114 && s.day_of_year() == 115)
+            for (const Agent& a : s.agents()) harvesting_at_frost += a.job.kind == JobKind::Harvest;
+        // Ingen rute sås så sent at den ikke rekker å modnes (dag + 80 < 115)
+        for (size_t k = 0; k < f.field.size(); ++k)
+            late_sow = late_sow || (f.field[k] != FieldTile::Fallow && f.sow_day[k] >= 35);
+        for (const Event& e : s.take_events())
+            if (e.kind == EventKind::FrostLoss) { ++frost_events; frost_tiles += e.b; CHECK(e.a == fid); }
+    }
+    std::printf("frost: høyst %d sådd, %lld høstet korn, frosten tok %d ruter, %d høstet da frosten kom\n", sown_max,
+                static_cast<long long>(s.produced(Good::Grain)), frost_tiles, harvesting_at_frost);
+    CHECK(books);
+    CHECK(!late_sow);
+    CHECK(frost_events == 1 && frost_tiles > 0);
+    CHECK(count_tiles(f, FieldTile::Sown) == 0 && count_tiles(f, FieldTile::Ripe) == 0);
+    CHECK(count_reserved(f) == 0);
+    CHECK(s.produced(Good::Grain) > 0);
+}
+
+static void test_field_placement() {
+    PeopleData d = test_people_data();
+    for (float gd : {85.f, 95.f}) {
+        Valley v = make_test_valley(120, 120);
+        v.grow_days = GridF(120, 120, gd);
+        Settlement s(share(v), d, 1);
+        CHECK(s.start(60, 60));
+        const int aker = s.type_index("aker");
+        CHECK(aker >= 0);
+        CHECK(s.can_place(aker, 80, 80) == (gd >= 90.f));
+        CHECK(s.field_ok(aker, 80, 80) == (gd >= 90.f));
+        CHECK(s.can_place(s.type_index("tommerhus"), 80, 80));  // bare åkeren krever vekstsesong
+    }
+}
+
+// Åkerarbeidere uten noe å gjøre (vinter) tar arbeidsfolk-jobber og beholder plassen
+static void test_field_workers_idle_in_winter() {
+    PeopleData d = test_people_data();
+    Valley v = make_test_valley(160, 160);
+    v.t_winter = GridF(160, 160, 2.f);  // mild vinter: ingen fryser i hjel under testen
+    Settlement s(share(v), d, 18);
+    CHECK(s.start(80, 80));
+    s.debug_set_tick(tick_for_day(250));
+    const int fid = make_field(s, 95, 80, 4);
+    const int house = s.type_index("tommerhus");
+    auto [hx, hy] = find_place(s, house, 70, 95);
+    s.command_place(house, hx, hy);
+    bool labour = false;
+    for (int t = 0; t < 1500; ++t) {
+        s.step();
+        for (int w : s.buildings()[fid].workers) {
+            JobKind k = s.agents()[w].job.kind;
+            labour = labour || k == JobKind::HaulToSite || k == JobKind::Build;
+        }
+    }
+    CHECK(labour);
+    CHECK(s.buildings()[fid].workers.size() == 4);
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -1314,6 +1439,10 @@ int main() {
     test_starvation();
     test_freezing();
     test_death_mid_job();
+    test_field_cycle();
+    test_field_frost();
+    test_field_placement();
+    test_field_workers_idle_in_winter();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;

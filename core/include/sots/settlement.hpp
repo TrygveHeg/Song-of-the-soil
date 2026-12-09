@@ -25,8 +25,10 @@ enum class AgentState : uint8_t { Idle = 0, WaitingForPath = 1, Walking = 2, Wor
 
 // Jobb (M4). target: rute-indeks (tre, stokk, stå-rute) eller -1; building: bygget jobben gjelder
 // (tomt, lager det hentes fra); dest_building: lager/tomt det leveres til.
-// M5: Eat (building = lager), WarmUp (dest_building = huset)
-enum class JobKind : uint8_t { None, Deliver, PickupGround, Fell, HaulToSite, Build, Clear, HaulToStore, Eat, WarmUp };
+// M5: Eat (building = lager), WarmUp (dest_building = huset), Sow/Harvest (target = rute, building = åker),
+// HaulFromStack (building = åker, amount = korn reservert i stakken)
+enum class JobKind : uint8_t { None, Deliver, PickupGround, Fell, HaulToSite, Build, Clear, HaulToStore, Eat, WarmUp,
+                               Sow, Harvest, HaulFromStack };
 struct Job {
     JobKind kind = JobKind::None;
     int target = -1, building = -1, dest_building = -1;
@@ -85,6 +87,8 @@ struct SettlementParams {
     float warm_up_at = 0.4f, warm_up_done = 0.95f;
     float starve_days = 8, freeze_days = 3, heal_days = 10;   // helse 1 → 0 (sult, kulde), 0 → 1
     int need_retry_ticks = 200;             // pause etter et Spis/Varm deg-søk som ikke nådde fram
+    // M5: åker – frostfri fra field_start_day til field_start_day + snitt grow_days (høyst field_max_grow)
+    int field_start_day = 20, field_max_grow = 190, field_margin_days = 10;
 };
 
 class Settlement {
@@ -110,6 +114,9 @@ public:
     int type_index(const std::string& id) const;      // -1 om ukjent
     const std::vector<BuildingType>& building_types() const { return types_; }
     bool can_place(int type, int x, int y) const;
+    bool field_ok(int type, int x, int y) const;      // åker: snitt grow_days ≥ crop_days + margin (andre: true)
+    int field_frost_day(int type, int x, int y) const;
+    bool sow_allowed(const Building& b) const;        // innenfor frostfri periode, og rekker å modnes
     const std::vector<Building>& buildings() const { return buildings_; }
     int building_at(int x, int y) const;              // bygg-id eller -1
     bool unreachable(const Building& b) const { return b.unreachable_until > tick_; }  // «Kan ikke nås»
@@ -189,6 +196,11 @@ private:
     bool needs_urgent(int id) const;                  // sulten med mat tilgjengelig, eller kald med varmt hus
     bool job_needs(int id);                           // Spis eller Varm deg; false om ingen
     void new_day();                                   // kalles når dagen skifter
+
+    // Åker (settlement_farm.cpp)
+    void field_day_tick();                            // modning og frost, én gang per dag
+    bool job_farmer(int id, Building& b);             // høste → så; false om ingenting å gjøre
+    bool job_from_field(int id);                      // arbeidsfolk: korn fra åkerstakk → lager
 
     // Arbeid (settlement_jobs.cpp)
     void assign_workers();

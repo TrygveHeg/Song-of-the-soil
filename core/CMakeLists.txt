@@ -23,6 +23,7 @@ add_library(sots_core STATIC
   src/buildings.cpp
   src/settlement_jobs.cpp
   src/settlement_needs.cpp
+  src/settlement_farm.cpp
 )
 target_include_directories(sots_core PUBLIC include)
 if(MSVC)

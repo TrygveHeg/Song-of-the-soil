@@ -18,9 +18,15 @@ struct BuildingType {
     int cost_timber = 0, work = 0, slots = 0;
     bool walkable = false;
     int radius = 0, capacity_per_tile = 0, housing = 0;   // capacity_per_tile i vektenheter (M5)
+    // M5: åker (korn per rute = round(yield_per_tile × fertilitet), minst 1; stakken tar stack_capacity korn)
+    bool field = false;
+    int crop_days = 0, sow_ticks = 0, harvest_ticks = 0, yield_per_tile = 0, stack_capacity = 0;
 };
 
-const std::vector<BuildingType>& default_building_types();  // lager, tommerhogst, tommerhus
+// lager, tommerhogst, tommerhus, aker, vedskjul
+const std::vector<BuildingType>& default_building_types();
+
+enum class FieldTile : uint8_t { Fallow = 0, Sown = 1, Ripe = 2 };   // M5: brakk, sådd, moden
 
 enum class BuildingState : uint8_t { Site = 0, Done = 1 };
 
@@ -35,6 +41,12 @@ struct Building {
     int stock_reserved_in = 0;                              // lager: vektenheter reservert for levering
     int household = -1;                                     // hus
     int64_t unreachable_until = -1;
+    // M5: åker (per rute, rad for rad i fotavtrykket)
+    std::vector<FieldTile> field;
+    std::vector<int16_t> sow_day;
+    std::vector<uint8_t> reserved_tile;                     // 1 = en arbeider sår eller høster her
+    int frost_day = 0;                                      // dagen frosten tar det som står igjen
+    int grain_stack = 0, stack_reserved = 0;                // korn i stakken, og reservert for bæring
 };
 
 // Plasseringsregel: innenfor kartet, framkommelig, ikke vann/elv, ingen steinblokk, helning <= max_slope,
