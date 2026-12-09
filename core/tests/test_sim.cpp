@@ -1772,6 +1772,153 @@ static void test_inherit_genome() {
     CHECK((c.genes[0] == std::array<uint8_t, 2>{0, 1}));
     CHECK((c.genes[1] == std::array<uint8_t, 2>{1, 0}));
 }
+// ---- M6: graviditet og fødsel ----------------------------------------------------------
+struct BirthSetup { int mother = -1, father = -1, house = -1; };
+
+// Dal uten kulde: familietester går over flere år uten at noen fryser
+static std::shared_ptr<const Valley> mild_valley(int w = 160, int h = 160) {
+    Valley v = make_test_valley(w, h);
+    v.t_winter = GridF(w, h, 2.f);
+    return share(v);
+}
+
+// Bosetting der husholdning 0 (et par) har et ferdig hus; mor 25 år, far 27 år
+static BirthSetup birth_setup(Settlement& s, bool with_house = true) {
+    BirthSetup b;
+    for (const Person& p : s.people())
+        if (p.household == 0 && p.sex == Sex::Female && p.partner >= 0) { b.mother = p.id; b.father = p.partner; }
+    if (b.mother < 0) return b;
+    s.debug_set_age(b.mother, 25.5);
+    s.debug_set_age(b.father, 27.5);
+    if (with_house) b.house = make_done(s, "tommerhus", 92, 72, 0);
+    return b;
+}
+
+static SettlementParams fertile_params() {
+    SettlementParams p = no_needs_params();
+    p.fertility_per_year = 50.f;  // praktisk talt sikker graviditet hver dag
+    p.pair_per_year = 0.f;
+    return p;
+}
+
+static std::vector<BuildingType> roomy_types(int beds) {
+    std::vector<BuildingType> t = default_building_types();
+    for (auto& b : t)
+        if (b.housing > 0) b.beds = beds;
+    return t;
+}
+
+static bool run_until_pregnant(Settlement& s, int m, int max_ticks) {
+    for (int t = 0; t < max_ticks && !s.pregnant(m); ++t) s.step();
+    return s.pregnant(m);
+}
+
+static void test_birth() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, roomy_types(30), 31, fertile_params());
+    CHECK(s.start(80, 80));
+    BirthSetup b = birth_setup(s);
+    CHECK(b.mother >= 0 && b.house >= 0);
+    if (b.mother < 0 || b.house < 0) return;
+    CHECK(s.buildings()[b.house].household == 0);
+    CHECK(run_until_pregnant(s, b.mother, 400));
+    const size_t before = s.people().size();
+    s.take_events();
+    bool born = false;
+    for (int t = 0; t < static_cast<int>(0.75 * kTicksPerLifeYear) + 10; ++t) {
+        s.step();
+        CHECK(s.books_ok());
+        if (s.people().size() > before) { born = true; break; }
+    }
+    CHECK(born);
+    if (!born) return;
+    const Person& c = s.people().back();
+    CHECK(c.mother == b.mother && c.father == b.father);
+    CHECK(c.household == 0);
+    CHECK(c.patronym == patronym(MaleName{s.people()[b.father].first_name, ""}, c.sex));
+    CHECK(c.genome.genes.size() == 5);
+    CHECK(s.agents().size() == s.people().size() && s.needs().size() == s.people().size());
+    CHECK(s.life_age(c.id) == 0);
+    const auto& mc = s.people()[b.mother].children;
+    CHECK(std::find(mc.begin(), mc.end(), c.id) != mc.end());
+    bool ev = false;
+    for (const Event& e : s.take_events()) ev = ev || (e.kind == EventKind::Birth && e.a == b.mother && e.b == c.id);
+    CHECK(ev);
+    CHECK(!s.pregnant(b.mother));
+}
+
+static void test_no_birth_without_bed() {
+    PeopleData d = test_people_data();
+    {   // uten hus
+        Settlement s(mild_valley(), d, roomy_types(30), 31, fertile_params());
+        CHECK(s.start(80, 80));
+        BirthSetup b = birth_setup(s, false);
+        CHECK(!run_until_pregnant(s, b.mother, 2000));
+        CHECK(s.beds_free(0) == -1);
+    }
+    {   // hus med 2 senger: paret fyller dem (barn i husholdningen drepes først)
+        Settlement s(mild_valley(), d, roomy_types(2), 31, fertile_params());
+        CHECK(s.start(80, 80));
+        BirthSetup b = birth_setup(s);
+        for (const Person& p : s.people())
+            if (p.household == 0 && p.id != b.mother && p.id != b.father) s.kill(p.id, DeathCause::Hunger);
+        CHECK(s.beds_free(0) == 0);
+        CHECK(!run_until_pregnant(s, b.mother, 2000));
+    }
+}
+
+static void test_beds_free() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, roomy_types(8), 31, fertile_params());
+    CHECK(s.start(80, 80));
+    BirthSetup b = birth_setup(s);
+    int alive = 0;
+    for (const Person& p : s.people()) alive += p.household == 0 && !p.dead;
+    CHECK(s.beds_free(0) == 8 - alive);
+    if (alive < 8 && run_until_pregnant(s, b.mother, 400)) CHECK(s.beds_free(0) == 8 - alive - 1);
+}
+
+static void test_mother_dies_pregnant() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, roomy_types(30), 31, fertile_params());
+    CHECK(s.start(80, 80));
+    BirthSetup b = birth_setup(s);
+    CHECK(run_until_pregnant(s, b.mother, 400));
+    s.kill(b.mother, DeathCause::Hunger);
+    const size_t before = s.people().size();
+    for (int t = 0; t < kTicksPerLifeYear; ++t) s.step();
+    CHECK(s.people().size() == before);
+    CHECK(s.books_ok());
+}
+
+static void test_father_dead_birth() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, roomy_types(30), 31, fertile_params());
+    CHECK(s.start(80, 80));
+    BirthSetup b = birth_setup(s);
+    CHECK(run_until_pregnant(s, b.mother, 400));
+    s.kill(b.father, DeathCause::Cold);
+    const size_t before = s.people().size();
+    for (int t = 0; t < kTicksPerLifeYear && s.people().size() == before; ++t) s.step();
+    CHECK(s.people().size() == before + 1);
+    if (s.people().size() == before + 1) {
+        const Person& c = s.people().back();
+        CHECK(c.father == b.father);
+        CHECK(c.patronym == patronym(MaleName{s.people()[b.father].first_name, ""}, c.sex));
+    }
+}
+
+static void test_single_name_list() {
+    PeopleData d = test_people_data();
+    d.male = {{"Olav", ""}};
+    d.female = {"Ingrid"};
+    Settlement s(mild_valley(), d, roomy_types(30), 31, fertile_params());
+    CHECK(s.start(80, 80));
+    BirthSetup b = birth_setup(s);
+    const size_t before = s.people().size();
+    for (int t = 0; t < 4 * kTicksPerLifeYear && s.people().size() < before + 3; ++t) s.step();
+    CHECK(s.people().size() >= before + 3);
+}
 
 int main() {
     test_valley_unchanged();
@@ -1822,6 +1969,12 @@ int main() {
     test_life_years();
     test_traits_from_genes();
     test_inherit_genome();
+    test_birth();
+    test_no_birth_without_bed();
+    test_beds_free();
+    test_mother_dies_pregnant();
+    test_father_dead_birth();
+    test_single_name_list();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;

@@ -416,6 +416,7 @@ void Settlement::step() {
         last_day_ = day_of_year();
         new_day();
     }
+    births_tick();
     burn_tick();
     update_needs();
     if (tick_ % p_.assign_interval == 0) assign_workers();
@@ -485,6 +486,12 @@ uint64_t Settlement::state_hash() const {
         mix(&a.need_cooldown, sizeof a.need_cooldown);
     }
     for (const Needs& n : needs_) mix(&n, sizeof n);
+    const size_t people = founders_.people.size();
+    mix(&people, sizeof people);
+    for (const Person& p : founders_.people) {
+        mix(&p.pregnant_until, sizeof p.pregnant_until);
+        mix(&p.pregnancy_father, sizeof p.pregnancy_father);
+    }
     for (int w : workplace_) mix(&w, sizeof w);
     for (int t : tree_reserved_) mix(&t, sizeof t);
     for (auto& [t, c] : ground_reserved_) {

@@ -12,6 +12,7 @@ const std::vector<BuildingType>& default_building_types() {
         [] {
             BuildingType h{"tommerhus", "Tømmerhus", 3, 3, 20, 600, 0, false, 0, 0, 1};
             h.firewood_capacity = 20;
+            h.beds = 8;
             return h;
         }(),
         [] {

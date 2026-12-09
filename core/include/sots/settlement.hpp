@@ -61,7 +61,8 @@ struct Needs { float hunger = 0, warmth = 1, health = 1; };
 
 // Hendelser for varsellinja (M5). Death: a = person, b = DeathCause; FrostLoss: a = bygg, b = ruter;
 // NoFirewood: a = bygg; NewSeason: a = Season
-enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSeason = 3 };
+enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSeason = 3,
+                                 Birth = 4 /* a = mor, b = barn */, Marriage = 5 /* a = kvinne, b = mann */ };
 struct Event { int64_t tick; EventKind kind; int a, b; };
 
 // Årstider (M5): vår dag 0–59, sommer 60–149, høst 150–209, vinter 210–364. Dag 0 = første vårdag.
@@ -94,6 +95,12 @@ struct SettlementParams {
     // M5: ved
     float burn_per_cold = 0.15f;            // ved per dag per hus ved kulde 1 (ett vedskjul holder ≈ 12 hus varme)
     int shed_haul_min = 8;                  // arbeidsfolk bærer ved fra vedskjulet til lager når stakken har så mye
+    // M6: familier (år = leveår à kTicksPerLifeYear; sannsynligheter per leveår, trukket daglig)
+    float fertility_per_year = 0.35f;
+    int fertile_min = 18, fertile_max = 42;
+    float pregnancy_life_years = 0.75f, birth_health_min = 0.5f;
+    float pair_per_year = 0.5f;
+    int pair_age_min = 18, pair_age_gap = 12;
 };
 
 class Settlement {
@@ -179,6 +186,13 @@ public:
     int person_at(float x, float y, float radius) const;  // nærmeste innen radius, ellers -1
     uint64_t state_hash() const;
 
+    // Familier (M6, settlement_family.cpp)
+    int life_age(int id) const;                       // alder i hele leveår
+    bool pregnant(int id) const { return founders_.people[id].pregnant_until >= 0; }
+    std::vector<int> siblings(int id) const;          // felles forelder, id-rekkefølge
+    int beds_free(int household) const;               // -1 uten hus; ellers senger − levende − gravide
+    void debug_set_age(int id, double life_years);    // bare for tester
+
 private:
     enum class CommandKind : uint8_t { AllGo, Place, SetWorkers };
     struct Command { CommandKind kind; int a, b, c; };
@@ -202,6 +216,14 @@ private:
     bool needs_urgent(int id) const;                  // sulten med mat tilgjengelig, eller kald med varmt hus
     bool job_needs(int id);                           // Spis eller Varm deg; false om ingen
     void new_day();                                   // kalles når dagen skifter
+
+    // Familier (settlement_family.cpp)
+    int add_person(Person p, float x, float y);       // ny person: alle per-person-vektorer vokser
+    double per_day(float per_life_year) const;        // sannsynlighet per leveår → per dag
+    void pregnancy_day();                             // nye graviditeter, én gang per dag
+    void births_tick();                               // fødsler når svangerskapet er over
+    void give_birth(int mother);
+    std::string child_first_name(int mother, Sex sex);
 
     // Åker (settlement_farm.cpp)
     void field_day_tick();                            // modning og frost, én gang per dag

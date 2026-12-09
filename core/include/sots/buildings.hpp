@@ -24,6 +24,7 @@ struct BuildingType {
     // M5: vedskjul (1 tømmer → firewood_per_timber ved på chop_ticks; timber_capacity tømmer inn)
     // og vedlager (vedskjulets stakk, husets ved)
     int firewood_per_timber = 0, chop_ticks = 0, timber_capacity = 0, firewood_capacity = 0;
+    int beds = 0;                       // M6: senger i et hus (fødsler krever ledig seng)
 };
 
 // lager, tommerhogst, tommerhus, aker, vedskjul
