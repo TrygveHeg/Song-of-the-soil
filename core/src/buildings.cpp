@@ -44,7 +44,7 @@ const std::vector<BuildingType>& default_building_types() {
             // Gåbare som lageret: folk går inn for å levere og hente
             BuildingType k{"kornlave", "Kornlåve", 5, 4, 24, 800, 0, true, 0, 60, 0};
             k.cost_stone = 12;
-            k.accepts = {Good::Grain};
+            k.accepts = {Good::Grain, Good::Hay};   // M9: høyet ligger i låven
             k.spoil_factor = 0.2f;
             return k;
         }(),
@@ -54,6 +54,24 @@ const std::vector<BuildingType>& default_building_types() {
             s.accepts = {Good::Grain};
             s.spoil_factor = 0.f;
             return s;
+        }(),
+        [] {
+            BuildingType m{"slatteng", "Slåtteng", 8, 8, 0, 0, 4, true, 0, 0, 0};
+            m.field = true;
+            m.meadow = true;
+            m.crop_days = 60;
+            m.harvest_ticks = 20;
+            m.yield_per_tile = 4;
+            m.stack_capacity = 200;
+            return m;
+        }(),
+        [] {
+            BuildingType f{"fjos", "Fjøs", 4, 3, 20, 500, 2, false, 0, 0, 0};
+            f.cows_capacity = 6;
+            f.hay_capacity = 60;
+            f.milk_ticks = 60;
+            f.stack_capacity = 20;
+            return f;
         }(),
     };
     return t;
@@ -65,6 +83,8 @@ const std::vector<GoodType>& default_goods() {
         {"ved", "Ved", 2, 4},
         {"korn", "Korn", 1, 5},
         {"stein", "Stein", 3, 2},
+        {"hoy", "Høy", 2, 4},
+        {"ost", "Ost", 1, 4},
     };
     return g;
 }

@@ -45,8 +45,10 @@ func _init() -> void:
 	print("Bosetting: tick ", s.get_tick(), "  ", s.get_calendar(), "  første nybygger: ", p0["name"], " (", p0["age"], " år, ", p0["state"], ")")
 	# M4: bygg og varer
 	assert(s.get_stock_total() == 30)
-	assert(s.get_building_types().size() == 8)
+	assert(s.get_building_types().size() == 10)
 	assert(s.get_stock_totals().has("stein"))
+	assert(s.get_stock_totals().has("hoy") and s.get_stock_totals().has("ost"))
+	assert(s.get_building_types()[8]["meadow"] and s.get_building_types()[9]["cows_capacity"] == 6)
 	assert(s.get_carrying_goods().size() == 50)
 	assert(s.take_events() is Array)
 	assert(s.get_place_reason("aker", -5, -5) != "")

@@ -32,6 +32,11 @@ struct BuildingType {
     float spoil_factor = 1.f;
     bool quarry = false;
     int quarry_ticks = 0;
+    // M9: slåtteng (åker uten såing, avlingen er høy) og fjøs (kyr, høy inn, ost i stakken på milk_ticks)
+    bool meadow = false;
+    int cows_capacity = 0, hay_capacity = 0, milk_ticks = 0;
+
+    Good crop_good() const { return meadow ? Good::Hay : Good::Grain; }
 
     bool takes(Good g) const {
         if (accepts.empty()) return true;
@@ -41,7 +46,7 @@ struct BuildingType {
     }
 };
 
-// lager, tommerhogst, tommerhus, aker, vedskjul, steinbrudd, kornlave, stabbur
+// lager, tommerhogst, tommerhus, aker, vedskjul, steinbrudd, kornlave, stabbur, slatteng, fjos
 const std::vector<BuildingType>& default_building_types();
 
 enum class FieldTile : uint8_t { Fallow = 0, Sown = 1, Ripe = 2 };   // M5: brakk, sådd, moden

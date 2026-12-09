@@ -2664,9 +2664,9 @@ static void test_overview_late_autumn() {
 // M8: stein som vare og de nye byggtypene
 static void test_stone_good_and_types() {
     const auto& g = default_goods();
-    CHECK(g.size() == 4 && g[gi(Good::Stone)].id == "stein" && g[3].weight == 3 && g[3].carry == 2);
+    CHECK(g.size() == 6 && g[gi(Good::Stone)].id == "stein" && g[3].weight == 3 && g[3].carry == 2);
     const auto& t = default_building_types();
-    CHECK(t.size() == 8);
+    CHECK(t.size() == 10);
     CHECK(t[5].id == "steinbrudd" && t[5].quarry && t[5].quarry_ticks == 120 && t[5].stack_capacity == 30);
     CHECK(t[5].w == 3 && t[5].h == 3 && t[5].cost_timber == 8 && t[5].work == 300 && t[5].slots == 4);
     CHECK(t[6].id == "kornlave" && t[6].w == 5 && t[6].h == 4 && t[6].cost_timber == 24 && t[6].cost_stone == 12);
@@ -2675,6 +2675,29 @@ static void test_stone_good_and_types() {
     CHECK(t[7].id == "stabbur" && t[7].cost_stone == 6 && t[7].spoil_factor == 0.f && t[7].takes(Good::Grain));
     CHECK(t[0].takes(Good::Stone) && t[0].takes(Good::Grain) && t[0].spoil_factor == 1.f);
     CHECK(SettlementParams().grain_spoil_per_day == 0.0005f && SettlementParams().quarry_min_stone == 0.2f);
+}
+
+// M9: høy og ost, slåtteng og fjøs
+static void test_goods_m9() {
+    const auto& g = default_goods();
+    CHECK(g.size() == 6 && kGoodCount == 6);
+    CHECK(g[gi(Good::Hay)].id == "hoy" && g[4].name == "Høy" && g[4].weight == 2 && g[4].carry == 4);
+    CHECK(g[gi(Good::Cheese)].id == "ost" && g[5].name == "Ost" && g[5].weight == 1 && g[5].carry == 4);
+    const auto& t = default_building_types();
+    CHECK(t.size() == 10);
+    const BuildingType& m = t[8];
+    CHECK(m.id == "slatteng" && m.name == "Slåtteng" && m.w == 8 && m.h == 8 && m.field && m.meadow && m.slots == 4);
+    CHECK(m.crop_good() == Good::Hay && m.crop_days == 60 && m.harvest_ticks == 20 && m.yield_per_tile == 4 &&
+          m.stack_capacity == 200 && m.cost_timber == 0);
+    const BuildingType& f = t[9];
+    CHECK(f.id == "fjos" && f.name == "Fjøs" && f.w == 4 && f.h == 3 && f.cost_timber == 20 && f.work == 500 && f.slots == 2);
+    CHECK(f.cows_capacity == 6 && f.hay_capacity == 60 && f.milk_ticks == 60 && f.stack_capacity == 20 && !f.walkable);
+    CHECK(t[3].crop_good() == Good::Grain && !t[3].meadow);
+    CHECK(t[6].takes(Good::Hay) && t[6].takes(Good::Grain) && !t[6].takes(Good::Timber));
+    CHECK(!t[7].takes(Good::Hay));
+    const SettlementParams p;
+    CHECK(p.start_cows == 4 && p.hay_per_cow_day == 0.5f && p.cheese_per_cow_day == 0.25f && p.cow_starve_days == 15);
+    CHECK((p.start_goods == Goods{30, 40, 900, 0, 0, 0}));
 }
 
 // M8: kornlåve og stabbur tar bare korn
@@ -3185,6 +3208,7 @@ int main() {
     test_balance_two_winters();
     test_overview_late_autumn();
     test_stone_good_and_types();
+    test_goods_m9();
     test_store_accepts();
     test_build_with_stone();
     test_build_waits_for_stone();

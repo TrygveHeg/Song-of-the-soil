@@ -88,10 +88,14 @@ struct SettlementParams {
     int min_region = 10000, origin_search = 50;
     CostParams cost;
     // M4: bygg og arbeid
-    Goods start_goods = {30, 40, 900, 0};   // i startlageret: tømmer, ved, korn, stein
+    Goods start_goods = {30, 40, 900, 0, 0, 0};   // i startlageret: tømmer, ved, korn, stein, høy, ost
     // M8: korn som forsvinner per dag i lager og åkerstakk (× lagerets spoil_factor), og minste snitt av
     // dalens stein-lag over et steinbrudds fotavtrykk
     float grain_spoil_per_day = 0.0005f;
+    // M9: kyr – løse kyr ved start, høy per ku per vinterdag, ost per mett ku per dag, sultedager før en ku dør
+    int start_cows = 4;
+    float hay_per_cow_day = 0.5f, cheese_per_cow_day = 0.25f;
+    int cow_starve_days = 15;
     float quarry_min_stone = 0.2f;
     int fell_base = 60, fell_per_size = 8, assign_interval = 20;
     int unreachable_ticks = 2000, job_max_expansions = 100000, start_store_search = 30;

@@ -16,7 +16,7 @@ const char* kSeasonNames[] = {"vår", "sommer", "høst", "vinter"};
 const int kSeasonStart[] = {0, 60, 150, 210};
 const char* kSeasonEvents[] = {"Våren er kommet", "Sommeren er kommet", "Høsten er kommet", "Vinteren er kommet"};
 const char* kDeathCauses[] = {"", "sult", "kulde", "sult og kulde", "alderdom"};
-const char* kGoodKeys[] = {"tommer", "ved", "korn", "stein"};
+const char* kGoodKeys[] = {"tommer", "ved", "korn", "stein", "hoy", "ost"};
 static_assert(sizeof(kGoodKeys) / sizeof(kGoodKeys[0]) == sots::kGoodCount, "én nøkkel per vare");
 // Varselgrenser for varsellinja og fargene: sulten/fryser før helsen faller
 constexpr float kHungryAt = 0.9f, kFreezingAt = 0.25f;
@@ -209,6 +209,10 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
         t.spoil_factor = static_cast<float>(double(b.get("spoil_factor", 1.0)));
         t.quarry = b.get("quarry", false);
         t.quarry_ticks = read_int(b, "quarry_ticks", 0);
+        t.meadow = b.get("meadow", false);
+        t.cows_capacity = read_int(b, "cows_capacity", 0);
+        t.hay_capacity = read_int(b, "hay_capacity", 0);
+        t.milk_ticks = read_int(b, "milk_ticks", 0);
         Array acc = b.get("accepts", Array());
         for (int k = 0; k < acc.size(); ++k) {
             int found = -1;
@@ -486,6 +490,8 @@ Array SotsSettlement::get_building_types() const {
         d["slots"] = t.slots;
         d["field"] = t.field;
         d["walkable"] = t.walkable;
+        d["meadow"] = t.meadow;
+        d["cows_capacity"] = t.cows_capacity;
         out.push_back(d);
     }
     return out;
