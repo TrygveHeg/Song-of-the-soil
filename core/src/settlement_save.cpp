@@ -66,6 +66,7 @@ Job get_job(ByteReader& r) {
 
 void put_building(ByteWriter& w, const Building& b) {
     w.i32(b.id); w.i32(b.type); w.i32(b.x); w.i32(b.y);
+    w.i32(b.w); w.i32(b.h);   // M11
     w.u8(static_cast<uint8_t>(b.state));
     w.i32(b.timber_delivered); w.i32(b.timber_reserved); w.i32(b.work_done); w.i32(b.workers_wanted);
     put_ints(w, b.workers);
@@ -93,6 +94,8 @@ void put_building(ByteWriter& w, const Building& b) {
 Building get_building(ByteReader& r) {
     Building b;
     b.id = r.i32(); b.type = r.i32(); b.x = r.i32(); b.y = r.i32();
+    b.w = r.i32(); b.h = r.i32();
+    if (b.w <= 0 || b.h <= 0) r.fail();
     b.state = static_cast<BuildingState>(r.u8());
     b.timber_delivered = r.i32(); b.timber_reserved = r.i32(); b.work_done = r.i32(); b.workers_wanted = r.i32();
     b.workers = get_ints(r);
@@ -269,7 +272,7 @@ std::vector<uint8_t> Settlement::save() const {
     queue.insert(queue.end(), path_queue_.begin(), path_queue_.end());
     put_ints(w, queue);
     put_list(w, commands_, [](ByteWriter& bw, const Command& c) {
-        bw.u8(static_cast<uint8_t>(c.kind)); bw.i32(c.a); bw.i32(c.b); bw.i32(c.c);
+        bw.u8(static_cast<uint8_t>(c.kind)); bw.i32(c.a); bw.i32(c.b); bw.i32(c.c); bw.i32(c.d); bw.i32(c.e); bw.i32(c.f);
     });
     put_list(w, events_, [](ByteWriter& bw, const Event& e) {
         bw.i64(e.tick); bw.u8(static_cast<uint8_t>(e.kind)); bw.i32(e.a); bw.i32(e.b);
@@ -346,6 +349,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     s->commands_ = get_list<Command>(r, [](ByteReader& br) {
         Command c;
         c.kind = static_cast<CommandKind>(br.u8()); c.a = br.i32(); c.b = br.i32(); c.c = br.i32();
+        c.d = br.i32(); c.e = br.i32(); c.f = br.i32();
         return c;
     }, 13);
     s->events_ = get_list<Event>(r, [](ByteReader& br) {

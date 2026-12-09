@@ -140,7 +140,7 @@ bool Settlement::job_from_rack(int id) {
         const BuildingType& t = types_[b.type];
         if (!t.hay_rack || b.state != BuildingState::Done || b.unreachable_until > tick_) continue;
         if (b.hay - b.hay_reserved_out <= 0 || !hay_ready(b)) continue;   // klar sjekkes bare her
-        float dx = b.x + t.w * 0.5f - a.x, dy = b.y + t.h * 0.5f - a.y, d = dx * dx + dy * dy;
+        float dx = b.x + b.w * 0.5f - a.x, dy = b.y + b.h * 0.5f - a.y, d = dx * dx + dy * dy;
         if (best < 0 || d < best_d) { best = b.id; best_d = d; }
     }
     if (best < 0) return false;
@@ -162,9 +162,9 @@ int Settlement::rack_for(float mx, float my, int n) const {
     for (const Building& b : buildings_) {
         const BuildingType& t = types_[b.type];
         if (!t.hay_rack || b.state != BuildingState::Done || b.unreachable_until > tick_) continue;
-        if (b.hay + b.hay_reserved_in + n > t.hay_capacity) continue;
+        if (b.hay + b.hay_reserved_in + n > hay_capacity_of(b)) continue;
         if (b.hay > 0 && b.dryness >= p_.dry_mix_max) continue;   // vått gras blandes ikke inn i nesten tørt
-        float dx = b.x + t.w * 0.5f - mx, dy = b.y + t.h * 0.5f - my, d = dx * dx + dy * dy;
+        float dx = b.x + b.w * 0.5f - mx, dy = b.y + b.h * 0.5f - my, d = dx * dx + dy * dy;
         if (best < 0 || d < best_d) { best = b.id; best_d = d; }
     }
     return best;
@@ -175,10 +175,10 @@ bool Settlement::start_hang(int id, Building& m) {
     const BuildingType& t = types_[m.type];
     const int avail = m.grain_stack - m.stack_reserved;
     if (avail <= 0) return false;
-    const int r = rack_for(m.x + t.w * 0.5f, m.y + t.h * 0.5f, 1);   // nærmest slåttenga: én hesje fylles først
+    const int r = rack_for(m.x + m.w * 0.5f, m.y + m.h * 0.5f, 1);   // nærmest slåttenga: én hesje fylles først
     if (r < 0) return false;
     Building& rack = buildings_[r];
-    const int space = types_[rack.type].hay_capacity - rack.hay - rack.hay_reserved_in;
+    const int space = hay_capacity_of(rack) - rack.hay - rack.hay_reserved_in;
     const int n = std::min({goods_[gi(Good::Grass)].carry, avail, space});
     const int tile = store_tile(m, a.x, a.y);
     if (n <= 0 || tile < 0 || access_tile(rack, a.x, a.y) < 0) return false;
@@ -212,7 +212,7 @@ bool Settlement::deliver_grass(int id) {
         for (const Building& b : buildings_) {
             const BuildingType& t = types_[b.type];
             if (!t.meadow || b.state != BuildingState::Done || b.unreachable_until > tick_) continue;
-            float dx = b.x + t.w * 0.5f - a.x, dy = b.y + t.h * 0.5f - a.y, d = dx * dx + dy * dy;
+            float dx = b.x + b.w * 0.5f - a.x, dy = b.y + b.h * 0.5f - a.y, d = dx * dx + dy * dy;
             if (best < 0 || d < best_d) { best = b.id; best_d = d; }
         }
         const int mt = best >= 0 ? store_tile(buildings_[best], a.x, a.y) : -1;

@@ -57,13 +57,13 @@ void Settlement::demolish(int id) {
     b.milk_ready = b.milk_reserved = b.hungry_days = 0;
     // 4. Fotavtrykket blir ledig
     int region = -1;
-    for (int yy = b.y - 1; yy <= b.y + t.h && region < 0; ++yy)
-        for (int xx = b.x - 1; xx <= b.x + t.w; ++xx) {
-            const bool inside = xx >= b.x && xx < b.x + t.w && yy >= b.y && yy < b.y + t.h;
+    for (int yy = b.y - 1; yy <= b.y + b.h && region < 0; ++yy)
+        for (int xx = b.x - 1; xx <= b.x + b.w; ++xx) {
+            const bool inside = xx >= b.x && xx < b.x + b.w && yy >= b.y && yy < b.y + b.h;
             if (!inside && regions_.inside(xx, yy) && regions_(xx, yy) >= 0) { region = regions_(xx, yy); break; }
         }
-    for (int yy = b.y; yy < b.y + t.h; ++yy)
-        for (int xx = b.x; xx < b.x + t.w; ++xx) {
+    for (int yy = b.y; yy < b.y + b.h; ++yy)
+        for (int xx = b.x; xx < b.x + b.w; ++xx) {
             const size_t i = static_cast<size_t>(yy) * v_->w + xx;
             occupied_[i] = -1;
             if (!t.walkable) {
@@ -82,7 +82,7 @@ void Settlement::demolish(int id) {
     int stone_lost = b.stone_delivered - stone_back;
     if (stone_back > 0) {
         const int w = goods_[gi(Good::Stone)].weight;
-        const int s = nearest_store(b.x + t.w * 0.5f, b.y + t.h * 0.5f, Good::Stone, w, false);
+        const int s = nearest_store(b.x + b.w * 0.5f, b.y + b.h * 0.5f, Good::Stone, w, false);
         const int fit = s >= 0 ? std::min(stone_back, store_free(buildings_[s]) / w) : 0;
         if (fit > 0) buildings_[s].stock[gi(Good::Stone)] += fit;
         stone_lost += stone_back - fit;
@@ -93,7 +93,7 @@ void Settlement::demolish(int id) {
     b.stock_reserved_in = 0;
     b.stock_reserved_out = {};
     if (back > 0) {
-        int cx = b.x + t.w / 2, cy = b.y + t.h / 2;
+        int cx = b.x + b.w / 2, cy = b.y + b.h / 2;
         if (!passable(cx, cy)) {
             const int tile = access_tile(b, cx + 0.5f, cy + 0.5f, -1);
             if (tile >= 0) { cx = tile % cost_.w; cy = tile / cost_.w; }

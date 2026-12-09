@@ -171,7 +171,8 @@ public:
     int origin_y() const { return oy_; }
 
     void command_all_go(int x, int y);  // feilsøking; utføres ved starten av neste step()
-    void command_place(int type, int x, int y);       // utføres neste tick og sjekkes på nytt
+    // utføres neste tick og sjekkes på nytt; M11: størrelse (-1 = typens) og grunnmur
+    void command_place(int type, int x, int y, int w = -1, int h = -1, bool foundation = false);
     void command_set_workers(int building, int n);
     // M7: rive (settlement_build.cpp). Grunnen er tom når bygget kan rives.
     void command_demolish(int building);
@@ -187,9 +188,9 @@ public:
     float quarry_stone(int type, int x, int y) const;
     bool quarry_ok(int type, int x, int y) const;
     const std::vector<BuildingType>& building_types() const { return types_; }
-    bool can_place(int type, int x, int y) const;
-    bool field_ok(int type, int x, int y) const;      // åker: snitt grow_days ≥ crop_days + margin (andre: true)
-    int field_frost_day(int type, int x, int y) const;
+    bool can_place(int type, int x, int y, int w = -1, int h = -1) const;
+    bool field_ok(int type, int x, int y, int w = -1, int h = -1) const;      // åker: snitt grow_days ≥ crop_days + margin (andre: true)
+    int field_frost_day(int type, int x, int y, int w = -1, int h = -1) const;
     bool sow_allowed(const Building& b) const;        // innenfor frostfri periode, og rekker å modnes
     const std::vector<Building>& buildings() const { return buildings_; }
     int building_at(int x, int y) const;              // bygg-id eller -1
@@ -204,6 +205,16 @@ public:
     Goods stock_totals() const;                       // sum i ferdige lagre
     int stock_total() const { return stock_totals()[gi(Good::Timber)]; }
     int store_capacity(const Building& b) const;      // vektenheter
+    // M11: byggets størrelse mot typens standard; det som er «per bygg», skaleres med arealet
+    float area_factor(const Building& b) const;
+    int scaled(const Building& b, int base) const;    // base > 0 ? max(1, lround(base · f)) : 0
+    int slots_of(const Building& b) const;
+    int beds_of(const Building& b) const;
+    int cows_capacity_of(const Building& b) const;
+    int hay_capacity_of(const Building& b) const;
+    int stack_capacity_of(const Building& b) const;   // steinbruddets stakk er fast
+    int firewood_capacity_of(const Building& b) const;
+    int timber_capacity_of(const Building& b) const;
     int store_free(const Building& b) const;          // kapasitet − brukt − reservert inn (vektenheter)
     int64_t goods_in_world(Good g) const;             // lagre + bygg + bakke + båret
     int64_t produced(Good g) const { return produced_[gi(g)]; }
@@ -253,6 +264,7 @@ public:
     void debug_set_hay(int building, int n);           // M9, bare for tester: høy i et fjøs (føres som produsert)
     void debug_set_rack(int building, int grass, float dryness);   // M10, bare for tester: gras på hesje eller i
                                                        // slåttengstakk (føres som produsert)
+    void debug_set_firewood(int building, int n);     // M11, bare for tester: ved i et hus (føres som produsert)
     void debug_carry(int person, Good g, int n);       // M10, bare for tester: hun bærer n (føres som produsert)
     // M9: kyr (settlement_barn.cpp)
     int loose_cows() const { return loose_cows_; }     // kyr uten fjøs
@@ -294,7 +306,7 @@ public:
 
 private:
     enum class CommandKind : uint8_t { AllGo, Place, SetWorkers, Demolish };
-    struct Command { CommandKind kind; int a, b, c; };
+    struct Command { CommandKind kind; int a, b, c, d = -1, e = -1, f = 0; };   // M11: Place: d, e = størrelse, f = grunnmur
 
     int region_at(float x, float y) const;
     void update_idle(int id);
@@ -302,7 +314,8 @@ private:
     void process_paths();
     void set_idle(Agent& a);
     void apply_command(const Command& c);
-    bool place_building(int type, int x, int y);    // uten kø; false om regelen ikke holder
+    bool place_building(int type, int x, int y, int w = -1, int h = -1, bool foundation = false);   // uten kø; false om
+                                                                                                    // regelen ikke holder
     void remove_object(size_t i);                    // fjerner objekt, oppdaterer kost og endringsliste
     // Flytt nybyggere ut av ruter som er blitt stengt; foretrekk ruter i område region (bygget lå der)
     void displace_agents(int region);

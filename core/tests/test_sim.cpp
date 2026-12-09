@@ -4073,6 +4073,144 @@ static void test_hay_season_wet() {
     CHECK(s.books_ok());
 }
 
+// ---- M11: størrelse per bygg ------------------------------------------------------------
+static std::pair<int, int> find_place_sized(const Settlement& s, int type, int x0, int y0, int w, int h) {
+    for (int r = 0; r <= 60; ++r)
+        for (int y = y0 - r; y <= y0 + r; ++y)
+            for (int x = x0 - r; x <= x0 + r; ++x)
+                if (std::max(std::abs(x - x0), std::abs(y - y0)) == r && s.can_place(type, x, y, w, h)) return {x, y};
+    return {-1, -1};
+}
+
+// Plasser et bygg i valgt størrelse (og grunnmur) og gjør det ferdig; -1 om det ikke fant plass
+static int make_sized(Settlement& s, const char* id, int x0, int y0, int w, int h, int workers, bool foundation = false) {
+    const int type = s.type_index(id);
+    auto [x, y] = find_place_sized(s, type, x0, y0, w, h);
+    if (x < 0) return -1;
+    s.command_place(type, x, y, w, h, foundation);
+    s.step();
+    const int b = s.building_at(x, y);
+    if (b < 0) return -1;
+    s.debug_finish_building(b);
+    if (workers > 0) s.command_set_workers(b, workers);
+    return b;
+}
+
+static void test_size_rules() {
+    const auto& t = default_building_types();
+    auto find = [&](const char* id) -> const BuildingType& {
+        for (const BuildingType& b : t)
+            if (b.id == id) return b;
+        return t[0];
+    };
+    const BuildingType &lager = find("lager"), &hus = find("tommerhus"), &hesje = find("hesje"), &hogst = find("tommerhogst");
+    CHECK(lager.min_w == 4 && lager.max_w == 10 && lager.min_h == 4 && lager.max_h == 10);
+    CHECK(hus.min_w == 3 && hus.max_w == 6 && hus.min_h == 3 && hus.max_h == 5);
+    CHECK(hesje.min_w == 1 && hesje.max_w == 1 && hesje.min_h == 2 && hesje.max_h == 8);
+    CHECK(hesje.size_ok(1, 8) && hesje.size_ok(4, 1) && !hesje.size_ok(2, 2) && !hesje.size_ok(1, 9));
+    CHECK(hus.size_ok(5, 6) && !hus.size_ok(6, 6));   // snudd 5×6 er 6×5
+    CHECK(hogst.size_ok(2, 2) && !hogst.size_ok(3, 2));
+    CHECK(find("kornlave").min_w == 4 && find("kornlave").max_w == 8 && find("kornlave").min_h == 3 && find("kornlave").max_h == 6);
+    CHECK(find("aker").max_w == 12 && find("slatteng").min_h == 4 && find("fjos").max_w == 6 && find("stabbur").max_h == 3);
+    CHECK(find("steinbrudd").size_ok(3, 3) && !find("steinbrudd").size_ok(4, 3));
+    PeopleData d = test_people_data();
+    Settlement s(share(make_test_valley(160, 160)), d, 16);
+    CHECK(s.start(80, 80));
+    CHECK(!s.can_place(s.type_index("lager"), 100, 100, 11, 6));
+    CHECK(s.can_place(s.type_index("lager"), 100, 100, 10, 6));
+    CHECK(s.can_place(s.type_index("hesje"), 100, 100, 4, 1) && !s.can_place(s.type_index("hesje"), 100, 100, 2, 2));
+}
+
+static void test_size_scaling() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 91, calm_params(4));
+    CHECK(s.start(80, 80));
+    const int store = make_sized(s, "lager", 100, 60, 8, 8, 0);
+    const int house = make_sized(s, "tommerhus", 60, 60, 4, 4, 0);
+    const int field = make_sized(s, "aker", 100, 100, 12, 12, 0);
+    const int barn = make_sized(s, "fjos", 60, 100, 3, 3, 0);
+    const int rack = make_sized(s, "hesje", 120, 80, 1, 8, 0);
+    CHECK(store >= 0 && house >= 0 && field >= 0 && barn >= 0 && rack >= 0);
+    if (store < 0 || house < 0 || field < 0 || barn < 0 || rack < 0) return;
+    const Building &st = s.buildings()[store], &h = s.buildings()[house], &f = s.buildings()[field], &b = s.buildings()[barn];
+    CHECK(st.w == 8 && st.h == 8 && s.store_capacity(st) == 2560);
+    CHECK(h.w == 4 && h.h == 4 && s.beds_of(h) == 14 && s.firewood_capacity_of(h) == 36);
+    CHECK(s.scaled(h, 20) == 36 && s.scaled(h, 600) == 1067 && s.scaled(h, 0) == 0);
+    CHECK(f.field.size() == 144 && s.slots_of(f) == 9 && s.stack_capacity_of(f) == 450);
+    CHECK(s.cows_capacity_of(b) == 5 && s.hay_capacity_of(b) == 45 && s.stack_capacity_of(b) == 15 && s.scaled(b, 20) == 15);
+    CHECK(s.hay_capacity_of(s.buildings()[rack]) == 80);
+    // Standardstørrelse: dagens tall
+    const int h2 = make_done(s, "tommerhus", 40, 80, 0);
+    CHECK(h2 >= 0);
+    if (h2 < 0) return;
+    CHECK(s.beds_of(s.buildings()[h2]) == 8 && s.firewood_capacity_of(s.buildings()[h2]) == 20 && s.area_factor(s.buildings()[h2]) == 1.f);
+    CHECK(s.slots_of(s.buildings()[0]) == 0 && s.store_capacity(s.buildings()[0]) == 1440);
+}
+
+static void test_default_size_unchanged() {
+    PeopleData d = test_people_data();
+    Settlement s(share(make_test_valley(160, 160)), d, 16);
+    CHECK(s.start(80, 80));
+    for (const char* id : {"tommerhus", "fjos", "hesje", "aker"}) {
+        const int type = s.type_index(id);
+        auto [x, y] = find_place(s, type, 100, 100);
+        s.command_place(type, x, y);
+        s.step();
+        const int b = s.building_at(x, y);
+        CHECK(b >= 0);
+        if (b < 0) continue;
+        const BuildingType& t = s.building_types()[type];
+        CHECK(s.buildings()[b].w == t.w && s.buildings()[b].h == t.h && s.scaled(s.buildings()[b], t.cost_timber) == t.cost_timber);
+    }
+}
+
+// Review Focus 4: gras henges på en snudd hesje (4×1)
+static void test_turned_rack_hang() {
+    PeopleData d = test_people_data();
+    Settlement s(share(make_test_valley(160, 160)), d, 16);
+    CHECK(s.start(80, 80));
+    const int m = make_done(s, "slatteng", 95, 80, 4);
+    const int r = make_sized(s, "hesje", 95, 90, 4, 1, 0);
+    CHECK(m >= 0 && r >= 0);
+    if (m < 0 || r < 0) return;
+    CHECK(s.buildings()[r].w == 4 && s.buildings()[r].h == 1);
+    while (s.day_of_year() < 86) s.step();
+    std::printf("snudd hesje: %d gras\n", s.buildings()[r].hay);
+    CHECK(s.buildings()[r].hay > 0 && s.books_ok());
+}
+
+// Review Focus 3: et hus på dobbelt areal brenner dobbelt så mye ved
+static void test_house_burn_scales() {
+    PeopleData d = test_people_data();
+    SettlementParams p = calm_params(10);
+    p.start_goods[gi(Good::Firewood)] = 0;   // ingen påfyll: bare husenes egen ved
+    Settlement s(share(make_test_valley(160, 160)), d, default_building_types(), 92, p);
+    CHECK(s.start(80, 80));
+    const int a = make_sized(s, "tommerhus", 60, 60, 3, 3, 0);
+    const int b = make_sized(s, "tommerhus", 100, 60, 6, 3, 0);
+    CHECK(a >= 0 && b >= 0 && s.buildings()[a].household >= 0 && s.buildings()[b].household >= 0);
+    if (a < 0 || b < 0) return;
+    s.debug_set_firewood(a, 20);   // fylt før kulden, ellers fryser husfolket i hjel i senhøsten
+    s.debug_set_firewood(b, 20);
+    run_to_day(s, 209);
+    CHECK(std::fabs(s.overview().firewood_per_day - 3 * p.burn_per_cold * s.base_cold()) < 1e-4f);
+    run_to_day(s, 310);
+    const int ba = 20 - s.buildings()[a].firewood, bb = 20 - s.buildings()[b].firewood;
+    std::printf("ved: 3×3 brant %d, 6×3 brant %d\n", ba, bb);
+    CHECK(ba > 0 && std::abs(bb - 2 * ba) <= 1 && s.books_ok());
+}
+
+static void test_workers_clamped() {
+    PeopleData d = test_people_data();
+    Settlement s(share(make_test_valley(160, 160)), d, 16);
+    CHECK(s.start(80, 80));
+    const int f = make_sized(s, "aker", 100, 100, 4, 4, 4);
+    CHECK(f >= 0);
+    if (f < 0) return;
+    for (int t = 0; t < 100; ++t) s.step();
+    CHECK(s.slots_of(s.buildings()[f]) == 1 && s.buildings()[f].workers_wanted == 1 && s.buildings()[f].workers.size() <= 1);
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -4210,6 +4348,12 @@ int main() {
     test_save_weather_roundtrip();
     test_overview_m10();
     test_hay_season_wet();
+    test_size_rules();
+    test_size_scaling();
+    test_default_size_unchanged();
+    test_turned_rack_hang();
+    test_house_burn_scales();
+    test_workers_clamped();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;

@@ -45,8 +45,8 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_object_image"), &SotsSettlement::get_object_image);
     ClassDB::bind_method(D_METHOD("command_all_go", "x", "y"), &SotsSettlement::command_all_go);
     ClassDB::bind_method(D_METHOD("get_building_types"), &SotsSettlement::get_building_types);
-    ClassDB::bind_method(D_METHOD("can_place", "type_id", "x", "y"), &SotsSettlement::can_place);
-    ClassDB::bind_method(D_METHOD("place_building", "type_id", "x", "y"), &SotsSettlement::place_building);
+    ClassDB::bind_method(D_METHOD("can_place", "type_id", "x", "y", "w", "h"), &SotsSettlement::can_place, DEFVAL(-1), DEFVAL(-1));
+    ClassDB::bind_method(D_METHOD("place_building", "type_id", "x", "y", "w", "h"), &SotsSettlement::place_building, DEFVAL(-1), DEFVAL(-1));
     ClassDB::bind_method(D_METHOD("set_workers", "building_id", "n"), &SotsSettlement::set_workers);
     ClassDB::bind_method(D_METHOD("get_buildings"), &SotsSettlement::get_buildings);
     ClassDB::bind_method(D_METHOD("get_building_at", "x", "y"), &SotsSettlement::get_building_at);
@@ -60,7 +60,7 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_alive_count"), &SotsSettlement::get_alive_count);
     ClassDB::bind_method(D_METHOD("is_game_over"), &SotsSettlement::is_game_over);
     ClassDB::bind_method(D_METHOD("take_events"), &SotsSettlement::take_events);
-    ClassDB::bind_method(D_METHOD("get_place_reason", "type_id", "x", "y"), &SotsSettlement::get_place_reason);
+    ClassDB::bind_method(D_METHOD("get_place_reason", "type_id", "x", "y", "w", "h"), &SotsSettlement::get_place_reason, DEFVAL(-1), DEFVAL(-1));
     ClassDB::bind_method(D_METHOD("demolish", "building_id"), &SotsSettlement::demolish);
     ClassDB::bind_method(D_METHOD("get_demolish_reason", "building_id"), &SotsSettlement::get_demolish_reason);
     ClassDB::bind_method(D_METHOD("get_overview"), &SotsSettlement::get_overview);
@@ -213,6 +213,10 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
         t.name = utf8(b.get("name", ""));
         t.w = b.get("w", 1);
         t.h = b.get("h", 1);
+        t.min_w = read_int(b, "min_w", t.w);   // M11: størrelsesgrenser; uten dem er størrelsen fast
+        t.max_w = read_int(b, "max_w", t.w);
+        t.min_h = read_int(b, "min_h", t.h);
+        t.max_h = read_int(b, "max_h", t.h);
         t.cost_timber = b.get("cost_timber", 0);
         t.work = b.get("work", 0);
         t.slots = b.get("slots", 0);
@@ -528,6 +532,10 @@ Array SotsSettlement::get_building_types() const {
         d["name"] = gstr(t.name);
         d["w"] = t.w;
         d["h"] = t.h;
+        d["min_w"] = t.lo_w();   // M11
+        d["max_w"] = t.hi_w();
+        d["min_h"] = t.lo_h();
+        d["max_h"] = t.hi_h();
         d["cost_timber"] = t.cost_timber;
         d["cost_stone"] = t.cost_stone;
         d["slots"] = t.slots;
@@ -541,17 +549,17 @@ Array SotsSettlement::get_building_types() const {
     return out;
 }
 
-bool SotsSettlement::can_place(const String& type_id, int x, int y) const {
+bool SotsSettlement::can_place(const String& type_id, int x, int y, int w, int h) const {
     if (!ready()) return false;
     int t = sim_->type_index(utf8(type_id));
-    return t >= 0 && sim_->can_place(t, x, y);
+    return t >= 0 && sim_->can_place(t, x, y, w, h);
 }
 
-void SotsSettlement::place_building(const String& type_id, int x, int y) {
+void SotsSettlement::place_building(const String& type_id, int x, int y, int w, int h) {
     ERR_FAIL_COND_MSG(!ready(), "SotsSettlement: kall start() først");
     int t = sim_->type_index(utf8(type_id));
     ERR_FAIL_COND_MSG(t < 0, "SotsSettlement: ukjent byggtype");
-    sim_->command_place(t, x, y);
+    sim_->command_place(t, x, y, w, h);
 }
 
 void SotsSettlement::set_workers(int building_id, int n) {
@@ -570,8 +578,8 @@ Array SotsSettlement::get_buildings() const {
         d["name"] = building_label(b.id);
         d["x"] = b.x;
         d["y"] = b.y;
-        d["w"] = t.w;
-        d["h"] = t.h;
+        d["w"] = b.w;   // M11: byggets egen størrelse
+        d["h"] = b.h;
         d["state"] = b.state == sots::BuildingState::Done ? "ferdig" : b.state == sots::BuildingState::Removed ? "revet" : "tomt";
         d["timber_delivered"] = b.timber_delivered;
         d["timber_cost"] = t.cost_timber;
@@ -583,11 +591,11 @@ Array SotsSettlement::get_buildings() const {
         d["quarry_capacity"] = t.quarry ? t.stack_capacity : 0;
         d["meadow"] = t.meadow;   // M9
         d["cows"] = b.cows;
-        d["cows_capacity"] = t.cows_capacity;
+        d["cows_capacity"] = sim_->cows_capacity_of(b);
         d["hay"] = b.hay;
-        d["hay_capacity"] = t.hay_capacity;
+        d["hay_capacity"] = sim_->hay_capacity_of(b);
         d["cheese_stack"] = b.cheese_stack;
-        d["cheese_capacity"] = t.cows_capacity > 0 ? t.stack_capacity : 0;
+        d["cheese_capacity"] = t.cows_capacity > 0 ? sim_->stack_capacity_of(b) : 0;
         d["hungry_days"] = b.hungry_days;
         d["hay_rack"] = t.hay_rack;   // M10: hesje (hay = gras på hesja)
         d["dryness"] = b.dryness;
@@ -602,7 +610,7 @@ Array SotsSettlement::get_buildings() const {
         for (int w : b.workers) workers.push_back(person_ref(w));
         d["workers"] = workers;
         d["workers_wanted"] = b.workers_wanted;
-        d["slots"] = t.slots;
+        d["slots"] = sim_->slots_of(b);
         Dictionary stock;
         for (int g = 0; g < sots::kGoodCount; ++g) stock[kGoodKeys[g]] = b.stock[g];
         d["stock"] = stock;
@@ -611,10 +619,10 @@ Array SotsSettlement::get_buildings() const {
         d["household"] = b.household;
         d["unreachable"] = sim_->unreachable(b);
         d["firewood"] = b.firewood;
-        d["firewood_capacity"] = t.firewood_capacity;
+        d["firewood_capacity"] = sim_->firewood_capacity_of(b);
         d["heated"] = t.housing > 0 && b.household >= 0 && sim_->household_heated(b.household);
         d["timber_in"] = b.timber_in;
-        d["timber_capacity"] = t.timber_capacity;
+        d["timber_capacity"] = sim_->timber_capacity_of(b);
         if (t.field) {
             PackedByteArray field;
             PackedFloat32Array growth;  // 0..1 for sådde ruter
@@ -633,7 +641,7 @@ Array SotsSettlement::get_buildings() const {
             d["day"] = sim_->day_of_year();
             d["sow_ok"] = b.state == sots::BuildingState::Done && sim_->sow_allowed(b);
             d["grain_stack"] = b.grain_stack;
-            d["stack_capacity"] = t.stack_capacity;
+            d["stack_capacity"] = sim_->stack_capacity_of(b);
         }
         out.push_back(d);
     }
@@ -749,14 +757,17 @@ Array SotsSettlement::take_events() {
     return out;
 }
 
-String SotsSettlement::get_place_reason(const String& type_id, int x, int y) const {
+String SotsSettlement::get_place_reason(const String& type_id, int x, int y, int w, int h) const {
     if (!ready()) return "ingen bosetting";
     int t = sim_->type_index(utf8(type_id));
     if (t < 0) return String::utf8("ukjent byggtype");
-    if (sim_->can_place(t, x, y)) return String();
+    if (sim_->can_place(t, x, y, w, h)) return String();
     const sots::BuildingType& bt = sim_->building_types()[t];
-    if (x < 0 || y < 0 || x + bt.w > sim_->cost().w || y + bt.h > sim_->cost().h) return String::utf8("utenfor kartet");
-    if (!sim_->field_ok(t, x, y)) return String::utf8("for kort vekstsesong");
+    if (w < 0) w = bt.w;
+    if (h < 0) h = bt.h;
+    if (!bt.size_ok(w, h)) return String::utf8("ugyldig størrelse");
+    if (x < 0 || y < 0 || x + w > sim_->cost().w || y + h > sim_->cost().h) return String::utf8("utenfor kartet");
+    if (!sim_->field_ok(t, x, y, w, h)) return String::utf8("for kort vekstsesong");
     if (!sim_->quarry_ok(t, x, y))
         return String::utf8("for lite stein her (%d %%)") % Array::make(static_cast<int>(std::lround(sim_->quarry_stone(t, x, y) * 100)));
     return String::utf8("kan ikke bygges her");

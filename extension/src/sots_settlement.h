@@ -51,8 +51,8 @@ public:
 
     // M4: bygg og varer
     Array get_building_types() const;                      // {id, name, w, h, cost_timber}
-    bool can_place(const String& type_id, int x, int y) const;
-    void place_building(const String& type_id, int x, int y);  // kommando, utføres neste tick
+    bool can_place(const String& type_id, int x, int y, int w = -1, int h = -1) const;
+    void place_building(const String& type_id, int x, int y, int w = -1, int h = -1);  // kommando, utføres neste tick
     void set_workers(int building_id, int n);
     Array get_buildings() const;
     int get_building_at(int x, int y) const;
@@ -68,7 +68,7 @@ public:
     int get_alive_count() const;
     bool is_game_over() const;
     Array take_events();                                   // {tick, text} ferdig formulert
-    String get_place_reason(const String& type_id, int x, int y) const;  // "" om det går
+    String get_place_reason(const String& type_id, int x, int y, int w = -1, int h = -1) const;  // "" om det går
 
     // M7: riving og oversikt
     void demolish(int building_id);                        // kommando, utføres neste tick

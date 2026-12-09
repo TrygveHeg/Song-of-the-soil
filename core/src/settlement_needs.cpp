@@ -91,9 +91,9 @@ float Settlement::grain_per_day() const {
 
 float Settlement::firewood_per_day(bool winter) const {
     const float c = winter ? base_cold_ : cold();  // vinter: full kulde (også i senhøsten, når cold() er halv)
-    int houses = 0;
+    float houses = 0;   // M11: store hus brenner mer (arealfaktoren)
     for (const Building& b : buildings_)
-        houses += b.state == BuildingState::Done && types_[b.type].housing > 0 && b.household >= 0;
+        if (b.state == BuildingState::Done && types_[b.type].housing > 0 && b.household >= 0) houses += area_factor(b);
     return houses * p_.burn_per_cold * c;
 }
 
@@ -111,7 +111,7 @@ Overview Settlement::overview() const {
     for (const Building& b : buildings_)
         if (b.state == BuildingState::Done && types_[b.type].housing > 0) {
             ++o.houses;
-            o.beds += types_[b.type].beds;
+            o.beds += beds_of(b);
         }
     o.grain = static_cast<int>(goods_in_world(Good::Grain));
     o.firewood = static_cast<int>(goods_in_world(Good::Firewood));
@@ -235,7 +235,7 @@ std::pair<int, Good> Settlement::food_store(float x, float y) const {
     if (g < 0) return {c, Good::Cheese};
     auto d2 = [&](int b) {
         const BuildingType& t = types_[buildings_[b].type];
-        const float dx = buildings_[b].x + t.w * 0.5f - x, dy = buildings_[b].y + t.h * 0.5f - y;
+        const float dx = buildings_[b].x + buildings_[b].w * 0.5f - x, dy = buildings_[b].y + buildings_[b].h * 0.5f - y;
         return dx * dx + dy * dy;
     };
     return d2(c) < d2(g) ? std::pair<int, Good>{c, Good::Cheese} : std::pair<int, Good>{g, Good::Grain};  // lik avstand: korn

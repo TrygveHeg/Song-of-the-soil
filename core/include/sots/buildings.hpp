@@ -37,6 +37,19 @@ struct BuildingType {
     int cows_capacity = 0, hay_capacity = 0, milk_ticks = 0;
     // M10: hesje (slått gras henges her og tørker; hay_capacity er plassen på hesja)
     bool hay_rack = false;
+    // M11: grenser for byggets størrelse (0 = fast, lik w/h); bygget kan snus (bredde og dybde byttes)
+    int min_w = 0, max_w = 0, min_h = 0, max_h = 0;
+
+    int lo_w() const { return min_w > 0 ? min_w : w; }
+    int hi_w() const { return max_w > 0 ? max_w : w; }
+    int lo_h() const { return min_h > 0 ? min_h : h; }
+    int hi_h() const { return max_h > 0 ? max_h : h; }
+    bool size_ok(int bw, int bh) const {
+        auto fits = [&](int a, int b) { return a >= lo_w() && a <= hi_w() && b >= lo_h() && b <= hi_h(); };
+        // Standardstørrelsen (også dreid) er alltid lov, selv om grensene ikke dekker den
+        if ((bw == w && bh == h) || (bw == h && bh == w)) return true;
+        return fits(bw, bh) || fits(bh, bw);
+    }
 
     Good crop_good() const { return meadow ? Good::Grass : Good::Grain; }   // M10: slått gras er gras
 
@@ -58,6 +71,7 @@ enum class BuildingState : uint8_t { Site = 0, Done = 1, Removed = 2 };  // M7: 
 
 struct Building {
     int id = -1, type = -1, x = 0, y = 0;  // (x, y) = øvre venstre hjørne
+    int w = 0, h = 0;                       // M11: byggets eget fotavtrykk (valgt ved plassering)
     BuildingState state = BuildingState::Site;
     int timber_delivered = 0, timber_reserved = 0;          // byggetomt
     int stone_delivered = 0, stone_reserved = 0;            // M8: byggetomt
@@ -100,6 +114,6 @@ struct Building {
 // Trær er lov (de ryddes før bygging).
 bool placement_ok(const Valley& v, const Grid<uint8_t>& objects, const GridI& occupied, const GridI& regions,
                   const std::vector<int>& region_sizes, int min_region, float max_slope,
-                  const BuildingType& t, int x, int y);
+                  const BuildingType& t, int x, int y, int w, int h);
 
 }  // namespace sots

@@ -114,11 +114,41 @@ int Settlement::type_index(const std::string& id) const {
     return -1;
 }
 
-bool Settlement::can_place(int type, int x, int y) const {
+bool Settlement::can_place(int type, int x, int y, int w, int h) const {
     if (type < 0 || type >= static_cast<int>(types_.size()) || occupied_.size() == 0) return false;
+    const BuildingType& t = types_[type];
+    if (w < 0) w = t.w;
+    if (h < 0) h = t.h;
+    if (!t.size_ok(w, h)) return false;
     return placement_ok(*v_, objects_, occupied_, regions_, region_sizes_, p_.min_region, p_.max_build_slope,
-                        types_[type], x, y) &&
-           field_ok(type, x, y) && quarry_ok(type, x, y);
+                        t, x, y, w, h) &&
+           field_ok(type, x, y, w, h) && quarry_ok(type, x, y);
+}
+
+float Settlement::area_factor(const Building& b) const {
+    const BuildingType& t = types_[b.type];
+    return static_cast<float>(b.w * b.h) / static_cast<float>(t.w * t.h);
+}
+
+int Settlement::scaled(const Building& b, int base) const {
+    if (base <= 0) return 0;
+    return std::max(1, static_cast<int>(std::lround(static_cast<double>(base) * b.w * b.h / (types_[b.type].w * types_[b.type].h))));
+}
+
+int Settlement::slots_of(const Building& b) const { return scaled(b, types_[b.type].slots); }
+int Settlement::beds_of(const Building& b) const { return scaled(b, types_[b.type].beds); }
+int Settlement::cows_capacity_of(const Building& b) const { return scaled(b, types_[b.type].cows_capacity); }
+int Settlement::hay_capacity_of(const Building& b) const { return scaled(b, types_[b.type].hay_capacity); }
+int Settlement::stack_capacity_of(const Building& b) const {
+    const BuildingType& t = types_[b.type];
+    return t.quarry ? t.stack_capacity : scaled(b, t.stack_capacity);
+}
+int Settlement::firewood_capacity_of(const Building& b) const { return scaled(b, types_[b.type].firewood_capacity); }
+int Settlement::timber_capacity_of(const Building& b) const { return scaled(b, types_[b.type].timber_capacity); }
+
+void Settlement::debug_set_firewood(int building, int n) {
+    produced_[gi(Good::Firewood)] += n - buildings_[building].firewood;
+    buildings_[building].firewood = n;
 }
 
 int Settlement::building_at(int x, int y) const {
@@ -135,7 +165,7 @@ Goods Settlement::stock_totals() const {
 
 int Settlement::store_capacity(const Building& b) const {
     const BuildingType& t = types_[b.type];
-    return t.w * t.h * t.capacity_per_tile;
+    return b.w * b.h * t.capacity_per_tile;
 }
 
 int Settlement::store_free(const Building& b) const {
@@ -182,21 +212,24 @@ void Settlement::remove_object(size_t i) {
     if (occupied_[i] < 0 || types_[buildings_[occupied_[i]].type].walkable) cost_[i] = tile_cost(*v_, objects_, i, p_.cost);
 }
 
-bool Settlement::place_building(int type, int x, int y) {
-    if (!can_place(type, x, y)) return false;
+bool Settlement::place_building(int type, int x, int y, int w, int h, bool foundation) {
+    (void)foundation;
+    if (!can_place(type, x, y, w, h)) return false;
     const BuildingType& t = types_[type];
     Building b;
     b.id = static_cast<int>(buildings_.size());
     b.type = type;
     b.x = x;
     b.y = y;
+    b.w = w < 0 ? t.w : w;
+    b.h = h < 0 ? t.h : h;
     bool trees = false;
     // Hele fotavtrykket ligger i ett område (plasseringsregelen); steinblokker (steinbrudd) har ingen region
     int region = -1;
-    for (int yy = y; yy < y + t.h && region < 0; ++yy)
-        for (int xx = x; xx < x + t.w && region < 0; ++xx) region = regions_(xx, yy);
-    for (int yy = y; yy < y + t.h; ++yy)
-        for (int xx = x; xx < x + t.w; ++xx) {
+    for (int yy = y; yy < y + b.h && region < 0; ++yy)
+        for (int xx = x; xx < x + b.w && region < 0; ++xx) region = regions_(xx, yy);
+    for (int yy = y; yy < y + b.h; ++yy)
+        for (int xx = x; xx < x + b.w; ++xx) {
             size_t i = static_cast<size_t>(yy) * v_->w + xx;
             occupied_[i] = b.id;
             trees = trees || is_tree(objects_[i]) || object_kind(objects_[i]) == kOBoulder;
@@ -207,16 +240,16 @@ bool Settlement::place_building(int type, int x, int y) {
         }
     if (t.cost_timber == 0 && t.work == 0 && !trees) b.state = BuildingState::Done;
     if (t.field) {
-        b.field.assign(static_cast<size_t>(t.w) * t.h, FieldTile::Fallow);
+        b.field.assign(static_cast<size_t>(b.w) * b.h, FieldTile::Fallow);
         b.sow_day.assign(b.field.size(), 0);
         b.reserved_tile.assign(b.field.size(), 0);
-        b.frost_day = field_frost_day(type, x, y);
+        b.frost_day = field_frost_day(type, x, y, b.w, b.h);
     }
     if (t.quarry) b.quarry_richness = std::min(1.f, quarry_stone(type, x, y));
     buildings_.push_back(b);
     if (!t.walkable) {
         displace_agents(region);
-        displace_ground(x, y, t.w, t.h);
+        displace_ground(x, y, b.w, b.h);
     }
     return true;
 }
@@ -294,7 +327,9 @@ bool Settlement::place_start_store() {
 }
 
 void Settlement::command_all_go(int x, int y) { commands_.push_back({CommandKind::AllGo, x, y, 0}); }
-void Settlement::command_place(int type, int x, int y) { commands_.push_back({CommandKind::Place, type, x, y}); }
+void Settlement::command_place(int type, int x, int y, int w, int h, bool foundation) {
+    commands_.push_back({CommandKind::Place, type, x, y, w, h, foundation ? 1 : 0});
+}
 void Settlement::command_set_workers(int building, int n) { commands_.push_back({CommandKind::SetWorkers, building, n, 0}); }
 
 void Settlement::set_idle(Agent& a) {
@@ -316,8 +351,8 @@ void Settlement::update_idle(int id) {
     int hx = h.home_x, hy = h.home_y, rmin = p_.wander_min, rmax = p_.wander_max;
     if (workplace_[id] >= 0) {  // tømmerhogger uten noe å gjøre: vent nær bua
         const Building& b = buildings_[workplace_[id]];
-        hx = b.x + types_[b.type].w / 2;
-        hy = b.y + types_[b.type].h / 2;
+        hx = b.x + b.w / 2;
+        hy = b.y + b.h / 2;
         rmin = 3;
         rmax = 12;
     }
@@ -419,11 +454,11 @@ void Settlement::process_paths() {
 
 void Settlement::apply_command(const Command& c) {
     switch (c.kind) {
-        case CommandKind::Place: place_building(c.a, c.b, c.c); return;
+        case CommandKind::Place: place_building(c.a, c.b, c.c, c.d, c.e, c.f != 0); return;
         case CommandKind::Demolish: demolish(c.a); return;
         case CommandKind::SetWorkers:
             if (c.a >= 0 && c.a < static_cast<int>(buildings_.size()))
-                buildings_[c.a].workers_wanted = std::clamp(c.b, 0, types_[buildings_[c.a].type].slots);
+                buildings_[c.a].workers_wanted = std::clamp(c.b, 0, slots_of(buildings_[c.a]));
             return;
         case CommandKind::AllGo: break;
     }

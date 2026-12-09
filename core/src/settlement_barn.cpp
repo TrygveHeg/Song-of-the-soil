@@ -20,7 +20,7 @@ void Settlement::barn_day() {
     for (Building& b : buildings_) {
         const BuildingType& t = types_[b.type];
         if (b.state != BuildingState::Done || t.cows_capacity <= 0 || loose_cows_ <= 0) continue;
-        const int n = std::min(loose_cows_, t.cows_capacity - b.cows);
+        const int n = std::min(loose_cows_, cows_capacity_of(b) - b.cows);
         b.cows += n;
         loose_cows_ -= n;
     }
@@ -66,7 +66,7 @@ void Settlement::barn_day() {
             if (b.state != BuildingState::Done || t.cows_capacity <= 0 || b.hungry_days > 0) continue;
             const int n = b.cows / 2;
             if (n <= 0) continue;
-            const int fit = std::min(n, t.cows_capacity - b.cows);
+            const int fit = std::min(n, cows_capacity_of(b) - b.cows);
             b.cows += fit;
             loose_cows_ += n - fit;
             calves_year_ += n;
@@ -79,7 +79,7 @@ void Settlement::barn_day() {
         b.milk_acc += b.cows * p_.cheese_per_cow_day;
         const int whole = static_cast<int>(b.milk_acc);
         b.milk_acc -= whole;
-        b.milk_ready = std::min(b.milk_ready + whole, std::max(b.milk_reserved, t.stack_capacity - b.cheese_stack));
+        b.milk_ready = std::min(b.milk_ready + whole, std::max(b.milk_reserved, stack_capacity_of(b) - b.cheese_stack));
     }
 }
 
@@ -92,7 +92,7 @@ bool Settlement::job_barn(int id, Building& b) {
     // 1. Hente høy når fjøset har plass til en full bør: nærmeste lager med høy eller hesje med klart høy
     //    (M10: aldri rått gras fra slåttenga)
     const int carry = goods_[gi(Good::Hay)].carry;
-    if (b.hay + b.hay_reserved_in + carry <= t.hay_capacity) {
+    if (b.hay + b.hay_reserved_in + carry <= hay_capacity_of(b)) {
         int src = -1;
         float src_d = 0;
         for (const Building& o : buildings_) {
@@ -101,7 +101,7 @@ bool Settlement::job_barn(int id, Building& b) {
             const int avail = ot.hay_rack ? (hay_ready(o) ? o.hay - o.hay_reserved_out : 0)
                               : ot.capacity_per_tile > 0 ? o.stock[gi(Good::Hay)] - o.stock_reserved_out[gi(Good::Hay)] : 0;
             if (avail <= 0) continue;
-            float dx = o.x + ot.w * 0.5f - a.x, dy = o.y + ot.h * 0.5f - a.y, dd = dx * dx + dy * dy;
+            float dx = o.x + o.w * 0.5f - a.x, dy = o.y + o.h * 0.5f - a.y, dd = dx * dx + dy * dy;
             if (src < 0 || dd < src_d) { src = o.id; src_d = dd; }
         }
         if (src >= 0) {
@@ -139,7 +139,7 @@ bool Settlement::job_from_barn(int id) {
         const BuildingType& t = types_[b.type];
         if (t.cows_capacity <= 0 || b.state != BuildingState::Done || b.unreachable_until > tick_) continue;
         if (b.cheese_stack - b.cheese_stack_reserved <= 0) continue;
-        float dx = b.x + t.w * 0.5f - a.x, dy = b.y + t.h * 0.5f - a.y, d = dx * dx + dy * dy;
+        float dx = b.x + b.w * 0.5f - a.x, dy = b.y + b.h * 0.5f - a.y, d = dx * dx + dy * dy;
         if (best < 0 || d < best_d) { best = b.id; best_d = d; }
     }
     if (best < 0) return false;

@@ -34,7 +34,7 @@ int Settlement::beds_free(int household) const {
         if (p.dead) continue;
         used += 1 + (p.pregnant_until >= 0);
     }
-    return types_[buildings_[house].type].beds - used;
+    return beds_of(buildings_[house]) - used;
 }
 
 int Settlement::add_person(Person p, float x, float y) {
@@ -193,8 +193,8 @@ void Settlement::marry(int woman, int man) {
         const BuildingType& t = types_[b.type];
         if (b.state != BuildingState::Done || t.housing <= 0 || b.household >= 0) continue;
         const int id = static_cast<int>(founders_.households.size());
-        Household h{id, {}, b.x + t.w / 2, b.y + t.h / 2};
-        const int home = access_tile(b, b.x + t.w * 0.5f, b.y + t.h * 0.5f, -1);
+        Household h{id, {}, b.x + b.w / 2, b.y + b.h / 2};
+        const int home = access_tile(b, b.x + b.w * 0.5f, b.y + b.h * 0.5f, -1);
         if (home >= 0) { h.home_x = home % cost_.w; h.home_y = home / cost_.w; }
         founders_.households.push_back(h);
         b.household = id;

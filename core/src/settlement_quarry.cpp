@@ -55,7 +55,7 @@ bool Settlement::job_from_quarry(int id) {
         const int avail = b.stone_stack - b.stone_stack_reserved;
         const bool idle = b.workers.empty() && b.quarry_reserved == 0;
         if (avail < (idle ? 1 : carry)) continue;
-        float dx = b.x + t.w * 0.5f - a.x, dy = b.y + t.h * 0.5f - a.y, d = dx * dx + dy * dy;
+        float dx = b.x + b.w * 0.5f - a.x, dy = b.y + b.h * 0.5f - a.y, d = dx * dx + dy * dy;
         if (best < 0 || d < best_d) { best = b.id; best_d = d; }
     }
     if (best < 0) return false;

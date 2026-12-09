@@ -53,18 +53,22 @@ func _init() -> void:
 	assert(s.get_carrying_goods().size() == 50)
 	assert(s.take_events() is Array)
 	assert(s.get_place_reason("aker", -5, -5) != "")
+	# M11: størrelsesgrenser og bygg i valgt størrelse
+	assert(s.get_building_types()[0]["min_w"] == 4 and s.get_building_types()[0]["max_w"] == 10)
+	assert(s.get_place_reason("tommerhus", 0, 0, 9, 9) == "ugyldig størrelse")
 	var o: Vector2i = s.get_origin()
 	var placed := false
 	for r in range(5, 60):
 		for dx in range(-r, r + 1):
-			if not placed and s.can_place("tommerhus", o.x + dx, o.y - r):
-				s.place_building("tommerhus", o.x + dx, o.y - r)
+			if not placed and s.can_place("tommerhus", o.x + dx, o.y - r, 4, 4):
+				s.place_building("tommerhus", o.x + dx, o.y - r, 4, 4)
 				placed = true
 	assert(placed)
 	s.step(1)
 	var bs: Array = s.get_buildings()
 	assert(bs.size() == 2)
 	assert(bs[1]["state"] == "tomt" and bs[1]["timber_cost"] == 20)
+	assert(bs[1]["w"] == 4 and bs[1]["h"] == 4 and bs[1]["firewood_capacity"] == 36)   # M11
 	assert(s.get_carrying().size() == 50)
 	assert(s.get_person(0).has("job") and s.get_person(0).has("task"))
 	# M6: gener, graviditet, søsken og slektstre

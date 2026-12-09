@@ -5,8 +5,27 @@
 
 namespace sots {
 
+namespace {
+// M11: størrelsesgrenser (bredde og dybde); typer som ikke står her, har fast størrelse
+std::vector<BuildingType> with_sizes(std::vector<BuildingType> v) {
+    struct Range { const char* id; int min_w, max_w, min_h, max_h; };
+    static const Range ranges[] = {
+        {"lager", 4, 10, 4, 10}, {"tommerhus", 3, 6, 3, 5}, {"aker", 4, 12, 4, 12}, {"vedskjul", 2, 3, 2, 3},
+        {"kornlave", 4, 8, 3, 6}, {"stabbur", 2, 3, 2, 3}, {"slatteng", 4, 12, 4, 12}, {"fjos", 3, 6, 3, 5},
+        {"hesje", 1, 1, 2, 8},
+    };
+    for (BuildingType& t : v) {
+        t.min_w = t.max_w = t.w;
+        t.min_h = t.max_h = t.h;
+        for (const Range& r : ranges)
+            if (t.id == r.id) { t.min_w = r.min_w; t.max_w = r.max_w; t.min_h = r.min_h; t.max_h = r.max_h; }
+    }
+    return v;
+}
+}  // namespace
+
 const std::vector<BuildingType>& default_building_types() {
-    static const std::vector<BuildingType> t = {
+    static const std::vector<BuildingType> t = with_sizes({
         {"lager", "Lager", 6, 6, 0, 0, 0, true, 0, 40, 0},
         {"tommerhogst", "Tømmerhogst", 2, 2, 6, 200, 4, false, 40, 0, 0},
         [] {
@@ -79,7 +98,7 @@ const std::vector<BuildingType>& default_building_types() {
             r.hay_capacity = 40;
             return r;
         }(),
-    };
+    });
     return t;
 }
 
@@ -98,11 +117,11 @@ const std::vector<GoodType>& default_goods() {
 
 bool placement_ok(const Valley& v, const Grid<uint8_t>& objects, const GridI& occupied, const GridI& regions,
                   const std::vector<int>& region_sizes, int min_region, float max_slope,
-                  const BuildingType& t, int x, int y) {
-    if (x < 0 || y < 0 || x + t.w > v.w || y + t.h > v.h) return false;
+                  const BuildingType& t, int x, int y, int w, int h) {
+    if (x < 0 || y < 0 || x + w > v.w || y + h > v.h) return false;
     int region = -2;
-    for (int yy = y; yy < y + t.h; ++yy)
-        for (int xx = x; xx < x + t.w; ++xx) {
+    for (int yy = y; yy < y + h; ++yy)
+        for (int xx = x; xx < x + w; ++xx) {
             size_t i = static_cast<size_t>(yy) * v.w + xx;
             if (v.ocean[i] || v.lake[i] || v.river[i]) return false;
             uint8_t g = v.ground[i];

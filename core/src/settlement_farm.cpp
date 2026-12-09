@@ -13,25 +13,29 @@ float dist2(float ax, float ay, int tile, int w) {
     return dx * dx + dy * dy;
 }
 
-float mean_grow_days(const Valley& v, const BuildingType& t, int x, int y) {
+float mean_grow_days(const Valley& v, int x, int y, int w, int h) {
     double sum = 0;
-    for (int yy = y; yy < y + t.h; ++yy)
-        for (int xx = x; xx < x + t.w; ++xx) sum += v.grow_days(xx, yy);
-    return static_cast<float>(sum / (t.w * t.h));
+    for (int yy = y; yy < y + h; ++yy)
+        for (int xx = x; xx < x + w; ++xx) sum += v.grow_days(xx, yy);
+    return static_cast<float>(sum / (w * h));
 }
 }  // namespace
 
-bool Settlement::field_ok(int type, int x, int y) const {
+bool Settlement::field_ok(int type, int x, int y, int w, int h) const {
     if (type < 0 || type >= static_cast<int>(types_.size())) return false;
     const BuildingType& t = types_[type];
     if (!t.field) return true;
-    if (x < 0 || y < 0 || x + t.w > v_->w || y + t.h > v_->h) return false;
-    return mean_grow_days(*v_, t, x, y) >= t.crop_days + p_.field_margin_days;
+    if (w < 0) w = t.w;
+    if (h < 0) h = t.h;
+    if (x < 0 || y < 0 || x + w > v_->w || y + h > v_->h) return false;
+    return mean_grow_days(*v_, x, y, w, h) >= t.crop_days + p_.field_margin_days;
 }
 
-int Settlement::field_frost_day(int type, int x, int y) const {
+int Settlement::field_frost_day(int type, int x, int y, int w, int h) const {
     const BuildingType& t = types_[type];
-    float gd = std::min(mean_grow_days(*v_, t, x, y), static_cast<float>(p_.field_max_grow));
+    if (w < 0) w = t.w;
+    if (h < 0) h = t.h;
+    float gd = std::min(mean_grow_days(*v_, x, y, w, h), static_cast<float>(p_.field_max_grow));
     return p_.field_start_day + static_cast<int>(gd);
 }
 
@@ -75,20 +79,20 @@ bool Settlement::job_farmer(int id, Building& b) {
     // 1. Høste nærmeste modne rute (om stakken har plass), 2. så nærmeste brakkrute (om det rekker å modnes)
     for (int pass = 0; pass < 2; ++pass) {
         const FieldTile want = pass == 0 ? FieldTile::Ripe : FieldTile::Fallow;
-        if (pass == 0 && b.grain_stack >= t.stack_capacity) continue;
+        if (pass == 0 && b.grain_stack >= stack_capacity_of(b)) continue;
         if (pass == 1 && (t.meadow || !sow_allowed(b))) continue;   // slåtteng sås ikke
         int best = -1;
         float best_d = 0;
-        for (int k = 0; k < t.w * t.h; ++k) {
+        for (int k = 0; k < b.w * b.h; ++k) {
             if (b.field[k] != want || b.reserved_tile[k]) continue;
-            int tile = (b.y + k / t.w) * cost_.w + b.x + k % t.w;
+            int tile = (b.y + k / b.w) * cost_.w + b.x + k % b.w;
             if (!passable(tile % cost_.w, tile / cost_.w) || tile_unreachable(tile)) continue;
             float d = dist2(a.x, a.y, tile, cost_.w);
             if (best < 0 || d < best_d) { best = k; best_d = d; }
         }
         if (best < 0) continue;
         b.reserved_tile[best] = 1;
-        int tile = (b.y + best / t.w) * cost_.w + b.x + best % t.w;
+        int tile = (b.y + best / b.w) * cost_.w + b.x + best % b.w;
         a.job = Job{pass == 0 ? JobKind::Harvest : JobKind::Sow, tile, b.id, -1, 0, 1};
         request_path(id, tile);
         return true;
@@ -104,9 +108,9 @@ bool Settlement::job_from_field(int id) {
         const BuildingType& t = types_[b.type];
         if (!t.field || b.state != BuildingState::Done || b.unreachable_until > tick_) continue;
         if (b.grain_stack - b.stack_reserved <= 0) continue;
-        if (t.meadow ? rack_for(b.x + t.w * 0.5f, b.y + t.h * 0.5f, 1) < 0   // M10: gras går til hesje
+        if (t.meadow ? rack_for(b.x + b.w * 0.5f, b.y + b.h * 0.5f, 1) < 0   // M10: gras går til hesje
                      : nearest_store(a.x, a.y, t.crop_good(), goods_[gi(t.crop_good())].weight, false) < 0) continue;
-        float dx = b.x + t.w * 0.5f - a.x, dy = b.y + t.h * 0.5f - a.y, d = dx * dx + dy * dy;
+        float dx = b.x + b.w * 0.5f - a.x, dy = b.y + b.h * 0.5f - a.y, d = dx * dx + dy * dy;
         if (best < 0 || d < best_d) { best = b.id; best_d = d; }
     }
     if (best < 0) return false;
@@ -130,10 +134,10 @@ bool Settlement::job_from_field(int id) {
 void Settlement::burn_tick() {
     const float c = cold();
     if (c <= 0) return;
-    const float per_tick = p_.burn_per_cold * c / static_cast<float>(ticks_per_day());
+    const float per_tick = p_.burn_per_cold * c / static_cast<float>(ticks_per_day());   // M11: × arealet
     for (Building& b : buildings_) {
         if (b.state != BuildingState::Done || types_[b.type].housing <= 0 || b.household < 0) continue;
-        b.burn_acc += per_tick;
+        b.burn_acc += per_tick * area_factor(b);
         if (b.burn_acc < 1.f) continue;
         if (b.firewood > 0) {
             --b.firewood;
@@ -159,7 +163,7 @@ bool Settlement::job_chopper(int id, Building& b) {
     const BuildingType& t = types_[b.type];
     if (b.state != BuildingState::Done) return false;
     // 1. Hugge: tømmer i skjulet og plass til veden
-    if (b.timber_in - b.chop_reserved > 0 && b.firewood + t.firewood_per_timber * (b.chop_reserved + 1) <= t.firewood_capacity) {
+    if (b.timber_in - b.chop_reserved > 0 && b.firewood + t.firewood_per_timber * (b.chop_reserved + 1) <= firewood_capacity_of(b)) {
         int tile = access_tile(b, a.x, a.y);
         if (tile >= 0) {
             ++b.chop_reserved;
@@ -169,7 +173,7 @@ bool Settlement::job_chopper(int id, Building& b) {
         }
     }
     // 2. Hente tømmer fra nærmeste lager (om skjulet har plass til det)
-    if (b.timber_in + b.timber_reserved_in < t.timber_capacity) {
+    if (b.timber_in + b.timber_reserved_in < timber_capacity_of(b)) {
         int s = nearest_store(a.x, a.y, Good::Timber, 0, true);
         int tile = s >= 0 ? store_tile(buildings_[s], a.x, a.y) : -1;
         if (tile >= 0 && access_tile(b, a.x, a.y) >= 0) {
@@ -192,8 +196,8 @@ bool Settlement::job_firewood_house(int id) {
         const BuildingType& t = types_[b.type];
         if (b.state != BuildingState::Done || t.housing <= 0 || b.household < 0 || b.unreachable_until > tick_) continue;
         const int supply = b.firewood + b.firewood_reserved_in;
-        if (supply >= t.firewood_capacity) continue;
-        float dx = b.x + t.w * 0.5f - a.x, dy = b.y + t.h * 0.5f - a.y, d = dx * dx + dy * dy;
+        if (supply >= firewood_capacity_of(b)) continue;
+        float dx = b.x + b.w * 0.5f - a.x, dy = b.y + b.h * 0.5f - a.y, d = dx * dx + dy * dy;
         if (house >= 0 && (supply > house_supply || (supply == house_supply && d >= house_d))) continue;
         house = b.id;
         house_supply = supply;
@@ -214,7 +218,7 @@ bool Settlement::job_firewood_house(int id) {
         int avail = t.firewood_per_timber > 0 ? b.firewood - b.firewood_reserved_out
                     : t.capacity_per_tile > 0 ? b.stock[gi(Good::Firewood)] - b.stock_reserved_out[gi(Good::Firewood)] : 0;
         if (avail <= 0) continue;
-        float dx = b.x + t.w * 0.5f - a.x, dy = b.y + t.h * 0.5f - a.y, d = dx * dx + dy * dy;
+        float dx = b.x + b.w * 0.5f - a.x, dy = b.y + b.h * 0.5f - a.y, d = dx * dx + dy * dy;
         if (src < 0 || d < src_d) { src = b.id; src_d = d; }
     }
     if (src < 0) return false;
@@ -222,7 +226,7 @@ bool Settlement::job_firewood_house(int id) {
     const bool shed = types_[s.type].firewood_per_timber > 0;
     const int avail = shed ? s.firewood - s.firewood_reserved_out
                            : s.stock[gi(Good::Firewood)] - s.stock_reserved_out[gi(Good::Firewood)];
-    const int n = std::min({goods_[gi(Good::Firewood)].carry, avail, types_[h.type].firewood_capacity - house_supply});
+    const int n = std::min({goods_[gi(Good::Firewood)].carry, avail, firewood_capacity_of(h) - house_supply});
     int tile = access_tile(s, a.x, a.y);
     if (tile < 0 || n <= 0) return false;
     if (shed) s.firewood_reserved_out += n;
@@ -242,7 +246,7 @@ bool Settlement::job_from_shed(int id) {
         const BuildingType& t = types_[b.type];
         if (t.firewood_per_timber <= 0 || b.state != BuildingState::Done || b.unreachable_until > tick_) continue;
         if (b.firewood - b.firewood_reserved_out < p_.shed_haul_min) continue;
-        float dx = b.x + t.w * 0.5f - a.x, dy = b.y + t.h * 0.5f - a.y, d = dx * dx + dy * dy;
+        float dx = b.x + b.w * 0.5f - a.x, dy = b.y + b.h * 0.5f - a.y, d = dx * dx + dy * dy;
         if (best < 0 || d < best_d) { best = b.id; best_d = d; }
     }
     if (best < 0) return false;
@@ -276,7 +280,7 @@ void Settlement::assign_house(Building& b) {
         for (int m : h.members) alive = alive || !founders_.people[m].dead;
         if (!alive) continue;
         b.household = h.id;
-        int home = access_tile(b, b.x + t.w * 0.5f, b.y + t.h * 0.5f, -1);
+        int home = access_tile(b, b.x + b.w * 0.5f, b.y + b.h * 0.5f, -1);
         if (home >= 0) {
             h.home_x = home % cost_.w;
             h.home_y = home / cost_.w;
