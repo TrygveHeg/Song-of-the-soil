@@ -105,7 +105,7 @@ void Settlement::release_job(Agent& a) {
                                    : buildings_[j.dest_building].timber_reserved) -= j.amount;
             break;
         case JobKind::Eat:
-            --buildings_[j.building].stock_reserved_out[gi(Good::Grain)];
+            --buildings_[j.building].stock_reserved_out[gi(j.good)];
             break;
         case JobKind::Sow:
         case JobKind::Harvest: {
@@ -717,9 +717,9 @@ void Settlement::finish_work(int id) {
         produced_[gi(Good::Firewood)] += t.firewood_per_timber;
     } else if (j.kind == JobKind::Eat) {
         Building& st = buildings_[j.building];
-        --st.stock_reserved_out[gi(Good::Grain)];
-        --st.stock[gi(Good::Grain)];
-        ++consumed_[gi(Good::Grain)];
+        --st.stock_reserved_out[gi(j.good)];
+        --st.stock[gi(j.good)];
+        ++consumed_[gi(j.good)];
         needs_[id].hunger = 0;
     }
     end_job(id);

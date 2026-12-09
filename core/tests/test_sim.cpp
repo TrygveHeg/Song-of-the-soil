@@ -2970,6 +2970,63 @@ static void test_cheese_stack_drains() {
     CHECK(s.demolish_block_reason(b).empty());
 }
 
+// M9: ost er mat. Bare ost i bygda: ingen sulter i hjel.
+static void test_eat_cheese() {
+    PeopleData d = test_people_data();
+    SettlementParams p;
+    p.start_goods = {30, 40, 0, 0, 0, 200};
+    Settlement s(mild_valley(), d, default_building_types(), 21, p);
+    CHECK(s.start(80, 80));
+    const int alive = s.alive_count();
+    run_to_day(s, 60);
+    int starved = 0;
+    for (const Event& e : s.take_events())
+        starved += e.kind == EventKind::Death && (e.b == static_cast<int>(DeathCause::Hunger) || e.b == static_cast<int>(DeathCause::Both));
+    std::printf("ost som mat: %lld spist, %d av %d lever, %d sultet\n", static_cast<long long>(s.consumed(Good::Cheese)),
+                s.alive_count(), alive, starved);
+    CHECK(starved == 0 && s.consumed(Good::Cheese) > 0 && s.consumed(Good::Grain) == 0);
+    CHECK(s.books_ok());
+}
+
+// Korn og ost i samme lager: lik avstand gir korn
+static void test_eat_grain_on_tie() {
+    PeopleData d = test_people_data();
+    SettlementParams p;
+    p.start_goods = {30, 40, 900, 0, 0, 100};
+    Settlement s(mild_valley(), d, default_building_types(), 21, p);
+    CHECK(s.start(80, 80));
+    run_to_day(s, 30);
+    CHECK(s.consumed(Good::Grain) > 0 && s.consumed(Good::Cheese) == 0);
+}
+
+static void test_overview_m9() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 21);
+    CHECK(s.start(80, 80));
+    Overview o = s.overview();
+    CHECK(o.cows == 4 && o.loose_cows == 4 && o.hay == 0 && o.cheese == 0 && o.hay_per_day == 2.f && o.hay_days == 0.f);
+    CHECK(o.calves_year == 0 && o.cows_died_year == 0);
+    s.debug_add(0, Good::Cheese, 100);
+    s.debug_add(0, Good::Hay, 20);
+    o = s.overview();
+    CHECK(o.cheese == 100 && o.hay == 20 && o.hay_days == 10.f);
+    CHECK(std::abs(o.food_days - (o.grain + 100) / o.grain_per_day) < 1e-3f);
+}
+
+// Hvor mange kyr fôrer én slåtteng i dalen ved frø 42?
+static void test_meadow_feeds() {
+    PeopleData d = test_people_data();
+    Settlement s(std::make_shared<const Valley>(valley42()), d, 42);
+    CHECK(s.start(500, 500));
+    const int m = make_done(s, "slatteng", s.origin_x() + 12, s.origin_y() + 12, 4);
+    CHECK(m >= 0);
+    run_to_day(s, 200);
+    const double per_cow = 155 * SettlementParams().hay_per_cow_day;
+    std::printf("slåtteng: %lld høy, fôrer %.1f kyr en vinter\n", static_cast<long long>(s.produced(Good::Hay)),
+                s.produced(Good::Hay) / per_cow);
+    CHECK(s.produced(Good::Hay) >= per_cow);
+}
+
 // M8: kornlåve og stabbur tar bare korn
 static void test_store_accepts() {
     PeopleData d = test_people_data();
@@ -3491,6 +3548,10 @@ int main() {
     test_barn_calves();
     test_barn_demolish();
     test_cheese_stack_drains();
+    test_eat_cheese();
+    test_eat_grain_on_tie();
+    test_overview_m9();
+    test_meadow_feeds();
     test_store_accepts();
     test_build_with_stone();
     test_build_waits_for_stone();

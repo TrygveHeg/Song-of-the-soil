@@ -117,7 +117,8 @@ Overview Settlement::overview() const {
     o.firewood = static_cast<int>(goods_in_world(Good::Firewood));
     o.grain_per_day = grain_per_day();
     o.firewood_per_day = firewood_per_day(true);
-    if (o.grain_per_day > 0) o.food_days = o.grain / o.grain_per_day;
+    o.cheese = static_cast<int>(goods_in_world(Good::Cheese));
+    if (o.grain_per_day > 0) o.food_days = (o.grain + o.cheese) / o.grain_per_day;   // M9: ost er mat
     if (o.firewood_per_day > 0) o.firewood_days = o.firewood / o.firewood_per_day;
     o.births_year = births_year_;
     o.deaths_year = deaths_year_;
@@ -125,6 +126,13 @@ Overview Settlement::overview() const {
     for (const Building& b : buildings_)
         if (b.state == BuildingState::Done) o.stone += b.stock[gi(Good::Stone)] + b.stone_stack;
     o.spoiled_year = grain_spoiled_year_;
+    o.cows = cows_total();
+    o.loose_cows = loose_cows_;
+    o.hay = static_cast<int>(goods_in_world(Good::Hay));
+    o.hay_per_day = o.cows * p_.hay_per_cow_day;
+    if (o.hay_per_day > 0) o.hay_days = o.hay / o.hay_per_day;
+    o.calves_year = calves_year_;
+    o.cows_died_year = cows_died_year_;
     return o;
 }
 
@@ -214,21 +222,34 @@ bool Settlement::needs_urgent(int id) const {
     const Needs& n = needs_[id];
     const Agent& a = agents_[id];
     if (a.need_cooldown > 0) return false;
-    if (n.hunger >= p_.eat_at && nearest_store(a.x, a.y, Good::Grain, 0, true) >= 0) return true;
+    if (n.hunger >= p_.eat_at && food_store(a.x, a.y).first >= 0) return true;
     return n.warmth <= p_.warm_up_at && cold() > 0 && household_heated(founders_.people[id].household);
+}
+
+std::pair<int, Good> Settlement::food_store(float x, float y) const {
+    const int g = nearest_store(x, y, Good::Grain, 0, true), c = nearest_store(x, y, Good::Cheese, 0, true);
+    if (c < 0) return {g, Good::Grain};
+    if (g < 0) return {c, Good::Cheese};
+    auto d2 = [&](int b) {
+        const BuildingType& t = types_[buildings_[b].type];
+        const float dx = buildings_[b].x + t.w * 0.5f - x, dy = buildings_[b].y + t.h * 0.5f - y;
+        return dx * dx + dy * dy;
+    };
+    return d2(c) < d2(g) ? std::pair<int, Good>{c, Good::Cheese} : std::pair<int, Good>{g, Good::Grain};  // lik avstand: korn
 }
 
 bool Settlement::job_needs(int id) {
     Agent& a = agents_[id];
     const Needs& n = needs_[id];
     if (a.need_cooldown > 0) return false;
-    // 1. Spis: nærmeste lager med korn som ikke er reservert
+    // 1. Spis: nærmeste lager med korn eller ost som ikke er reservert
     if (n.hunger >= p_.eat_at) {
-        int s = nearest_store(a.x, a.y, Good::Grain, 0, true);
+        const auto [s, food] = food_store(a.x, a.y);
         int tile = s >= 0 ? store_tile(buildings_[s], a.x, a.y) : -1;
         if (tile >= 0) {
-            ++buildings_[s].stock_reserved_out[gi(Good::Grain)];
+            ++buildings_[s].stock_reserved_out[gi(food)];
             a.job = Job{JobKind::Eat, tile, s, -1, 0, 0};
+            a.job.good = food;
             request_path(id, tile);
             return true;
         }

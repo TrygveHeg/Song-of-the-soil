@@ -66,6 +66,9 @@ struct Overview {
     float food_days = -1, firewood_days = -1;
     int births_year = 0, deaths_year = 0;
     int stone = 0, spoiled_year = 0;     // M8: stein i bygda, korn tapt til svinn i år
+    // M9: kyr (i fjøs og løse), høy og ost i bygda, høy per vinterdag og hvor mange vinterdager høyet rekker
+    int cows = 0, loose_cows = 0, hay = 0, cheese = 0, calves_year = 0, cows_died_year = 0;
+    float hay_per_day = 0, hay_days = -1;
 };
 
 // Behov per person (M5), alle i [0, 1]
@@ -280,6 +283,7 @@ private:
     void update_needs();                              // hvert tick før agentene, i id-rekkefølge
     bool needs_urgent(int id) const;                  // sulten med mat tilgjengelig, eller kald med varmt hus
     bool job_needs(int id);                           // Spis eller Varm deg; false om ingen
+    std::pair<int, Good> food_store(float x, float y) const;   // M9: nærmeste lager med korn eller ost (-1 om ingen)
     void new_day();                                   // kalles når dagen skifter
 
     // Familier (settlement_family.cpp)
