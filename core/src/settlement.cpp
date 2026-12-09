@@ -377,7 +377,29 @@ uint64_t Settlement::state_hash() const {
         mix(&a.state, sizeof a.state);
         mix(&a.tx, sizeof a.tx);
         mix(&a.ty, sizeof a.ty);
+        mix(&a.carry, sizeof a.carry);
+        mix(&a.job.kind, sizeof a.job.kind);
+        mix(&a.job.target, sizeof a.job.target);
+        mix(&a.job.dest_building, sizeof a.job.dest_building);
     }
+    for (const Building& b : buildings_) {
+        mix(&b.type, sizeof b.type);
+        mix(&b.x, sizeof b.x);
+        mix(&b.y, sizeof b.y);
+        mix(&b.state, sizeof b.state);
+        mix(&b.timber_delivered, sizeof b.timber_delivered);
+        mix(&b.work_done, sizeof b.work_done);
+        mix(&b.stock, sizeof b.stock);
+        mix(&b.household, sizeof b.household);
+        for (int w : b.workers) mix(&w, sizeof w);
+    }
+    for (auto& [i, c] : ground_) {
+        mix(&i, sizeof i);
+        mix(&c, sizeof c);
+    }
+    mix(&timber_felled_, sizeof timber_felled_);
+    size_t changes = object_changes_.size();
+    mix(&changes, sizeof changes);
     return h;
 }
 

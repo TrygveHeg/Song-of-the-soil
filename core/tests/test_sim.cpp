@@ -394,6 +394,37 @@ static Valley lakes_and_trees(int n, uint64_t seed) {
     return v;
 }
 
+// Nærmeste lovlige plass for et bygg, ring for ring rundt (x0, y0); {-1, -1} om ingen innen 60
+static std::pair<int, int> find_place(const Settlement& s, int type, int x0, int y0) {
+    for (int r = 0; r <= 60; ++r)
+        for (int y = y0 - r; y <= y0 + r; ++y)
+            for (int x = x0 - r; x <= x0 + r; ++x)
+                if (std::max(std::abs(x - x0), std::abs(y - y0)) == r && s.can_place(type, x, y)) return {x, y};
+    return {-1, -1};
+}
+
+// Samme kommandoer til alle: tømmerhogst + hus ved tick 200, arbeidere ved tick 300
+static void work_commands(std::vector<Settlement*> ss, int t, int ox, int oy, int huts, int houses, int workers) {
+    if (t == 200)
+        for (Settlement* s : ss) {
+            int hut = s->type_index("tommerhogst"), house = s->type_index("tommerhus");
+            for (int k = 0; k < huts; ++k) {
+                auto [x, y] = find_place(*s, hut, ox + 15 - 30 * k, oy + 15);
+                if (x >= 0) s->command_place(hut, x, y);
+                s->step();  // plasseringen utføres før neste søk
+            }
+            for (int k = 0; k < houses; ++k) {
+                auto [x, y] = find_place(*s, house, ox - 12 + 8 * k, oy - 12);
+                if (x >= 0) s->command_place(house, x, y);
+                s->step();
+            }
+        }
+    if (t == 300)
+        for (Settlement* s : ss)
+            for (const Building& b : s->buildings())
+                if (s->building_types()[b.type].slots > 0) s->command_set_workers(b.id, workers);
+}
+
 static void test_settlement_determinism() {
     PeopleData d = test_people_data();
     auto v = share(lakes_and_trees(200, 8));
@@ -401,10 +432,26 @@ static void test_settlement_determinism() {
     CHECK(a.start(100, 100) && b.start(100, 100) && c.start(100, 100));
     for (int t = 0; t < 10000; ++t) {
         if (t == 500) { a.command_all_go(150, 150); b.command_all_go(150, 150); c.command_all_go(150, 150); }
+        work_commands({&a, &b, &c}, t, 100, 100, 1, 1, 2);
         a.step(); b.step(); c.step();
     }
+    std::printf("determinisme: %d bygg, felt %lld\n", static_cast<int>(a.buildings().size()), static_cast<long long>(a.timber_felled()));
+    CHECK(a.buildings().size() >= 3);
+    CHECK(a.timber_felled() > 0);
     CHECK(a.state_hash() == b.state_hash());
     CHECK(a.state_hash() != c.state_hash());
+    // Hashen dekker bygg: endrer vi bare et bygg, endres hashen
+    Settlement e(v, d, 77), f(v, d, 77);
+    CHECK(e.start(100, 100) && f.start(100, 100));
+    int house = e.type_index("tommerhus");
+    auto [hx, hy] = find_place(e, house, 112, 100);
+    e.command_place(house, hx, hy);
+    f.command_place(house, hx, hy);
+    e.step();
+    f.step();
+    CHECK(e.state_hash() == f.state_hash());
+    e.debug_finish_building(e.building_at(hx, hy));
+    CHECK(e.state_hash() != f.state_hash());
 }
 
 static void test_settlement_unreachable_goal() {
@@ -840,6 +887,36 @@ static void test_unreachable_site() {
     CHECK(s.buildings()[sid].state == BuildingState::Site);
 }
 
+static void test_work_performance() {
+#ifdef NDEBUG
+    PeopleData d = test_people_data();
+    auto v = std::make_shared<const Valley>(valley42());
+    Settlement s1(v, d, 42), s2(v, d, 42);
+    CHECK(s1.start(500, 500) && s2.start(500, 500));
+    auto timed = [](Settlement& s) {
+        auto t0 = std::chrono::steady_clock::now();
+        s.step();
+        return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    };
+    double total = 0, worst = 0;
+    int worst_t = -1;
+    for (int t = 0; t < 10000; ++t) {
+        work_commands({&s1, &s2}, t, s1.origin_x(), s1.origin_y(), 2, 2, 4);
+        double ms = std::min(timed(s1), timed(s2));
+        total += ms;
+        if (ms > worst) { worst = ms; worst_t = t; }
+    }
+    int done = 0;
+    for (const Building& b : s1.buildings()) done += b.state == BuildingState::Done;
+    CHECK(s1.state_hash() == s2.state_hash());
+    std::printf("ytelse med arbeid: snitt %.3f ms, maks %.3f ms (tick %d), %d/%d bygg ferdige, felt %lld\n", total / 10000, worst,
+                worst_t, done, static_cast<int>(s1.buildings().size()), static_cast<long long>(s1.timber_felled()));
+    CHECK(s1.buildings().size() == 5);
+    CHECK(total / 10000 < 1.0);
+    CHECK(worst < 4.0);
+#endif
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -853,6 +930,7 @@ int main() {
     test_settlement_little_land();
     test_calendar();
     test_settlement_performance();
+    test_work_performance();
     test_placement();
     test_timber_accounting_start();
     test_woodcutting();
