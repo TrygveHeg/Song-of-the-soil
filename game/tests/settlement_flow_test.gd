@@ -103,6 +103,8 @@ func _initialize() -> void:
 	var hid := s.get_building_at(house_tile.x, house_tile.y)
 	var uid := s.get_building_at(hut_tile.x, hut_tile.y)
 	assert(hid >= 0 and uid >= 0)
+	assert(s.get_buildings()[hid].has("wait") and s.get_buildings()[hid]["wait"] != 0)   # tomta venter på noe
+	assert(view.site_wait_lines(12)[0].contains("steinbrudd") and view.site_wait_lines(0).is_empty())
 	s.set_workers(uid, 2)
 	var ticks := 0
 	while s.get_buildings()[hid]["state"] != "ferdig" and ticks < 30000:
@@ -115,7 +117,15 @@ func _initialize() -> void:
 	var panel_text: String = view.get_node("UI/Building/VBox/Text").text
 	assert(view.get_node("UI/Building").visible)
 	assert(panel_text.contains("Tømmerhus") and panel_text.contains("Tømmer: 20/20"))
+	assert(not panel_text.contains("Venter på") and s.get_buildings()[hid]["wait"] == 0)
 	view.select_building(-1)
+	# Hendelsesloggen (H): hendelsene fra byggingen er med, med dato, og panelet åpnes og lukkes
+	view.refresh_buildings()
+	await _press(KEY_H)
+	assert(view.log_panel.visible and view.log_text().contains("År 1"), view.log_text().left(300))
+	assert(view.log_text().begins_with("Ingen har dødd") or view.log_text().begins_with("Borte fra bygda"))
+	await _press(KEY_H)
+	assert(not view.log_panel.visible)
 
 	# M5: åker, årstid, ressurslinje, behov og varsler
 	var field_tile := _find_place(s, "aker", o + Vector2i(-25, 12))

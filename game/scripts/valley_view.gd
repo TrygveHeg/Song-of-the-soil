@@ -98,6 +98,10 @@ var start_camera := Vector2(-1, -1)         # M20: kameraets start (fortsetter f
 var start_zoom := Vector2(0.8, 0.8)
 var edge_buttons := {}                      # retning → Button
 var home_button: Button
+const LOG_MAX := 2000                       # hendelsesloggen: så mange hendelser huskes
+var event_log: Array[Dictionary] = []       # {date, text}, eldste først (siden bygda ble åpnet)
+var log_panel: PanelContainer
+var _log_text: Label
 
 @onready var terrain: Sprite2D = $Terrain
 @onready var objects: Sprite2D = $Objects
@@ -213,6 +217,7 @@ func _ready() -> void:
 		camera.position = start_camera
 	_update_object_detail()
 	_make_edge_buttons()
+	_make_log_panel()
 	var i := valley.get_info()
 	var deps := valley.get_deposits()
 	var dep_text := ""
@@ -412,6 +417,7 @@ func _begin(s: SotsSettlement) -> void:
 	resources.visible = true
 	warnings.visible = true
 	$UI/Panel/VBox/OverviewButton.visible = true
+	$UI/Panel/VBox/LogButton.visible = true
 	refresh_buildings()
 
 
@@ -628,6 +634,30 @@ static func year_text(y: Dictionary) -> String:
 
 
 ## M19: «Verner mot flom innen 6 ruter» for voller, «Vernet av flomvoll» for bygg i vernet område
+## Hva en byggetomt venter på, med råd (bitsettet fra Settlement::site_wait)
+static func site_wait_lines(w: int) -> Array[String]:
+	var out: Array[String] = []
+	if w == 0:
+		return out
+	if w & 1:
+		out.append("Venter på: veien hit (ingen kommer fram – bygg bro eller flytt tomta)")
+	if w & 8:
+		out.append("Venter på: stein – bygg et steinbrudd og sett folk der")
+	elif w & 4:
+		out.append("Venter på: stein – ingen på lager (sett folk på steinbruddet, og ha plass til stein på et lager)")
+	if w & 2:
+		out.append("Venter på: tømmer – ingen på lager (sett folk på tømmerhogsten)")
+	if w & 16:
+		out.append("Venter på: at varene bæres hit")
+	if w & 32:
+		out.append("Venter på: rydding av trær på tomta")
+	if w & 128:
+		out.append("Venter på: byggearbeid")
+	if w & 64:
+		out.append("Ingen ledige folk: alle har arbeidsplass, så tomta får bare hjelp når arbeidsplassene er tomme for arbeid")
+	return out
+
+
 static func guard_lines(b: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	var g: String = b.get("guard", "")
@@ -728,11 +758,99 @@ func refresh_buildings() -> void:
 
 
 ## Hendelser fra simuleringen legges i varsellinja i EVENT_SECONDS sekunder
+## Alle hendelser unntatt nye årstider går også i hendelsesloggen, med dato.
 func _collect_events() -> void:
+	var cal := settlement.get_calendar()
+	var season: String = cal["season"]
+	var date := "År %d, %s dag %d" % [cal["year"] + 1, season, cal["season_day"] + 1]
+	var got := false
 	for e in settlement.take_events():
 		_events.append({"text": e["text"], "left": EVENT_SECONDS})
+		if int(e.get("kind", -1)) != 3:   # EventKind::NewSeason
+			event_log.append({"date": date, "text": e["text"]})
+			got = true
 	while _events.size() > 4:
 		_events.pop_front()
+	while event_log.size() > LOG_MAX:
+		event_log.pop_front()
+	if got and log_panel != null and log_panel.visible:
+		_log_text.text = log_text()
+
+
+## «Bygda har mistet 34: 20 av kulde, …» og hendelsene, nyeste først
+func log_text() -> String:
+	if settlement == null:
+		return ""
+	var causes := {}
+	var gone := 0
+	for i in settlement.get_person_count():
+		var p := settlement.get_person(i)
+		if not p["dead"]:
+			continue
+		var c: String = p["death_cause"]
+		causes[c] = causes.get(c, 0) + 1
+		gone += 1
+	var lines: Array[String] = []
+	if gone == 0:
+		lines.append("Ingen har dødd eller flyttet ennå.")
+	else:
+		var parts: Array[String] = []
+		for c in ["kulde", "sult", "sult og kulde", "alderdom", "snøskred", "flyttet"]:
+			if causes.has(c):
+				parts.append(("%d flyttet" if c == "flyttet" else "%d av " + c) % causes[c])
+		lines.append("Borte fra bygda: %d (%s)" % [gone, ", ".join(parts)])
+	lines.append("")
+	if event_log.is_empty():
+		lines.append("Ingen hendelser ennå.")
+	for k in range(event_log.size() - 1, -1, -1):
+		lines.append("%s – %s" % [event_log[k]["date"], event_log[k]["text"]])
+	return "\n".join(lines)
+
+
+func show_log(on: bool) -> void:
+	if log_panel == null:
+		return
+	log_panel.visible = on and settlement != null
+	if log_panel.visible:
+		_log_text.text = log_text()
+
+
+## Hendelsespanelet (bygges i kode): overskrift, rullbar tekst og «Lukk»
+func _make_log_panel() -> void:
+	log_panel = PanelContainer.new()
+	log_panel.visible = false
+	log_panel.set_anchors_preset(Control.PRESET_CENTER)
+	log_panel.offset_left = -330.0
+	log_panel.offset_right = 330.0
+	log_panel.offset_top = -260.0
+	log_panel.offset_bottom = 260.0
+	var box := VBoxContainer.new()
+	log_panel.add_child(box)
+	var title := Label.new()
+	title.text = "Hendelser (siden bygda ble åpnet)"
+	box.add_child(title)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
+	_log_text = Label.new()
+	_log_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_log_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(_log_text)
+	var close := Button.new()
+	close.text = "Lukk"
+	close.focus_mode = Control.FOCUS_NONE
+	close.pressed.connect(func(): show_log(false))
+	box.add_child(close)
+	$UI.add_child(log_panel)
+	var open := Button.new()
+	open.name = "LogButton"
+	open.text = "Hendelser (H)"
+	open.focus_mode = Control.FOCUS_NONE
+	open.visible = false
+	open.pressed.connect(func(): show_log(not log_panel.visible))
+	$UI/Panel/VBox.add_child(open)
+	$UI/Panel/VBox.move_child(open, $UI/Panel/VBox/OverviewButton.get_index() + 1)
 
 
 ## «3 sulter, 2 fryser» og de siste hendelsene; "" når alt er rolig
@@ -808,6 +926,7 @@ func _update_building_panel() -> void:
 		lines.append("Arbeid: %d/%d" % [b["work_done"], b["work_total"]])
 	if b["unreachable"]:
 		lines.append("Kan ikke nås")
+	lines.append_array(site_wait_lines(int(b.get("wait", 0))))
 	if b["capacity"] > 0:
 		var st: Dictionary = b["stock"]
 		lines.append("Lager: tømmer %d, ved %d, korn %d, stein %d, høy %d, ost %d, fisk %d" % [st["tommer"], st["ved"],
@@ -1116,6 +1235,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					status.text = ""
 				elif overview_panel.visible:
 					show_overview(false)
+				elif log_panel.visible:
+					show_log(false)
 				elif person_panel.visible:
 					select_person(-1)
 				elif building_panel.visible:
@@ -1126,6 +1247,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				set_speed(_last_speed if speed == 0 else 0)
 			KEY_B:
 				show_overview(not overview_panel.visible)
+			KEY_H:
+				show_log(not log_panel.visible)
 			KEY_F1:
 				_debug = not _debug
 				markers.queue_redraw()

@@ -319,6 +319,34 @@ bool Settlement::site_supplied(const Building& b) const {
     return b.timber_delivered >= cost_timber(b) && b.stone_delivered >= cost_stone(b);
 }
 
+int Settlement::site_wait(int building) const {
+    if (building < 0 || building >= static_cast<int>(buildings_.size())) return 0;
+    const Building& b = buildings_[building];
+    if (b.state != BuildingState::Site) return 0;
+    int w = 0;
+    if (unreachable(b)) w |= kWaitUnreachable;
+    const float cx = b.x + b.w * 0.5f, cy = b.y + b.h * 0.5f;
+    const bool need_timber = b.timber_delivered + b.timber_reserved < cost_timber(b);
+    const bool need_stone = b.stone_delivered + b.stone_reserved < cost_stone(b);
+    if (need_timber && nearest_store(cx, cy, Good::Timber, 0, true) < 0) w |= kWaitTimberStock;
+    if (need_stone && nearest_store(cx, cy, Good::Stone, 0, true) < 0) {
+        w |= kWaitStoneStock;
+        bool quarry = false;
+        for (const Building& q : buildings_)
+            quarry = quarry || (q.state == BuildingState::Done && types_[q.type].quarry);
+        if (!quarry) w |= kWaitNoQuarry;
+    }
+    if (!site_supplied(b) && !(w & (kWaitTimberStock | kWaitStoneStock))) w |= kWaitHauling;
+    if (site_has_trees(b)) w |= kWaitTrees;
+    if (site_supplied(b) && !site_has_trees(b) && b.work_done < work_of(b)) w |= kWaitWork;
+    // Ingen uten arbeidsplass: arbeidsfolk-jobbene (bæring, bygging, rydding) tas bare når arbeidsplassen er tom
+    bool free_hand = false;
+    for (size_t i = 0; i < agents_.size() && !free_hand; ++i)
+        free_hand = can_work(static_cast<int>(i)) && workplace_[i] < 0;
+    if (!free_hand) w |= kWaitNoHands;
+    return w;
+}
+
 bool Settlement::site_open(const Building& b) const {
     return b.state == BuildingState::Site && b.unreachable_until <= tick_;
 }

@@ -753,6 +753,7 @@ Array SotsSettlement::get_buildings() const {
         d["used"] = t.capacity_per_tile > 0 ? sim_->store_capacity(b) - sim_->store_free(b) - b.stock_reserved_in : 0;
         d["household"] = b.household;
         d["unreachable"] = sim_->unreachable(b);
+        d["wait"] = sim_->site_wait(b.id);   // bitsett: hva tomta venter på (Settlement::SiteWait)
         d["firewood"] = b.firewood;
         d["firewood_capacity"] = sim_->firewood_capacity_of(b);
         d["heated"] = t.housing > 0 && b.household >= 0 && sim_->household_heated(b.household);
@@ -918,6 +919,7 @@ Array SotsSettlement::take_events() {
         }
         Dictionary d;
         d["tick"] = e.tick;
+        d["kind"] = static_cast<int>(e.kind);
         d["text"] = text;
         out.push_back(d);
     }

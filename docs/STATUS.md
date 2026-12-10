@@ -169,6 +169,10 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
   går man inn i bygdas dal, vises bygda. «Tilbake til bygda (vest)» i nabodaler; «Bosett» der spør og lagrer bygda
   først. Bare Godot-laget er endret. Detaljene i terrenget skjøtes ikke sømløst ved kanten (store former gjør det).
   Design: `docs/superpowers/specs/2026-12-23-m20-nabodaler-design.md`.
+- **Fra prøvespilling – hvorfor står tomta, og hvem døde:** Byggpanelet for en tomt viser «Venter på: …» med råd
+  (stein uten steinbrudd, tomt lager for tømmer/stein, bæring, rydding, byggearbeid, ikke nåbar, ingen ledige folk),
+  fra `Settlement::site_wait`. «Hendelser (H)» viser hvor mange som er borte og av hva (fra alle personene, også i
+  lastede spill) og alle hendelser med dato, nyeste først (loggen gjelder siden bygda ble åpnet og lagres ikke).
 
 ## Rettet etter første kjøring i Godot
 - Forekomster i dalen: antallet fulgte bare kontinentets malmverdier, som er 0 i det meste av

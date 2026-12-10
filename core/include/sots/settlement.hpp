@@ -318,6 +318,12 @@ public:
     const std::vector<Building>& buildings() const { return buildings_; }
     int building_at(int x, int y) const;              // bygg-id eller -1
     bool unreachable(const Building& b) const { return b.unreachable_until > tick_; }  // «Kan ikke nås»
+    // Hva en byggetomt venter på (bitsett av SiteWait); 0 for ferdige bygg. Bare til visning.
+    enum SiteWait : int {
+        kWaitUnreachable = 1, kWaitTimberStock = 2, kWaitStoneStock = 4, kWaitNoQuarry = 8,
+        kWaitHauling = 16, kWaitTrees = 32, kWaitNoHands = 64, kWaitWork = 128,
+    };
+    int site_wait(int building) const;
     std::vector<int> take_object_changes();           // rute-indekser med endrede objekter; tømmes
 
     // Varer (M5). Regnskap per vare: start + produsert == i verden + forbrukt + tapt (books_ok)

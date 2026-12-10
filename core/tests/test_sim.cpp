@@ -5938,6 +5938,36 @@ static void test_save_m18_roundtrip() {
     CHECK(load_bytes(v, old, &err) == nullptr && err == "annen versjon (11)");
 }
 
+// ---- Byggetomt: hva den venter på (visning) ---------------------------------------------
+static int place_done(Settlement& s, const char* type, int x, int y, int w, int h);
+static void test_site_wait() {
+    PeopleData d = test_people_data();
+    Settlement s(std::make_shared<const Valley>(valley42()), d, 42);
+    CHECK(s.start(500, 500));
+    const int kl = s.type_index("kornlave");
+    int site = -1;
+    for (int y = s.origin_y() - 30; y < s.origin_y() + 30 && site < 0; y += 3)
+        for (int x = s.origin_x() + 10; x < s.origin_x() + 40 && site < 0; x += 3)
+            if (s.can_place(kl, x, y)) {
+                s.command_place(kl, x, y);
+                s.step();
+                site = s.building_at(x, y);
+            }
+    CHECK(site >= 0);
+    if (site < 0) return;
+    int w = s.site_wait(site);
+    // Kornlåven trenger stein: ingen på lager og ikke noe steinbrudd; tømmer finnes på lageret
+    CHECK((w & Settlement::kWaitStoneStock) && (w & Settlement::kWaitNoQuarry));
+    CHECK(!(w & Settlement::kWaitTimberStock) && !(w & Settlement::kWaitNoHands) && !(w & Settlement::kWaitWork));
+    const auto spots = quarry_spots(s);
+    const int q = spots.empty() ? -1 : place_done(s, "steinbrudd", spots[0].first, spots[0].second, -1, -1);
+    CHECK(q >= 0);
+    w = s.site_wait(site);
+    CHECK((w & Settlement::kWaitStoneStock) && !(w & Settlement::kWaitNoQuarry));
+    s.debug_finish_building(site);
+    CHECK(s.site_wait(site) == 0 && s.site_wait(-1) == 0);
+}
+
 // ---- M19: vern mot farer ------------------------------------------------------------------
 static void test_guard_types() {
     const auto& t = default_building_types();
@@ -6204,6 +6234,7 @@ int main() {
     test_year_yield();
     test_save_m18_roundtrip();
     test_guard_types();
+    test_site_wait();
     test_flood_guard();
     test_avalanche_guard();
     if (failures) { std::printf("%d feil\n", failures); return 1; }

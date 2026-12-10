@@ -207,6 +207,8 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   M20: `map_view.open_neighbour(dir, cam)` (nabodal = midtrute ± 3), `neighbour_ok`, `dir_text`; `valley_view` har
   `neighbours`, `home_dir`/`set_home_dir`, `start_camera`/`start_zoom`, `edge_buttons` og signalene `to_neighbour`,
   `home_requested`, `settle_requested`. `_leave_dialog` ligger under kartnoden (ikke `$UI`) og kan ha `_pending_action`.
+  Diagnose: `Settlement::site_wait(id)` (bitsett `SiteWait`, bare visning) → byggets `wait` og `site_wait_lines`;
+  hendelser har `kind`; `valley_view.event_log`/`log_text()`/`show_log` (H) er hendelsesloggen (bare i GDScript).
 - Når Godot-editoren er åpen, er `game/bin/libsots…dll` låst. Gi den nytt navn (`.dll.old`) før
   `scons`, og slett `.old`-fila når editoren er lukket.
 - Veisøk har et telt budsjett (`SettlementParams::path_budget`, 6000 utvidede ruter per tick) i
