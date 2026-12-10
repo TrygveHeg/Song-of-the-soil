@@ -106,6 +106,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M18 (uår): ferdig – godt år, vanlig år eller uår med virkning på vår, frost og avling.
 - M19 (vern mot farer): ferdig – flomvoll og skredvoll senker faren rundt seg.
 - M20 (nabodaler): ferdig – kantknapper åpner dalen ved siden av mens bygda venter (bare Godot-laget).
+- M21 (innerster og kjøp av ku): ferdig – husløse flytter inn der det er senger, ku kan kjøpes for korn.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -209,6 +210,11 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `home_requested`, `settle_requested`. `_leave_dialog` ligger under kartnoden (ikke `$UI`) og kan ha `_pending_action`.
   Diagnose: `Settlement::site_wait(id)` (bitsett `SiteWait`, bare visning) → byggets `wait` og `site_wait_lines`;
   hendelser har `kind`; `valley_view.event_log`/`log_text()`/`show_log` (H) er hendelsesloggen (bare i GDScript).
+  M21: `Building::lodgers` (innerster); bruk `house_of(h)` (tar med innerster) – aldri `b.household == h` alene.
+  `house_homeless()` (i `new_day`, `complete`, riving, `vacate_if_empty`), `house_beds_free(b)`, `living_members`.
+  `command_buy_cow`/`buy_cow_problem` (0 lov, 1 ikke fjøs, 2 fullt, 3 korn, 4 vinter), `cow_price` 60, hendelse 20.
+  Extension: bygg har `households`, `beds`, `beds_free`; `buy_cow`, `get_buy_cow_reason`. Lagringsformat 13
+  (versjon 12 lastes fortsatt, uten innerster).
 - Når Godot-editoren er åpen, er `game/bin/libsots…dll` låst. Gi den nytt navn (`.dll.old`) før
   `scons`, og slett `.old`-fila når editoren er lukket.
 - Veisøk har et telt budsjett (`SettlementParams::path_budget`, 6000 utvidede ruter per tick) i

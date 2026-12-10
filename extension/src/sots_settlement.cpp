@@ -68,6 +68,8 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_place_reason", "type_id", "x", "y", "w", "h"), &SotsSettlement::get_place_reason, DEFVAL(-1), DEFVAL(-1));
     ClassDB::bind_method(D_METHOD("demolish", "building_id"), &SotsSettlement::demolish);
     ClassDB::bind_method(D_METHOD("get_demolish_reason", "building_id"), &SotsSettlement::get_demolish_reason);
+    ClassDB::bind_method(D_METHOD("buy_cow", "building_id"), &SotsSettlement::buy_cow);   // M21
+    ClassDB::bind_method(D_METHOD("get_buy_cow_reason", "building_id"), &SotsSettlement::get_buy_cow_reason);
     ClassDB::bind_method(D_METHOD("get_overview"), &SotsSettlement::get_overview);
     ClassDB::bind_method(D_METHOD("get_loose_cows"), &SotsSettlement::get_loose_cows);
     ClassDB::bind_method(D_METHOD("get_weather"), &SotsSettlement::get_weather);
@@ -94,6 +96,22 @@ void SotsSettlement::demolish(int building_id) {
 String SotsSettlement::get_demolish_reason(int building_id) const {
     if (!ready()) return String::utf8("Ingen bygd");
     return String::utf8(sim_->demolish_block_reason(building_id).c_str());
+}
+
+void SotsSettlement::buy_cow(int building_id) {
+    ERR_FAIL_COND_MSG(!ready(), "SotsSettlement: kall start() først");
+    sim_->command_buy_cow(building_id);
+}
+
+String SotsSettlement::get_buy_cow_reason(int building_id) const {
+    if (!ready()) return String::utf8("Ingen bygd");
+    switch (sim_->buy_cow_problem(building_id)) {
+        case 0: return String();
+        case 2: return String::utf8("Fjøset er fullt");
+        case 3: return String::utf8("For lite korn på lager (trenger ") + String::num_int64(sim_->params().cow_price) + ")";
+        case 4: return String::utf8("Ingen kyr til salgs om vinteren");
+        default: return String::utf8("Bare et ferdig fjøs kan kjøpe kyr");
+    }
 }
 
 int SotsSettlement::get_loose_cows() const { return ready() ? sim_->loose_cows() : 0; }
@@ -150,6 +168,7 @@ Dictionary SotsSettlement::get_overview() const {
     d["moved_out_year"] = o.moved_out_year;
     d["unhappy_households"] = o.unhappy_households;
     d["year_kind"] = o.year_kind;                   // M18
+    d["cow_price"] = sim_->params().cow_price;      // M21
     d["flood_exposed"] = o.flood_exposed;           // M17
     d["avalanche_exposed"] = o.avalanche_exposed;
     return d;
@@ -752,6 +771,14 @@ Array SotsSettlement::get_buildings() const {
         d["capacity"] = sim_->store_capacity(b);
         d["used"] = t.capacity_per_tile > 0 ? sim_->store_capacity(b) - sim_->store_free(b) - b.stock_reserved_in : 0;
         d["household"] = b.household;
+        {   // M21: hovedhusstanden først, så innerstene
+            Array hh;
+            if (b.household >= 0) hh.push_back(b.household);
+            for (int h : b.lodgers) hh.push_back(h);
+            d["households"] = hh;
+        }
+        d["beds"] = sim_->building_types()[b.type].housing > 0 ? sim_->beds_of(b) : 0;
+        d["beds_free"] = sim_->building_types()[b.type].housing > 0 ? sim_->house_beds_free(b) : 0;
         d["unreachable"] = sim_->unreachable(b);
         d["wait"] = sim_->site_wait(b.id);   // bitsett: hva tomta venter på (Settlement::SiteWait)
         d["firewood"] = b.firewood;
@@ -908,6 +935,10 @@ Array SotsSettlement::take_events() {
                              String::num_int64(e.b) + String::utf8(" åkerruter tapt");
                 break;
             }
+            case sots::EventKind::CowBought:   // M21
+                text = String::utf8("Kjøpte en ku til ") + building_label(e.a) + String::utf8(" for ") +
+                       String::num_int64(e.b) + String::utf8(" korn");
+                break;
             case sots::EventKind::YearOmen:   // M18
                 text = String::utf8(e.a == 0 ? "Tidlig vår – det ser ut til å bli et godt år"
                                              : "Våren kommer sent – det ser ut til å bli et uår");

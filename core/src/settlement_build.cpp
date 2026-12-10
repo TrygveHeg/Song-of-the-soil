@@ -56,8 +56,9 @@ void Settlement::remove_building(int id, bool collapsed) {
     b.workers.clear();
     b.workers_wanted = 0;
     // 3. Hus: husholdningen blir husløs; ved i huset går tapt
-    const int household = b.household;
+    const bool had_people = b.household >= 0;   // M21: alle husstander i huset blir husløse
     b.household = -1;
+    b.lodgers.clear();
     lost_[gi(Good::Firewood)] += b.firewood;
     b.firewood = 0;
     // M9: fjøs: kyrne blir løse, høyet inne går tapt, melka er borte
@@ -140,9 +141,7 @@ void Settlement::remove_building(int id, bool collapsed) {
     }
     b.state = BuildingState::Removed;
     // 6. Den husløse husholdningen får neste ledige hus
-    if (household >= 0)
-        for (Building& o : buildings_)
-            if (o.state == BuildingState::Done && types_[o.type].housing > 0 && o.household < 0) assign_house(o);
+    if (had_people) house_homeless();
 }
 
 }  // namespace sots

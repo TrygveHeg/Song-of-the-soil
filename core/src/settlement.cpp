@@ -600,6 +600,7 @@ void Settlement::apply_command(const Command& c) {
     switch (c.kind) {
         case CommandKind::Place: place_building(c.a, c.b, c.c, c.d, c.e, c.f != 0); return;
         case CommandKind::Demolish: demolish(c.a); return;
+        case CommandKind::BuyCow: buy_cow(c.a); return;   // M21
         case CommandKind::SetWorkers:
             if (c.a >= 0 && c.a < static_cast<int>(buildings_.size()))
                 buildings_[c.a].workers_wanted = std::clamp(c.b, 0, slots_of(buildings_[c.a]));
@@ -749,6 +750,7 @@ uint64_t Settlement::state_hash() const {
         mix(&b.work_done, sizeof b.work_done);
         mix(&b.stock, sizeof b.stock);
         mix(&b.household, sizeof b.household);
+        for (int h : b.lodgers) mix(&h, sizeof h);   // M21
         for (int w : b.workers) mix(&w, sizeof w);
         // M5: ønsket antall, reservasjoner, åker og ved
         for (int v : {b.workers_wanted, b.timber_reserved, b.stock_reserved_in, b.frost_day, b.grain_stack, b.stack_reserved,

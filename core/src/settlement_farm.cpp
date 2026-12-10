@@ -277,34 +277,111 @@ void Settlement::complete(Building& b) {
     if (types_[b.type].housing > 0 && b.household < 0) assign_house(b);
 }
 
-void Settlement::assign_house(Building& b) {
+// M21: et ferdig hus tar husløse husstander (først som hovedhusstand, så innerster)
+void Settlement::assign_house(Building&) { house_homeless(); }
+
+int Settlement::living_members(int household) const {
+    int n = 0;
+    for (int m : founders_.households[household].members) n += !founders_.people[m].dead;
+    return n;
+}
+
+int Settlement::house_beds_free(const Building& b) const {
+    int used = 0;
+    auto count = [&](int household) {
+        for (int m : founders_.households[household].members) {
+            const Person& p = founders_.people[m];
+            if (!p.dead) used += 1 + (p.pregnant_until >= 0);   // en seng holdes av til barnet
+        }
+    };
+    if (b.household >= 0) count(b.household);
+    for (int h : b.lodgers) count(h);
+    return beds_of(b) - used;
+}
+
+// M21: hver husløs husstand (id-rekkefølge) tar et tomt hus (lavest id), ellers huset med flest ledige senger
+// som rommer den (lik: lavest id). Husstander uten plass forblir husløse.
+void Settlement::house_homeless() {
     std::vector<char> housed(founders_.households.size(), 0);
-    for (const Building& o : buildings_)
+    for (const Building& o : buildings_) {
+        if (o.state != BuildingState::Done) continue;
         if (o.household >= 0) housed[o.household] = 1;
+        for (int h : o.lodgers) housed[h] = 1;
+    }
     for (Household& h : founders_.households) {
         if (housed[h.id]) continue;
-        bool alive = false;
-        for (int m : h.members) alive = alive || !founders_.people[m].dead;
-        if (!alive) continue;
-        b.household = h.id;
-        int home = access_tile(b, b.x + b.w * 0.5f, b.y + b.h * 0.5f, -1);
+        const int size = living_members(h.id);
+        if (size == 0) continue;
+        Building* target = nullptr;
+        bool main = false;
+        int best_free = -1;
+        for (Building& b : buildings_) {
+            if (b.state != BuildingState::Done || types_[b.type].housing <= 0) continue;
+            if (b.household < 0) { target = &b; main = true; break; }
+            const int free = house_beds_free(b);
+            if (free >= size && free > best_free) { target = &b; best_free = free; }
+        }
+        if (!target) continue;
+        if (main) target->household = h.id;
+        else target->lodgers.push_back(h.id);
+        housed[h.id] = 1;
+        const int home = access_tile(*target, target->x + target->w * 0.5f, target->y + target->h * 0.5f, -1);
         if (home >= 0) {
             h.home_x = home % cost_.w;
             h.home_y = home / cost_.w;
         }
-        return;
     }
+}
+
+// ---- M21: kjøp av ku ------------------------------------------------------------------
+void Settlement::command_buy_cow(int building) { commands_.push_back({CommandKind::BuyCow, building, 0, 0}); }
+
+int Settlement::buy_cow_problem(int id) const {
+    if (id < 0 || id >= static_cast<int>(buildings_.size())) return 1;
+    const Building& b = buildings_[id];
+    const BuildingType& t = types_[b.type];
+    if (b.state != BuildingState::Done || t.cows_capacity <= 0 || t.seter) return 1;
+    if (b.cows >= cows_capacity_of(b)) return 2;
+    int64_t grain = 0;
+    for (const Building& s : buildings_)
+        if (s.state == BuildingState::Done) grain += s.stock[gi(Good::Grain)] - s.stock_reserved_out[gi(Good::Grain)];
+    if (grain < p_.cow_price) return 3;
+    if (season() == Season::Winter) return 4;
+    return 0;
+}
+
+void Settlement::buy_cow(int id) {
+    if (buy_cow_problem(id) != 0) return;
+    int left = p_.cow_price;
+    const int k = gi(Good::Grain);
+    for (Building& s : buildings_) {   // lagrene i id-rekkefølge; det reserverte blir liggende
+        if (left == 0) break;
+        if (s.state != BuildingState::Done) continue;
+        const int n = std::min(left, s.stock[k] - s.stock_reserved_out[k]);
+        if (n <= 0) continue;
+        s.stock[k] -= n;
+        left -= n;
+    }
+    consumed_[k] += p_.cow_price;
+    ++buildings_[id].cows;
+    events_.push_back({tick_, EventKind::CowBought, id, p_.cow_price});
 }
 
 void Settlement::vacate_if_empty(int household) {
     if (household < 0) return;
     for (int m : founders_.households[household].members)
         if (!founders_.people[m].dead) return;
-    for (Building& b : buildings_)
-        if (b.household == household) {
-            b.household = -1;
-            assign_house(b);
+    bool changed = false;
+    for (Building& b : buildings_) {
+        if (b.household == household) {   // M21: første innerst blir hovedhusstand
+            b.household = b.lodgers.empty() ? -1 : b.lodgers.front();
+            if (!b.lodgers.empty()) b.lodgers.erase(b.lodgers.begin());
+            changed = true;
         }
+        const auto it = std::find(b.lodgers.begin(), b.lodgers.end(), household);
+        if (it != b.lodgers.end()) { b.lodgers.erase(it); changed = true; }
+    }
+    if (changed) house_homeless();
 }
 
 }  // namespace sots

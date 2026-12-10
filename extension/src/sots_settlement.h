@@ -78,6 +78,8 @@ public:
     // M7: riving og oversikt
     void demolish(int building_id);                        // kommando, utføres neste tick
     String get_demolish_reason(int building_id) const;     // "" om bygget kan rives
+    void buy_cow(int building_id);                         // M21: kommando, utføres neste tick
+    String get_buy_cow_reason(int building_id) const;      // M21: "" om kua kan kjøpes
     Dictionary get_overview() const;
     Dictionary get_weather() const;                        // M10: {weather, dry_streak, rain_chance: [3]}
     int get_loose_cows() const;                            // M9: kyr uten fjøs                       // nøklene fra sots::Overview

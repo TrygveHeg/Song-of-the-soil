@@ -1518,8 +1518,10 @@ static void test_heating() {
         if (s.day_of_year() == 215 && burned_215 < 0) burned_215 = s.consumed(Good::Firewood);
         if (s.day_of_year() == 235 && burned_235 < 0) burned_235 = s.consumed(Good::Firewood);
     }
-    int alive_hh = 0, alive_other = 0;
-    for (const Person& pr : s.people()) (pr.household == hh ? alive_hh : alive_other) += !pr.dead;
+    int alive_hh = 0, alive_other = 0;   // M21: alive_other = levende uten hus (innerster i huset teller ikke)
+    for (const Person& pr : s.people())
+        if (pr.household == hh) alive_hh += !pr.dead;
+        else if (s.house_of(pr.household) < 0) alive_other += !pr.dead;
     std::printf("oppvarming: brent %lld ved på 20 dager, høyst %d ved i huset, %d/%d i huset lever, %d andre lever\n",
                 static_cast<long long>(burned_235 - burned_215), wood_max, alive_hh, static_cast<int>(members(s, hh).size()), alive_other);
     CHECK(books);
@@ -1796,8 +1798,14 @@ static std::shared_ptr<const Valley> mild_valley(int w = 160, int h = 160) {
 }
 
 // Bosetting der husholdning 0 (et par) har et ferdig hus; mor 25 år, far 27 år
+static void keep_only(Settlement& s, std::vector<int> keep);
+// M21: bare husholdning 0 lever videre, så ingen innerster deler sengene i huset
 static BirthSetup birth_setup(Settlement& s, bool with_house = true) {
     BirthSetup b;
+    std::vector<int> hh0;
+    for (const Person& p : s.people())
+        if (p.household == 0) hh0.push_back(p.id);
+    keep_only(s, hh0);
     for (const Person& p : s.people())
         if (p.household == 0 && p.sex == Sex::Female && p.partner >= 0) { b.mother = p.id; b.father = p.partner; }
     if (b.mother < 0) return b;
@@ -2005,8 +2013,11 @@ static void test_marriage_vacant_house() {
     for (int t = 0; t < 200 && !married(s, w, m); ++t) s.step();
     CHECK(married(s, w, m));
     CHECK(s.people()[w].household == new_h && s.people()[m].household == new_h);
-    CHECK(s.buildings()[h3].household == new_h);
-    CHECK(s.buildings()[h1].household == -1 && s.buildings()[h2].household == -1);  // de gamle husene er ledige
+    // M21: hun og han bodde i h1 (han som innerst); de nygifte tar det første ledige huset, og h1 blir ledig
+    const int nh = s.house_of(new_h);
+    CHECK(nh == h2 || nh == h3);
+    for (int h : {h1, h2, h3})
+        if (h != nh) CHECK(s.buildings()[h].household == -1 && s.buildings()[h].lodgers.empty());
 }
 
 static void test_no_close_kin() {
@@ -2337,7 +2348,7 @@ static void test_widower_children_follow() {
         for (int t = 0; t < 200 && !married(s, w, father); ++t) s.step();
         CHECK(married(s, w, father));
         CHECK(s.people()[kid].household == s.people()[father].household);
-        if (variant == 1) CHECK(s.people()[father].household == 0);
+        if (variant == 1) CHECK(s.house_of(s.people()[father].household) >= 0);   // M21: begge hadde hus (innerst)
     }
 }
 // M7: mange grunnleggere (PORTING M3 #7) – generatoren skal ikke henge
@@ -2573,7 +2584,7 @@ static void test_demolish_winter_house() {
     for (const Person& pr : s.people())
         if (pr.household > 1) s.kill(pr.id, DeathCause::Hunger);
     const int a = make_done(s, "tommerhus", 92, 72, 0), b = make_done(s, "tommerhus", 92, 86, 0);
-    CHECK(s.buildings()[a].household == 0 && s.buildings()[b].household == 1);
+    CHECK(s.buildings()[a].household == 0 && s.house_of(1) == a && s.buildings()[b].household == -1);   // M21: innerst
     for (const Person& pr : s.people())
         if (pr.household == 1) s.kill(pr.id, DeathCause::Hunger);
     CHECK(s.buildings()[b].household == -1);  // ledig
@@ -5938,6 +5949,91 @@ static void test_save_m18_roundtrip() {
     CHECK(load_bytes(v, old, &err) == nullptr && err == "annen versjon (11)");
 }
 
+// ---- M21: innerster og kjøp av ku ---------------------------------------------------------
+static void test_lodgers() {
+    PeopleData d = test_people_data();
+    auto v = share(make_test_valley(160, 160));
+    Settlement s(v, d, default_building_types(), 21, calm_params());
+    CHECK(s.start(80, 80));
+    const int a = make_done(s, "tommerhus", 92, 72, 0);
+    CHECK(a >= 0);
+    if (a < 0) return;
+    const Building& ha = s.buildings()[a];
+    CHECK(ha.household == 0);
+    // Innerstene får plass så langt sengene rekker, og ingen husløs husstand ville fått plass
+    CHECK(s.house_beds_free(ha) >= 0);
+    for (const Household& h : s.households()) {
+        if (s.living_members(h.id) == 0 || s.house_of(h.id) >= 0) continue;
+        CHECK(s.living_members(h.id) > s.house_beds_free(ha));
+    }
+    const size_t lodgers = ha.lodgers.size();
+    CHECK(lodgers > 0);   // husholdning 0 fyller ikke alle sengene
+    for (int h : ha.lodgers) CHECK(s.house_of(h) == a);
+    // Et hus til: neste husløse tar det tomme huset som hovedhusstand
+    const int homeless_before = s.overview().homeless;
+    const int b = make_done(s, "tommerhus", 92, 86, 0);
+    CHECK(b >= 0 && s.buildings()[b].household >= 0 && s.overview().homeless < homeless_before);
+    // Hovedhusstanden dør ut: første innerst tar over
+    const int first = s.buildings()[a].lodgers.front();
+    for (int id : members(s, 0)) s.kill(id, DeathCause::Cold);
+    CHECK(s.buildings()[a].household == first && s.buildings()[a].lodgers.size() >= lodgers - 1);
+    // Riving: alle i huset blir husløse og prøver andre hus
+    s.command_demolish(a);
+    s.step();
+    CHECK(s.buildings()[a].lodgers.empty() && s.buildings()[a].household == -1);
+    // Lagring med innerster
+    const std::vector<uint8_t> bytes = s.save();
+    std::string err;
+    auto l = Settlement::load(v, d, default_building_types(), calm_params(), bytes.data(), bytes.size(), &err);
+    CHECK(l != nullptr);
+    if (l) CHECK(l->save() == bytes && l->state_hash() == s.state_hash());
+    std::vector<uint8_t> old = bytes;
+    old[4] = 11; old[5] = old[6] = old[7] = 0;
+    CHECK(load_bytes(v, old, &err) == nullptr && err == "annen versjon (11)");
+}
+
+static void test_buy_cow() {
+    PeopleData d = test_people_data();
+    SettlementParams p = barn_params();
+    Settlement s(mild_valley(), d, default_building_types(), 21, p);
+    CHECK(s.start(80, 80));
+    const int b = barn_at(s, 0);
+    CHECK(b >= 0);
+    if (b < 0) return;
+    run_to_day(s, s.day_of_year() + 1);   // de løse kyrne går inn i fjøset
+    const int cows = s.buildings()[b].cows;
+    CHECK(s.buy_cow_problem(-1) == 1 && s.buy_cow_problem(0) == 1);   // lageret er ikke fjøs
+    CHECK(s.buy_cow_problem(b) == 0);
+    s.take_events();
+    const int64_t used = s.consumed(Good::Grain);
+    s.command_buy_cow(b);
+    s.step();
+    CHECK(s.buildings()[b].cows == cows + 1 && s.consumed(Good::Grain) == used + p.cow_price);
+    CHECK(s.books_ok());
+    bool ev = false;
+    for (const Event& e : s.take_events()) ev = ev || (e.kind == EventKind::CowBought && e.a == b && e.b == p.cow_price);
+    CHECK(ev);
+    // Fullt fjøs og vinter
+    while (s.buildings()[b].cows < s.cows_capacity_of(s.buildings()[b])) { s.command_buy_cow(b); s.step(); if (s.buy_cow_problem(b) == 3) break; }
+    CHECK(s.buy_cow_problem(b) == 2 || s.buy_cow_problem(b) == 3);
+    s.debug_set_tick(tick_for_day(250));
+    s.step();
+    CHECK(s.buy_cow_problem(b) == 2 || s.buy_cow_problem(b) == 3 || s.buy_cow_problem(b) == 4);
+}
+
+static void test_buy_cow_needs_grain() {
+    PeopleData d = test_people_data();
+    SettlementParams p = barn_params();
+    p.start_goods = {30, 40, 50};   // under prisen
+    Settlement s(mild_valley(), d, default_building_types(), 21, p);
+    CHECK(s.start(80, 80));
+    const int b = barn_at(s, 0);
+    CHECK(b >= 0 && s.buy_cow_problem(b) == 3);
+    s.debug_set_tick(tick_for_day(250));
+    s.step();
+    CHECK(s.buy_cow_problem(b) == 3);   // korn sjekkes før vinteren
+}
+
 // ---- Byggetomt: hva den venter på (visning) ---------------------------------------------
 static int place_done(Settlement& s, const char* type, int x, int y, int w, int h);
 static void test_site_wait() {
@@ -6235,6 +6331,9 @@ int main() {
     test_save_m18_roundtrip();
     test_guard_types();
     test_site_wait();
+    test_lodgers();
+    test_buy_cow();
+    test_buy_cow_needs_grain();
     test_flood_guard();
     test_avalanche_guard();
     if (failures) { std::printf("%d feil\n", failures); return 1; }

@@ -98,7 +98,8 @@ struct Building {
     std::vector<int> workers;                               // person-id
     Goods stock{}, stock_reserved_out{};                    // lager: varer, og stk. reservert for henting
     int stock_reserved_in = 0;                              // lager: vektenheter reservert for levering
-    int household = -1;                                     // hus
+    int household = -1;                                     // hus: hovedhusstanden
+    std::vector<int> lodgers;                               // M21: innerster (husstander) i tillegg
     int64_t unreachable_until = -1;
     // M5: åker (per rute, rad for rad i fotavtrykket)
     std::vector<FieldTile> field;

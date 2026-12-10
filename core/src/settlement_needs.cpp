@@ -82,8 +82,11 @@ int Settlement::mood_target(int id) const {
 void Settlement::mood_day() {
     // Én gang per dag: hus per husholdning og antall matvarer (samme regel som mood_parts)
     std::vector<char> housed(founders_.households.size(), 0);
-    for (const Building& b : buildings_)
-        if (b.household >= 0 && b.state == BuildingState::Done) housed[b.household] = 1;
+    for (const Building& b : buildings_) {
+        if (b.state != BuildingState::Done) continue;
+        if (b.household >= 0) housed[b.household] = 1;
+        for (int h : b.lodgers) housed[h] = 1;   // M21: innerster har også hus
+    }
     const int kinds = food_kinds_in(*this);
     const int rate = hundredths(p_.mood_rate);
     for (size_t id = 0; id < needs_.size(); ++id) {
@@ -104,8 +107,12 @@ void Settlement::mood_day() {
 
 int Settlement::house_of(int household) const {
     if (household < 0) return -1;
-    for (const Building& b : buildings_)
-        if (b.household == household && b.state == BuildingState::Done) return b.id;
+    for (const Building& b : buildings_) {
+        if (b.state != BuildingState::Done) continue;
+        if (b.household == household) return b.id;
+        for (int h : b.lodgers)
+            if (h == household) return b.id;   // M21: innerst
+    }
     return -1;
 }
 
@@ -284,6 +291,7 @@ void Settlement::new_day() {
     decay_day();   // M11
     mood_day();    // M15
     migrate_day(); // M16
+    house_homeless();   // M21: husløse inn der det er senger
     const int d = day_of_year();
     if (d == 0 || d == 60 || d == 150 || d == 210)
         events_.push_back({tick_, EventKind::NewSeason, static_cast<int>(season()), 0});

@@ -111,7 +111,8 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  Emigrated = 14 /* a = eldste, b = antall */, Immigrated = 15 /* a = eldste, b = antall */,
                                  SpringFlood = 16 /* a = bygg skadet, b = åkerruter tapt */, RainFlood = 17 /* som 16 */,
                                  Avalanche = 18 /* a = bygg tatt, b = omkomne */,
-                                 YearOmen = 19 /* a = YearKind (bare godt år og uår) */ };
+                                 YearOmen = 19 /* a = YearKind (bare godt år og uår) */,
+                                 CowBought = 20 /* M21: a = fjøs, b = pris */ };
 struct Event { int64_t tick; EventKind kind; int a, b; };
 
 // Årstider (M5): vår dag 0–59, sommer 60–149, høst 150–209, vinter 210–364. Dag 0 = første vårdag.
@@ -138,6 +139,7 @@ struct SettlementParams {
     int start_cows = 4;
     float hay_per_cow_day = 0.5f, cheese_per_cow_day = 0.25f;
     int cow_starve_days = 15;
+    int cow_price = 60;                     // M21: korn for en ku
     // M10: vær – sjanse for nedbør p = rain_base + rain_per_precip × dalens snittnedbør; vedvarenhet r gir
     // P(vått | vått i går) = p + r(1 − p) og P(vått | tørt i går) = p(1 − r)
     float rain_base = 0.12f, rain_per_precip = 0.33f, rain_persist = 0.5f;
@@ -250,6 +252,11 @@ public:
     void command_set_workers(int building, int n);
     // M7: rive (settlement_build.cpp). Grunnen er tom når bygget kan rives.
     void command_demolish(int building);
+    // M21: kjøp en ku for cow_price korn til fjøset. 0 lov, 1 ikke fjøs, 2 fullt, 3 for lite korn, 4 vinter.
+    void command_buy_cow(int building);
+    int buy_cow_problem(int building) const;
+    int house_beds_free(const Building& b) const;     // M21: senger − levende − gravide, alle husstander i huset
+    int living_members(int household) const;
     std::string demolish_block_reason(int building) const;
 
     // Bygg
@@ -434,7 +441,7 @@ public:
     int life_age(int id) const;                       // alder i hele leveår
     bool pregnant(int id) const { return founders_.people[id].pregnant_until >= 0; }
     std::vector<int> siblings(int id) const;          // felles forelder, id-rekkefølge
-    int beds_free(int household) const;               // -1 uten hus; ellers senger − levende − gravide
+    int beds_free(int household) const;               // -1 uten hus; ellers husets house_beds_free (M21: med innerster)
     void debug_set_age(int id, double life_years);    // bare for tester
     bool close_kin(int a, int b) const;               // forelder/barn, besteforelder/barnebarn, felles forelder
     bool unmarried(int id) const;                     // lever og har ingen levende partner
@@ -448,7 +455,7 @@ public:
     void debug_set_traits(int id, std::vector<int> traits) { founders_.people[id].traits = std::move(traits); }
 
 private:
-    enum class CommandKind : uint8_t { AllGo, Place, SetWorkers, Demolish };
+    enum class CommandKind : uint8_t { AllGo, Place, SetWorkers, Demolish, BuyCow /* M21 */ };
     struct Command { CommandKind kind; int a, b, c, d = -1, e = -1, f = 0; };   // M11: Place: d, e = størrelse, f = grunnmur
 
     int region_at(float x, float y) const;
@@ -519,7 +526,9 @@ private:
     bool job_from_barn(int id);                       // arbeidsfolk: ost fra fjøsets stakk → lager
     void complete(Building& b);                       // tomt → ferdig; hus får husholdning
     void assign_house(Building& b);                   // husholdningen med lavest id som lever og mangler hus
-    void vacate_if_empty(int household);              // alle døde: huset blir ledig
+    void vacate_if_empty(int household);              // alle døde: huset blir ledig (første innerst tar over)
+    void house_homeless();                            // M21: husløse inn i tomme hus, ellers som innerster
+    void buy_cow(int building);
 
     // Arbeid (settlement_jobs.cpp)
     void assign_workers();

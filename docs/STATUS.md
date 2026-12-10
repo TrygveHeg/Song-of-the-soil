@@ -1,4 +1,4 @@
-# Status – kartgenerering, nybyggere, økonomi, behov, familier og spillbar MVP (M0–M20)
+# Status – kartgenerering, nybyggere, økonomi, behov, familier og spillbar MVP (M0–M21)
 
 *Oppsummering for nye tråder, både i Claude Code og i claude.ai-prosjektet «Song Of The Soil».
 Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/kartgenerering-status.md`.*
@@ -173,6 +173,11 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
   (stein uten steinbrudd, tomt lager for tømmer/stein, bæring, rydding, byggearbeid, ikke nåbar, ingen ledige folk),
   fra `Settlement::site_wait`. «Hendelser (H)» viser hvor mange som er borte og av hva (fra alle personene, også i
   lastede spill) og alle hendelser med dato, nyeste først (loggen gjelder siden bygda ble åpnet og lagres ikke).
+- **M21 – Innerster og kjøp av ku:** Husløse husstander flytter inn der det er ledige senger (tomt hus først, ellers
+  flest ledige senger), ved ferdig hus, riving og hver dag. Første innerst tar over når hovedhusstanden dør ut.
+  Varsellinja viser «N uten hus» fra dag 150. «Kjøp ku (60 korn)» i fjøspanelet (ikke om vinteren). Byggpanelet
+  viser innerster og senger. Lagringsformat 13; versjon 12 lastes fortsatt. Bakgrunn: i Trygves prøvespill frøs
+  41 av 50 uten hus mens fire hus hadde ledige senger. Design: `docs/superpowers/specs/2026-12-24-m21-innerster-og-kjop-av-ku-design.md`.
 
 ## Rettet etter første kjøring i Godot
 - Forekomster i dalen: antallet fulgte bare kontinentets malmverdier, som er 0 i det meste av
@@ -185,8 +190,8 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 - Generering i bakgrunnstråd, fargeskalaer og tegnforklaring på overlegg, grunnformer fra JSON.
 - Dalkart: spillbarhetskontroll for startsteder, litt stripete bekkemønster i bratte fjordlier.
 
-## Gjenstår etter M20
-- Ny milepæl er ikke satt i designdokumentet (lista M0–M20 er ferdig).
+## Gjenstår etter M21
+- Ny milepæl er ikke satt i designdokumentet (lista M0–M21 er ferdig).
 - Fra prøvespilling: en utforsker som leter etter gode steder i dalen og nabodalene.
 - Stormflo, jord- og steinskred; skredoverbygg.
 - Egenskaper som endrer humøret; enkeltpersoner (ungdom) som flytter. Sykdom; mutasjoner og innavl. Jakt, båter.

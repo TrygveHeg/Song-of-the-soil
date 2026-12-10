@@ -9,10 +9,10 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 12;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
+constexpr uint32_t kSaveVersion = 13;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
                                        // M11: størrelse, grunnmur, tilstand og vedlikehold; M12: beite (seter bruker fjøsets felt); M13: bro; M14: fisk; M15: humør og sorg;
                                        // M16: flytting (generator, årstall, misfornøyde dager); M17: farenes generator;
-                                       // M18: årets karakter
+                                       // M18: årets karakter; M21: innerster (versjon 12 kan fortsatt lastes)
 
 void put_goods(ByteWriter& w, const Goods& g) {
     for (int v : g) w.i32(v);
@@ -97,6 +97,7 @@ void put_building(ByteWriter& w, const Building& b) {
     w.f32(b.hay_acc); w.f32(b.milk_acc);
     w.i32(b.milk_ready); w.i32(b.milk_reserved); w.i32(b.cheese_stack); w.i32(b.cheese_stack_reserved); w.i32(b.hungry_days);
     w.i32(b.hay_reserved_out); w.f32(b.dryness); w.f32(b.rot_acc); w.u8(b.rot_reported ? 1 : 0);   // M10: hesje
+    put_ints(w, b.lodgers);   // M21 (versjon 13)
 }
 Building get_building(ByteReader& r) {
     Building b;
@@ -312,7 +313,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     if (!v || bytes == nullptr || n < 8 || std::memcmp(bytes, kMagic, 4) != 0) return fail("ikke en lagringsfil");
     ByteReader r(bytes + 4, n - 4);
     const uint32_t version = r.u32();
-    if (version != kSaveVersion) return fail("annen versjon (" + std::to_string(version) + ")");
+    if (version != kSaveVersion && version != 12) return fail("annen versjon (" + std::to_string(version) + ")");
     const int w = r.i32(), h = r.i32();
     const uint64_t ntypes = r.u64();
     if (!r.ok()) return fail("filen er ødelagt");
@@ -357,7 +358,11 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     s->regions_ = get_grid<int32_t>(r);
     s->occupied_ = get_grid<int32_t>(r);
     s->region_sizes_ = get_ints(r);
-    s->buildings_ = get_list<Building>(r, get_building, 64);
+    s->buildings_ = get_list<Building>(r, [&](ByteReader& br) {
+        Building b = get_building(br);
+        if (version >= 13) b.lodgers = get_ints(br);   // M21
+        return b;
+    }, 64);
     s->ground_ = get_map<int, int>(r);
     for (int g = 0; g < kGoodCount; ++g) { s->produced_[g] = r.i64(); s->consumed_[g] = r.i64(); s->lost_[g] = r.i64(); }
     s->founders_.people = get_list<Person>(r, get_person, 32);
@@ -402,6 +407,9 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     if (!sizes_ok) return fail("filen er ødelagt");
     for (const Building& b : s->buildings_)
         if (b.type < 0 || b.type >= static_cast<int>(s->types_.size())) return fail("filen er ødelagt");
+    for (const Building& b : s->buildings_)
+        for (int h : b.lodgers)
+            if (h < 0 || h >= static_cast<int>(s->founders_.households.size()) || b.household < 0) return fail("filen er ødelagt");
     for (const Person& pr : s->founders_.people)
         if (pr.household < 0 || pr.household >= static_cast<int>(s->founders_.households.size())) return fail("filen er ødelagt");
     s->t_short_ = trait_index(s->data_, "kortlivet");

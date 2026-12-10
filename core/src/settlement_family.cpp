@@ -27,14 +27,7 @@ std::vector<int> Settlement::siblings(int id) const {
 
 int Settlement::beds_free(int household) const {
     const int house = house_of(household);
-    if (house < 0) return -1;
-    int used = 0;
-    for (int m : founders_.households[household].members) {
-        const Person& p = founders_.people[m];
-        if (p.dead) continue;
-        used += 1 + (p.pregnant_until >= 0);
-    }
-    return beds_of(buildings_[house]) - used;
+    return house < 0 ? -1 : house_beds_free(buildings_[house]);
 }
 
 int Settlement::add_person(Person p, float x, float y) {

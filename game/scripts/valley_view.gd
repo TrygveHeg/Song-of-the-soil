@@ -98,6 +98,8 @@ var start_camera := Vector2(-1, -1)         # M20: kameraets start (fortsetter f
 var start_zoom := Vector2(0.8, 0.8)
 var edge_buttons := {}                      # retning → Button
 var home_button: Button
+var buy_cow_button: Button                   # M21
+var _cow_price := 60
 const LOG_MAX := 2000                       # hendelsesloggen: så mange hendelser huskes
 var event_log: Array[Dictionary] = []       # {date, text}, eldste først (siden bygda ble åpnet)
 var log_panel: PanelContainer
@@ -217,6 +219,14 @@ func _ready() -> void:
 		camera.position = start_camera
 	_update_object_detail()
 	_make_edge_buttons()
+	buy_cow_button = Button.new()   # M21: i byggpanelet, over «Riv»
+	buy_cow_button.visible = false
+	buy_cow_button.focus_mode = Control.FOCUS_NONE
+	buy_cow_button.pressed.connect(func():
+		if settlement != null and _selected_building >= 0:
+			settlement.buy_cow(_selected_building))
+	$UI/Building/VBox.add_child(buy_cow_button)
+	$UI/Building/VBox.move_child(buy_cow_button, demolish_button.get_index())
 	_make_log_panel()
 	var i := valley.get_info()
 	var deps := valley.get_deposits()
@@ -417,6 +427,7 @@ func _begin(s: SotsSettlement) -> void:
 	resources.visible = true
 	warnings.visible = true
 	$UI/Panel/VBox/OverviewButton.visible = true
+	_cow_price = int(s.get_overview().get("cow_price", 60))   # M21
 	$UI/Panel/VBox/LogButton.visible = true
 	refresh_buildings()
 
@@ -863,6 +874,12 @@ func warnings_text() -> String:
 		hungry += 1 if n & 1 else 0
 		cold += 1 if n & 2 else 0
 	var parts: Array[String] = []
+	var cal := settlement.get_calendar()   # M21: folk uten hus fryser i hjel om vinteren
+	if int(cal["day"]) >= 150:
+		var homeless: int = settlement.get_overview()["homeless"]
+		if homeless > 0:
+			parts.append("%d uten hus – bygg tømmerhus før vinteren" % homeless if int(cal["day"]) < 210
+				else "%d uten hus fryser" % homeless)
 	if hungry > 0 or cold > 0:
 		var who: Array[String] = []
 		if hungry > 0:
@@ -905,6 +922,13 @@ func _update_building_panel() -> void:
 	demolish_button.disabled = reason != ""
 	demolish_button.tooltip_text = reason
 	demolish_button.text = "Avbryt tomta" if b["state"] == "tomt" else "Riv"
+	var can_buy: bool = b["state"] == "ferdig" and b["cows_capacity"] > 0 and not b.get("seter", false)   # M21
+	buy_cow_button.visible = can_buy
+	if can_buy:
+		var why := settlement.get_buy_cow_reason(_selected_building)
+		buy_cow_button.disabled = why != ""
+		buy_cow_button.tooltip_text = why
+		buy_cow_button.text = "Kjøp ku (%d korn)%s" % [_cow_price, "" if why == "" else " – " + why.to_lower()]
 	var lines: Array[String] = [b["name"], "Status: %s%s" % ["byggetomt" if b["state"] == "tomt" else "ferdig",
 		" (%d×%d)" % [b["w"], b["h"]]]]
 	if b["state"] == "ferdig":
@@ -961,13 +985,20 @@ func _update_building_panel() -> void:
 		lines.append("Ved: %d/%d" % [b["firewood"], b["firewood_capacity"]])
 		if b["type"] == "tommerhus" and b["household"] >= 0:
 			lines.append("Oppvarmet: %s" % ("ja" if b["heated"] else "nei"))
-	if b["household"] >= 0:
-		var names: Array[String] = []
+	var hhs: Array = b.get("households", [])   # M21: hovedhusstanden og innerstene
+	if not hhs.is_empty():
+		var by_hh := {}
 		for i in settlement.get_person_count():
 			var member := settlement.get_person(i)
-			if member["household"] == b["household"]:
-				names.append(member["first_name"])
-		lines.append("Bor her: husholdning %d (%s)" % [b["household"], ", ".join(names)])
+			if not member["dead"] and member["household"] in hhs:
+				if not by_hh.has(member["household"]):
+					by_hh[member["household"]] = []
+				by_hh[member["household"]].append(member["first_name"])
+		for k in hhs.size():
+			var names: Array = by_hh.get(hhs[k], [])
+			lines.append("%s: husholdning %d (%s)" % ["Bor her" if k == 0 else "Innerst", hhs[k], ", ".join(names)])
+		if b["beds"] > 0:
+			lines.append("Senger: %d/%d brukt" % [b["beds"] - b["beds_free"], b["beds"]])
 	if b["slots"] > 0:
 		var names: Array[String] = []
 		for w in b["workers"]:

@@ -118,6 +118,8 @@ func _initialize() -> void:
 	assert(view.get_node("UI/Building").visible)
 	assert(panel_text.contains("Tømmerhus") and panel_text.contains("Tømmer: 20/20"))
 	assert(not panel_text.contains("Venter på") and s.get_buildings()[hid]["wait"] == 0)
+	assert(panel_text.contains("Bor her: husholdning") and panel_text.contains("Senger: "), panel_text)   # M21
+	assert(s.get_buildings()[hid]["households"].size() >= 1 and s.get_overview()["cow_price"] == 60)
 	view.select_building(-1)
 	# Hendelsesloggen (H): hendelsene fra byggingen er med, med dato, og panelet åpnes og lukkes
 	view.refresh_buildings()
@@ -228,6 +230,8 @@ func _initialize() -> void:
 	view.select_building(s.get_building_at(fjos_tile.x, fjos_tile.y))
 	var fjos_text: String = view.get_node("UI/Building/VBox/Text").text
 	assert(fjos_text.contains("Kyr: 0/6") and fjos_text.contains("Tømmer: 0/20"), fjos_text)
+	var fjos_id := s.get_building_at(fjos_tile.x, fjos_tile.y)   # M21: tomta kan ikke kjøpe ku
+	assert(not view.buy_cow_button.visible and s.get_buy_cow_reason(fjos_id).contains("ferdig fjøs"))
 	view.select_building(-1)
 	# Gjennomgang: en ny slåtteng før dag 80 er ikke «slått», graset vokser
 	var meadow_tile := _find_place(s, "slatteng", o + Vector2i(-24, -20))
