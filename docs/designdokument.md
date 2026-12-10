@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.28
+# Song Of The Soil – Designdokument v0.29
 
 *Sist oppdatert: 10. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -39,7 +39,7 @@ Alle nye ideer måles opp mot disse seks. Passer en idé ikke inn i minst én av
 - Prospektering: leting etter skjulte ressurser (malm, fiskeplasser)
 - Fiske og båter: båter, fiskebanker og skreifiske (fiskebu fra land kom i M14)
 - Jakt, og flere husdyr enn kyr (geit, sau, gris, hest), slakt, kjøtt og ull
-- Naturfarer: dårlige år (uår); stormflo, jord- og steinskred (flom og snøskred kom i M17)
+- Naturfarer: stormflo, jord- og steinskred (flom og snøskred kom i M17, uår i M18)
 - Bosetting i flere regioner, skipstrafikk mellom dem
 - Handel med nabolandet over riksgrensen
 - Handel, diplomati og krig
@@ -269,6 +269,7 @@ Etter MVP:
 16. **M15 – Humør og sorg:** Hver nybygger har et humør som følger mat, varme, hus og variert kost, og sorg når noen i nær familie dør. Godt humør gir raskere arbeid, dårlig humør tregere. *(Valgt av Claude i v0.23: kapittelet «Nybyggere» lover allerede humør og sorg, og det knytter slekt (pilar 4) til arbeidet.)* ✅ Ferdig i v0.24.
 17. **M16 – Innflytting og utflytting:** Husholdninger som er triste lenge, flytter fra bygda; en bygd med ledig hus, mat og godt humør får nye familier. *(Valgt av Claude i v0.25 fra parkert-lista: MVP-ens tapsvilkår sier allerede «dør eller flytter», og som i SoS gir humøret da virkning på folketallet.)* ✅ Ferdig i v0.26.
 18. **M17 – Naturfarer: flom og snøskred:** Farekart fra landskapet (lave elvesletter flommer, bratte snøfjell sender skred), vist som overlegg før man bygger. Vårflom og regnflom skader bygg og åkre; snøskred tar bygg og folk om vinteren. *(Valgt av Claude i v0.27 fra parkert-lista: visjonen sier at naturen er hovedmotstanderen, og pilar 1 at landskapet bestemmer.)* ✅ Ferdig i v0.28.
+19. **M18 – Uår:** Hvert år er godt, vanlig eller et uår (sein vår, tidlig frost, lav avling), og det merkes om våren. Lager fra gode år berger bygda gjennom dårlige. *(Valgt av Claude i v0.29 fra parkert-lista: pilar 2 sier at alt handler om å forberede seg.)*
 
 ## Regel for endringer
 
@@ -302,6 +303,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.26:** M16 ferdig: utflytting etter 30 dager med trist snitthumør i husstanden, innflytting til ledige hus når humøret (≥ 65 %) og maten (20 dager) holder, utenom vinteren. Neste milepæl er ikke satt.
 - **v0.27:** Ny M17 Naturfarer: flom og snøskred (fra parkert-lista; uår blir stående). Design: `docs/superpowers/specs/2026-12-20-m17-naturfarer-design.md`.
 - **v0.28:** M17 ferdig: flom- og rasfare som dallag og overlegg, vårflom og regnflom som skader bygg (halvt med grunnmur), åkre, hesjer og stokker, snøskred som tar bygg og folk om vinteren. Faren vises før man bygger. Neste milepæl er ikke satt.
+- **v0.29:** Ny M18 Uår: godt år, vanlig år eller uår, med virkning på vår, frost og avling. Design: `docs/superpowers/specs/2026-12-21-m18-uar-design.md`.
 
 ## Åpne spørsmål
 
