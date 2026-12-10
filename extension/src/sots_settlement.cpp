@@ -784,6 +784,7 @@ Array SotsSettlement::get_buildings() const {
         d["firewood"] = b.firewood;
         d["firewood_capacity"] = sim_->firewood_capacity_of(b);
         d["heated"] = t.housing > 0 && b.household >= 0 && sim_->household_heated(b.household);
+        d["burning"] = static_cast<bool>(d["heated"]) && sim_->cold() > 0.f;   // ild i ovnen bare når det er kaldt
         d["timber_in"] = b.timber_in;
         d["timber_capacity"] = sim_->timber_capacity_of(b);
         if (t.field) {

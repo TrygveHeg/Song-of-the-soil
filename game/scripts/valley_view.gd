@@ -443,6 +443,11 @@ func resources_text() -> String:
 
 
 ## « (12 dager)», tom når forbruket er 0
+## Små mengder med to desimaler, så et lite forbruk ikke vises som 0
+static func amount_text(v: float) -> String:
+	return "%.2f" % v if v > 0.0 and v < 0.95 else "%.1f" % v
+
+
 static func _days(d: float) -> String:
 	return "" if d < 0.0 else " (%d dager)" % floori(d)
 
@@ -462,10 +467,10 @@ func overview_text() -> String:
 		"Hus: %d, senger %d (%d brukt)" % [o["houses"], o["beds"], o["beds_used"]],
 		"Husløse: %d" % o["homeless"],
 		"Mat: %d korn, %.1f per dag%s" % [o["grain"], o["grain_per_day"], _days_long(o["food_days"])],
-		"Ved: %d, %.1f per vinterdag%s" % [o["firewood"], o["firewood_per_day"], _days_long(o["firewood_days"])],
+		"Ved: %d, %s per vinterdag%s" % [o["firewood"], amount_text(o["firewood_per_day"]), _days_long(o["firewood_days"])],
 		"Stein: %d" % o["stone"],
 		"Kyr: %d (%d på setra, %d uten fjøs)" % [o["cows"], o["cows_seter"], o["loose_cows"]],
-		"Høy: %d i hus, %d tørker, %.1f per vinterdag%s" % [o["hay"], o["hay_drying"], o["hay_per_day"],
+		"Høy: %d i hus, %d tørker, %s per vinterdag%s" % [o["hay"], o["hay_drying"], amount_text(o["hay_per_day"]),
 			_days_long(o["hay_days"])],
 		"Ost: %d" % o["cheese"],
 		"Fisk: %d" % o["fish"],

@@ -108,7 +108,7 @@ func _draw_building(b: Dictionary) -> void:
 				_draw_store(b, r)
 			"tommerhus":
 				_draw_house(r, TURF, RIDGE)
-				if b["heated"]:
+				if b.get("burning", false):   # røyk bare når det fyres (kaldt og ved i huset)
 					_draw_smoke(r)
 			"aker":
 				_draw_field(b, r)

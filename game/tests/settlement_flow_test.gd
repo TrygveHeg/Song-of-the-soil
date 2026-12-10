@@ -120,6 +120,8 @@ func _initialize() -> void:
 	assert(not panel_text.contains("Venter på") and s.get_buildings()[hid]["wait"] == 0)
 	assert(panel_text.contains("Bor her: husholdning") and panel_text.contains("Senger: "), panel_text)   # M21
 	assert(s.get_buildings()[hid]["households"].size() >= 1 and s.get_overview()["cow_price"] == 60)
+	assert(view.amount_text(0.03) == "0.03" and view.amount_text(2.0) == "2.0" and view.amount_text(0.0) == "0.0")
+	assert(s.get_buildings()[hid].has("burning") and (int(s.get_calendar()["day"]) >= 180 or not s.get_buildings()[hid]["burning"]))   # ingen fyring før senhøsten
 	view.select_building(-1)
 	# Hendelsesloggen (H): hendelsene fra byggingen er med, med dato, og panelet åpnes og lukkes
 	view.refresh_buildings()
