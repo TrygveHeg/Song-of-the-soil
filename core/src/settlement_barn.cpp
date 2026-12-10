@@ -136,8 +136,8 @@ void Settlement::graze_day(int d) {
     if (cows <= 0) return;
     auto standing = [&](const Building& b) {
         const BuildingType& t = types_[b.type];
-        if (b.state != BuildingState::Done || !t.meadow || d >= b.frost_day) return 0;
-        const bool growing = d < p_.field_start_day + t.crop_days;
+        if (b.state != BuildingState::Done || !t.meadow || d >= frost_day_of(b)) return 0;
+        const bool growing = d < sow_start_day() + t.crop_days;   // M18: årets vår
         int n = 0;
         for (FieldTile f : b.field) n += f == FieldTile::Ripe || (growing && f == FieldTile::Fallow);
         return n;

@@ -41,7 +41,7 @@ int Settlement::field_frost_day(int type, int x, int y, int w, int h) const {
 
 bool Settlement::sow_allowed(const Building& b) const {
     const int d = day_of_year();
-    return d >= p_.field_start_day && d + types_[b.type].crop_days < b.frost_day;
+    return d >= sow_start_day() && d + types_[b.type].crop_days < frost_day_of(b);   // M18: årets vår og frost
 }
 
 void Settlement::field_day_tick() {
@@ -49,7 +49,7 @@ void Settlement::field_day_tick() {
     for (Building& b : buildings_) {
         const BuildingType& t = types_[b.type];
         if (!t.field || b.state != BuildingState::Done) continue;
-        if (d >= b.frost_day) {
+        if (d >= frost_day_of(b)) {
             // Frosten tar alt som står; den som sår eller høster en rute, får ingenting når hun er ferdig
             int lost = 0;
             for (FieldTile& f : b.field)
@@ -62,7 +62,7 @@ void Settlement::field_day_tick() {
         }
         if (t.meadow) {
             // M9: graset på slåttenga er modent én dag i året; slått eng står brakk til neste år
-            if (d == p_.field_start_day + t.crop_days)
+            if (d == sow_start_day() + t.crop_days)
                 for (FieldTile& f : b.field)
                     if (f == FieldTile::Fallow) f = FieldTile::Ripe;
             continue;

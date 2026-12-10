@@ -23,6 +23,7 @@ inline constexpr int kTicksPerSecond = 20;  // ved 1×; 3× og 10× betyr flere 
 inline constexpr uint64_t kWeatherSeq = 0x5eed0f0a11ULL;  // M10: egen sekvens for værets generator
 inline constexpr uint64_t kMigrateSeq = 0x5eedf1777eULL;  // M16: egen sekvens for flyttingens generator
 inline constexpr uint64_t kHazardSeq = 0x5eedf100d5ULL;   // M17: egen sekvens for naturfarenes generator
+inline constexpr uint64_t kYearSeq = 0x5eedfea77eULL;     // M18: egen sekvens for årets karakter
 
 enum class AgentState : uint8_t { Idle = 0, WaitingForPath = 1, Walking = 2, Working = 3, Dead = 4 };
 
@@ -81,6 +82,7 @@ struct Overview {
     int moved_in_year = 0, moved_out_year = 0;   // M16: personer i år
     int unhappy_households = 0;          // M16: husholdninger med unhappy_days > 0
     int flood_exposed = 0, avalanche_exposed = 0;   // M17: ferdige bygg med fare over 0,1
+    int year_kind = 1;                   // M18: YearKind
 };
 
 // Behov per person (M5), alle i [0, 1]. M15: humør (hundredeler), sorg og hvem sorgen sist gjaldt
@@ -108,13 +110,16 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  CowsToSeter = 12 /* a = seter, b = antall */, CowsHome = 13 /* a = seter, b = antall */,
                                  Emigrated = 14 /* a = eldste, b = antall */, Immigrated = 15 /* a = eldste, b = antall */,
                                  SpringFlood = 16 /* a = bygg skadet, b = åkerruter tapt */, RainFlood = 17 /* som 16 */,
-                                 Avalanche = 18 /* a = bygg tatt, b = omkomne */ };
+                                 Avalanche = 18 /* a = bygg tatt, b = omkomne */,
+                                 YearOmen = 19 /* a = YearKind (bare godt år og uår) */ };
 struct Event { int64_t tick; EventKind kind; int a, b; };
 
 // Årstider (M5): vår dag 0–59, sommer 60–149, høst 150–209, vinter 210–364. Dag 0 = første vårdag.
 enum class Season : uint8_t { Spring = 0, Summer = 1, Autumn = 2, Winter = 3 };
 // M10: dagens vær; vått er regn utenom vinteren og snø om vinteren
 enum class Weather : uint8_t { Dry = 0, Rain = 1, Snow = 2 };
+// M18: årets karakter
+enum class YearKind : uint8_t { Good = 0, Normal = 1, Bad = 2 };
 
 struct SettlementParams {
     int settler_count = 50;
@@ -164,6 +169,9 @@ struct SettlementParams {
     int flood_spring_first = 30, flood_spring_last = 59, flood_rain_streak = 5, avalanche_streak = 2;
     float flood_spring_per_day = 0.012f, flood_rain_per_day = 0.05f, flood_min_strength = 0.4f, flood_damage = 0.4f;
     float avalanche_per_day = 0.06f, avalanche_hit = 0.3f;
+    // M18: uår – sjanser per år (fra år 1), vårforsinkelse og frostforskyvning i dager, avlingsfaktor
+    float good_year_chance = 0.2f, bad_year_chance = 0.2f, good_yield = 1.2f, bad_yield = 0.7f;
+    int bad_spring_delay = 10, bad_frost_shift = -15, good_frost_shift = 10;
     float fish_min = 0.1f;     // M14: minste fiskevann for ei fiskebu
     int fish_radius = 6, fish_min_tiles = 4;
     // M12: seterperioden (buføring fra buforing_day, heimføring heimforing_day) og melk på setra
@@ -279,6 +287,13 @@ public:
     void hazard_day();
     void flood(float strength, bool spring);
     void avalanche();
+    // M18: årets karakter (settlement_year.cpp). sow_start_day: årets såstart; frost_day_of: årets frostdag for
+    // åker/slåtteng; year_yield: avlingsfaktor
+    YearKind year_kind() const { return year_kind_; }
+    int sow_start_day() const;
+    int frost_day_of(const Building& b) const;
+    float year_yield() const;
+    void debug_set_year(YearKind k) { year_kind_ = k; }   // bare for tester
     int moved_out_year() const { return moved_out_year_; }
     // M14: fiskevann for ei fiskebu: vannruter med fisk innen fish_radius (Chebyshev) fra fotavtrykket – snitt,
     // antall og om flest er hav. fishery_ok er sann for andre typer.
@@ -528,6 +543,9 @@ private:
     Pcg32 migrate_rng_;              // M16: egen generator for innflytting
     Pcg32 hazard_rng_;               // M17: egen generator for flom og skred
     bool has_flood_ = false, has_avalanche_ = false;   // M17: dalen har farelag med fare (regnes fra dalen)
+    Pcg32 year_rng_;                 // M18: egen generator for årets karakter
+    YearKind year_kind_ = YearKind::Normal;
+    void year_day();                 // M18: dag 0: trekk årets karakter
     void init_hazards();
     int moved_in_year_ = 0, moved_out_year_ = 0;   // M16: nullstilles dag 0
     Weather weather_ = Weather::Dry;

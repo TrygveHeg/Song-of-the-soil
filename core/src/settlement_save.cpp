@@ -9,9 +9,10 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 11;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
+constexpr uint32_t kSaveVersion = 12;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
                                        // M11: størrelse, grunnmur, tilstand og vedlikehold; M12: beite (seter bruker fjøsets felt); M13: bro; M14: fisk; M15: humør og sorg;
-                                       // M16: flytting (generator, årstall, misfornøyde dager); M17: farenes generator
+                                       // M16: flytting (generator, årstall, misfornøyde dager); M17: farenes generator;
+                                       // M18: årets karakter
 
 void put_goods(ByteWriter& w, const Goods& g) {
     for (int v : g) w.i32(v);
@@ -260,6 +261,7 @@ std::vector<uint8_t> Settlement::save() const {
     w.u64(migrate_rng_.raw_state()); w.u64(migrate_rng_.raw_inc());
     w.i32(moved_in_year_); w.i32(moved_out_year_);
     w.u64(hazard_rng_.raw_state()); w.u64(hazard_rng_.raw_inc());   // M17
+    w.u64(year_rng_.raw_state()); w.u64(year_rng_.raw_inc()); w.u8(static_cast<uint8_t>(year_kind_));   // M18
     put_grid(w, objects_);
     put_grid(w, cost_);
     put_grid(w, regions_);
@@ -344,6 +346,11 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
         if (s->moved_in_year_ < 0 || s->moved_out_year_ < 0) return fail("filen er ødelagt");
         const uint64_t hs = r.u64(), hi = r.u64();   // M17
         s->hazard_rng_.set_raw(hs, hi);
+        const uint64_t ys = r.u64(), yi = r.u64();   // M18
+        s->year_rng_.set_raw(ys, yi);
+        const uint8_t yk = r.u8();
+        if (yk > 2) return fail("filen er ødelagt");
+        s->year_kind_ = static_cast<YearKind>(yk);
     }
     s->objects_ = get_grid<uint8_t>(r);
     s->cost_ = get_grid<float>(r);

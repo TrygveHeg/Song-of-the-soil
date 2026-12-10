@@ -765,7 +765,7 @@ void Settlement::finish_work(int id) {
             b.sow_day[k] = static_cast<int16_t>(day_of_year());
         } else if (j.kind == JobKind::Harvest && b.field[k] == FieldTile::Ripe) {
             // M12: på slåttenga er det kyrne har beitet, borte; ruta kan være helt nedbeitet
-            const float base = t.yield_per_tile * v_->fertility[j.target];
+            const float base = t.yield_per_tile * v_->fertility[j.target] * year_yield();   // M18: årets avling
             const int n = t.meadow ? static_cast<int>(std::lround(base * (1.f - b.grazed)))
                                    : std::max(1, static_cast<int>(std::lround(base)));
             b.field[k] = FieldTile::Fallow;

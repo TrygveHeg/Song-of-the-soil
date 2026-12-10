@@ -224,6 +224,7 @@ Overview Settlement::overview() const {
     o.moved_in_year = moved_in_year_;   // M16
     o.moved_out_year = moved_out_year_;
     for (const Household& h : founders_.households) o.unhappy_households += h.unhappy_days > 0;
+    o.year_kind = static_cast<int>(year_kind_);   // M18
     for (const Building& b : buildings_) {   // M17
         if (b.state != BuildingState::Done) continue;
         const Hazard hz = hazard_at(b.x, b.y, b.w, b.h);
@@ -270,6 +271,7 @@ void Settlement::spoil_day() {
 void Settlement::new_day() {
     if (day_of_year() == 0) births_year_ = deaths_year_ = grain_spoiled_year_ = calves_year_ = cows_died_year_ = 0;
     if (day_of_year() == 0) moved_in_year_ = moved_out_year_ = 0;
+    if (day_of_year() == 0) year_day();   // M18: før været og åkrene
     weather_day();
     hay_day();
     spoil_day();

@@ -14,7 +14,7 @@ Settlement::Settlement(std::shared_ptr<const Valley> v, const PeopleData& data, 
 
 Settlement::Settlement(std::shared_ptr<const Valley> v, const PeopleData& data, std::vector<BuildingType> types,
                        uint64_t seed, const SettlementParams& p, std::vector<GoodType> goods)
-    : v_(std::move(v)), data_(data), p_(p), rng_(seed), weather_rng_(seed, kWeatherSeq), migrate_rng_(seed, kMigrateSeq), hazard_rng_(seed, kHazardSeq), types_(std::move(types)), goods_(std::move(goods)) {}
+    : v_(std::move(v)), data_(data), p_(p), rng_(seed), weather_rng_(seed, kWeatherSeq), migrate_rng_(seed, kMigrateSeq), hazard_rng_(seed, kHazardSeq), year_rng_(seed, kYearSeq), types_(std::move(types)), goods_(std::move(goods)) {}
 
 bool Settlement::passable(int x, int y) const { return cost_.inside(x, y) && !std::isinf(cost_(x, y)); }
 
@@ -103,6 +103,7 @@ bool Settlement::start(int origin_x, int origin_y) {
     events_.clear();
     moved_in_year_ = moved_out_year_ = 0;   // M16
     init_hazards();                         // M17
+    year_kind_ = YearKind::Normal;          // M18: det første året er vanlig
     last_day_ = 0;
     tick_ = 0;
     place_start_store();
@@ -803,6 +804,9 @@ uint64_t Settlement::state_hash() const {
     for (const Household& hh : founders_.households) mix(&hh.unhappy_days, sizeof hh.unhappy_days);
     const uint64_t hr = hazard_rng_.raw_state();   // M17
     mix(&hr, sizeof hr);
+    const uint64_t yr = year_rng_.raw_state();     // M18
+    mix(&yr, sizeof yr);
+    mix(&year_kind_, sizeof year_kind_);
     return h;
 }
 

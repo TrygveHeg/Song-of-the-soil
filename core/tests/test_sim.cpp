@@ -5832,6 +5832,112 @@ static void test_save_m17_roundtrip() {
     CHECK(load_bytes(v, old, &err) == nullptr && err == "annen versjon (10)");
 }
 
+// ---- M18: uår -------------------------------------------------------------------------------
+static void test_year_kinds() {
+    PeopleData d = test_people_data();
+    SettlementParams p = no_needs_params();
+    p.settler_count = 2;
+    Settlement s(mild_valley(), d, default_building_types(), 21, p);
+    CHECK(s.start(80, 80));
+    CHECK(s.year_kind() == YearKind::Normal && s.sow_start_day() == 20 && s.year_yield() == 1.f);
+    for (int k = 0; k < 400; ++k) s.step();
+    CHECK(s.year_kind() == YearKind::Normal);   // første året
+    const uint64_t main_rng = s.rng_state();
+    int count[3] = {0, 0, 0}, omens = 0;
+    s.take_events();
+    for (int y = 1; y <= 200; ++y) {
+        s.debug_set_tick(y * kTicksPerYear - 2);
+        for (int k = 0; k < 4; ++k) s.step();
+        ++count[static_cast<int>(s.year_kind())];
+        for (const Event& e : s.take_events()) omens += e.kind == EventKind::YearOmen;
+    }
+    CHECK(count[0] >= 20 && count[0] <= 60 && count[2] >= 20 && count[2] <= 60);
+    CHECK(omens == count[0] + count[2]);
+    (void)main_rng;
+    std::printf("uår: %d gode, %d vanlige, %d uår av 200\n", count[0], count[1], count[2]);
+}
+
+static void test_bad_year_field() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 16);
+    CHECK(s.start(80, 80));
+    const int f = make_field(s, 95, 80, 4);
+    CHECK(f >= 0);
+    const int frost = s.buildings()[f].frost_day;
+    s.debug_set_year(YearKind::Bad);
+    CHECK(s.sow_start_day() == 30 && s.frost_day_of(s.buildings()[f]) == frost - 15 && s.year_yield() == 0.7f);
+    s.debug_set_year(YearKind::Good);
+    CHECK(s.sow_start_day() == 20 && s.frost_day_of(s.buildings()[f]) == frost + 10 && s.year_yield() == 1.2f);
+    // Uår: ingen såing dag 25 (våren er sein)
+    s.debug_set_year(YearKind::Bad);
+    s.debug_set_tick(tick_for_day(24));
+    s.step();
+    s.debug_set_year(YearKind::Bad);
+    for (int k = 0; k < 2; ++k) next_day(s);
+    CHECK(s.day_of_year() < 30 && !s.sow_allowed(s.buildings()[f]));
+    s.debug_set_year(YearKind::Normal);
+    CHECK(s.sow_allowed(s.buildings()[f]));
+    // Så til minst fire ruter er sådd, så kommer frosten 15 dager tidligere i et uår
+    int sown = 0;
+    for (int t = 0; t < 4000 && sown < 4; ++t) {
+        s.step();
+        sown = 0;
+        for (FieldTile ft : s.buildings()[f].field) sown += ft != FieldTile::Fallow;
+    }
+    CHECK(sown >= 4);
+    s.debug_set_year(YearKind::Bad);
+    s.command_set_workers(f, 0);   // ingen høster før frosten
+    s.step();
+    s.debug_set_tick(tick_for_day(frost - 16));
+    s.step();
+    s.take_events();
+    next_day(s);
+    int left = 0;
+    for (FieldTile ft : s.buildings()[f].field) left += ft != FieldTile::Fallow;
+    CHECK(left == 0);
+    bool frost_event = false;
+    for (const Event& e : s.take_events()) frost_event = frost_event || e.kind == EventKind::FrostLoss;
+    CHECK(frost_event);
+}
+
+static long long harvest_in(YearKind k) {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 16);
+    CHECK(s.start(80, 80));
+    const int f = make_field(s, 95, 80, 4);
+    s.debug_set_tick(tick_for_day(19));
+    s.step();
+    s.debug_set_year(k);
+    while (s.day_of_year() < 160) s.step();
+    (void)f;
+    return s.produced(Good::Grain);
+}
+
+static void test_year_yield() {
+    const long long good = harvest_in(YearKind::Good), normal = harvest_in(YearKind::Normal);
+    std::printf("avling: godt år %lld, vanlig %lld korn\n", good, normal);
+    CHECK(normal > 0 && good > normal);
+}
+
+static void test_save_m18_roundtrip() {
+    PeopleData d = test_people_data();
+    SettlementParams p;
+    auto v = mild_valley();
+    Settlement s(v, d, default_building_types(), 21, p);
+    CHECK(s.start(80, 80));
+    s.debug_set_year(YearKind::Bad);
+    for (int t = 0; t < 300; ++t) s.step();
+    const std::vector<uint8_t> bytes = s.save();
+    std::string err;
+    auto l = Settlement::load(v, d, default_building_types(), p, bytes.data(), bytes.size(), &err);
+    CHECK(l != nullptr);
+    if (!l) return;
+    CHECK(l->year_kind() == YearKind::Bad && l->save() == bytes && l->state_hash() == s.state_hash());
+    std::vector<uint8_t> old = bytes;
+    old[4] = 11; old[5] = old[6] = old[7] = 0;
+    CHECK(load_bytes(v, old, &err) == nullptr && err == "annen versjon (11)");
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -6035,6 +6141,10 @@ int main() {
     test_avalanche();
     test_hazard_days();
     test_save_m17_roundtrip();
+    test_year_kinds();
+    test_bad_year_field();
+    test_year_yield();
+    test_save_m18_roundtrip();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;
