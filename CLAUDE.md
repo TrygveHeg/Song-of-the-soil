@@ -27,9 +27,10 @@ core/          Ren C++17, ingen Godot-avhengighet. All simulering og kartgenerer
                  settlement_quarry.cpp (steinbrudd, M8), settlement_barn.cpp (fjøs og kyr, M9),
                  settlement_weather.cpp (vær, hesjer, tørking og råte, M10),
                  settlement_decay.cpp (forfall og vedlikehold, M11),
-                 settlement_migrate.cpp (innflytting og utflytting, M16)
+                 settlement_migrate.cpp (innflytting og utflytting, M16),
+                 hazards.cpp (farekart i dalen, M17), settlement_hazards.cpp (flom og snøskred, M17)
   tools/         mapgen_cli.cpp – genererer kart fra kommandolinjen og skriver PPM-bilder
-  tests/         test_core.cpp (kart) og test_sim.cpp (M3–M16) – enkle tester uten rammeverk (ctest)
+  tests/         test_core.cpp (kart) og test_sim.cpp (M3–M17) – enkle tester uten rammeverk (ctest)
 extension/     GDExtension: tynt lag mellom core og Godot
   godot-cpp/     git-submodul (gren 4.5, fungerer med Godot 4.5+ inkl. 4.7)
   src/           register_types.cpp, sots_world.{h,cpp} (SotsWorld), sots_valley.{h,cpp} (SotsValley),
@@ -98,6 +99,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M14 (fiske): ferdig – varen fisk, fiskebu ved vann, is på ferskvann om vinteren.
 - M15 (humør og sorg): ferdig – humør mot et mål per dag, sorg ved dødsfall i nær familie, arbeidstempo.
 - M16 (innflytting og utflytting): ferdig – triste husstander flytter, ledige hus trekker nye familier.
+- M17 (naturfarer): ferdig – flom- og rasfare som dallag, vårflom, regnflom og snøskred.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -182,6 +184,11 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   (`migrate_rng_`, trekkes bare når vilkårene holder). Hendelser 14 (`Emigrated`) og 15 (`Immigrated`), a = eldste.
   Extension: personen har `moved`, `unhappy_days`, `leave_in_days`; slektstreet `moved`; oversikten
   `moved_in_year`, `moved_out_year`, `unhappy_households`. Lagringsformatet er versjon 10.
+  M17: `Valley::flood_risk`/`avalanche_risk` fra `compute_hazards` (sist i `generate_valley`, uten tilfeldighet;
+  tomme i syntetiske testdaler = ingen fare). `hazard_day` (etter `field_day_tick`) trekker fra `hazard_rng_` bare når
+  dalen har faren og vilkårene holder; `flood(styrke, vår)`, `avalanche()`, `hazard_at(x, y, w, h)`.
+  `DeathCause::Avalanche`, hendelser 16–18. Extension: `get_hazard(x, y, w, h)`, lagene i `SotsValley`, oversikten
+  `flood_exposed`/`avalanche_exposed`. Lagringsformatet er versjon 11.
 - Når Godot-editoren er åpen, er `game/bin/libsots…dll` låst. Gi den nytt navn (`.dll.old`) før
   `scons`, og slett `.old`-fila når editoren er lukket.
 - Veisøk har et telt budsjett (`SettlementParams::path_budget`, 6000 utvidede ruter per tick) i

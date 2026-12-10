@@ -27,6 +27,7 @@ func _init() -> void:
 	print("Dal: ", v.get_info(), "  forekomster: ", v.get_deposits().size())
 	for n in v.get_layer_names():
 		assert(v.get_layer_image(n) != null)
+	assert(v.get_layer_names().has("flood_risk") and v.get_layer_names().has("avalanche_risk"))   # M17
 	# M3: objekter og bosetting
 	assert(v.get_object_image().get_format() == Image.FORMAT_R8)
 	var s := SotsSettlement.new()
@@ -122,6 +123,9 @@ func _init() -> void:
 	assert(s.get_mood_reasons(0) is PackedStringArray and s.get_mood_reasons(0).size() > 0 and s.get_mood_reasons(-1).is_empty())   # M15: bare for personpanelet
 	assert(ov["moved_in_year"] == 0 and ov["moved_out_year"] == 0 and ov.has("unhappy_households"))   # M16
 	assert(p15["moved"] == false and p15.has("unhappy_days") and p15.has("leave_in_days"))   # M16
+	assert(ov.has("flood_exposed") and ov.has("avalanche_exposed"))   # M17
+	var hz: Dictionary = s.get_hazard(0, 0, 3, 3)
+	assert(hz.has("flood") and hz.has("avalanche"))
 	assert(b0.has("hay_rack") and b0.has("dryness") and b0.has("ready"))
 	assert(s.get_demolish_reason(0) != "")
 	assert(s.get_demolish_reason(99) != "")

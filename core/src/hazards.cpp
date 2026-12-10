@@ -21,12 +21,14 @@ void compute_hazards(Valley& v, const HazardParams& p) {
     {
         std::vector<int> dist(N, -1);
         std::vector<float> level(N, 0.f), rise(N, 0.f);
+        std::vector<int> reach(N, 0);
         std::deque<int> q;
         for (size_t i = 0; i < N; ++i) {
             const bool river = v.river[i] && !v.lake[i] && v.flow.size() == N && v.flow[i] >= p.flood_min_flow;
             if (!v.lake[i] && !river) continue;
             dist[i] = 0;
             level[i] = v.height_m[i];
+            reach[i] = v.lake[i] ? p.flood_lake_reach : p.flood_reach;
             rise[i] = v.lake[i] ? p.flood_lake_rise
                                 : p.flood_rise_min + (p.flood_rise_max - p.flood_rise_min) *
                                                          std::min(1.f, v.flow[i] / p.flood_flow_ref);
@@ -35,7 +37,7 @@ void compute_hazards(Valley& v, const HazardParams& p) {
         while (!q.empty()) {
             const int i = q.front();
             q.pop_front();
-            if (dist[i] >= p.flood_reach) continue;
+            if (dist[i] >= reach[i]) continue;
             const int x = i % W, y = i / W;
             for (int dy = -1; dy <= 1; ++dy)
                 for (int dx = -1; dx <= 1; ++dx) {
@@ -46,13 +48,15 @@ void compute_hazards(Valley& v, const HazardParams& p) {
                     dist[j] = dist[i] + 1;
                     level[j] = level[i];
                     rise[j] = rise[i];
+                    reach[j] = reach[i];
                     q.push_back(j);
                 }
         }
         for (size_t i = 0; i < N; ++i) {
             if (dist[i] <= 0) continue;
             const float dh = v.height_m[i] - level[i];
-            v.flood_risk[i] = std::clamp(1.f - dh / rise[i], 0.f, 1.f);
+            const float t = static_cast<float>(dist[i]) / static_cast<float>(reach[i] + 1);
+            v.flood_risk[i] = std::clamp(1.f - dh / rise[i], 0.f, 1.f) * (1.f - t * t);
         }
     }
 

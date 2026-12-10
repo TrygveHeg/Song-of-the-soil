@@ -13,7 +13,7 @@ namespace {
 const char* kLayers[] = {"height_m", "slope", "flow", "ocean", "lake", "river", "t_summer", "t_winter",
                          "grow_days", "precip", "snow", "ground", "soil_depth", "fertility", "vegetation",
                          "tree_density", "geology", "deposit", "deposit_richness", "stone", "peat", "fish",
-                         "reindeer", "elk", "objects"};
+                         "reindeer", "elk", "objects", "flood_risk", "avalanche_risk" /* M17 */};
 
 PackedStringArray to_psa(const std::vector<std::string>& v) {
     PackedStringArray a;
@@ -130,6 +130,8 @@ bool SotsValley::layer_as_float(const String& n, sots::GridF& out) const {
     if (n == "fish") { out = v.fish; return true; }
     if (n == "reindeer") { out = v.reindeer; return true; }
     if (n == "elk") { out = v.elk; return true; }
+    if (n == "flood_risk") { out = v.flood_risk; return true; }          // M17
+    if (n == "avalanche_risk") { out = v.avalanche_risk; return true; }
     if (n == "ocean") { copy_grid(v.ocean, out); return true; }
     if (n == "lake") { copy_grid(v.lake, out); return true; }
     if (n == "river") { copy_grid(v.river, out); return true; }

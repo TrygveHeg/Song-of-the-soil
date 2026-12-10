@@ -14,9 +14,11 @@ synlige som overlegg og i byggemenyen før spilleren bygger («lesbart kaos»), 
 ## Mål
 1. **Farekart** regnes ut i dalgeneratoren (`compute_hazards`, uten tilfeldighet) som to lag, `flood_risk` og
    `avalanche_risk` (0–1):
-   - **Flomfare**: landruter innen 15 ruter fra elv (vannføring ≥ 2) eller innsjø. Faren er 1 − høyden over vannet
-     / stigningen. Stigningen er 1–4 m for elv (etter vannføring opp til 20) og 1,5 m for innsjø. Havet flommer
-     ikke (stormflo er utenfor).
+   - **Flomfare**: landruter innen 15 ruter fra elv (vannføring ≥ 2) eller 8 ruter fra innsjø. Faren er
+     (1 − høyden over vannet / stigningen) × (1 − (avstand / (rekkevidde + 1))²). Stigningen er 1–4 m for elv
+     (etter vannføring opp til 20) og 1,5 m for innsjø. Havet flommer ikke (stormflo er utenfor).
+     *(Rettet etter at kartet ble sett på: uten avstandsdemping ble flate innsjøbredder et jevnt bånd med skarp
+     kant 15 ruter ut.)*
    - **Rasfare**: utløsning der helningen er 0,6–1,2, snøen ≥ 0,25 og skogen ≤ 0,3 (skog binder snøen). Fra hver
      utløsningsrute følger skredet bratteste fall og stopper 10 ruter etter at helningen er under 0,25, eller ved
      vann. Faren = 1 − e^(−0,05 · sum av styrkene) (styrke = snø / 0,6, høyst 1). Naboruter får 60 % av faren.

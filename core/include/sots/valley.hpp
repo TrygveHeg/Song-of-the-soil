@@ -78,7 +78,7 @@ struct Valley {
 // helningen er under runout_slope. Faren = 1 − e^(−load_scale · sum av styrker), naboene får spread av den.
 struct HazardParams {
     float flood_min_flow = 2.f, flood_flow_ref = 20.f, flood_rise_min = 1.f, flood_rise_max = 4.f, flood_lake_rise = 1.5f;
-    int flood_reach = 15;
+    int flood_reach = 15, flood_lake_reach = 8;   // faren avtar også med avstanden: × (1 − (d / (reach + 1))²)
     float release_slope = 0.6f, release_max_slope = 1.2f, release_snow = 0.25f, release_max_trees = 0.3f, full_snow = 0.6f;
     float runout_slope = 0.25f, load_scale = 0.05f, spread = 0.6f;
     int runout_tiles = 10, max_run = 300;

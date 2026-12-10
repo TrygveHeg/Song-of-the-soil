@@ -33,6 +33,8 @@ const OVERLAYS := [
 	["Fisk", "fish", 0.0, 1.0],
 	["Rein", "reindeer", 0.0, 1.0],
 	["Elg", "elk", 0.0, 1.0],
+	["Flomfare", "flood_risk", 0.0, 1.0],      # M17
+	["Rasfare", "avalanche_risk", 0.0, 1.0],
 ]
 
 const TICKS_PER_SECOND := 20      # samme som sots::kTicksPerSecond
@@ -339,6 +341,7 @@ func overview_text() -> String:
 		"Slitte bygg: %d (under 50 %%)" % o["worn"],
 		"Humør: %d %% i snitt, %d i sorg" % [roundi(float(o["mood_avg"]) * 100.0), o["grieving"]],
 		"Misfornøyde husstander: %d" % o["unhappy_households"],
+		"I fareområder: %d bygg (flom), %d (ras)" % [o["flood_exposed"], o["avalanche_exposed"]],
 		"I år: %d fødsler, %d dødsfall, %d innflyttet, %d utflyttet" % [o["births_year"], o["deaths_year"],
 			o["moved_in_year"], o["moved_out_year"]],
 	]
@@ -491,6 +494,19 @@ func _placement_key(key: Key) -> bool:
 
 
 ## Statuslinja i plasseringsmodus: størrelse, kostnad, grunnmur og tastene, og grunnen om plassen ikke går
+## M17: «Flomfare 60 %, rasfare 30 %» for fare over 5 %, ellers ""
+static func hazard_text(hz: Dictionary) -> String:
+	var parts: Array[String] = []
+	if float(hz.get("flood", 0.0)) > 0.05:
+		parts.append("flomfare %d %%" % roundi(float(hz["flood"]) * 100.0))
+	if float(hz.get("avalanche", 0.0)) > 0.05:
+		parts.append("rasfare %d %%" % roundi(float(hz["avalanche"]) * 100.0))
+	if parts.is_empty():
+		return ""
+	var s := ", ".join(parts)
+	return s.left(1).to_upper() + s.substr(1)
+
+
 func placement_status(reason := "") -> String:
 	var t: Dictionary = _types[_placing]
 	var sz := placement_size()
@@ -501,6 +517,9 @@ func placement_status(reason := "") -> String:
 	parts.append("grunnmur" if _place_foundation or t["cost_stone"] > 0 else
 		"uten grunnmur" if t["foundation_ok"] else "(ingen grunnmur)")
 	var text := "%s %d×%d: %s – Q/E bredde, Z/C dybde, R snu, F grunnmur" % [t["name"], sz.x, sz.y, ", ".join(parts)]
+	var hz := hazard_text(settlement.get_hazard(_preview_tile.x, _preview_tile.y, sz.x, sz.y))   # M17
+	if hz != "":
+		text += ". " + hz
 	if reason == "":
 		return text + ". Venstreklikk plasserer, høyreklikk eller Esc avbryter."
 	return text + ". " + reason.left(1).to_upper() + reason.substr(1) + "."
@@ -626,6 +645,9 @@ func _update_building_panel() -> void:
 		" (%d×%d)" % [b["w"], b["h"]]]]
 	if b["state"] == "ferdig":
 		lines.append_array(condition_lines(b))
+	var hz := hazard_text(settlement.get_hazard(b["x"], b["y"], b["w"], b["h"]))   # M17
+	if hz != "":
+		lines.append(hz)
 	if b["timber_cost"] > 0:
 		lines.append("Tømmer: %d/%d" % [b["timber_delivered"], b["timber_cost"]])
 	if b["stone_cost"] > 0:

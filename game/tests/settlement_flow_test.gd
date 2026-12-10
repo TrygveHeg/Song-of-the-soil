@@ -261,6 +261,11 @@ func _initialize() -> void:
 	assert(view.gone_mark({"dead": true, "moved": true}) == " (flyttet)" and view.gone_mark({"dead": true}) == " †")
 	assert(view.gone_mark({"dead": false, "moved": false}) == "")
 	assert(view.overview_text().contains("innflyttet") and view.overview_text().contains("Misfornøyde husstander"))
+	# M17: farer i tekst
+	assert(view.hazard_text({"flood": 0.6, "avalanche": 0.3}) == "Flomfare 60 %, rasfare 30 %")
+	assert(view.hazard_text({"flood": 0.0, "avalanche": 0.2}) == "Rasfare 20 %")
+	assert(view.hazard_text({"flood": 0.01, "avalanche": 0.0}) == "")
+	assert(view.overview_text().contains("I fareområder"))
 	assert(view.overview_text().contains("Humør: "), view.overview_text())
 	# M10: vær i klokkelinja, hesje i menyen og hesjepanelet
 	view._update_clock()

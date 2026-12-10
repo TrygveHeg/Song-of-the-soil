@@ -5613,7 +5613,7 @@ static void test_hazard_maps() {
             for (int x = 0; x < 120; ++x) v.height_m(x, y) = 100.f + 0.5f * std::abs(x - 60);
         for (int y = 0; y < 120; ++y) set_river(v, 60, y, 10.f);
         compute_hazards(v);
-        CHECK(std::abs(v.flood_risk(61, 50) - 0.8f) < 1e-3f);
+        CHECK(std::abs(v.flood_risk(61, 50) - 0.8f * (1.f - 1.f / 256.f)) < 1e-4f);   // 1 rute ut av 15
         CHECK(v.flood_risk(64, 50) > 0.1f && v.flood_risk(66, 50) == 0.f && v.flood_risk(60, 50) == 0.f);
         float avs = 0;
         for (size_t i = 0; i < v.avalanche_risk.size(); ++i) avs += v.avalanche_risk[i];

@@ -1,4 +1,4 @@
-# Status – kartgenerering, nybyggere, økonomi, behov, familier og spillbar MVP (M0–M16)
+# Status – kartgenerering, nybyggere, økonomi, behov, familier og spillbar MVP (M0–M17)
 
 *Oppsummering for nye tråder, både i Claude Code og i claude.ai-prosjektet «Song Of The Soil».
 Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/kartgenerering-status.md`.*
@@ -145,6 +145,13 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
   en ny husholdning (et par med 0–3 barn eller en enslig) som flytter inn i huset. Flyttingen har egen generator.
   Personpanelet varsler «flytter om N dager», «Bygda» viser misfornøyde husstander og inn-/utflyttede i år.
   Lagringsformat versjon 10. Design: `docs/superpowers/specs/2026-12-19-m16-innflytting-og-utflytting-design.md`.
+- **M17 – Naturfarer: flom og snøskred:** Dalgeneratoren lager lagene `flood_risk` (lave ruter nær elv og innsjø) og
+  `avalanche_risk` (løp ned fra bratte, snørike og skogløse fjellsider), vist som overleggene «Flomfare» og
+  «Rasfare». Vårflom (dag 30–59, ≈ 30 % per vår) og regnflom (etter 5 regndager) setter ruter med fare over
+  1 − styrken under vann: bygg mister tilstand (halvt med grunnmur), åkerruter blir brakk, gras på hesjer og
+  stokker på bakken tapes. Snøskred om vinteren etter to snødager tar bygg og folk med sjanse 0,3 × fare.
+  Faren vises i forhåndsvisningen, byggpanelet og «Bygda». Lavlandsdalene har ingen rasfare; fjelldalene mye.
+  Lagringsformat versjon 11. Design: `docs/superpowers/specs/2026-12-20-m17-naturfarer-design.md`.
 
 ## Rettet etter første kjøring i Godot
 - Forekomster i dalen: antallet fulgte bare kontinentets malmverdier, som er 0 i det meste av
@@ -157,8 +164,9 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 - Generering i bakgrunnstråd, fargeskalaer og tegnforklaring på overlegg, grunnformer fra JSON.
 - Dalkart: spillbarhetskontroll for startsteder, litt stripete bekkemønster i bratte fjordlier.
 
-## Gjenstår etter M16
-- Ny milepæl er ikke satt i designdokumentet (lista M0–M16 er ferdig).
+## Gjenstår etter M17
+- Ny milepæl er ikke satt i designdokumentet (lista M0–M17 er ferdig).
+- Uår, stormflo, jord- og steinskred; vern mot farer (voll, skredoverbygg).
 - Egenskaper som endrer humøret; enkeltpersoner (ungdom) som flytter. Sykdom; mutasjoner og innavl. Jakt, båter.
   Flytte og oppgradere bygg.
 - Lagringer med annen versjon avvises (ingen konvertering); kontinentkartets visning lagres ikke.

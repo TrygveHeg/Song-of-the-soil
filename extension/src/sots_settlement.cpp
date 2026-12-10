@@ -15,7 +15,7 @@ const char* kStateNames[] = {"ledig", "venter på vei", "går", "arbeider", "dø
 const char* kSeasonNames[] = {"vår", "sommer", "høst", "vinter"};
 const int kSeasonStart[] = {0, 60, 150, 210};
 const char* kSeasonEvents[] = {"Våren er kommet", "Sommeren er kommet", "Høsten er kommet", "Vinteren er kommet"};
-const char* kDeathCauses[] = {"", "sult", "kulde", "sult og kulde", "alderdom", "flyttet"};   // M16: flyttet
+const char* kDeathCauses[] = {"", "sult", "kulde", "sult og kulde", "alderdom", "flyttet", "snøskred"};   // M16: flyttet, M17: snøskred
 const char* kGoodKeys[] = {"tommer", "ved", "korn", "stein", "hoy", "ost", "gras", "fisk"};
 static_assert(sizeof(kGoodKeys) / sizeof(kGoodKeys[0]) == sots::kGoodCount, "én nøkkel per vare");
 // Varselgrenser for varsellinja og fargene: sulten/fryser før helsen faller
@@ -50,6 +50,7 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("place_building", "type_id", "x", "y", "w", "h", "foundation"), &SotsSettlement::place_building,
                          DEFVAL(-1), DEFVAL(-1), DEFVAL(false));
     ClassDB::bind_method(D_METHOD("get_build_cost", "type_id", "w", "h", "foundation"), &SotsSettlement::get_build_cost);
+    ClassDB::bind_method(D_METHOD("get_hazard", "x", "y", "w", "h"), &SotsSettlement::get_hazard);
     ClassDB::bind_method(D_METHOD("set_workers", "building_id", "n"), &SotsSettlement::set_workers);
     ClassDB::bind_method(D_METHOD("get_buildings"), &SotsSettlement::get_buildings);
     ClassDB::bind_method(D_METHOD("get_building_at", "x", "y"), &SotsSettlement::get_building_at);
@@ -147,6 +148,8 @@ Dictionary SotsSettlement::get_overview() const {
     d["moved_in_year"] = o.moved_in_year;   // M16
     d["moved_out_year"] = o.moved_out_year;
     d["unhappy_households"] = o.unhappy_households;
+    d["flood_exposed"] = o.flood_exposed;           // M17
+    d["avalanche_exposed"] = o.avalanche_exposed;
     return d;
 }
 
@@ -629,6 +632,14 @@ void SotsSettlement::place_building(const String& type_id, int x, int y, int w, 
     sim_->command_place(t, x, y, w, h, foundation);
 }
 
+Dictionary SotsSettlement::get_hazard(int x, int y, int w, int h) const {
+    Dictionary d;
+    const sots::Settlement::Hazard hz = ready() ? sim_->hazard_at(x, y, w, h) : sots::Settlement::Hazard{};
+    d["flood"] = hz.flood;
+    d["avalanche"] = hz.avalanche;
+    return d;
+}
+
 Dictionary SotsSettlement::get_build_cost(const String& type_id, int w, int h, bool foundation) const {
     Dictionary d;
     if (!ready()) return d;
@@ -854,6 +865,18 @@ Array SotsSettlement::take_events() {
                 text += String::utf8(e.kind == sots::EventKind::Emigrated ? " flyttet fra bygda" : " flyttet til bygda");
                 break;
             }
+            case sots::EventKind::SpringFlood:   // M17
+            case sots::EventKind::RainFlood: {
+                text = String::utf8(e.kind == sots::EventKind::SpringFlood ? "Vårflom" : "Flom etter regnet");
+                if (e.a == 0 && e.b == 0) text += String::utf8(" – ingen skade i bygda");
+                else text += String::utf8(": ") + String::num_int64(e.a) + String::utf8(" bygg skadet, ") +
+                             String::num_int64(e.b) + String::utf8(" åkerruter tapt");
+                break;
+            }
+            case sots::EventKind::Avalanche:
+                text = String::utf8("Snøskred: ") + String::num_int64(e.a) + String::utf8(" bygg tatt, ") +
+                       String::num_int64(e.b) + String::utf8(" omkom");
+                break;
         }
         Dictionary d;
         d["tick"] = e.tick;
