@@ -1,4 +1,4 @@
-# Status – kartgenerering, nybyggere, økonomi, behov, familier og spillbar MVP (M0–M17)
+# Status – kartgenerering, nybyggere, økonomi, behov, familier og spillbar MVP (M0–M18)
 
 *Oppsummering for nye tråder, både i Claude Code og i claude.ai-prosjektet «Song Of The Soil».
 Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/kartgenerering-status.md`.*
@@ -152,6 +152,10 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
   stokker på bakken tapes. Snøskred om vinteren etter to snødager tar bygg og folk med sjanse 0,3 × fare.
   Faren vises i forhåndsvisningen, byggpanelet og «Bygda». Lavlandsdalene har ingen rasfare; fjelldalene mye.
   Lagringsformat versjon 11. Design: `docs/superpowers/specs/2026-12-20-m17-naturfarer-design.md`.
+- **M18 – Uår:** Dag 0 hvert år (fra år 2) trekkes årets karakter: godt år 20 % (frost 10 dager senere, avling
+  120 %), vanlig 60 % og uår 20 % (våren 10 dager sein, frost 15 dager tidlig, avling 70 %). Gjelder åker og
+  slåtteng. Varsel om våren, året i klokka og i «Bygda», og åkerpanelet viser årets frostfrie periode. Egen
+  generator. Lagringsformat versjon 12. Design: `docs/superpowers/specs/2026-12-21-m18-uar-design.md`.
 
 ## Rettet etter første kjøring i Godot
 - Forekomster i dalen: antallet fulgte bare kontinentets malmverdier, som er 0 i det meste av
@@ -164,9 +168,9 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 - Generering i bakgrunnstråd, fargeskalaer og tegnforklaring på overlegg, grunnformer fra JSON.
 - Dalkart: spillbarhetskontroll for startsteder, litt stripete bekkemønster i bratte fjordlier.
 
-## Gjenstår etter M17
-- Ny milepæl er ikke satt i designdokumentet (lista M0–M17 er ferdig).
-- Uår, stormflo, jord- og steinskred; vern mot farer (voll, skredoverbygg).
+## Gjenstår etter M18
+- Ny milepæl er ikke satt i designdokumentet (lista M0–M18 er ferdig).
+- Stormflo, jord- og steinskred; vern mot farer (voll, skredoverbygg).
 - Egenskaper som endrer humøret; enkeltpersoner (ungdom) som flytter. Sykdom; mutasjoner og innavl. Jakt, båter.
   Flytte og oppgradere bygg.
 - Lagringer med annen versjon avvises (ingen konvertering); kontinentkartets visning lagres ikke.

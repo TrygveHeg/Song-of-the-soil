@@ -342,6 +342,7 @@ func overview_text() -> String:
 		"Humør: %d %% i snitt, %d i sorg" % [roundi(float(o["mood_avg"]) * 100.0), o["grieving"]],
 		"Misfornøyde husstander: %d" % o["unhappy_households"],
 		"I fareområder: %d bygg (flom), %d (ras)" % [o["flood_exposed"], o["avalanche_exposed"]],
+		year_text(settlement.get_year()),
 		"I år: %d fødsler, %d dødsfall, %d innflyttet, %d utflyttet" % [o["births_year"], o["deaths_year"],
 			o["moved_in_year"], o["moved_out_year"]],
 	]
@@ -494,6 +495,22 @@ func _placement_key(key: Key) -> bool:
 
 
 ## Statuslinja i plasseringsmodus: størrelse, kostnad, grunnmur og tastene, og grunnen om plassen ikke går
+## M18: «Året: uår (våren 10 dager sein, frost 15 dager tidlig, avling 70 %)»
+static func year_text(y: Dictionary) -> String:
+	var parts: Array[String] = []
+	var delay: int = int(y["sow_start"]) - 20
+	if delay > 0:
+		parts.append("våren %d dager sein" % delay)
+	var fs: int = y["frost_shift"]
+	if fs < 0:
+		parts.append("frost %d dager tidlig" % -fs)
+	elif fs > 0:
+		parts.append("frost %d dager sein" % fs)
+	if not is_equal_approx(float(y["yield"]), 1.0):
+		parts.append("avling %d %%" % roundi(float(y["yield"]) * 100.0))
+	return "Året: %s%s" % [y["kind"], "" if parts.is_empty() else " (" + ", ".join(parts) + ")"]
+
+
 ## M17: «Flomfare 60 %, rasfare 30 %» for fare over 5 %, ellers ""
 static func hazard_text(hz: Dictionary) -> String:
 	var parts: Array[String] = []
@@ -835,8 +852,9 @@ func _update_clock() -> void:
 	var cal := settlement.get_calendar()
 	var fart := "pause" if speed == 0 else "%d×" % speed
 	var season: String = cal["season"]
-	clock.text = "%s, dag %d – år %d   (%s)   %s" % [season.capitalize(), cal["season_day"] + 1, cal["year"] + 1, fart,
-		weather_text(settlement.get_weather())]
+	var yk: String = settlement.get_year()["kind"]   # M18: «, uår» / «, godt år»
+	clock.text = "%s, dag %d – år %d%s   (%s)   %s" % [season.capitalize(), cal["season_day"] + 1, cal["year"] + 1,
+		"" if yk == "vanlig år" else ", " + yk, fart, weather_text(settlement.get_weather())]
 
 
 ## «Regn   Varsel: 40 %, 35 %, 30 %» eller «Tørt (3 dager)   Varsel: …» (M10)

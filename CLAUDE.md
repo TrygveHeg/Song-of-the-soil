@@ -28,9 +28,10 @@ core/          Ren C++17, ingen Godot-avhengighet. All simulering og kartgenerer
                  settlement_weather.cpp (vær, hesjer, tørking og råte, M10),
                  settlement_decay.cpp (forfall og vedlikehold, M11),
                  settlement_migrate.cpp (innflytting og utflytting, M16),
-                 hazards.cpp (farekart i dalen, M17), settlement_hazards.cpp (flom og snøskred, M17)
+                 hazards.cpp (farekart i dalen, M17), settlement_hazards.cpp (flom og snøskred, M17),
+                 settlement_year.cpp (uår, M18)
   tools/         mapgen_cli.cpp – genererer kart fra kommandolinjen og skriver PPM-bilder
-  tests/         test_core.cpp (kart) og test_sim.cpp (M3–M17) – enkle tester uten rammeverk (ctest)
+  tests/         test_core.cpp (kart) og test_sim.cpp (M3–M18) – enkle tester uten rammeverk (ctest)
 extension/     GDExtension: tynt lag mellom core og Godot
   godot-cpp/     git-submodul (gren 4.5, fungerer med Godot 4.5+ inkl. 4.7)
   src/           register_types.cpp, sots_world.{h,cpp} (SotsWorld), sots_valley.{h,cpp} (SotsValley),
@@ -100,6 +101,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M15 (humør og sorg): ferdig – humør mot et mål per dag, sorg ved dødsfall i nær familie, arbeidstempo.
 - M16 (innflytting og utflytting): ferdig – triste husstander flytter, ledige hus trekker nye familier.
 - M17 (naturfarer): ferdig – flom- og rasfare som dallag, vårflom, regnflom og snøskred.
+- M18 (uår): ferdig – godt år, vanlig år eller uår med virkning på vår, frost og avling.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -189,6 +191,10 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   dalen har faren og vilkårene holder; `flood(styrke, vår)`, `avalanche()`, `hazard_at(x, y, w, h)`.
   `DeathCause::Avalanche`, hendelser 16–18. Extension: `get_hazard(x, y, w, h)`, lagene i `SotsValley`, oversikten
   `flood_exposed`/`avalanche_exposed`. Lagringsformatet er versjon 11.
+  M18: `YearKind` trekkes i `year_day` (dag 0, fra år 1, egen `year_rng_`). Bruk alltid `sow_start_day()`,
+  `frost_day_of(b)` og `year_yield()` – aldri `field_start_day`/`b.frost_day` direkte – for årets vår, frost og
+  avling. Extension: `get_year()`; byggets `frost_day`/`sow_start` er årets. Hendelse 19 (`YearOmen`).
+  Lagringsformatet er versjon 12.
 - Når Godot-editoren er åpen, er `game/bin/libsots…dll` låst. Gi den nytt navn (`.dll.old`) før
   `scons`, og slett `.old`-fila når editoren er lukket.
 - Veisøk har et telt budsjett (`SettlementParams::path_budget`, 6000 utvidede ruter per tick) i

@@ -51,6 +51,7 @@ void SotsSettlement::_bind_methods() {
                          DEFVAL(-1), DEFVAL(-1), DEFVAL(false));
     ClassDB::bind_method(D_METHOD("get_build_cost", "type_id", "w", "h", "foundation"), &SotsSettlement::get_build_cost);
     ClassDB::bind_method(D_METHOD("get_hazard", "x", "y", "w", "h"), &SotsSettlement::get_hazard);
+    ClassDB::bind_method(D_METHOD("get_year"), &SotsSettlement::get_year);
     ClassDB::bind_method(D_METHOD("set_workers", "building_id", "n"), &SotsSettlement::set_workers);
     ClassDB::bind_method(D_METHOD("get_buildings"), &SotsSettlement::get_buildings);
     ClassDB::bind_method(D_METHOD("get_building_at", "x", "y"), &SotsSettlement::get_building_at);
@@ -148,6 +149,7 @@ Dictionary SotsSettlement::get_overview() const {
     d["moved_in_year"] = o.moved_in_year;   // M16
     d["moved_out_year"] = o.moved_out_year;
     d["unhappy_households"] = o.unhappy_households;
+    d["year_kind"] = o.year_kind;                   // M18
     d["flood_exposed"] = o.flood_exposed;           // M17
     d["avalanche_exposed"] = o.avalanche_exposed;
     return d;
@@ -632,6 +634,18 @@ void SotsSettlement::place_building(const String& type_id, int x, int y, int w, 
     sim_->command_place(t, x, y, w, h, foundation);
 }
 
+Dictionary SotsSettlement::get_year() const {
+    static const char* kKinds[] = {"godt år", "vanlig år", "uår"};
+    Dictionary d;
+    const int k = ready() ? static_cast<int>(sim_->year_kind()) : 1;
+    d["kind"] = String::utf8(kKinds[k]);
+    d["sow_start"] = ready() ? sim_->sow_start_day() : 0;
+    const sots::SettlementParams& p = ready() ? sim_->params() : sots::SettlementParams{};
+    d["frost_shift"] = k == 0 ? p.good_frost_shift : k == 2 ? p.bad_frost_shift : 0;
+    d["yield"] = ready() ? sim_->year_yield() : 1.f;
+    return d;
+}
+
 Dictionary SotsSettlement::get_hazard(int x, int y, int w, int h) const {
     Dictionary d;
     const sots::Settlement::Hazard hz = ready() ? sim_->hazard_at(x, y, w, h) : sots::Settlement::Hazard{};
@@ -736,8 +750,8 @@ Array SotsSettlement::get_buildings() const {
             }
             d["field"] = field;
             d["growth"] = growth;
-            d["frost_day"] = b.frost_day;
-            d["sow_start"] = sim_->params().field_start_day;
+            d["frost_day"] = sim_->frost_day_of(b);   // M18: årets frost og vår
+            d["sow_start"] = sim_->sow_start_day();
             d["crop_days"] = t.crop_days;
             d["day"] = sim_->day_of_year();
             d["sow_ok"] = b.state == sots::BuildingState::Done && sim_->sow_allowed(b);
@@ -873,6 +887,10 @@ Array SotsSettlement::take_events() {
                              String::num_int64(e.b) + String::utf8(" åkerruter tapt");
                 break;
             }
+            case sots::EventKind::YearOmen:   // M18
+                text = String::utf8(e.a == 0 ? "Tidlig vår – det ser ut til å bli et godt år"
+                                             : "Våren kommer sent – det ser ut til å bli et uår");
+                break;
             case sots::EventKind::Avalanche:
                 text = String::utf8("Snøskred: ") + String::num_int64(e.a) + String::utf8(" bygg tatt, ") +
                        String::num_int64(e.b) + String::utf8(" omkom");

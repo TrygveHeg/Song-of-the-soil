@@ -266,6 +266,11 @@ func _initialize() -> void:
 	assert(view.hazard_text({"flood": 0.0, "avalanche": 0.2}) == "Rasfare 20 %")
 	assert(view.hazard_text({"flood": 0.01, "avalanche": 0.0}) == "")
 	assert(view.overview_text().contains("I fareområder"))
+	# M18: årets karakter i tekst
+	var bad_year: String = view.year_text({"kind": "uår", "sow_start": 30, "frost_shift": -15, "yield": 0.7})
+	assert(bad_year == "Året: uår (våren 10 dager sein, frost 15 dager tidlig, avling 70 %)", bad_year)
+	assert(view.year_text({"kind": "vanlig år", "sow_start": 20, "frost_shift": 0, "yield": 1.0}) == "Året: vanlig år")
+	assert(view.overview_text().contains("Året: vanlig år"))
 	assert(view.overview_text().contains("Humør: "), view.overview_text())
 	# M10: vær i klokkelinja, hesje i menyen og hesjepanelet
 	view._update_clock()

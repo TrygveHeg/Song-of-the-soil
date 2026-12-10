@@ -56,7 +56,8 @@ public:
     void place_building(const String& type_id, int x, int y, int w = -1, int h = -1,
                         bool foundation = false);  // kommando, utføres neste tick
     Dictionary get_build_cost(const String& type_id, int w, int h, bool foundation) const;  // M11: {timber, stone, work}
-    Dictionary get_hazard(int x, int y, int w, int h) const;   // M17: {flood, avalanche} – største fare i fotavtrykket
+    Dictionary get_hazard(int x, int y, int w, int h) const;
+    Dictionary get_year() const;   // M18: {kind, sow_start, frost_shift, yield}   // M17: {flood, avalanche} – største fare i fotavtrykket
     void set_workers(int building_id, int n);
     Array get_buildings() const;
     int get_building_at(int x, int y) const;

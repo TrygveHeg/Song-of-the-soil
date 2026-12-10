@@ -126,6 +126,8 @@ func _init() -> void:
 	assert(ov.has("flood_exposed") and ov.has("avalanche_exposed"))   # M17
 	var hz: Dictionary = s.get_hazard(0, 0, 3, 3)
 	assert(hz.has("flood") and hz.has("avalanche"))
+	var yr: Dictionary = s.get_year()   # M18: første året er vanlig
+	assert(yr["kind"] == "vanlig år" and yr["sow_start"] == 20 and yr["frost_shift"] == 0 and ov["year_kind"] == 1)
 	assert(b0.has("hay_rack") and b0.has("dryness") and b0.has("ready"))
 	assert(s.get_demolish_reason(0) != "")
 	assert(s.get_demolish_reason(99) != "")
