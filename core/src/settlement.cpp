@@ -642,12 +642,26 @@ void Settlement::step() {
                 move(i);
             }
         } else if (a.state == AgentState::Working) {
-            if (a.job.kind == JobKind::Build) build_tick(i);
-            else if (a.job.kind == JobKind::WarmUp) {
+            // M15: humøret endrer tempoet i arbeid (ikke å spise eller varme seg). Trist: hver mood_sad_every-te
+            // tick teller ikke; glad: hver mood_happy_every-te tick teller dobbelt. Egne mønstre, så «flink med
+            // hendene» ((tick + id) % handy_every) ikke kanselleres.
+            const bool paced = a.job.kind != JobKind::WarmUp && a.job.kind != JobKind::Eat;
+            const float mood = needs_[id].mood;
+            const bool sad_skip = paced && mood < p_.mood_sad - 0.005f && (tick_ + i + 2) % p_.mood_sad_every == 0;
+            const bool happy_extra = paced && mood >= p_.mood_happy - 0.005f && (tick_ + i + 1) % p_.mood_happy_every == 0;
+            if (sad_skip) {
+                // hun står og henger med hodet
+            } else if (a.job.kind == JobKind::Build) {
+                build_tick(i);
+                if (happy_extra && a.state == AgentState::Working && a.job.kind == JobKind::Build) build_tick(i);
+            } else if (a.job.kind == JobKind::WarmUp) {
                 if (needs_[id].warmth >= p_.warm_up_done || cold() <= 0 ||
                     !household_heated(founders_.people[id].household))
                     end_job(i);
-            } else if (--a.job.ticks_left <= 0) finish_work(i);
+            } else {
+                a.job.ticks_left -= happy_extra ? 2 : 1;   // aldri dobbelt finish_work
+                if (a.job.ticks_left <= 0) finish_work(i);
+            }
         }
     }
     process_paths();

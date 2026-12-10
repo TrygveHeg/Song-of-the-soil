@@ -4865,6 +4865,47 @@ static void test_fishery_collapse() {
     CHECK(s.books_ok());
 }
 
+// ---- M15 oppgave 3: arbeidstempo -----------------------------------------------------------
+static void set_all_moods(Settlement& s, float mood) {
+    for (const Person& p : s.people()) {
+        Needs n = s.needs()[p.id];
+        n.mood = mood;
+        s.debug_set_needs(p.id, n);
+    }
+}
+
+// Fisk fra ei fiskebu ved innsjøen på 3000 tick med fast humør for alle
+static long long fish_with_mood(float mood) {
+    PeopleData d = test_people_data();
+    SettlementParams p = calm_params(10);
+    p.mood_rate = 0.f;
+    Settlement s(share(fish_valley()), d, default_building_types(), 5, p);
+    CHECK(s.start(80, 80));
+    CHECK(make_done(s, "fiskebu", 97, 82, 2) >= 0);
+    set_all_moods(s, mood);
+    for (int t = 0; t < 3000; ++t) s.step();
+    return s.produced(Good::Fish);
+}
+
+static void test_mood_work_speed() {
+    const long long sad = fish_with_mood(0.2f), neutral = fish_with_mood(0.6f), happy = fish_with_mood(0.9f);
+    std::printf("humør og arbeid: trist %lld, nøytral %lld, glad %lld fisk\n", sad, neutral, happy);
+    CHECK(sad * 100 <= neutral * 85 && happy * 100 >= neutral * 108);
+    // Glade byggere gjør huset ferdig uten feil
+    PeopleData d = test_people_data();
+    SettlementParams p;
+    p.mood_rate = 0.f;
+    Settlement s(mild_valley(), d, default_building_types(), 21, p);
+    CHECK(s.start(80, 80));
+    set_all_moods(s, 0.9f);
+    s.command_place(s.type_index("tommerhus"), 90, 80);
+    s.step();
+    const int h = s.building_at(90, 80);
+    CHECK(h >= 0);
+    for (int t = 0; t < 6000 && h >= 0 && s.buildings()[h].state != BuildingState::Done; ++t) s.step();
+    CHECK(h >= 0 && s.buildings()[h].state == BuildingState::Done && s.books_ok());
+}
+
 // ---- M13 oppgave 1: byggtypen bro og plassering ------------------------------------------
 static void test_bridge_type() {
     const auto& types = default_building_types();
@@ -5499,6 +5540,7 @@ int main() {
     test_mood_target();
     test_mood_moves();
     test_grief();
+    test_mood_work_speed();
     test_fish_good();
     test_eat_fish();
     test_eat_fish_order();
