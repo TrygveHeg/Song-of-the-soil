@@ -120,6 +120,25 @@ func _initialize() -> void:
 	assert(not panel_text.contains("Venter på") and s.get_buildings()[hid]["wait"] == 0)
 	assert(panel_text.contains("Bor her: husholdning") and panel_text.contains("Senger: "), panel_text)   # M21
 	assert(s.get_buildings()[hid]["households"].size() >= 1 and s.get_overview()["cow_price"] == 60)
+	# Flyttbare vinduer: trykk og dra i byggpanelet flytter det, slipp stopper
+	var bp: Control = view.get_node("UI/Building")
+	root.size = Vector2i(1600, 900)   # headless er 64 × 64
+	bp.position = Vector2(400, 100)
+	var start_pos := bp.position
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	bp.gui_input.emit(press)
+	var drag := InputEventMouseMotion.new()
+	drag.relative = Vector2(-40, 25)
+	bp.gui_input.emit(drag)
+	assert(bp.position.distance_to(start_pos + Vector2(-40, 25)) < 0.5, str(bp.position))
+	press.pressed = false
+	bp.gui_input.emit(press)
+	bp.gui_input.emit(drag)
+	assert(bp.position.distance_to(start_pos + Vector2(-40, 25)) < 0.5)
+	view.UiDrag.move_by(bp, Vector2(-100000, -100000))   # holdes på skjermen
+	assert(bp.position.y >= 0.0 and bp.position.x + bp.size.x >= 59.0)
 	assert(view.amount_text(0.03) == "0.03" and view.amount_text(2.0) == "2.0" and view.amount_text(0.0) == "0.0")
 	assert(s.get_buildings()[hid].has("burning") and (int(s.get_calendar()["day"]) >= 180 or not s.get_buildings()[hid]["burning"]))   # ingen fyring før senhøsten
 	view.select_building(-1)
@@ -439,6 +458,30 @@ func _initialize() -> void:
 		"hovedmenyen forsvant etter en mislykket lasting")
 	assert(menu2.get_node("Center/VBox/Note").text.contains("Kunne ikke laste"))
 	menu2.queue_free()
+	await process_frame
+	# Nytt spill: kartet lages i hovedmenyen og følger med til kontinentkartet, som ikke kan endre det
+	var menu3: Control = load("res://scenes/main_menu.tscn").instantiate()
+	root.add_child(menu3)
+	await process_frame
+	menu3.show_new_page(true)
+	assert(menu3.new_page.visible and not menu3.get_node("Center").visible)
+	menu3.seed_box.value = 7
+	menu3.lofoten_pick.selected = 2
+	menu3.make_preview()
+	assert(menu3.preview.texture != null and menu3.chosen() == {"seed": 7, "options": {"lofoten": false}})
+	var made: SotsWorld = menu3._world
+	menu3.make_preview()   # samme valg: samme kart, ikke laget på nytt
+	assert(menu3._world == made)
+	var map3: Node = load("res://scenes/map_view.tscn").instantiate()
+	map3.given_world = made
+	map3.world_seed = 7
+	map3.world_options = {"lofoten": false}
+	root.add_child(map3)
+	await process_frame
+	assert(map3.world == made and map3.world_seed == 7 and map3.info.text.begins_with("Seed 7"))
+	assert(not map3.has_node("UI/Panel/VBox/Generate") and not map3.has_node("UI/Panel/VBox/SeedRow"))
+	map3.queue_free()
+	menu3.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(path)
 	# Esc uten panel eller modus åpner pausemenyen i stedet for å lukke dalen

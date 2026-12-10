@@ -29,34 +29,7 @@ layout_mode = 2
 
 [node name="Title" type="Label" parent="UI/Panel/VBox"]
 layout_mode = 2
-text = "Song Of The Soil – kontinent"
-
-[node name="SeedRow" type="HBoxContainer" parent="UI/Panel/VBox"]
-layout_mode = 2
-
-[node name="SeedLabel" type="Label" parent="UI/Panel/VBox/SeedRow"]
-layout_mode = 2
-text = "Seed"
-
-[node name="Seed" type="SpinBox" parent="UI/Panel/VBox/SeedRow"]
-layout_mode = 2
-size_flags_horizontal = 3
-max_value = 1000000.0
-value = 42.0
-
-[node name="Random" type="Button" parent="UI/Panel/VBox/SeedRow"]
-layout_mode = 2
-text = "🎲"
-
-[node name="Shape" type="OptionButton" parent="UI/Panel/VBox"]
-layout_mode = 2
-
-[node name="Lofoten" type="OptionButton" parent="UI/Panel/VBox"]
-layout_mode = 2
-
-[node name="Generate" type="Button" parent="UI/Panel/VBox"]
-layout_mode = 2
-text = "Generer"
+text = "Kontinentkart"
 
 [node name="OverlayLabel" type="Label" parent="UI/Panel/VBox"]
 layout_mode = 2

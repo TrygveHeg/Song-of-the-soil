@@ -1,5 +1,7 @@
 extends Control
 ## Hovedmeny (M7): Nytt spill (kontinentkartet), Fortsett (nyeste lagring), Last inn (liste), Avslutt.
+## «Nytt spill» åpner siden for nytt kart: seed, grunnform og øygruppe, forhåndsvisning, og «Start spillet»
+## sender det ferdige kartet til kontinentkartet (der kan kartet ikke endres).
 
 const MAP_SCENE := preload("res://scenes/map_view.tscn")
 
@@ -7,10 +9,19 @@ const MAP_SCENE := preload("res://scenes/map_view.tscn")
 @onready var load_button: Button = $Center/VBox/Load
 @onready var load_list: VBoxContainer = $Center/VBox/LoadList
 @onready var note: Label = $Center/VBox/Note
+var new_page: PanelContainer        # siden for nytt kart (bygges i kode)
+var seed_box: SpinBox
+var shape_pick: OptionButton
+var lofoten_pick: OptionButton
+var preview: TextureRect
+var preview_info: Label
+var _world: SotsWorld = null        # kartet i forhåndsvisningen
+var _world_key := ""                # seed og valg kartet ble laget med
 
 
 func _ready() -> void:
-	$Center/VBox/New.pressed.connect(start_new)
+	$Center/VBox/New.pressed.connect(func(): show_new_page(true))
+	_make_new_page()
 	continue_button.pressed.connect(continue_latest)
 	load_button.pressed.connect(show_load_list)
 	$Center/VBox/Quit.pressed.connect(func(): get_tree().quit())
@@ -19,8 +30,121 @@ func _ready() -> void:
 	load_button.disabled = none
 
 
+func show_new_page(on: bool) -> void:
+	new_page.visible = on
+	$Center.visible = not on
+
+
+func _make_new_page() -> void:
+	new_page = PanelContainer.new()
+	new_page.visible = false
+	new_page.set_anchors_preset(Control.PRESET_CENTER)
+	new_page.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	new_page.grow_vertical = Control.GROW_DIRECTION_BOTH
+	add_child(new_page)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	new_page.add_child(row)
+	var left := VBoxContainer.new()
+	left.custom_minimum_size = Vector2(320, 0)
+	left.add_theme_constant_override("separation", 8)
+	row.add_child(left)
+	var title := Label.new()
+	title.text = "Nytt kart"
+	title.add_theme_font_size_override("font_size", 28)
+	left.add_child(title)
+	var seed_row := HBoxContainer.new()
+	left.add_child(seed_row)
+	var seed_label := Label.new()
+	seed_label.text = "Seed"
+	seed_row.add_child(seed_label)
+	seed_box = SpinBox.new()
+	seed_box.max_value = 1000000
+	seed_box.value = 42
+	seed_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	seed_row.add_child(seed_box)
+	var random := Button.new()
+	random.text = "Tilfeldig"
+	random.pressed.connect(func():
+		seed_box.value = randi() % 1000000
+		make_preview())
+	seed_row.add_child(random)
+	var names := SotsWorld.new().get_shape_names()
+	shape_pick = OptionButton.new()
+	shape_pick.add_item("Grunnform: fra seed")
+	for n in names:
+		shape_pick.add_item(n)
+	left.add_child(shape_pick)
+	lofoten_pick = OptionButton.new()
+	lofoten_pick.add_item("Øygruppe: fra seed")
+	lofoten_pick.add_item("Øygruppe: ja")
+	lofoten_pick.add_item("Øygruppe: nei")
+	left.add_child(lofoten_pick)
+	var make := Button.new()
+	make.text = "Lag kart (forhåndsvisning)"
+	make.pressed.connect(make_preview)
+	left.add_child(make)
+	preview_info = Label.new()
+	preview_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	preview_info.text = "Kartet kan ikke endres etter at spillet er startet."
+	left.add_child(preview_info)
+	var start := Button.new()
+	start.name = "Start"
+	start.text = "Start spillet"
+	start.pressed.connect(start_new)
+	left.add_child(start)
+	var back := Button.new()
+	back.text = "Tilbake"
+	back.pressed.connect(func(): show_new_page(false))
+	left.add_child(back)
+	preview = TextureRect.new()
+	preview.custom_minimum_size = Vector2(320, 448)
+	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	row.add_child(preview)
+
+
+## Valgene på siden: {seed, options} slik kontinentkartet og lagringen bruker dem
+func chosen() -> Dictionary:
+	var opts := {}
+	if shape_pick.selected > 0:
+		opts["shape"] = shape_pick.get_item_text(shape_pick.selected)
+	if lofoten_pick.selected > 0:
+		opts["lofoten"] = lofoten_pick.selected == 1
+	return {"seed": int(seed_box.value), "options": opts}
+
+
+## Lager kartet for valgene (om det ikke allerede er laget) og viser det
+func make_preview() -> void:
+	var c := chosen()
+	var key := str(c)
+	if _world != null and key == _world_key:
+		return
+	_world = SotsWorld.new()
+	_world.generate(c["seed"], c["options"])
+	_world_key = key
+	preview.texture = ImageTexture.create_from_image(_world.get_terrain_image())
+	var i := _world.get_info()
+	var extra: Array = []
+	if i["lofoten"]:
+		extra.append("øygruppe")
+	extra.append_array(Array(i["features"]))
+	preview_info.text = "Grunnform: %s\nSpesialformer: %s\nStartsteder: %d\n\nKartet kan ikke endres etter at spillet er startet." % [
+		i["shape"], ", ".join(extra) if extra.size() > 0 else "ingen", _world.get_start_sites().size()]
+
+
+## Starter spillet på kartet (lager det først om forhåndsvisningen mangler eller er utdatert)
 func start_new() -> void:
-	get_tree().change_scene_to_packed(MAP_SCENE)
+	make_preview()
+	var c := chosen()
+	var map := MAP_SCENE.instantiate()
+	map.given_world = _world
+	map.world_seed = c["seed"]
+	map.world_options = c["options"]
+	var tree := get_tree()
+	tree.root.add_child(map)
+	tree.current_scene = map
+	queue_free()
 
 
 func continue_latest() -> void:

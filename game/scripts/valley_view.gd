@@ -87,6 +87,7 @@ var _saved_tick := -1              # tick ved siste lagring
 var _autosaved_year := -1
 var _speed_before_pause := 1
 var _pending_leave := Callable()
+const UiDrag := preload("res://scripts/ui_drag.gd")   # flyttbare vinduer
 const EDGE_MARGIN := 25.0                   # M20: kantknappene vises når man ser så nær kanten (ruter)
 const NEIGHBOUR_TEXT := {
 	Vector2i(0, -1): "▲ Nabodalen i nord", Vector2i(0, 1): "▼ Nabodalen i sør",
@@ -228,6 +229,8 @@ func _ready() -> void:
 	$UI/Building/VBox.add_child(buy_cow_button)
 	$UI/Building/VBox.move_child(buy_cow_button, demolish_button.get_index())
 	_make_log_panel()
+	for p in [$UI/Panel, $UI/Person, $UI/Building, $UI/GameOver, $UI/FamilyTree, $UI/Pause, $UI/Overview, log_panel]:
+		UiDrag.make_draggable(p)
 	var i := valley.get_info()
 	var deps := valley.get_deposits()
 	var dep_text := ""
@@ -304,7 +307,8 @@ func _update_edge_buttons() -> void:
 		elif d.y > 0:
 			pos.y = vs.y - sz.y - 40.0
 		elif d.x < 0:
-			pos.x = $UI/Panel.get_rect().end.x + 8.0   # til høyre for panelet
+			var pr: Rect2 = $UI/Panel.get_rect()   # til høyre for panelet om det står i veien (det kan flyttes)
+			pos.x = pr.end.x + 8.0 if pr.position.x < 200.0 and pr.position.y < pos.y + sz.y and pr.end.y > pos.y else 8.0
 		else:
 			pos.x = vs.x - sz.x - 8.0
 		b.position = pos

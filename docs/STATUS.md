@@ -178,6 +178,9 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
   Varsellinja viser «N uten hus» fra dag 150. «Kjøp ku (60 korn)» i fjøspanelet (ikke om vinteren). Byggpanelet
   viser innerster og senger. Lagringsformat 13; versjon 12 lastes fortsatt. Bakgrunn: i Trygves prøvespill frøs
   41 av 50 uten hus mens fire hus hadde ledige senger. Design: `docs/superpowers/specs/2026-12-24-m21-innerster-og-kjop-av-ku-design.md`.
+- **Fra prøvespilling – meny og vinduer:** Kartet lages i hovedmenyen («Nytt spill» med seed, grunnform, øygruppe og
+  forhåndsvisning) og kan ikke endres i spillet. Alle panelene i dalen og på kartet kan dras med musa. Røyk vises
+  bare når husene fyrer, og små forbruk vises med to desimaler. Esc på kartet lagrer bygda som venter.
 
 ## Rettet etter første kjøring i Godot
 - Forekomster i dalen: antallet fulgte bare kontinentets malmverdier, som er 0 i det meste av

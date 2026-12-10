@@ -4,6 +4,8 @@ extends Node2D
 ## Venstreklikk på land åpner dalkartet (M2) for ruta.
 ## M7: åpnes fra hovedmenyen; open_saved laster en lagret bygd (kontinentet lages på nytt fra seed og valg).
 ## Esc går tilbake til hovedmenyen.
+## Kartet lages i hovedmenyen («Nytt spill»): world_seed/world_options og eventuelt et ferdig kart (given_world)
+## settes før scenen legges inn. Uten dem lages seed 42 (testene). Kartet kan ikke endres herfra.
 ## Bygda på kartet: går man fra dalen til kartet, holdes bygda i live (skjult og stoppet). Den og lagrede bygder
 ## for samme kontinent vises med markør, og et klikk nær markøren (eller knappen «Tilbake til bygda») åpner dem.
 ## M20: fra kanten av en dal åpnes nabodalen (3 kontinentruter bort); en levende bygd venter imens.
@@ -44,12 +46,14 @@ const OVERLAYS := [
 ]
 
 const VALLEY_SCENE := preload("res://scenes/valley_view.tscn")
+const UiDrag := preload("res://scripts/ui_drag.gd")
 const MAIN_MENU := "res://scenes/main_menu.tscn"
 
 var world: SotsWorld
-var world_seed := -1               # seed og valg fra siste generering (lagres med bygda)
+var world_seed := 42               # seed og valg for kartet (settes av hovedmenyen, lagres med bygda)
 var world_options := {}
 var pending_load := {}             # settes av hovedmenyen før scenen legges inn: lagring som åpnes straks
+var given_world: SotsWorld = null  # ferdig generert kart fra hovedmenyen (ellers lages det her)
 var load_ok := false               # om pending_load ble åpnet (hovedmenyen sjekker etter add_child)
 var load_error := ""
 var _dragging := false
@@ -70,9 +74,6 @@ const MARKER_PX := 14.0            # markørens radius på skjermen; klikk innen
 @onready var terrain: Sprite2D = $Terrain
 @onready var overlay: Sprite2D = $Overlay
 @onready var camera: Camera2D = $Camera
-@onready var seed_box: SpinBox = $UI/Panel/VBox/SeedRow/Seed
-@onready var shape_pick: OptionButton = $UI/Panel/VBox/Shape
-@onready var lofoten_pick: OptionButton = $UI/Panel/VBox/Lofoten
 @onready var overlay_pick: OptionButton = $UI/Panel/VBox/OverlayPick
 @onready var info: Label = $UI/Panel/VBox/Info
 @onready var hover: Label = $UI/Hover
@@ -81,19 +82,10 @@ const MARKER_PX := 14.0            # markørens radius på skjermen; klikk innen
 
 
 func _ready() -> void:
-	world = SotsWorld.new()
-	shape_pick.add_item("Grunnform: fra seed")
-	for s in world.get_shape_names():
-		shape_pick.add_item(s)
-	lofoten_pick.add_item("Øygruppe: fra seed")
-	lofoten_pick.add_item("Øygruppe: ja")
-	lofoten_pick.add_item("Øygruppe: nei")
+	world = given_world if given_world != null else SotsWorld.new()
 	for o in OVERLAYS:
 		overlay_pick.add_item(o[0])
-	$UI/Panel/VBox/Generate.pressed.connect(_generate)
-	$UI/Panel/VBox/SeedRow/Random.pressed.connect(func():
-		seed_box.value = randi() % 1000000
-		_generate())
+	UiDrag.make_draggable($UI/Panel)
 	overlay_pick.item_selected.connect(func(_i): _update_overlay())
 	show_markers.toggled.connect(func(on): markers.visible = on)
 	markers.draw.connect(_draw_markers)
@@ -120,20 +112,23 @@ func _ready() -> void:
 		load_ok = open_saved(pending_load)
 		if not load_ok:
 			return  # hovedmenyen fjerner kartet og viser feilen
-	_generate()
+		return
+	if given_world != null and world.is_generated():
+		_show_world(0)
+	else:
+		generate_world(world_seed, world_options)
 
 
-func _generate() -> void:
-	var opts := {}
-	if shape_pick.selected > 0:
-		opts["shape"] = shape_pick.get_item_text(shape_pick.selected)
-	if lofoten_pick.selected > 0:
-		opts["lofoten"] = lofoten_pick.selected == 1
+## Lager kontinentet (bare ved start og når en lagring fra et annet kart lastes)
+func generate_world(seed: int, opts: Dictionary) -> void:
 	var t0 := Time.get_ticks_msec()
-	world_seed = int(seed_box.value)
+	world_seed = seed
 	world_options = opts
 	world.generate(world_seed, opts)
-	var ms := Time.get_ticks_msec() - t0
+	_show_world(Time.get_ticks_msec() - t0)
+
+
+func _show_world(ms: int) -> void:
 	terrain.texture = ImageTexture.create_from_image(world.get_terrain_image())
 	_update_overlay()
 	var i := world.get_info()
@@ -145,9 +140,9 @@ func _generate() -> void:
 	var regions := ""
 	for r in ["Fjordlandet", "Flatbygdene", "Nordkysten"]:
 		regions += "\n  %s: %.0f %% av landet, dyrkbarhet %.2f" % [r, st["region_share"][r] * 100.0, st["region_farmable"][r]]
-	info.text = "Grunnform: %s\nSpesialformer: %s\n%d × %d ruter, %d ms\nHøyeste topp %.0f moh%s" % [
-		i["shape"], ", ".join(extra) if extra.size() > 0 else "ingen", i["width"], i["height"], ms,
-		st["top_m"], regions]
+	info.text = "Seed %d\nGrunnform: %s\nSpesialformer: %s\n%d × %d ruter%s\nHøyeste topp %.0f moh%s" % [
+		world_seed, i["shape"], ", ".join(extra) if extra.size() > 0 else "ingen", i["width"], i["height"],
+		", %d ms" % ms if ms > 0 else "", st["top_m"], regions]
 	_refresh_saved_sites()
 	markers.queue_redraw()
 	_towns.queue_redraw()
@@ -287,18 +282,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			camera.position -= event.relative / camera.zoom
 		_show_hover()
 	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		if _home_view != null:   # bygda som venter, lagres før hovedmenyen
+			_home_view.save_now(autosave_path)
 		get_tree().change_scene_to_file(MAIN_MENU)
 
 
 ## Velger grunnform og øygruppe i menyene etter lagrede valg
-func _apply_options(opts: Dictionary) -> void:
-	shape_pick.selected = 0
-	for i in range(1, shape_pick.item_count):
-		if shape_pick.get_item_text(i) == opts.get("shape", ""):
-			shape_pick.selected = i
-	lofoten_pick.selected = 0 if not opts.has("lofoten") else (1 if opts["lofoten"] else 2)
-
-
 ## Åpner en lagret bygd: info er en rad fra SaveGame.list() eller SaveGame.read(). Lager kontinentet på nytt
 ## om seed eller valg er andre enn nå. Den nye bygda lastes før den gamle lukkes: går det galt, fortsetter
 ## den gamle (eller kartet) og feilen vises der. false om lagringen ikke kan leses eller lastes.
@@ -309,11 +298,10 @@ func open_saved(info: Dictionary) -> bool:
 		return false
 	var old_seed := world_seed
 	var old_options := world_options
+	var had_world := world.is_generated()
 	var regenerated := false
 	if not world.is_generated() or world_seed != int(data["seed"]) or world_options != data["options"]:
-		seed_box.value = data["seed"]
-		_apply_options(data["options"])
-		_generate()
+		generate_world(int(data["seed"]), data["options"])
 		regenerated = true
 	var view := _make_valley_view(world.generate_valley(data["valley_x"], data["valley_y"]))
 	add_child(view)
@@ -321,10 +309,8 @@ func open_saved(info: Dictionary) -> bool:
 		var err: String = view.last_load_error
 		remove_child(view)
 		view.queue_free()
-		if regenerated and old_seed >= 0:
-			seed_box.value = old_seed
-			_apply_options(old_options)
-			_generate()
+		if regenerated and had_world:
+			generate_world(old_seed, old_options)
 		if _valley_view != null:
 			_valley_view.camera.make_current()
 		else:

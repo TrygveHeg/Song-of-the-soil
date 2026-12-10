@@ -42,7 +42,7 @@ game/          Godot-prosjektet (åpne game/project.godot)
   scenes/        main_menu.tscn – hovedmeny og hovedscene (M7), map_view.tscn – kontinentkart (M1),
                  valley_view.tscn – dalkart (M2)
   scripts/       main_menu.gd, map_view.gd, valley_view.gd, people_data.gd (leser data/*.json),
-                 save_game.gd (lagringsfiler i user://saves/, M7),
+                 save_game.gd (lagringsfiler i user://saves/, M7), ui_drag.gd (flyttbare vinduer),
                  buildings_layer.gd (tegner bygg, tomter, stabler, stokker, åker og ved, M4–M5)
   data/          names.json, traits.json, genes.json, buildings.json (byggtyper, M4),
                  goods.json (varer, M5)
@@ -213,8 +213,12 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   M21: `Building::lodgers` (innerster); bruk `house_of(h)` (tar med innerster) – aldri `b.household == h` alene.
   `house_homeless()` (i `new_day`, `complete`, riving, `vacate_if_empty`), `house_beds_free(b)`, `living_members`.
   `command_buy_cow`/`buy_cow_problem` (0 lov, 1 ikke fjøs, 2 fullt, 3 korn, 4 vinter), `cow_price` 60, hendelse 20.
-  Extension: bygg har `households`, `beds`, `beds_free`; `buy_cow`, `get_buy_cow_reason`. Lagringsformat 13
+  Extension: bygg har `households`, `beds`, `beds_free`; `buy_cow`, `get_buy_cow_reason`; `burning` (røyk). Lagringsformat 13
   (versjon 12 lastes fortsatt, uten innerster).
+  Kartet lages i hovedmenyen («Nytt spill»: seed, grunnform, øygruppe, forhåndsvisning); `main_menu.start_new` gir
+  kartvisningen `given_world`, `world_seed`, `world_options`. Kartvisningen har ingen kartkontroller; `generate_world`
+  brukes bare ved start uten kart (testene: seed 42) og når en lagring fra et annet kart lastes. Paneler gjøres
+  flyttbare med `UiDrag.make_draggable(panel)` (ui_drag.gd).
 - Når Godot-editoren er åpen, er `game/bin/libsots…dll` låst. Gi den nytt navn (`.dll.old`) før
   `scons`, og slett `.old`-fila når editoren er lukket.
 - Veisøk har et telt budsjett (`SettlementParams::path_budget`, 6000 utvidede ruter per tick) i
