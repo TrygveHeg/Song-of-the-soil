@@ -664,8 +664,9 @@ func _update_building_panel() -> void:
 	if b["household"] >= 0:
 		var names: Array[String] = []
 		for i in settlement.get_person_count():
-			if settlement.get_person(i)["household"] == b["household"]:
-				names.append(settlement.get_person(i)["first_name"])
+			var member := settlement.get_person(i)
+			if member["household"] == b["household"]:
+				names.append(member["first_name"])
 		lines.append("Bor her: husholdning %d (%s)" % [b["household"], ", ".join(names)])
 	if b["slots"] > 0:
 		var names: Array[String] = []
@@ -827,6 +828,7 @@ func _update_person_panel() -> void:
 	if settlement == null or selected < 0:
 		return
 	var p := settlement.get_person(selected)
+	p["mood_reasons"] = settlement.get_mood_reasons(selected)
 	var t: Vector2i = p["target"]
 	var text := "%s\n%s, %d år%s\nEgenskaper: %s\nGener: %s\nHusholdning %d\n" % [
 		p["name"], p["sex"], p["age"], ", gravid" if p["pregnant"] else "",

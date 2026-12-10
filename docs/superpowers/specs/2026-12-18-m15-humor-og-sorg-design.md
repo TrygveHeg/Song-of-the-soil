@@ -65,7 +65,8 @@ arbeid, dårlig humør tregere, og spilleren kan lese hvorfor i personpanelet (�
 - `kSaveVersion = 9`; `Needs` får tre felt.
 
 ## Godot
-- Extension: `get_person` har `mood`, `grief`, `grief_for` (navn) og `mood_reasons` (tekster på norsk);
+- Extension: `get_person` har `mood`, `grief`, `grief_for` (navn); `get_mood_reasons(id)` gir grunnene (tekster på
+  norsk) og kalles bare for personpanelet (avklaring 9, rettet etter sluttgjennomgangen);
   `get_overview()` har `mood_avg`, `grieving`.
 - Personpanel: «Humør: 72 % (godt)» – godt ≥ 80 %, trist < 30 %, ellers «nøytralt» – og en linje med grunnene.
 - «Bygda»: «Humør: 68 % i snitt, 2 i sorg».

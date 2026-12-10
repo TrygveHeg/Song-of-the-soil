@@ -39,6 +39,7 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_sexes"), &SotsSettlement::get_sexes);
     ClassDB::bind_method(D_METHOD("get_ages"), &SotsSettlement::get_ages);
     ClassDB::bind_method(D_METHOD("get_person", "id"), &SotsSettlement::get_person);
+    ClassDB::bind_method(D_METHOD("get_mood_reasons", "id"), &SotsSettlement::get_mood_reasons);
     ClassDB::bind_method(D_METHOD("get_family_tree", "id"), &SotsSettlement::get_family_tree);
     ClassDB::bind_method(D_METHOD("get_person_at", "x", "y", "radius"), &SotsSettlement::get_person_at);
     ClassDB::bind_method(D_METHOD("get_path", "id"), &SotsSettlement::get_path);
@@ -426,7 +427,7 @@ Dictionary SotsSettlement::get_person(int id) const {
     d["health"] = n.health;
     d["dead"] = p.dead;
     d["death_cause"] = String::utf8(kDeathCauses[static_cast<int>(p.death_cause)]);
-    // M15: humør, sorg og grunnene, sterkeste først i den rekkefølgen kjernen gir dem
+    // M15: humør og sorg; grunnene hentes med get_mood_reasons (bare for personpanelet, avklaring 9)
     d["mood"] = n.mood;
     d["grief"] = n.grief;
     String grief_for;
@@ -435,6 +436,18 @@ Dictionary SotsSettlement::get_person(int id) const {
         grief_for = gstr(g.first_name + " " + g.patronym);
     }
     d["grief_for"] = grief_for;
+    return d;
+}
+
+// M15: grunnene til humørmålet som norske tekster, i kjernens faste rekkefølge (hus, sult, kulde, kost, sorg)
+PackedStringArray SotsSettlement::get_mood_reasons(int id) const {
+    if (!ready() || id < 0 || id >= get_person_count() || sim_->people()[id].dead) return PackedStringArray();
+    const sots::Needs& n = sim_->needs()[id];
+    String grief_for;
+    if (n.grief_for >= 0 && n.grief_for < get_person_count()) {
+        const sots::Person& g = sim_->people()[n.grief_for];
+        grief_for = gstr(g.first_name + " " + g.patronym);
+    }
     PackedStringArray reasons;
     for (const sots::MoodPart& m : sim_->mood_parts(id)) {
         switch (m.reason) {
@@ -448,8 +461,7 @@ Dictionary SotsSettlement::get_person(int id) const {
                 break;
         }
     }
-    d["mood_reasons"] = reasons;
-    return d;
+    return reasons;
 }
 
 int SotsSettlement::get_person_at(double x, double y, double radius) const {

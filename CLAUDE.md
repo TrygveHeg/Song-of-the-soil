@@ -172,8 +172,8 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   Lagringsformatet er versjon 8.
   M15: `Needs` har `mood`, `grief`, `grief_for`. `mood_parts`/`mood_target` (hundredeler) gir målet, `mood_day`
   flytter humøret (i `new_day`), `give_grief` kalles fra `kill`. Arbeidskroken i `step` gjelder `Build` og
-  tidsur-jobber unntatt `Eat`/`WarmUp`. Extension: personen har `mood`, `grief`, `grief_for` (navn),
-  `mood_reasons` (tekster); oversikten har `mood_avg`, `grieving`. Lagringsformatet er versjon 9.
+  tidsur-jobber unntatt `Eat`/`WarmUp`. Extension: personen har `mood`, `grief`, `grief_for` (navn);
+  `get_mood_reasons(id)` gir grunnene som tekster (bare for personpanelet – dyrt); oversikten har `mood_avg`, `grieving`. Lagringsformatet er versjon 9.
 - Når Godot-editoren er åpen, er `game/bin/libsots…dll` låst. Gi den nytt navn (`.dll.old`) før
   `scons`, og slett `.old`-fila når editoren er lukket.
 - Veisøk har et telt budsjett (`SettlementParams::path_budget`, 6000 utvidede ruter per tick) i

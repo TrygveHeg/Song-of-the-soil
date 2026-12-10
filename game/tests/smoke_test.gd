@@ -118,7 +118,8 @@ func _init() -> void:
 	assert(ov.has("fish") and ov["fish"] == 0)   # M14
 	assert(ov.has("mood_avg") and ov["mood_avg"] > 0.0 and ov.has("grieving") and ov["grieving"] == 0)   # M15
 	var p15: Dictionary = s.get_person(0)
-	assert(p15.has("mood") and p15.has("grief") and p15["grief_for"] == "" and p15["mood_reasons"] is PackedStringArray)   # M15
+	assert(p15.has("mood") and p15.has("grief") and p15["grief_for"] == "" and not p15.has("mood_reasons"))   # M15
+	assert(s.get_mood_reasons(0) is PackedStringArray and s.get_mood_reasons(0).size() > 0 and s.get_mood_reasons(-1).is_empty())   # M15: bare for personpanelet
 	assert(b0.has("hay_rack") and b0.has("dryness") and b0.has("ready"))
 	assert(s.get_demolish_reason(0) != "")
 	assert(s.get_demolish_reason(99) != "")
