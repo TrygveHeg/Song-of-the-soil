@@ -5379,6 +5379,37 @@ static void test_save_m14_roundtrip() {
     CHECK(load_bytes(v, old, &err) == nullptr && err == "annen versjon (7)");
 }
 
+// M15: lagring med humør og sorg; versjon 8 avvises
+static void test_save_m15_roundtrip() {
+    PeopleData d = test_people_data();
+    SettlementParams p;
+    auto v = mild_valley();
+    Settlement s(v, d, default_building_types(), 21, p);
+    CHECK(s.start(80, 80));
+    s.kill(0, DeathCause::Hunger);
+    for (int t = 0; t < 200; ++t) s.step();
+    int grieving = 0;
+    for (const Needs& n : s.needs()) grieving += n.grief > 0.f;
+    CHECK(grieving > 0);
+    const std::vector<uint8_t> bytes = s.save();
+    std::string err;
+    auto l = Settlement::load(v, test_people_data(), default_building_types(), p, bytes.data(), bytes.size(), &err);
+    CHECK(l != nullptr);
+    if (!l) return;
+    CHECK(l->state_hash() == s.state_hash() && l->save() == bytes);
+    for (size_t k = 0; k < s.needs().size(); ++k)
+        CHECK(l->needs()[k].mood == s.needs()[k].mood && l->needs()[k].grief == s.needs()[k].grief &&
+              l->needs()[k].grief_for == s.needs()[k].grief_for);
+    for (int t = 0; t < 2000; ++t) {
+        s.step();
+        l->step();
+    }
+    CHECK(l->state_hash() == s.state_hash());
+    std::vector<uint8_t> old = bytes;
+    old[4] = 8; old[5] = old[6] = old[7] = 0;
+    CHECK(load_bytes(v, old, &err) == nullptr && err == "annen versjon (8)");
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -5560,6 +5591,7 @@ int main() {
     test_bridge_deck_timber();
     test_save_m13_roundtrip();
     test_save_m14_roundtrip();
+    test_save_m15_roundtrip();
     test_buforing();
     test_seter_midsummer();
     test_cows_home();
