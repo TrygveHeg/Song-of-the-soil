@@ -2635,10 +2635,13 @@ static void test_balance_two_winters() {
         for (int i = 0; i < 50; ++i) founders_alive += !s.people()[i].dead;
         after2[run] = founders_alive / 50.0;
         Overview o = s.overview();
+        int moved = 0;   // M16
+        for (const Person& pr : s.people()) moved += pr.death_cause == DeathCause::MovedAway;
         std::printf("to vintre %s: grunnleggere i live %.0f %% etter år 1, %.0f %% etter år 2; %d lever i alt, "
-                    "korn %d (%.0f dager), ved %d, høstet %lld\n", run == 0 ? "med åker" : "uten åker",
+                    "korn %d (%.0f dager), ved %d, høstet %lld; utflyttet %d, innflyttet i år %d, humør %.2f\n",
+                    run == 0 ? "med åker" : "uten åker",
                     after1[run] * 100, after2[run] * 100, s.alive_count(), o.grain, o.food_days, o.firewood,
-                    static_cast<long long>(s.produced(Good::Grain)));
+                    static_cast<long long>(s.produced(Good::Grain)), moved, o.moved_in_year, o.mood_avg);
         CHECK(books);
     }
     CHECK(after1[0] >= 0.9 && after2[0] >= 0.9);

@@ -255,6 +255,12 @@ func _initialize() -> void:
 	assert(mood_text.contains("Humør: 72 % (nøytralt)") and mood_text.contains("har hus, i sorg etter Olav"), mood_text)
 	assert("\n".join(view.mood_lines({"mood": 0.85, "mood_reasons": []})).contains("Humør: 85 % (godt)"))
 	assert("\n".join(view.mood_lines({"mood": 0.2, "mood_reasons": ["sulten"]})).contains("Humør: 20 % (trist)"))
+	# M16: flyttevarsel og merke i slektstreet
+	var leave_text := "\n".join(view.mood_lines({"mood": 0.2, "mood_reasons": [], "leave_in_days": 12}))
+	assert(leave_text.contains("flytter om 12 dager"), leave_text)
+	assert(view.gone_mark({"dead": true, "moved": true}) == " (flyttet)" and view.gone_mark({"dead": true}) == " †")
+	assert(view.gone_mark({"dead": false, "moved": false}) == "")
+	assert(view.overview_text().contains("innflyttet") and view.overview_text().contains("Misfornøyde husstander"))
 	assert(view.overview_text().contains("Humør: "), view.overview_text())
 	# M10: vær i klokkelinja, hesje i menyen og hesjepanelet
 	view._update_clock()

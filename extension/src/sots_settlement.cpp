@@ -15,7 +15,7 @@ const char* kStateNames[] = {"ledig", "venter på vei", "går", "arbeider", "dø
 const char* kSeasonNames[] = {"vår", "sommer", "høst", "vinter"};
 const int kSeasonStart[] = {0, 60, 150, 210};
 const char* kSeasonEvents[] = {"Våren er kommet", "Sommeren er kommet", "Høsten er kommet", "Vinteren er kommet"};
-const char* kDeathCauses[] = {"", "sult", "kulde", "sult og kulde", "alderdom"};
+const char* kDeathCauses[] = {"", "sult", "kulde", "sult og kulde", "alderdom", "flyttet"};   // M16: flyttet
 const char* kGoodKeys[] = {"tommer", "ved", "korn", "stein", "hoy", "ost", "gras", "fisk"};
 static_assert(sizeof(kGoodKeys) / sizeof(kGoodKeys[0]) == sots::kGoodCount, "én nøkkel per vare");
 // Varselgrenser for varsellinja og fargene: sulten/fryser før helsen faller
@@ -144,6 +144,9 @@ Dictionary SotsSettlement::get_overview() const {
     d["cows_seter"] = o.cows_seter;       // M12
     d["mood_avg"] = o.mood_avg;           // M15
     d["grieving"] = o.grieving;
+    d["moved_in_year"] = o.moved_in_year;   // M16
+    d["moved_out_year"] = o.moved_out_year;
+    d["unhappy_households"] = o.unhappy_households;
     return d;
 }
 
@@ -346,6 +349,7 @@ Variant SotsSettlement::person_ref(int id) const {
     d["id"] = id;
     d["name"] = gstr(p.first_name + " " + p.patronym);
     d["dead"] = p.dead;
+    d["moved"] = p.death_cause == sots::DeathCause::MovedAway;   // M16
     return d;
 }
 
@@ -427,6 +431,12 @@ Dictionary SotsSettlement::get_person(int id) const {
     d["health"] = n.health;
     d["dead"] = p.dead;
     d["death_cause"] = String::utf8(kDeathCauses[static_cast<int>(p.death_cause)]);
+    // M16: flyttet, og hvor lenge husstanden har vært misfornøyd (dager igjen = leave_days − unhappy_days)
+    d["moved"] = p.death_cause == sots::DeathCause::MovedAway;
+    const int hh = p.household;
+    const int unhappy = hh >= 0 && hh < static_cast<int>(sim_->households().size()) ? sim_->households()[hh].unhappy_days : 0;
+    d["unhappy_days"] = unhappy;
+    d["leave_in_days"] = unhappy > 0 ? sim_->params().leave_days - unhappy : -1;
     // M15: humør og sorg; grunnene hentes med get_mood_reasons (bare for personpanelet, avklaring 9)
     d["mood"] = n.mood;
     d["grief"] = n.grief;
@@ -836,6 +846,14 @@ Array SotsSettlement::take_events() {
             case sots::EventKind::CowsHome:
                 text = String::utf8("Heimføring: ") + String::num_int64(e.b) + String::utf8(e.b == 1 ? " ku hjem fra " : " kyr hjem fra ") + building_label(e.a);
                 break;
+            case sots::EventKind::Emigrated:   // M16
+            case sots::EventKind::Immigrated: {
+                const sots::Person& p = sim_->people()[e.a];
+                text = gstr(p.first_name + " " + p.patronym);
+                if (e.b > 1) text += String::utf8(" og husstanden (") + String::num_int64(e.b) + ")";
+                text += String::utf8(e.kind == sots::EventKind::Emigrated ? " flyttet fra bygda" : " flyttet til bygda");
+                break;
+            }
         }
         Dictionary d;
         d["tick"] = e.tick;

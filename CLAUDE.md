@@ -26,9 +26,10 @@ core/          Ren C++17, ingen Godot-avhengighet. All simulering og kartgenerer
                  settlement_save.cpp (lagring), settlement_build.cpp (riving, M7),
                  settlement_quarry.cpp (steinbrudd, M8), settlement_barn.cpp (fjøs og kyr, M9),
                  settlement_weather.cpp (vær, hesjer, tørking og råte, M10),
-                 settlement_decay.cpp (forfall og vedlikehold, M11)
+                 settlement_decay.cpp (forfall og vedlikehold, M11),
+                 settlement_migrate.cpp (innflytting og utflytting, M16)
   tools/         mapgen_cli.cpp – genererer kart fra kommandolinjen og skriver PPM-bilder
-  tests/         test_core.cpp (kart) og test_sim.cpp (M3–M15) – enkle tester uten rammeverk (ctest)
+  tests/         test_core.cpp (kart) og test_sim.cpp (M3–M16) – enkle tester uten rammeverk (ctest)
 extension/     GDExtension: tynt lag mellom core og Godot
   godot-cpp/     git-submodul (gren 4.5, fungerer med Godot 4.5+ inkl. 4.7)
   src/           register_types.cpp, sots_world.{h,cpp} (SotsWorld), sots_valley.{h,cpp} (SotsValley),
@@ -96,6 +97,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M13 (bro): ferdig – tømmerbro over vann, områdene slås sammen og deles, folk reddes hjem.
 - M14 (fiske): ferdig – varen fisk, fiskebu ved vann, is på ferskvann om vinteren.
 - M15 (humør og sorg): ferdig – humør mot et mål per dag, sorg ved dødsfall i nær familie, arbeidstempo.
+- M16 (innflytting og utflytting): ferdig – triste husstander flytter, ledige hus trekker nye familier.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -174,6 +176,12 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   flytter humøret (i `new_day`), `give_grief` kalles fra `kill`. Arbeidskroken i `step` gjelder `Build` og
   tidsur-jobber unntatt `Eat`/`WarmUp`. Extension: personen har `mood`, `grief`, `grief_for` (navn);
   `get_mood_reasons(id)` gir grunnene som tekster (bare for personpanelet – dyrt); oversikten har `mood_avg`, `grieving`. Lagringsformatet er versjon 9.
+  M16: utflyttede er `dead` med `DeathCause::MovedAway` (`dead` betyr «ikke lenger i bygda»); `kill` og `leave`
+  deler `remove_person`. `Household::unhappy_days`; `migrate_day` (etter `mood_day`), `household_mood`,
+  `free_house`, `arrival_allowed`, `immigrate(house)`; nykommere fra `generate_newcomers` med egen generator
+  (`migrate_rng_`, trekkes bare når vilkårene holder). Hendelser 14 (`Emigrated`) og 15 (`Immigrated`), a = eldste.
+  Extension: personen har `moved`, `unhappy_days`, `leave_in_days`; slektstreet `moved`; oversikten
+  `moved_in_year`, `moved_out_year`, `unhappy_households`. Lagringsformatet er versjon 10.
 - Når Godot-editoren er åpen, er `game/bin/libsots…dll` låst. Gi den nytt navn (`.dll.old`) før
   `scons`, og slett `.old`-fila når editoren er lukket.
 - Veisøk har et telt budsjett (`SettlementParams::path_budget`, 6000 utvidede ruter per tick) i

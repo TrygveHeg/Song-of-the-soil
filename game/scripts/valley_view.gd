@@ -338,7 +338,9 @@ func overview_text() -> String:
 		"Svinn i år: %d korn" % o["spoiled_year"],
 		"Slitte bygg: %d (under 50 %%)" % o["worn"],
 		"Humør: %d %% i snitt, %d i sorg" % [roundi(float(o["mood_avg"]) * 100.0), o["grieving"]],
-		"I år: %d fødsler, %d dødsfall" % [o["births_year"], o["deaths_year"]],
+		"Misfornøyde husstander: %d" % o["unhappy_households"],
+		"I år: %d fødsler, %d dødsfall, %d innflyttet, %d utflyttet" % [o["births_year"], o["deaths_year"],
+			o["moved_in_year"], o["moved_out_year"]],
 	]
 	return "\n".join(lines)
 
@@ -380,7 +382,17 @@ static func mood_lines(p: Dictionary) -> Array[String]:
 	var reasons: Array = Array(p["mood_reasons"])
 	if reasons.size() > 0:
 		out.append("  " + ", ".join(reasons))
+	# M16: husstanden flytter etter en periode med trist snitthumør
+	if int(p.get("leave_in_days", -1)) >= 0:
+		out.append("Husstanden er misfornøyd: flytter om %d dager" % p["leave_in_days"])
 	return out
+
+
+## M16: «†» for døde, «(flyttet)» for utflyttede
+static func gone_mark(ref: Dictionary) -> String:
+	if not ref["dead"]:
+		return ""
+	return " (flyttet)" if ref.get("moved", false) else " †"
 
 
 ## Setra i byggpanelet (M12): kyrne er der fra buføring til heimføring (dag 61–150 vist fra 1)
@@ -833,7 +845,9 @@ func _update_person_panel() -> void:
 	var text := "%s\n%s, %d år%s\nEgenskaper: %s\nGener: %s\nHusholdning %d\n" % [
 		p["name"], p["sex"], p["age"], ", gravid" if p["pregnant"] else "",
 		", ".join(p["traits"]) if p["traits"].size() > 0 else "ingen", genes_text(p), p["household"]]
-	if p["dead"]:
+	if p["moved"]:
+		text += "Flyttet fra bygda"
+	elif p["dead"]:
 		text += "Død av %s" % p["death_cause"]
 	else:
 		text += "Sult:  %s\nVarme: %s\nHelse: %s\nArbeid: %s\nGjør: %s%s" % [
@@ -858,7 +872,7 @@ func _rebuild_family_buttons() -> void:
 		if r[1] == null:
 			continue
 		var b := Button.new()
-		b.text = "%s: %s%s" % [r[0], r[1]["name"], " †" if r[1]["dead"] else ""]
+		b.text = "%s: %s%s" % [r[0], r[1]["name"], gone_mark(r[1])]
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.focus_mode = Control.FOCUS_NONE
 		var id: int = r[1]["id"]
@@ -1059,7 +1073,7 @@ func show_family_tree(id: int) -> void:
 		row.add_child(label)
 		for ref in r[1]:
 			var b := Button.new()
-			b.text = "%s%s" % [ref["name"], " †" if ref["dead"] else ""]
+			b.text = "%s%s" % [ref["name"], gone_mark(ref)]
 			b.focus_mode = Control.FOCUS_NONE
 			if ref["id"] == id:
 				b.modulate = Color(1.0, 0.9, 0.3)

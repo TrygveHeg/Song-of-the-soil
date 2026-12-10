@@ -220,7 +220,7 @@ alignment = 1
 
 [node name="Text" type="Label" parent="UI/GameOver/VBox"]
 layout_mode = 2
-text = "Bygda er tom."
+text = "Bygda er tom: alle er døde eller har flyttet."
 horizontal_alignment = 1
 
 [node name="Back" type="Button" parent="UI/GameOver/VBox"]

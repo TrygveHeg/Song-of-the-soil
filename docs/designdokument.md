@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.25
+# Song Of The Soil – Designdokument v0.26
 
 *Sist oppdatert: 10. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -267,7 +267,7 @@ Etter MVP:
 14. **M13 – Bro:** Bygda kan bygge bro av tømmer over elver og smale sund, slik at folk kommer over vann de ikke kan vade, og bygdas område vokser til landet på andre siden. *(Lagt inn i v0.19 etter ønske fra Trygve.)* ✅ Ferdig i v0.20.
 15. **M14 – Fiske:** Fiskebu ved hav, innsjø eller lakseelv; fiskerne gir fisk som er mat. Ferskvann islegges om vinteren, havet ikke – kysten blir verdt mer. *(Valgt av Claude fra parkert-lista i v0.21: fiskelaget finnes allerede, og det gir en matkilde som følger landskapet og årstiden.)* ✅ Ferdig i v0.22.
 16. **M15 – Humør og sorg:** Hver nybygger har et humør som følger mat, varme, hus og variert kost, og sorg når noen i nær familie dør. Godt humør gir raskere arbeid, dårlig humør tregere. *(Valgt av Claude i v0.23: kapittelet «Nybyggere» lover allerede humør og sorg, og det knytter slekt (pilar 4) til arbeidet.)* ✅ Ferdig i v0.24.
-17. **M16 – Innflytting og utflytting:** Husholdninger som er triste lenge, flytter fra bygda; en bygd med ledig hus, mat og godt humør får nye familier. *(Valgt av Claude i v0.25 fra parkert-lista: MVP-ens tapsvilkår sier allerede «dør eller flytter», og som i SoS gir humøret da virkning på folketallet.)*
+17. **M16 – Innflytting og utflytting:** Husholdninger som er triste lenge, flytter fra bygda; en bygd med ledig hus, mat og godt humør får nye familier. *(Valgt av Claude i v0.25 fra parkert-lista: MVP-ens tapsvilkår sier allerede «dør eller flytter», og som i SoS gir humøret da virkning på folketallet.)* ✅ Ferdig i v0.26.
 
 ## Regel for endringer
 
@@ -298,6 +298,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.23:** Ny M15 Humør og sorg (fra kapittelet «Nybyggere»: dødsfall i nær familie påvirker humøret). Flytting ut av bygda ved dårlig humør er parkert. Design: `docs/superpowers/specs/2026-12-18-m15-humor-og-sorg-design.md`.
 - **v0.24:** M15 ferdig: humør som følger hus, mat, varme og variert kost, sorg når nær familie dør, og humøret endrer arbeidstempoet (±20–25 %). Neste milepæl er ikke satt.
 - **v0.25:** Ny M16 Innflytting og utflytting (fra parkert-lista «Utflytting»): husholdninger med trist snitthumør i 30 dager flytter; ledige hus trekker nye familier når humøret og maten er god. Design: `docs/superpowers/specs/2026-12-19-m16-innflytting-og-utflytting-design.md`.
+- **v0.26:** M16 ferdig: utflytting etter 30 dager med trist snitthumør i husstanden, innflytting til ledige hus når humøret (≥ 65 %) og maten (20 dager) holder, utenom vinteren. Neste milepæl er ikke satt.
 
 ## Åpne spørsmål
 

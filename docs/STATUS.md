@@ -1,4 +1,4 @@
-# Status – kartgenerering, nybyggere, økonomi, behov, familier og spillbar MVP (M0–M15)
+# Status – kartgenerering, nybyggere, økonomi, behov, familier og spillbar MVP (M0–M16)
 
 *Oppsummering for nye tråder, både i Claude Code og i claude.ai-prosjektet «Song Of The Soil».
 Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/kartgenerering-status.md`.*
@@ -139,6 +139,12 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
   dag. Glade (≥ 80 %) arbeider ≈ 20 % raskere, triste (< 30 %) ≈ 25 % tregere; spising og varming påvirkes ikke.
   Personpanelet viser humøret og grunnene, «Bygda» snitt og antall i sorg. Lagringsformat versjon 9.
   Design: `docs/superpowers/specs/2026-12-18-m15-humor-og-sorg-design.md`.
+- **M16 – Innflytting og utflytting:** En husholdning med trist snitthumør (under 30 %) i 30 dager på rad flytter
+  fra bygda; de står i slektstreet som «flyttet», gir ingen sorg og teller ikke som døde, og huset blir ledig.
+  Utenom vinteren, med et ledig hus, snitthumør minst 65 % og mat til 20 dager, kommer det med 5 % sjanse per dag
+  en ny husholdning (et par med 0–3 barn eller en enslig) som flytter inn i huset. Flyttingen har egen generator.
+  Personpanelet varsler «flytter om N dager», «Bygda» viser misfornøyde husstander og inn-/utflyttede i år.
+  Lagringsformat versjon 10. Design: `docs/superpowers/specs/2026-12-19-m16-innflytting-og-utflytting-design.md`.
 
 ## Rettet etter første kjøring i Godot
 - Forekomster i dalen: antallet fulgte bare kontinentets malmverdier, som er 0 i det meste av
@@ -151,9 +157,9 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 - Generering i bakgrunnstråd, fargeskalaer og tegnforklaring på overlegg, grunnformer fra JSON.
 - Dalkart: spillbarhetskontroll for startsteder, litt stripete bekkemønster i bratte fjordlier.
 
-## Gjenstår etter M15
-- Ny milepæl er ikke satt i designdokumentet (lista M0–M15 er ferdig).
-- Utflytting ved dårlig humør; egenskaper som endrer humøret. Sykdom; mutasjoner og innavl. Jakt, båter.
+## Gjenstår etter M16
+- Ny milepæl er ikke satt i designdokumentet (lista M0–M16 er ferdig).
+- Egenskaper som endrer humøret; enkeltpersoner (ungdom) som flytter. Sykdom; mutasjoner og innavl. Jakt, båter.
   Flytte og oppgradere bygg.
 - Lagringer med annen versjon avvises (ingen konvertering); kontinentkartets visning lagres ikke.
 - Balansen er bare sjekket for én dal (seed 42); juster etter spilling.
