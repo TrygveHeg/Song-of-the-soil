@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.23
+# Song Of The Soil – Designdokument v0.24
 
 *Sist oppdatert: 9. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -267,7 +267,7 @@ Etter MVP:
 13. **M12 – Seter og stølsdrift:** Kyrne på fjellbeite om sommeren, slik at bygda kan slå høy på heimebøen. ✅ Ferdig i v0.18.
 14. **M13 – Bro:** Bygda kan bygge bro av tømmer over elver og smale sund, slik at folk kommer over vann de ikke kan vade, og bygdas område vokser til landet på andre siden. *(Lagt inn i v0.19 etter ønske fra Trygve.)* ✅ Ferdig i v0.20.
 15. **M14 – Fiske:** Fiskebu ved hav, innsjø eller lakseelv; fiskerne gir fisk som er mat. Ferskvann islegges om vinteren, havet ikke – kysten blir verdt mer. *(Valgt av Claude fra parkert-lista i v0.21: fiskelaget finnes allerede, og det gir en matkilde som følger landskapet og årstiden.)* ✅ Ferdig i v0.22.
-16. **M15 – Humør og sorg:** Hver nybygger har et humør som følger mat, varme, hus og variert kost, og sorg når noen i nær familie dør. Godt humør gir raskere arbeid, dårlig humør tregere. *(Valgt av Claude i v0.23: kapittelet «Nybyggere» lover allerede humør og sorg, og det knytter slekt (pilar 4) til arbeidet.)*
+16. **M15 – Humør og sorg:** Hver nybygger har et humør som følger mat, varme, hus og variert kost, og sorg når noen i nær familie dør. Godt humør gir raskere arbeid, dårlig humør tregere. *(Valgt av Claude i v0.23: kapittelet «Nybyggere» lover allerede humør og sorg, og det knytter slekt (pilar 4) til arbeidet.)* ✅ Ferdig i v0.24.
 
 ## Regel for endringer
 
@@ -296,6 +296,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.21:** Ny M14 Fiske (fra parkert-lista «Fiske og båter»; båter, fiskebanker og skreifiske er fortsatt parkert). Design: `docs/superpowers/specs/2026-12-17-m14-fiske-design.md`.
 - **v0.22:** M14 ferdig: fisk som mat, fiskebu ved hav, innsjø og lakseelv, ferskvann islagt om vinteren. Neste milepæl er ikke satt.
 - **v0.23:** Ny M15 Humør og sorg (fra kapittelet «Nybyggere»: dødsfall i nær familie påvirker humøret). Flytting ut av bygda ved dårlig humør er parkert. Design: `docs/superpowers/specs/2026-12-18-m15-humor-og-sorg-design.md`.
+- **v0.24:** M15 ferdig: humør som følger hus, mat, varme og variert kost, sorg når nær familie dør, og humøret endrer arbeidstempoet (±20–25 %). Neste milepæl er ikke satt.
 
 ## Åpne spørsmål
 

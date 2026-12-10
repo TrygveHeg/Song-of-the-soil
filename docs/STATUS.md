@@ -1,4 +1,4 @@
-# Status – kartgenerering, nybyggere, økonomi, behov, familier og spillbar MVP (M0–M14)
+# Status – kartgenerering, nybyggere, økonomi, behov, familier og spillbar MVP (M0–M15)
 
 *Oppsummering for nye tråder, både i Claude Code og i claude.ai-prosjektet «Song Of The Soil».
 Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/kartgenerering-status.md`.*
@@ -133,6 +133,12 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
   per dag ved innsjø og ≈ 1,4 ved havet. Ferskvann islegges om vinteren (dag 210–364), havet ikke. Arbeidsfolk bærer
   fisken til lager som stein fra steinbruddet. Ressurslinja, lagerpanelet og «Bygda» viser fisk. Lagringsformat
   versjon 8. Design: `docs/superpowers/specs/2026-12-17-m14-fiske-design.md`.
+- **M15 – Humør og sorg:** Hver nybygger har et humør (0–1, start 0,6) som én gang per dag går 0,1 mot et mål:
+  60 % ± 10 for hus, −20 for sult (fra 0,8), −20 for kulde, +5/+10 for to/tre matvarer i bygda, minus sorg. Når
+  noen dør, får partner og foreldre 0,5 sorg, barn 0,3 og søsken 0,2 (største andel gjelder); sorgen avtar 0,01 per
+  dag. Glade (≥ 80 %) arbeider ≈ 20 % raskere, triste (< 30 %) ≈ 25 % tregere; spising og varming påvirkes ikke.
+  Personpanelet viser humøret og grunnene, «Bygda» snitt og antall i sorg. Lagringsformat versjon 9.
+  Design: `docs/superpowers/specs/2026-12-18-m15-humor-og-sorg-design.md`.
 
 ## Rettet etter første kjøring i Godot
 - Forekomster i dalen: antallet fulgte bare kontinentets malmverdier, som er 0 i det meste av
@@ -145,9 +151,10 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 - Generering i bakgrunnstråd, fargeskalaer og tegnforklaring på overlegg, grunnformer fra JSON.
 - Dalkart: spillbarhetskontroll for startsteder, litt stripete bekkemønster i bratte fjordlier.
 
-## Gjenstår etter M14
-- Ny milepæl er ikke satt i designdokumentet (lista M0–M14 er ferdig).
-- Humør, sorg og sykdom; mutasjoner og innavl. Jakt/fiske. Flytte og oppgradere bygg.
+## Gjenstår etter M15
+- Ny milepæl er ikke satt i designdokumentet (lista M0–M15 er ferdig).
+- Utflytting ved dårlig humør; egenskaper som endrer humøret. Sykdom; mutasjoner og innavl. Jakt, båter.
+  Flytte og oppgradere bygg.
 - Lagringer med annen versjon avvises (ingen konvertering); kontinentkartets visning lagres ikke.
 - Balansen er bare sjekket for én dal (seed 42); juster etter spilling.
 - Plassholdergrafikk: trær fra `tools/make_object_atlas.py`, bygg tegnes med `_draw`; byttes mot ekte sprites.

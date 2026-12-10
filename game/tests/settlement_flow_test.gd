@@ -250,6 +250,12 @@ func _initialize() -> void:
 	assert(view.get_place_reason_text("fiskebu", o + Vector2i(5, 0)).begins_with("for lite fiskevann her"))
 	assert(view.overview_text().contains("Fisk: "), view.overview_text())
 	assert(view.resources_text().contains("Fisk: "), view.resources_text())
+	# M15: humør og sorg
+	var mood_text := "\n".join(view.mood_lines({"mood": 0.72, "mood_reasons": ["har hus", "i sorg etter Olav"]}))
+	assert(mood_text.contains("Humør: 72 % (nøytralt)") and mood_text.contains("har hus, i sorg etter Olav"), mood_text)
+	assert("\n".join(view.mood_lines({"mood": 0.85, "mood_reasons": []})).contains("Humør: 85 % (godt)"))
+	assert("\n".join(view.mood_lines({"mood": 0.2, "mood_reasons": ["sulten"]})).contains("Humør: 20 % (trist)"))
+	assert(view.overview_text().contains("Humør: "), view.overview_text())
 	# M10: vær i klokkelinja, hesje i menyen og hesjepanelet
 	view._update_clock()
 	var clock_text: String = view.get_node("UI/Panel/VBox/Clock").text

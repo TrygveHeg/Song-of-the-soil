@@ -116,6 +116,9 @@ func _init() -> void:
 	assert(ov.has("worn") and ov["worn"] == 0)   # M11
 	assert(ov.has("cows_seter") and ov["cows_seter"] == 0)   # M12
 	assert(ov.has("fish") and ov["fish"] == 0)   # M14
+	assert(ov.has("mood_avg") and ov["mood_avg"] > 0.0 and ov.has("grieving") and ov["grieving"] == 0)   # M15
+	var p15: Dictionary = s.get_person(0)
+	assert(p15.has("mood") and p15.has("grief") and p15["grief_for"] == "" and p15["mood_reasons"] is PackedStringArray)   # M15
 	assert(b0.has("hay_rack") and b0.has("dryness") and b0.has("ready"))
 	assert(s.get_demolish_reason(0) != "")
 	assert(s.get_demolish_reason(99) != "")

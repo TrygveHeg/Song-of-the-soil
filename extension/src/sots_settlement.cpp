@@ -141,6 +141,8 @@ Dictionary SotsSettlement::get_overview() const {
     d["hay_drying"] = o.hay_drying;       // M10
     d["worn"] = o.worn;                   // M11
     d["cows_seter"] = o.cows_seter;       // M12
+    d["mood_avg"] = o.mood_avg;           // M15
+    d["grieving"] = o.grieving;
     return d;
 }
 
@@ -424,6 +426,29 @@ Dictionary SotsSettlement::get_person(int id) const {
     d["health"] = n.health;
     d["dead"] = p.dead;
     d["death_cause"] = String::utf8(kDeathCauses[static_cast<int>(p.death_cause)]);
+    // M15: humør, sorg og grunnene, sterkeste først i den rekkefølgen kjernen gir dem
+    d["mood"] = n.mood;
+    d["grief"] = n.grief;
+    String grief_for;
+    if (n.grief_for >= 0 && n.grief_for < get_person_count()) {
+        const sots::Person& g = sim_->people()[n.grief_for];
+        grief_for = gstr(g.first_name + " " + g.patronym);
+    }
+    d["grief_for"] = grief_for;
+    PackedStringArray reasons;
+    for (const sots::MoodPart& m : sim_->mood_parts(id)) {
+        switch (m.reason) {
+            case sots::MoodReason::House: reasons.push_back(String::utf8("har hus")); break;
+            case sots::MoodReason::NoHouse: reasons.push_back(String::utf8("uten hus")); break;
+            case sots::MoodReason::Hungry: reasons.push_back(String::utf8("sulten")); break;
+            case sots::MoodReason::Cold: reasons.push_back(String::utf8("fryser")); break;
+            case sots::MoodReason::Variety: reasons.push_back(String::utf8("variert kost")); break;
+            case sots::MoodReason::Grief:
+                reasons.push_back(grief_for.is_empty() ? String::utf8("i sorg") : String::utf8("i sorg etter ") + grief_for);
+                break;
+        }
+    }
+    d["mood_reasons"] = reasons;
     return d;
 }
 

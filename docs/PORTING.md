@@ -208,6 +208,14 @@ Design: `docs/superpowers/specs/2026-12-17-m14-fiske-design.md`, plan: `docs/sup
 - [x] Lagringsformat versjon 8
 - [x] Godot: fisk i ressurslinja, lagerpanel og «Bygda», fiskebupanel, tegning med hjell
 
+## M15 – Humør og sorg ✅
+Design: `docs/superpowers/specs/2026-12-18-m15-humor-og-sorg-design.md`, plan: `docs/superpowers/plans/2026-12-18-m15-humor-og-sorg.md`.
+- [x] Humør og humørmål i `Needs` (`mood_parts`, `mood_target`, `mood_day`)
+- [x] Sorg ved dødsfall i nær familie (`give_grief` fra `kill`), avtar per dag
+- [x] Arbeidstempo: glade tar et ekstra steg hver 5. tick, triste hopper over hver 4.
+- [x] Lagringsformat versjon 9
+- [x] Godot: humør og grunner i personpanelet, snitt og antall i sorg i «Bygda»
+
 ### Gjenstår / ideer (M9)
 1. [x] M12: seter og stølsdrift (kyrne på fjellbeite om sommeren)
 2. [ ] Kyr som egne figurer; beite som tømmes; slakt, kjøtt og skinn

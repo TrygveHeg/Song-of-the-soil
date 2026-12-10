@@ -337,6 +337,7 @@ func overview_text() -> String:
 		"Kalver i år: %d, døde kyr i år: %d" % [o["calves_year"], o["cows_died_year"]],
 		"Svinn i år: %d korn" % o["spoiled_year"],
 		"Slitte bygg: %d (under 50 %%)" % o["worn"],
+		"Humør: %d %% i snitt, %d i sorg" % [roundi(float(o["mood_avg"]) * 100.0), o["grieving"]],
 		"I år: %d fødsler, %d dødsfall" % [o["births_year"], o["deaths_year"]],
 	]
 	return "\n".join(lines)
@@ -368,6 +369,17 @@ static func fishery_lines(b: Dictionary) -> Array[String]:
 	var water := "hav" if b["fish_sea"] else "ferskvann, islagt om vinteren"
 	var out: Array[String] = ["Fiskevann: %d %% (%s)" % [roundi(float(b["fish_richness"]) * 100.0), water]]
 	out.append("Fisk i stakken: %d/%d" % [b["fish_stack"], b["fish_capacity"]])
+	return out
+
+
+## Humøret i personpanelet (M15): godt fra 80 %, trist under 30 %, ellers nøytralt; grunnene på egen linje
+static func mood_lines(p: Dictionary) -> Array[String]:
+	var pct := roundi(float(p["mood"]) * 100.0)
+	var word := "godt" if pct >= 80 else ("trist" if pct < 30 else "nøytralt")
+	var out: Array[String] = ["Humør: %d %% (%s)" % [pct, word]]
+	var reasons: Array = Array(p["mood_reasons"])
+	if reasons.size() > 0:
+		out.append("  " + ", ".join(reasons))
 	return out
 
 
@@ -825,6 +837,7 @@ func _update_person_panel() -> void:
 		text += "Sult:  %s\nVarme: %s\nHelse: %s\nArbeid: %s\nGjør: %s%s" % [
 			_bar(p["hunger"]), _bar(p["warmth"]), _bar(p["health"]), p["job"], p["task"],
 			"  → (%d, %d)" % [t.x, t.y] if p["state"] != "ledig" else ""]
+		text += "\n" + "\n".join(mood_lines(p))
 	person_text.text = text
 
 
