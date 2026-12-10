@@ -21,6 +21,7 @@ namespace sots {
 
 inline constexpr int kTicksPerSecond = 20;  // ved 1×; 3× og 10× betyr flere tick per sekund
 inline constexpr uint64_t kWeatherSeq = 0x5eed0f0a11ULL;  // M10: egen sekvens for værets generator
+inline constexpr uint64_t kMigrateSeq = 0x5eedf1777eULL;  // M16: egen sekvens for flyttingens generator
 
 enum class AgentState : uint8_t { Idle = 0, WaitingForPath = 1, Walking = 2, Working = 3, Dead = 4 };
 
@@ -76,6 +77,8 @@ struct Overview {
     int cows_seter = 0;                  // M12: kyr på setre
     float mood_avg = 0;                  // M15: snitt for levende
     int grieving = 0;                    // M15: levende med sorg over 0,05
+    int moved_in_year = 0, moved_out_year = 0;   // M16: personer i år
+    int unhappy_households = 0;          // M16: husholdninger med unhappy_days > 0
 };
 
 // Behov per person (M5), alle i [0, 1]. M15: humør (hundredeler), sorg og hvem sorgen sist gjaldt
@@ -100,7 +103,8 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  HayRotted = 8 /* a = bygg, b = antall */,
                                  HayLost = 9 /* a = bygg (-1 = båret), b = antall */,
                                  BuildingDecaying = 10 /* a = bygg */, BuildingCollapsed = 11 /* a = bygg */,
-                                 CowsToSeter = 12 /* a = seter, b = antall */, CowsHome = 13 /* a = seter, b = antall */ };
+                                 CowsToSeter = 12 /* a = seter, b = antall */, CowsHome = 13 /* a = seter, b = antall */,
+                                 Emigrated = 14 /* a = eldste, b = antall */, Immigrated = 15 /* a = eldste, b = antall */ };
 struct Event { int64_t tick; EventKind kind; int a, b; };
 
 // Årstider (M5): vår dag 0–59, sommer 60–149, høst 150–209, vinter 210–364. Dag 0 = første vårdag.
@@ -146,6 +150,10 @@ struct SettlementParams {
     float mood_rate = 0.1f, grief_decay = 0.01f, mood_happy = 0.8f, mood_sad = 0.3f, mood_hungry = 0.8f;
     float grief_partner = 0.5f, grief_lost_child = 0.5f, grief_lost_parent = 0.3f, grief_sibling = 0.2f;
     int mood_happy_every = 5, mood_sad_every = 4;
+    // M16: utflytting (trist snitthumør i husholdningen i leave_days dager) og innflytting (ledig hus, snitthumør,
+    // mat i dager; sjanse per dag til og med arrive_last_day)
+    float leave_mood = 0.3f, arrive_mood = 0.65f, arrive_food_days = 20.f, arrive_per_day = 0.05f;
+    int leave_days = 30, arrive_last_day = 209;
     float fish_min = 0.1f;     // M14: minste fiskevann for ei fiskebu
     int fish_radius = 6, fish_min_tiles = 4;
     // M12: seterperioden (buføring fra buforing_day, heimføring heimforing_day) og melk på setra
@@ -246,6 +254,16 @@ public:
     int mood_target(int id) const;
     void mood_day();
     void give_grief(int dead);   // M15: kalles fra kill
+    // M16: flytting (settlement_migrate.cpp). household_mood: snitt for levende i hundredeler (-1 uten levende);
+    // free_house: ledig ferdig bolig med lavest id (-1 = ingen); leave: personen flytter (som død, uten sorg)
+    int household_mood(int household) const;
+    int free_house() const;
+    bool arrival_allowed() const;                     // vilkårene for innflytting (uten sjansen)
+    void migrate_day();
+    void leave(int id);
+    int immigrate(int house);                         // ny husholdning i huset; gir husholdningens id
+    int moved_in_year() const { return moved_in_year_; }
+    int moved_out_year() const { return moved_out_year_; }
     // M14: fiskevann for ei fiskebu: vannruter med fisk innen fish_radius (Chebyshev) fra fotavtrykket – snitt,
     // antall og om flest er hav. fishery_ok er sann for andre typer.
     FishingWater fishing_water(int type, int x, int y, int w = -1, int h = -1) const;
@@ -357,6 +375,7 @@ public:
     int house_of(int household) const;                // ferdig hus med husholdningen, ellers -1
     bool household_heated(int household) const;      // huset har ved eller brant ved siste dag
     void kill(int id, DeathCause cause);              // slipper jobb, last og arbeidsplass
+    void remove_person(int id, DeathCause cause);     // M16: felles for død og utflytting (uten hendelse og sorg)
     int reservation_count() const;                    // reserverte trær + stokker (tester)
     const std::vector<Person>& people() const { return founders_.people; }
     const std::vector<Household>& households() const { return founders_.households; }
@@ -489,6 +508,8 @@ private:
     SettlementParams p_;
     Pcg32 rng_;
     Pcg32 weather_rng_;              // M10: egen generator, så været ikke endrer annen tilfeldighet
+    Pcg32 migrate_rng_;              // M16: egen generator for innflytting
+    int moved_in_year_ = 0, moved_out_year_ = 0;   // M16: nullstilles dag 0
     Weather weather_ = Weather::Dry;
     int dry_streak_ = 1, wet_streak_ = 0;
     float wetness_ = 0;

@@ -9,8 +9,9 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 9;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
-                                       // M11: størrelse, grunnmur, tilstand og vedlikehold; M12: beite (seter bruker fjøsets felt); M13: bro; M14: fisk; M15: humør og sorg
+constexpr uint32_t kSaveVersion = 10;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
+                                       // M11: størrelse, grunnmur, tilstand og vedlikehold; M12: beite (seter bruker fjøsets felt); M13: bro; M14: fisk; M15: humør og sorg;
+                                       // M16: flytting (generator, årstall, misfornøyde dager)
 
 void put_goods(ByteWriter& w, const Goods& g) {
     for (int v : g) w.i32(v);
@@ -255,6 +256,9 @@ std::vector<uint8_t> Settlement::save() const {
     // M10: vær og værets generator
     w.u64(weather_rng_.raw_state()); w.u64(weather_rng_.raw_inc());
     w.u8(static_cast<uint8_t>(weather_)); w.i32(dry_streak_); w.i32(wet_streak_); w.f32(wetness_);
+    // M16: flyttingens generator og årstall
+    w.u64(migrate_rng_.raw_state()); w.u64(migrate_rng_.raw_inc());
+    w.i32(moved_in_year_); w.i32(moved_out_year_);
     put_grid(w, objects_);
     put_grid(w, cost_);
     put_grid(w, regions_);
@@ -269,6 +273,7 @@ std::vector<uint8_t> Settlement::save() const {
         put_ints(bw, h.members);
         bw.i32(h.home_x);
         bw.i32(h.home_y);
+        bw.i32(h.unhappy_days);   // M16
     });
     put_list(w, agents_, put_agent);
     put_list(w, needs_, [](ByteWriter& bw, const Needs& n) {
@@ -331,6 +336,12 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
         s->dry_streak_ = r.i32(); s->wet_streak_ = r.i32(); s->wetness_ = r.f32();
         if (wt > 2 || s->dry_streak_ < 0 || s->wet_streak_ < 0) return fail("ugyldig vær");
     }
+    {   // M16
+        const uint64_t ms = r.u64(), mi = r.u64();
+        s->migrate_rng_.set_raw(ms, mi);
+        s->moved_in_year_ = r.i32(); s->moved_out_year_ = r.i32();
+        if (s->moved_in_year_ < 0 || s->moved_out_year_ < 0) return fail("filen er ødelagt");
+    }
     s->objects_ = get_grid<uint8_t>(r);
     s->cost_ = get_grid<float>(r);
     s->regions_ = get_grid<int32_t>(r);
@@ -346,8 +357,9 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
         hh.members = get_ints(br);
         hh.home_x = br.i32();
         hh.home_y = br.i32();
+        hh.unhappy_days = br.i32();   // M16
         return hh;
-    }, 20);
+    }, 24);
     s->agents_ = get_list<Agent>(r, get_agent, 32);
     s->needs_ = get_list<Needs>(r, [](ByteReader& br) {
         Needs nd;

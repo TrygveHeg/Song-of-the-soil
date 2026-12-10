@@ -31,6 +31,7 @@ add_library(sots_core STATIC
   src/settlement_barn.cpp
   src/settlement_weather.cpp
   src/settlement_decay.cpp
+  src/settlement_migrate.cpp
 )
 target_include_directories(sots_core PUBLIC include)
 if(MSVC)

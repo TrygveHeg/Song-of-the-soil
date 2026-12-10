@@ -14,7 +14,8 @@ inline constexpr int64_t kTicksPerYear = 24000;  // et år ≈ 20 min ved 1× (2
 inline constexpr int64_t kTicksPerLifeYear = 6000;
 
 enum class Sex : uint8_t { Male = 0, Female = 1 };
-enum class DeathCause : uint8_t { None = 0, Hunger = 1, Cold = 2, Both = 3, OldAge = 4 };  // M5, M6
+enum class DeathCause : uint8_t { None = 0, Hunger = 1, Cold = 2, Both = 3, OldAge = 4,
+                                  MovedAway = 5 /* M16: flyttet fra bygda */ };  // M5, M6
 
 struct MaleName { std::string name; std::string genitive; };  // tom genitive → regel (navn + «s»)
 
@@ -39,7 +40,8 @@ struct Person {
     int household = -1, mother = -1, father = -1, partner = -1;
     std::vector<int> children;
     Genome genome;
-    bool dead = false;                    // M5: døde blir liggende i datamodellen (slektstre i M6)
+    bool dead = false;                    // M5: døde blir liggende i datamodellen (slektstre i M6);
+                                          // M16: også utflyttede (death_cause MovedAway) – «ikke lenger i bygda»
     int64_t death_tick = -1;
     DeathCause death_cause = DeathCause::None;
     int64_t pregnant_until = -1;          // M6: tick for fødselen, −1 = ikke gravid
@@ -48,7 +50,12 @@ struct Person {
     bool stunted = false;                 // sultet i oppveksten: sterk og frisk kommer ikke til uttrykk
 };
 
-struct Household { int id = -1; std::vector<int> members; int home_x = 0, home_y = 0; };
+struct Household {
+    int id = -1;
+    std::vector<int> members;
+    int home_x = 0, home_y = 0;
+    int unhappy_days = 0;   // M16: dager i strekk med trist snitthumør
+};
 
 struct Founders { std::vector<Person> people; std::vector<Household> households; };
 
@@ -63,6 +70,10 @@ bool gene_expressed(const Genome& g, int gene);
 std::vector<int> traits_from_genome(const PeopleData& data, const Genome& g, Pcg32& rng);
 // Barnet får ett tilfeldig allel fra mor og ett fra far for hvert gen
 Genome inherit_genome(const Genome& mother, const Genome& father, Pcg32& rng);
+
+// M16: en innflyttet husholdning – et par (65 %) med 0–3 barn eller en enslig. id, mother, father, partner og
+// children er indekser i den returnerte lista; household er −1.
+std::vector<Person> generate_newcomers(const PeopleData& data, int64_t now_tick, Pcg32& rng);
 
 // Grunnleggerne av en bosetting: count personer i 10–14 husholdninger
 Founders generate_founders(const PeopleData& data, int count, int64_t now_tick, Pcg32& rng);

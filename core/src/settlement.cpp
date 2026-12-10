@@ -14,7 +14,7 @@ Settlement::Settlement(std::shared_ptr<const Valley> v, const PeopleData& data, 
 
 Settlement::Settlement(std::shared_ptr<const Valley> v, const PeopleData& data, std::vector<BuildingType> types,
                        uint64_t seed, const SettlementParams& p, std::vector<GoodType> goods)
-    : v_(std::move(v)), data_(data), p_(p), rng_(seed), weather_rng_(seed, kWeatherSeq), types_(std::move(types)), goods_(std::move(goods)) {}
+    : v_(std::move(v)), data_(data), p_(p), rng_(seed), weather_rng_(seed, kWeatherSeq), migrate_rng_(seed, kMigrateSeq), types_(std::move(types)), goods_(std::move(goods)) {}
 
 bool Settlement::passable(int x, int y) const { return cost_.inside(x, y) && !std::isinf(cost_(x, y)); }
 
@@ -101,6 +101,7 @@ bool Settlement::start(int origin_x, int origin_y) {
     needs_.assign(founders_.people.size(), Needs{});
     for (Needs& n : needs_) n.hunger = static_cast<float>(rng_.uniform()) * p_.start_hunger_max;
     events_.clear();
+    moved_in_year_ = moved_out_year_ = 0;   // M16
     last_day_ = 0;
     tick_ = 0;
     place_start_store();
@@ -792,6 +793,13 @@ uint64_t Settlement::state_hash() const {
     mix(&grain_spoiled_year_, sizeof grain_spoiled_year_);
     mix(&deaths_year_, sizeof deaths_year_);
     for (int v : {loose_cows_, loose_hungry_days_, calves_year_, cows_died_year_}) mix(&v, sizeof v);   // M9
+    // M16: flytting
+    const uint64_t mr = migrate_rng_.raw_state();
+    mix(&mr, sizeof mr);
+    for (int v : {moved_in_year_, moved_out_year_}) mix(&v, sizeof v);
+    const size_t households = founders_.households.size();
+    mix(&households, sizeof households);
+    for (const Household& hh : founders_.households) mix(&hh.unhappy_days, sizeof hh.unhappy_days);
     return h;
 }
 

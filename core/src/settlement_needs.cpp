@@ -117,6 +117,15 @@ int Settlement::reservation_count() const {
 }
 
 void Settlement::kill(int id, DeathCause cause) {
+    if (founders_.people[id].dead) return;
+    remove_person(id, cause);
+    events_.push_back({tick_, EventKind::Death, id, static_cast<int>(cause)});
+    ++deaths_year_;
+    give_grief(id);   // M15
+    vacate_if_empty(founders_.people[id].household);
+}
+
+void Settlement::remove_person(int id, DeathCause cause) {
     Person& p = founders_.people[id];
     if (p.dead) return;
     Agent& a = agents_[id];
@@ -139,10 +148,6 @@ void Settlement::kill(int id, DeathCause cause) {
     p.dead = true;
     p.death_tick = tick_;
     p.death_cause = cause;
-    events_.push_back({tick_, EventKind::Death, id, static_cast<int>(cause)});
-    ++deaths_year_;
-    give_grief(id);   // M15
-    vacate_if_empty(p.household);
 }
 
 float Settlement::hunger_rate(int id) const {
@@ -216,6 +221,9 @@ Overview Settlement::overview() const {
         }
         if (n > 0) o.mood_avg = static_cast<float>(sum / n);
     }
+    o.moved_in_year = moved_in_year_;   // M16
+    o.moved_out_year = moved_out_year_;
+    for (const Household& h : founders_.households) o.unhappy_households += h.unhappy_days > 0;
     o.hay_per_day = o.cows * p_.hay_per_cow_day;
     if (o.hay_per_day > 0) o.hay_days = o.hay / o.hay_per_day;
     o.calves_year = calves_year_;
@@ -255,6 +263,7 @@ void Settlement::spoil_day() {
 
 void Settlement::new_day() {
     if (day_of_year() == 0) births_year_ = deaths_year_ = grain_spoiled_year_ = calves_year_ = cows_died_year_ = 0;
+    if (day_of_year() == 0) moved_in_year_ = moved_out_year_ = 0;
     weather_day();
     hay_day();
     spoil_day();
@@ -265,6 +274,7 @@ void Settlement::new_day() {
     pregnancy_day();
     decay_day();   // M11
     mood_day();    // M15
+    migrate_day(); // M16
     const int d = day_of_year();
     if (d == 0 || d == 60 || d == 150 || d == 210)
         events_.push_back({tick_, EventKind::NewSeason, static_cast<int>(season()), 0});

@@ -89,6 +89,56 @@ struct Builder {
 
 }  // namespace
 
+std::vector<Person> generate_newcomers(const PeopleData& data, int64_t now_tick, Pcg32& rng) {
+    std::vector<Person> out;
+    if (data.male.empty() || data.female.empty()) return out;
+    auto add = [&](Sex sex, int age) {
+        Person p;
+        p.id = static_cast<int>(out.size());
+        p.sex = sex;
+        if (sex == Sex::Male) p.first_name = data.male[rng.integers(0, static_cast<int>(data.male.size()))].name;
+        else p.first_name = data.female[rng.integers(0, static_cast<int>(data.female.size()))];
+        p.birth_tick = now_tick - static_cast<int64_t>(age) * kTicksPerLifeYear -
+                       rng.integers(0, static_cast<int>(kTicksPerLifeYear));
+        for (int a : data.gene_allele_counts)
+            p.genome.genes.push_back({static_cast<uint8_t>(rng.integers(0, a)), static_cast<uint8_t>(rng.integers(0, a))});
+        p.traits = traits_from_genome(data, p.genome, rng);
+        out.push_back(p);
+        return p.id;
+    };
+    auto random_patronym = [&](int id) {
+        out[id].patronym = patronym(data.male[rng.integers(0, static_cast<int>(data.male.size()))], out[id].sex);
+    };
+    if (rng.uniform() >= 0.65) {   // enslig
+        const int id = add(rng.uniform() < 0.5 ? Sex::Male : Sex::Female, rng.integers(18, 36));
+        random_patronym(id);
+        return out;
+    }
+    const int mother_age = rng.integers(18, 41);
+    const int father_age = std::clamp(mother_age + rng.integers(-3, 9), 18, 50);
+    const int fa = add(Sex::Male, father_age);
+    random_patronym(fa);
+    const int mo = add(Sex::Female, mother_age);
+    random_patronym(mo);
+    out[fa].partner = mo;
+    out[mo].partner = fa;
+    const int kids = mother_age >= 20 ? rng.integers(0, 4) : 0;
+    const int max_kid_age = std::min(14, mother_age - 18);
+    MaleName father_name{out[fa].first_name, ""};
+    for (const MaleName& m : data.male)
+        if (m.name == out[fa].first_name) { father_name = m; break; }
+    for (int k = 0; k < kids; ++k) {
+        const Sex s = rng.uniform() < 0.5 ? Sex::Male : Sex::Female;
+        const int c = add(s, rng.integers(0, max_kid_age + 1));
+        out[c].mother = mo;
+        out[c].father = fa;
+        out[c].patronym = patronym(father_name, s);
+        out[fa].children.push_back(c);
+        out[mo].children.push_back(c);
+    }
+    return out;
+}
+
 Founders generate_founders(const PeopleData& data, int count, int64_t now_tick, Pcg32& rng) {
     Builder b{data, now_tick, rng, {}};
     if (data.male.empty() || data.female.empty() || count <= 0) return b.f;

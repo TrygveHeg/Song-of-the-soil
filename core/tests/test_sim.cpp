@@ -2076,6 +2076,7 @@ static SettlementParams calm_params(int count = 50) {
     p.settler_count = count;
     p.fertility_per_year = 0.f;
     p.pair_per_year = 0.f;
+    p.leave_days = 1 << 30;   // M16: husløse etterlatte i sorg ville ellers flytte før de dør av alder
     return p;
 }
 
@@ -5410,6 +5411,197 @@ static void test_save_m15_roundtrip() {
     CHECK(load_bytes(v, old, &err) == nullptr && err == "annen versjon (8)");
 }
 
+// ---- M16: innflytting og utflytting ------------------------------------------------------
+static void set_household_mood(Settlement& s, int household, float mood) {
+    for (int m : s.households()[household].members) {
+        Needs n = s.needs()[m];
+        n.mood = mood;
+        s.debug_set_needs(m, n);
+    }
+}
+
+static void test_emigration() {
+    PeopleData d = test_people_data();
+    SettlementParams p;
+    p.mood_rate = 0.f;
+    Settlement s(mild_valley(), d, default_building_types(), 21, p);
+    CHECK(s.start(80, 80));
+    const int house = make_done(s, "tommerhus", 90, 80, 0);
+    CHECK(house >= 0 && s.buildings()[house].household == 0);
+    std::vector<int> members;
+    for (int m : s.households()[0].members)
+        if (!s.people()[m].dead) members.push_back(m);
+    CHECK(!members.empty());
+    set_household_mood(s, 0, 0.2f);
+    CHECK(s.household_mood(0) == 20);
+    std::vector<Event> ev;
+    for (int k = 0; k < 29; ++k) {
+        next_day(s);
+        auto e = s.take_events();
+        ev.insert(ev.end(), e.begin(), e.end());
+    }
+    CHECK(s.households()[0].unhappy_days == 29);
+    for (int m : members) CHECK(!s.people()[m].dead);
+    CHECK(s.overview().unhappy_households == 1);
+    next_day(s);
+    auto e = s.take_events();
+    ev.insert(ev.end(), e.begin(), e.end());
+    for (int m : members) CHECK(s.people()[m].dead && s.people()[m].death_cause == DeathCause::MovedAway);
+    CHECK(count_events(ev, EventKind::Emigrated) == 1);
+    for (const Event& x : ev) {
+        if (x.kind == EventKind::Emigrated) CHECK(x.b == static_cast<int>(members.size()));
+        if (x.kind == EventKind::Death) CHECK(std::find(members.begin(), members.end(), x.a) == members.end());
+    }
+    const Overview o = s.overview();
+    CHECK(o.moved_out_year == static_cast<int>(members.size()) && o.deaths_year == count_events(ev, EventKind::Death));
+    CHECK(o.unhappy_households == 0);
+    for (const Needs& n : s.needs())    // ingen sorg ved flytting (andre kan ha dødd av alder)
+        CHECK(std::find(members.begin(), members.end(), n.grief_for) == members.end());
+    const int next = s.buildings()[house].household;           // huset går til en husløs husholdning
+    CHECK(next > 0);
+    CHECK(s.households()[0].unhappy_days == 0);
+    CHECK(s.books_ok());
+    std::printf("utflytting: %zu flyttet etter 30 triste dager, huset til husholdning %d\n", members.size(), next);
+}
+
+static void test_unhappy_reset() {
+    PeopleData d = test_people_data();
+    SettlementParams p;
+    p.mood_rate = 0.f;
+    Settlement s(mild_valley(), d, default_building_types(), 21, p);
+    CHECK(s.start(80, 80));
+    set_household_mood(s, 0, 0.2f);
+    for (int k = 0; k < 20; ++k) next_day(s);
+    CHECK(s.households()[0].unhappy_days == 20);
+    set_household_mood(s, 0, 0.3f);   // 30 % er ikke trist
+    next_day(s);
+    CHECK(s.households()[0].unhappy_days == 0);
+    // Snittet teller: ett trist medlem av flere holder ikke
+    if (s.households()[0].members.size() >= 2) {
+        Needs n = s.needs()[s.households()[0].members[0]];
+        n.mood = 0.0f;
+        s.debug_set_needs(s.households()[0].members[0], n);
+        CHECK(s.household_mood(0) >= 0);
+    }
+}
+
+// Én husholdning med et ferdig hus og ett ledig hus; alle glade
+static std::unique_ptr<Settlement> arrival_setup(SettlementParams p, int& spare) {
+    p.mood_rate = 0.f;
+    p.arrive_per_day = 1.f;
+    p.settler_count = 2;
+    auto s = std::make_unique<Settlement>(mild_valley(), test_people_data(), default_building_types(), 21, p);
+    CHECK(s->start(80, 80));
+    CHECK(s->households().size() == 1);
+    const int a = make_done(*s, "tommerhus", 90, 80, 0);
+    spare = make_done(*s, "tommerhus", 90, 90, 0);
+    CHECK(a >= 0 && spare >= 0 && s->buildings()[a].household == 0 && s->buildings()[spare].household < 0);
+    CHECK(s->free_house() == spare);
+    set_household_mood(*s, 0, 0.8f);
+    s->take_events();
+    return s;
+}
+
+static void test_immigration() {
+    int spare = -1;
+    auto s = arrival_setup(SettlementParams{}, spare);
+    const int before = s->alive_count();
+    CHECK(s->arrival_allowed());
+    next_day(*s);
+    const auto ev = s->take_events();
+    CHECK(count_events(ev, EventKind::Immigrated) == 1);
+    CHECK(s->households().size() == 2 && s->buildings()[spare].household == 1);
+    const int came = s->alive_count() - before;
+    CHECK(came >= 1 && came <= 5);
+    CHECK(s->overview().moved_in_year == came);
+    for (int m : s->households()[1].members) {
+        const Person& pr = s->people()[m];
+        CHECK(!pr.dead && pr.household == 1 && pr.id == m);
+        CHECK(s->life_age(m) >= 0 && s->life_age(m) <= 50);
+        if (pr.partner >= 0) CHECK(s->people()[pr.partner].partner == m);
+        if (pr.mother >= 0) {
+            const auto& ch = s->people()[pr.mother].children;
+            CHECK(std::find(ch.begin(), ch.end(), m) != ch.end());
+            CHECK(s->people()[pr.mother].household == 1);
+        }
+        CHECK(std::abs(s->needs()[m].mood - 0.6f) < 1e-4f);
+    }
+    for (const Event& e : ev)
+        if (e.kind == EventKind::Immigrated) CHECK(e.b == came && s->people()[e.a].household == 1);
+    // Ikke flere ledige hus: ingen flere
+    next_day(*s);
+    CHECK(count_events(s->take_events(), EventKind::Immigrated) == 0 && s->households().size() == 2);
+    CHECK(s->books_ok());
+    std::printf("innflytting: %d personer i det ledige huset\n", came);
+}
+
+static void test_immigration_blocked() {
+    {   // Om vinteren
+        int spare = -1;
+        auto s = arrival_setup(SettlementParams{}, spare);
+        s->debug_set_tick(kTicksPerYear * 215 / 365);
+        next_day(*s);
+        CHECK(!s->arrival_allowed() && s->households().size() == 1);
+    }
+    {   // Uten mat
+        SettlementParams p;
+        p.start_goods = {30, 40, 0, 0, 0, 0};
+        int spare = -1;
+        auto s = arrival_setup(p, spare);
+        next_day(*s);
+        CHECK(!s->arrival_allowed() && s->households().size() == 1);
+    }
+    {   // Nøytralt humør
+        int spare = -1;
+        auto s = arrival_setup(SettlementParams{}, spare);
+        set_household_mood(*s, 0, 0.6f);
+        next_day(*s);
+        CHECK(!s->arrival_allowed() && s->households().size() == 1);
+    }
+    {   // Sjansen trekkes fra egen generator: hovedgeneratoren er lik med og uten innflytting
+        SettlementParams p;
+        int spare = -1;
+        auto a = arrival_setup(p, spare);
+        p.arrive_per_day = 0.f;
+        auto b = arrival_setup(p, spare);
+        b->debug_set_tick(a->tick());
+        CHECK(a->rng_state() == b->rng_state());
+    }
+}
+
+static void test_save_m16_roundtrip() {
+    PeopleData d = test_people_data();
+    SettlementParams p;
+    int spare = -1;
+    auto s = arrival_setup(p, spare);
+    next_day(*s);
+    CHECK(s->households().size() == 2);
+    set_household_mood(*s, 0, 0.1f);
+    for (int k = 0; k < 3; ++k) next_day(*s);
+    CHECK(s->households()[0].unhappy_days == 3);
+    const std::vector<uint8_t> bytes = s->save();
+    std::string err;
+    SettlementParams lp = p;
+    lp.mood_rate = 0.f;
+    lp.arrive_per_day = 1.f;
+    lp.settler_count = 2;
+    auto v = mild_valley();
+    auto l = Settlement::load(v, d, default_building_types(), lp, bytes.data(), bytes.size(), &err);
+    CHECK(l != nullptr);
+    if (!l) return;
+    CHECK(l->save() == bytes);
+    CHECK(l->households()[0].unhappy_days == 3 && l->overview().moved_in_year == s->overview().moved_in_year);
+    CHECK(l->state_hash() == s->state_hash());
+    for (int t = 0; t < 3000; ++t) {
+        s->step();
+        l->step();
+    }
+    CHECK(l->state_hash() == s->state_hash());
+    std::vector<uint8_t> old = bytes;
+    old[4] = 9; old[5] = old[6] = old[7] = 0;
+    CHECK(load_bytes(v, old, &err) == nullptr && err == "annen versjon (9)");
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -5602,6 +5794,11 @@ int main() {
     test_grazing_reset();
     test_grazing_no_meadow();
     test_save_m12_roundtrip();
+    test_emigration();
+    test_unhappy_reset();
+    test_immigration();
+    test_immigration_blocked();
+    test_save_m16_roundtrip();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;
