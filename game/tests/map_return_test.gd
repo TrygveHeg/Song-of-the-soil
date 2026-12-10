@@ -1,0 +1,70 @@
+extends SceneTree
+## Tilbake til bygda fra kontinentkartet: bygda holdes i live mens kartet vises, markøren treffes med litt slingring,
+## og en annen dal åpnes først etter spørsmål og autolagring. Headless.
+## Kjør: godot --headless --path game --script res://tests/map_return_test.gd
+
+const MAP_SCENE := preload("res://scenes/map_view.tscn")
+const TEST_SAVE := "user://saves/karttest.sots"
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var map := MAP_SCENE.instantiate()
+	map.autosave_path = TEST_SAVE
+	root.add_child(map)
+	await process_frame
+	var w: SotsWorld = map.world
+	var starts: Array = w.get_start_sites()
+	var cell := Vector2i(starts[0]["x"], starts[0]["y"])
+	var other := Vector2i(starts[1]["x"], starts[1]["y"])
+	map.open_cell(cell)
+	var view: Node = map._valley_view
+	assert(view != null and view.cell() == cell)
+	assert(view.settle_at(Vector2i(500, 500)))
+	view.settlement.step(200)
+	var tick: int = view.settlement.get_tick()
+	# Til kartet: bygda lever, skjult og stoppet; markør og knapp finnes
+	view.leave_to_map()
+	assert(map._valley_view == null and map._home_view == view and is_instance_valid(view))
+	assert(not view.visible and view.process_mode == Node.PROCESS_MODE_DISABLED)
+	assert(map._home_button.visible and map.home_cell() == cell and map.terrain.visible)
+	assert(map.camera.position.distance_to(map.cell_center(cell)) < 1.0)
+	for _i in 5:
+		await process_frame
+	assert(view.settlement.get_tick() == tick)   # står stille mens kartet vises
+	# Treff: nær markøren, også et stykke utenfor ruta; bom langt unna
+	var c: Vector2 = map.cell_center(cell)
+	assert(map._near(c + Vector2(6, 0), cell) and not map._near(c + Vector2(200, 0), cell))
+	map.click_map(c + Vector2(5, 3))
+	assert(map._valley_view == view and view.visible and map._home_view == null and not map._home_button.visible)
+	assert(view.settlement.get_tick() == tick)
+	# Knappen virker også
+	view.leave_to_map()
+	map.return_home()
+	assert(map._valley_view == view and view.visible)
+	# En annen dal mens bygda venter: spør først, lagrer så og åpner den nye
+	view.leave_to_map()
+	map.click_map(map.cell_center(other))
+	assert(map._leave_dialog.visible and map._valley_view == null and map._home_view == view)
+	map._leave_dialog.hide()
+	map._on_leave_confirmed()
+	assert(map._home_view == null and map._valley_view != null and map._valley_view.cell() == other)
+	var saved := SaveGame.read(TEST_SAVE)
+	assert(not saved.is_empty() and Vector2i(saved["valley_x"], saved["valley_y"]) == cell and saved["tick"] == tick)
+	# Den lagrede bygda får markør på kartet og kan åpnes derfra
+	map._valley_view.leave_to_map()   # ny dal uten bygd: lukkes
+	assert(map._valley_view == null and map._home_view == null)
+	map._refresh_saved_sites()
+	var found := false
+	for site in map._saved_sites:
+		found = found or site["cell"] == cell
+	assert(found)
+	map.click_map(map.cell_center(cell))
+	assert(map._valley_view != null and map._valley_view.cell() == cell and map._valley_view.settlement != null)
+	assert(map._valley_view.settlement.get_tick() == tick)
+	DirAccess.remove_absolute(TEST_SAVE)
+	print("KARTTEST OK")
+	quit()

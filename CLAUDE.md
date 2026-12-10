@@ -50,6 +50,7 @@ game/          Godot-prosjektet (åpne game/project.godot)
   assets/        objects_atlas.png (plassholder, lages av tools/make_object_atlas.py)
   tests/         smoke_test.gd – røyktest (godot --headless --path game --script res://tests/smoke_test.gd)
                  settlement_flow_test.gd – bosetting og bygging av et hus i dalvisningen, headless
+                 map_return_test.gd – tilbake til bygda fra kontinentkartet (markør, lagrede bygder), headless
 prototype/     mapgen.py – Python-referanse for kartgeneratoren (fasit for formlene)
 tools/         make_object_atlas.py – plassholdergrafikk for objekter
 docs/          designdokument.md, PORTING.md (arbeidsliste), STATUS.md (oppsummering)

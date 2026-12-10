@@ -16,6 +16,7 @@ extends Node2D
 signal closed
 signal to_main_menu
 signal load_requested(info: Dictionary)  # kartvisningen åpner lagringen (kan være en annen dal)
+signal to_map   # bygda holdes i live (pauset og skjult) mens kontinentkartet vises
 
 const OVERLAYS := [
 	["Ingen", "", 0.0, 1.0],
@@ -123,11 +124,34 @@ func setup(v: SotsValley) -> void:
 	valley = v
 
 
+## Dalens rute på kontinentet
+func cell() -> Vector2i:
+	var i := valley.get_info()
+	return Vector2i(i["cx"], i["cy"])
+
+
+## Til kontinentkartet: en levende bygd holdes i gang (skjult og stoppet), ellers lukkes dalen
+func leave_to_map() -> void:
+	if settlement != null and not settlement.is_game_over():
+		to_map.emit()
+	else:
+		confirm_leave(func(): closed.emit())
+
+
+## Skjuler eller viser dalen; skjult dal går ikke (ingen prosess eller input)
+func set_active(on: bool) -> void:
+	visible = on
+	$UI.visible = on
+	process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
+	if on:
+		camera.make_current()
+
+
 func _ready() -> void:
 	for o in OVERLAYS:
 		overlay_pick.add_item(o[0])
 	overlay_pick.item_selected.connect(func(_i): _update_overlay())
-	$UI/Panel/VBox/Back.pressed.connect(func(): confirm_leave(func(): closed.emit()))
+	$UI/Panel/VBox/Back.pressed.connect(leave_to_map)
 	markers.draw.connect(_draw_markers)
 	settle_button.pressed.connect(func():
 		_settle_mode = true
@@ -147,7 +171,9 @@ func _ready() -> void:
 		var path := save_now()
 		pause_note.text = "Lagret som «%s»." % path.get_file().get_basename() if path != "" else "Lagring mislyktes.")
 	$UI/Pause/VBox/Load.pressed.connect(_show_load_list)
-	$UI/Pause/VBox/Continent.pressed.connect(func(): confirm_leave(func(): closed.emit()))
+	$UI/Pause/VBox/Continent.pressed.connect(func():
+		show_pause_menu(false)
+		leave_to_map())
 	$UI/Pause/VBox/MainMenu.pressed.connect(func(): confirm_leave(func(): to_main_menu.emit()))
 	confirm.confirmed.connect(func():
 		var action := _pending_leave

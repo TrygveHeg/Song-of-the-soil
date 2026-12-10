@@ -4,6 +4,8 @@ extends Node2D
 ## Venstreklikk på land åpner dalkartet (M2) for ruta.
 ## M7: åpnes fra hovedmenyen; open_saved laster en lagret bygd (kontinentet lages på nytt fra seed og valg).
 ## Esc går tilbake til hovedmenyen.
+## Bygda på kartet: går man fra dalen til kartet, holdes bygda i live (skjult og stoppet). Den og lagrede bygder
+## for samme kontinent vises med markør, og et klikk nær markøren (eller knappen «Tilbake til bygda») åpner dem.
 
 const TILE_PX := 4  # skjermpiksler per rute ved zoom 1
 
@@ -51,6 +53,15 @@ var load_ok := false               # om pending_load ble åpnet (hovedmenyen sje
 var load_error := ""
 var _dragging := false
 var _valley_view: Node = null
+var _home_view: Node = null        # bygda som venter mens kartet vises (skjult), eller null
+var _saved_sites: Array[Dictionary] = []   # lagrede bygder for dette kontinentet: {cell, info}, nyeste først
+var _home_button: Button
+var _towns: Node2D                 # bygdemarkørene (alltid synlige på kartet, uavhengig av «Vis markører»)
+var _leave_dialog: ConfirmationDialog
+var _pending_cell := Vector2i(-1, -1)
+var _pending_saved := {}
+var autosave_path := SaveGame.DIR + SaveGame.AUTOSAVE   # testene bruker en egen fil
+const MARKER_PX := 14.0            # markørens radius på skjermen; klikk innenfor 1,5 × treffer
 
 @onready var terrain: Sprite2D = $Terrain
 @onready var overlay: Sprite2D = $Overlay
@@ -84,6 +95,23 @@ func _ready() -> void:
 	markers.draw.connect(_draw_markers)
 	terrain.scale = Vector2(TILE_PX, TILE_PX)
 	overlay.scale = terrain.scale
+	_towns = Node2D.new()
+	_towns.z_index = 10
+	add_child(_towns)
+	_towns.draw.connect(func(): _draw_settlement_markers(ThemeDB.fallback_font))
+	_home_button = Button.new()
+	_home_button.text = "Tilbake til bygda"
+	_home_button.visible = false
+	_home_button.pressed.connect(return_home)
+	$UI/Panel/VBox.add_child(_home_button)
+	$UI/Panel/VBox.move_child(_home_button, 0)
+	_leave_dialog = ConfirmationDialog.new()
+	_leave_dialog.title = "Forlate bygda?"
+	_leave_dialog.dialog_text = "Bygda lagres (autolagring) og lukkes før den nye dalen åpnes."
+	_leave_dialog.ok_button_text = "Lagre og åpne"
+	_leave_dialog.cancel_button_text = "Avbryt"
+	_leave_dialog.confirmed.connect(_on_leave_confirmed)
+	$UI.add_child(_leave_dialog)
 	if not pending_load.is_empty():
 		load_ok = open_saved(pending_load)
 		if not load_ok:
@@ -116,7 +144,9 @@ func _generate() -> void:
 	info.text = "Grunnform: %s\nSpesialformer: %s\n%d × %d ruter, %d ms\nHøyeste topp %.0f moh%s" % [
 		i["shape"], ", ".join(extra) if extra.size() > 0 else "ingen", i["width"], i["height"], ms,
 		st["top_m"], regions]
+	_refresh_saved_sites()
 	markers.queue_redraw()
+	_towns.queue_redraw()
 	camera.position = Vector2(world.get_width(), world.get_height()) * TILE_PX * 0.5
 
 
@@ -141,10 +171,101 @@ func _draw_markers() -> void:
 			markers.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -8), p + Vector2(8, 0), p + Vector2(0, 8), p + Vector2(-8, 0)]), Color(0.9, 0.3, 0.25))
 	var n := 1
 	for s in world.get_start_sites():
+		if Vector2i(s["x"], s["y"]) == home_cell():   # bygda står der: dens markør vises i stedet
+			n += 1
+			continue
 		var p := Vector2(s["x"] + 0.5, s["y"] + 0.5) * TILE_PX
 		markers.draw_circle(p, 9, Color(1, 0.85, 0.1))
 		markers.draw_string(font, p + Vector2(10, -6), "%d %s" % [n, s["region"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 0.9, 0.3))
 		n += 1
+
+
+## Bygdene: lagrede (grå ring) og den som venter (oransje hus med ring). Fast størrelse på skjermen: hver markør
+## tegnes i skjermpiksler med en skalert transform rundt rutas midte.
+func _draw_settlement_markers(font: Font) -> void:
+	var k := 1.0 / camera.zoom.x
+	var home := home_cell()
+	for site in _saved_sites:
+		if site["cell"] == home:
+			continue
+		_towns.draw_set_transform(cell_center(site["cell"]), 0.0, Vector2(k, k))
+		_towns.draw_arc(Vector2.ZERO, MARKER_PX, 0, TAU, 24, Color(0.85, 0.85, 0.85), 3.0)
+		_label(font, Vector2(MARKER_PX + 4, 5), "Lagret: %s" % site["info"]["name"], 16, Color(0.9, 0.9, 0.9))
+	if home.x >= 0:
+		var r := MARKER_PX
+		_towns.draw_set_transform(cell_center(home), 0.0, Vector2(k, k))
+		_towns.draw_circle(Vector2.ZERO, r * 1.3, Color(0, 0, 0, 0.5))
+		_towns.draw_colored_polygon(PackedVector2Array([Vector2(-0.7, 0.6) * r, Vector2(0.7, 0.6) * r,
+			Vector2(0.7, -0.1) * r, Vector2(0, -0.8) * r, Vector2(-0.7, -0.1) * r]), Color(1.0, 0.55, 0.15))
+		_towns.draw_arc(Vector2.ZERO, r * 1.3, 0, TAU, 32, Color(1.0, 0.75, 0.3), 3.0)
+		_label(font, Vector2(r * 1.5, 7), "Din bygd", 20, Color(1.0, 0.8, 0.4))
+	_towns.draw_set_transform(Vector2.ZERO)
+
+
+## Tekst med mørk kant, så den kan leses på alle bakgrunner
+func _label(font: Font, pos: Vector2, text: String, size: int, color: Color) -> void:
+	_towns.draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 4, Color(0, 0, 0, 0.85))
+	_towns.draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+
+
+func cell_center(cell: Vector2i) -> Vector2:
+	return (Vector2(cell) + Vector2(0.5, 0.5)) * TILE_PX
+
+
+## Bygda som venter, eller (-1, -1)
+func home_cell() -> Vector2i:
+	return _home_view.cell() if _home_view != null else Vector2i(-1, -1)
+
+
+## Treffer verdenspunktet en markør? Radius 1,5 × markøren på skjermen, men minst ruta selv.
+func _near(world_pos: Vector2, cell: Vector2i) -> bool:
+	var r := maxf(MARKER_PX * 1.5 / camera.zoom.x, TILE_PX * 0.75)
+	return world_pos.distance_to(cell_center(cell)) <= r
+
+
+## Lagringer for kontinentet som vises nå (samme seed og valg), én per rute (nyeste)
+func _refresh_saved_sites() -> void:
+	_saved_sites.clear()
+	var seen := {}
+	for e in SaveGame.list():
+		if int(e.get("seed", -1)) != world_seed or e.get("options", {}) != world_options:
+			continue
+		var cell := Vector2i(int(e["valley_x"]), int(e["valley_y"]))
+		if seen.has(cell):
+			continue
+		seen[cell] = true
+		_saved_sites.append({"cell": cell, "info": e})
+
+
+## Åpner bygda som venter
+func return_home() -> void:
+	if _home_view == null:
+		return
+	_valley_view = _home_view
+	_home_view = null
+	_home_button.visible = false
+	_set_map_visible(false)
+	_valley_view.set_active(true)
+	markers.queue_redraw()
+
+
+## Fra dalen til kartet med bygda i live: kartet sentreres på bygda
+func _park_valley() -> void:
+	if _valley_view == null:
+		return
+	if _home_view != null and _home_view != _valley_view:
+		_home_view.queue_free()
+	_home_view = _valley_view
+	_valley_view = null
+	_home_view.set_active(false)
+	_home_button.visible = true
+	_refresh_saved_sites()
+	_set_map_visible(true)
+	camera.make_current()
+	camera.position = cell_center(_home_view.cell())
+	hover.text = ""
+	markers.queue_redraw()
+	_towns.queue_redraw()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -156,7 +277,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.button_index in [MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
 			_dragging = event.pressed
 		elif event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-			_open_valley()
+			click_map(get_global_mouse_position())
 	elif event is InputEventMouseMotion:
 		if _dragging:
 			camera.position -= event.relative / camera.zoom
@@ -208,6 +329,10 @@ func open_saved(info: Dictionary) -> bool:
 		return false
 	if _valley_view != null:
 		_valley_view.queue_free()
+	if _home_view != null:
+		_home_view.queue_free()
+		_home_view = null
+		_home_button.visible = false
 	_valley_view = view
 	_set_map_visible(false)
 	return true
@@ -224,16 +349,55 @@ func _report_load_error(err: String) -> void:
 		hover.text = text
 
 
-func _open_valley() -> void:
+## Venstreklikk på kartet: bygda som venter, en lagret bygd, eller en ny dal (spør først om en bygd venter)
+func click_map(world_pos: Vector2) -> void:
 	if _valley_view != null or not world.is_generated():
 		return
-	var p := get_global_mouse_position() / TILE_PX
-	var x := int(p.x)
-	var y := int(p.y)
-	if x < 0 or y < 0 or x >= world.get_width() or y >= world.get_height():
+	if _home_view != null and _near(world_pos, home_cell()):
+		return_home()
 		return
-	if world.get_value("land", x, y) < 0.5:
+	for site in _saved_sites:
+		if _near(world_pos, site["cell"]):
+			_ask_or_do(Vector2i(-1, -1), site["info"])
+			return
+	var p := world_pos / TILE_PX
+	var cell := Vector2i(int(p.x), int(p.y))
+	if cell.x < 0 or cell.y < 0 or cell.x >= world.get_width() or cell.y >= world.get_height():
 		return
+	if world.get_value("land", cell.x, cell.y) < 0.5:
+		return
+	_ask_or_do(cell, {})
+
+
+## Åpner en ny dal (cell) eller en lagring (saved); venter en bygd, spørres det først
+func _ask_or_do(cell: Vector2i, saved: Dictionary) -> void:
+	_pending_cell = cell
+	_pending_saved = saved
+	if _home_view != null:
+		_leave_dialog.popup_centered()
+	else:
+		_on_leave_confirmed()
+
+
+func _on_leave_confirmed() -> void:
+	if _home_view != null:
+		_home_view.save_now(autosave_path)
+		_home_view.queue_free()
+		_home_view = null
+		_home_button.visible = false
+	var cell := _pending_cell
+	var saved := _pending_saved
+	_pending_cell = Vector2i(-1, -1)
+	_pending_saved = {}
+	if not saved.is_empty():
+		open_saved(saved)
+	elif cell.x >= 0:
+		open_cell(cell)
+
+
+func open_cell(cell: Vector2i) -> void:
+	var x := cell.x
+	var y := cell.y
 	hover.text = "Lager dalkart for (%d, %d) …" % [x, y]
 	var t0 := Time.get_ticks_msec()
 	var v: SotsValley = world.generate_valley(x, y)
@@ -252,6 +416,7 @@ func _make_valley_view(v: SotsValley) -> Node:
 	view.setup(v)
 	view.world_meta = {"seed": world_seed, "options": world_options}
 	view.closed.connect(_close_valley)
+	view.to_map.connect(_park_valley)
 	view.to_main_menu.connect(func(): get_tree().change_scene_to_file(MAIN_MENU))
 	view.load_requested.connect(func(info): open_saved.call_deferred(info))
 	return view
@@ -270,6 +435,8 @@ func _set_map_visible(on: bool) -> void:
 	terrain.visible = on
 	overlay.visible = on and overlay_pick.selected > 0
 	markers.visible = on and show_markers.button_pressed
+	_towns.visible = on
+	_towns.queue_redraw()
 	$UI.visible = on
 	set_process_unhandled_input(on)
 	set_process(on)
@@ -288,6 +455,7 @@ func _zoom(factor: float, screen_pos: Vector2) -> void:
 	camera.zoom = (camera.zoom * factor).clamp(Vector2(0.2, 0.2), Vector2(12, 12))
 	var after := get_global_mouse_position()
 	camera.position += before - after
+	_towns.queue_redraw()   # bygdemarkørene har fast størrelse på skjermen
 
 
 func _show_hover() -> void:

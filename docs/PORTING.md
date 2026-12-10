@@ -3,7 +3,10 @@
 Referanse for alle formler: `prototype/mapgen.py`. Funksjons- og trinnavn under viser til den.
 
 ## Fra prøvespilling (Trygve, 10. desember 2026)
-1. [ ] **Finne tilbake til bygda på kontinentkartet.** Etter at man har gått fra dalen til kartet, ser man ikke hvor
+1. [x] **Finne tilbake til bygda på kontinentkartet.** *(Gjort: bygda holdes i live, skjult og stoppet, mens kartet
+       vises; markør «Din bygd» med fast skjermstørrelse og knappen «Tilbake til bygda»; klikk nær markøren åpner
+       den; lagrede bygder for samme kontinent får grå markør og kan åpnes derfra; en ny dal åpnes først etter
+       spørsmål og autolagring. Test: `game/tests/map_return_test.gd`.)* Etter at man har gått fra dalen til kartet, ser man ikke hvor
        bygda ligger, og man må treffe nøyaktig riktig rute for å komme tilbake. I dag lukkes også bygda når man går
        til kartet: klikker man på samme rute igjen, lages en ny, tom dal (bygda kommer bare tilbake via «Last inn»).
        Forslag: markør og navn på bygdas rute (og setre/andre bygder) på kartet, en knapp «Tilbake til bygda»,
