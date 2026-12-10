@@ -271,7 +271,10 @@ std::vector<uint8_t> Settlement::save() const {
         bw.i32(h.home_y);
     });
     put_list(w, agents_, put_agent);
-    put_list(w, needs_, [](ByteWriter& bw, const Needs& n) { bw.f32(n.hunger); bw.f32(n.warmth); bw.f32(n.health); });
+    put_list(w, needs_, [](ByteWriter& bw, const Needs& n) {
+        bw.f32(n.hunger); bw.f32(n.warmth); bw.f32(n.health);
+        bw.f32(n.mood); bw.f32(n.grief); bw.i32(n.grief_for);   // M15
+    });
     put_ints(w, workplace_);
     w.pod_vec(std::vector<int>(tree_reserved_.begin(), tree_reserved_.end()));
     put_map(w, ground_reserved_);
@@ -349,8 +352,9 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     s->needs_ = get_list<Needs>(r, [](ByteReader& br) {
         Needs nd;
         nd.hunger = br.f32(); nd.warmth = br.f32(); nd.health = br.f32();
+        nd.mood = br.f32(); nd.grief = br.f32(); nd.grief_for = br.i32();   // M15
         return nd;
-    }, 12);
+    }, 24);
     s->workplace_ = get_ints(r);
     for (int t : get_ints(r)) s->tree_reserved_.insert(t);
     s->ground_reserved_ = get_map<int, int>(r);

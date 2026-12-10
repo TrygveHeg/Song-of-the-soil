@@ -4615,6 +4615,63 @@ static void test_seter_placement() {
     CHECK(s.demolish_block_reason(b).empty());
 }
 
+// ---- M15 oppgave 1: humør og mål ----------------------------------------------------------
+// Første levende person i en husholdning med eller uten hus
+static int person_with_house(const Settlement& s, bool housed) {
+    for (const Person& p : s.people())
+        if (!p.dead && (s.house_of(p.household) >= 0) == housed) return p.id;
+    return -1;
+}
+
+static void test_mood_target() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 21);
+    CHECK(s.start(80, 80));
+    const int house = make_done(s, "tommerhus", 90, 80, 0);
+    CHECK(house >= 0);
+    const int in = person_with_house(s, true), out = person_with_house(s, false);
+    CHECK(in >= 0 && out >= 0);
+    if (in < 0 || out < 0) return;
+    CHECK(s.mood_target(out) == 50 && s.mood_target(in) == 70);   // bare korn
+    s.debug_add(0, Good::Cheese, 10);
+    CHECK(s.mood_target(in) == 75);                                 // to matvarer
+    s.debug_add(0, Good::Fish, 10);
+    CHECK(s.mood_target(in) == 80);                                 // tre matvarer
+    Needs n = s.needs()[in];
+    n.hunger = 0.85f;
+    s.debug_set_needs(in, n);
+    CHECK(s.mood_target(in) == 60);
+    n.hunger = 0.7f;   // vanlig sult før måltidet trekker ikke
+    n.warmth = 0.4f;
+    s.debug_set_needs(in, n);
+    CHECK(s.mood_target(in) == 60);
+    n.warmth = 1.f;
+    n.grief = 0.3f;
+    s.debug_set_needs(in, n);
+    CHECK(s.mood_target(in) == 50);
+    n.grief = 1.f;
+    s.debug_set_needs(in, n);
+    CHECK(s.mood_target(in) == 0);   // klemt
+    const Overview o = s.overview();
+    CHECK(o.mood_avg > 0.5f && o.mood_avg < 0.7f && o.grieving == 1);
+}
+
+static void test_mood_moves() {
+    PeopleData d = test_people_data();
+    for (int frozen = 0; frozen < 2; ++frozen) {
+        SettlementParams p;
+        if (frozen) p.mood_rate = 0.f;
+        Settlement s(mild_valley(), d, default_building_types(), 21, p);
+        CHECK(s.start(80, 80));
+        const int id = person_with_house(s, false);
+        CHECK(std::abs(s.needs()[id].mood - 0.6f) < 1e-4f);
+        next_day(s);
+        CHECK(std::abs(s.needs()[id].mood - (frozen ? 0.6f : 0.5f)) < 1e-4f);
+        for (int k = 0; k < 4; ++k) next_day(s);
+        CHECK(std::abs(s.needs()[id].mood - (frozen ? 0.6f : 0.5f)) < 1e-4f);   // stopper ved målet
+    }
+}
+
 // ---- M14 oppgave 1: varen fisk som mat ----------------------------------------------------
 static void test_fish_good() {
     const auto& g = default_goods();
@@ -5396,6 +5453,8 @@ int main() {
     test_overview_m11();
     test_seter_type();
     test_seter_placement();
+    test_mood_target();
+    test_mood_moves();
     test_fish_good();
     test_eat_fish();
     test_eat_fish_order();

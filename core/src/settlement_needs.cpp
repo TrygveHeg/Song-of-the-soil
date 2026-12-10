@@ -32,6 +32,58 @@ std::vector<Event> Settlement::take_events() {
     return out;
 }
 
+// ---- M15: humør --------------------------------------------------------------------------
+namespace {
+int food_kinds_in(const Settlement& s) {
+    int k = 0;
+    for (Good g : {Good::Grain, Good::Cheese, Good::Fish}) k += s.goods_in_world(g) > 0;
+    return k;
+}
+int hundredths(float x) { return static_cast<int>(std::lround(x * 100.f)); }
+}  // namespace
+
+std::vector<MoodPart> Settlement::mood_parts(int id) const {
+    std::vector<MoodPart> out;
+    const Needs& n = needs_[id];
+    const bool housed = house_of(founders_.people[id].household) >= 0;
+    out.push_back({housed ? MoodReason::House : MoodReason::NoHouse, housed ? 10 : -10});
+    if (n.hunger >= p_.mood_hungry) out.push_back({MoodReason::Hungry, -20});
+    if (n.warmth < p_.warm_up_at) out.push_back({MoodReason::Cold, -20});
+    const int kinds = food_kinds_in(*this);
+    if (kinds >= 2) out.push_back({MoodReason::Variety, kinds >= 3 ? 10 : 5});
+    if (n.grief > 0.f) out.push_back({MoodReason::Grief, -hundredths(n.grief)});
+    return out;
+}
+
+int Settlement::mood_target(int id) const {
+    int t = 60;
+    for (const MoodPart& m : mood_parts(id)) t += m.value;
+    return std::clamp(t, 0, 100);
+}
+
+void Settlement::mood_day() {
+    // Én gang per dag: hus per husholdning og antall matvarer (samme regel som mood_parts)
+    std::vector<char> housed(founders_.households.size(), 0);
+    for (const Building& b : buildings_)
+        if (b.household >= 0 && b.state == BuildingState::Done) housed[b.household] = 1;
+    const int kinds = food_kinds_in(*this);
+    const int rate = hundredths(p_.mood_rate);
+    for (size_t id = 0; id < needs_.size(); ++id) {
+        if (founders_.people[id].dead) continue;
+        Needs& n = needs_[id];
+        n.grief = std::max(0.f, n.grief - p_.grief_decay);
+        const int hh = founders_.people[id].household;
+        int t = 60 + (hh >= 0 && housed[hh] ? 10 : -10);
+        if (n.hunger >= p_.mood_hungry) t -= 20;
+        if (n.warmth < p_.warm_up_at) t -= 20;
+        if (kinds >= 2) t += kinds >= 3 ? 10 : 5;
+        t -= hundredths(n.grief);
+        t = std::clamp(t, 0, 100);
+        const int m = hundredths(n.mood);
+        n.mood = static_cast<float>(m + std::clamp(t - m, -rate, rate)) / 100.f;
+    }
+}
+
 int Settlement::house_of(int household) const {
     if (household < 0) return -1;
     for (const Building& b : buildings_)
@@ -134,6 +186,17 @@ Overview Settlement::overview() const {
     o.hay = static_cast<int>(goods_in_world(Good::Hay));
     o.hay_drying = static_cast<int>(goods_in_world(Good::Grass));
     for (const Building& b : buildings_) o.worn += b.state == BuildingState::Done && b.condition < 0.5f;   // M11
+    {   // M15
+        double sum = 0;
+        int n = 0;
+        for (size_t id = 0; id < needs_.size(); ++id) {
+            if (founders_.people[id].dead) continue;
+            sum += needs_[id].mood;
+            ++n;
+            o.grieving += needs_[id].grief > 0.05f;
+        }
+        if (n > 0) o.mood_avg = static_cast<float>(sum / n);
+    }
     o.hay_per_day = o.cows * p_.hay_per_cow_day;
     if (o.hay_per_day > 0) o.hay_days = o.hay / o.hay_per_day;
     o.calves_year = calves_year_;
@@ -182,6 +245,7 @@ void Settlement::new_day() {
     pair_day();
     pregnancy_day();
     decay_day();   // M11
+    mood_day();    // M15
     const int d = day_of_year();
     if (d == 0 || d == 60 || d == 150 || d == 210)
         events_.push_back({tick_, EventKind::NewSeason, static_cast<int>(season()), 0});

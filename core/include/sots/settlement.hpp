@@ -74,10 +74,23 @@ struct Overview {
     int hay_drying = 0;                  // M10: slått gras som ikke er tørt ennå (på bakken, på hesjer, båret)
     int worn = 0;                        // M11: ferdige bygg med tilstand under 0,5
     int cows_seter = 0;                  // M12: kyr på setre
+    float mood_avg = 0;                  // M15: snitt for levende
+    int grieving = 0;                    // M15: levende med sorg over 0,05
 };
 
-// Behov per person (M5), alle i [0, 1]
-struct Needs { float hunger = 0, warmth = 1, health = 1; };
+// Behov per person (M5), alle i [0, 1]. M15: humør (hundredeler), sorg og hvem sorgen sist gjaldt
+struct Needs {
+    float hunger = 0, warmth = 1, health = 1;
+    float mood = 0.6f, grief = 0;
+    int grief_for = -1;
+};
+
+// M15: et bidrag til humørmålet (verdi i hundredeler)
+enum class MoodReason : uint8_t { House = 0, NoHouse = 1, Hungry = 2, Cold = 3, Variety = 4, Grief = 5 };
+struct MoodPart {
+    MoodReason reason;
+    int value;
+};
 
 // Hendelser for varsellinja (M5). Death: a = person, b = DeathCause; FrostLoss: a = bygg, b = ruter;
 // NoFirewood: a = bygg; NewSeason: a = Season
@@ -129,6 +142,10 @@ struct SettlementParams {
     float life_bare_years = 4.f, life_founded_years = 50.f, decay_warn = 0.25f, repair_at = 0.7f;
     int repair_ticks = 60;
     int seter_min_dist = 60;   // M12
+    // M15: humør
+    float mood_rate = 0.1f, grief_decay = 0.01f, mood_happy = 0.8f, mood_sad = 0.3f, mood_hungry = 0.8f;
+    float grief_partner = 0.5f, grief_lost_child = 0.5f, grief_lost_parent = 0.3f, grief_sibling = 0.2f;
+    int mood_happy_every = 5, mood_sad_every = 4;
     float fish_min = 0.1f;     // M14: minste fiskevann for ei fiskebu
     int fish_radius = 6, fish_min_tiles = 4;
     // M12: seterperioden (buføring fra buforing_day, heimføring heimforing_day) og melk på setra
@@ -224,6 +241,10 @@ public:
     int bridge_problem(int type, int x, int y, int w = -1, int h = -1) const;
     bool bridge_ok(int type, int x, int y, int w = -1, int h = -1) const { return bridge_problem(type, x, y, w, h) == 0; }
     int home_region() const { return home_region_; }
+    // M15: bidragene til humørmålet og målet (hundredeler, 0–100); mood_day flytter humøret mot målet
+    std::vector<MoodPart> mood_parts(int id) const;
+    int mood_target(int id) const;
+    void mood_day();
     // M14: fiskevann for ei fiskebu: vannruter med fisk innen fish_radius (Chebyshev) fra fotavtrykket – snitt,
     // antall og om flest er hav. fishery_ok er sann for andre typer.
     FishingWater fishing_water(int type, int x, int y, int w = -1, int h = -1) const;
