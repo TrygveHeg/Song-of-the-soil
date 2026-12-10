@@ -1,0 +1,110 @@
+extends SceneTree
+## M20 nabodaler: fra kanten av dalen til nabodalen og tilbake. Bygda venter (stoppet) imens, kameraet fortsetter
+## over kanten, «Tilbake til bygda» viser retningen, og «Bosett» i en nabodal spør og lagrer bygda først. Headless.
+## Kjør: godot --headless --path game --script res://tests/neighbour_test.gd
+
+const MAP_SCENE := preload("res://scenes/map_view.tscn")
+const TEST_SAVE := "user://saves/nabotest.sots"
+const EAST := Vector2i(1, 0)
+const WEST := Vector2i(-1, 0)
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var map := MAP_SCENE.instantiate()
+	map.autosave_path = TEST_SAVE
+	root.add_child(map)
+	await process_frame
+	var w: SotsWorld = map.world
+	# Retningstekst
+	assert(map.dir_text(Vector2i(10, 10), Vector2i(7, 10)) == "vest")
+	assert(map.dir_text(Vector2i(10, 10), Vector2i(13, 7)) == "nordøst")
+	assert(map.dir_text(Vector2i(10, 10), Vector2i(10, 10)) == "her")
+	# Utenfor kartet eller bare hav: ingen nabodal
+	assert(not map.neighbour_ok(Vector2i(-5, -5)))
+	var starts: Array = w.get_start_sites()
+	var cell := Vector2i(-1, -1)
+	for s in starts:   # en startdal med nabodal i øst
+		var c := Vector2i(s["x"], s["y"])
+		if map.neighbour_ok(c + EAST * 3):
+			cell = c
+			break
+	assert(cell.x >= 0)
+	map.open_cell(cell)
+	var home: Node = map._valley_view
+	assert(EAST in home.neighbours and home.home_dir == "" and not home.home_button.visible)
+	assert(home.edge_buttons.has(EAST))
+	# Kantknappen vises bare nær kanten
+	var size := Vector2(home.valley.get_width(), home.valley.get_height())
+	home.camera.position = size * 0.5
+	home.camera.zoom = Vector2(4, 4)
+	home._update_edge_buttons()
+	assert(home.edges_in_view().is_empty() and not home.edge_buttons[EAST].visible)
+	home.camera.position = Vector2(size.x - 10.0, 400.0)
+	home._update_edge_buttons()
+	assert(EAST in home.edges_in_view() and home.edge_buttons[EAST].visible)
+	assert(home.settle_at(Vector2i(500, 500)))
+	home.settlement.step(100)
+	var tick: int = home.settlement.get_tick()
+	# Til nabodalen i øst: bygda venter, kameraet fortsetter i vestkanten
+	home.edge_buttons[EAST].pressed.emit()
+	var east: Node = map._valley_view
+	assert(east != null and east != home and east.cell() == cell + EAST * 3)
+	assert(map._home_view == home and not home.visible and home.process_mode == Node.PROCESS_MODE_DISABLED)
+	assert(east.camera.position.distance_to(Vector2(0.0, 400.0)) < 11.0, str(east.camera.position))
+	assert(east.camera.zoom == Vector2(4, 4))
+	assert(east.home_dir == "vest" and east.home_button.visible and WEST in east.neighbours)
+	for _i in 5:
+		await process_frame
+	assert(home.settlement.get_tick() == tick)
+	# Videre østover: besøket lukkes, bygda venter fortsatt, retningen er fortsatt vest
+	var east2_cell: Vector2i = east.cell() + EAST * 3
+	if map.neighbour_ok(east2_cell):
+		map.open_neighbour(EAST, Vector2(size.x - 5.0, 300.0))
+		await process_frame
+		assert(not is_instance_valid(east) and map._valley_view.cell() == east2_cell)
+		assert(map._valley_view.home_dir == "vest" and map._home_view == home)
+		map.open_neighbour(WEST, Vector2(5.0, 300.0))
+		east = map._valley_view
+		assert(east.cell() == cell + EAST * 3)
+	# Vestover inn i bygdas dal: det er bygda som vises, med kameraet ved østkanten
+	map.open_neighbour(WEST, Vector2(3.0, 250.0))
+	await process_frame
+	assert(map._valley_view == home and home.visible and map._home_view == null)
+	assert(not is_instance_valid(east))
+	assert(home.camera.position.distance_to(Vector2(size.x, 250.0)) < 4.0, str(home.camera.position))
+	assert(home.settlement.get_tick() >= tick)   # hjemme går klokka igjen
+	# Knappen «Tilbake til bygda» fra en nabodal
+	home.edge_buttons[EAST].pressed.emit()
+	east = map._valley_view
+	east.home_button.pressed.emit()
+	await process_frame
+	assert(map._valley_view == home and home.visible and not is_instance_valid(east))
+	# Fra nabodalen til kartet: bygda venter fortsatt og kan hentes med kartknappen
+	home.edge_buttons[EAST].pressed.emit()
+	east = map._valley_view
+	east.leave_to_map()
+	await process_frame
+	assert(map._valley_view == null and map._home_view == home and map._home_button.visible and map.terrain.visible)
+	map.return_home()
+	assert(map._valley_view == home)
+	# «Bosett» i nabodalen: spør først; avbrutt skjer ingenting, bekreftet lagres bygda og den nye grunnlegges
+	tick = home.settlement.get_tick()
+	home.edge_buttons[EAST].pressed.emit()
+	east = map._valley_view
+	east._settle_mode = true
+	east._left_click(Vector2(500, 500))
+	assert(map._leave_dialog.visible and east.settlement == null and map._home_view == home)
+	map._leave_dialog.hide()
+	map._on_leave_confirmed()
+	await process_frame
+	assert(map._home_view == null and not is_instance_valid(home))
+	assert(east.settlement != null and not east.home_button.visible and map._valley_view == east)
+	var saved := SaveGame.read(TEST_SAVE)
+	assert(not saved.is_empty() and Vector2i(saved["valley_x"], saved["valley_y"]) == cell and saved["tick"] == tick)
+	DirAccess.remove_absolute(TEST_SAVE)
+	print("NABOTEST OK")
+	quit()

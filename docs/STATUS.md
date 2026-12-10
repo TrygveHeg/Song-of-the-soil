@@ -1,4 +1,4 @@
-# Status – kartgenerering, nybyggere, økonomi, behov, familier og spillbar MVP (M0–M19)
+# Status – kartgenerering, nybyggere, økonomi, behov, familier og spillbar MVP (M0–M20)
 
 *Oppsummering for nye tråder, både i Claude Code og i claude.ai-prosjektet «Song Of The Soil».
 Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/kartgenerering-status.md`.*
@@ -163,6 +163,12 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
   uendret (vern regnes fra byggene). Design: `docs/superpowers/specs/2026-12-22-m19-vern-mot-farer-design.md`.
 - **Tilbake til bygda (prøvespilling):** Bygda holdes i live når du går til kontinentkartet, med markør og navn,
   knappen «Tilbake til bygda» og større klikkflate. Lagrede bygder for samme kart vises også og kan åpnes.
+- **M20 – Nabodaler:** Når man ser kanten av dalen (innen 25 ruter), vises «▶ Nabodalen i øst» osv. midt på
+  skjermkanten (ikke der nabodalen er utenfor kartet eller bare hav). Nabodalen har midtrute 3 kontinentruter bort,
+  og kameraet fortsetter over kanten. Bygda venter (stoppet) imens; en dal uten bygd lukkes når man går videre, og
+  går man inn i bygdas dal, vises bygda. «Tilbake til bygda (vest)» i nabodaler; «Bosett» der spør og lagrer bygda
+  først. Bare Godot-laget er endret. Detaljene i terrenget skjøtes ikke sømløst ved kanten (store former gjør det).
+  Design: `docs/superpowers/specs/2026-12-23-m20-nabodaler-design.md`.
 
 ## Rettet etter første kjøring i Godot
 - Forekomster i dalen: antallet fulgte bare kontinentets malmverdier, som er 0 i det meste av
@@ -175,9 +181,9 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 - Generering i bakgrunnstråd, fargeskalaer og tegnforklaring på overlegg, grunnformer fra JSON.
 - Dalkart: spillbarhetskontroll for startsteder, litt stripete bekkemønster i bratte fjordlier.
 
-## Gjenstår etter M19
-- Ny milepæl er ikke satt i designdokumentet (lista M0–M19 er ferdig).
-- Fra prøvespilling: nabodaler ved kanten av dalen, og en utforsker som leter etter gode steder.
+## Gjenstår etter M20
+- Ny milepæl er ikke satt i designdokumentet (lista M0–M20 er ferdig).
+- Fra prøvespilling: en utforsker som leter etter gode steder i dalen og nabodalene.
 - Stormflo, jord- og steinskred; skredoverbygg.
 - Egenskaper som endrer humøret; enkeltpersoner (ungdom) som flytter. Sykdom; mutasjoner og innavl. Jakt, båter.
   Flytte og oppgradere bygg.

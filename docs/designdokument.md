@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.34
+# Song Of The Soil – Designdokument v0.35
 
 *Sist oppdatert: 10. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -272,7 +272,7 @@ Etter MVP:
 18. **M17 – Naturfarer: flom og snøskred:** Farekart fra landskapet (lave elvesletter flommer, bratte snøfjell sender skred), vist som overlegg før man bygger. Vårflom og regnflom skader bygg og åkre; snøskred tar bygg og folk om vinteren. *(Valgt av Claude i v0.27 fra parkert-lista: visjonen sier at naturen er hovedmotstanderen, og pilar 1 at landskapet bestemmer.)* ✅ Ferdig i v0.28.
 19. **M18 – Uår:** Hvert år er godt, vanlig eller et uår (sein vår, tidlig frost, lav avling), og det merkes om våren. Lager fra gode år berger bygda gjennom dårlige. *(Valgt av Claude i v0.29 fra parkert-lista: pilar 2 sier at alt handler om å forberede seg.)* ✅ Ferdig i v0.30.
 20. **M19 – Vern mot farer:** Flomvoll og skredvoll av stein senker faren rundt seg, så spilleren kan ta i bruk elvesletter og fjellfot. *(Valgt av Claude i v0.32 som oppfølging av M17.)* ✅ Ferdig i v0.33.
-21. **M20 – Nabodaler:** Fra kanten av dalen åpnes dalen ved siden av (3×3 nye kontinentruter), mens bygda venter. Man kan gå videre fra dal til dal og alltid tilbake til bygda; bygda bruker ikke nabodalene ennå. *(Ønske fra Trygve etter prøvespilling, v0.34.)*
+21. **M20 – Nabodaler:** Fra kanten av dalen åpnes dalen ved siden av (3×3 nye kontinentruter), mens bygda venter. Man kan gå videre fra dal til dal og alltid tilbake til bygda; bygda bruker ikke nabodalene ennå. *(Ønske fra Trygve etter prøvespilling, v0.34.)* ✅ Ferdig i v0.35.
 
 ## Regel for endringer
 
@@ -312,6 +312,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.32:** Ny M19 Vern mot farer: flomvoll og skredvoll. Design: `docs/superpowers/specs/2026-12-22-m19-vern-mot-farer-design.md`.
 - **v0.33:** M19 ferdig: flomvoll (rekkevidde 6) og skredvoll (rekkevidde 8) av stein senker faren til en firedel rundt seg. Neste milepæl er ikke satt.
 - **v0.34:** Ny M20 Nabodaler (fra parkert-lista, ønske fra Trygve). Design: `docs/superpowers/specs/2026-12-23-m20-nabodaler-design.md`.
+- **v0.35:** M20 ferdig: kantknapper til nabodalene (3 kontinentruter bort), bygda venter, «Tilbake til bygda (retning)», og ny bygd i en nabodal spør først. Neste milepæl er ikke satt.
 
 ## Åpne spørsmål
 

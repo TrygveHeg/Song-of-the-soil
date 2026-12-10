@@ -6,6 +6,7 @@ extends Node2D
 ## Esc går tilbake til hovedmenyen.
 ## Bygda på kartet: går man fra dalen til kartet, holdes bygda i live (skjult og stoppet). Den og lagrede bygder
 ## for samme kontinent vises med markør, og et klikk nær markøren (eller knappen «Tilbake til bygda») åpner dem.
+## M20: fra kanten av en dal åpnes nabodalen (3 kontinentruter bort); en levende bygd venter imens.
 
 const TILE_PX := 4  # skjermpiksler per rute ved zoom 1
 
@@ -60,6 +61,9 @@ var _towns: Node2D                 # bygdemarkørene (alltid synlige på kartet,
 var _leave_dialog: ConfirmationDialog
 var _pending_cell := Vector2i(-1, -1)
 var _pending_saved := {}
+var _pending_action := Callable()   # M20: handling som venter på svar i _leave_dialog
+const LEAVE_TEXT := "Bygda lagres (autolagring) og lukkes før den nye dalen åpnes."
+const SETTLE_TEXT := "Bygda lagres (autolagring) og forlates før den nye bygda grunnlegges."
 var autosave_path := SaveGame.DIR + SaveGame.AUTOSAVE   # testene bruker en egen fil
 const MARKER_PX := 14.0            # markørens radius på skjermen; klikk innenfor 1,5 × treffer
 
@@ -107,11 +111,11 @@ func _ready() -> void:
 	$UI/Panel/VBox.move_child(_home_button, 0)
 	_leave_dialog = ConfirmationDialog.new()
 	_leave_dialog.title = "Forlate bygda?"
-	_leave_dialog.dialog_text = "Bygda lagres (autolagring) og lukkes før den nye dalen åpnes."
+	_leave_dialog.dialog_text = LEAVE_TEXT
 	_leave_dialog.ok_button_text = "Lagre og åpne"
 	_leave_dialog.cancel_button_text = "Avbryt"
 	_leave_dialog.confirmed.connect(_on_leave_confirmed)
-	$UI.add_child(_leave_dialog)
+	add_child(_leave_dialog)   # ikke under $UI: spørsmålet må vises også når en dal er åpen (M20)
 	if not pending_load.is_empty():
 		load_ok = open_saved(pending_load)
 		if not load_ok:
@@ -334,6 +338,7 @@ func open_saved(info: Dictionary) -> bool:
 		_home_view = null
 		_home_button.visible = false
 	_valley_view = view
+	view.set_home_dir("")   # bygda som ventet, er lukket
 	_set_map_visible(false)
 	return true
 
@@ -373,18 +378,21 @@ func click_map(world_pos: Vector2) -> void:
 func _ask_or_do(cell: Vector2i, saved: Dictionary) -> void:
 	_pending_cell = cell
 	_pending_saved = saved
+	_pending_action = Callable()
 	if _home_view != null:
+		_leave_dialog.dialog_text = LEAVE_TEXT
 		_leave_dialog.popup_centered()
 	else:
 		_on_leave_confirmed()
 
 
 func _on_leave_confirmed() -> void:
-	if _home_view != null:
-		_home_view.save_now(autosave_path)
-		_home_view.queue_free()
-		_home_view = null
-		_home_button.visible = false
+	_abandon_home()
+	if _pending_action.is_valid():
+		var action := _pending_action
+		_pending_action = Callable()
+		action.call()
+		return
 	var cell := _pending_cell
 	var saved := _pending_saved
 	_pending_cell = Vector2i(-1, -1)
@@ -393,6 +401,88 @@ func _on_leave_confirmed() -> void:
 		open_saved(saved)
 	elif cell.x >= 0:
 		open_cell(cell)
+
+
+## Bygda som venter, lagres (autolagring) og lukkes
+func _abandon_home() -> void:
+	if _home_view == null:
+		return
+	_home_view.save_now(autosave_path)
+	_home_view.queue_free()
+	_home_view = null
+	_home_button.visible = false
+
+
+## M20: om dalen med midtrute cell finnes (innenfor kartet og minst én landrute i 3×3)
+func neighbour_ok(cell: Vector2i) -> bool:
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			var x := cell.x + dx
+			var y := cell.y + dy
+			if x < 0 or y < 0 or x >= world.get_width() or y >= world.get_height():
+				continue
+			if world.get_value("land", x, y) >= 0.5:
+				return true
+	return false
+
+
+## M20: «vest», «nordøst» … fra kontinentruta from til to
+static func dir_text(from: Vector2i, to: Vector2i) -> String:
+	var d := to - from
+	var ns := "nord" if d.y < 0 else ("sør" if d.y > 0 else "")
+	var ew := "vest" if d.x < 0 else ("øst" if d.x > 0 else "")
+	return ns + ew if ns + ew != "" else "her"
+
+
+## M20: åpner nabodalen i retning dir fra dalen som vises. cam er kameraets posisjon der; i nabodalen
+## fortsetter kameraet fra samme sted over kanten. En levende bygd venter; en dal uten bygd lukkes.
+func open_neighbour(dir: Vector2i, cam: Vector2) -> void:
+	var from: Node = _valley_view
+	if from == null:
+		return
+	var cell: Vector2i = from.cell() + dir * 3
+	if not neighbour_ok(cell):
+		return
+	var size := Vector2(from.valley.get_width(), from.valley.get_height())
+	var start := (cam - Vector2(dir) * size).clamp(Vector2.ZERO, size)
+	var zoom: Vector2 = from.camera.zoom
+	if from.settlement != null and not from.settlement.is_game_over():
+		_home_view = from
+		from.set_active(false)
+		_home_button.visible = true
+	else:
+		from.queue_free()
+	_valley_view = null
+	if _home_view != null and _home_view.cell() == cell:
+		return_home()
+		_valley_view.camera.position = start
+		_valley_view.camera.zoom = zoom
+		return
+	var view := _make_valley_view(world.generate_valley(cell.x, cell.y))
+	view.start_camera = start
+	view.start_zoom = zoom
+	_valley_view = view
+	add_child(view)
+
+
+## M20: fra en nabodal tilbake til bygda som venter
+func _visit_home() -> void:
+	if _home_view == null:
+		return
+	if _valley_view != null and _valley_view != _home_view:
+		_valley_view.queue_free()
+		_valley_view = null
+	return_home()
+
+
+## M20: «Bosett» i en nabodal mens bygda venter: spør, lagre og forlat bygda, og grunnlegg den nye
+func _ask_settle(tile: Vector2i) -> void:
+	var view: Node = _valley_view
+	_pending_action = func():
+		view.set_home_dir("")
+		view.settle_at(tile)
+	_leave_dialog.dialog_text = SETTLE_TEXT
+	_leave_dialog.popup_centered()
 
 
 func open_cell(cell: Vector2i) -> void:
@@ -419,6 +509,14 @@ func _make_valley_view(v: SotsValley) -> Node:
 	view.to_map.connect(_park_valley)
 	view.to_main_menu.connect(func(): get_tree().change_scene_to_file(MAIN_MENU))
 	view.load_requested.connect(func(info): open_saved.call_deferred(info))
+	var c: Vector2i = Vector2i(v.get_info()["cx"], v.get_info()["cy"])   # M20: nabodaler og veien hjem
+	for d in [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]:
+		if neighbour_ok(c + d * 3):
+			view.neighbours.append(d)
+	view.home_dir = dir_text(c, home_cell()) if _home_view != null else ""
+	view.to_neighbour.connect(open_neighbour)
+	view.home_requested.connect(_visit_home)
+	view.settle_requested.connect(_ask_settle)
 	return view
 
 

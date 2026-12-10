@@ -11,7 +11,7 @@ Referanse for alle formler: `prototype/mapgen.py`. Funksjons- og trinnavn under 
        til kartet: klikker man på samme rute igjen, lages en ny, tom dal (bygda kommer bare tilbake via «Last inn»).
        Forslag: markør og navn på bygdas rute (og setre/andre bygder) på kartet, en knapp «Tilbake til bygda»,
        klikk på markøren åpner den kjørende eller sist lagrede bygda, og større klikkflate rundt markøren.
-2. [ ] **Nabodaler.** Når man går (eller ser) til kanten av dalkartet, skal det kunne lages dalkart for
+2. [x] **Nabodaler.** *(Ferdig i M20: knapper ved kanten av dalen, bygda venter.)* Når man går (eller ser) til kanten av dalkartet, skal det kunne lages dalkart for
        naborutene på kontinentet, slik at verden henger sammen. Lagt på parkert-lista i designdokumentet (v0.31).
 3. [ ] **Utforsker.** En nybygger som går rundt i dalen og nabodalene og ser etter gode steder (seter,
        fiskeplasser, steinbrudd) og melder fra. Må passe med pilar 3 (indirekte styring): utforskeren bør være en

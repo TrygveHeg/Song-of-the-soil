@@ -12,11 +12,16 @@ extends Node2D
 ## M7: Esc lukker først modus og paneler, deretter åpnes pausemenyen (Fortsett, Lagre, Last inn, Tilbake til
 ## kontinentet, Hovedmeny). Å forlate en bygd som ikke er lagret siden siste tick krever bekreftelse.
 ## Autolagring dag 0 hvert år fra år 2. «Riv» i byggpanelet; «Bygda» (B) viser folk, hus, mat og ved i dager.
+## M20: ved kanten av dalen vises knapper til nabodalene (kartvisningen åpner dem); i en nabodal mens bygda venter
+## viser «Tilbake til bygda (retning)» veien hjem, og «Bosett» der spør kartvisningen før bygda forlates.
 
 signal closed
 signal to_main_menu
 signal load_requested(info: Dictionary)  # kartvisningen åpner lagringen (kan være en annen dal)
 signal to_map   # bygda holdes i live (pauset og skjult) mens kontinentkartet vises
+signal to_neighbour(dir: Vector2i, cam: Vector2)   # M20: nabodalen i retning dir; cam = kameraets posisjon her
+signal home_requested                              # M20: tilbake til bygda som venter
+signal settle_requested(tile: Vector2i)            # M20: «Bosett» mens bygda venter (kartvisningen spør først)
 
 const OVERLAYS := [
 	["Ingen", "", 0.0, 1.0],
@@ -82,6 +87,17 @@ var _saved_tick := -1              # tick ved siste lagring
 var _autosaved_year := -1
 var _speed_before_pause := 1
 var _pending_leave := Callable()
+const EDGE_MARGIN := 25.0                   # M20: kantknappene vises når man ser så nær kanten (ruter)
+const NEIGHBOUR_TEXT := {
+	Vector2i(0, -1): "▲ Nabodalen i nord", Vector2i(0, 1): "▼ Nabodalen i sør",
+	Vector2i(-1, 0): "◀ Nabodalen i vest", Vector2i(1, 0): "▶ Nabodalen i øst",
+}
+var neighbours: Array[Vector2i] = []        # M20: retninger med nabodal (settes av kartvisningen før _ready)
+var home_dir := ""                          # M20: retning til bygda som venter ("" = ingen bygd venter)
+var start_camera := Vector2(-1, -1)         # M20: kameraets start (fortsetter fra dalen man kom fra)
+var start_zoom := Vector2(0.8, 0.8)
+var edge_buttons := {}                      # retning → Button
+var home_button: Button
 
 @onready var terrain: Sprite2D = $Terrain
 @onready var objects: Sprite2D = $Objects
@@ -192,8 +208,11 @@ func _ready() -> void:
 	set_object_image(valley.get_object_image())
 	camera.position = Vector2(valley.get_width(), valley.get_height()) * 0.5
 	buildings_layer.map_size = Vector2(valley.get_width(), valley.get_height())   # M10: værsløret
-	camera.zoom = Vector2(0.8, 0.8)
+	camera.zoom = start_zoom
+	if start_camera.x >= 0.0:
+		camera.position = start_camera
 	_update_object_detail()
+	_make_edge_buttons()
 	var i := valley.get_info()
 	var deps := valley.get_deposits()
 	var dep_text := ""
@@ -203,6 +222,77 @@ func _ready() -> void:
 		i["cx"], i["cy"], i["region"], i["width"], i["height"], i["tile_m"],
 		dep_text if dep_text != "" else " ingen"]
 	markers.queue_redraw()
+
+
+## M20: knapper midt på skjermkantene til nabodalene, og «Tilbake til bygda» i panelet
+func _make_edge_buttons() -> void:
+	for d in neighbours:
+		var b := Button.new()
+		b.text = NEIGHBOUR_TEXT[d]
+		b.focus_mode = Control.FOCUS_NONE
+		b.visible = false
+		var dir: Vector2i = d
+		b.pressed.connect(func(): to_neighbour.emit(dir, camera.position))
+		$UI.add_child(b)
+		edge_buttons[d] = b
+	home_button = Button.new()
+	home_button.focus_mode = Control.FOCUS_NONE
+	home_button.pressed.connect(func(): home_requested.emit())
+	$UI/Panel/VBox.add_child(home_button)
+	$UI/Panel/VBox.move_child(home_button, 1)
+	set_home_dir(home_dir)
+	_update_edge_buttons()
+
+
+func set_home_dir(text: String) -> void:
+	home_dir = text
+	if home_button != null:
+		home_button.text = "Tilbake til bygda (%s)" % text
+		home_button.visible = text != ""
+
+
+## Den synlige delen av dalen (ruter)
+func visible_rect() -> Rect2:
+	var half := get_viewport_rect().size / (2.0 * camera.zoom)
+	return Rect2(camera.position - half, half * 2.0)
+
+
+## Retningene der man ser kanten av dalen
+func edges_in_view() -> Array[Vector2i]:
+	var r := visible_rect()
+	var out: Array[Vector2i] = []
+	if r.position.y < EDGE_MARGIN:
+		out.append(Vector2i(0, -1))
+	if r.end.y > valley.get_height() - EDGE_MARGIN:
+		out.append(Vector2i(0, 1))
+	if r.position.x < EDGE_MARGIN:
+		out.append(Vector2i(-1, 0))
+	if r.end.x > valley.get_width() - EDGE_MARGIN:
+		out.append(Vector2i(1, 0))
+	return out
+
+
+func _update_edge_buttons() -> void:
+	if edge_buttons.is_empty():
+		return
+	var shown := edges_in_view()
+	var vs := get_viewport_rect().size
+	for d in edge_buttons:
+		var b: Button = edge_buttons[d]
+		b.visible = d in shown
+		if not b.visible:
+			continue
+		var sz := b.get_combined_minimum_size()
+		var pos := Vector2((vs.x - sz.x) * 0.5, (vs.y - sz.y) * 0.5)
+		if d.y < 0:
+			pos.y = 48.0   # under ressurslinja
+		elif d.y > 0:
+			pos.y = vs.y - sz.y - 40.0
+		elif d.x < 0:
+			pos.x = $UI/Panel.get_rect().end.x + 8.0   # til høyre for panelet
+		else:
+			pos.x = vs.x - sz.x - 8.0
+		b.position = pos
 
 
 ## Trær og steinblokker. Bildet kommer fra dalen før bosetting, og fra bosettingen etterpå.
@@ -1046,7 +1136,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _left_click(p: Vector2) -> void:
-	if _settle_mode:
+	if _settle_mode and home_dir != "":
+		_settle_mode = false
+		status.text = ""
+		settle_requested.emit(Vector2i(int(p.x), int(p.y)))
+	elif _settle_mode:
 		settle_at(Vector2i(int(p.x), int(p.y)))
 	elif settlement != null and _placing != "":
 		place_at(_placement_tile(p))
@@ -1067,6 +1161,7 @@ func _process(delta: float) -> void:
 		float(Input.is_key_pressed(KEY_S)) - float(Input.is_key_pressed(KEY_W)))
 	if dir != Vector2.ZERO:
 		camera.position += dir.normalized() * 800.0 * delta / camera.zoom.x
+	_update_edge_buttons()
 	if settlement != null:
 		advance(delta)
 		_autosave()

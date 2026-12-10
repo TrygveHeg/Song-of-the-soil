@@ -51,6 +51,7 @@ game/          Godot-prosjektet (åpne game/project.godot)
   tests/         smoke_test.gd – røyktest (godot --headless --path game --script res://tests/smoke_test.gd)
                  settlement_flow_test.gd – bosetting og bygging av et hus i dalvisningen, headless
                  map_return_test.gd – tilbake til bygda fra kontinentkartet (markør, lagrede bygder), headless
+                 neighbour_test.gd – nabodaler fra kanten av dalen (M20), headless
 prototype/     mapgen.py – Python-referanse for kartgeneratoren (fasit for formlene)
 tools/         make_object_atlas.py – plassholdergrafikk for objekter
 docs/          designdokument.md, PORTING.md (arbeidsliste), STATUS.md (oppsummering)
@@ -104,6 +105,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M17 (naturfarer): ferdig – flom- og rasfare som dallag, vårflom, regnflom og snøskred.
 - M18 (uår): ferdig – godt år, vanlig år eller uår med virkning på vår, frost og avling.
 - M19 (vern mot farer): ferdig – flomvoll og skredvoll senker faren rundt seg.
+- M20 (nabodaler): ferdig – kantknapper åpner dalen ved siden av mens bygda venter (bare Godot-laget).
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -202,6 +204,9 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `avalanche_risk` direkte – i farelogikken. `guard_ok` krever fare av vollens slag. Voller teller ikke som utsatte
   og tas ikke av skred. Extension: bygg har `guard`, `guard_reach`, `guarded_flood`, `guarded_avalanche`.
   Lagringsformatet er uendret.
+  M20: `map_view.open_neighbour(dir, cam)` (nabodal = midtrute ± 3), `neighbour_ok`, `dir_text`; `valley_view` har
+  `neighbours`, `home_dir`/`set_home_dir`, `start_camera`/`start_zoom`, `edge_buttons` og signalene `to_neighbour`,
+  `home_requested`, `settle_requested`. `_leave_dialog` ligger under kartnoden (ikke `$UI`) og kan ha `_pending_action`.
 - Når Godot-editoren er åpen, er `game/bin/libsots…dll` låst. Gi den nytt navn (`.dll.old`) før
   `scons`, og slett `.old`-fila når editoren er lukket.
 - Veisøk har et telt budsjett (`SettlementParams::path_budget`, 6000 utvidede ruter per tick) i
