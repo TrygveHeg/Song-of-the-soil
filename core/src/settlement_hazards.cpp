@@ -22,15 +22,46 @@ void Settlement::init_hazards() {
     has_avalanche_ = v_->avalanche_risk.size() == n && n > 0 && any_risk(v_->avalanche_risk);
 }
 
+bool Settlement::guarded(int x, int y, int kind) const {
+    for (const Building& b : buildings_) {
+        if (b.state != BuildingState::Done) continue;
+        const BuildingType& t = types_[b.type];
+        if (t.guard != kind) continue;
+        const int dx = x < b.x ? b.x - x : x > b.x + b.w - 1 ? x - (b.x + b.w - 1) : 0;
+        const int dy = y < b.y ? b.y - y : y > b.y + b.h - 1 ? y - (b.y + b.h - 1) : 0;
+        if (std::max(dx, dy) <= t.guard_reach) return true;
+    }
+    return false;
+}
+
+float Settlement::risk_at(int x, int y, int kind) const {
+    const GridF& g = kind == 1 ? v_->flood_risk : v_->avalanche_risk;
+    if (g.size() != static_cast<size_t>(cost_.w) * cost_.h || !g.inside(x, y)) return 0.f;
+    const float r = g(x, y);
+    if (r <= 0.f) return 0.f;
+    return guarded(x, y, kind) ? r * p_.guard_factor : r;
+}
+
+bool Settlement::guard_ok(int type, int x, int y, int w, int h) const {
+    if (type < 0 || type >= static_cast<int>(types_.size()) || types_[type].guard == 0) return true;
+    const BuildingType& t = types_[type];
+    if (w < 0) w = t.w;
+    if (h < 0) h = t.h;
+    const GridF& g = t.guard == 1 ? v_->flood_risk : v_->avalanche_risk;
+    if (g.size() != static_cast<size_t>(cost_.w) * cost_.h) return false;
+    for (int yy = y; yy < y + h; ++yy)
+        for (int xx = x; xx < x + w; ++xx)
+            if (g.inside(xx, yy) && g(xx, yy) > 0.05f) return true;
+    return false;
+}
+
 Settlement::Hazard Settlement::hazard_at(int x, int y, int w, int h) const {
     Hazard hz;
-    const size_t n = static_cast<size_t>(cost_.w) * cost_.h;
-    const bool f = v_->flood_risk.size() == n, a = v_->avalanche_risk.size() == n;
     for (int yy = y; yy < y + h; ++yy)
         for (int xx = x; xx < x + w; ++xx) {
             if (!cost_.inside(xx, yy)) continue;
-            if (f) hz.flood = std::max(hz.flood, v_->flood_risk(xx, yy));
-            if (a) hz.avalanche = std::max(hz.avalanche, v_->avalanche_risk(xx, yy));
+            hz.flood = std::max(hz.flood, risk_at(xx, yy, 1));
+            hz.avalanche = std::max(hz.avalanche, risk_at(xx, yy, 2));
         }
     return hz;
 }
@@ -57,9 +88,11 @@ void Settlement::hazard_day() {
 
 void Settlement::flood(float strength, bool spring) {
     if (v_->flood_risk.size() != static_cast<size_t>(cost_.w) * cost_.h) return;
-    const GridF& fr = v_->flood_risk;
     const float thr = 1.f - strength;
-    auto wet = [&](int x, int y) { return fr.inside(x, y) && fr(x, y) > 0.f && fr(x, y) >= thr; };
+    auto wet = [&](int x, int y) {   // M19: vernet av flomvoll – faren × guard_factor
+        const float r = risk_at(x, y, 1);
+        return r > 0.f && r >= thr;
+    };
     int hit = 0, crop = 0;
     for (size_t id = 0; id < buildings_.size(); ++id) {
         Building& b = buildings_[id];
@@ -114,11 +147,10 @@ void Settlement::flood(float strength, bool spring) {
 
 void Settlement::avalanche() {
     if (v_->avalanche_risk.size() != static_cast<size_t>(cost_.w) * cost_.h) return;
-    const GridF& ar = v_->avalanche_risk;
     int taken = 0, dead = 0;
     for (size_t id = 0; id < buildings_.size(); ++id) {
         const Building& b = buildings_[id];
-        if (b.state != BuildingState::Done) continue;
+        if (b.state != BuildingState::Done || types_[b.type].guard == 2) continue;   // M19: skredvollen står
         const float r = hazard_at(b.x, b.y, b.w, b.h).avalanche;
         if (r <= 0.f || hazard_rng_.uniform() >= r * p_.avalanche_hit) continue;
         collapse(static_cast<int>(id));
@@ -127,7 +159,7 @@ void Settlement::avalanche() {
     for (size_t id = 0; id < agents_.size(); ++id) {
         if (founders_.people[id].dead) continue;
         const int x = static_cast<int>(std::floor(agents_[id].x)), y = static_cast<int>(std::floor(agents_[id].y));
-        const float r = ar.inside(x, y) ? ar(x, y) : 0.f;
+        const float r = risk_at(x, y, 2);
         if (r <= 0.f || hazard_rng_.uniform() >= r * p_.avalanche_hit) continue;
         kill(static_cast<int>(id), DeathCause::Avalanche);
         ++dead;

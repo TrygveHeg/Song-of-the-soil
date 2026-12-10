@@ -169,6 +169,7 @@ struct SettlementParams {
     int flood_spring_first = 30, flood_spring_last = 59, flood_rain_streak = 5, avalanche_streak = 2;
     float flood_spring_per_day = 0.012f, flood_rain_per_day = 0.05f, flood_min_strength = 0.4f, flood_damage = 0.4f;
     float avalanche_per_day = 0.06f, avalanche_hit = 0.3f;
+    float guard_factor = 0.25f;   // M19: andel av faren som er igjen innenfor en volls rekkevidde
     // M18: uår – sjanser per år (fra år 1), vårforsinkelse og frostforskyvning i dager, avlingsfaktor
     float good_year_chance = 0.2f, bad_year_chance = 0.2f, good_yield = 1.2f, bad_yield = 0.7f;
     int bad_spring_delay = 10, bad_frost_shift = -15, good_frost_shift = 10;
@@ -283,7 +284,12 @@ public:
     int moved_in_year() const { return moved_in_year_; }
     // M17: naturfarer (settlement_hazards.cpp). hazard_at: største flom- og rasfare i fotavtrykket (0 uten farelag)
     struct Hazard { float flood = 0, avalanche = 0; };
-    Hazard hazard_at(int x, int y, int w, int h) const;
+    Hazard hazard_at(int x, int y, int w, int h) const;   // M19: med vern fra voller
+    // M19: voller. kind 1 = flom, 2 = ras. guarded: innenfor rekkevidden til en ferdig voll av slaget;
+    // risk_at: dalens fare (× guard_factor om vernet); guard_ok: vollens fotavtrykk har faren (sann for andre typer)
+    bool guarded(int x, int y, int kind) const;
+    float risk_at(int x, int y, int kind) const;
+    bool guard_ok(int type, int x, int y, int w = -1, int h = -1) const;
     void hazard_day();
     void flood(float strength, bool spring);
     void avalanche();

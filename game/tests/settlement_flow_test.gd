@@ -266,6 +266,9 @@ func _initialize() -> void:
 	assert(view.hazard_text({"flood": 0.0, "avalanche": 0.2}) == "Rasfare 20 %")
 	assert(view.hazard_text({"flood": 0.01, "avalanche": 0.0}) == "")
 	assert(view.overview_text().contains("I fareområder"))
+	# M19: voller i byggpanelet
+	assert(view.guard_lines({"guard": "flom", "guard_reach": 6}) == ["Verner mot flom innen 6 ruter"])
+	assert(view.guard_lines({"guard": "", "guarded_flood": true, "guarded_avalanche": false}) == ["Vernet av flomvoll"])
 	# M18: årets karakter i tekst
 	var bad_year: String = view.year_text({"kind": "uår", "sow_start": 30, "frost_shift": -15, "yield": 0.7})
 	assert(bad_year == "Året: uår (våren 10 dager sein, frost 15 dager tidlig, avling 70 %)", bad_year)

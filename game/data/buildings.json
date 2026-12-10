@@ -12,5 +12,7 @@
 	{"id": "hesje", "name": "Hesje", "w": 1, "h": 4, "min_w": 1, "max_w": 1, "min_h": 2, "max_h": 8, "cost_timber": 2, "work": 40, "slots": 0, "walkable": false, "radius": 0, "capacity_per_tile": 0, "housing": 0, "hay_rack": true, "hay_capacity": 40},
 	{"id": "seter", "name": "Seter", "w": 3, "h": 3, "min_w": 3, "max_w": 5, "min_h": 3, "max_h": 4, "cost_timber": 12, "work": 400, "slots": 2, "walkable": false, "radius": 0, "capacity_per_tile": 0, "housing": 0, "cows_capacity": 8, "milk_ticks": 60, "stack_capacity": 30, "seter": true},
 	{"id": "bro", "name": "Bro", "w": 1, "h": 4, "min_w": 1, "max_w": 2, "min_h": 2, "max_h": 16, "cost_timber": 8, "work": 100, "slots": 2, "walkable": false, "radius": 0, "capacity_per_tile": 0, "housing": 0, "bridge": true},
-	{"id": "fiskebu", "name": "Fiskebu", "w": 2, "h": 2, "cost_timber": 6, "work": 150, "slots": 2, "walkable": false, "radius": 0, "capacity_per_tile": 0, "housing": 0, "fishery": true, "fish_ticks": 60, "stack_capacity": 20}
+	{"id": "fiskebu", "name": "Fiskebu", "w": 2, "h": 2, "cost_timber": 6, "work": 150, "slots": 2, "walkable": false, "radius": 0, "capacity_per_tile": 0, "housing": 0, "fishery": true, "fish_ticks": 60, "stack_capacity": 20},
+	{"id": "flomvoll", "name": "Flomvoll", "w": 1, "h": 4, "min_w": 1, "max_w": 2, "min_h": 2, "max_h": 12, "cost_timber": 0, "cost_stone": 4, "work": 120, "slots": 2, "walkable": false, "radius": 0, "capacity_per_tile": 0, "housing": 0, "guard": "flom", "guard_reach": 6},
+	{"id": "skredvoll", "name": "Skredvoll", "w": 1, "h": 4, "min_w": 1, "max_w": 2, "min_h": 2, "max_h": 10, "cost_timber": 0, "cost_stone": 6, "work": 200, "slots": 2, "walkable": false, "radius": 0, "capacity_per_tile": 0, "housing": 0, "guard": "ras", "guard_reach": 8}
 ]

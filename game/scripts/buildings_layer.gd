@@ -120,6 +120,8 @@ func _draw_building(b: Dictionary) -> void:
 				_draw_seter(b, r)
 			"bro":
 				_draw_bridge(r)
+			"flomvoll", "skredvoll":   # M19: steinrygg
+				_draw_wall(r)
 			"fiskebu":
 				_draw_fishery(b, r)
 			"hesje":
@@ -301,6 +303,18 @@ func _draw_fishery(b: Dictionary, r: Rect2) -> void:
 
 
 ## Bro (M13): dekke av planker på tvers av lengden, rekkverk langs langsidene
+## M19: voll – grå steinrygg med steiner langs ryggen
+func _draw_wall(r: Rect2) -> void:
+	draw_rect(r, STONE.darkened(0.25))
+	draw_rect(r.grow(-0.15), STONE)
+	var along_x := r.size.x >= r.size.y
+	var n := int((r.size.x if along_x else r.size.y) / 0.6)
+	for i in n:
+		var t := 0.3 + 0.6 * i
+		var c := Vector2(r.position.x + t, r.get_center().y) if along_x else Vector2(r.get_center().x, r.position.y + t)
+		draw_circle(c, 0.22, STONE.lightened(0.15))
+
+
 func _draw_bridge(r: Rect2) -> void:
 	draw_rect(r, LOG)
 	var along_x := r.size.x >= r.size.y

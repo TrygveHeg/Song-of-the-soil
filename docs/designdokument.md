@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.32
+# Song Of The Soil – Designdokument v0.33
 
 *Sist oppdatert: 10. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -272,7 +272,7 @@ Etter MVP:
 17. **M16 – Innflytting og utflytting:** Husholdninger som er triste lenge, flytter fra bygda; en bygd med ledig hus, mat og godt humør får nye familier. *(Valgt av Claude i v0.25 fra parkert-lista: MVP-ens tapsvilkår sier allerede «dør eller flytter», og som i SoS gir humøret da virkning på folketallet.)* ✅ Ferdig i v0.26.
 18. **M17 – Naturfarer: flom og snøskred:** Farekart fra landskapet (lave elvesletter flommer, bratte snøfjell sender skred), vist som overlegg før man bygger. Vårflom og regnflom skader bygg og åkre; snøskred tar bygg og folk om vinteren. *(Valgt av Claude i v0.27 fra parkert-lista: visjonen sier at naturen er hovedmotstanderen, og pilar 1 at landskapet bestemmer.)* ✅ Ferdig i v0.28.
 19. **M18 – Uår:** Hvert år er godt, vanlig eller et uår (sein vår, tidlig frost, lav avling), og det merkes om våren. Lager fra gode år berger bygda gjennom dårlige. *(Valgt av Claude i v0.29 fra parkert-lista: pilar 2 sier at alt handler om å forberede seg.)* ✅ Ferdig i v0.30.
-20. **M19 – Vern mot farer:** Flomvoll og skredvoll av stein senker faren rundt seg, så spilleren kan ta i bruk elvesletter og fjellfot. *(Valgt av Claude i v0.32 som oppfølging av M17.)*
+20. **M19 – Vern mot farer:** Flomvoll og skredvoll av stein senker faren rundt seg, så spilleren kan ta i bruk elvesletter og fjellfot. *(Valgt av Claude i v0.32 som oppfølging av M17.)* ✅ Ferdig i v0.33.
 
 ## Regel for endringer
 
@@ -310,6 +310,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.30:** M18 ferdig: godt år (20 %, frost 10 dager senere, avling 120 %), vanlig år og uår (20 %, våren 10 dager sein, frost 15 dager tidlig, avling 70 %); det første året er vanlig, og året varsles om våren. Neste milepæl er ikke satt.
 - **v0.31:** Etter prøvespilling (Trygve): nabodaler og utforsker lagt på parkert-lista. Å finne tilbake til bygda på kontinentkartet står i arbeidslista (`docs/PORTING.md`).
 - **v0.32:** Ny M19 Vern mot farer: flomvoll og skredvoll. Design: `docs/superpowers/specs/2026-12-22-m19-vern-mot-farer-design.md`.
+- **v0.33:** M19 ferdig: flomvoll (rekkevidde 6) og skredvoll (rekkevidde 8) av stein senker faren til en firedel rundt seg. Neste milepæl er ikke satt.
 
 ## Åpne spørsmål
 

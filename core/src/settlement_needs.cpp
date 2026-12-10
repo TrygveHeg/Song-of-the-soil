@@ -226,7 +226,7 @@ Overview Settlement::overview() const {
     for (const Household& h : founders_.households) o.unhappy_households += h.unhappy_days > 0;
     o.year_kind = static_cast<int>(year_kind_);   // M18
     for (const Building& b : buildings_) {   // M17
-        if (b.state != BuildingState::Done) continue;
+        if (b.state != BuildingState::Done || types_[b.type].guard != 0) continue;   // M19: vollene teller ikke
         const Hazard hz = hazard_at(b.x, b.y, b.w, b.h);
         o.flood_exposed += hz.flood > 0.1f;
         o.avalanche_exposed += hz.avalanche > 0.1f;

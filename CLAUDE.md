@@ -103,6 +103,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M16 (innflytting og utflytting): ferdig – triste husstander flytter, ledige hus trekker nye familier.
 - M17 (naturfarer): ferdig – flom- og rasfare som dallag, vårflom, regnflom og snøskred.
 - M18 (uår): ferdig – godt år, vanlig år eller uår med virkning på vår, frost og avling.
+- M19 (vern mot farer): ferdig – flomvoll og skredvoll senker faren rundt seg.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -196,6 +197,11 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `frost_day_of(b)` og `year_yield()` – aldri `field_start_day`/`b.frost_day` direkte – for årets vår, frost og
   avling. Extension: `get_year()`; byggets `frost_day`/`sow_start` er årets. Hendelse 19 (`YearOmen`).
   Lagringsformatet er versjon 12.
+  M19: typer har `guard` (0 ingen, 1 flom, 2 ras; JSON `"flom"`/`"ras"`) og `guard_reach` (16 typer, vollene sist).
+  Bruk alltid `risk_at(x, y, kind)` (dalens fare × `guard_factor` 0,25 når `guarded`) – aldri `flood_risk`/
+  `avalanche_risk` direkte – i farelogikken. `guard_ok` krever fare av vollens slag. Voller teller ikke som utsatte
+  og tas ikke av skred. Extension: bygg har `guard`, `guard_reach`, `guarded_flood`, `guarded_avalanche`.
+  Lagringsformatet er uendret.
 - Når Godot-editoren er åpen, er `game/bin/libsots…dll` låst. Gi den nytt navn (`.dll.old`) før
   `scons`, og slett `.old`-fila når editoren er lukket.
 - Veisøk har et telt budsjett (`SettlementParams::path_budget`, 6000 utvidede ruter per tick) i

@@ -537,6 +537,19 @@ static func year_text(y: Dictionary) -> String:
 	return "Året: %s%s" % [y["kind"], "" if parts.is_empty() else " (" + ", ".join(parts) + ")"]
 
 
+## M19: «Verner mot flom innen 6 ruter» for voller, «Vernet av flomvoll» for bygg i vernet område
+static func guard_lines(b: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	var g: String = b.get("guard", "")
+	if g != "":
+		out.append("Verner mot %s innen %d ruter" % ["flom" if g == "flom" else "skred", b["guard_reach"]])
+	if b.get("guarded_flood", false):
+		out.append("Vernet av flomvoll")
+	if b.get("guarded_avalanche", false):
+		out.append("Vernet av skredvoll")
+	return out
+
+
 ## M17: «Flomfare 60 %, rasfare 30 %» for fare over 5 %, ellers ""
 static func hazard_text(hz: Dictionary) -> String:
 	var parts: Array[String] = []
@@ -691,6 +704,7 @@ func _update_building_panel() -> void:
 	var hz := hazard_text(settlement.get_hazard(b["x"], b["y"], b["w"], b["h"]))   # M17
 	if hz != "":
 		lines.append(hz)
+	lines.append_array(guard_lines(b))   # M19
 	if b["timber_cost"] > 0:
 		lines.append("Tømmer: %d/%d" % [b["timber_delivered"], b["timber_cost"]])
 	if b["stone_cost"] > 0:
@@ -771,6 +785,11 @@ func _draw_preview() -> void:
 	var r := Rect2(Vector2(_preview_tile), Vector2(sz))
 	preview.draw_rect(r, col)
 	preview.draw_rect(r, Color(col, 0.9), false, 0.12)
+	var reach: int = _types[_placing].get("guard_reach", 0)   # M19: vollens vernområde
+	if reach > 0:
+		var area := r.grow(reach)
+		preview.draw_rect(area, Color(0.4, 0.7, 1.0, 0.12))
+		preview.draw_rect(area, Color(0.4, 0.7, 1.0, 0.7), false, 0.15)
 
 
 ## Nybyggere som bærer noe: stokk (tømmer), kløyvd ved eller en kornsekk ved siden av.

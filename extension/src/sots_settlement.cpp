@@ -263,6 +263,12 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
         t.bridge = b.get("bridge", false);       // M13
         t.fishery = b.get("fishery", false);     // M14
         t.fish_ticks = read_int(b, "fish_ticks", 0);
+        {   // M19: voll
+            const String g = b.get("guard", String());
+            t.guard = g == "flom" ? 1 : g == "ras" ? 2 : 0;
+            ERR_FAIL_COND_V_MSG(!g.is_empty() && t.guard == 0, false, "SotsSettlement: ukjent guard (flom/ras)");
+            t.guard_reach = read_int(b, "guard_reach", 0);
+        }
         t.milk_ticks = read_int(b, "milk_ticks", 0);
         Array acc = b.get("accepts", Array());
         for (int k = 0; k < acc.size(); ++k) {
@@ -616,6 +622,8 @@ Array SotsSettlement::get_building_types() const {
         d["seter"] = t.seter;                     // M12
         d["bridge"] = t.bridge;                   // M13
         d["fishery"] = t.fishery;                 // M14
+        d["guard"] = t.guard == 1 ? "flom" : t.guard == 2 ? "ras" : "";   // M19
+        d["guard_reach"] = t.guard_reach;
         out.push_back(d);
     }
     return out;
@@ -709,6 +717,18 @@ Array SotsSettlement::get_buildings() const {
         d["seter"] = t.seter;   // M12
         d["bridge"] = t.bridge;   // M13
         d["fishery"] = t.fishery;   // M14
+        d["guard"] = t.guard == 1 ? "flom" : t.guard == 2 ? "ras" : "";   // M19
+        d["guard_reach"] = t.guard_reach;
+        {   // M19: vernet av en voll (et punkt i fotavtrykket)
+            bool gf = false, ga = false;
+            for (int yy = b.y; yy < b.y + b.h; ++yy)
+                for (int xx = b.x; xx < b.x + b.w; ++xx) {
+                    gf = gf || sim_->guarded(xx, yy, 1);
+                    ga = ga || sim_->guarded(xx, yy, 2);
+                }
+            d["guarded_flood"] = t.guard == 0 && gf;
+            d["guarded_avalanche"] = t.guard == 0 && ga;
+        }
         d["fish_stack"] = b.fish_stack;
         d["fish_capacity"] = t.fishery ? t.stack_capacity : 0;
         d["fish_richness"] = b.fish_richness;
@@ -929,6 +949,8 @@ String SotsSettlement::get_place_reason(const String& type_id, int x, int y, int
         return String::utf8("kan ikke nås fra bygda");
     }
     if (!sim_->field_ok(t, x, y, w, h)) return String::utf8("for kort vekstsesong");
+    if (!sim_->guard_ok(t, x, y, w, h))   // M19
+        return String::utf8(bt.guard == 1 ? "ingen flomfare her" : "ingen rasfare her");
     if (!sim_->fishery_ok(t, x, y, w, h))   // M14
         return String::utf8("for lite fiskevann her (%d %%)") %
                Array::make(static_cast<int>(std::lround(sim_->fishing_water(t, x, y, w, h).richness * 100)));

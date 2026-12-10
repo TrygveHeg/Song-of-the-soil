@@ -127,7 +127,7 @@ bool Settlement::can_place(int type, int x, int y, int w, int h) const {
     return placement_ok(*v_, objects_, occupied_, regions_, region_sizes_, p_.min_region, p_.max_build_slope,
                         t, x, y, w, h, home_region_) &&
            field_ok(type, x, y, w, h) && quarry_ok(type, x, y) && seter_ok(type, x, y, w, h) &&
-           fishery_ok(type, x, y, w, h);
+           fishery_ok(type, x, y, w, h) && guard_ok(type, x, y, w, h);
 }
 
 bool Settlement::seter_ok(int type, int x, int y, int w, int h) const {

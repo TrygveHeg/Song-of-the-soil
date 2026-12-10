@@ -3627,7 +3627,7 @@ static void test_rack_type() {
     CHECK(g.size() == 8 && kGoodCount == 8);   // M14: fisk sist
     CHECK(g[gi(Good::Grass)].id == "gras" && g[6].name == "Gras" && g[6].weight == 2 && g[6].carry == 4);
     const auto& t = default_building_types();
-    CHECK(t.size() == 14);   // M12: seter etter hesja, M13: bro etter setra, M14: fiskebu sist
+    CHECK(t.size() == 16);   // M12: seter etter hesja, M13: bro etter setra, M14: fiskebu, M19: voller sist
     const BuildingType& h = t[10];
     CHECK(h.id == "hesje" && h.name == "Hesje" && h.w == 1 && h.h == 4 && h.cost_timber == 2 && h.work == 40);
     CHECK(h.hay_rack && h.hay_capacity == 40 && !h.walkable && h.slots == 0 && h.cows_capacity == 0);
@@ -4756,7 +4756,7 @@ static void test_eat_fish_order() {
 // ---- M14 oppgave 2: byggtypen fiskebu og plassering ---------------------------------------
 static void test_fishery_type() {
     const auto& types = default_building_types();
-    CHECK(types.size() == 14 && types[13].id == "fiskebu");
+    CHECK(types.size() == 16 && types[13].id == "fiskebu");
     const BuildingType& t = types[13];
     CHECK(t.fishery && t.w == 2 && t.h == 2 && t.cost_timber == 6 && t.work == 150 && t.slots == 2);
     CHECK(t.fish_ticks == 60 && t.stack_capacity == 20 && !t.walkable && t.foundation_ok() && !t.size_ok(3, 2));
@@ -5938,6 +5938,64 @@ static void test_save_m18_roundtrip() {
     CHECK(load_bytes(v, old, &err) == nullptr && err == "annen versjon (11)");
 }
 
+// ---- M19: vern mot farer ------------------------------------------------------------------
+static void test_guard_types() {
+    const auto& t = default_building_types();
+    CHECK(t.size() == 16 && t[14].id == "flomvoll" && t[15].id == "skredvoll");
+    CHECK(t[14].guard == 1 && t[14].guard_reach == 6 && t[14].cost_timber == 0 && t[14].cost_stone == 4);
+    CHECK(t[15].guard == 2 && t[15].guard_reach == 8 && t[15].cost_stone == 6 && !t[14].foundation_ok());
+    PeopleData d = test_people_data();
+    Settlement s(hazard_valley(true, false), d, default_building_types(), 21);
+    CHECK(s.start(80, 80));
+    const int fv = s.type_index("flomvoll"), sv = s.type_index("skredvoll");
+    CHECK(s.can_place(fv, 100, 60) && !s.can_place(fv, 60, 60));   // bare der det er flomfare
+    CHECK(!s.can_place(sv, 100, 60));                               // ingen rasfare i denne dalen
+}
+
+// Ferdig voll av typen i x 95 (1×4 ved y 40), hus i (97, 40) innenfor og (110, 40) utenfor rekkevidden
+static int place_done(Settlement& s, const char* type, int x, int y, int w = -1, int h = -1) {
+    s.command_place(s.type_index(type), x, y, w, h);
+    s.step();
+    const int b = s.building_at(x, y);
+    if (b >= 0) s.debug_finish_building(b);
+    return b;
+}
+
+static void test_flood_guard() {
+    PeopleData d = test_people_data();
+    Settlement s(hazard_valley(true, false), d, default_building_types(), 21);
+    CHECK(s.start(80, 80));
+    const int near = place_done(s, "tommerhus", 97, 40), far = place_done(s, "tommerhus", 110, 40);
+    CHECK(near >= 0 && far >= 0);
+    CHECK(std::abs(s.hazard_at(97, 40, 3, 3).flood - 0.9f) < 1e-4f);
+    const int voll = place_done(s, "flomvoll", 95, 40);
+    CHECK(voll >= 0 && s.buildings()[voll].state == BuildingState::Done);
+    CHECK(s.guarded(97, 40, 1) && !s.guarded(110, 40, 1) && !s.guarded(97, 40, 2));
+    CHECK(std::abs(s.hazard_at(97, 40, 3, 3).flood - 0.225f) < 1e-4f);
+    s.flood(0.6f, true);   // terskel 0,4: over den vernede faren 0,225
+    CHECK(s.buildings()[near].condition == 1.f && s.buildings()[far].condition < 1.f);
+    s.flood(1.f, true);    // den største flommen går over vollen
+    CHECK(s.buildings()[near].condition < 1.f);
+    CHECK(s.buildings()[voll].condition == 1.f && s.buildings()[voll].state == BuildingState::Done);
+    CHECK(s.overview().flood_exposed == 2);   // det vernede huset (0,225) teller fortsatt over 0,1
+    CHECK(s.books_ok());
+}
+
+static void test_avalanche_guard() {
+    PeopleData d = test_people_data();
+    SettlementParams p;
+    p.avalanche_hit = 1.f / 0.9f + 0.01f;   // uten vern: sikkert; med vern: 0,25 · …
+    p.guard_factor = 0.f;                   // med vern: ingen fare (gjør testen sikker)
+    Settlement s(hazard_valley(false, true), d, default_building_types(), 21, p);
+    CHECK(s.start(80, 80));
+    const int near = place_done(s, "tommerhus", 97, 40), far = place_done(s, "tommerhus", 110, 40);
+    const int voll = place_done(s, "skredvoll", 95, 40);
+    CHECK(near >= 0 && far >= 0 && voll >= 0);
+    s.avalanche();
+    CHECK(s.buildings()[near].state == BuildingState::Done && s.buildings()[far].state == BuildingState::Removed);
+    CHECK(s.buildings()[voll].state == BuildingState::Done);
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -6145,6 +6203,9 @@ int main() {
     test_bad_year_field();
     test_year_yield();
     test_save_m18_roundtrip();
+    test_guard_types();
+    test_flood_guard();
+    test_avalanche_guard();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;

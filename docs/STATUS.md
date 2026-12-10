@@ -1,4 +1,4 @@
-# Status – kartgenerering, nybyggere, økonomi, behov, familier og spillbar MVP (M0–M18)
+# Status – kartgenerering, nybyggere, økonomi, behov, familier og spillbar MVP (M0–M19)
 
 *Oppsummering for nye tråder, både i Claude Code og i claude.ai-prosjektet «Song Of The Soil».
 Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/kartgenerering-status.md`.*
@@ -156,6 +156,13 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
   120 %), vanlig 60 % og uår 20 % (våren 10 dager sein, frost 15 dager tidlig, avling 70 %). Gjelder åker og
   slåtteng. Varsel om våren, året i klokka og i «Bygda», og åkerpanelet viser årets frostfrie periode. Egen
   generator. Lagringsformat versjon 12. Design: `docs/superpowers/specs/2026-12-21-m18-uar-design.md`.
+- **M19 – Vern mot farer:** Nye byggtyper flomvoll (stein 4, 1×2–2×12, rekkevidde 6) og skredvoll (stein 6,
+  rekkevidde 8). Innen rekkevidden ganges dalens fare med 0,25 (`risk_at`), både for flom, skred og visningen.
+  En voll kan bare stå der det er fare av sitt slag. Forhåndsvisningen viser rekkevidden, byggpanelet viser
+  «Vernet av flomvoll». Vollene teller ikke som utsatte bygg og tas ikke selv av skred. Lagringsformatet er
+  uendret (vern regnes fra byggene). Design: `docs/superpowers/specs/2026-12-22-m19-vern-mot-farer-design.md`.
+- **Tilbake til bygda (prøvespilling):** Bygda holdes i live når du går til kontinentkartet, med markør og navn,
+  knappen «Tilbake til bygda» og større klikkflate. Lagrede bygder for samme kart vises også og kan åpnes.
 
 ## Rettet etter første kjøring i Godot
 - Forekomster i dalen: antallet fulgte bare kontinentets malmverdier, som er 0 i det meste av
@@ -168,9 +175,10 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 - Generering i bakgrunnstråd, fargeskalaer og tegnforklaring på overlegg, grunnformer fra JSON.
 - Dalkart: spillbarhetskontroll for startsteder, litt stripete bekkemønster i bratte fjordlier.
 
-## Gjenstår etter M18
-- Ny milepæl er ikke satt i designdokumentet (lista M0–M18 er ferdig).
-- Stormflo, jord- og steinskred; vern mot farer (voll, skredoverbygg).
+## Gjenstår etter M19
+- Ny milepæl er ikke satt i designdokumentet (lista M0–M19 er ferdig).
+- Fra prøvespilling: nabodaler ved kanten av dalen, og en utforsker som leter etter gode steder.
+- Stormflo, jord- og steinskred; skredoverbygg.
 - Egenskaper som endrer humøret; enkeltpersoner (ungdom) som flytter. Sykdom; mutasjoner og innavl. Jakt, båter.
   Flytte og oppgradere bygg.
 - Lagringer med annen versjon avvises (ingen konvertering); kontinentkartets visning lagres ikke.

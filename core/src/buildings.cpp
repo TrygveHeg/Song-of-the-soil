@@ -118,6 +118,22 @@ const std::vector<BuildingType>& default_building_types() {
             f.stack_capacity = 20;
             return f;
         }(),
+        [] {   // M19: voller av stein (ingen tømmer: forfaller ikke)
+            BuildingType v{"flomvoll", "Flomvoll", 1, 4, 0, 120, 2, false, 0, 0, 0};
+            v.cost_stone = 4;
+            v.min_w = 1; v.max_w = 2; v.min_h = 2; v.max_h = 12;
+            v.guard = 1;
+            v.guard_reach = 6;
+            return v;
+        }(),
+        [] {
+            BuildingType v{"skredvoll", "Skredvoll", 1, 4, 0, 200, 2, false, 0, 0, 0};
+            v.cost_stone = 6;
+            v.min_w = 1; v.max_w = 2; v.min_h = 2; v.max_h = 10;
+            v.guard = 2;
+            v.guard_reach = 8;
+            return v;
+        }(),
     });
     return t;
 }

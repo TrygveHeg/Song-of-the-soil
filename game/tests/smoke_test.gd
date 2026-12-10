@@ -61,7 +61,7 @@ func _init() -> void:
 	assert(s.get_building_types()[11]["id"] == "seter" and s.get_building_types()[11]["seter"])
 	assert(s.get_building_types()[12]["id"] == "bro" and s.get_building_types()[12]["bridge"])   # M13
 	assert(not s.get_building_types()[11]["bridge"])
-	assert(s.get_building_types().size() == 14)   # M14
+	assert(s.get_building_types().size() == 16)   # M14: 14, M19: 16
 	assert(s.get_building_types()[13]["id"] == "fiskebu" and s.get_building_types()[13]["fishery"])
 	assert(not s.get_building_types()[12]["fishery"])
 	var near: String = s.get_place_reason("seter", s.get_origin().x + 5, s.get_origin().y)
@@ -126,6 +126,10 @@ func _init() -> void:
 	assert(ov.has("flood_exposed") and ov.has("avalanche_exposed"))   # M17
 	var hz: Dictionary = s.get_hazard(0, 0, 3, 3)
 	assert(hz.has("flood") and hz.has("avalanche"))
+	var guard_types := 0   # M19: voller
+	for t in s.get_building_types():
+		guard_types += 1 if t.get("guard", "") != "" else 0
+	assert(guard_types == 2)
 	var yr: Dictionary = s.get_year()   # M18: første året er vanlig
 	assert(yr["kind"] == "vanlig år" and yr["sow_start"] == 20 and yr["frost_shift"] == 0 and ov["year_kind"] == 1)
 	assert(b0.has("hay_rack") and b0.has("dryness") and b0.has("ready"))
