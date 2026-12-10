@@ -51,6 +51,10 @@ void SotsSettlement::_bind_methods() {
                          DEFVAL(-1), DEFVAL(-1), DEFVAL(false));
     ClassDB::bind_method(D_METHOD("get_build_cost", "type_id", "w", "h", "foundation"), &SotsSettlement::get_build_cost);
     ClassDB::bind_method(D_METHOD("get_hazard", "x", "y", "w", "h"), &SotsSettlement::get_hazard);
+    ClassDB::bind_method(D_METHOD("get_explored_image"), &SotsSettlement::get_explored_image);
+    ClassDB::bind_method(D_METHOD("get_explore_cell"), &SotsSettlement::get_explore_cell);
+    ClassDB::bind_method(D_METHOD("is_explored", "x", "y"), &SotsSettlement::is_explored);
+    ClassDB::bind_method(D_METHOD("get_known_deposits"), &SotsSettlement::get_known_deposits);
     ClassDB::bind_method(D_METHOD("get_year"), &SotsSettlement::get_year);
     ClassDB::bind_method(D_METHOD("set_workers", "building_id", "n"), &SotsSettlement::set_workers);
     ClassDB::bind_method(D_METHOD("get_buildings"), &SotsSettlement::get_buildings);
@@ -155,6 +159,7 @@ Dictionary SotsSettlement::get_overview() const {
     d["hay"] = o.hay;
     d["cheese"] = o.cheese;
     d["fish"] = o.fish;   // M14
+    d["explored_share"] = o.explored_share;   // M22
     d["hay_per_day"] = o.hay_per_day;
     d["hay_days"] = o.hay_days;
     d["calves_year"] = o.calves_year;
@@ -282,6 +287,7 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
         t.bridge = b.get("bridge", false);       // M13
         t.fishery = b.get("fishery", false);     // M14
         t.fish_ticks = read_int(b, "fish_ticks", 0);
+        t.explorer = b.get("explorer", false);   // M22
         {   // M19: voll
             const String g = b.get("guard", String());
             t.guard = g == "flom" ? 1 : g == "ras" ? 2 : 0;
@@ -554,6 +560,7 @@ String SotsSettlement::job_text(int id) const {
         if (t.firewood_per_timber > 0) return String::utf8("vedhugger ved ") + building_label(wp);
         if (t.quarry) return String::utf8("steinhogger ved ") + building_label(wp);
         if (t.fishery) return String::utf8("fisker ved ") + building_label(wp);   // M14
+        if (t.explorer) return String::utf8("utforsker ved ") + building_label(wp);   // M22
         if (t.seter) return String::utf8("budeie ved ") + building_label(wp);   // M12
         if (t.cows_capacity > 0) return String::utf8("fjøsarbeider ved ") + building_label(wp);
         return String::utf8("tømmerhogger ved ") + building_label(wp);
@@ -641,6 +648,7 @@ Array SotsSettlement::get_building_types() const {
         d["seter"] = t.seter;                     // M12
         d["bridge"] = t.bridge;                   // M13
         d["fishery"] = t.fishery;                 // M14
+        d["explorer"] = t.explorer;               // M22
         d["guard"] = t.guard == 1 ? "flom" : t.guard == 2 ? "ras" : "";   // M19
         d["guard_reach"] = t.guard_reach;
         out.push_back(d);
@@ -671,6 +679,27 @@ Dictionary SotsSettlement::get_year() const {
     d["frost_shift"] = k == 0 ? p.good_frost_shift : k == 2 ? p.bad_frost_shift : 0;
     d["yield"] = ready() ? sim_->year_yield() : 1.f;
     return d;
+}
+
+Ref<Image> SotsSettlement::get_explored_image() const {
+    ERR_FAIL_COND_V_MSG(!ready(), Ref<Image>(), "SotsSettlement: kall start() først");
+    const auto& g = sim_->explored_cells();
+    if (g.size() == 0) return Ref<Image>();
+    PackedByteArray bytes;
+    bytes.resize(static_cast<int64_t>(g.size()));
+    for (size_t i = 0; i < g.size(); ++i) bytes.set(static_cast<int64_t>(i), g[i] ? 255 : 0);
+    return Image::create_from_data(g.w, g.h, false, Image::FORMAT_L8, bytes);
+}
+
+int SotsSettlement::get_explore_cell() const { return ready() ? sim_->params().explore_cell : 10; }
+
+bool SotsSettlement::is_explored(int x, int y) const { return ready() && sim_->explored(x, y); }
+
+PackedInt32Array SotsSettlement::get_known_deposits() const {
+    PackedInt32Array out;
+    if (!ready()) return out;
+    for (int i : sim_->known_deposits()) out.push_back(i);
+    return out;
 }
 
 Dictionary SotsSettlement::get_hazard(int x, int y, int w, int h) const {
@@ -736,6 +765,7 @@ Array SotsSettlement::get_buildings() const {
         d["seter"] = t.seter;   // M12
         d["bridge"] = t.bridge;   // M13
         d["fishery"] = t.fishery;   // M14
+        d["explorer"] = t.explorer;   // M22
         d["guard"] = t.guard == 1 ? "flom" : t.guard == 2 ? "ras" : "";   // M19
         d["guard_reach"] = t.guard_reach;
         {   // M19: vernet av en voll (et punkt i fotavtrykket)
@@ -934,6 +964,17 @@ Array SotsSettlement::take_events() {
                 if (e.a == 0 && e.b == 0) text += String::utf8(" – ingen skade i bygda");
                 else text += String::utf8(": ") + String::num_int64(e.a) + String::utf8(" bygg skadet, ") +
                              String::num_int64(e.b) + String::utf8(" åkerruter tapt");
+                break;
+            }
+            case sots::EventKind::Discovery: {   // M22
+                const auto& deps = sim_->valley().deposits;
+                if (e.a >= 0 && e.a < static_cast<int>(deps.size())) {
+                    const sots::DepositSite& dp = deps[e.a];
+                    text = String::utf8("Utforskeren fant ") + String::utf8(sots::deposit_names()[dp.type].c_str()).to_lower() +
+                           String::utf8(" (rikhet ") + String::num_int64(std::lround(dp.richness * 100)) + String::utf8(" %)");
+                } else {
+                    text = String::utf8("Utforskeren fant en forekomst");
+                }
                 break;
             }
             case sots::EventKind::CowBought:   // M21

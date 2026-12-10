@@ -42,6 +42,7 @@ struct BuildingType {
     bool bridge = false;   // M13: bro – står på vann, ferdig bro kan gås på
     bool fishery = false;  // M14: fiskebu – fiskerne fisker ved bua (fish_ticks per fisk ved fiskevann 1)
     int fish_ticks = 0;
+    bool explorer = false;            // M22: utforskerbu – arbeiderne leter etter ressurser
     int guard = 0, guard_reach = 0;   // M19: voll – 1 verner mot flom, 2 mot skred, innen guard_reach ruter
     // M11: grenser for byggets størrelse (0 = fast, lik w/h); bygget kan snus (bredde og dybde byttes)
     int min_w = 0, max_w = 0, min_h = 0, max_h = 0;

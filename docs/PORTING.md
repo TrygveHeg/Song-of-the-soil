@@ -13,7 +13,7 @@ Referanse for alle formler: `prototype/mapgen.py`. Funksjons- og trinnavn under 
        klikk på markøren åpner den kjørende eller sist lagrede bygda, og større klikkflate rundt markøren.
 2. [x] **Nabodaler.** *(Ferdig i M20: knapper ved kanten av dalen, bygda venter.)* Når man går (eller ser) til kanten av dalkartet, skal det kunne lages dalkart for
        naborutene på kontinentet, slik at verden henger sammen. Lagt på parkert-lista i designdokumentet (v0.31).
-3. [ ] **Utforsker.** En nybygger som går rundt i dalen og nabodalene og ser etter gode steder (seter,
+3. [x] **Utforsker.** *(Ferdig i M22: utforskerbu, kjent-kart, funn i hendelsene; bare i egen dal.)* En nybygger som går rundt i dalen og nabodalene og ser etter gode steder (seter,
        fiskeplasser, steinbrudd) og melder fra. Må passe med pilar 3 (indirekte styring): utforskeren bør være en
        jobb/et bygg spilleren setter folk til, med et område eller mål, ikke en figur man styrer direkte. Henger
        sammen med punkt 2 og med «Prospektering» på parkert-lista. Lagt på parkert-lista i designdokumentet (v0.31).

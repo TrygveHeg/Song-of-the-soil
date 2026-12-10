@@ -1,4 +1,4 @@
-# Status – kartgenerering, nybyggere, økonomi, behov, familier og spillbar MVP (M0–M21)
+# Status – kartgenerering, nybyggere, økonomi, behov, familier og spillbar MVP (M0–M22)
 
 *Oppsummering for nye tråder, både i Claude Code og i claude.ai-prosjektet «Song Of The Soil».
 Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/kartgenerering-status.md`.*
@@ -181,6 +181,13 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 - **Fra prøvespilling – meny og vinduer:** Kartet lages i hovedmenyen («Nytt spill» med seed, grunnform, øygruppe og
   forhåndsvisning) og kan ikke endres i spillet. Alle panelene i dalen og på kartet kan dras med musa. Røyk vises
   bare når husene fyrer, og små forbruk vises med to desimaler. Esc på kartet lagrer bygda som venter.
+- **M22 – Utforsker:** Dalen deles i celler på 10×10 ruter; bare cellene innen 50 ruter fra opphavet er kjent ved
+  start. Utforskerbua (2×2, 8 tømmer, 2 arbeidsplasser) sender folk til nærmeste ukjente celle de kan nå; etter 150
+  tick på stedet blir 5×5 celler kjent, og forekomster som dukker opp meldes («Utforskeren fant kobber (rikhet 80 %)»).
+  Overleggene Stein, Torv, Forekomster, Fisk, Rein og Elg skyggelegger ukjent land; ringer, infopanel og musepeker
+  viser bare kjente forekomster. «Bygda» viser utforsket andel. Kontinentkartet har ikke lenger overlegg for malm,
+  stein, fiske og vilt, eller fiskeplassmarkører. Byggemenyen står i to kolonner. Lagringsformat 14 (12 og 13 lastes
+  med startområdet kjent). Design: `docs/superpowers/specs/2026-12-25-m22-utforsker-design.md`.
 
 ## Rettet etter første kjøring i Godot
 - Forekomster i dalen: antallet fulgte bare kontinentets malmverdier, som er 0 i det meste av
@@ -193,9 +200,9 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 - Generering i bakgrunnstråd, fargeskalaer og tegnforklaring på overlegg, grunnformer fra JSON.
 - Dalkart: spillbarhetskontroll for startsteder, litt stripete bekkemønster i bratte fjordlier.
 
-## Gjenstår etter M21
-- Ny milepæl er ikke satt i designdokumentet (lista M0–M21 er ferdig).
-- Fra prøvespilling: en utforsker som leter etter gode steder i dalen og nabodalene.
+## Gjenstår etter M22
+- Ny milepæl er ikke satt i designdokumentet (lista M0–M22 er ferdig).
+- Tetthet av forekomster (Trygve: for spredt, justeres senere); bruk av forekomster (gruvedrift); utforsking i nabodalene.
 - Stormflo, jord- og steinskred; skredoverbygg.
 - Egenskaper som endrer humøret; enkeltpersoner (ungdom) som flytter. Sykdom; mutasjoner og innavl. Jakt, båter.
   Flytte og oppgradere bygg.

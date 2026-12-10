@@ -103,6 +103,7 @@ bool Settlement::start(int origin_x, int origin_y) {
     events_.clear();
     moved_in_year_ = moved_out_year_ = 0;   // M16
     init_hazards();                         // M17
+    init_explored();                        // M22
     year_kind_ = YearKind::Normal;          // M18: det første året er vanlig
     last_day_ = 0;
     tick_ = 0;
@@ -148,6 +149,7 @@ bool Settlement::seter_ok(int type, int x, int y, int w, int h) const {
 void Settlement::relabel_regions() {
     const GridI old = regions_;
     const int old_home = home_region_;
+    std::fill(explore_blocked_.begin(), explore_blocked_.end(), 0);   // M22: nye veier (bro)
     regions_ = label_regions(cost_);
     region_sizes_ = region_sizes(regions_);
     // Bygdas område: det nye området som har flest ruter fra det gamle (laveste id ved likt); ekte størrelser
@@ -696,6 +698,7 @@ uint64_t Settlement::state_hash() const {
     };
     mix(&tick_, sizeof tick_);
     mix(&home_region_, sizeof home_region_);   // M13: bro endrer bygdas område
+    if (explored_.size()) mix(&explored_[0], explored_.size());   // M22: kjent-kartet
     // M10: vær
     const uint64_t wr = weather_rng_.raw_state();
     mix(&wr, sizeof wr);

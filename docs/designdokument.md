@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.38
+# Song Of The Soil – Designdokument v0.39
 
 *Sist oppdatert: 10. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -274,7 +274,7 @@ Etter MVP:
 20. **M19 – Vern mot farer:** Flomvoll og skredvoll av stein senker faren rundt seg, så spilleren kan ta i bruk elvesletter og fjellfot. *(Valgt av Claude i v0.32 som oppfølging av M17.)* ✅ Ferdig i v0.33.
 21. **M20 – Nabodaler:** Fra kanten av dalen åpnes dalen ved siden av (3×3 nye kontinentruter), mens bygda venter. Man kan gå videre fra dal til dal og alltid tilbake til bygda; bygda bruker ikke nabodalene ennå. *(Ønske fra Trygve etter prøvespilling, v0.34.)* ✅ Ferdig i v0.35.
 22. **M21 – Innerster og kjøp av ku:** Husløse husstander flytter inn der det er ledige senger, og «N uten hus» varsles før vinteren. Bygda kan kjøpe en ku for 60 korn til et fjøs med plass. *(Fra Trygves prøvespilling, v0.36: 41 av 50 frøs i hjel uten hus mens sengene sto tomme, og døde kyr kunne ikke erstattes.)* ✅ Ferdig i v0.37.
-23. **M22 – Utforsker:** Ressursene (forekomster, stein, fisk, torv, vilt) er ukjente utenfor nærområdet til noen har vært der. En utforskerbu gir jobben å lete; utforskeren går til nærmeste ukjente område, gjør det kjent og melder funn. Kontinentkartet viser ikke lenger ressurser. *(Ønske fra Trygve, v0.38.)*
+23. **M22 – Utforsker:** Ressursene (forekomster, stein, fisk, torv, vilt) er ukjente utenfor nærområdet til noen har vært der. En utforskerbu gir jobben å lete; utforskeren går til nærmeste ukjente område, gjør det kjent og melder funn. Kontinentkartet viser ikke lenger ressurser. *(Ønske fra Trygve, v0.38.)* ✅ Ferdig i v0.39.
 
 ## Regel for endringer
 
@@ -318,6 +318,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.36:** Ny M21 Innerster og kjøp av ku (fra prøvespilling). Design: `docs/superpowers/specs/2026-12-24-m21-innerster-og-kjop-av-ku-design.md`.
 - **v0.37:** M21 ferdig: innerster i hus med ledige senger, varsel om folk uten hus fra dag 150, kjøp av ku for 60 korn (ikke om vinteren). Neste milepæl er ikke satt.
 - **v0.38:** Ny M22 Utforsker (ønske fra Trygve): ressursene skjules til de er utforsket. Design: `docs/superpowers/specs/2026-12-25-m22-utforsker-design.md`.
+- **v0.39:** M22 ferdig: kjent-kart i celler på 10×10 ruter, utforskerbu (8 tømmer, 2 utforskere), funn i hendelsene, ressursoverleggene skyggelegger ukjent land, kontinentkartet uten ressurser. Tetthet av forekomster justeres senere (seed 42-dalen har bare én, 555 ruter fra startstedet). Neste milepæl er ikke satt.
 
 ## Åpne spørsmål
 

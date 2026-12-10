@@ -57,6 +57,11 @@ public:
                         bool foundation = false);  // kommando, utføres neste tick
     Dictionary get_build_cost(const String& type_id, int w, int h, bool foundation) const;  // M11: {timber, stone, work}
     Dictionary get_hazard(int x, int y, int w, int h) const;
+    // M22: kjent-kartet. Bilde med én piksel per celle (255 = kjent), cellestørrelse i ruter, kjente forekomster
+    Ref<Image> get_explored_image() const;
+    int get_explore_cell() const;
+    bool is_explored(int x, int y) const;
+    PackedInt32Array get_known_deposits() const;   // indekser i SotsValley.get_deposits()
     Dictionary get_year() const;   // M18: {kind, sow_start, frost_shift, yield}   // M17: {flood, avalanche} – største fare i fotavtrykket
     void set_workers(int building_id, int n);
     Array get_buildings() const;

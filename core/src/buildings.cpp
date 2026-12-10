@@ -134,6 +134,11 @@ const std::vector<BuildingType>& default_building_types() {
             v.guard_reach = 8;
             return v;
         }(),
+        [] {   // M22: utforskerne leter etter ressurser i dalen
+            BuildingType u{"utforskerbu", "Utforskerbu", 2, 2, 8, 200, 2, false, 0, 0, 0};
+            u.explorer = true;
+            return u;
+        }(),
     });
     return t;
 }

@@ -3638,7 +3638,7 @@ static void test_rack_type() {
     CHECK(g.size() == 8 && kGoodCount == 8);   // M14: fisk sist
     CHECK(g[gi(Good::Grass)].id == "gras" && g[6].name == "Gras" && g[6].weight == 2 && g[6].carry == 4);
     const auto& t = default_building_types();
-    CHECK(t.size() == 16);   // M12: seter etter hesja, M13: bro etter setra, M14: fiskebu, M19: voller sist
+    CHECK(t.size() == 17);   // M12: seter etter hesja, M13: bro etter setra, M14: fiskebu, M19: voller sist
     const BuildingType& h = t[10];
     CHECK(h.id == "hesje" && h.name == "Hesje" && h.w == 1 && h.h == 4 && h.cost_timber == 2 && h.work == 40);
     CHECK(h.hay_rack && h.hay_capacity == 40 && !h.walkable && h.slots == 0 && h.cows_capacity == 0);
@@ -4767,7 +4767,7 @@ static void test_eat_fish_order() {
 // ---- M14 oppgave 2: byggtypen fiskebu og plassering ---------------------------------------
 static void test_fishery_type() {
     const auto& types = default_building_types();
-    CHECK(types.size() == 16 && types[13].id == "fiskebu");
+    CHECK(types.size() == 17 && types[13].id == "fiskebu");
     const BuildingType& t = types[13];
     CHECK(t.fishery && t.w == 2 && t.h == 2 && t.cost_timber == 6 && t.work == 150 && t.slots == 2);
     CHECK(t.fish_ticks == 60 && t.stack_capacity == 20 && !t.walkable && t.foundation_ok() && !t.size_ok(3, 2));
@@ -6064,10 +6064,71 @@ static void test_site_wait() {
     CHECK(s.site_wait(site) == 0 && s.site_wait(-1) == 0);
 }
 
+// ---- M22: utforsker --------------------------------------------------------------------------
+static void test_explore_start() {
+    PeopleData d = test_people_data();
+    Settlement s(std::make_shared<const Valley>(valley42()), d, 42);
+    CHECK(s.start(500, 500));
+    CHECK(s.explored(s.origin_x(), s.origin_y()));
+    CHECK(!s.explored(s.origin_x() + 120, s.origin_y()) && !s.explored(-1, 0));
+    const float share = s.explored_share();
+    CHECK(share > 0.f && share < 0.5f);
+    const auto& t = default_building_types();
+    CHECK(t[16].id == "utforskerbu" && t[16].explorer && t[16].slots == 2);
+    // Bare forekomster i kjente celler er kjent
+    for (int i : s.known_deposits()) CHECK(s.explored(valley42().deposits[i].x, valley42().deposits[i].y));
+    int unknown = 0;
+    for (const auto& dp : valley42().deposits) unknown += !s.explored(dp.x, dp.y);
+    CHECK(unknown > 0);
+}
+
+// Slett dal (200×200) med en kobberforekomst 90 ruter øst for opphavet
+static Valley explore_valley() {
+    Valley v = make_test_valley(200, 200);
+    v.deposits.push_back({1, 190, 100, 3.f, 0.8f});
+    v.deposit(190, 100) = 1;
+    return v;
+}
+
+static void test_explore_job() {
+    PeopleData d = test_people_data();
+    const auto vp = std::make_shared<const Valley>(explore_valley());
+    Settlement s(vp, d, 42);
+    CHECK(s.start(100, 100));
+    CHECK(s.known_deposits().empty());
+    int hut = -1;
+    for (int y = s.origin_y() - 20; y < s.origin_y() + 20 && hut < 0; y += 2)
+        for (int x = s.origin_x() + 6; x < s.origin_x() + 30 && hut < 0; x += 2)
+            if (s.can_place(s.type_index("utforskerbu"), x, y)) hut = place_done(s, "utforskerbu", x, y, -1, -1);
+    CHECK(hut >= 0);
+    if (hut < 0) return;
+    s.command_set_workers(hut, 2);
+    const float before = s.explored_share();
+    const size_t known_before = s.known_deposits().size();
+    int found = 0;
+    bool exploring = false;
+    for (int i = 0; i < 20000; ++i) {
+        s.step();
+        for (const auto& a : s.agents()) exploring = exploring || a.job.kind == JobKind::Explore;
+        for (const Event& e : s.take_events()) found += e.kind == EventKind::Discovery;
+    }
+    CHECK(exploring);
+    CHECK(s.explored_share() > before + 0.2f);
+    CHECK(found == 1 && s.known_deposits().size() == 1 && known_before == 0);
+    std::printf("utforsker: kjent %.1f %% -> %.1f %%, %d funn\n", before * 100, s.explored_share() * 100, found);
+    // Lagring tar med kjent-kartet
+    const auto bytes = s.save();
+    std::string err;
+    auto l = Settlement::load(vp, d, default_building_types(), SettlementParams{},
+                              bytes.data(), bytes.size(), &err);
+    CHECK(l != nullptr);
+    if (l) CHECK(l->explored_share() == s.explored_share() && l->state_hash() == s.state_hash());
+}
+
 // ---- M19: vern mot farer ------------------------------------------------------------------
 static void test_guard_types() {
     const auto& t = default_building_types();
-    CHECK(t.size() == 16 && t[14].id == "flomvoll" && t[15].id == "skredvoll");
+    CHECK(t.size() == 17 && t[14].id == "flomvoll" && t[15].id == "skredvoll");
     CHECK(t[14].guard == 1 && t[14].guard_reach == 6 && t[14].cost_timber == 0 && t[14].cost_stone == 4);
     CHECK(t[15].guard == 2 && t[15].guard_reach == 8 && t[15].cost_stone == 6 && !t[14].foundation_ok());
     PeopleData d = test_people_data();
@@ -6331,6 +6392,8 @@ int main() {
     test_save_m18_roundtrip();
     test_guard_types();
     test_site_wait();
+    test_explore_start();
+    test_explore_job();
     test_lodgers();
     test_buy_cow();
     test_buy_cow_needs_grain();

@@ -214,6 +214,7 @@ Overview Settlement::overview() const {
     for (const Building& b : buildings_)
         if (b.state == BuildingState::Done && types_[b.type].seter) o.cows_seter += b.cows;   // M12
     o.loose_cows = loose_cows_;
+    o.explored_share = explored_share();   // M22
     o.hay = static_cast<int>(goods_in_world(Good::Hay));
     o.hay_drying = static_cast<int>(goods_in_world(Good::Grass));
     for (const Building& b : buildings_) o.worn += b.state == BuildingState::Done && b.condition < 0.5f;   // M11

@@ -124,6 +124,8 @@ func _draw_building(b: Dictionary) -> void:
 				_draw_wall(r)
 			"fiskebu":
 				_draw_fishery(b, r)
+			"utforskerbu":   # M22: liten bu med en stang og vimpel
+				_draw_explorer(r)
 			"hesje":
 				_draw_rack(b, r)
 			"vedskjul":
@@ -300,6 +302,16 @@ func _draw_fishery(b: Dictionary, r: Rect2) -> void:
 	for i in n:
 		var fx := x0 + 0.2 + 0.2 * i
 		draw_line(Vector2(fx, y0 + 0.15), Vector2(fx, y0 + 0.75), FISH, 0.1)
+
+
+## M22: utforskerbu – lite hus med torvtak og en stang med rød vimpel
+func _draw_explorer(r: Rect2) -> void:
+	_draw_house(r, TURF, RIDGE)
+	var x := r.end.x + 0.3
+	var y := r.position.y
+	draw_line(Vector2(x, y + 1.4), Vector2(x, y - 0.4), RACK_POLE, 0.1)
+	draw_colored_polygon(PackedVector2Array([Vector2(x, y - 0.4), Vector2(x + 0.7, y - 0.2), Vector2(x, y)]),
+		Color(0.75, 0.15, 0.12))
 
 
 ## Bro (M13): dekke av planker på tvers av lengden, rekkverk langs langsidene

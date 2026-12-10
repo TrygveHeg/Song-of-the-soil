@@ -29,7 +29,7 @@ core/          Ren C++17, ingen Godot-avhengighet. All simulering og kartgenerer
                  settlement_decay.cpp (forfall og vedlikehold, M11),
                  settlement_migrate.cpp (innflytting og utflytting, M16),
                  hazards.cpp (farekart i dalen, M17), settlement_hazards.cpp (flom og snøskred, M17),
-                 settlement_year.cpp (uår, M18)
+                 settlement_year.cpp (uår, M18), settlement_explore.cpp (utforsker, M22)
   tools/         mapgen_cli.cpp – genererer kart fra kommandolinjen og skriver PPM-bilder
   tests/         test_core.cpp (kart) og test_sim.cpp (M3–M18) – enkle tester uten rammeverk (ctest)
 extension/     GDExtension: tynt lag mellom core og Godot
@@ -107,6 +107,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M19 (vern mot farer): ferdig – flomvoll og skredvoll senker faren rundt seg.
 - M20 (nabodaler): ferdig – kantknapper åpner dalen ved siden av mens bygda venter (bare Godot-laget).
 - M21 (innerster og kjøp av ku): ferdig – husløse flytter inn der det er senger, ku kan kjøpes for korn.
+- M22 (utforsker): ferdig – ressursene er ukjente til en utforsker har vært der; kontinentkartet viser ingen ressurser.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -215,6 +216,12 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `command_buy_cow`/`buy_cow_problem` (0 lov, 1 ikke fjøs, 2 fullt, 3 korn, 4 vinter), `cow_price` 60, hendelse 20.
   Extension: bygg har `households`, `beds`, `beds_free`; `buy_cow`, `get_buy_cow_reason`; `burning` (røyk). Lagringsformat 13
   (versjon 12 lastes fortsatt, uten innerster).
+  M22: `Settlement::explored_` (celler på `explore_cell` = 10 ruter), `explored(x, y)`, `known_deposits()`, `explore_cells`
+  (gir hendelse 21 `Discovery`, a = indeks i `Valley::deposits`), `job_explore` (`Job::dest_building` = celleindeks),
+  `explore_blocked_` (avledet). Typen `utforskerbu` er nr. 17 (`explorer`). Extension: `get_explored_image()` (L8, én
+  piksel per celle), `get_explore_cell()`, `is_explored`, `get_known_deposits()`, oversikten `explored_share`.
+  GDScript: `RESOURCE_LAYERS` maskeres med `shaders/explored_mask.gdshader`; `known_deposits()`, `tile_explored()`.
+  Lagringsformat 14 (eldre lagringer med færre byggtyper lastes). Byggemenyen er en `GridContainer` med to kolonner.
   Kartet lages i hovedmenyen («Nytt spill»: seed, grunnform, øygruppe, forhåndsvisning); `main_menu.start_new` gir
   kartvisningen `given_world`, `world_seed`, `world_options`. Kartvisningen har ingen kartkontroller; `generate_world`
   brukes bare ved start uten kart (testene: seed 42) og når en lagring fra et annet kart lastes. Paneler gjøres

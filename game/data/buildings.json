@@ -14,5 +14,6 @@
 	{"id": "bro", "name": "Bro", "w": 1, "h": 4, "min_w": 1, "max_w": 2, "min_h": 2, "max_h": 16, "cost_timber": 8, "work": 100, "slots": 2, "walkable": false, "radius": 0, "capacity_per_tile": 0, "housing": 0, "bridge": true},
 	{"id": "fiskebu", "name": "Fiskebu", "w": 2, "h": 2, "cost_timber": 6, "work": 150, "slots": 2, "walkable": false, "radius": 0, "capacity_per_tile": 0, "housing": 0, "fishery": true, "fish_ticks": 60, "stack_capacity": 20},
 	{"id": "flomvoll", "name": "Flomvoll", "w": 1, "h": 4, "min_w": 1, "max_w": 2, "min_h": 2, "max_h": 12, "cost_timber": 0, "cost_stone": 4, "work": 120, "slots": 2, "walkable": false, "radius": 0, "capacity_per_tile": 0, "housing": 0, "guard": "flom", "guard_reach": 6},
-	{"id": "skredvoll", "name": "Skredvoll", "w": 1, "h": 4, "min_w": 1, "max_w": 2, "min_h": 2, "max_h": 10, "cost_timber": 0, "cost_stone": 6, "work": 200, "slots": 2, "walkable": false, "radius": 0, "capacity_per_tile": 0, "housing": 0, "guard": "ras", "guard_reach": 8}
+	{"id": "skredvoll", "name": "Skredvoll", "w": 1, "h": 4, "min_w": 1, "max_w": 2, "min_h": 2, "max_h": 10, "cost_timber": 0, "cost_stone": 6, "work": 200, "slots": 2, "walkable": false, "radius": 0, "capacity_per_tile": 0, "housing": 0, "guard": "ras", "guard_reach": 8},
+	{"id": "utforskerbu", "name": "Utforskerbu", "w": 2, "h": 2, "cost_timber": 8, "work": 200, "slots": 2, "walkable": false, "radius": 0, "capacity_per_tile": 0, "housing": 0, "explorer": true}
 ]

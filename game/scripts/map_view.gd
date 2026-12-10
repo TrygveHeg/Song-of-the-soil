@@ -27,17 +27,6 @@ const OVERLAYS := [
 	["Fruktbarhet", "fertility", 0.0, 1.0],
 	["Dyrkbarhet", "farmable", 0.0, 1.0],
 	["Skogtetthet", "forest_density", 0.0, 1.0],
-	["Stein", "stone", 0.0, 1.0],
-	["Myrmalm (jern)", "ore_iron", 0.0, 1.0],
-	["Kobber", "ore_copper", 0.0, 1.0],
-	["Kleberstein", "ore_soapstone", 0.0, 1.0],
-	["Skifer", "ore_slate", 0.0, 1.0],
-	["Kalk", "ore_lime", 0.0, 1.0],
-	["Fiske (alt)", "fish", 0.0, 1.0],
-	["Skrei", "fish_skrei", 0.0, 1.0],
-	["Laks", "salmon", 0.0, 0.5],
-	["Rein", "reindeer", 0.0, 1.0],
-	["Elg", "elk", 0.0, 1.0],
 	["Vannkraft", "hydro", 0.0, 1.0],
 	["Regioner", "region", 0.0, 4.0],
 	["Bergart", "geology", 0.0, 5.0],
@@ -159,15 +148,8 @@ func _update_overlay() -> void:
 
 
 func _draw_markers() -> void:
-	## Startsteder (gule stjerner), fiskebanker (hvite ringer) og gyteplasser for skrei (røde ruter)
+	## Startsteder (gule stjerner). M22: ressursene (malm, stein, fiske, vilt) er ukjente til bygda har utforsket.
 	var font := ThemeDB.fallback_font
-	for f in world.get_fish_features():
-		var p := Vector2(f["x"] + 0.5, f["y"] + 0.5) * TILE_PX
-		if f["type"] == "fiskebank":
-			markers.draw_arc(p, f["radius"] * TILE_PX, 0, TAU, 32, Color(1, 1, 1, 0.8), 2.0)
-			markers.draw_string(font, p + Vector2(-8, 5), str(int(f["quality"] * 100)), HORIZONTAL_ALIGNMENT_LEFT, -1, 14)
-		else:
-			markers.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -8), p + Vector2(8, 0), p + Vector2(0, 8), p + Vector2(-8, 0)]), Color(0.9, 0.3, 0.25))
 	var n := 1
 	for s in world.get_start_sites():
 		if Vector2i(s["x"], s["y"]) == home_cell():   # bygda står der: dens markør vises i stedet

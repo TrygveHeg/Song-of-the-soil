@@ -42,6 +42,10 @@ const OVERLAYS := [
 	["Flomfare", "flood_risk", 0.0, 1.0],      # M17
 	["Rasfare", "avalanche_risk", 0.0, 1.0],
 ]
+## M22: lag som bare vises der bygda har utforsket (ukjent land skyggelegges)
+const RESOURCE_LAYERS := ["stone", "peat", "deposit_richness", "fish", "reindeer", "elk"]
+const MASK_SHADER := preload("res://shaders/explored_mask.gdshader")
+var _explored_share := -1.0   # M22: sist viste utforskede andel (endring → tegn overlegg og forekomster på nytt)
 
 const TICKS_PER_SECOND := 20      # samme som sots::kTicksPerSecond
 const MAX_TICKS_PER_FRAME := 40
@@ -125,7 +129,7 @@ var _log_text: Label
 @onready var buildings_layer: Node2D = $Buildings
 @onready var carry_layer: Node2D = $Carry
 @onready var preview: Node2D = $Preview
-@onready var build_menu: VBoxContainer = $UI/Panel/VBox/BuildMenu
+@onready var build_menu: GridContainer = $UI/Panel/VBox/BuildMenu
 @onready var building_panel: PanelContainer = $UI/Building
 @onready var building_text: Label = $UI/Building/VBox/Text
 @onready var workers_row: HBoxContainer = $UI/Building/VBox/Workers
@@ -231,14 +235,7 @@ func _ready() -> void:
 	_make_log_panel()
 	for p in [$UI/Panel, $UI/Person, $UI/Building, $UI/GameOver, $UI/FamilyTree, $UI/Pause, $UI/Overview, log_panel]:
 		UiDrag.make_draggable(p)
-	var i := valley.get_info()
-	var deps := valley.get_deposits()
-	var dep_text := ""
-	for d in deps:
-		dep_text += "\n  %s (rikhet %.0f %%)" % [d["type"], d["richness"] * 100.0]
-	info.text = "Kontinentrute (%d, %d), %s\n%d × %d ruter à %.0f m\nForekomster:%s" % [
-		i["cx"], i["cy"], i["region"], i["width"], i["height"], i["tile_m"],
-		dep_text if dep_text != "" else " ingen"]
+	_update_info()
 	markers.queue_redraw()
 
 
@@ -412,6 +409,7 @@ func _show_load_list() -> void:
 ## Felles for ny og lastet bosetting: tegning, byggemeny og paneler
 func _begin(s: SotsSettlement) -> void:
 	settlement = s
+	_explored_share = -1.0
 	_settle_mode = false
 	settle_button.visible = false
 	clock.visible = true
@@ -478,6 +476,7 @@ func overview_text() -> String:
 			_days_long(o["hay_days"])],
 		"Ost: %d" % o["cheese"],
 		"Fisk: %d" % o["fish"],
+		"Utforsket: %.0f %% av dalen" % (float(o["explored_share"]) * 100.0),
 		"Kalver i år: %d, døde kyr i år: %d" % [o["calves_year"], o["cows_died_year"]],
 		"Svinn i år: %d korn" % o["spoiled_year"],
 		"Slitte bygg: %d (under 50 %%)" % o["worn"],
@@ -579,7 +578,7 @@ func _on_demolish() -> void:
 	status.text = "Bygget rives."
 
 
-## Én knapp per byggtype
+## Én knapp per byggtype, i to kolonner (M22: 17 typer). Størrelsen vises når bygget plasseres.
 func _build_menu() -> void:
 	_types.clear()
 	for c in build_menu.get_children():
@@ -588,8 +587,13 @@ func _build_menu() -> void:
 	for t in settlement.get_building_types():
 		_types[t["id"]] = t
 		var b := Button.new()
-		b.text = "%s (%d×%d, %d tømmer%s)" % [t["name"], t["w"], t["h"], t["cost_timber"],
-			", %d stein" % t["cost_stone"] if t.get("cost_stone", 0) > 0 else ""]
+		var cost := []
+		if t["cost_timber"] > 0:
+			cost.append("%d tømmer" % t["cost_timber"])
+		if t.get("cost_stone", 0) > 0:
+			cost.append("%d stein" % t["cost_stone"])
+		b.text = "%s (%s)" % [t["name"], ", ".join(cost) if not cost.is_empty() else "gratis"]
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.focus_mode = Control.FOCUS_NONE
 		var id: String = t["id"]
 		b.pressed.connect(func(): begin_placement(id))
@@ -1220,12 +1224,70 @@ func _update_overlay() -> void:
 		overlay.visible = false
 		return
 	overlay.texture = ImageTexture.create_from_image(valley.get_layer_preview(o[1], o[2], o[3]))
+	overlay.material = _explored_material() if o[1] in RESOURCE_LAYERS else null
 	overlay.visible = true
+
+
+## M22: masken for ressurslagene – kjent-kartet til bygda, eller helt ukjent før bosetting
+func _explored_material() -> ShaderMaterial:
+	var cell := 10
+	var img: Image = null
+	if settlement != null:
+		cell = settlement.get_explore_cell()
+		img = settlement.get_explored_image()
+	if img == null:
+		img = Image.create(1, 1, false, Image.FORMAT_L8)
+		img.fill(Color.BLACK)
+		cell = maxi(valley.get_width(), valley.get_height())
+	var m := ShaderMaterial.new()
+	m.shader = MASK_SHADER
+	m.set_shader_parameter("explored", ImageTexture.create_from_image(img))
+	m.set_shader_parameter("cells_uv", Vector2(float(valley.get_width()) / (img.get_width() * cell),
+		float(valley.get_height()) / (img.get_height() * cell)))
+	return m
+
+
+## M22: forekomster bygda kjenner (før bosetting: ingen)
+func known_deposits() -> Array:
+	var out := []
+	if settlement == null:
+		return out
+	var all := valley.get_deposits()
+	for i in settlement.get_known_deposits():
+		out.append(all[i])
+	return out
+
+
+## M22: tile er utforsket (før bosetting: nei)
+func tile_explored(x: int, y: int) -> bool:
+	return settlement != null and settlement.is_explored(x, y)
+
+
+func _update_info() -> void:
+	var i := valley.get_info()
+	var dep_text := ""
+	for d in known_deposits():
+		dep_text += "\n  %s (rikhet %.0f %%)" % [d["type"], d["richness"] * 100.0]
+	info.text = "Kontinentrute (%d, %d), %s\n%d × %d ruter à %.0f m\nKjente forekomster:%s" % [
+		i["cx"], i["cy"], i["region"], i["width"], i["height"], i["tile_m"],
+		dep_text if dep_text != "" else " ingen"]
+
+
+## M22: når bygda har utforsket mer, tegnes overlegg, forekomster og infopanel på nytt
+func _check_explored() -> void:
+	var share: float = settlement.get_overview()["explored_share"]
+	if share == _explored_share:
+		return
+	_explored_share = share
+	_update_info()
+	markers.queue_redraw()
+	if overlay.visible and overlay.material != null:
+		_update_overlay()
 
 
 func _draw_markers() -> void:
 	var font := ThemeDB.fallback_font
-	for d in valley.get_deposits():
+	for d in known_deposits():
 		var p := Vector2(d["x"] + 0.5, d["y"] + 0.5)
 		markers.draw_arc(p, d["radius"], 0, TAU, 32, Color(1, 0.6, 0.2, 0.9), 2.0)
 		markers.draw_string(font, p + Vector2(d["radius"] + 3, 4), d["type"], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 0.75, 0.4))
@@ -1346,6 +1408,7 @@ func _process(delta: float) -> void:
 		if _info_timer > 0.25:
 			_info_timer = 0.0
 			refresh_buildings()
+			_check_explored()
 			if selected >= 0:
 				_update_person_panel()
 			if _debug:
@@ -1378,7 +1441,7 @@ func _show_hover() -> void:
 		return
 	var ground: String = valley.get_ground_names()[int(valley.get_value("ground", x, y))]
 	var veg: String = valley.get_vegetation_names()[int(valley.get_value("vegetation", x, y))]
-	var dep := int(valley.get_value("deposit", x, y))
+	var dep := int(valley.get_value("deposit", x, y)) if tile_explored(x, y) else 0
 	hover.text = "(%d, %d)  %s, %s   %.0f moh   helning %.2f   fruktbarhet %.2f   skog %.2f   vekstsesong %.0f d%s" % [
 		x, y, ground, veg, valley.get_value("height_m", x, y), valley.get_value("slope", x, y),
 		valley.get_value("fertility", x, y), valley.get_value("tree_density", x, y),

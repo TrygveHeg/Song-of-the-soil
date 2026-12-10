@@ -61,9 +61,17 @@ func _init() -> void:
 	assert(s.get_building_types()[11]["id"] == "seter" and s.get_building_types()[11]["seter"])
 	assert(s.get_building_types()[12]["id"] == "bro" and s.get_building_types()[12]["bridge"])   # M13
 	assert(not s.get_building_types()[11]["bridge"])
-	assert(s.get_building_types().size() == 16)   # M14: 14, M19: 16
+	assert(s.get_building_types().size() == 17)   # M14: 14, M19: 16, M22: 17
 	assert(s.get_building_types()[13]["id"] == "fiskebu" and s.get_building_types()[13]["fishery"])
 	assert(not s.get_building_types()[12]["fishery"])
+	# M22: utforskerbu og kjent-kartet
+	assert(s.get_building_types()[16]["id"] == "utforskerbu" and s.get_building_types()[16]["explorer"])
+	assert(s.is_explored(s.get_origin().x, s.get_origin().y))
+	var ex: Image = s.get_explored_image()
+	assert(ex != null and ex.get_width() * s.get_explore_cell() >= v.get_width())
+	var share: float = s.get_overview()["explored_share"]
+	assert(share > 0.0 and share < 1.0)
+	assert(s.get_known_deposits().size() <= v.get_deposits().size())
 	var near: String = s.get_place_reason("seter", s.get_origin().x + 5, s.get_origin().y)
 	assert(near.begins_with("for nær bygda"), near)
 	var bc: Dictionary = s.get_build_cost("tommerhus", 4, 4, true)

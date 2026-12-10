@@ -236,8 +236,8 @@ func _initialize() -> void:
 	var barn_button := false
 	var meadow_button := false
 	for b in view.get_node("UI/Panel/VBox/BuildMenu").get_children():
-		barn_button = barn_button or (b is Button and b.text.begins_with("Fjøs (4×3, 20 tømmer)"))
-		meadow_button = meadow_button or (b is Button and b.text.begins_with("Slåtteng (8×8"))
+		barn_button = barn_button or (b is Button and b.text.begins_with("Fjøs (20 tømmer)"))
+		meadow_button = meadow_button or (b is Button and b.text.begins_with("Slåtteng ("))
 	assert(barn_button and meadow_button, "byggemenyen mangler fjøs eller slåtteng")
 	view.refresh_buildings()
 	var res: String = view.get_node("UI/Resources").text
@@ -316,7 +316,7 @@ func _initialize() -> void:
 	assert(clock_text.contains("Varsel:") and clock_text.contains("%"), clock_text)
 	var rack_button := false
 	for b in view.get_node("UI/Panel/VBox/BuildMenu").get_children():
-		rack_button = rack_button or (b is Button and b.text.begins_with("Hesje (1×4, 2 tømmer)"))
+		rack_button = rack_button or (b is Button and b.text.begins_with("Hesje (2 tømmer)"))
 	assert(rack_button, "byggemenyen mangler hesje")
 	var rack_tile := _find_place(s, "hesje", o + Vector2i(-28, -10))
 	view.begin_placement("hesje")

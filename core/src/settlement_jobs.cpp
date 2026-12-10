@@ -208,6 +208,10 @@ void Settlement::job_failed(int id) {
         case JobKind::Milk:
             mark_unreachable(j.building);
             break;
+        case JobKind::Explore:   // M22: målet kan ikke nås – velg et annet neste gang
+            if (j.dest_building >= 0 && j.dest_building < static_cast<int>(explore_blocked_.size()))
+                explore_blocked_[j.dest_building] = 1;
+            break;
         case JobKind::FetchHay:
         case JobKind::FetchTimber:
         case JobKind::HaulFirewood:
@@ -305,6 +309,7 @@ bool Settlement::choose_job(int id) {
                      : t.quarry                  ? job_quarry(id, wp)
                      : t.fishery                 ? job_fishery(id, wp)
                      : t.cows_capacity > 0       ? job_barn(id, wp)
+                     : t.explorer                ? job_explore(id, wp)
                                                  : job_woodcutter(id, wp);
         if (found) return true;
     }
@@ -714,6 +719,10 @@ void Settlement::arrive(int id) {
             if (has_trait(id, t_strong_)) j.ticks_left = std::max(1, static_cast<int>(std::lround(j.ticks_left * p_.strong_factor)));
             return;
         }
+        case JobKind::Explore:   // M22: undersøk stedet
+            a.state = AgentState::Working;
+            j.ticks_left = p_.explore_ticks;
+            return;
         case JobKind::Fish: {   // M14: «sterk» gjelder ikke fiske
             const Building& b = buildings_[j.building];
             if (b.state != BuildingState::Done) { release_job(a); end_job(id); return; }
@@ -806,6 +815,9 @@ void Settlement::finish_work(int id) {
         --b.quarry_reserved;
         ++b.stone_stack;
         ++produced_[gi(Good::Stone)];
+    } else if (j.kind == JobKind::Explore) {   // M22
+        const int cw = explored_.w;
+        explore_cells(j.dest_building % cw, j.dest_building / cw, p_.explore_reach);
     } else if (j.kind == JobKind::Fish) {   // M14
         Building& b = buildings_[j.building];
         --b.fish_reserved;

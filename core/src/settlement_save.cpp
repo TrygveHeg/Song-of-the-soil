@@ -9,10 +9,10 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 13;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
+constexpr uint32_t kSaveVersion = 14;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
                                        // M11: størrelse, grunnmur, tilstand og vedlikehold; M12: beite (seter bruker fjøsets felt); M13: bro; M14: fisk; M15: humør og sorg;
                                        // M16: flytting (generator, årstall, misfornøyde dager); M17: farenes generator;
-                                       // M18: årets karakter; M21: innerster (versjon 12 kan fortsatt lastes)
+                                       // M18: årets karakter; M21: innerster; M22: kjent-kartet (versjon 12 og 13 kan fortsatt lastes)
 
 void put_goods(ByteWriter& w, const Goods& g) {
     for (int v : g) w.i32(v);
@@ -299,6 +299,7 @@ std::vector<uint8_t> Settlement::save() const {
     put_list(w, events_, [](ByteWriter& bw, const Event& e) {
         bw.i64(e.tick); bw.u8(static_cast<uint8_t>(e.kind)); bw.i32(e.a); bw.i32(e.b);
     });
+    put_grid(w, explored_);   // M22 (versjon 14)
     return w.take();
 }
 
@@ -313,12 +314,13 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     if (!v || bytes == nullptr || n < 8 || std::memcmp(bytes, kMagic, 4) != 0) return fail("ikke en lagringsfil");
     ByteReader r(bytes + 4, n - 4);
     const uint32_t version = r.u32();
-    if (version != kSaveVersion && version != 12) return fail("annen versjon (" + std::to_string(version) + ")");
+    if (version != kSaveVersion && version != 12 && version != 13) return fail("annen versjon (" + std::to_string(version) + ")");
     const int w = r.i32(), h = r.i32();
     const uint64_t ntypes = r.u64();
     if (!r.ok()) return fail("filen er ødelagt");
     if (w != v->w || h != v->h) return fail("lagringen hører til en annen dal");
-    if (ntypes != types.size()) return fail("byggtypene er endret siden lagringen");
+    // Nye byggtyper legges alltid sist (M22: utforskerbu), så eldre lagringer med færre typer kan lastes
+    if (ntypes > types.size()) return fail("byggtypene er endret siden lagringen");
 
     auto s = std::make_unique<Settlement>(v, data, std::move(types), 0, p, std::move(goods));
     s->tick_ = r.i64();
@@ -398,6 +400,8 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
         e.tick = br.i64(); e.kind = static_cast<EventKind>(br.u8()); e.a = br.i32(); e.b = br.i32();
         return e;
     }, 17);
+    if (version >= 14) s->explored_ = get_grid<uint8_t>(r);   // M22
+    else s->init_explored();
     if (!r.ok() || r.left() != 0) return fail("filen er ødelagt");
     // Samsvar mellom listene og rutenettene
     const size_t people = s->founders_.people.size();
@@ -420,6 +424,11 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     s->pf_ = std::make_unique<Pathfinder>(s->cost_, s->min_cost_);
     s->active_search_ = -1;
     s->init_hazards();   // M17: farelagene hører til dalen
+    {   // M22: kjent-kartet må passe dalen
+        const int c = s->p_.explore_cell, cw = (w + c - 1) / c, ch = (h + c - 1) / c;
+        if (s->explored_.w != cw || s->explored_.h != ch) return fail("filen er ødelagt");
+        s->explore_blocked_.assign(static_cast<size_t>(cw) * ch, 0);
+    }
     return s;
 }
 

@@ -35,7 +35,7 @@ enum class AgentState : uint8_t { Idle = 0, WaitingForPath = 1, Walking = 2, Wor
 // HaulFirewood (building = vedskjul/lager det hentes fra, dest_building = huset, amount = ved)
 enum class JobKind : uint8_t { None, Deliver, PickupGround, Fell, HaulToSite, Build, Clear, HaulToStore, Eat, WarmUp,
                                Sow, Harvest, HaulFromStack, FetchTimber, Chop, HaulFirewood, Quarry,
-                               FetchHay, Milk, HangHay, Repair, Fish /* M14 */ };
+                               FetchHay, Milk, HangHay, Repair, Fish /* M14 */, Explore /* M22 */ };
 struct Job {
     JobKind kind = JobKind::None;
     int target = -1, building = -1, dest_building = -1;
@@ -83,6 +83,7 @@ struct Overview {
     int unhappy_households = 0;          // M16: husholdninger med unhappy_days > 0
     int flood_exposed = 0, avalanche_exposed = 0;   // M17: ferdige bygg med fare over 0,1
     int year_kind = 1;                   // M18: YearKind
+    float explored_share = 0;            // M22: kjent andel av dalens celler
 };
 
 // Behov per person (M5), alle i [0, 1]. M15: humør (hundredeler), sorg og hvem sorgen sist gjaldt
@@ -112,7 +113,8 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  SpringFlood = 16 /* a = bygg skadet, b = åkerruter tapt */, RainFlood = 17 /* som 16 */,
                                  Avalanche = 18 /* a = bygg tatt, b = omkomne */,
                                  YearOmen = 19 /* a = YearKind (bare godt år og uår) */,
-                                 CowBought = 20 /* M21: a = fjøs, b = pris */ };
+                                 CowBought = 20 /* M21: a = fjøs, b = pris */,
+                                 Discovery = 21 /* M22: a = forekomstens indeks i Valley::deposits */ };
 struct Event { int64_t tick; EventKind kind; int a, b; };
 
 // Årstider (M5): vår dag 0–59, sommer 60–149, høst 150–209, vinter 210–364. Dag 0 = første vårdag.
@@ -140,6 +142,10 @@ struct SettlementParams {
     float hay_per_cow_day = 0.5f, cheese_per_cow_day = 0.25f;
     int cow_starve_days = 15;
     int cow_price = 60;                     // M21: korn for en ku
+    int explore_cell = 10;                  // M22: kjent-kartets celle (dalruter)
+    float explore_known_radius = 50;        // M22: kjent ved start (ruter fra opphavet til cellens sentrum)
+    int explore_ticks = 150;                // M22: undersøkelse på stedet
+    int explore_reach = 2;                  // M22: celler som blir kjent rundt målet (2 → 5×5)
     // M10: vær – sjanse for nedbør p = rain_base + rain_per_precip × dalens snittnedbør; vedvarenhet r gir
     // P(vått | vått i går) = p + r(1 − p) og P(vått | tørt i går) = p(1 − r)
     float rain_base = 0.12f, rain_per_precip = 0.33f, rain_persist = 0.5f;
@@ -255,6 +261,11 @@ public:
     // M21: kjøp en ku for cow_price korn til fjøset. 0 lov, 1 ikke fjøs, 2 fullt, 3 for lite korn, 4 vinter.
     void command_buy_cow(int building);
     int buy_cow_problem(int building) const;
+    // M22: kjente områder (celler på explore_cell ruter)
+    bool explored(int x, int y) const;
+    const Grid<uint8_t>& explored_cells() const { return explored_; }
+    float explored_share() const;
+    std::vector<int> known_deposits() const;          // indekser i Valley::deposits
     int house_beds_free(const Building& b) const;     // M21: senger − levende − gravide, alle husstander i huset
     int living_members(int household) const;
     std::string demolish_block_reason(int building) const;
@@ -431,6 +442,7 @@ public:
     const std::vector<Person>& people() const { return founders_.people; }
     const std::vector<Household>& households() const { return founders_.households; }
     const std::vector<Agent>& agents() const { return agents_; }
+    const Valley& valley() const { return *v_; }   // M22
     const Grid<uint8_t>& objects() const { return objects_; }
     const GridF& cost() const { return cost_; }
     bool passable(int x, int y) const;
@@ -568,12 +580,18 @@ private:
     YearKind year_kind_ = YearKind::Normal;
     void year_day();                 // M18: dag 0: trekk årets karakter
     void init_hazards();
+    void init_explored();                             // M22: nærområdet kjent, resten ukjent
+    void explore_cells(int cx, int cy, int r);        // M22: gjør cellene kjent; funn gir hendelser
+    bool job_explore(int id, Building& wp);
+    int explore_tile(int cell, int region) const;     // framkommelig rute i cellen (nærmest midten), ellers -1
     int moved_in_year_ = 0, moved_out_year_ = 0;   // M16: nullstilles dag 0
     Weather weather_ = Weather::Dry;
     int dry_streak_ = 1, wet_streak_ = 0;
     float wetness_ = 0;
     std::deque<Weather> forced_weather_;   // bare for tester, lagres ikke
     Grid<uint8_t> objects_;
+    Grid<uint8_t> explored_;         // M22: 1 = kjent celle
+    std::vector<uint8_t> explore_blocked_;   // M22: celler uten vei hit (avledet, lagres ikke; tømmes ved ny merking)
     GridF cost_;
     GridI regions_;
     std::unique_ptr<Pathfinder> pf_;
