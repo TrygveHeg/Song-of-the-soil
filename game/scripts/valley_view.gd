@@ -54,7 +54,7 @@ const MAX_BACKLOG_SECONDS := 0.25  # mer etterslep enn dette tas ikke igjen
 ## rad = type (0 mann, 1 kvinne, 2 gutt, 3 jente, 4 gammel mann, 5 gammel kone).
 const PEOPLE_SHADER := preload("res://shaders/people.gdshader")
 const PEOPLE_ATLAS := preload("res://assets/people_atlas.png")
-const PERSON_SIZE := 3.0     # ruter som en atlascelle dekker
+const PERSON_SIZE := 1.5     # ruter som en atlascelle dekker (figuren ≈ en halv rute; ekte størrelse ville vært 0,4)
 const STRIDE := 0.35         # ruter per gangbilde
 const CHILD_AGE := 15.0
 const ELDER_AGE := 60.0
@@ -1466,7 +1466,7 @@ func _autosave() -> void:
 
 func _zoom(factor: float) -> void:
 	var before := get_global_mouse_position()
-	camera.zoom = (camera.zoom * factor).clamp(Vector2(0.3, 0.3), Vector2(24, 24))
+	camera.zoom = (camera.zoom * factor).clamp(Vector2(0.3, 0.3), Vector2(48, 48))
 	camera.position += before - get_global_mouse_position()
 	_update_object_detail()
 

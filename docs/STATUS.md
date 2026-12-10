@@ -192,7 +192,8 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 ## Grafikk, første runde (designdokument v0.40)
 - Folk er figurer rett ovenfra fra Blender (`tools/blender/build_people.py`): mann med rød topplue, kvinne med skaut
   og forkle, gutt og jente med lyst hår, gammel mann med svart hatt og gammel kone med mørkt skaut. 8 retninger,
-  gange, stillestående og arbeidsstilling; valgt person får gul kant. Vinduer har treramme med jernbeslag og
+  gange, stillestående og arbeidsstilling; valgt person får gul kant. En figur er omtrent en halv rute (1,5 m) bred,
+  og dalen kan zoomes inn til 48 piksler per rute. Vinduer har treramme med jernbeslag og
   knappene er planker (`tools/blender/build_ui.py`, felles tema for hele spillet).
 
 ## Rettet etter første kjøring i Godot
