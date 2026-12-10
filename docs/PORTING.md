@@ -2,6 +2,19 @@
 
 Referanse for alle formler: `prototype/mapgen.py`. Funksjons- og trinnavn under viser til den.
 
+## Fra prøvespilling (Trygve, 10. desember 2026)
+1. [ ] **Finne tilbake til bygda på kontinentkartet.** Etter at man har gått fra dalen til kartet, ser man ikke hvor
+       bygda ligger, og man må treffe nøyaktig riktig rute for å komme tilbake. I dag lukkes også bygda når man går
+       til kartet: klikker man på samme rute igjen, lages en ny, tom dal (bygda kommer bare tilbake via «Last inn»).
+       Forslag: markør og navn på bygdas rute (og setre/andre bygder) på kartet, en knapp «Tilbake til bygda»,
+       klikk på markøren åpner den kjørende eller sist lagrede bygda, og større klikkflate rundt markøren.
+2. [ ] **Nabodaler.** Når man går (eller ser) til kanten av dalkartet, skal det kunne lages dalkart for
+       naborutene på kontinentet, slik at verden henger sammen. Lagt på parkert-lista i designdokumentet (v0.31).
+3. [ ] **Utforsker.** En nybygger som går rundt i dalen og nabodalene og ser etter gode steder (seter,
+       fiskeplasser, steinbrudd) og melder fra. Må passe med pilar 3 (indirekte styring): utforskeren bør være en
+       jobb/et bygg spilleren setter folk til, med et område eller mål, ikke en figur man styrer direkte. Henger
+       sammen med punkt 2 og med «Prospektering» på parkert-lista. Lagt på parkert-lista i designdokumentet (v0.31).
+
 ## M0 – Oppsett ✅
 - [x] Repo-struktur: `core/`, `extension/`, `game/`, `prototype/`, `docs/`
 - [x] godot-cpp som submodul (gren 4.5)

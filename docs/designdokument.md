@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.30
+# Song Of The Soil – Designdokument v0.31
 
 *Sist oppdatert: 10. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -40,6 +40,8 @@ Alle nye ideer måles opp mot disse seks. Passer en idé ikke inn i minst én av
 - Fiske og båter: båter, fiskebanker og skreifiske (fiskebu fra land kom i M14)
 - Jakt, og flere husdyr enn kyr (geit, sau, gris, hest), slakt, kjøtt og ull
 - Naturfarer: stormflo, jord- og steinskred (flom og snøskred kom i M17, uår i M18)
+- Nabodaler: dalkart for naborutene på kontinentet når man går til kanten av dalen, så verden henger sammen (ønske fra Trygve etter prøvespilling)
+- Utforsker: en nybygger som spilleren setter til å lete etter gode steder (seter, fiskeplasser, stein) i dalen og nabodalene og melder fra – en jobb, ikke en figur man styrer (pilar 3). Henger sammen med prospektering og nabodaler (ønske fra Trygve)
 - Bosetting i flere regioner, skipstrafikk mellom dem
 - Handel med nabolandet over riksgrensen
 - Handel, diplomati og krig
@@ -305,6 +307,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.28:** M17 ferdig: flom- og rasfare som dallag og overlegg, vårflom og regnflom som skader bygg (halvt med grunnmur), åkre, hesjer og stokker, snøskred som tar bygg og folk om vinteren. Faren vises før man bygger. Neste milepæl er ikke satt.
 - **v0.29:** Ny M18 Uår: godt år, vanlig år eller uår, med virkning på vår, frost og avling. Design: `docs/superpowers/specs/2026-12-21-m18-uar-design.md`.
 - **v0.30:** M18 ferdig: godt år (20 %, frost 10 dager senere, avling 120 %), vanlig år og uår (20 %, våren 10 dager sein, frost 15 dager tidlig, avling 70 %); det første året er vanlig, og året varsles om våren. Neste milepæl er ikke satt.
+- **v0.31:** Etter prøvespilling (Trygve): nabodaler og utforsker lagt på parkert-lista. Å finne tilbake til bygda på kontinentkartet står i arbeidslista (`docs/PORTING.md`).
 
 ## Åpne spørsmål
 
