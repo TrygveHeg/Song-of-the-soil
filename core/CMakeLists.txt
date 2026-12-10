@@ -16,6 +16,7 @@ add_library(sots_core STATIC
   src/world_resources.cpp
   src/render.cpp
   src/valley.cpp
+  src/hazards.cpp
   src/objects.cpp
   src/pathfinding.cpp
   src/people.cpp

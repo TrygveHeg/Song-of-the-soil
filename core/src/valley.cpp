@@ -478,6 +478,7 @@ Valley generate_valley(const World& w, int cx, int cy, const ValleyParams& p) {
         }
     }
     generate_objects(v);  // egen RNG: endrer ikke lagene over
+    compute_hazards(v);   // M17: flom- og rasfare (uten tilfeldighet)
     return v;
 }
 

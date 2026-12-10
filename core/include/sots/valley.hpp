@@ -65,10 +65,25 @@ struct Valley {
     GridF reindeer, elk;         // vilt 0..1
 
     Grid<uint8_t> objects;       // trær og steinblokker (sots/objects.hpp)
+    GridF flood_risk;            // M17: flomfare 0..1 (tom = ingen)
+    GridF avalanche_risk;        // M17: rasfare 0..1 (tom = ingen)
 
     std::vector<DepositSite> deposits;
     std::vector<RiverEntry> river_entries;
 };
+
+// M17: naturfarer (stup over release_max_slope holder ikke på snøen). Flom: elver med vannføring ≥ flood_min_flow og innsjøer stiger rise meter (elv: min–max etter
+// vannføring opp til flood_flow_ref), høyst flood_reach ruter ut. Ras: utløsning ved helning ≥ release_slope, snø ≥
+// release_snow og skog ≤ release_max_trees; løpet følger bratteste fall og stopper runout_tiles ruter etter at
+// helningen er under runout_slope. Faren = 1 − e^(−load_scale · sum av styrker), naboene får spread av den.
+struct HazardParams {
+    float flood_min_flow = 2.f, flood_flow_ref = 20.f, flood_rise_min = 1.f, flood_rise_max = 4.f, flood_lake_rise = 1.5f;
+    int flood_reach = 15;
+    float release_slope = 0.6f, release_max_slope = 1.2f, release_snow = 0.25f, release_max_trees = 0.3f, full_snow = 0.6f;
+    float runout_slope = 0.25f, load_scale = 0.05f, spread = 0.6f;
+    int runout_tiles = 10, max_run = 300;
+};
+void compute_hazards(Valley& v, const HazardParams& p = HazardParams());
 
 const std::vector<std::string>& ground_names();
 const std::vector<std::string>& vegetation_names();

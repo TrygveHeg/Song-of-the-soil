@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.26
+# Song Of The Soil – Designdokument v0.27
 
 *Sist oppdatert: 10. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -39,7 +39,7 @@ Alle nye ideer måles opp mot disse seks. Passer en idé ikke inn i minst én av
 - Prospektering: leting etter skjulte ressurser (malm, fiskeplasser)
 - Fiske og båter: båter, fiskebanker og skreifiske (fiskebu fra land kom i M14)
 - Jakt, og flere husdyr enn kyr (geit, sau, gris, hest), slakt, kjøtt og ull
-- Naturfarer: ras, flom og dårlige år
+- Naturfarer: dårlige år (uår); stormflo, jord- og steinskred (flom og snøskred kom i M17)
 - Bosetting i flere regioner, skipstrafikk mellom dem
 - Handel med nabolandet over riksgrensen
 - Handel, diplomati og krig
@@ -268,6 +268,7 @@ Etter MVP:
 15. **M14 – Fiske:** Fiskebu ved hav, innsjø eller lakseelv; fiskerne gir fisk som er mat. Ferskvann islegges om vinteren, havet ikke – kysten blir verdt mer. *(Valgt av Claude fra parkert-lista i v0.21: fiskelaget finnes allerede, og det gir en matkilde som følger landskapet og årstiden.)* ✅ Ferdig i v0.22.
 16. **M15 – Humør og sorg:** Hver nybygger har et humør som følger mat, varme, hus og variert kost, og sorg når noen i nær familie dør. Godt humør gir raskere arbeid, dårlig humør tregere. *(Valgt av Claude i v0.23: kapittelet «Nybyggere» lover allerede humør og sorg, og det knytter slekt (pilar 4) til arbeidet.)* ✅ Ferdig i v0.24.
 17. **M16 – Innflytting og utflytting:** Husholdninger som er triste lenge, flytter fra bygda; en bygd med ledig hus, mat og godt humør får nye familier. *(Valgt av Claude i v0.25 fra parkert-lista: MVP-ens tapsvilkår sier allerede «dør eller flytter», og som i SoS gir humøret da virkning på folketallet.)* ✅ Ferdig i v0.26.
+18. **M17 – Naturfarer: flom og snøskred:** Farekart fra landskapet (lave elvesletter flommer, bratte snøfjell sender skred), vist som overlegg før man bygger. Vårflom og regnflom skader bygg og åkre; snøskred tar bygg og folk om vinteren. *(Valgt av Claude i v0.27 fra parkert-lista: visjonen sier at naturen er hovedmotstanderen, og pilar 1 at landskapet bestemmer.)*
 
 ## Regel for endringer
 
@@ -299,6 +300,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.24:** M15 ferdig: humør som følger hus, mat, varme og variert kost, sorg når nær familie dør, og humøret endrer arbeidstempoet (±20–25 %). Neste milepæl er ikke satt.
 - **v0.25:** Ny M16 Innflytting og utflytting (fra parkert-lista «Utflytting»): husholdninger med trist snitthumør i 30 dager flytter; ledige hus trekker nye familier når humøret og maten er god. Design: `docs/superpowers/specs/2026-12-19-m16-innflytting-og-utflytting-design.md`.
 - **v0.26:** M16 ferdig: utflytting etter 30 dager med trist snitthumør i husstanden, innflytting til ledige hus når humøret (≥ 65 %) og maten (20 dager) holder, utenom vinteren. Neste milepæl er ikke satt.
+- **v0.27:** Ny M17 Naturfarer: flom og snøskred (fra parkert-lista; uår blir stående). Design: `docs/superpowers/specs/2026-12-20-m17-naturfarer-design.md`.
 
 ## Åpne spørsmål
 
