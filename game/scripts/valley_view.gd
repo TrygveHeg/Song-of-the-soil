@@ -53,6 +53,17 @@ const MAX_BACKLOG_SECONDS := 0.25  # mer etterslep enn dette tas ikke igjen
 ## Grafikk 1: folk fra people_atlas.png (tools/blender/build_people.py). Kolonne = retning * 6 + bilde,
 ## rad = type (0 mann, 1 kvinne, 2 gutt, 3 jente, 4 gammel mann, 5 gammel kone).
 const PEOPLE_SHADER := preload("res://shaders/people.gdshader")
+## Grafikk 2: bakketeksturer (tools/blender/build_ground.py), lagindeks = rekkefølgen her
+const TERRAIN_SHADER := preload("res://shaders/terrain.gdshader")
+const GROUND_TEXTURES := [
+	preload("res://assets/ground/00_eng.png"), preload("res://assets/ground/01_barskog.png"),
+	preload("res://assets/ground/02_lovskog.png"), preload("res://assets/ground/03_berg.png"),
+	preload("res://assets/ground/04_lynghei.png"), preload("res://assets/ground/05_myr.png"),
+	preload("res://assets/ground/06_strand.png"), preload("res://assets/ground/07_grus.png"),
+	preload("res://assets/ground/08_jord.png"), preload("res://assets/ground/09_sno.png"),
+	preload("res://assets/ground/10_vann.png"),
+]
+static var _ground_array: Texture2DArray   # felles for alle daler (lages første gang)
 const PEOPLE_ATLAS := preload("res://assets/people_atlas.png")
 const PERSON_SIZE := 1.5     # ruter som en atlascelle dekker (figuren ≈ en halv rute; ekte størrelse ville vært 0,4)
 const STRIDE := 0.35         # ruter per gangbilde
@@ -226,6 +237,7 @@ func _ready() -> void:
 		(b as BaseButton).focus_mode = Control.FOCUS_NONE
 	camera.make_current()
 	terrain.texture = ImageTexture.create_from_image(valley.get_terrain_image())
+	terrain.material = terrain_material(valley)
 	set_object_image(valley.get_object_image())
 	camera.position = Vector2(valley.get_width(), valley.get_height()) * 0.5
 	buildings_layer.map_size = Vector2(valley.get_width(), valley.get_height())   # M10: værsløret
@@ -319,6 +331,26 @@ func _update_edge_buttons() -> void:
 		else:
 			pos.x = vs.x - sz.x - 8.0
 		b.position = pos
+
+
+## Grafikk 2: bakken tegnes med teksturer etter dalens lag (shaders/terrain.gdshader)
+static func terrain_material(v: SotsValley) -> ShaderMaterial:
+	if _ground_array == null:
+		var imgs: Array[Image] = []
+		for t in GROUND_TEXTURES:
+			var img: Image = (t as Texture2D).get_image()
+			img.convert(Image.FORMAT_RGBA8)
+			img.generate_mipmaps()
+			imgs.append(img)
+		_ground_array = Texture2DArray.new()
+		_ground_array.create_from_images(imgs)
+	var m := ShaderMaterial.new()
+	m.shader = TERRAIN_SHADER
+	m.set_shader_parameter("ground_tex", _ground_array)
+	m.set_shader_parameter("tile_m", float(v.get_info()["tile_m"]))
+	for pair in [["ground_map", "ground"], ["veg_map", "vegetation"], ["density_map", "tree_density"], ["height_map", "height_m"]]:
+		m.set_shader_parameter(pair[0], ImageTexture.create_from_image(v.get_layer_image(pair[1])))
+	return m
 
 
 ## Trær og steinblokker. Bildet kommer fra dalen før bosetting, og fra bosettingen etterpå.

@@ -196,6 +196,12 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
   og dalen kan zoomes inn til 48 piksler per rute. Vinduer har treramme med jernbeslag og
   knappene er planker (`tools/blender/build_ui.py`, felles tema for hele spillet).
 
+## Grafikk, andre runde (designdokument v0.41)
+- Bakken i dalen har teksturer fra Blender (`tools/blender/build_ground.py`): eng, barskogbunn, løvskogbunn, berg,
+  lynghei, myr, strand, grus, jord, snø og vann. `shaders/terrain.gdshader` blander nabo-rutene med ujevne kanter,
+  skyggelegger etter høyden og legger på storskala fargevariasjon; vannet er mørkere jo dypere havet er og beveger
+  seg litt. Forekomstene farges ikke lenger inn i terrenget (de er skjult til de er utforsket).
+
 ## Rettet etter første kjøring i Godot
 - Forekomster i dalen: antallet fulgte bare kontinentets malmverdier, som er 0 i det meste av
   lavlandet, så startstedsdalene fikk 0 forekomster. Nå følger antallet forholdene i dalen selv

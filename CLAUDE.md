@@ -47,7 +47,8 @@ game/          Godot-prosjektet (åpne game/project.godot)
   data/          names.json, traits.json, genes.json, buildings.json (byggtyper, M4),
                  goods.json (varer, M5)
   shaders/       objects.gdshader – trær og steinblokker, people.gdshader – folk (grafikk 1),
-                 explored_mask.gdshader – ukjent land i ressursoverleggene (M22)
+                 explored_mask.gdshader – ukjent land i ressursoverleggene (M22),
+                 terrain.gdshader – bakketeksturer i dalen (grafikk 2)
   assets/        objects_atlas.png (plassholder, lages av tools/make_object_atlas.py),
                  people_atlas.png og ui/ (panel, knapper, theme.tres = prosjektets tema) fra Blender
   tests/         smoke_test.gd – røyktest (godot --headless --path game --script res://tests/smoke_test.gd)
@@ -56,7 +57,8 @@ game/          Godot-prosjektet (åpne game/project.godot)
                  neighbour_test.gd – nabodaler fra kanten av dalen (M20), headless
 prototype/     mapgen.py – Python-referanse for kartgeneratoren (fasit for formlene)
 tools/         make_object_atlas.py – plassholdergrafikk for objekter
-  blender/       build_people.py (folkeatlas), build_ui.py (vindusramme og knapper), render_all.sh [folk|ui]
+  blender/       build_people.py (folkeatlas), build_ui.py (vindusramme og knapper),
+                 build_ground.py (bakketeksturer), render_all.sh [folk|ui|bakke]
 docs/          designdokument.md, PORTING.md (arbeidsliste), STATUS.md (oppsummering)
 ```
 
@@ -242,3 +244,6 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   kolonne = retning × 6 + bilde (0 står, 1–4 gange, 5 arbeid), rad = type (mann, kvinne, gutt, jente, gammel mann,
   gammel kone). `valley_view._update_settlers` gir cella i `INSTANCE_CUSTOM`. Lys fra nordvest. UI-temaet
   `game/assets/ui/theme.tres` er satt i `project.godot` (`gui/theme/custom`); nye PNG-er krever `--import`.
+  Grafikk 2: `game/assets/ground/NN_navn.png` (sømløse, 4×4 ruter per bilde; NN = lag i `terrain.gdshader`).
+  `valley_view.terrain_material(valley)` gir shaderen lagene ground/vegetation/tree_density/height_m.
+  `render_valley` i C++ brukes bare til kontinentkartets forhåndsvisning og som størrelse på spriten.
