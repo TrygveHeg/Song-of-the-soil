@@ -189,6 +189,12 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
   stein, fiske og vilt, eller fiskeplassmarkører. Byggemenyen står i to kolonner. Lagringsformat 14 (12 og 13 lastes
   med startområdet kjent). Design: `docs/superpowers/specs/2026-12-25-m22-utforsker-design.md`.
 
+## Grafikk, første runde (designdokument v0.40)
+- Folk er figurer rett ovenfra fra Blender (`tools/blender/build_people.py`): mann med rød topplue, kvinne med skaut
+  og forkle, gutt og jente med lyst hår, gammel mann med svart hatt og gammel kone med mørkt skaut. 8 retninger,
+  gange, stillestående og arbeidsstilling; valgt person får gul kant. Vinduer har treramme med jernbeslag og
+  knappene er planker (`tools/blender/build_ui.py`, felles tema for hele spillet).
+
 ## Rettet etter første kjøring i Godot
 - Forekomster i dalen: antallet fulgte bare kontinentets malmverdier, som er 0 i det meste av
   lavlandet, så startstedsdalene fikk 0 forekomster. Nå følger antallet forholdene i dalen selv

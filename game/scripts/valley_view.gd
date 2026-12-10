@@ -50,8 +50,18 @@ var _explored_share := -1.0   # M22: sist viste utforskede andel (endring → te
 const TICKS_PER_SECOND := 20      # samme som sots::kTicksPerSecond
 const MAX_TICKS_PER_FRAME := 40
 const MAX_BACKLOG_SECONDS := 0.25  # mer etterslep enn dette tas ikke igjen
-const COLOR_MAN := Color(0.35, 0.45, 0.65)
-const COLOR_WOMAN := Color(0.65, 0.33, 0.28)
+## Grafikk 1: folk fra people_atlas.png (tools/blender/build_people.py). Kolonne = retning * 6 + bilde,
+## rad = type (0 mann, 1 kvinne, 2 gutt, 3 jente, 4 gammel mann, 5 gammel kone).
+const PEOPLE_SHADER := preload("res://shaders/people.gdshader")
+const PEOPLE_ATLAS := preload("res://assets/people_atlas.png")
+const PERSON_SIZE := 3.0     # ruter som en atlascelle dekker
+const STRIDE := 0.35         # ruter per gangbilde
+const CHILD_AGE := 15.0
+const ELDER_AGE := 60.0
+var _prev_pos := PackedVector2Array()   # forrige posisjon per person (retning og gange)
+var _dir := PackedInt32Array()          # 0 = øst, så med klokka i steg på 45°
+var _walked := PackedFloat32Array()     # tilbakelagt strekning (gangbilde)
+var _anim_time := 0.0                   # arbeidsbildet veksler med tiden
 const COLOR_LOG := Color(0.58, 0.40, 0.21)
 const COLOR_FIREWOOD := Color(0.70, 0.50, 0.30)
 const COLOR_GRAIN := Color(0.90, 0.78, 0.35)
@@ -417,12 +427,19 @@ func _begin(s: SotsSettlement) -> void:
 	set_object_image(s.get_object_image())
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_2D
-	mm.use_colors = true
+	mm.use_custom_data = true
 	var quad := QuadMesh.new()
-	quad.size = Vector2(1.2, 1.2)
+	quad.size = Vector2(PERSON_SIZE, -PERSON_SIZE)   # negativ høyde: bildets øverste rad er nord (QuadMesh har Y opp)
 	mm.mesh = quad
 	mm.instance_count = s.get_person_count()
 	settlers.multimesh = mm
+	var sm := ShaderMaterial.new()
+	sm.shader = PEOPLE_SHADER
+	sm.set_shader_parameter("atlas", PEOPLE_ATLAS)
+	settlers.material = sm
+	_prev_pos = PackedVector2Array()
+	_dir = PackedInt32Array()
+	_walked = PackedFloat32Array()
 	_acc = 0.0
 	_update_settlers()
 	_build_menu()
@@ -1128,20 +1145,42 @@ func _update_settlers() -> void:
 	var sexes := settlement.get_sexes()
 	var ages := settlement.get_ages()
 	var needs := settlement.get_needs()
+	var states := settlement.get_states()
 	if mm.instance_count != pos.size():  # M6: nyfødte
 		mm.instance_count = pos.size()
+	var old := _prev_pos.size()
+	if old != pos.size():
+		_prev_pos.resize(pos.size())
+		_dir.resize(pos.size())
+		_walked.resize(pos.size())
+		for i in range(old, pos.size()):
+			_prev_pos[i] = pos[i]
+			_dir[i] = 2   # sør
+			_walked[i] = 0.0
+	_anim_time += get_process_delta_time()
 	for i in pos.size():
 		if needs[i] & 4:  # død: vises ikke
 			mm.set_instance_transform_2d(i, Transform2D(Vector2.ZERO, Vector2.ZERO, pos[i]))
 			continue
-		var k := 0.5 + 0.5 * minf(ages[i], 15.0) / 15.0  # barn er mindre
+		var moved: Vector2 = pos[i] - _prev_pos[i]
+		_prev_pos[i] = pos[i]
+		if moved.length() > 0.02 and moved.length() < 8.0:   # store hopp (lasting, redning) snur ikke figuren
+			_dir[i] = posmod(roundi(moved.angle() / (PI / 4.0)), 8)
+			_walked[i] = fmod(_walked[i] + moved.length(), STRIDE * 4.0)
+		var frame := 0
+		if states[i] == 2:   # går
+			frame = 1 + int(_walked[i] / STRIDE) % 4
+		elif states[i] == 3:   # arbeider: veksler mellom arbeidsstilling og oppreist
+			frame = 5 if fmod(_anim_time + i * 0.37, 1.2) < 0.7 else 0
+		var age: float = ages[i]
+		var row := sexes[i]
+		if age < CHILD_AGE:
+			row += 2
+		elif age > ELDER_AGE:
+			row += 4
+		var k := 0.6 + 0.4 * minf(age, CHILD_AGE) / CHILD_AGE  # barn er mindre
 		mm.set_instance_transform_2d(i, Transform2D(Vector2(k, 0), Vector2(0, k), pos[i]))
-		var c := COLOR_MAN if sexes[i] == 0 else COLOR_WOMAN
-		if ages[i] < 15.0:
-			c = c.lightened(0.35)
-		if i == selected:
-			c = Color(1.0, 0.9, 0.3)
-		mm.set_instance_color(i, c)
+		mm.set_instance_custom_data(i, Color(_dir[i] * 6 + frame, row, 1.0 if i == selected else 0.0, 0.0))
 
 
 func _update_clock() -> void:

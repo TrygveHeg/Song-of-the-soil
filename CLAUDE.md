@@ -46,14 +46,17 @@ game/          Godot-prosjektet (åpne game/project.godot)
                  buildings_layer.gd (tegner bygg, tomter, stabler, stokker, åker og ved, M4–M5)
   data/          names.json, traits.json, genes.json, buildings.json (byggtyper, M4),
                  goods.json (varer, M5)
-  shaders/       objects.gdshader – trær og steinblokker
-  assets/        objects_atlas.png (plassholder, lages av tools/make_object_atlas.py)
+  shaders/       objects.gdshader – trær og steinblokker, people.gdshader – folk (grafikk 1),
+                 explored_mask.gdshader – ukjent land i ressursoverleggene (M22)
+  assets/        objects_atlas.png (plassholder, lages av tools/make_object_atlas.py),
+                 people_atlas.png og ui/ (panel, knapper, theme.tres = prosjektets tema) fra Blender
   tests/         smoke_test.gd – røyktest (godot --headless --path game --script res://tests/smoke_test.gd)
                  settlement_flow_test.gd – bosetting og bygging av et hus i dalvisningen, headless
                  map_return_test.gd – tilbake til bygda fra kontinentkartet (markør, lagrede bygder), headless
                  neighbour_test.gd – nabodaler fra kanten av dalen (M20), headless
 prototype/     mapgen.py – Python-referanse for kartgeneratoren (fasit for formlene)
 tools/         make_object_atlas.py – plassholdergrafikk for objekter
+  blender/       build_people.py (folkeatlas), build_ui.py (vindusramme og knapper), render_all.sh [folk|ui]
 docs/          designdokument.md, PORTING.md (arbeidsliste), STATUS.md (oppsummering)
 ```
 
@@ -235,3 +238,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - Godot lager `.uid`-filer (f.eks. `*.gd.uid`, `sots.gdextension.uid`) og `.import`-filer. Begge
   skal i git. `game/.godot/` skal ikke.
 - Blender brukes til sprites: enkle modeller rendret rett ovenfra med fast lys (se designdokumentet).
+  Grafikk 1: `sh tools/blender/render_all.sh` (Cycles på CPU, under ett minutt). Folkeatlas: 32 px-celler,
+  kolonne = retning × 6 + bilde (0 står, 1–4 gange, 5 arbeid), rad = type (mann, kvinne, gutt, jente, gammel mann,
+  gammel kone). `valley_view._update_settlers` gir cella i `INSTANCE_CUSTOM`. Lys fra nordvest. UI-temaet
+  `game/assets/ui/theme.tres` er satt i `project.godot` (`gui/theme/custom`); nye PNG-er krever `--import`.

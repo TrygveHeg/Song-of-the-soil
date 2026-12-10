@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.39
+# Song Of The Soil – Designdokument v0.40
 
 *Sist oppdatert: 10. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -245,6 +245,7 @@ Et **kompakt, oppdiktet kontinent** inspirert av norske landskap, ikke en kopi a
 - **Stil:** Pikselgrafikk rett ovenfra, med et dempet nordisk fargevalg.
 - **Arbeidsflyt:** Enkle modeller i Blender, rendret rett ovenfra til sprites med fast lys. Det gir lik stil og enkle animasjoner.
 - **Plassholdere:** Kenney-assets (CC0) til vi har egen grafikk.
+- **Første runde (v0.40):** folk som figurer rett ovenfra (man, kvinne, gutt, jente, gammel mann, gammel kone; 8 retninger, gange og arbeid) og felles vindus- og knappestil (treramme med jernbeslag, planke-knapper). Design: `docs/superpowers/specs/2026-12-26-grafikk-1-folk-og-rammer-design.md`.
 - **Lyd:** Gratis lyd med CC0-lisens (f.eks. Freesound) og eventuelle egne opptak.
 
 ## Milepæler
@@ -319,6 +320,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.37:** M21 ferdig: innerster i hus med ledige senger, varsel om folk uten hus fra dag 150, kjøp av ku for 60 korn (ikke om vinteren). Neste milepæl er ikke satt.
 - **v0.38:** Ny M22 Utforsker (ønske fra Trygve): ressursene skjules til de er utforsket. Design: `docs/superpowers/specs/2026-12-25-m22-utforsker-design.md`.
 - **v0.39:** M22 ferdig: kjent-kart i celler på 10×10 ruter, utforskerbu (8 tømmer, 2 utforskere), funn i hendelsene, ressursoverleggene skyggelegger ukjent land, kontinentkartet uten ressurser. Tetthet av forekomster justeres senere (seed 42-dalen har bare én, 555 ruter fra startstedet). Neste milepæl er ikke satt.
+- **v0.40:** Grafikk, første runde (ønske fra Trygve): folk og vindusrammer fra Blender. Design: `docs/superpowers/specs/2026-12-26-grafikk-1-folk-og-rammer-design.md`.
 
 ## Åpne spørsmål
 
