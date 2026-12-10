@@ -245,6 +245,7 @@ public:
     std::vector<MoodPart> mood_parts(int id) const;
     int mood_target(int id) const;
     void mood_day();
+    void give_grief(int dead);   // M15: kalles fra kill
     // M14: fiskevann for ei fiskebu: vannruter med fisk innen fish_radius (Chebyshev) fra fotavtrykket – snitt,
     // antall og om flest er hav. fishery_ok er sann for andre typer.
     FishingWater fishing_water(int type, int x, int y, int w = -1, int h = -1) const;

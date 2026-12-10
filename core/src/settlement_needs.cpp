@@ -55,6 +55,24 @@ std::vector<MoodPart> Settlement::mood_parts(int id) const {
     return out;
 }
 
+// M15: levende nær familie får sorg; har en slektning flere roller, gjelder den største andelen
+void Settlement::give_grief(int dead) {
+    const Person& p = founders_.people[dead];
+    for (const Person& o : founders_.people) {
+        if (o.dead || o.id == dead) continue;
+        float share = 0.f;
+        if (o.id == p.partner || o.partner == dead) share = std::max(share, p_.grief_partner);
+        if (o.id == p.mother || o.id == p.father) share = std::max(share, p_.grief_lost_child);
+        if (o.mother == dead || o.father == dead) share = std::max(share, p_.grief_lost_parent);
+        if ((p.mother >= 0 && o.mother == p.mother) || (p.father >= 0 && o.father == p.father))
+            share = std::max(share, p_.grief_sibling);
+        if (share <= 0.f) continue;
+        Needs& n = needs_[o.id];
+        n.grief = std::min(1.f, n.grief + share);
+        n.grief_for = dead;
+    }
+}
+
 int Settlement::mood_target(int id) const {
     int t = 60;
     for (const MoodPart& m : mood_parts(id)) t += m.value;
@@ -123,6 +141,7 @@ void Settlement::kill(int id, DeathCause cause) {
     p.death_cause = cause;
     events_.push_back({tick_, EventKind::Death, id, static_cast<int>(cause)});
     ++deaths_year_;
+    give_grief(id);   // M15
     vacate_if_empty(p.household);
 }
 

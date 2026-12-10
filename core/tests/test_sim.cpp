@@ -4672,6 +4672,49 @@ static void test_mood_moves() {
     }
 }
 
+// ---- M15 oppgave 2: sorg -------------------------------------------------------------------
+static void test_grief() {
+    PeopleData d = test_people_data();
+    SettlementParams p;
+    p.mood_rate = 0.f;
+    Settlement s(mild_valley(), d, default_building_types(), 21, p);
+    CHECK(s.start(80, 80));
+    // Et barn med begge foreldre i live og minst ett søsken
+    int child = -1, sib = -1;
+    for (const Person& c : s.people()) {
+        if (c.mother < 0 || c.father < 0) continue;
+        for (const Person& o : s.people())
+            if (o.id != c.id && (o.mother == c.mother || o.father == c.father)) { child = c.id; sib = o.id; }
+        if (child >= 0) break;
+    }
+    CHECK(child >= 0 && sib >= 0);
+    if (child < 0) return;
+    const int mother = s.people()[child].mother, father = s.people()[child].father;
+    const int stranger = [&] {   // grunnlegger uten kjente foreldre, ikke i familien
+        for (const Person& o : s.people())
+            if (o.mother < 0 && o.household != s.people()[child].household) return o.id;
+        return -1;
+    }();
+    CHECK(stranger >= 0);
+    s.kill(child, DeathCause::Hunger);
+    CHECK(std::abs(s.needs()[mother].grief - 0.5f) < 1e-4f && std::abs(s.needs()[father].grief - 0.5f) < 1e-4f);
+    CHECK(std::abs(s.needs()[sib].grief - 0.2f) < 1e-4f && s.needs()[sib].grief_for == child);
+    CHECK(s.needs()[stranger].grief == 0.f);   // grunnleggere uten foreldre er ikke søsken
+    // Moren dør: faren (partner) får mer sorg (klemt til 1), søsknet (hennes barn) får 0,3; det døde barnet ingenting
+    s.kill(mother, DeathCause::Hunger);
+    CHECK(std::abs(s.needs()[father].grief - 1.f) < 1e-4f && s.needs()[father].grief_for == mother);
+    CHECK(std::abs(s.needs()[sib].grief - 0.5f) < 1e-4f);
+    CHECK(s.needs()[child].grief == 0.f);
+    // Faren dør: hans døde partner får ingenting; sorgen avtar 0,01 per dag
+    const float sib_before = s.needs()[sib].grief, mother_before = s.needs()[mother].grief;
+    s.kill(father, DeathCause::Hunger);
+    CHECK(s.needs()[mother].grief == mother_before && s.needs()[mother].grief_for == child);   // død: ingen ny sorg
+    CHECK(std::abs(s.needs()[sib].grief - std::min(1.f, sib_before + 0.3f)) < 1e-4f);
+    const float g = s.needs()[sib].grief;
+    next_day(s);
+    CHECK(std::abs(s.needs()[sib].grief - (g - 0.01f)) < 1e-4f);
+}
+
 // ---- M14 oppgave 1: varen fisk som mat ----------------------------------------------------
 static void test_fish_good() {
     const auto& g = default_goods();
@@ -5455,6 +5498,7 @@ int main() {
     test_seter_placement();
     test_mood_target();
     test_mood_moves();
+    test_grief();
     test_fish_good();
     test_eat_fish();
     test_eat_fish_order();
