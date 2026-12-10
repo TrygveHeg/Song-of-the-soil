@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.35
+# Song Of The Soil – Designdokument v0.36
 
 *Sist oppdatert: 10. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -198,7 +198,7 @@ Et **kompakt, oppdiktet kontinent** inspirert av norske landskap, ikke en kopi a
 ### Identitet
 - **Navn:** Fornavn fra en norrøn/gammelnorsk navneliste. Etternavn som patronym (Olavsson/Olavsdotter) og/eller gårdsnavn etter bostedet.
 - **Egenskaper:** For eksempel sterk, utholdende, flink med hendene, nøysom, frisk, kortlivet og trassig. Egenskapene påvirker arbeidstempo, matbehov, sykdom og humør.
-- **Familie:** Foreldre, partner, barn og søsken lagres som relasjoner. Husholdninger bor sammen. Dødsfall i nær familie påvirker humøret.
+- **Familie:** Foreldre, partner, barn og søsken lagres som relasjoner. Husholdninger bor sammen; har et hus ledige senger, flytter husløse husholdninger inn som innerster. Dødsfall i nær familie påvirker humøret.
 
 ### Gensystem
 - Hver person har et lite genom: et sett gener med to alleler hver, ett fra hver forelder.
@@ -273,6 +273,7 @@ Etter MVP:
 19. **M18 – Uår:** Hvert år er godt, vanlig eller et uår (sein vår, tidlig frost, lav avling), og det merkes om våren. Lager fra gode år berger bygda gjennom dårlige. *(Valgt av Claude i v0.29 fra parkert-lista: pilar 2 sier at alt handler om å forberede seg.)* ✅ Ferdig i v0.30.
 20. **M19 – Vern mot farer:** Flomvoll og skredvoll av stein senker faren rundt seg, så spilleren kan ta i bruk elvesletter og fjellfot. *(Valgt av Claude i v0.32 som oppfølging av M17.)* ✅ Ferdig i v0.33.
 21. **M20 – Nabodaler:** Fra kanten av dalen åpnes dalen ved siden av (3×3 nye kontinentruter), mens bygda venter. Man kan gå videre fra dal til dal og alltid tilbake til bygda; bygda bruker ikke nabodalene ennå. *(Ønske fra Trygve etter prøvespilling, v0.34.)* ✅ Ferdig i v0.35.
+22. **M21 – Innerster og kjøp av ku:** Husløse husstander flytter inn der det er ledige senger, og «N uten hus» varsles før vinteren. Bygda kan kjøpe en ku for 60 korn til et fjøs med plass. *(Fra Trygves prøvespilling, v0.36: 41 av 50 frøs i hjel uten hus mens sengene sto tomme, og døde kyr kunne ikke erstattes.)*
 
 ## Regel for endringer
 
@@ -313,6 +314,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.33:** M19 ferdig: flomvoll (rekkevidde 6) og skredvoll (rekkevidde 8) av stein senker faren til en firedel rundt seg. Neste milepæl er ikke satt.
 - **v0.34:** Ny M20 Nabodaler (fra parkert-lista, ønske fra Trygve). Design: `docs/superpowers/specs/2026-12-23-m20-nabodaler-design.md`.
 - **v0.35:** M20 ferdig: kantknapper til nabodalene (3 kontinentruter bort), bygda venter, «Tilbake til bygda (retning)», og ny bygd i en nabodal spør først. Neste milepæl er ikke satt.
+- **v0.36:** Ny M21 Innerster og kjøp av ku (fra prøvespilling). Design: `docs/superpowers/specs/2026-12-24-m21-innerster-og-kjop-av-ku-design.md`.
 
 ## Åpne spørsmål
 
