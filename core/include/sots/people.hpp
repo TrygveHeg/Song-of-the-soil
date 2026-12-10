@@ -15,7 +15,7 @@ inline constexpr int64_t kTicksPerLifeYear = 6000;
 
 enum class Sex : uint8_t { Male = 0, Female = 1 };
 enum class DeathCause : uint8_t { None = 0, Hunger = 1, Cold = 2, Both = 3, OldAge = 4,
-                                  MovedAway = 5 /* M16: flyttet fra bygda */ };  // M5, M6
+                                  MovedAway = 5 /* M16: flyttet fra bygda */, Avalanche = 6 /* M17 */ };  // M5, M6
 
 struct MaleName { std::string name; std::string genitive; };  // tom genitive → regel (navn + «s»)
 

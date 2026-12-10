@@ -33,6 +33,7 @@ add_library(sots_core STATIC
   src/settlement_weather.cpp
   src/settlement_decay.cpp
   src/settlement_migrate.cpp
+  src/settlement_hazards.cpp
 )
 target_include_directories(sots_core PUBLIC include)
 if(MSVC)

@@ -1,0 +1,138 @@
+// Naturfarer (M17): vårflom, regnflom og snøskred. Farelagene kommer fra dalen (compute_hazards); her trekkes
+// når det skjer, med egen generator, og bare når dalen har slik fare og vilkårene holder. Én gang per dag fra
+// new_day, etter field_day_tick. Alt i bygg- og person-id-rekkefølge, så forløpet er deterministisk.
+#include <algorithm>
+#include <cmath>
+
+#include "sots/settlement.hpp"
+
+namespace sots {
+
+namespace {
+bool any_risk(const GridF& g) {
+    for (size_t i = 0; i < g.size(); ++i)
+        if (g[i] > 0.f) return true;
+    return false;
+}
+}  // namespace
+
+void Settlement::init_hazards() {
+    const size_t n = static_cast<size_t>(cost_.w) * cost_.h;
+    has_flood_ = v_->flood_risk.size() == n && n > 0 && any_risk(v_->flood_risk);
+    has_avalanche_ = v_->avalanche_risk.size() == n && n > 0 && any_risk(v_->avalanche_risk);
+}
+
+Settlement::Hazard Settlement::hazard_at(int x, int y, int w, int h) const {
+    Hazard hz;
+    const size_t n = static_cast<size_t>(cost_.w) * cost_.h;
+    const bool f = v_->flood_risk.size() == n, a = v_->avalanche_risk.size() == n;
+    for (int yy = y; yy < y + h; ++yy)
+        for (int xx = x; xx < x + w; ++xx) {
+            if (!cost_.inside(xx, yy)) continue;
+            if (f) hz.flood = std::max(hz.flood, v_->flood_risk(xx, yy));
+            if (a) hz.avalanche = std::max(hz.avalanche, v_->avalanche_risk(xx, yy));
+        }
+    return hz;
+}
+
+void Settlement::hazard_day() {
+    const int d = day_of_year();
+    if (has_flood_) {
+        const bool spring = d >= p_.flood_spring_first && d <= p_.flood_spring_last;
+        const bool rain = !spring && season() != Season::Winter && weather_ == Weather::Rain &&
+                          wet_streak_ >= p_.flood_rain_streak;
+        if (spring || rain) {
+            const float chance = spring ? p_.flood_spring_per_day : p_.flood_rain_per_day;
+            if (hazard_rng_.uniform() < chance) {
+                const float s = p_.flood_min_strength +
+                                (1.f - p_.flood_min_strength) * static_cast<float>(hazard_rng_.uniform());
+                flood(s, spring);
+            }
+        }
+    }
+    if (has_avalanche_ && season() == Season::Winter && weather_ == Weather::Snow &&
+        wet_streak_ >= p_.avalanche_streak && hazard_rng_.uniform() < p_.avalanche_per_day)
+        avalanche();
+}
+
+void Settlement::flood(float strength, bool spring) {
+    if (v_->flood_risk.size() != static_cast<size_t>(cost_.w) * cost_.h) return;
+    const GridF& fr = v_->flood_risk;
+    const float thr = 1.f - strength;
+    auto wet = [&](int x, int y) { return fr.inside(x, y) && fr(x, y) > 0.f && fr(x, y) >= thr; };
+    int hit = 0, crop = 0;
+    for (size_t id = 0; id < buildings_.size(); ++id) {
+        Building& b = buildings_[id];
+        if (b.state != BuildingState::Done) continue;
+        const BuildingType& t = types_[b.type];
+        int n = 0;
+        for (int k = 0; k < b.w * b.h; ++k) {
+            const int x = b.x + k % b.w, y = b.y + k / b.w;
+            if (!wet(x, y)) continue;
+            ++n;
+            // Åker og slåtteng: avlingen på ruta er tapt (som ved frost)
+            if (t.field && k < static_cast<int>(b.field.size()) && b.field[k] != FieldTile::Fallow) {
+                b.field[k] = FieldTile::Fallow;
+                ++crop;
+            }
+        }
+        if (n == 0) continue;
+        const float share = static_cast<float>(n) / static_cast<float>(b.w * b.h);
+        // Hesje: graset under vann er tapt (det noen er på vei for å hente, blir igjen)
+        if (t.hay_rack && b.hay > 0) {
+            const int free = std::max(0, b.hay - b.hay_reserved_out);
+            const int gone = std::min(free, static_cast<int>(std::lround(b.hay * share)));
+            b.hay -= gone;
+            lost_[gi(Good::Grass)] += gone;
+        }
+        if (cost_timber(b) <= 0) continue;
+        b.condition -= p_.flood_damage * share * (b.foundation ? 0.5f : 1.f);
+        ++hit;
+        if (b.condition <= 0.f) {
+            b.condition = 0.f;
+            collapse(static_cast<int>(id));
+        } else if (b.condition < p_.repair_at) {
+            b.repairing = true;
+        }
+    }
+    // Stokker på bakken under vann skylles bort, utenom dem noen er på vei for å hente
+    for (auto it = ground_.begin(); it != ground_.end();) {
+        const int tile = it->first;
+        if (!wet(tile % cost_.w, tile / cost_.w)) { ++it; continue; }
+        const auto r = ground_reserved_.find(tile);
+        const int keep = r != ground_reserved_.end() ? std::min(it->second, r->second) : 0;
+        lost_[gi(Good::Timber)] += it->second - keep;
+        if (keep > 0) {
+            it->second = keep;
+            ++it;
+        } else {
+            it = ground_.erase(it);
+        }
+    }
+    events_.push_back({tick_, spring ? EventKind::SpringFlood : EventKind::RainFlood, hit, crop});
+}
+
+void Settlement::avalanche() {
+    if (v_->avalanche_risk.size() != static_cast<size_t>(cost_.w) * cost_.h) return;
+    const GridF& ar = v_->avalanche_risk;
+    int taken = 0, dead = 0;
+    for (size_t id = 0; id < buildings_.size(); ++id) {
+        const Building& b = buildings_[id];
+        if (b.state != BuildingState::Done) continue;
+        const float r = hazard_at(b.x, b.y, b.w, b.h).avalanche;
+        if (r <= 0.f || hazard_rng_.uniform() >= r * p_.avalanche_hit) continue;
+        collapse(static_cast<int>(id));
+        ++taken;
+    }
+    for (size_t id = 0; id < agents_.size(); ++id) {
+        if (founders_.people[id].dead) continue;
+        const int x = static_cast<int>(std::floor(agents_[id].x)), y = static_cast<int>(std::floor(agents_[id].y));
+        const float r = ar.inside(x, y) ? ar(x, y) : 0.f;
+        if (r <= 0.f || hazard_rng_.uniform() >= r * p_.avalanche_hit) continue;
+        kill(static_cast<int>(id), DeathCause::Avalanche);
+        ++dead;
+    }
+    if (taken > 0 || dead > 0) events_.push_back({tick_, EventKind::Avalanche, taken, dead});
+}
+
+}  // namespace sots

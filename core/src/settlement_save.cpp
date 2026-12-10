@@ -9,9 +9,9 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 10;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
+constexpr uint32_t kSaveVersion = 11;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
                                        // M11: størrelse, grunnmur, tilstand og vedlikehold; M12: beite (seter bruker fjøsets felt); M13: bro; M14: fisk; M15: humør og sorg;
-                                       // M16: flytting (generator, årstall, misfornøyde dager)
+                                       // M16: flytting (generator, årstall, misfornøyde dager); M17: farenes generator
 
 void put_goods(ByteWriter& w, const Goods& g) {
     for (int v : g) w.i32(v);
@@ -259,6 +259,7 @@ std::vector<uint8_t> Settlement::save() const {
     // M16: flyttingens generator og årstall
     w.u64(migrate_rng_.raw_state()); w.u64(migrate_rng_.raw_inc());
     w.i32(moved_in_year_); w.i32(moved_out_year_);
+    w.u64(hazard_rng_.raw_state()); w.u64(hazard_rng_.raw_inc());   // M17
     put_grid(w, objects_);
     put_grid(w, cost_);
     put_grid(w, regions_);
@@ -341,6 +342,8 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
         s->migrate_rng_.set_raw(ms, mi);
         s->moved_in_year_ = r.i32(); s->moved_out_year_ = r.i32();
         if (s->moved_in_year_ < 0 || s->moved_out_year_ < 0) return fail("filen er ødelagt");
+        const uint64_t hs = r.u64(), hi = r.u64();   // M17
+        s->hazard_rng_.set_raw(hs, hi);
     }
     s->objects_ = get_grid<uint8_t>(r);
     s->cost_ = get_grid<float>(r);
@@ -401,6 +404,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     s->t_handy_ = trait_index(s->data_, "flink_med_hendene");
     s->pf_ = std::make_unique<Pathfinder>(s->cost_, s->min_cost_);
     s->active_search_ = -1;
+    s->init_hazards();   // M17: farelagene hører til dalen
     return s;
 }
 

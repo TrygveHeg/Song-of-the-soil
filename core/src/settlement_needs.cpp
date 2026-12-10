@@ -224,6 +224,12 @@ Overview Settlement::overview() const {
     o.moved_in_year = moved_in_year_;   // M16
     o.moved_out_year = moved_out_year_;
     for (const Household& h : founders_.households) o.unhappy_households += h.unhappy_days > 0;
+    for (const Building& b : buildings_) {   // M17
+        if (b.state != BuildingState::Done) continue;
+        const Hazard hz = hazard_at(b.x, b.y, b.w, b.h);
+        o.flood_exposed += hz.flood > 0.1f;
+        o.avalanche_exposed += hz.avalanche > 0.1f;
+    }
     o.hay_per_day = o.cows * p_.hay_per_cow_day;
     if (o.hay_per_day > 0) o.hay_days = o.hay / o.hay_per_day;
     o.calves_year = calves_year_;
@@ -269,6 +275,7 @@ void Settlement::new_day() {
     spoil_day();
     barn_day();
     field_day_tick();
+    hazard_day();  // M17
     old_age_day();
     pair_day();
     pregnancy_day();

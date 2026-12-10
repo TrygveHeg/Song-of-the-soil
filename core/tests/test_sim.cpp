@@ -5605,6 +5605,233 @@ static void test_save_m16_roundtrip() {
     CHECK(load_bytes(v, old, &err) == nullptr && err == "annen versjon (9)");
 }
 
+// ---- M17: naturfarer ---------------------------------------------------------------------
+static void test_hazard_maps() {
+    {   // Elv i x = 60 (vannføring 10: stiger 2,5 m); landet stiger 0,5 m per rute ut fra elva
+        Valley v = make_test_valley(120, 120);
+        for (int y = 0; y < 120; ++y)
+            for (int x = 0; x < 120; ++x) v.height_m(x, y) = 100.f + 0.5f * std::abs(x - 60);
+        for (int y = 0; y < 120; ++y) set_river(v, 60, y, 10.f);
+        compute_hazards(v);
+        CHECK(std::abs(v.flood_risk(61, 50) - 0.8f) < 1e-3f);
+        CHECK(v.flood_risk(64, 50) > 0.1f && v.flood_risk(66, 50) == 0.f && v.flood_risk(60, 50) == 0.f);
+        float avs = 0;
+        for (size_t i = 0; i < v.avalanche_risk.size(); ++i) avs += v.avalanche_risk[i];
+        CHECK(avs == 0.f);   // flat: ingen ras
+        // Bekk (vannføring under 2) flommer ikke
+        Valley b = make_test_valley(120, 120);
+        for (int y = 0; y < 120; ++y) set_river(b, 60, y, 1.f);
+        compute_hazards(b);
+        CHECK(b.flood_risk(61, 50) == 0.f);
+    }
+    for (int forest = 0; forest < 2; ++forest) {   // Bratt snøfjell i nord (y < 40), flatt nedenfor
+        Valley v = make_test_valley(120, 120);
+        for (int y = 0; y < 120; ++y)
+            for (int x = 0; x < 120; ++x) {
+                const bool steep = y < 40;
+                v.height_m(x, y) = steep ? 400.f - 2.4f * y : 304.f - 0.3f * (y - 40);
+                v.slope(x, y) = steep ? 0.8f : 0.1f;
+                v.snow(x, y) = 0.5f;
+                if (forest) v.tree_density(x, y) = 0.8f;
+            }
+        compute_hazards(v);
+        if (forest) {
+            float sum = 0;
+            for (size_t i = 0; i < v.avalanche_risk.size(); ++i) sum += v.avalanche_risk[i];
+            CHECK(sum == 0.f);   // skog binder snøen
+        } else {
+            float below = 0;
+            for (int x = 0; x < 120; ++x) below = std::max(below, v.avalanche_risk(x, 44));
+            CHECK(below > 0.3f);                  // løpet når ut på flata
+            for (int x = 0; x < 120; ++x) CHECK(v.avalanche_risk(x, 70) == 0.f);   // og stopper
+            std::printf("rasfare: %.2f på flata nedenfor fjellet\n", below);
+        }
+    }
+    // Ekte dal: farelagene finnes og har flomfare et sted
+    const Valley& r = valley42();
+    CHECK(r.flood_risk.size() == r.height_m.size() && r.avalanche_risk.size() == r.height_m.size());
+    float fmax = 0;
+    for (size_t i = 0; i < r.flood_risk.size(); ++i) fmax = std::max(fmax, r.flood_risk[i]);
+    CHECK(fmax > 0.5f);
+}
+
+// Flat dal med fare (flom eller ras) 0,9 i x 95–114 for alle y
+static std::shared_ptr<const Valley> hazard_valley(bool flood, bool avalanche, float r = 0.9f) {
+    Valley v = make_test_valley(160, 160);
+    v.t_winter = GridF(160, 160, 2.f);
+    v.flood_risk = GridF(160, 160, 0.f);
+    v.avalanche_risk = GridF(160, 160, 0.f);
+    for (int y = 0; y < 160; ++y)
+        for (int x = 95; x < 115; ++x) {
+            if (flood) v.flood_risk(x, y) = r;
+            if (avalanche) v.avalanche_risk(x, y) = r;
+        }
+    return share(v);
+}
+
+static void test_flood() {
+    PeopleData d = test_people_data();
+    SettlementParams p;
+    Settlement s(hazard_valley(true, false), d, default_building_types(), 21, p);
+    CHECK(s.start(80, 80));
+    const int type = s.type_index("tommerhus");
+    const auto [hx, hy] = find_place(s, type, 100, 70);
+    const auto [fx, fy] = find_place(s, type, 100, 100);
+    CHECK(hx >= 95 && fx >= 95);
+    s.command_place(type, hx, hy);
+    s.command_place(type, fx, fy, -1, -1, true);   // med grunnmur
+    s.step();
+    const int bare = s.building_at(hx, hy), founded = s.building_at(fx, fy);
+    s.debug_finish_building(bare);
+    s.debug_finish_building(founded);
+    const int dry = make_done(s, "tommerhus", 60, 80, 0);   // utenfor fareområdet
+    CHECK(s.hazard_at(hx, hy, 3, 3).flood > 0.89f && s.hazard_at(60, 80, 3, 3).flood == 0.f);
+    s.debug_drop_timber(100, 60, 5);
+    s.take_events();
+    s.flood(0.05f, true);   // for svak: terskelen 0,95 er over faren
+    CHECK(s.buildings()[bare].condition == 1.f);
+    s.flood(1.f, true);
+    const auto ev = s.take_events();
+    CHECK(std::abs(s.buildings()[bare].condition - 0.6f) < 1e-4f);
+    CHECK(std::abs(s.buildings()[founded].condition - 0.8f) < 1e-4f);
+    CHECK(s.buildings()[dry].condition == 1.f);
+    CHECK(s.ground_items().count(60 * 160 + 100) == 0);
+    bool event = false;
+    for (const Event& e : ev) event = event || (e.kind == EventKind::SpringFlood && e.a == 2);
+    CHECK(event);
+    s.debug_set_condition(bare, 0.3f);
+    s.flood(1.f, false);
+    CHECK(s.buildings()[bare].state == BuildingState::Removed);
+    CHECK(s.overview().flood_exposed == 1);   // bare huset med grunnmur står igjen i faren
+    CHECK(s.books_ok());
+}
+
+static void test_flood_field() {
+    PeopleData d = test_people_data();
+    Settlement s(hazard_valley(true, false), d, default_building_types(), 16);
+    CHECK(s.start(80, 80));
+    const int f = make_field(s, 100, 80, 4);
+    CHECK(f >= 0);
+    s.debug_set_tick(tick_for_day(25));
+    int sown = 0;
+    for (int t = 0; t < 4000 && sown < 4; ++t) {
+        s.step();
+        sown = 0;
+        for (FieldTile ft : s.buildings()[f].field) sown += ft != FieldTile::Fallow;
+    }
+    CHECK(sown >= 4);
+    int in_zone = 0;
+    const Building& b = s.buildings()[f];
+    for (int k = 0; k < b.w * b.h; ++k) in_zone += b.x + k % b.w >= 95 && b.field[k] != FieldTile::Fallow;
+    s.take_events();
+    s.flood(1.f, true);
+    int left = 0;
+    for (int k = 0; k < b.w * b.h; ++k) left += b.x + k % b.w >= 95 && b.field[k] != FieldTile::Fallow;
+    CHECK(left == 0);
+    const auto ev = s.take_events();
+    CHECK(!ev.empty() && ev.back().kind == EventKind::SpringFlood && ev.back().b == in_zone);
+    std::printf("flom på åker: %d sådde ruter tapt\n", in_zone);
+}
+
+static void test_avalanche() {
+    PeopleData d = test_people_data();
+    SettlementParams p;
+    p.avalanche_hit = 1.f / 0.9f + 0.01f;   // sjanse ≥ 1 på faren 0,9
+    Settlement s(hazard_valley(false, true), d, default_building_types(), 21, p);
+    CHECK(s.start(80, 80));
+    const int in = make_done(s, "tommerhus", 100, 70, 0), out = make_done(s, "tommerhus", 60, 80, 0);
+    CHECK(in >= 0 && out >= 0 && s.buildings()[in].x >= 95);
+    s.command_all_go(105, 80);
+    for (int t = 0; t < 600; ++t) s.step();
+    int in_zone = 0;
+    for (size_t k = 0; k < s.agents().size(); ++k)
+        in_zone += !s.people()[k].dead && s.agents()[k].x >= 95.f && s.agents()[k].x < 115.f;
+    CHECK(in_zone > 0);
+    const int alive = s.alive_count();
+    s.take_events();
+    s.avalanche();
+    CHECK(s.buildings()[in].state == BuildingState::Removed && s.buildings()[out].state == BuildingState::Done);
+    CHECK(s.alive_count() == alive - in_zone);
+    int av_dead = 0;
+    for (const Person& pr : s.people()) av_dead += pr.dead && pr.death_cause == DeathCause::Avalanche;
+    CHECK(av_dead == in_zone);
+    bool event = false;
+    for (const Event& e : s.take_events()) event = event || (e.kind == EventKind::Avalanche && e.a == 1 && e.b == in_zone);
+    CHECK(event);
+    CHECK(s.books_ok());
+    std::printf("snøskred: 1 hus og %d personer tatt\n", in_zone);
+}
+
+static void test_hazard_days() {
+    PeopleData d = test_people_data();
+    {   // Vårflom kommer dag 30 med sikker sjanse
+        SettlementParams p;
+        p.flood_spring_per_day = 1.f;
+        Settlement s(hazard_valley(true, false), d, default_building_types(), 21, p);
+        CHECK(s.start(80, 80));
+        s.debug_set_tick(tick_for_day(28));
+        int floods[2] = {0, 0};   // dag 29 (før vårflommen), dag 30
+        for (int k = 0; k < 2; ++k) {
+            next_day(s);
+            for (const Event& e : s.take_events()) floods[k] += e.kind == EventKind::SpringFlood;
+        }
+        CHECK(floods[0] == 0 && floods[1] == 1);
+    }
+    {   // Uten farelag trekkes ingenting fra farenes generator (ett år, snø og regn)
+        SettlementParams p;
+        p.flood_spring_per_day = 1.f;
+        p.avalanche_per_day = 1.f;
+        Settlement s(mild_valley(), d, default_building_types(), 21, p);
+        CHECK(s.start(80, 80));
+        const uint64_t h0 = s.hazard_rng_state();
+        for (int k = 0; k < 60; ++k) next_day(s);
+        CHECK(s.hazard_rng_state() == h0);
+    }
+    {   // Skred bare om vinteren etter to snødager
+        SettlementParams p;
+        p.avalanche_per_day = 1.f;
+        p.avalanche_hit = 0.f;
+        Settlement s(hazard_valley(false, true), d, default_building_types(), 21, p);
+        CHECK(s.start(80, 80));
+        const uint64_t h0 = s.hazard_rng_state();
+        s.debug_set_tick(tick_for_day(213));
+        s.step();   // dagskiftet til dag 213 skjer her (eget vær)
+        s.debug_set_weather(Weather::Dry);
+        next_day(s);
+        s.debug_set_weather(Weather::Snow);
+        next_day(s);
+        CHECK(s.hazard_rng_state() == h0);   // første snødag
+        s.debug_set_weather(Weather::Snow);
+        next_day(s);
+        CHECK(s.hazard_rng_state() != h0);   // andre snødag: trekk
+    }
+}
+
+static void test_save_m17_roundtrip() {
+    PeopleData d = test_people_data();
+    SettlementParams p;
+    p.flood_spring_per_day = 0.5f;
+    auto v = hazard_valley(true, true, 0.5f);
+    Settlement s(v, d, default_building_types(), 21, p);
+    CHECK(s.start(80, 80));
+    s.debug_set_tick(tick_for_day(29));
+    for (int k = 0; k < 4; ++k) next_day(s);
+    const std::vector<uint8_t> bytes = s.save();
+    std::string err;
+    auto l = Settlement::load(v, d, default_building_types(), p, bytes.data(), bytes.size(), &err);
+    CHECK(l != nullptr);
+    if (!l) return;
+    CHECK(l->save() == bytes && l->state_hash() == s.state_hash() && l->hazard_rng_state() == s.hazard_rng_state());
+    for (int k = 0; k < 20; ++k) {
+        next_day(s);
+        next_day(*l);
+    }
+    CHECK(l->state_hash() == s.state_hash());
+    std::vector<uint8_t> old = bytes;
+    old[4] = 10; old[5] = old[6] = old[7] = 0;
+    CHECK(load_bytes(v, old, &err) == nullptr && err == "annen versjon (10)");
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -5802,6 +6029,12 @@ int main() {
     test_immigration();
     test_immigration_blocked();
     test_save_m16_roundtrip();
+    test_hazard_maps();
+    test_flood();
+    test_flood_field();
+    test_avalanche();
+    test_hazard_days();
+    test_save_m17_roundtrip();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;
