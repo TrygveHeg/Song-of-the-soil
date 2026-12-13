@@ -15,7 +15,7 @@ blir de til jord.» I dag forsvinner de døde bare.
 - **Gravferd:** en ledig arbeidsfør bærer liket til gravplassen og graver graven. Nær familie (partner, foreldre,
   barn, søsken) og husstanden følger: de går til gravplassen og er med når den døde senkes i jorda. De som var med,
   får sorgen lettet (halvert).
-- **Mangel på folk:** er ingen ledige, eller dør mange samtidig, blir likene liggende. Etter 3 dager råtner de (om
+- **Mangel på folk:** er ingen ledige, eller dør mange samtidig, blir likene liggende. Etter 5 dager råtner de (om
   vinteren går det fire ganger saktere). Hvert lik som råtner i bygda trekker humøret til alle ned (−5, høyst −20).
   Etter 40 dager er liket blitt til jord og forsvinner; den døde blir da aldri gravlagt.
 - Hendelser: «Gravferd for X – N fulgte», «Liket etter X råtner», «X ble aldri gravlagt – liket er blitt til jord»,

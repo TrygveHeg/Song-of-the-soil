@@ -9,10 +9,10 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 14;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
+constexpr uint32_t kSaveVersion = 15;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
                                        // M11: størrelse, grunnmur, tilstand og vedlikehold; M12: beite (seter bruker fjøsets felt); M13: bro; M14: fisk; M15: humør og sorg;
                                        // M16: flytting (generator, årstall, misfornøyde dager); M17: farenes generator;
-                                       // M18: årets karakter; M21: innerster; M22: kjent-kartet (versjon 12 og 13 kan fortsatt lastes)
+                                       // M18: årets karakter; M21: innerster; M22: kjent-kartet; M23: lik og graver (versjon 12–14 kan fortsatt lastes)
 
 void put_goods(ByteWriter& w, const Goods& g) {
     for (int v : g) w.i32(v);
@@ -98,6 +98,8 @@ void put_building(ByteWriter& w, const Building& b) {
     w.i32(b.milk_ready); w.i32(b.milk_reserved); w.i32(b.cheese_stack); w.i32(b.cheese_stack_reserved); w.i32(b.hungry_days);
     w.i32(b.hay_reserved_out); w.f32(b.dryness); w.f32(b.rot_acc); w.u8(b.rot_reported ? 1 : 0);   // M10: hesje
     put_ints(w, b.lodgers);   // M21 (versjon 13)
+    put_ints(w, b.graves);    // M23 (versjon 15)
+    w.i32(b.graves_reserved);
 }
 Building get_building(ByteReader& r) {
     Building b;
@@ -283,6 +285,7 @@ std::vector<uint8_t> Settlement::save() const {
     put_list(w, needs_, [](ByteWriter& bw, const Needs& n) {
         bw.f32(n.hunger); bw.f32(n.warmth); bw.f32(n.health);
         bw.f32(n.mood); bw.f32(n.grief); bw.i32(n.grief_for);   // M15
+        bw.i32(n.mourn_for); bw.i64(n.mourn_until);              // M23
     });
     put_ints(w, workplace_);
     w.pod_vec(std::vector<int>(tree_reserved_.begin(), tree_reserved_.end()));
@@ -300,6 +303,11 @@ std::vector<uint8_t> Settlement::save() const {
         bw.i64(e.tick); bw.u8(static_cast<uint8_t>(e.kind)); bw.i32(e.a); bw.i32(e.b);
     });
     put_grid(w, explored_);   // M22 (versjon 14)
+    put_list(w, corpses_, [](ByteWriter& bw, const Corpse& c) {   // M23 (versjon 15)
+        bw.i32(c.person); bw.f32(c.x); bw.f32(c.y); bw.u8(static_cast<uint8_t>(c.state)); bw.f32(c.rot);
+        bw.i32(c.carrier); bw.i32(c.grave); bw.u8(c.rot_warned ? 1 : 0); bw.i64(c.unreachable_until);
+    });
+    for (uint8_t pr : work_priority_) w.u8(pr);   // M24 (versjon 15)
     return w.take();
 }
 
@@ -314,7 +322,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     if (!v || bytes == nullptr || n < 8 || std::memcmp(bytes, kMagic, 4) != 0) return fail("ikke en lagringsfil");
     ByteReader r(bytes + 4, n - 4);
     const uint32_t version = r.u32();
-    if (version != kSaveVersion && version != 12 && version != 13) return fail("annen versjon (" + std::to_string(version) + ")");
+    if (version != kSaveVersion && (version < 12 || version > kSaveVersion)) return fail("annen versjon (" + std::to_string(version) + ")");
     const int w = r.i32(), h = r.i32();
     const uint64_t ntypes = r.u64();
     if (!r.ok()) return fail("filen er ødelagt");
@@ -363,6 +371,10 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     s->buildings_ = get_list<Building>(r, [&](ByteReader& br) {
         Building b = get_building(br);
         if (version >= 13) b.lodgers = get_ints(br);   // M21
+        if (version >= 15) {   // M23
+            b.graves = get_ints(br);
+            b.graves_reserved = br.i32();
+        }
         return b;
     }, 64);
     s->ground_ = get_map<int, int>(r);
@@ -378,10 +390,11 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
         return hh;
     }, 24);
     s->agents_ = get_list<Agent>(r, get_agent, 32);
-    s->needs_ = get_list<Needs>(r, [](ByteReader& br) {
+    s->needs_ = get_list<Needs>(r, [&](ByteReader& br) {
         Needs nd;
         nd.hunger = br.f32(); nd.warmth = br.f32(); nd.health = br.f32();
         nd.mood = br.f32(); nd.grief = br.f32(); nd.grief_for = br.i32();   // M15
+        if (version >= 15) { nd.mourn_for = br.i32(); nd.mourn_until = br.i64(); }   // M23
         return nd;
     }, 24);
     s->workplace_ = get_ints(r);
@@ -402,6 +415,22 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     }, 17);
     if (version >= 14) s->explored_ = get_grid<uint8_t>(r);   // M22
     else s->init_explored();
+    if (version >= 15)   // M23
+        s->corpses_ = get_list<Corpse>(r, [](ByteReader& br) {
+            Corpse c;
+            c.person = br.i32(); c.x = br.f32(); c.y = br.f32();
+            const uint8_t st = br.u8();
+            if (st > 3) br.fail();
+            c.state = static_cast<CorpseState>(st <= 3 ? st : 0);
+            c.rot = br.f32(); c.carrier = br.i32(); c.grave = br.i32(); c.rot_warned = br.u8() != 0;
+            c.unreachable_until = br.i64();
+            return c;
+        }, 34);
+    if (version >= 15)   // M24
+        for (uint8_t& pr : s->work_priority_) {
+            pr = r.u8();
+            if (pr > kPriorityHigh) r.fail();
+        }
     if (!r.ok() || r.left() != 0) return fail("filen er ødelagt");
     // Samsvar mellom listene og rutenettene
     const size_t people = s->founders_.people.size();
@@ -416,6 +445,11 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
             if (h < 0 || h >= static_cast<int>(s->founders_.households.size()) || b.household < 0) return fail("filen er ødelagt");
     for (const Person& pr : s->founders_.people)
         if (pr.household < 0 || pr.household >= static_cast<int>(s->founders_.households.size())) return fail("filen er ødelagt");
+    for (const Corpse& c : s->corpses_)   // M23
+        if (c.person < 0 || c.person >= static_cast<int>(people) || c.carrier >= static_cast<int>(people) ||
+            c.grave >= static_cast<int>(s->buildings_.size())) return fail("filen er ødelagt");
+    for (const Needs& nd : s->needs_)
+        if (nd.mourn_for >= static_cast<int>(s->corpses_.size())) return fail("filen er ødelagt");
     s->t_short_ = trait_index(s->data_, "kortlivet");
     s->t_frugal_ = trait_index(s->data_, "noysom");
     s->t_healthy_ = trait_index(s->data_, "frisk");

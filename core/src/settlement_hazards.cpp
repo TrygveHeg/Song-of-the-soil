@@ -150,7 +150,7 @@ void Settlement::avalanche() {
     int taken = 0, dead = 0;
     for (size_t id = 0; id < buildings_.size(); ++id) {
         const Building& b = buildings_[id];
-        if (b.state != BuildingState::Done || types_[b.type].guard == 2) continue;   // M19: skredvollen står
+        if (b.state != BuildingState::Done || types_[b.type].guard == 2 || types_[b.type].graveyard) continue;   // M19, M23
         const float r = hazard_at(b.x, b.y, b.w, b.h).avalanche;
         if (r <= 0.f || hazard_rng_.uniform() >= r * p_.avalanche_hit) continue;
         collapse(static_cast<int>(id));

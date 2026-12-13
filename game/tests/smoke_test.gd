@@ -61,7 +61,7 @@ func _init() -> void:
 	assert(s.get_building_types()[11]["id"] == "seter" and s.get_building_types()[11]["seter"])
 	assert(s.get_building_types()[12]["id"] == "bro" and s.get_building_types()[12]["bridge"])   # M13
 	assert(not s.get_building_types()[11]["bridge"])
-	assert(s.get_building_types().size() == 17)   # M14: 14, M19: 16, M22: 17
+	assert(s.get_building_types().size() == 18)   # M14: 14, M19: 16, M22: 17, M23: 18
 	assert(s.get_building_types()[13]["id"] == "fiskebu" and s.get_building_types()[13]["fishery"])
 	assert(not s.get_building_types()[12]["fishery"])
 	# M22: utforskerbu og kjent-kartet
@@ -132,6 +132,7 @@ func _init() -> void:
 	assert(ov["moved_in_year"] == 0 and ov["moved_out_year"] == 0 and ov.has("unhappy_households"))   # M16
 	assert(p15["moved"] == false and p15.has("unhappy_days") and p15.has("leave_in_days"))   # M16
 	assert(ov.has("flood_exposed") and ov.has("avalanche_exposed"))   # M17
+	assert(ov.has("unburied") and ov.has("rotting") and ov.has("buried") and s.get_corpses() is Array)   # M23
 	var hz: Dictionary = s.get_hazard(0, 0, 3, 3)
 	assert(hz.has("flood") and hz.has("avalanche"))
 	var guard_types := 0   # M19: voller

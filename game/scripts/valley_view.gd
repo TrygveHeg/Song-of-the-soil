@@ -129,6 +129,9 @@ var _cow_price := 60
 const LOG_MAX := 2000                       # hendelsesloggen: så mange hendelser huskes
 var event_log: Array[Dictionary] = []       # {date, text}, eldste først (siden bygda ble åpnet)
 var log_panel: PanelContainer
+var priority_panel: PanelContainer   # M24: arbeidsprioriteter
+var _priority_buttons: Array = []    # per slag: [Av, Lav, Vanlig, Høy]
+var _priority_grid: GridContainer
 var _log_text: Label
 
 @onready var terrain: Sprite2D = $Terrain
@@ -255,7 +258,9 @@ func _ready() -> void:
 	$UI/Building/VBox.add_child(buy_cow_button)
 	$UI/Building/VBox.move_child(buy_cow_button, demolish_button.get_index())
 	_make_log_panel()
-	for p in [$UI/Panel, $UI/Person, $UI/Building, $UI/GameOver, $UI/FamilyTree, $UI/Pause, $UI/Overview, log_panel]:
+	_make_priority_panel()
+	for p in [$UI/Panel, $UI/Person, $UI/Building, $UI/GameOver, $UI/FamilyTree, $UI/Pause, $UI/Overview, log_panel,
+			priority_panel]:
 		UiDrag.make_draggable(p)
 	_update_info()
 	markers.queue_redraw()
@@ -480,6 +485,7 @@ func _begin(s: SotsSettlement) -> void:
 	$UI/Panel/VBox/OverviewButton.visible = true
 	_cow_price = int(s.get_overview().get("cow_price", 60))   # M21
 	$UI/Panel/VBox/LogButton.visible = true
+	$UI/Panel/VBox/PriorityButton.visible = true
 	refresh_buildings()
 
 
@@ -526,6 +532,8 @@ func overview_text() -> String:
 		"Ost: %d" % o["cheese"],
 		"Fisk: %d" % o["fish"],
 		"Utforsket: %.0f %% av dalen" % (float(o["explored_share"]) * 100.0),
+		"Gravlagte: %d, ubegravde: %d%s" % [o["buried"], o["unburied"],
+			" (%d råtner)" % o["rotting"] if int(o["rotting"]) > 0 else ""],
 		"Kalver i år: %d, døde kyr i år: %d" % [o["calves_year"], o["cows_died_year"]],
 		"Svinn i år: %d korn" % o["spoiled_year"],
 		"Slitte bygg: %d (under 50 %%)" % o["worn"],
@@ -635,6 +643,8 @@ func _build_menu() -> void:
 		c.queue_free()
 	for t in settlement.get_building_types():
 		_types[t["id"]] = t
+		if t.get("auto", false):   # M23: gravplassen legges ut av bygda selv
+			continue
 		var b := Button.new()
 		var cost := []
 		if t["cost_timber"] > 0:
@@ -926,6 +936,92 @@ func _make_log_panel() -> void:
 	$UI/Panel/VBox.move_child(open, $UI/Panel/VBox/OverviewButton.get_index() + 1)
 
 
+const PRIORITY_NAMES := ["Av", "Lav", "Vanlig", "Høy"]
+
+
+## M24: vinduet med arbeidsprioriteter – én rad per slag fellesarbeid, fire knapper (den valgte er trykket inn)
+func _make_priority_panel() -> void:
+	priority_panel = PanelContainer.new()
+	priority_panel.visible = false
+	priority_panel.set_anchors_preset(Control.PRESET_CENTER)
+	priority_panel.offset_left = -60.0
+	priority_panel.offset_right = 540.0
+	priority_panel.offset_top = -230.0
+	priority_panel.offset_bottom = 230.0
+	var box := VBoxContainer.new()
+	priority_panel.add_child(box)
+	var title := Label.new()
+	title.text = "Prioriteter for fellesarbeid"
+	box.add_child(title)
+	var help := Label.new()
+	help.text = "Høy: også folk med fast arbeid hjelper til. Av: gjøres ikke."
+	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	help.add_theme_font_size_override("font_size", 13)
+	box.add_child(help)
+	_priority_grid = GridContainer.new()
+	_priority_grid.columns = 5
+	box.add_child(_priority_grid)
+	var close := Button.new()
+	close.text = "Lukk"
+	close.focus_mode = Control.FOCUS_NONE
+	close.pressed.connect(func(): show_priorities(false))
+	box.add_child(close)
+	$UI.add_child(priority_panel)
+	var open := Button.new()
+	open.name = "PriorityButton"
+	open.text = "Prioriteter (P)"
+	open.focus_mode = Control.FOCUS_NONE
+	open.visible = false
+	open.pressed.connect(func(): show_priorities(not priority_panel.visible))
+	$UI/Panel/VBox.add_child(open)
+	$UI/Panel/VBox.move_child(open, $UI/Panel/VBox/LogButton.get_index() + 1)
+
+
+func show_priorities(on: bool) -> void:
+	if priority_panel == null:
+		return
+	priority_panel.visible = on and settlement != null
+	if not priority_panel.visible:
+		return
+	var grid := _priority_grid
+	if _priority_buttons.is_empty():
+		for w in settlement.get_work_priorities():
+			var name_label := Label.new()
+			name_label.text = w["name"]
+			name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			grid.add_child(name_label)
+			var row: Array = []
+			for p in 4:
+				var b := Button.new()
+				b.text = PRIORITY_NAMES[p]
+				b.toggle_mode = true
+				b.focus_mode = Control.FOCUS_NONE
+				var kind: int = w["id"]
+				b.pressed.connect(func(): set_work_priority(kind, p))
+				grid.add_child(b)
+				row.append(b)
+			_priority_buttons.append(row)
+	for w in settlement.get_work_priorities():
+		_show_priority(int(w["id"]), int(w["priority"]))
+
+
+func _show_priority(kind: int, priority: int) -> void:
+	var row: Array = _priority_buttons[kind]
+	for p in 4:
+		row[p].set_pressed_no_signal(p == priority)
+		row[p].modulate = Color(1, 1, 1) if p == priority else Color(1, 1, 1, 0.45)   # valgt tydelig, resten dempet
+		row[p].add_theme_color_override("font_pressed_color", Color(1.0, 0.86, 0.35))
+
+
+## Setter prioriteten (kommando, utføres neste tick) og viser valget straks
+func set_work_priority(kind: int, priority: int) -> void:
+	if settlement == null:
+		return
+	settlement.set_work_priority(kind, priority)
+	if kind < _priority_buttons.size():
+		_show_priority(kind, priority)
+
+
 ## «3 sulter, 2 fryser» og de siste hendelsene; "" når alt er rolig
 func warnings_text() -> String:
 	if settlement == null:
@@ -1005,6 +1101,8 @@ func _update_building_panel() -> void:
 		lines.append("Stein: %d/%d" % [b["stone_delivered"], b["stone_cost"]])
 	if b.get("fishery", false) and b["state"] == "ferdig":
 		lines.append_array(fishery_lines(b))
+	if b.get("graveyard", false):   # M23
+		lines.append_array(graveyard_lines(b))
 	if b["quarry"]:
 		lines.append("Steinrikhet: %d %%" % roundi(b["quarry_richness"] * 100.0))
 		lines.append("Stein i stakken: %d/%d" % [b["stone_stack"], b["quarry_capacity"]])
@@ -1069,6 +1167,21 @@ func _update_building_panel() -> void:
 	building_text.text = "\n".join(lines)
 	workers_row.visible = b["slots"] > 0
 	$UI/Building/VBox/Workers/Count.text = "  %d/%d ønsket (av %d)  " % [b["workers"].size(), b["workers_wanted"], b["slots"]]
+
+
+## M23: gravplassen – hvor mange graver som er brukt, og de gravlagte (nyeste først, høyst 10)
+static func graveyard_lines(b: Dictionary) -> Array[String]:
+	var graves: Array = b.get("graves", [])
+	var out: Array[String] = ["Graver: %d/%d" % [graves.size(), b.get("graves_capacity", 0)]]
+	var shown := 0
+	for i in range(graves.size() - 1, -1, -1):
+		var g: Dictionary = graves[i]
+		out.append("  † %s, %d år, %s" % [g["name"], g["age"], g["cause"]])
+		shown += 1
+		if shown == 10 and i > 0:
+			out.append("  … og %d til" % i)
+			break
+	return out
 
 
 func _change_workers(d: int) -> void:
@@ -1410,6 +1523,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					show_overview(false)
 				elif log_panel.visible:
 					show_log(false)
+				elif priority_panel.visible:
+					show_priorities(false)
 				elif person_panel.visible:
 					select_person(-1)
 				elif building_panel.visible:
@@ -1422,6 +1537,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				show_overview(not overview_panel.visible)
 			KEY_H:
 				show_log(not log_panel.visible)
+			KEY_P:
+				show_priorities(not priority_panel.visible)
 			KEY_F1:
 				_debug = not _debug
 				markers.queue_redraw()

@@ -150,6 +150,18 @@ void Settlement::release_job(Agent& a) {
         case JobKind::Chop:
             --buildings_[j.building].chop_reserved;
             break;
+        case JobKind::Bury: {   // M23: liket blir liggende der hun står
+            Corpse& c = corpses_[j.dest_building];
+            if (j.stage >= 1) {
+                c.state = CorpseState::Lying;
+                c.x = a.x;
+                c.y = a.y;
+            }
+            c.carrier = -1;
+            c.grave = -1;
+            --buildings_[j.building].graves_reserved;
+            break;
+        }
         case JobKind::HaulFirewood:
             if (j.stage == 0) {
                 Building& s = buildings_[j.building];
@@ -207,6 +219,13 @@ void Settlement::job_failed(int id) {
         case JobKind::Fish:
         case JobKind::Milk:
             mark_unreachable(j.building);
+            break;
+        case JobKind::Bury:   // M23
+            if (j.stage == 0) corpses_[j.dest_building].unreachable_until = tick_ + p_.unreachable_ticks;
+            else mark_unreachable(j.building);
+            break;
+        case JobKind::Mourn:
+            needs_[id].mourn_for = -1;
             break;
         case JobKind::Explore:   // M22: målet kan ikke nås – velg et annet neste gang
             if (j.dest_building >= 0 && j.dest_building < static_cast<int>(explore_blocked_.size()))
@@ -299,6 +318,8 @@ bool Settlement::job_woodcutter(int id, const Building& wp) {
 bool Settlement::choose_job(int id) {
     Agent& a = agents_[id];
     if (a.carry > 0) return job_deliver(id);
+    // M24: fellesarbeid på høy prioritet går foran arbeidsplassen (begravelse står på høy fra start)
+    if (job_labourer(id, true)) return true;
     // Arbeidsplassen først; har den ingenting å gjøre, tar hun arbeidsfolk-jobber og beholder plassen
     if (workplace_[id] >= 0) {
         Building& wp = buildings_[workplace_[id]];
@@ -306,14 +327,14 @@ bool Settlement::choose_job(int id) {
         bool found = t.meadow                    ? job_hang(id, wp) || job_farmer(id, wp)
                      : t.field                   ? job_farmer(id, wp)
                      : t.firewood_per_timber > 0 ? job_chopper(id, wp)
-                     : t.quarry                  ? job_quarry(id, wp)
+                     : t.quarry                  ? job_quarry(id, wp) || job_from_stack(id, true)   // full stakk: bær selv
                      : t.fishery                 ? job_fishery(id, wp)
                      : t.cows_capacity > 0       ? job_barn(id, wp)
                      : t.explorer                ? job_explore(id, wp)
                                                  : job_woodcutter(id, wp);
         if (found) return true;
     }
-    return job_labourer(id);
+    return job_labourer(id, false);
 }
 
 void Settlement::mark_unreachable(int building) {
@@ -397,15 +418,9 @@ void Settlement::build_tick(int id) {
     if (b.state == BuildingState::Done) end_job(id);
 }
 
-bool Settlement::job_labourer(int id) {
+// M24 «Byggevarer»: tømmer og stein fra lager til tomter, og stein fra steinbruddet når en tomt venter
+bool Settlement::job_supply(int id) {
     Agent& a = agents_[id];
-    const Season season = this->season();
-    // Om vinteren: ved til husene først
-    if (season == Season::Winter && job_firewood_house(id)) return true;
-    // 0. Korn fra åkerstakken til lager (ellers stopper høstingen og frosten tar resten)
-    if (job_from_field(id)) return true;
-    // M10: klart høy fra hesjene til lager (om vinteren er det ikke noe gras igjen ute)
-    if (season != Season::Winter && job_from_rack(id)) return true;
     // 1. Bære til byggetomt: nærmeste tomt som mangler tømmer eller stein, fra nærmeste lager med varen.
     //    Tømmer først; stein når tomta ikke mangler tømmer eller intet lager har tømmer (M8).
     {
@@ -443,6 +458,14 @@ bool Settlement::job_labourer(int id) {
             return true;
         }
     }
+    // 1b. Stein fra steinbruddet til lager når en tomt venter på stein (ellers blir den liggende til alle er ledige)
+    if (site_needs_stone() && job_from_stack(id, true)) return true;
+    return false;
+}
+
+// M24 «Bygging»: arbeid på en tomt som har fått alt og er ryddet
+bool Settlement::job_build(int id) {
+    Agent& a = agents_[id];
     // 2. Bygge: tomt med alt tømmer levert og ryddet
     {
         int best = -1, best_tile = -1;
@@ -460,10 +483,12 @@ bool Settlement::job_labourer(int id) {
             return true;
         }
     }
-    // M11: vedlikehold av bygg som forfaller
-    if (job_repair(id)) return true;
-    // Om høsten: ved til husene
-    if (season == Season::Autumn && job_firewood_house(id)) return true;
+    return false;
+}
+
+// M24 «Rydding»: felle trær på tomtene
+bool Settlement::job_clear(int id) {
+    Agent& a = agents_[id];
     // 3. Rydde tomt: ureservert tre på en tomts fotavtrykk, felles fra en rute inntil
     {
         int best = -1, best_stand = -1, best_site = -1;
@@ -495,6 +520,12 @@ bool Settlement::job_labourer(int id) {
             return true;
         }
     }
+    return false;
+}
+
+// M24 «Varer til lager»: ved fra vedskjul, stein, fisk, ost og stokker på bakken
+bool Settlement::job_haul(int id) {
+    Agent& a = agents_[id];
     // Ved fra vedskjulets stakk til lager, stein fra steinbruddet (M8)
     if (job_from_shed(id)) return true;
     if (job_from_stack(id)) return true;
@@ -517,7 +548,33 @@ bool Settlement::job_labourer(int id) {
             return true;
         }
     }
-    return false;  // 5. vandre rundt hjemmet
+    return false;
+}
+
+// M24: ett slag fellesarbeid
+bool Settlement::try_work(int id, WorkKind w) {
+    const Season season = this->season();
+    switch (w) {
+        case WorkKind::Bury: return job_bury(id);
+        case WorkKind::Firewood: return season != Season::Spring && season != Season::Summer && job_firewood_house(id);
+        case WorkKind::Field: return job_from_field(id);
+        case WorkKind::Hay: return season != Season::Winter && job_from_rack(id);
+        case WorkKind::Supply: return job_supply(id);
+        case WorkKind::Build: return job_build(id);
+        case WorkKind::Repair: return job_repair(id);
+        case WorkKind::Clear: return job_clear(id);
+        case WorkKind::Haul: return job_haul(id);
+        default: return false;
+    }
+}
+
+// Fellesarbeid etter spillerens prioriteter (høy før vanlig før lav, like i fast rekkefølge). only_high: bare
+// slagene på høy – de tas også av folk med arbeidsplass, før arbeidsplassen.
+bool Settlement::job_labourer(int id, bool only_high) {
+    for (int p = kPriorityHigh; p >= (only_high ? kPriorityHigh : kPriorityLow); --p)
+        for (int w = 0; w < kWorkKinds; ++w)
+            if (work_priority_[w] == p && try_work(id, static_cast<WorkKind>(w))) return true;
+    return false;  // vandre rundt hjemmet
 }
 
 void Settlement::arrive(int id) {
@@ -723,6 +780,30 @@ void Settlement::arrive(int id) {
             a.state = AgentState::Working;
             j.ticks_left = p_.explore_ticks;
             return;
+        case JobKind::Bury: {   // M23
+            Corpse& c = corpses_[j.dest_building];
+            const Building& g = buildings_[j.building];
+            if (j.stage == 0) {   // ved liket: løft det og gå til gravplassen; følget inviteres
+                if (c.state != CorpseState::Lying || g.state != BuildingState::Done) { release_job(a); end_job(id); return; }
+                c.state = CorpseState::Carried;
+                invite_mourners(j.dest_building);
+                j.stage = 1;
+                const int tile = access_tile(g, a.x, a.y);
+                if (tile < 0) { release_job(a); end_job(id); return; }
+                j.target = tile;
+                request_path(id, tile);
+                return;
+            }
+            a.state = AgentState::Working;   // grav
+            j.stage = 2;
+            j.ticks_left = p_.dig_ticks;
+            j.amount = 0;
+            return;
+        }
+        case JobKind::Mourn:   // M23: bli ved graven til gravferden er over
+            a.state = AgentState::Working;
+            j.ticks_left = std::max<int64_t>(1, needs_[id].mourn_until - tick_);
+            return;
         case JobKind::Fish: {   // M14: «sterk» gjelder ikke fiske
             const Building& b = buildings_[j.building];
             if (b.state != BuildingState::Done) { release_job(a); end_job(id); return; }
@@ -815,6 +896,16 @@ void Settlement::finish_work(int id) {
         --b.quarry_reserved;
         ++b.stone_stack;
         ++produced_[gi(Good::Stone)];
+    } else if (j.kind == JobKind::Bury) {   // M23: venter på følget (høyst funeral_wait), så senkes liket
+        if (j.amount < p_.funeral_wait && !mourners_present(j.dest_building)) {
+            j.amount += 10;
+            j.ticks_left = 10;
+            return;
+        }
+        bury(id, j.dest_building);
+        return;
+    } else if (j.kind == JobKind::Mourn) {   // M23: gravferden ble ikke noe av mens hun ventet
+        needs_[id].mourn_for = -1;
     } else if (j.kind == JobKind::Explore) {   // M22
         const int cw = explored_.w;
         explore_cells(j.dest_building % cw, j.dest_building / cw, p_.explore_reach);

@@ -1549,6 +1549,7 @@ static void test_vacant_house() {
     CHECK(s.buildings()[b].household == -1);
     CHECK(s.buildings()[a].household == 2);
     s.debug_set_tick(tick_for_day(200));  // høst: ved bæres til husene
+    s.command_set_priority(WorkKind::Bury, kPriorityOff);   // M24: de få som er igjen skal bære ved, ikke begrave 45
     bool to_empty = false;
     for (int t = 0; t < 2000; ++t) {
         s.step();
@@ -3274,6 +3275,33 @@ static void test_quarry_full_stack() {
     CHECK(s.books_ok());
 }
 
+
+// Steinbryterne bærer selv når stakken er full, og en tomt som venter på stein får den før rydding og annet
+static void test_quarry_workers_haul() {
+    PeopleData d = test_people_data();
+    Settlement s(std::make_shared<const Valley>(valley42()), d, 42);
+    CHECK(s.start(500, 500));
+    auto spots = quarry_spots(s);
+    CHECK(!spots.empty());
+    const int b = quarry_at(s, spots[0].first, spots[0].second, 4);
+    const int bur = s.type_index("stabbur");
+    auto [x, y] = find_place(s, bur, 510, 500);
+    s.command_place(bur, x, y);
+    s.step();
+    const int site = s.building_at(x, y);
+    CHECK(site >= 0);
+    bool own = false;
+    int t = 0;
+    for (; t < 8000 && s.buildings()[site].stone_delivered < s.cost_stone(s.buildings()[site]); ++t) {
+        s.step();
+        for (size_t i = 0; i < s.agents().size(); ++i)
+            own = own || (s.workplace(static_cast<int>(i)) == b && s.agents()[i].job.kind == JobKind::HaulFromStack);
+    }
+    std::printf("steinbrudd: steinbryterne bar selv %s, tomta fikk steinen etter %d tick\n", own ? "ja" : "nei", t);
+    CHECK(s.buildings()[site].stone_delivered >= s.cost_stone(s.buildings()[site]));
+    CHECK(s.books_ok());
+}
+
 // Gjennomgang: lageret steinen skal til, rives mens den er på vei; steinen bæres til det neste lageret
 static void test_quarry_store_demolished() {
     PeopleData d = test_people_data();
@@ -3638,7 +3666,7 @@ static void test_rack_type() {
     CHECK(g.size() == 8 && kGoodCount == 8);   // M14: fisk sist
     CHECK(g[gi(Good::Grass)].id == "gras" && g[6].name == "Gras" && g[6].weight == 2 && g[6].carry == 4);
     const auto& t = default_building_types();
-    CHECK(t.size() == 17);   // M12: seter etter hesja, M13: bro etter setra, M14: fiskebu, M19: voller sist
+    CHECK(t.size() == 18);   // M12: seter etter hesja, M13: bro etter setra, M14: fiskebu, M19: voller sist
     const BuildingType& h = t[10];
     CHECK(h.id == "hesje" && h.name == "Hesje" && h.w == 1 && h.h == 4 && h.cost_timber == 2 && h.work == 40);
     CHECK(h.hay_rack && h.hay_capacity == 40 && !h.walkable && h.slots == 0 && h.cows_capacity == 0);
@@ -4767,7 +4795,7 @@ static void test_eat_fish_order() {
 // ---- M14 oppgave 2: byggtypen fiskebu og plassering ---------------------------------------
 static void test_fishery_type() {
     const auto& types = default_building_types();
-    CHECK(types.size() == 17 && types[13].id == "fiskebu");
+    CHECK(types.size() == 18 && types[13].id == "fiskebu");
     const BuildingType& t = types[13];
     CHECK(t.fishery && t.w == 2 && t.h == 2 && t.cost_timber == 6 && t.work == 150 && t.slots == 2);
     CHECK(t.fish_ticks == 60 && t.stack_capacity == 20 && !t.walkable && t.foundation_ok() && !t.size_ok(3, 2));
@@ -6125,10 +6153,172 @@ static void test_explore_job() {
     if (l) CHECK(l->explored_share() == s.explored_share() && l->state_hash() == s.state_hash());
 }
 
+
+// ---- M23: lik, gravplass og gravferd --------------------------------------------------------
+static int count_events(std::vector<Event>& log, EventKind k) {
+    int n = 0;
+    for (const Event& e : log) n += e.kind == k;
+    return n;
+}
+
+// Lik som er døde (ikke utflyttede) == lik i lista
+static bool corpse_books(const Settlement& s) {
+    size_t dead = 0;
+    for (const Person& p : s.people()) dead += p.dead && p.death_cause != DeathCause::MovedAway;
+    return dead == s.corpses().size();
+}
+
+static void test_burial() {
+    PeopleData d = test_people_data();
+    auto vp = share(make_test_valley(200, 200));
+    Settlement s(vp, d, 23);
+    CHECK(s.start(100, 100));
+    CHECK(s.type_index("gravplass") == 17 && default_building_types()[17].auto_place);
+    // Spilleren kan ikke legge ut gravplass selv
+    s.command_place(s.type_index("gravplass"), 120, 120);
+    s.step();
+    CHECK(s.building_at(122, 122) < 0);
+    for (int i = 0; i < 100; ++i) s.step();
+    int dead = -1;
+    for (const Person& p : s.people())
+        if (!p.dead && p.partner >= 0 && !s.people()[p.partner].dead) { dead = p.id; break; }
+    CHECK(dead >= 0);
+    if (dead < 0) return;
+    const int partner = s.people()[dead].partner;
+    s.kill(dead, DeathCause::OldAge);
+    CHECK(s.corpses().size() == 1 && s.corpses()[0].state == CorpseState::Lying && corpse_books(s));
+    const float grief0 = s.needs()[partner].grief;
+    CHECK(grief0 > 0);
+    std::vector<Event> log;
+    bool mourned = false;
+    for (int i = 0; i < 4000 && s.corpses()[0].state != CorpseState::Buried; ++i) {
+        s.step();
+        mourned = mourned || s.agents()[partner].job.kind == JobKind::Mourn || s.agents()[partner].job.kind == JobKind::Bury;
+        for (const Event& e : s.take_events()) log.push_back(e);
+    }
+    CHECK(count_events(log, EventKind::GraveyardMade) == 1);
+    CHECK(s.corpses()[0].state == CorpseState::Buried);
+    const int g = s.corpses()[0].grave >= 0 ? s.corpses()[0].grave : -1;
+    int yard = -1;
+    for (const Building& b : s.buildings()) if (b.type == s.type_index("gravplass")) yard = b.id;
+    CHECK(yard >= 0 && (g < 0 || g == yard));
+    if (yard >= 0) {
+        const Building& b = s.buildings()[yard];
+        CHECK(b.graves.size() == 1 && b.graves[0] == dead && b.graves_reserved == 0);
+        CHECK(!s.demolish_block_reason(yard).empty());
+    }
+    int present = -1;
+    for (const Event& e : log) if (e.kind == EventKind::Funeral) present = e.b;
+    CHECK(mourned && present >= 1);
+    CHECK(s.needs()[partner].grief < grief0 * 0.6f);
+    std::printf("gravferd: %d i følget, sorg %.2f -> %.2f\n", present, grief0, s.needs()[partner].grief);
+    // Lagring tar med lik og graver
+    const auto bytes = s.save();
+    std::string err;
+    auto l = Settlement::load(vp, d, default_building_types(), SettlementParams{}, bytes.data(), bytes.size(), &err);
+    CHECK(l != nullptr);
+    if (l) CHECK(l->state_hash() == s.state_hash() && l->save() == bytes && l->corpses().size() == 1);
+}
+
+// Mange dør på én gang: noen blir liggende, råtner (humøret synker) og blir til slutt jord
+static void test_corpse_rot() {
+    PeopleData d = test_people_data();
+    auto vp = share(make_test_valley(200, 200));
+    Settlement s(vp, d, 24);
+    CHECK(s.start(100, 100));
+    for (int i = 0; i < 50; ++i) s.step();
+    int keep = -1;
+    for (const Person& p : s.people()) if (s.can_work(p.id)) { keep = p.id; break; }
+    CHECK(keep >= 0);
+    for (const Person& p : s.people()) if (p.id != keep && !p.dead) s.kill(p.id, DeathCause::Hunger);
+    CHECK(corpse_books(s));
+    const int n = static_cast<int>(s.corpses().size());
+    const int day = static_cast<int>(std::lround(s.ticks_per_day()));
+    std::vector<Event> log;
+    for (int i = 0; i < 5 * day; ++i) { s.step(); for (const Event& e : s.take_events()) log.push_back(e); }
+    CHECK(s.rotting_corpses() > 0 && count_events(log, EventKind::CorpseRotting) > 0);
+    bool rot_part = false;
+    for (const MoodPart& m : s.mood_parts(keep)) rot_part = rot_part || (m.reason == MoodReason::Corpses && m.value < 0);
+    CHECK(rot_part);
+    int buried = 0, carried = 0;
+    for (int i = 0; i < 400 * day; ++i) { s.step(); for (const Event& e : s.take_events()) log.push_back(e); }
+    int dust = 0;
+    for (const Corpse& c : s.corpses()) { dust += c.state == CorpseState::Dust; buried += c.state == CorpseState::Buried; carried += c.state == CorpseState::Carried; }
+    std::printf("lik: %d døde, %d gravlagt, %d jord, %d båret\n", n, buried, dust, carried);
+    CHECK(dust > 0 && buried > 0 && dust + buried + carried == n && carried <= 1);
+    CHECK(count_events(log, EventKind::CorpseDust) == dust);
+    CHECK(s.rotting_corpses() == 0);
+}
+
+
+// ---- M24: arbeidsprioriteter ---------------------------------------------------------------
+static void test_work_priority() {
+    PeopleData d = test_people_data();
+    SettlementParams p = calm_params(12);
+    p.start_goods = {60, 0, 0};
+    const auto vp = share(forest_valley(160, 0.3, 4, 21));
+    Settlement s(vp, d, default_building_types(), 24, p);
+    CHECK(s.start(80, 80));
+    CHECK(s.work_priority(WorkKind::Bury) == kPriorityHigh && s.work_priority(WorkKind::Build) == kPriorityNormal);
+    CHECK(std::string(work_kind_name(WorkKind::Hay)) == "Høy fra hesjene");
+    // Ugyldige verdier avvises
+    s.command_set_priority(WorkKind::Build, 7);
+    s.step();
+    CHECK(s.work_priority(WorkKind::Build) == kPriorityNormal);
+    // Byggevarer av: tomta får ikke noe tømmer
+    s.command_set_priority(WorkKind::Supply, kPriorityOff);
+    const int house = s.type_index("tommerhus");
+    auto [hx, hy] = find_place(s, house, 95, 80);
+    s.command_place(house, hx, hy);
+    s.step();
+    const int site = s.building_at(hx, hy);
+    CHECK(site >= 0 && s.work_priority(WorkKind::Supply) == kPriorityOff);
+    for (int t = 0; t < 1500; ++t) s.step();
+    CHECK(s.buildings()[site].timber_delivered == 0 && s.buildings()[site].timber_reserved == 0);
+    // Alle arbeidsføre får arbeidsplass (tømmerhogst). Flere tomter, så det er nok å bære.
+    const int hut = make_done(s, "tommerhogst", 70, 80, 0), hut2 = make_done(s, "tommerhogst", 70, 92, 0);
+    int workers = 0;
+    for (const Person& pr : s.people()) workers += s.can_work(pr.id);
+    s.command_set_workers(hut, 4);
+    s.command_set_workers(hut2, 4);
+    for (int k = 0; k < 2; ++k) {
+        auto [x2, y2] = find_place(s, house, 95, 92 + 12 * k);
+        s.command_place(house, x2, y2);
+        s.step();
+    }
+    s.command_set_priority(WorkKind::Supply, kPriorityNormal);
+    for (int t = 0; t < 300; ++t) s.step();
+    int employed = 0;
+    for (const Person& pr : s.people()) employed += s.workplace(pr.id) >= 0;
+    // Tick der en med arbeidsplass bærer til en tomt, på vanlig og så på høy
+    auto helping = [&](int ticks) {
+        int n = 0;
+        for (int t = 0; t < ticks; ++t) {
+            s.step();
+            for (size_t i = 0; i < s.agents().size(); ++i)
+                n += s.workplace(static_cast<int>(i)) >= 0 && s.agents()[i].job.kind == JobKind::HaulToSite;
+        }
+        return n;
+    };
+    const int normal = helping(400);
+    s.command_set_priority(WorkKind::Supply, kPriorityHigh);
+    const int high = helping(400);
+    std::printf("prioritet: %d av %d i arbeid; hjelp til tomtene %d tick på vanlig, %d på høy\n", employed, workers, normal, high);
+    CHECK(employed == workers && high > 2 * normal + 50);
+    // Lagring tar med prioritetene
+    const auto bytes = s.save();
+    std::string err;
+    auto l = Settlement::load(vp, d, default_building_types(), p, bytes.data(), bytes.size(), &err);
+    CHECK(l != nullptr);
+    if (l) {
+        CHECK(l->work_priority(WorkKind::Supply) == kPriorityHigh && l->state_hash() == s.state_hash());
+    }
+}
+
 // ---- M19: vern mot farer ------------------------------------------------------------------
 static void test_guard_types() {
     const auto& t = default_building_types();
-    CHECK(t.size() == 17 && t[14].id == "flomvoll" && t[15].id == "skredvoll");
+    CHECK(t.size() == 18 && t[14].id == "flomvoll" && t[15].id == "skredvoll");
     CHECK(t[14].guard == 1 && t[14].guard_reach == 6 && t[14].cost_timber == 0 && t[14].cost_stone == 4);
     CHECK(t[15].guard == 2 && t[15].guard_reach == 8 && t[15].cost_stone == 6 && !t[14].foundation_ok());
     PeopleData d = test_people_data();
@@ -6292,6 +6482,7 @@ int main() {
     test_quarry_produces();
     test_quarry_rate();
     test_quarry_full_stack();
+    test_quarry_workers_haul();
     test_quarry_store_demolished();
     test_quarry_stack_drains();
     test_overview_stone_usable();
@@ -6394,6 +6585,9 @@ int main() {
     test_site_wait();
     test_explore_start();
     test_explore_job();
+    test_burial();
+    test_corpse_rot();
+    test_work_priority();
     test_lodgers();
     test_buy_cow();
     test_buy_cow_needs_grain();

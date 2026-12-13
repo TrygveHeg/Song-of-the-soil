@@ -52,6 +52,8 @@ std::vector<MoodPart> Settlement::mood_parts(int id) const {
     const int kinds = food_kinds_in(*this);
     if (kinds >= 2) out.push_back({MoodReason::Variety, kinds >= 3 ? 10 : 5});
     if (n.grief > 0.f) out.push_back({MoodReason::Grief, -hundredths(n.grief)});
+    const int rot = std::min(p_.rot_mood_max, p_.rot_mood * rotting_corpses());   // M23
+    if (rot > 0) out.push_back({MoodReason::Corpses, -rot});
     return out;
 }
 
@@ -88,6 +90,7 @@ void Settlement::mood_day() {
         for (int h : b.lodgers) housed[h] = 1;   // M21: innerster har også hus
     }
     const int kinds = food_kinds_in(*this);
+    const int rot = std::min(p_.rot_mood_max, p_.rot_mood * rotting_corpses());   // M23
     const int rate = hundredths(p_.mood_rate);
     for (size_t id = 0; id < needs_.size(); ++id) {
         if (founders_.people[id].dead) continue;
@@ -99,6 +102,7 @@ void Settlement::mood_day() {
         if (n.warmth < p_.warm_up_at) t -= 20;
         if (kinds >= 2) t += kinds >= 3 ? 10 : 5;
         t -= hundredths(n.grief);
+        t -= rot;
         t = std::clamp(t, 0, 100);
         const int m = hundredths(n.mood);
         n.mood = static_cast<float>(m + std::clamp(t - m, -rate, rate)) / 100.f;
@@ -129,6 +133,7 @@ void Settlement::kill(int id, DeathCause cause) {
     events_.push_back({tick_, EventKind::Death, id, static_cast<int>(cause)});
     ++deaths_year_;
     give_grief(id);   // M15
+    add_corpse(id);   // M23
     vacate_if_empty(founders_.people[id].household);
 }
 
@@ -215,6 +220,11 @@ Overview Settlement::overview() const {
         if (b.state == BuildingState::Done && types_[b.type].seter) o.cows_seter += b.cows;   // M12
     o.loose_cows = loose_cows_;
     o.explored_share = explored_share();   // M22
+    for (const Corpse& c : corpses_) {     // M23
+        o.unburied += c.state == CorpseState::Lying || c.state == CorpseState::Carried;
+        o.rotting += c.state == CorpseState::Lying && c.rot >= p_.corpse_rot_days;
+        o.buried += c.state == CorpseState::Buried;
+    }
     o.hay = static_cast<int>(goods_in_world(Good::Hay));
     o.hay_drying = static_cast<int>(goods_in_world(Good::Grass));
     for (const Building& b : buildings_) o.worn += b.state == BuildingState::Done && b.condition < 0.5f;   // M11
@@ -293,6 +303,7 @@ void Settlement::new_day() {
     mood_day();    // M15
     migrate_day(); // M16
     house_homeless();   // M21: husløse inn der det er senger
+    corpse_day();  // M23
     const int d = day_of_year();
     if (d == 0 || d == 60 || d == 150 || d == 210)
         events_.push_back({tick_, EventKind::NewSeason, static_cast<int>(season()), 0});

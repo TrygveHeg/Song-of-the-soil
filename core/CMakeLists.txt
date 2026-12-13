@@ -36,6 +36,7 @@ add_library(sots_core STATIC
   src/settlement_hazards.cpp
   src/settlement_year.cpp
   src/settlement_explore.cpp
+  src/settlement_burial.cpp
 )
 target_include_directories(sots_core PUBLIC include)
 if(MSVC)

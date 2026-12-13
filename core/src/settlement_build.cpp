@@ -14,6 +14,7 @@ std::string Settlement::demolish_block_reason(int id) const {
         return "Finnes ikke";
     const Building& b = buildings_[id];
     const BuildingType& t = types_[b.type];
+    if (t.graveyard) return "Gravplassen kan ikke rives";   // M23
     if (t.capacity_per_tile > 0) {
         for (int g = 0; g < kGoodCount; ++g)
             if (b.stock[g] > 0) return "Tøm lageret først";

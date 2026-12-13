@@ -8,6 +8,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <array>
 #include <vector>
 
 #include "sots/buildings.hpp"
@@ -35,7 +36,9 @@ enum class AgentState : uint8_t { Idle = 0, WaitingForPath = 1, Walking = 2, Wor
 // HaulFirewood (building = vedskjul/lager det hentes fra, dest_building = huset, amount = ved)
 enum class JobKind : uint8_t { None, Deliver, PickupGround, Fell, HaulToSite, Build, Clear, HaulToStore, Eat, WarmUp,
                                Sow, Harvest, HaulFromStack, FetchTimber, Chop, HaulFirewood, Quarry,
-                               FetchHay, Milk, HangHay, Repair, Fish /* M14 */, Explore /* M22 */ };
+                               FetchHay, Milk, HangHay, Repair, Fish /* M14 */, Explore /* M22 */,
+                               Bury /* M23: building = gravplass, dest_building = lik */,
+                               Mourn /* M23: building = gravplass, dest_building = lik */ };
 struct Job {
     JobKind kind = JobKind::None;
     int target = -1, building = -1, dest_building = -1;
@@ -84,6 +87,26 @@ struct Overview {
     int flood_exposed = 0, avalanche_exposed = 0;   // M17: ferdige bygg med fare over 0,1
     int year_kind = 1;                   // M18: YearKind
     float explored_share = 0;            // M22: kjent andel av dalens celler
+    int unburied = 0, rotting = 0, buried = 0;   // M23: lik som ligger ute, av dem som råtner, og gravlagte
+};
+
+// M24: slag av fellesarbeid med prioritet satt av spilleren (0 av, 1 lav, 2 vanlig, 3 høy). Rekkefølgen er fast.
+enum class WorkKind : uint8_t { Bury, Firewood, Field, Hay, Supply, Build, Repair, Clear, Haul, Count };
+inline constexpr int kWorkKinds = static_cast<int>(WorkKind::Count);
+inline constexpr int kPriorityOff = 0, kPriorityLow = 1, kPriorityNormal = 2, kPriorityHigh = 3;
+const char* work_kind_name(WorkKind w);
+
+// M23: et lik. Ligger der personen døde til noen bærer det til gravplassen; råtner og blir til jord om det blir
+// liggende. rot = dager som har gått (en firedel om vinteren). grave = gravplassen bæreren har reservert grav på.
+enum class CorpseState : uint8_t { Lying = 0, Carried = 1, Buried = 2, Dust = 3 };
+struct Corpse {
+    int person = -1;
+    float x = 0, y = 0;
+    CorpseState state = CorpseState::Lying;
+    float rot = 0;
+    int carrier = -1, grave = -1;
+    bool rot_warned = false;
+    int64_t unreachable_until = -1;
 };
 
 // Behov per person (M5), alle i [0, 1]. M15: humør (hundredeler), sorg og hvem sorgen sist gjaldt
@@ -91,10 +114,14 @@ struct Needs {
     float hunger = 0, warmth = 1, health = 1;
     float mood = 0.6f, grief = 0;
     int grief_for = -1;
+    int mourn_for = -1;          // M23: liket (indeks) hun er invitert til å følge til graven
+    int reserved_ = 0;           // fyll: Needs hashes som rå bytes, så strukturen skal ikke ha hull
+    int64_t mourn_until = 0;     // M23: invitasjonen gjelder til dette ticket
 };
 
 // M15: et bidrag til humørmålet (verdi i hundredeler)
-enum class MoodReason : uint8_t { House = 0, NoHouse = 1, Hungry = 2, Cold = 3, Variety = 4, Grief = 5 };
+enum class MoodReason : uint8_t { House = 0, NoHouse = 1, Hungry = 2, Cold = 3, Variety = 4, Grief = 5,
+                                  Corpses = 6 /* M23: lik som råtner i bygda */ };
 struct MoodPart {
     MoodReason reason;
     int value;
@@ -114,7 +141,11 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  Avalanche = 18 /* a = bygg tatt, b = omkomne */,
                                  YearOmen = 19 /* a = YearKind (bare godt år og uår) */,
                                  CowBought = 20 /* M21: a = fjøs, b = pris */,
-                                 Discovery = 21 /* M22: a = forekomstens indeks i Valley::deposits */ };
+                                 Discovery = 21 /* M22: a = forekomstens indeks i Valley::deposits */,
+                                 Funeral = 22 /* M23: a = den døde, b = følget */,
+                                 CorpseRotting = 23 /* M23: a = den døde */,
+                                 CorpseDust = 24 /* M23: a = den døde */,
+                                 GraveyardMade = 25 /* M23: a = gravplassen */ };
 struct Event { int64_t tick; EventKind kind; int a, b; };
 
 // Årstider (M5): vår dag 0–59, sommer 60–149, høst 150–209, vinter 210–364. Dag 0 = første vårdag.
@@ -146,6 +177,13 @@ struct SettlementParams {
     float explore_known_radius = 50;        // M22: kjent ved start (ruter fra opphavet til cellens sentrum)
     int explore_ticks = 150;                // M22: undersøkelse på stedet
     int explore_reach = 2;                  // M22: celler som blir kjent rundt målet (2 → 5×5)
+    // M23: lik og gravferd
+    int graveyard_r_min = 8, graveyard_r_max = 60;   // gravplassens avstand fra opphavet (ruter)
+    float graveyard_max_risk = 0.2f;        // helst ikke der flom- eller rasfaren er større
+    float corpse_rot_days = 5, corpse_dust_days = 40, corpse_winter_rot = 0.25f;
+    int dig_ticks = 30, funeral_wait = 400;  // graving, og høyst så lenge bæreren venter på følget
+    float funeral_relief = 0.5f;            // sorgen ganges med dette for den som var med
+    int rot_mood = 5, rot_mood_max = 20;    // humør per råtnende lik, og høyst
     // M10: vær – sjanse for nedbør p = rain_base + rain_per_precip × dalens snittnedbør; vedvarenhet r gir
     // P(vått | vått i går) = p + r(1 − p) og P(vått | tørt i går) = p(1 − r)
     float rain_base = 0.12f, rain_per_precip = 0.33f, rain_persist = 0.5f;
@@ -443,6 +481,16 @@ public:
     const std::vector<Household>& households() const { return founders_.households; }
     const std::vector<Agent>& agents() const { return agents_; }
     const Valley& valley() const { return *v_; }   // M22
+    // M24: arbeidsprioriteter
+    int work_priority(WorkKind w) const { return work_priority_[static_cast<int>(w)]; }
+    void command_set_priority(WorkKind w, int priority);   // utføres neste tick; ugyldig verdi avvises der
+    // M23: lik og gravplasser
+    const std::vector<Corpse>& corpses() const { return corpses_; }
+    int rotting_corpses() const;
+    int graveyard_type() const;                      // byggtypen for gravplass, -1 om den ikke finnes
+    int free_graveyard() const;                      // ferdig gravplass med ledig grav, -2 = trengs ny, ellers -1
+    int ensure_graveyard();                          // gravplass med ledig grav (lages om nødvendig), ellers -1
+    int graves_free(const Building& b) const;
     const Grid<uint8_t>& objects() const { return objects_; }
     const GridF& cost() const { return cost_; }
     bool passable(int x, int y) const;
@@ -467,7 +515,7 @@ public:
     void debug_set_traits(int id, std::vector<int> traits) { founders_.people[id].traits = std::move(traits); }
 
 private:
-    enum class CommandKind : uint8_t { AllGo, Place, SetWorkers, Demolish, BuyCow /* M21 */ };
+    enum class CommandKind : uint8_t { AllGo, Place, SetWorkers, Demolish, BuyCow /* M21 */, SetPriority /* M24 */ };
     struct Command { CommandKind kind; int a, b, c, d = -1, e = -1, f = 0; };   // M11: Place: d, e = størrelse, f = grunnmur
 
     int region_at(float x, float y) const;
@@ -519,7 +567,13 @@ private:
     bool job_firewood_house(int id);                  // arbeidsfolk: ved fra vedskjul/lager → hus
     bool job_from_shed(int id);                       // arbeidsfolk: ved fra vedskjulets stakk → lager
     bool job_quarry(int id, Building& b);             // M8: bryte stein; false når stakken er full
-    bool job_from_stack(int id);                      // M8/M14: arbeidsfolk: stein eller fisk fra stakken → lager
+    bool job_from_stack(int id, bool stone_only = false);
+    bool job_supply(int id);   // M24: slagene av fellesarbeid
+    bool job_build(int id);
+    bool job_clear(int id);
+    bool job_haul(int id);
+    bool try_work(int id, WorkKind w);   // stone_only: bare steinbrudd
+    bool site_needs_stone() const;   // en åpen tomt mangler stein som ikke er på vei                      // M8/M14: arbeidsfolk: stein eller fisk fra stakken → lager
     bool job_fishery(int id, Building& b);            // M14: fiske; false ved is eller full stakk
     bool fishing_frozen(const Building& b) const;     // M14: ferskvannsbu om vinteren
     struct StackRef { Good good; int* stack; int* reserved; };
@@ -546,7 +600,7 @@ private:
     void assign_workers();
     bool choose_job(int id);                          // velger jobb og ber om sti; false om ingen
     bool job_woodcutter(int id, const Building& wp);
-    bool job_labourer(int id);                        // arbeidsfolk: bære til tomt → bygge → rydde → stokker til lager
+    bool job_labourer(int id, bool only_high);                        // arbeidsfolk: bære til tomt → bygge → rydde → stokker til lager
     bool site_open(const Building& b) const;
     void mark_unreachable(int building);              // «Kan ikke nås» i unreachable_ticks          // byggetomt som ikke er merket utilgjengelig
     bool site_has_trees(const Building& b) const;
@@ -584,6 +638,16 @@ private:
     void explore_cells(int cx, int cy, int r);        // M22: gjør cellene kjent; funn gir hendelser
     bool job_explore(int id, Building& wp);
     int explore_tile(int cell, int region) const;     // framkommelig rute i cellen (nærmest midten), ellers -1
+    void add_corpse(int person);                      // M23: fra kill
+    void corpse_day();
+    void graveyard_tick();                            // M23: legger ut gravplass når et lik venter og ingen har plass                                // M23: råte, jord, gravplass
+    bool job_bury(int id);
+    bool job_mourn(int id);
+    void invite_mourners(int corpse);
+    bool mourners_present(int corpse) const;
+    void bury(int carrier, int corpse);
+    bool mourning_relation(int dead, int other) const;
+    int graveyard_place_tile(int type, int pass) const;   // øvre venstre hjørne (rute-indeks) eller -1
     int moved_in_year_ = 0, moved_out_year_ = 0;   // M16: nullstilles dag 0
     Weather weather_ = Weather::Dry;
     int dry_streak_ = 1, wet_streak_ = 0;
@@ -591,6 +655,8 @@ private:
     std::deque<Weather> forced_weather_;   // bare for tester, lagres ikke
     Grid<uint8_t> objects_;
     Grid<uint8_t> explored_;         // M22: 1 = kjent celle
+    std::vector<Corpse> corpses_;
+    std::array<uint8_t, kWorkKinds> work_priority_{3, 2, 2, 2, 2, 2, 2, 2, 2};   // M24    // M23: alle lik (også gravlagte og de som er blitt jord)
     std::vector<uint8_t> explore_blocked_;   // M22: celler uten vei hit (avledet, lagres ikke; tømmes ved ny merking)
     GridF cost_;
     GridI regions_;

@@ -29,7 +29,8 @@ core/          Ren C++17, ingen Godot-avhengighet. All simulering og kartgenerer
                  settlement_decay.cpp (forfall og vedlikehold, M11),
                  settlement_migrate.cpp (innflytting og utflytting, M16),
                  hazards.cpp (farekart i dalen, M17), settlement_hazards.cpp (flom og snøskred, M17),
-                 settlement_year.cpp (uår, M18), settlement_explore.cpp (utforsker, M22)
+                 settlement_year.cpp (uår, M18), settlement_explore.cpp (utforsker, M22),
+                 settlement_burial.cpp (lik og gravplass, M23)
   tools/         mapgen_cli.cpp – genererer kart fra kommandolinjen og skriver PPM-bilder
   tests/         test_core.cpp (kart) og test_sim.cpp (M3–M18) – enkle tester uten rammeverk (ctest)
 extension/     GDExtension: tynt lag mellom core og Godot
@@ -113,6 +114,8 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M20 (nabodaler): ferdig – kantknapper åpner dalen ved siden av mens bygda venter (bare Godot-laget).
 - M21 (innerster og kjøp av ku): ferdig – husløse flytter inn der det er senger, ku kan kjøpes for korn.
 - M22 (utforsker): ferdig – ressursene er ukjente til en utforsker har vært der; kontinentkartet viser ingen ressurser.
+- M23 (lik og begravelse): ferdig – lik, automatisk gravplass, gravferd med følge, råte og jord.
+- M24 (arbeidsprioriteter): ferdig – spilleren setter av/lav/vanlig/høy for ni slag fellesarbeid.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -231,6 +234,20 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   kartvisningen `given_world`, `world_seed`, `world_options`. Kartvisningen har ingen kartkontroller; `generate_world`
   brukes bare ved start uten kart (testene: seed 42) og når en lagring fra et annet kart lastes. Paneler gjøres
   flyttbare med `UiDrag.make_draggable(panel)` (ui_drag.gd).
+  M23: `Settlement::corpses_` (`Corpse`: person, x, y, `CorpseState` Lying/Carried/Buried/Dust, rot i dager, carrier, grave);
+  `kill` → `add_corpse` (legger IKKE ut gravplass – `kill` kan kalles mens `buildings_` gås gjennom; det gjør `corpse_day`
+  i `new_day`). Typen `gravplass` er nr. 18 (`graveyard`, `auto_place`: ikke i byggemenyen, Place-kommandoen avvises, kan
+  ikke rives). Bygg har `graves` (person-id-er) og `graves_reserved`. `JobKind::Bury` (`dest_building` = lik-indeks;
+  stage 0 hent, 1 bær, 2 grav) og `Mourn`; `Needs::mourn_for/mourn_until` (følget). `Needs` hashes som rå bytes: nye felt
+  må ikke gi hull i strukturen (fyllfelt `reserved_`). `MoodReason::Corpses`, hendelser 22–25. Extension: `get_corpses()`,
+  `debug_kill(id)`, bygg har `graveyard`, `graves` ({id, name, age, year, cause}), `graves_capacity`; typer har `auto`;
+  oversikten `unburied/rotting/buried`. Lagringsformat 15 (12–14 lastes uten lik). Stein: `site_needs_stone()` +
+  `job_from_stack(id, true)` før bygging i `job_labourer`; steinbrytere med full stakk bærer selv.
+  M24: `WorkKind` (Bury, Firewood, Field, Hay, Supply, Build, Repair, Clear, Haul) og `work_priority_` (0 av–3 høy, lagres,
+  hashes). `job_labourer(id, only_high)` prøver slagene etter prioritet via `try_work`; `choose_job` kaller først
+  `job_labourer(id, true)` (høy går foran arbeidsplassen). Nytt fellesarbeid skal inn som et slag her, ikke som en løs
+  `if` i `job_labourer`. Kommando `command_set_priority`. Extension: `get_work_priorities()`, `set_work_priority(kind, p)`;
+  GDScript: `valley_view.show_priorities`/`set_work_priority`, tasten P.
 - Når Godot-editoren er åpen, er `game/bin/libsots…dll` låst. Gi den nytt navn (`.dll.old`) før
   `scons`, og slett `.old`-fila når editoren er lukket.
 - Veisøk har et telt budsjett (`SettlementParams::path_budget`, 6000 utvidede ruter per tick) i

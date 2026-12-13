@@ -75,6 +75,10 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("buy_cow", "building_id"), &SotsSettlement::buy_cow);   // M21
     ClassDB::bind_method(D_METHOD("get_buy_cow_reason", "building_id"), &SotsSettlement::get_buy_cow_reason);
     ClassDB::bind_method(D_METHOD("get_overview"), &SotsSettlement::get_overview);
+    ClassDB::bind_method(D_METHOD("get_corpses"), &SotsSettlement::get_corpses);   // M23
+    ClassDB::bind_method(D_METHOD("debug_kill", "id"), &SotsSettlement::debug_kill);
+    ClassDB::bind_method(D_METHOD("get_work_priorities"), &SotsSettlement::get_work_priorities);   // M24
+    ClassDB::bind_method(D_METHOD("set_work_priority", "kind", "priority"), &SotsSettlement::set_work_priority);
     ClassDB::bind_method(D_METHOD("get_loose_cows"), &SotsSettlement::get_loose_cows);
     ClassDB::bind_method(D_METHOD("get_weather"), &SotsSettlement::get_weather);
 }
@@ -120,6 +124,49 @@ String SotsSettlement::get_buy_cow_reason(int building_id) const {
 
 int SotsSettlement::get_loose_cows() const { return ready() ? sim_->loose_cows() : 0; }
 
+Array SotsSettlement::get_work_priorities() const {
+    Array out;
+    if (!ready()) return out;
+    for (int w = 0; w < sots::kWorkKinds; ++w) {
+        Dictionary d;
+        d["id"] = w;
+        d["name"] = String::utf8(sots::work_kind_name(static_cast<sots::WorkKind>(w)));
+        d["priority"] = sim_->work_priority(static_cast<sots::WorkKind>(w));
+        out.push_back(d);
+    }
+    return out;
+}
+
+void SotsSettlement::set_work_priority(int kind, int priority) {
+    if (ready() && kind >= 0 && kind < sots::kWorkKinds) sim_->command_set_priority(static_cast<sots::WorkKind>(kind), priority);
+}
+
+void SotsSettlement::debug_kill(int id) {
+    if (ready() && id >= 0 && id < static_cast<int>(sim_->people().size()) && !sim_->people()[id].dead)
+        sim_->kill(id, sots::DeathCause::OldAge);
+}
+
+// M23: {person, name, x, y, carried, rotting, rot} for lik som ligger ute eller bæres (bæreren holder liket)
+Array SotsSettlement::get_corpses() const {
+    Array out;
+    if (!ready()) return out;
+    for (const sots::Corpse& c : sim_->corpses()) {
+        if (c.state != sots::CorpseState::Lying && c.state != sots::CorpseState::Carried) continue;
+        const sots::Person& p = sim_->people()[c.person];
+        Dictionary d;
+        d["person"] = c.person;
+        d["name"] = gstr(p.first_name + " " + p.patronym);
+        const bool carried = c.state == sots::CorpseState::Carried && c.carrier >= 0;
+        d["x"] = carried ? sim_->agents()[c.carrier].x : c.x;
+        d["y"] = carried ? sim_->agents()[c.carrier].y : c.y;
+        d["carried"] = carried;
+        d["rotting"] = c.rot >= sim_->params().corpse_rot_days;
+        d["rot"] = c.rot;
+        out.push_back(d);
+    }
+    return out;
+}
+
 Dictionary SotsSettlement::get_weather() const {
     Dictionary d;
     static const char* kWeather[] = {"tørt", "regn", "snø"};
@@ -160,6 +207,9 @@ Dictionary SotsSettlement::get_overview() const {
     d["cheese"] = o.cheese;
     d["fish"] = o.fish;   // M14
     d["explored_share"] = o.explored_share;   // M22
+    d["unburied"] = o.unburied;   // M23
+    d["rotting"] = o.rotting;
+    d["buried"] = o.buried;
     d["hay_per_day"] = o.hay_per_day;
     d["hay_days"] = o.hay_days;
     d["calves_year"] = o.calves_year;
@@ -288,6 +338,8 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
         t.fishery = b.get("fishery", false);     // M14
         t.fish_ticks = read_int(b, "fish_ticks", 0);
         t.explorer = b.get("explorer", false);   // M22
+        t.graveyard = b.get("graveyard", false);   // M23
+        t.auto_place = b.get("auto", false);
         {   // M19: voll
             const String g = b.get("guard", String());
             t.guard = g == "flom" ? 1 : g == "ras" ? 2 : 0;
@@ -505,6 +557,7 @@ PackedStringArray SotsSettlement::get_mood_reasons(int id) const {
             case sots::MoodReason::Grief:
                 reasons.push_back(grief_for.is_empty() ? String::utf8("i sorg") : String::utf8("i sorg etter ") + grief_for);
                 break;
+            case sots::MoodReason::Corpses: reasons.push_back(String::utf8("lik råtner i bygda")); break;   // M23
         }
     }
     return reasons;
@@ -617,6 +670,17 @@ String SotsSettlement::task_text(int id) const {
             return (j.stage == 0 ? String::utf8("henter ") : String::utf8("bærer ")) + good_name(static_cast<int>(j.good)) +
                    " til " + building_label(j.dest_building);
         case sots::JobKind::Build: return String("bygger ") + building_label(j.dest_building);
+        case sots::JobKind::Bury: {   // M23
+            const sots::Person& p = sim_->people()[sim_->corpses()[j.dest_building].person];
+            const String who = gstr(p.first_name + " " + p.patronym);
+            return j.stage == 0 ? String::utf8("henter liket av ") + who
+                 : j.stage == 1 ? String::utf8("bærer ") + who + String::utf8(" til gravplassen")
+                                : String::utf8("graver grav for ") + who;
+        }
+        case sots::JobKind::Mourn: {
+            const sots::Person& p = sim_->people()[sim_->corpses()[j.dest_building].person];
+            return String::utf8("følger ") + gstr(p.first_name) + String::utf8(" til graven");
+        }
         default: break;
     }
     if (a.carry > 0) return String::utf8("bærer ") + good_name(static_cast<int>(a.carry_good));
@@ -649,6 +713,8 @@ Array SotsSettlement::get_building_types() const {
         d["bridge"] = t.bridge;                   // M13
         d["fishery"] = t.fishery;                 // M14
         d["explorer"] = t.explorer;               // M22
+        d["graveyard"] = t.graveyard;             // M23
+        d["auto"] = t.auto_place;                 // M23: legges ut av bygda selv
         d["guard"] = t.guard == 1 ? "flom" : t.guard == 2 ? "ras" : "";   // M19
         d["guard_reach"] = t.guard_reach;
         out.push_back(d);
@@ -766,6 +832,22 @@ Array SotsSettlement::get_buildings() const {
         d["bridge"] = t.bridge;   // M13
         d["fishery"] = t.fishery;   // M14
         d["explorer"] = t.explorer;   // M22
+        d["graveyard"] = t.graveyard;   // M23
+        if (t.graveyard) {   // de gravlagte, eldste grav først
+            Array graves;
+            for (int pid : b.graves) {
+                const sots::Person& p = sim_->people()[pid];
+                Dictionary g;
+                g["id"] = pid;
+                g["name"] = gstr(p.first_name + " " + p.patronym);
+                g["age"] = static_cast<int>((p.death_tick - p.birth_tick) / sots::kTicksPerLifeYear);
+                g["year"] = static_cast<int>(p.death_tick / sots::kTicksPerYear);
+                g["cause"] = String::utf8(kDeathCauses[static_cast<int>(p.death_cause)]);
+                graves.push_back(g);
+            }
+            d["graves"] = graves;
+            d["graves_capacity"] = b.w * b.h;
+        }
         d["guard"] = t.guard == 1 ? "flom" : t.guard == 2 ? "ras" : "";   // M19
         d["guard_reach"] = t.guard_reach;
         {   // M19: vernet av en voll (et punkt i fotavtrykket)
@@ -977,6 +1059,27 @@ Array SotsSettlement::take_events() {
                 }
                 break;
             }
+            case sots::EventKind::Funeral: {   // M23
+                const sots::Person& p = sim_->people()[e.a];
+                text = gstr(p.first_name + " " + p.patronym) + String::utf8(" ble gravlagt");
+                text += e.b == 0 ? String::utf8(" uten følge") : e.b == 1 ? String::utf8(" (1 fulgte)")
+                                 : String::utf8(" (") + String::num_int64(e.b) + String::utf8(" fulgte)");
+                break;
+            }
+            case sots::EventKind::CorpseRotting: {
+                const sots::Person& p = sim_->people()[e.a];
+                text = String::utf8("Liket av ") + gstr(p.first_name + " " + p.patronym) +
+                       String::utf8(" ligger ubegravd og råtner");
+                break;
+            }
+            case sots::EventKind::CorpseDust: {
+                const sots::Person& p = sim_->people()[e.a];
+                text = String::utf8("Liket av ") + gstr(p.first_name + " " + p.patronym) + String::utf8(" er blitt til jord");
+                break;
+            }
+            case sots::EventKind::GraveyardMade:
+                text = String::utf8("Bygda la ut ") + building_label(e.a).to_lower();
+                break;
             case sots::EventKind::CowBought:   // M21
                 text = String::utf8("Kjøpte en ku til ") + building_label(e.a) + String::utf8(" for ") +
                        String::num_int64(e.b) + String::utf8(" korn");

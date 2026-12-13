@@ -492,6 +492,8 @@ void Settlement::update_idle(int id) {
     if (job_needs(id)) return;
     // Den som ikke lenger kan arbeide (for gammel) leverer det hun bærer før hun går ledig
     if (!can_work(id) && a.carry > 0 && job_deliver(id)) return;
+    // M23: følg den døde til graven (alle aldre)
+    if (a.carry == 0 && job_mourn(id)) return;
     if (can_work(id) && choose_job(id)) return;
     const Household& h = founders_.households[founders_.people[id].household];
     int hx = h.home_x, hy = h.home_y, rmin = p_.wander_min, rmax = p_.wander_max;
@@ -600,9 +602,16 @@ void Settlement::process_paths() {
 
 void Settlement::apply_command(const Command& c) {
     switch (c.kind) {
-        case CommandKind::Place: place_building(c.a, c.b, c.c, c.d, c.e, c.f != 0); return;
+        case CommandKind::Place:   // M23: gravplassen legges ut av bygda selv
+            if (c.a >= 0 && c.a < static_cast<int>(types_.size()) && !types_[c.a].auto_place)
+                place_building(c.a, c.b, c.c, c.d, c.e, c.f != 0);
+            return;
         case CommandKind::Demolish: demolish(c.a); return;
         case CommandKind::BuyCow: buy_cow(c.a); return;   // M21
+        case CommandKind::SetPriority:   // M24
+            if (c.a >= 0 && c.a < kWorkKinds && c.b >= kPriorityOff && c.b <= kPriorityHigh)
+                work_priority_[c.a] = static_cast<uint8_t>(c.b);
+            return;
         case CommandKind::SetWorkers:
             if (c.a >= 0 && c.a < static_cast<int>(buildings_.size()))
                 buildings_[c.a].workers_wanted = std::clamp(c.b, 0, slots_of(buildings_[c.a]));
@@ -627,6 +636,7 @@ void Settlement::apply_command(const Command& c) {
 void Settlement::step() {
     for (const Command& c : commands_) apply_command(c);
     commands_.clear();
+    graveyard_tick();   // M23: trengs en (ny) gravplass, legges den ut straks (trygt her, utenfor alle løkker)
     if (day_of_year() != last_day_) {
         last_day_ = day_of_year();
         new_day();
@@ -690,6 +700,18 @@ int Settlement::person_at(float x, float y, float radius) const {
     return best;
 }
 
+const char* work_kind_name(WorkKind w) {
+    static const char* names[] = {"Begravelse", "Ved til husene", "Korn fra åkrene", "Høy fra hesjene", "Byggevarer",
+                                  "Bygging", "Vedlikehold", "Rydding", "Varer til lager"};
+    static_assert(sizeof(names) / sizeof(names[0]) == kWorkKinds, "ett navn per slag");
+    const int i = static_cast<int>(w);
+    return i >= 0 && i < kWorkKinds ? names[i] : "";
+}
+
+void Settlement::command_set_priority(WorkKind w, int priority) {
+    commands_.push_back({CommandKind::SetPriority, static_cast<int>(w), priority, 0});
+}
+
 uint64_t Settlement::state_hash() const {
     uint64_t h = 1469598103934665603ULL;
     auto mix = [&](const void* p, size_t n) {
@@ -698,6 +720,11 @@ uint64_t Settlement::state_hash() const {
     };
     mix(&tick_, sizeof tick_);
     mix(&home_region_, sizeof home_region_);   // M13: bro endrer bygdas område
+    mix(work_priority_.data(), work_priority_.size());   // M24
+    for (const Corpse& c : corpses_) {   // M23
+        mix(&c.person, sizeof c.person); mix(&c.x, sizeof c.x); mix(&c.y, sizeof c.y); mix(&c.state, sizeof c.state);
+        mix(&c.rot, sizeof c.rot); mix(&c.carrier, sizeof c.carrier); mix(&c.grave, sizeof c.grave);
+    }
     if (explored_.size()) mix(&explored_[0], explored_.size());   // M22: kjent-kartet
     // M10: vær
     const uint64_t wr = weather_rng_.raw_state();

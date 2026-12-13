@@ -484,8 +484,19 @@ func _initialize() -> void:
 	menu3.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(path)
-	# Esc uten panel eller modus åpner pausemenyen i stedet for å lukke dalen
+	# M24: P åpner prioriteter; et klikk på «Høy» for «Høy fra hesjene» settes neste tick, Esc lukker
 	game_over_hide(view)
+	await _press(KEY_P)
+	assert(view.priority_panel.visible, "P åpnet ikke prioritetene")
+	var pr: Array = view.settlement.get_work_priorities()
+	assert(pr.size() == 9 and pr[0]["name"] == "Begravelse" and pr[0]["priority"] == 3 and pr[3]["priority"] == 2)
+	view._priority_buttons[3][3].emit_signal("pressed")
+	assert(view._priority_buttons[3][3].button_pressed and not view._priority_buttons[3][2].button_pressed)
+	view.settlement.step(1)
+	assert(view.settlement.get_work_priorities()[3]["priority"] == 3)
+	await _press(KEY_ESCAPE)
+	assert(not view.priority_panel.visible)
+	# Esc uten panel eller modus åpner pausemenyen i stedet for å lukke dalen
 	await _press(KEY_ESCAPE)
 	assert(view.get_node("UI/Pause").visible, "Esc åpnet ikke pausemenyen")
 	assert(closes[0] == 0, "Esc lukket dalen")

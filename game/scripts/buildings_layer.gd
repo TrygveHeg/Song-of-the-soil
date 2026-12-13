@@ -9,6 +9,8 @@ extends Node2D
 ## M12: setra – lite hus med torvtak og skigard rundt, kyrne inne i gjerdet og oststakken foran.
 ## M13: bro – tømmerplanker på tvers og mørke rekkverk langs langsidene.
 ## M14: fiskebu – lite hus med skifertak og en tørkehjell med fisk ved siden av.
+## M23: gravplass – steingard rundt, en haug med trekors per grav; lik i hvitt liksvøp (brunt og grønt når de råtner),
+## og liket den som bærer det holder.
 ## Få bygg, så alt tegnes med _draw; refresh() kalles noen ganger i sekundet fra dalvisningen.
 
 const WALL := Color(0.42, 0.29, 0.18)
@@ -51,11 +53,17 @@ const GRASS_WET := Color(0.30, 0.55, 0.22)
 const RAIN_VEIL := Color(0.45, 0.55, 0.80, 0.12)
 const SNOW := Color(1.0, 1.0, 1.0, 0.75)
 const FISH := Color(0.70, 0.72, 0.75)   # M14: tørrfisk på hjellen
+const GRAVE := Color(0.36, 0.30, 0.20)   # M23: jordhaug
+const CROSS := Color(0.30, 0.22, 0.14)
+const SHROUD := Color(0.90, 0.88, 0.80)
+const SHROUD_ROT := Color(0.72, 0.66, 0.42)
+const FLY := Color(0.08, 0.08, 0.06)
 
 var selected := -1
 var _buildings: Array = []
 var _ground: Array = []
 var _loose_cows := 0
+var _corpses: Array = []   # M23
 var _weather := "tørt"
 var map_size := Vector2.ZERO   # settes av dalvisningen (for værsløret)
 
@@ -64,6 +72,7 @@ func refresh(s: SotsSettlement) -> void:
 	_buildings = s.get_buildings()
 	_ground = s.get_ground_items()
 	_loose_cows = s.get_loose_cows()
+	_corpses = s.get_corpses()
 	_weather = s.get_weather()["weather"]
 	queue_redraw()
 
@@ -78,6 +87,8 @@ func _draw() -> void:
 	if _loose_cows > 0 and not _buildings.is_empty():
 		var st: Dictionary = _buildings[0]
 		draw_cows(Vector2(st["x"] + st["w"] + 0.3, st["y"]), _loose_cows)
+	for c in _corpses:
+		_draw_corpse(c)
 	_draw_weather()
 
 
@@ -126,6 +137,8 @@ func _draw_building(b: Dictionary) -> void:
 				_draw_fishery(b, r)
 			"utforskerbu":   # M22: liten bu med en stang og vimpel
 				_draw_explorer(r)
+			"gravplass":   # M23
+				_draw_graveyard(b, r)
 			"hesje":
 				_draw_rack(b, r)
 			"vedskjul":
@@ -312,6 +325,46 @@ func _draw_explorer(r: Rect2) -> void:
 	draw_line(Vector2(x, y + 1.4), Vector2(x, y - 0.4), RACK_POLE, 0.1)
 	draw_colored_polygon(PackedVector2Array([Vector2(x, y - 0.4), Vector2(x + 0.7, y - 0.2), Vector2(x, y)]),
 		Color(0.75, 0.15, 0.12))
+
+
+## M23: gravplass – lav steingard med grind i sør, graver i rader (haug og kors) i rekkefølge
+func _draw_graveyard(b: Dictionary, r: Rect2) -> void:
+	draw_rect(r, Color(0.40, 0.48, 0.28, 0.35))
+	var wall := STONE.darkened(0.15)
+	var gate := r.get_center().x
+	draw_line(r.position, Vector2(r.end.x, r.position.y), wall, 0.18)
+	draw_line(Vector2(r.position.x, r.position.y), Vector2(r.position.x, r.end.y), wall, 0.18)
+	draw_line(Vector2(r.end.x, r.position.y), r.end, wall, 0.18)
+	draw_line(Vector2(r.position.x, r.end.y), Vector2(gate - 0.5, r.end.y), wall, 0.18)
+	draw_line(Vector2(gate + 0.5, r.end.y), r.end, wall, 0.18)
+	var w := int(b["w"])
+	var graves: Array = b.get("graves", [])
+	for i in graves.size():
+		var c := r.position + Vector2(i % w + 0.5, i / w + 0.55)
+		draw_rect(Rect2(c - Vector2(0.22, 0.12), Vector2(0.44, 0.38)), GRAVE)
+		draw_line(c + Vector2(0, -0.05), c + Vector2(0, -0.42), CROSS, 0.07)
+		draw_line(c + Vector2(-0.13, -0.3), c + Vector2(0.13, -0.3), CROSS, 0.06)
+
+
+## M23: et lik i liksvøp (avlangt); båret holdes litt foran bæreren, råtnende er brune med fluer
+func _draw_corpse(c: Dictionary) -> void:
+	var p := Vector2(c["x"], c["y"])
+	var col: Color = SHROUD_ROT if c["rotting"] else SHROUD
+	if c["carried"]:
+		p += Vector2(0.18, -0.05)
+		draw_rect(Rect2(p - Vector2(0.24, 0.07), Vector2(0.48, 0.14)), col)
+		return
+	draw_rect(Rect2(p - Vector2(0.36, 0.06), Vector2(0.84, 0.26)), Color(0, 0, 0, 0.3))   # skygge
+	draw_rect(Rect2(p - Vector2(0.42, 0.16), Vector2(0.84, 0.32)), Color(0.15, 0.12, 0.08))
+	draw_rect(Rect2(p - Vector2(0.38, 0.12), Vector2(0.76, 0.24)), col)
+	draw_circle(p + Vector2(-0.32, 0.0), 0.15, Color(0.15, 0.12, 0.08))
+	draw_circle(p + Vector2(-0.32, 0.0), 0.11, col.lightened(0.08))
+	if c["rotting"]:
+		draw_rect(Rect2(p + Vector2(-0.1, -0.06), Vector2(0.3, 0.12)), Color(0.36, 0.40, 0.18, 0.8))
+	if c["rotting"]:
+		var t := Time.get_ticks_msec() * 0.004
+		for k in 3:
+			draw_circle(p + Vector2(sin(t + k * 2.1) * 0.3, -0.18 + cos(t * 1.3 + k) * 0.1), 0.03, FLY)
 
 
 ## Bro (M13): dekke av planker på tvers av lengden, rekkverk langs langsidene

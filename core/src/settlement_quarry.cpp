@@ -87,13 +87,19 @@ bool Settlement::job_fishery(int id, Building& b) {
     return true;
 }
 
-bool Settlement::job_from_stack(int id) {
+bool Settlement::site_needs_stone() const {
+    for (const Building& b : buildings_)
+        if (site_open(b) && b.stone_delivered + b.stone_reserved < cost_stone(b)) return true;
+    return false;
+}
+
+bool Settlement::job_from_stack(int id, bool stone_only) {
     Agent& a = agents_[id];
     int best = -1;
     float best_d = 0;
     for (Building& b : buildings_) {
         const BuildingType& t = types_[b.type];
-        if (!(t.quarry || t.fishery) || b.state != BuildingState::Done || b.unreachable_until > tick_) continue;
+        if (!(t.quarry || (t.fishery && !stone_only)) || b.state != BuildingState::Done || b.unreachable_until > tick_) continue;
         const StackRef st = stack_of(b);
         // Fulle bører mens noen arbeider; står stakken stille, tas resten også (ellers blir det liggende igjen)
         const int avail = *st.stack - *st.reserved;

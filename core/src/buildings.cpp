@@ -139,6 +139,12 @@ const std::vector<BuildingType>& default_building_types() {
             u.explorer = true;
             return u;
         }(),
+        [] {   // M23: gravplassen legges ut av bygda selv
+            BuildingType g{"gravplass", "Gravplass", 5, 5, 0, 0, 0, true, 0, 0, 0};
+            g.graveyard = true;
+            g.auto_place = true;
+            return g;
+        }(),
     });
     return t;
 }

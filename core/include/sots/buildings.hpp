@@ -43,6 +43,8 @@ struct BuildingType {
     bool fishery = false;  // M14: fiskebu – fiskerne fisker ved bua (fish_ticks per fisk ved fiskevann 1)
     int fish_ticks = 0;
     bool explorer = false;            // M22: utforskerbu – arbeiderne leter etter ressurser
+    bool graveyard = false;           // M23: gravplass – én grav per rute
+    bool auto_place = false;          // M23: plasseres bare av bygda selv (ikke i byggemenyen, kan ikke rives)
     int guard = 0, guard_reach = 0;   // M19: voll – 1 verner mot flom, 2 mot skred, innen guard_reach ruter
     // M11: grenser for byggets størrelse (0 = fast, lik w/h); bygget kan snus (bredde og dybde byttes)
     int min_w = 0, max_w = 0, min_h = 0, max_h = 0;
@@ -101,6 +103,8 @@ struct Building {
     int stock_reserved_in = 0;                              // lager: vektenheter reservert for levering
     int household = -1;                                     // hus: hovedhusstanden
     std::vector<int> lodgers;                               // M21: innerster (husstander) i tillegg
+    std::vector<int> graves;                                // M23: gravplass: gravlagte (person-id) i rekkefølge
+    int graves_reserved = 0;                                // M23: graver bærere er på vei til
     int64_t unreachable_until = -1;
     // M5: åker (per rute, rad for rad i fotavtrykket)
     std::vector<FieldTile> field;

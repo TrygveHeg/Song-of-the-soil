@@ -1,4 +1,4 @@
-# Status – kartgenerering, nybyggere, økonomi, behov, familier og spillbar MVP (M0–M22)
+# Status – kartgenerering, nybyggere, økonomi, behov, familier og spillbar MVP (M0–M24)
 
 *Oppsummering for nye tråder, både i Claude Code og i claude.ai-prosjektet «Song Of The Soil».
 Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/kartgenerering-status.md`.*
@@ -189,6 +189,23 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
   stein, fiske og vilt, eller fiskeplassmarkører. Byggemenyen står i to kolonner. Lagringsformat 14 (12 og 13 lastes
   med startområdet kjent). Design: `docs/superpowers/specs/2026-12-25-m22-utforsker-design.md`.
 
+- **M23 – Lik, begravelse og gravplass:** Den som dør blir liggende som et lik der hun døde. Bygda legger selv ut en
+  gravplass (5×5 ruter, 25 graver, gratis, kan ikke rives) ring for ring fra opphavet, helst utenfor flom- og rasfare;
+  er den full, legges en ny ut. En ledig arbeidsfør (etter vinterved og kornstakken) henter liket, bærer det dit og
+  graver. Nær familie og husstanden legger ned arbeidet og følger; bæreren venter på dem som er på vei (høyst 400 tick),
+  og de som er med får sorgen halvert. Lik som blir liggende råtner etter 5 dager (en firedel så fort om vinteren):
+  −5 i humør per lik for alle (høyst −20). Etter 40 dager er liket jord. Gravplassens panel viser de gravlagte; «Bygda»
+  viser gravlagte og ubegravde. Hendelser 22–25. Lagringsformat 15.
+- **Fra prøvespilling – stein:** Steinen ble liggende i fulle steinbrudd fordi bæring fra stakken var sist i køen. Nå
+  henter arbeidsfolk stein fra steinbruddet før rydding og bygging når en tomt mangler stein, og steinbryterne bærer
+  selv når stakken er full. I Trygves lagring fikk fjøset steinen på halve tiden.
+
+- **M24 – Arbeidsprioriteter:** Fellesarbeidet er delt i ni slag (begravelse, ved til husene, korn fra åkrene, høy fra
+  hesjene, byggevarer, bygging, vedlikehold, rydding, varer til lager) med prioritet av/lav/vanlig/høy. Arbeidsfolk tar
+  høy før vanlig før lav; høy tas også av folk med fast arbeidsplass, før arbeidsplassen. Begravelse står på høy fra
+  start, resten på vanlig. «Prioriteter (P)» åpner et flyttbart vindu med fire knapper per slag. Lagres i format 15.
+  Design: `docs/superpowers/specs/2026-12-29-m24-arbeidsprioriteter-design.md`.
+
 ## Grafikk, første runde (designdokument v0.40)
 - Folk er figurer rett ovenfra fra Blender (`tools/blender/build_people.py`): mann med rød topplue, kvinne med skaut
   og forkle, gutt og jente med lyst hår, gammel mann med svart hatt og gammel kone med mørkt skaut. 8 retninger,
@@ -213,8 +230,8 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 - Generering i bakgrunnstråd, fargeskalaer og tegnforklaring på overlegg, grunnformer fra JSON.
 - Dalkart: spillbarhetskontroll for startsteder, litt stripete bekkemønster i bratte fjordlier.
 
-## Gjenstår etter M22
-- Ny milepæl er ikke satt i designdokumentet (lista M0–M22 er ferdig).
+## Gjenstår etter M24
+- Ny milepæl er ikke satt i designdokumentet (lista M0–M24 er ferdig).
 - Tetthet av forekomster (Trygve: for spredt, justeres senere); bruk av forekomster (gruvedrift); utforsking i nabodalene.
 - Stormflo, jord- og steinskred; skredoverbygg.
 - Egenskaper som endrer humøret; enkeltpersoner (ungdom) som flytter. Sykdom; mutasjoner og innavl. Jakt, båter.

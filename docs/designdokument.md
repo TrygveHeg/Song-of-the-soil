@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.42
+# Song Of The Soil – Designdokument v0.44
 
 *Sist oppdatert: 10. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -277,7 +277,8 @@ Etter MVP:
 21. **M20 – Nabodaler:** Fra kanten av dalen åpnes dalen ved siden av (3×3 nye kontinentruter), mens bygda venter. Man kan gå videre fra dal til dal og alltid tilbake til bygda; bygda bruker ikke nabodalene ennå. *(Ønske fra Trygve etter prøvespilling, v0.34.)* ✅ Ferdig i v0.35.
 22. **M21 – Innerster og kjøp av ku:** Husløse husstander flytter inn der det er ledige senger, og «N uten hus» varsles før vinteren. Bygda kan kjøpe en ku for 60 korn til et fjøs med plass. *(Fra Trygves prøvespilling, v0.36: 41 av 50 frøs i hjel uten hus mens sengene sto tomme, og døde kyr kunne ikke erstattes.)* ✅ Ferdig i v0.37.
 23. **M22 – Utforsker:** Ressursene (forekomster, stein, fisk, torv, vilt) er ukjente utenfor nærområdet til noen har vært der. En utforskerbu gir jobben å lete; utforskeren går til nærmeste ukjente område, gjør det kjent og melder funn. Kontinentkartet viser ikke lenger ressurser. *(Ønske fra Trygve, v0.38.)* ✅ Ferdig i v0.39.
-24. **M23 – Lik, begravelse og gravplass:** De døde blir liggende som lik. En gravplass lages automatisk og holder oversikt over de gravlagte. En ledig bærer liket dit og graver; nær familie og husstand følger og får sorgen lettet. Uten folk til å begrave råtner likene (humøret synker), og etter 40 dager blir de til jord. *(Ønske fra Trygve, v0.42.)*
+24. **M23 – Lik, begravelse og gravplass:** De døde blir liggende som lik. En gravplass lages automatisk og holder oversikt over de gravlagte. En ledig bærer liket dit og graver; nær familie og husstand følger og får sorgen lettet. Uten folk til å begrave råtner likene (humøret synker), og etter 40 dager blir de til jord. *(Ønske fra Trygve, v0.42.)* ✅ Ferdig i v0.43.
+25. **M24 – Arbeidsprioriteter:** Fellesarbeidet (begravelse, ved til husene, korn, høy, byggevarer, bygging, vedlikehold, rydding, varer til lager) får prioritet av/lav/vanlig/høy som spilleren setter. Høy betyr at også folk med fast arbeid hjelper til. *(Ønske fra Trygve etter prøvespilling, v0.44: kornet ble båret inn mens høyet ble liggende på hesjene.)* ✅ Ferdig i v0.44.
 
 ## Regel for endringer
 
@@ -325,6 +326,8 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.40:** Grafikk, første runde (ønske fra Trygve): folk og vindusrammer fra Blender. Design: `docs/superpowers/specs/2026-12-26-grafikk-1-folk-og-rammer-design.md`.
 - **v0.41:** Grafikk, andre runde (ønske fra Trygve): bakketeksturer i dalen. Design: `docs/superpowers/specs/2026-12-27-grafikk-2-bakke-design.md`.
 - **v0.42:** Ny M23 Lik, begravelse og gravplass (ønske fra Trygve). Design: `docs/superpowers/specs/2026-12-28-m23-begravelse-design.md`.
+- **v0.43:** M23 ferdig: lik der man døde, gravplass (5×5) legges ut av bygda, bærer og graver, følget (nær familie og husstand) legger ned arbeidet og får sorgen halvert, råtnende lik senker humøret, jord etter 40 dager. Fra prøvespilling: en tomt som venter på stein får den fra steinbruddet før rydding og annet arbeid, og steinbryterne bærer selv når stakken er full. Neste milepæl er ikke satt.
+- **v0.44:** Ny M24 Arbeidsprioriteter (ønske fra Trygve). Design: `docs/superpowers/specs/2026-12-29-m24-arbeidsprioriteter-design.md`.
 
 ## Åpne spørsmål
 
