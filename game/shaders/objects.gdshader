@@ -1,10 +1,11 @@
 // Trær og steinblokker i dalkartet (M3). object_map (samme bilde som spritens tekstur) er objektgridet som FORMAT_R8:
 // én byte per rute, type << 4 | størrelse (core/include/sots/objects.hpp). 1 teksel = 1 rute.
 // detail = 1: sprites fra atlaset (én atlascelle dekker 3×3 ruter, så store kroner når inn i naborutene).
+// Atlaset (tools/blender/build_trees.py): kolonne = slag × 4 + variant, rad = størrelse; varianten følger ruta.
 // detail = 0: flat farge per type når man har zoomet langt ut.
 shader_type canvas_item;
 
-uniform sampler2D atlas : filter_nearest;
+uniform sampler2D atlas : filter_linear_mipmap;
 uniform sampler2D object_map : filter_nearest;
 uniform float detail = 1.0;
 
@@ -21,6 +22,9 @@ void fragment() {
 	ivec2 size = textureSize(object_map, 0);
 	vec2 p = UV * vec2(size);          // posisjon i ruter
 	ivec2 tile = ivec2(floor(p));
+	// Mipmapnivå fra skjermderivatene (texture() i en løkke med continue har ikke gyldige derivater)
+	vec2 gx = dFdx(p) / 3.0 / vec2(16.0, 4.0);
+	vec2 gy = dFdy(p) / 3.0 / vec2(16.0, 4.0);
 	if (detail < 0.5) {
 		int o = object_at(tile, size);
 		int kind = o >> 4;
@@ -37,7 +41,9 @@ void fragment() {
 				int row = (o & 15) >> 2;
 				vec2 local = (p - (vec2(n) + 0.5)) / 3.0 + 0.5;
 				if (any(lessThan(local, vec2(0.0))) || any(greaterThan(local, vec2(1.0)))) continue;
-				vec4 s = texture(atlas, (vec2(float(kind - 1), float(row)) + local) / 4.0);
+				int variant = int(uint(n.x * 73856093 ^ n.y * 19349663) >> 7u) & 3;
+				vec2 cell = vec2(float((kind - 1) * 4 + variant), float(row));
+				vec4 s = textureGrad(atlas, (cell + local) / vec2(16.0, 4.0), gx, gy);
 				col = vec4(s.rgb * s.a + col.rgb * (1.0 - s.a), s.a + col.a * (1.0 - s.a));  // premultiplisert «over»
 			}
 		}

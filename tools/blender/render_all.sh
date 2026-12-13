@@ -1,6 +1,6 @@
 #!/bin/sh
 # Rendrer all Blender-grafikk på nytt (grafikk 1): folk og vindusrammer/knapper.
-# Bruk: sh tools/blender/render_all.sh [folk|ui|bakke]
+# Bruk: sh tools/blender/render_all.sh [folk|ui|bakke|trær|tak]
 BLENDER="${BLENDER:-E:/Program Files/Blender Foundation/Blender 5.2/blender.exe}"
 cd "$(dirname "$0")/../.." || exit 1
 what="${1:-alt}"
@@ -12,5 +12,11 @@ if [ "$what" = "alt" ] || [ "$what" = "ui" ]; then
 fi
 if [ "$what" = "alt" ] || [ "$what" = "bakke" ]; then
   "$BLENDER" --background --python tools/blender/build_ground.py || exit 1
+fi
+if [ "$what" = "alt" ] || [ "$what" = "trær" ]; then
+  "$BLENDER" --background --python tools/blender/build_trees.py || exit 1
+fi
+if [ "$what" = "alt" ] || [ "$what" = "tak" ]; then
+  "$BLENDER" --background --python tools/blender/build_roofs.py || exit 1
 fi
 echo "Ferdig. Kjør godot --headless --path game --import om bildene er nye."

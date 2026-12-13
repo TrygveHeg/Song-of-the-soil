@@ -59,13 +59,28 @@ const SHROUD := Color(0.90, 0.88, 0.80)
 const SHROUD_ROT := Color(0.72, 0.66, 0.42)
 const FLY := Color(0.08, 0.08, 0.06)
 
+## Grafikk 3: tak fra Blender (tools/blender/build_roofs.py); [møne øst–vest, møne nord–sør]. Et bilde er 256 px og
+## dekker 4 ruter langs mønet (64 px per rute) og hele takdybden.
+const ROOFS := {
+	"torv": [preload("res://assets/roofs/torv_ew.png"), preload("res://assets/roofs/torv_ns.png")],
+	"spon": [preload("res://assets/roofs/spon_ew.png"), preload("res://assets/roofs/spon_ns.png")],
+	"skifer": [preload("res://assets/roofs/skifer_ew.png"), preload("res://assets/roofs/skifer_ns.png")],
+}
+const ROOF_SHADOW := Color(0, 0, 0, 0.28)
+
 var selected := -1
+var _stone := false   # M25: bygget som tegnes, har steinvegger (skifertak, grå vegger)
 var _buildings: Array = []
 var _ground: Array = []
 var _loose_cows := 0
 var _corpses: Array = []   # M23
 var _weather := "tørt"
 var map_size := Vector2.ZERO   # settes av dalvisningen (for værsløret)
+
+
+func _ready() -> void:
+	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED   # taket gjentas langs mønet
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
 func refresh(s: SotsSettlement) -> void:
@@ -109,6 +124,7 @@ func _draw_weather() -> void:
 
 func _draw_building(b: Dictionary) -> void:
 	var r := Rect2(b["x"], b["y"], b["w"], b["h"])
+	_stone = b.get("stone_walls", false)
 	if b["state"] == "tomt":
 		_draw_site(b, r)
 	else:
@@ -147,7 +163,7 @@ func _draw_building(b: Dictionary) -> void:
 			"steinbrudd":
 				_draw_quarry(b, r)
 			"kornlave":
-				_draw_house(r, BARN_ROOF, WALL_DARK)
+				_draw_house(r, SHINGLE, WALL_DARK)
 			"stabbur":
 				# Stabbur: lite hus på steinstolper
 				for c in [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]:
@@ -174,17 +190,20 @@ func _draw_worn(r: Rect2, condition: float) -> void:
 		draw_circle(r.position + Vector2(u, v) * r.size, 0.18, ROT)
 
 
-## Hus sett ovenfra: vegger, tak med møne langs den lengste siden
-func _draw_house(r: Rect2, roof: Color, ridge: Color) -> void:
-	draw_rect(r.grow(-0.1), WALL)
-	var inner := r.grow(-0.25)
-	draw_rect(inner, roof)
-	if inner.size.x >= inner.size.y:
-		var y := inner.get_center().y
-		draw_line(Vector2(inner.position.x, y), Vector2(inner.end.x, y), ridge, 0.18)
-	else:
-		var x := inner.get_center().x
-		draw_line(Vector2(x, inner.position.y), Vector2(x, inner.end.y), ridge, 0.18)
+## Hus sett ovenfra: skygge mot sørøst, en smal veggkant og taket med mønet langs den lengste siden.
+## roof = TURF gir torvtak, ellers spon; bygg med steinvegger får skifer og grå vegger.
+func _draw_house(r: Rect2, roof: Color, _ridge: Color, wall := WALL) -> void:
+	var kind := "torv" if roof == TURF else "spon"
+	if _stone:
+		kind = "skifer"
+		wall = STONE_DARK
+	draw_rect(Rect2(r.position + Vector2(0.3, 0.3), r.size).grow(-0.05), ROOF_SHADOW)
+	draw_rect(r.grow(-0.05), wall)
+	var inner := r.grow(-0.16)
+	var ew := inner.size.x >= inner.size.y
+	var tex: Texture2D = ROOFS[kind][0 if ew else 1]
+	var src := Rect2(0, 0, inner.size.x * 64.0, 256.0) if ew else Rect2(0, 0, 256.0, inner.size.y * 64.0)
+	draw_texture_rect_region(tex, inner, src)
 
 
 ## Lager: gjerdet plass; ruter fylles i rekkefølge med tømmerstabler (10 per rute), ved (20 per rute)
@@ -276,10 +295,7 @@ func _draw_meadow(b: Dictionary, r: Rect2) -> void:
 
 ## Fjøs (M9): rødt hus, høy i en stakk ved gavlen, ost ved døra og kyrne som brune prikker på tunet
 func _draw_byre(b: Dictionary, r: Rect2) -> void:
-	draw_rect(r.grow(-0.1), BYRE_WALL)
-	var inner := r.grow(-0.3)
-	draw_rect(inner, BYRE_ROOF)
-	draw_line(Vector2(inner.position.x, inner.get_center().y), Vector2(inner.end.x, inner.get_center().y), WALL_DARK, 0.18)
+	_draw_house(r, SHINGLE, WALL_DARK, BYRE_WALL)   # rødmalt fjøs
 	if b["hay"] > 0:
 		draw_circle(Vector2(r.end.x + 0.45, r.position.y + 0.6), 0.2 + 0.3 * minf(1.0, float(b["hay"]) / b["hay_capacity"]), HAY)
 	for i in mini(int(b["cheese_stack"]), 6):

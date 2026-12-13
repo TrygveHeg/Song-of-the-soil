@@ -238,6 +238,12 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
   skyggelegger etter høyden og legger på storskala fargevariasjon; vannet er mørkere jo dypere havet er og beveger
   seg litt. Forekomstene farges ikke lenger inn i terrenget (de er skjult til de er utforsket).
 
+## Grafikk, tredje runde (designdokument v0.47)
+- Trær og steinblokker fra Blender (`tools/blender/build_trees.py`): løvtre, gran, bjørk og steinblokk i fire størrelser
+  og fire varianter (varianten følger ruta), med skygge mot sørøst; atlaset har mipmaps. Byggene har tak fra Blender
+  (`tools/blender/build_roofs.py`): torv, spon og skifer (steinvegger), sømløse langs mønet, med veggkant og skygge.
+  Plassholderskriptet `tools/make_object_atlas.py` er fjernet.
+
 ## Rettet etter første kjøring i Godot
 - Forekomster i dalen: antallet fulgte bare kontinentets malmverdier, som er 0 i det meste av
   lavlandet, så startstedsdalene fikk 0 forekomster. Nå følger antallet forholdene i dalen selv
@@ -257,7 +263,7 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
   Flytte og oppgradere bygg.
 - Lagringer med annen versjon avvises (ingen konvertering); kontinentkartets visning lagres ikke.
 - Balansen er bare sjekket for én dal (seed 42); juster etter spilling.
-- Plassholdergrafikk: trær fra `tools/make_object_atlas.py`, bygg tegnes med `_draw`; byttes mot ekte sprites.
+- Plassholdergrafikk som gjenstår: kyr, lager og stabler, åker og hesjer tegnes fortsatt med `_draw`.
 
 ## Grensesnitt som nybygger-arbeidet (M3) kan bygge på
 - Dalen (`sots::Valley`, i Godot `SotsValley`): `height_m`, `slope`, `ground` (hav, innsjø, elv,

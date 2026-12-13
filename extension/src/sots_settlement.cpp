@@ -77,6 +77,7 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_overview"), &SotsSettlement::get_overview);
     ClassDB::bind_method(D_METHOD("get_corpses"), &SotsSettlement::get_corpses);   // M23
     ClassDB::bind_method(D_METHOD("debug_kill", "id"), &SotsSettlement::debug_kill);
+    ClassDB::bind_method(D_METHOD("debug_finish_building", "id"), &SotsSettlement::debug_finish_building);
     ClassDB::bind_method(D_METHOD("get_work_priorities"), &SotsSettlement::get_work_priorities);   // M24
     ClassDB::bind_method(D_METHOD("set_work_priority", "kind", "priority"), &SotsSettlement::set_work_priority);
     ClassDB::bind_method(D_METHOD("get_loose_cows"), &SotsSettlement::get_loose_cows);
@@ -139,6 +140,11 @@ Array SotsSettlement::get_work_priorities() const {
 
 void SotsSettlement::set_work_priority(int kind, int priority) {
     if (ready() && kind >= 0 && kind < sots::kWorkKinds) sim_->command_set_priority(static_cast<sots::WorkKind>(kind), priority);
+}
+
+// Bare for tester og skjermbilder: byggetomt → ferdig
+void SotsSettlement::debug_finish_building(int id) {
+    if (ready() && id >= 0 && id < static_cast<int>(sim_->buildings().size())) sim_->debug_finish_building(id);
 }
 
 void SotsSettlement::debug_kill(int id) {

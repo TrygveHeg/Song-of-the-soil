@@ -50,16 +50,17 @@ game/          Godot-prosjektet (åpne game/project.godot)
   shaders/       objects.gdshader – trær og steinblokker, people.gdshader – folk (grafikk 1),
                  explored_mask.gdshader – ukjent land i ressursoverleggene (M22),
                  terrain.gdshader – bakketeksturer i dalen (grafikk 2)
-  assets/        objects_atlas.png (plassholder, lages av tools/make_object_atlas.py),
+  assets/        objects_atlas.png (trær og steinblokker, tools/blender/build_trees.py), roofs/ (tak, build_roofs.py),
                  people_atlas.png og ui/ (panel, knapper, theme.tres = prosjektets tema) fra Blender
   tests/         smoke_test.gd – røyktest (godot --headless --path game --script res://tests/smoke_test.gd)
                  settlement_flow_test.gd – bosetting og bygging av et hus i dalvisningen, headless
                  map_return_test.gd – tilbake til bygda fra kontinentkartet (markør, lagrede bygder), headless
                  neighbour_test.gd – nabodaler fra kanten av dalen (M20), headless
 prototype/     mapgen.py – Python-referanse for kartgeneratoren (fasit for formlene)
-tools/         make_object_atlas.py – plassholdergrafikk for objekter
+tools/
   blender/       build_people.py (folkeatlas), build_ui.py (vindusramme og knapper),
-                 build_ground.py (bakketeksturer), render_all.sh [folk|ui|bakke]
+                 build_ground.py (bakketeksturer), build_trees.py (trær og steinblokker), build_roofs.py (tak),
+                 render_all.sh [folk|ui|bakke|trær|tak]
 docs/          designdokument.md, PORTING.md (arbeidsliste), STATUS.md (oppsummering)
 ```
 
@@ -278,3 +279,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   Grafikk 2: `game/assets/ground/NN_navn.png` (sømløse, 4×4 ruter per bilde; NN = lag i `terrain.gdshader`).
   `valley_view.terrain_material(valley)` gir shaderen lagene ground/vegetation/tree_density/height_m.
   `render_valley` i C++ brukes bare til kontinentkartets forhåndsvisning og som størrelse på spriten.
+  Grafikk 3: objektatlaset har celler på 96 px (3×3 ruter), kolonne = slag × 4 + variant, rad = størrelse; varianten
+  velges i `objects.gdshader` fra rutas koordinater (`textureGrad`, mipmaps). Tak: `game/assets/roofs/<torv|spon|skifer>_<ew|ns>.png`,
+  256 px = 4 ruter langs mønet; `buildings_layer._draw_house` gjentar dem (`texture_repeat`) og velger skifer for `stone_walls`.
+  Nye PNG-er: kjør `--import` og sett `mipmaps/generate=true` i `.import`-fila. `debug_finish_building(id)` finnes i extension (skjermbilder).
