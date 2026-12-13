@@ -82,6 +82,7 @@ struct Overview {
     int flour = 0;  // M26
     int planks = 0; // M27
     int ore = 0, iron = 0;   // M28
+    int meat = 0;            // M29
     bool tools = false;      // M28: jernverktøy (jern på lager)
     float iron_per_day = 0;  // M28: slitasjen
     float hay_per_day = 0, hay_days = -1;
@@ -237,6 +238,10 @@ struct SettlementParams {
     // mill_power_ref, aldri saktere enn mill_slowest av full fart
     float mill_min_power = 0.15f, mill_power_ref = 1.f, mill_slowest = 0.25f;
     int fish_radius = 6, fish_min_tiles = 4;
+    // M29: jakt – vilt innen hunt_radius (minst hunt_min_tiles ruter, snitt hunt_min); hver kjøtt tar hunt_take av viltet
+    // for buer innen hunt_share_dist, og viltet vokser hunt_regrow av avstanden opp mot det området gir per dag
+    int hunt_radius = 15, hunt_min_tiles = 20, hunt_share_dist = 30;
+    float hunt_min = 0.15f, hunt_take = 0.01f, hunt_regrow = 0.02f, hunt_floor = 0.05f;
     // M12: seterperioden (buføring fra buforing_day, heimføring heimforing_day) og melk på setra
     int buforing_day = 60, heimforing_day = 150;
     float seter_milk_factor = 1.5f;
@@ -346,6 +351,7 @@ public:
     float ore_at(int x, int y) const;                    // M28: myrmalm i ruta (myr, eller utforsket forekomst)
     bool tools_on() const { return tools_on_; }          // M28: bygda har jernverktøy
     void tools_day();                                    // M28: slitasje og om verktøyet finnes
+    void hunt_day();                                     // M29: viltet vokser tilbake
     int64_t iron_in_stores() const;
     bool quarry_ok(int type, int x, int y) const;
     // M12: setra står i utmarka: hele fotavtrykket minst seter_min_dist ruter (Chebyshev) fra opphavet, og i

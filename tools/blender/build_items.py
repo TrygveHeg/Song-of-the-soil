@@ -18,7 +18,7 @@ import numpy as np
 
 CELL = 64
 METERS = 3.0
-COLS = ["tommer", "ved", "korn", "stein", "hoy", "ost", "fisk", "ku", "mel", "bord", "myrmalm", "jern"]
+COLS = ["tommer", "ved", "korn", "stein", "hoy", "ost", "fisk", "ku", "mel", "bord", "myrmalm", "jern", "kjott"]
 ROWS = 4
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -253,6 +253,32 @@ def iron(level, rng):
         o.data.materials.append(m)
 
 
+def meat(level, rng):
+    """Kjøtt (M29): saltet og tørket kjøtt – mørkerøde stykker med lys fettkant på en trebrikke, 2, 4, 6 eller 9"""
+    n = [2, 4, 6, 9][level]
+    board = mat("brikke", (0.45, 0.32, 0.20), (0.62, 0.47, 0.30), 20.0)
+    red = mat("kjott", (0.38, 0.08, 0.06), (0.62, 0.20, 0.14), 18.0, 0.5, 0.6)
+    fat = mat("fett", (0.85, 0.78, 0.66))
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0.04))
+    o = bpy.context.active_object
+    o.scale = (2.2, 1.7, 0.08)
+    o.data.materials.append(board)
+    for i in range(n):
+        row, col = divmod(i, 3)
+        x = (col - 1) * 0.65 + rng.uniform(-0.05, 0.05)
+        y = (row - 1) * 0.5 + rng.uniform(-0.04, 0.04)
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.3, location=(x, y, 0.2))
+        o = bpy.context.active_object
+        o.scale = (1.0, 0.7, 0.45)
+        o.rotation_euler = (0, 0, rng.uniform(-0.3, 0.3))
+        o.data.materials.append(red)
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.3, location=(x - 0.18, y + 0.05, 0.19))
+        f = bpy.context.active_object
+        f.scale = (0.35, 0.62, 0.42)
+        f.rotation_euler = o.rotation_euler
+        f.data.materials.append(fat)
+
+
 def hay(level, rng):
     """Høystakk: kuppel som vokser"""
     r = [0.55, 0.8, 1.0, 1.2][level]
@@ -341,7 +367,7 @@ def cow(variant, rng):
 
 
 BUILD = {"tommer": timber, "ved": firewood, "korn": sacks, "stein": stones, "hoy": hay, "ost": cheese, "fisk": fish,
-         "ku": cow, "mel": lambda level, rng: sacks(level, rng, True), "bord": planks, "myrmalm": ore, "jern": iron}
+         "ku": cow, "mel": lambda level, rng: sacks(level, rng, True), "bord": planks, "myrmalm": ore, "jern": iron, "kjott": meat}
 
 
 def clear_models():

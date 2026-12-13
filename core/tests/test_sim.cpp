@@ -3663,10 +3663,10 @@ static void test_weather_streaks() {
 // ---- M10: gras og hesjer ----------------------------------------------------------------
 static void test_rack_type() {
     const auto& g = default_goods();
-    CHECK(g.size() == 12 && kGoodCount == 12);   // M14: fisk, M26: mel, M27: bord, M28: myrmalm og jern sist
+    CHECK(g.size() == 13 && kGoodCount == 13);   // M14: fisk, M26: mel, M27: bord, M28: myrmalm og jern, M29: kjøtt sist
     CHECK(g[gi(Good::Grass)].id == "gras" && g[6].name == "Gras" && g[6].weight == 2 && g[6].carry == 4);
     const auto& t = default_building_types();
-    CHECK(t.size() == 22);   // M12: seter etter hesja, M13: bro etter setra, M14: fiskebu, M19: voller, M26: kvernhus, M27: sagbruk, M28: malmgrop og blesterovn sist
+    CHECK(t.size() == 23);   // M29: jegerbu sist; M12: seter etter hesja, M13: bro etter setra, M14: fiskebu, M19: voller, M26: kvernhus, M27: sagbruk, M28: malmgrop og blesterovn sist
     const BuildingType& h = t[10];
     CHECK(h.id == "hesje" && h.name == "Hesje" && h.w == 1 && h.h == 4 && h.cost_timber == 2 && h.work == 40);
     CHECK(h.hay_rack && h.hay_capacity == 40 && !h.walkable && h.slots == 0 && h.cows_capacity == 0);
@@ -4761,7 +4761,7 @@ static void test_grief() {
 // ---- M14 oppgave 1: varen fisk som mat ----------------------------------------------------
 static void test_fish_good() {
     const auto& g = default_goods();
-    CHECK(g.size() == 12 && g[gi(Good::Fish)].id == "fisk" && g[7].name == "Fisk" && g[7].weight == 1 && g[7].carry == 4);
+    CHECK(g.size() == 13 && g[gi(Good::Fish)].id == "fisk" && g[7].name == "Fisk" && g[7].weight == 1 && g[7].carry == 4);
 }
 
 // Bare fisk i bygda: ingen sulter i hjel, fisken spises
@@ -4795,12 +4795,12 @@ static void test_eat_fish_order() {
 // ---- M14 oppgave 2: byggtypen fiskebu og plassering ---------------------------------------
 static void test_fishery_type() {
     const auto& types = default_building_types();
-    CHECK(types.size() == 22 && types[13].id == "fiskebu");
+    CHECK(types.size() == 23 && types[13].id == "fiskebu");
     const BuildingType& t = types[13];
     CHECK(t.fishery && t.w == 2 && t.h == 2 && t.cost_timber == 6 && t.work == 150 && t.slots == 2);
     CHECK(t.fish_ticks == 60 && t.stack_capacity == 20 && !t.walkable && t.foundation_ok() && !t.size_ok(3, 2));
     for (const BuildingType& b : types)
-        if (b.id != "fiskebu") CHECK(!b.fishery);
+        if (b.id != "fiskebu" && b.id != "jegerbu") CHECK(!b.fishery);
 }
 
 // Dal 160×160: hav langs venstre kant (x 0–3, fisk 0,6), innsjø 8×8 ved (100, 80), dam på 3 ruter ved (40, 120)
@@ -5076,7 +5076,7 @@ static void test_mill_save() {
 static void test_sawmill_type() {
     const auto& types = default_building_types();
     const BuildingType& t = types[19];
-    CHECK(types.size() == 22 && t.id == "sagbruk" && t.mill && t.w == 3 && t.h == 2 && t.cost_timber == 10 && t.slots == 2);
+    CHECK(types.size() == 23 && t.id == "sagbruk" && t.mill && t.w == 3 && t.h == 2 && t.cost_timber == 10 && t.slots == 2);
     CHECK(t.mill_in == Good::Timber && t.mill_out == Good::Planks && t.mill_batch == 1 && t.mill_yield == 4);
     CHECK(types[18].mill_in == Good::Grain && types[18].mill_out == Good::Flour);
     const auto& g = default_goods();
@@ -5194,7 +5194,7 @@ static void test_plank_site() {
 // ---- M28: myrmalm, blesterovn og jernverktøy ----------------------------------------------
 static void test_ore_types() {
     const auto& types = default_building_types();
-    CHECK(types.size() == 22 && types[20].id == "malmgrop" && types[21].id == "blesterovn");
+    CHECK(types.size() == 23 && types[20].id == "malmgrop" && types[21].id == "blesterovn");
     const BuildingType& m = types[20];
     const BuildingType& o = types[21];
     CHECK(m.quarry && m.quarry_good == Good::Ore && m.w == 2 && m.h == 2 && m.slots == 3);
@@ -5330,6 +5330,93 @@ static void test_tools_wear() {
         next_day(*l);
     }
     CHECK(l->state_hash() == s2.state_hash());
+}
+
+// ---- M29: jakt -----------------------------------------------------------------------------
+static void test_hunt_type() {
+    const auto& types = default_building_types();
+    const BuildingType& j = types.back();
+    CHECK(types.size() == 23 && j.id == "jegerbu" && j.fishery && j.hunt && j.catch_good() == Good::Meat);
+    CHECK(j.fish_ticks == 100 && j.stack_capacity == 20 && j.slots == 2);
+    CHECK(types[13].catch_good() == Good::Fish);
+    const auto& g = default_goods();
+    CHECK(g[gi(Good::Meat)].id == "kjott" && g[gi(Good::Meat)].name == "Kjøtt" && g[gi(Good::Meat)].carry == 4);
+    CHECK(types[7].takes(Good::Meat) && !types[6].takes(Good::Meat));   // stabbur, ikke kornlåve
+    CHECK(std::size(kFoodGoods) == 5 && kFoodGoods[4] == Good::Meat);
+}
+
+// Dal 160×160: elgskog (0,8) i øst (x 95..135), ellers ikke vilt; ukjent land langt i sør
+static Valley hunt_valley() {
+    Valley v = make_test_valley(160, 160);
+    v.t_winter = GridF(160, 160, 2.f);
+    for (int y = 0; y < 160; ++y)
+        for (int x = 95; x < 136; ++x) v.elk(x, y) = 0.8f;
+    return v;
+}
+
+static void test_hunt_placement() {
+    PeopleData d = test_people_data();
+    Settlement s(share(hunt_valley()), d, default_building_types(), 5, calm_params(10));
+    CHECK(s.start(80, 80));
+    const int j = s.type_index("jegerbu");
+    const FishingWater f = s.fishing_water(j, 110, 80);
+    CHECK(f.count > 200 && std::abs(f.richness - 0.8f) < 1e-4f && !f.sea);
+    CHECK(s.fishery_ok(j, 110, 80) && s.can_place(j, 110, 80));
+    CHECK(!s.fishery_ok(j, 60, 80));                      // ingen vilt i vest
+    CHECK(s.fishing_water(j, 110, 150).count == 0);       // ukjent land teller ikke
+    CHECK(!s.fishery_ok(j, 110, 150));
+}
+
+static void test_hunting() {
+    PeopleData d = test_people_data();
+    SettlementParams p = calm_params(10);
+    p.start_goods = {40, 40, 300};
+    Settlement s(share(hunt_valley()), d, default_building_types(), 5, p);
+    CHECK(s.start(80, 80));
+    const int a = make_done(s, "jegerbu", 108, 80, 2);
+    const int b = make_done(s, "jegerbu", 112, 90, 0);   // nabo uten jegere: viltet jaktes ned der også
+    CHECK(a >= 0 && b >= 0);
+    if (a < 0 || b < 0) return;
+    CHECK(std::abs(s.buildings()[a].game_base - 0.8f) < 1e-4f);
+    bool blocked = false;
+    for (int t = 0; t < 4000; ++t) {
+        s.step();
+        if (!blocked && s.buildings()[a].fish_stack > 0) {
+            blocked = true;
+            CHECK(s.demolish_block_reason(a) == "Jegerbua har kjøtt i stakken");
+        }
+        if (t % 100 == 0) CHECK(s.books_ok());
+    }
+    const long long meat = s.produced(Good::Meat);
+    const float ra = s.buildings()[a].fish_richness, rb = s.buildings()[b].fish_richness;
+    std::printf("jakt: %lld kjøtt på 4000 tick, vilt %.2f og %.2f (fra 0,80)\n", meat, ra, rb);
+    CHECK(meat >= 20 && s.produced(Good::Fish) == 0 && s.books_ok());
+    CHECK(ra < 0.75f && std::abs(ra - rb) < 0.05f);
+    CHECK(s.overview().meat > 0 && s.overview().food_days > 0);
+    // Uten jegere vokser viltet tilbake
+    s.command_set_workers(a, 0);
+    for (int k = 0; k < 120; ++k) next_day(s);
+    std::printf("jakt: vilt %.2f etter 120 dager uten jakt\n", s.buildings()[a].fish_richness);
+    CHECK(s.buildings()[a].fish_richness > 0.75f && s.buildings()[a].fish_richness <= 0.8f + 1e-4f);
+    // Lagring: viltet følger med
+    const std::vector<uint8_t> bytes = s.save();
+    std::string err;
+    auto l = Settlement::load(share(hunt_valley()), test_people_data(), default_building_types(), p, bytes.data(), bytes.size(), &err);
+    CHECK(l != nullptr && l->state_hash() == s.state_hash() && l->save() == bytes);
+    if (l) CHECK(l->buildings()[a].game_base == s.buildings()[a].game_base);
+}
+
+// Sultne folk spiser kjøtt når det er den eneste maten
+static void test_eat_meat() {
+    PeopleData d = test_people_data();
+    SettlementParams p = mill_params();
+    p.hunger_days = 2.f;
+    p.start_goods = {30, 40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 200};   // bare kjøtt
+    Settlement s(share(hunt_valley()), d, default_building_types(), 5, p);
+    CHECK(s.start(80, 80));
+    for (int t = 0; t < 1500; ++t) s.step();
+    std::printf("kjøtt som mat: %lld spist, %d i live\n", static_cast<long long>(s.consumed(Good::Meat)), s.alive_count());
+    CHECK(s.consumed(Good::Meat) > 0 && s.alive_count() == 10 && s.books_ok());
 }
 
 // ---- M15 oppgave 3: arbeidstempo -----------------------------------------------------------
@@ -6852,7 +6939,7 @@ static void test_save_m25_roundtrip() {
 
 static void test_guard_types() {
     const auto& t = default_building_types();
-    CHECK(t.size() == 22 && t[14].id == "flomvoll" && t[15].id == "skredvoll");
+    CHECK(t.size() == 23 && t[14].id == "flomvoll" && t[15].id == "skredvoll");
     CHECK(t[14].guard == 1 && t[14].guard_reach == 6 && t[14].cost_timber == 0 && t[14].cost_stone == 4);
     CHECK(t[15].guard == 2 && t[15].guard_reach == 8 && t[15].cost_stone == 6 && !t[14].foundation_ok());
     PeopleData d = test_people_data();
@@ -7098,6 +7185,10 @@ int main() {
     test_ore_and_iron();
     test_tools_speed();
     test_tools_wear();
+    test_hunt_type();
+    test_hunt_placement();
+    test_hunting();
+    test_eat_meat();
     test_bridge_type();
     test_bridge_placement();
     test_bridge_site_keeps_water();

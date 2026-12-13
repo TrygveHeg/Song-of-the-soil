@@ -16,7 +16,7 @@ const char* kSeasonNames[] = {"vår", "sommer", "høst", "vinter"};
 const int kSeasonStart[] = {0, 60, 150, 210};
 const char* kSeasonEvents[] = {"Våren er kommet", "Sommeren er kommet", "Høsten er kommet", "Vinteren er kommet"};
 const char* kDeathCauses[] = {"", "sult", "kulde", "sult og kulde", "alderdom", "flyttet", "snøskred"};   // M16: flyttet, M17: snøskred
-const char* kGoodKeys[] = {"tommer", "ved", "korn", "stein", "hoy", "ost", "gras", "fisk", "mel", "bord", "myrmalm", "jern"};
+const char* kGoodKeys[] = {"tommer", "ved", "korn", "stein", "hoy", "ost", "gras", "fisk", "mel", "bord", "myrmalm", "jern", "kjott"};
 static_assert(sizeof(kGoodKeys) / sizeof(kGoodKeys[0]) == sots::kGoodCount, "én nøkkel per vare");
 // Varselgrenser for varsellinja og fargene: sulten/fryser før helsen faller
 constexpr float kHungryAt = 0.9f, kFreezingAt = 0.25f;
@@ -215,6 +215,7 @@ Dictionary SotsSettlement::get_overview() const {
     d["flour"] = o.flour;   // M26
     d["planks"] = o.planks;   // M27
     d["ore"] = o.ore;         // M28
+    d["meat"] = o.meat;       // M29
     d["iron"] = o.iron;
     d["tools"] = o.tools;
     d["iron_per_day"] = o.iron_per_day;
@@ -349,6 +350,7 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
         t.seter = b.get("seter", false);         // M12
         t.bridge = b.get("bridge", false);       // M13
         t.fishery = b.get("fishery", false);     // M14
+        t.hunt = b.get("hunt", false);           // M29
         t.fish_ticks = read_int(b, "fish_ticks", 0);
         t.explorer = b.get("explorer", false);   // M22
         t.mill = b.get("mill", false);           // M26
@@ -677,7 +679,7 @@ String SotsSettlement::task_text(int id) const {
             return String::utf8("henter ") + good_name(static_cast<int>(st.hay_rack ? sots::Good::Hay
                                                                            : st.field ? st.crop_good()
                                                                            : st.quarry ? st.quarry_good
-                                                                           : st.fishery ? sots::Good::Fish
+                                                                           : st.fishery ? st.catch_good()
                                                                            : st.mill ? st.mill_out
                                                                            : st.cows_capacity > 0 ? sots::Good::Cheese
                                                                                                   : sots::Good::Firewood)).to_lower() +
@@ -686,7 +688,8 @@ String SotsSettlement::task_text(int id) const {
         case sots::JobKind::Quarry:   // M28: malmgropa graver myrmalm
             return sim_->building_types()[sim_->buildings()[j.building].type].quarry_good == sots::Good::Ore ? "graver myrmalm"
                                                                                                             : "bryter stein";
-        case sots::JobKind::Fish: return "fisker";   // M14
+        case sots::JobKind::Fish:   // M14, M29
+            return sim_->building_types()[sim_->buildings()[j.building].type].hunt ? "jakter" : "fisker";
         case sots::JobKind::Grind:   // M26, M27
         {
             const sots::Good out = sim_->building_types()[sim_->buildings()[j.building].type].mill_out;
@@ -767,6 +770,7 @@ Array SotsSettlement::get_building_types() const {
         d["seter"] = t.seter;                     // M12
         d["bridge"] = t.bridge;                   // M13
         d["fishery"] = t.fishery;                 // M14
+        d["hunt"] = t.hunt;                       // M29
         d["mill"] = t.mill;                       // M26
         d["mill_water"] = t.mill_water;           // M28
         d["quarry_good"] = kGoodKeys[static_cast<int>(t.quarry_good)];
@@ -949,6 +953,8 @@ Array SotsSettlement::get_buildings() const {
         d["fish_capacity"] = t.fishery ? t.stack_capacity : 0;
         d["fish_richness"] = b.fish_richness;
         d["fish_sea"] = b.fish_sea;
+        d["hunt"] = t.hunt;            // M29
+        d["game_base"] = b.game_base;
         d["mill"] = t.mill;   // M26
         d["mill_in"] = kGoodKeys[static_cast<int>(t.mill_in)];    // M27
         d["mill_out"] = kGoodKeys[static_cast<int>(t.mill_out)];
@@ -1245,7 +1251,7 @@ String SotsSettlement::get_place_reason(const String& type_id, int x, int y, int
     if (!sim_->guard_ok(t, x, y, w, h))   // M19
         return String::utf8(bt.guard == 1 ? "ingen flomfare her" : "ingen rasfare her");
     if (!sim_->fishery_ok(t, x, y, w, h))   // M14
-        return String::utf8("for lite fiskevann her (%d %%)") %
+        return String::utf8(bt.hunt ? "for lite vilt her (%d %%) – elg og rein i utforsket land" : "for lite fiskevann her (%d %%)") %
                Array::make(static_cast<int>(std::lround(sim_->fishing_water(t, x, y, w, h).richness * 100)));
     if (!sim_->mill_ok(t, x, y, w, h)) {   // M26
         const float pw = sim_->mill_power(t, x, y, w, h);

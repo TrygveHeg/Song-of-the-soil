@@ -36,7 +36,7 @@ std::vector<Event> Settlement::take_events() {
 namespace {
 int food_kinds_in(const Settlement& s) {
     int k = 0;
-    for (Good g : {Good::Grain, Good::Cheese, Good::Fish, Good::Flour}) k += s.goods_in_world(g) > 0;
+    for (Good g : kFoodGoods) k += s.goods_in_world(g) > 0;
     return k;
 }
 int hundredths(float x) { return static_cast<int>(std::lround(x * 100.f)); }
@@ -207,6 +207,7 @@ Overview Settlement::overview() const {
     o.firewood_per_day = firewood_per_day(true);
     o.cheese = static_cast<int>(goods_in_world(Good::Cheese));
     o.fish = static_cast<int>(goods_in_world(Good::Fish));
+    o.meat = static_cast<int>(goods_in_world(Good::Meat));   // M29
     o.flour = static_cast<int>(goods_in_world(Good::Flour));   // M26
     o.planks = static_cast<int>(goods_in_world(Good::Planks));   // M27
     o.ore = static_cast<int>(goods_in_world(Good::Ore));   // M28
@@ -218,7 +219,7 @@ Overview Settlement::overview() const {
             if (!p.dead && life_age(p.id) >= p_.work_age_min) ++adults;
         o.iron_per_day = adults * p_.tool_wear;
     }
-    if (o.grain_per_day > 0) o.food_days = (o.grain + o.cheese + o.fish + o.flour) / o.grain_per_day;   // M9: ost, M14: fisk, M26: mel
+    if (o.grain_per_day > 0) o.food_days = (o.grain + o.cheese + o.fish + o.flour + o.meat) / o.grain_per_day;   // M9: ost, M14: fisk, M26: mel
     if (o.firewood_per_day > 0) o.firewood_days = o.firewood / o.firewood_per_day;
     o.births_year = births_year_;
     o.deaths_year = deaths_year_;
@@ -317,6 +318,7 @@ void Settlement::new_day() {
     house_homeless();   // M21: husløse inn der det er senger
     corpse_day();  // M23
     tools_day();   // M28
+    hunt_day();    // M29
     const int d = day_of_year();
     if (d == 0 || d == 60 || d == 150 || d == 210)
         events_.push_back({tick_, EventKind::NewSeason, static_cast<int>(season()), 0});
@@ -376,7 +378,7 @@ std::pair<int, Good> Settlement::food_store(float x, float y) const {
     };
     // Nærmeste lager med mat; lik avstand: korn, så mel (M26), ost (M9) og fisk (M14)
     std::pair<int, Good> best{-1, Good::Grain};
-    for (Good f : {Good::Grain, Good::Flour, Good::Cheese, Good::Fish}) {
+    for (Good f : kFoodGoods) {
         const int st = nearest_store(x, y, f, 0, true);
         if (st >= 0 && (best.first < 0 || d2(st) < d2(best.first))) best = {st, f};
     }

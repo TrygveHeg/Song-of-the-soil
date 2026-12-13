@@ -330,6 +330,10 @@ func _initialize() -> void:
 	assert(bl.size() == 2 and bl[0] == "Myrmalm inne: 4/8" and bl[1] == "Jern i stakken: 3/20", str(bl))
 	assert(view.overview_text().contains("Jernverktøy: nei"), view.overview_text())
 	assert(view.tools_text({"tools": true, "iron_per_day": 0.12}).contains("0.12 jern om dagen"), view.tools_text({"tools": true, "iron_per_day": 0.12}))
+	var hl: Array[String] = view.fishery_lines({"hunt": true, "fish_richness": 0.64, "game_base": 0.8, "fish_stack": 3,
+		"fish_capacity": 20, "fish_sea": false})   # M29
+	assert(hl[0] == "Vilt: 64 % (fullt: 80 %)" and hl[1] == "Kjøtt i stakken: 3/20", str(hl))
+	assert(view.overview_text().contains("Kjøtt: ") and view.resources_text().contains("Kjøtt: "))
 	var ore_reason := false   # en malmgrop utenfor myr får forklaringen
 	for k in range(4, 30):
 		ore_reason = ore_reason or view.get_place_reason_text("malmgrop", o + Vector2i(k, -k)).begins_with("for lite myrmalm her")

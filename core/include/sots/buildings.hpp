@@ -48,6 +48,8 @@ struct BuildingType {
     bool bridge = false;   // M13: bro – står på vann, ferdig bro kan gås på
     bool fishery = false;  // M14: fiskebu – fiskerne fisker ved bua (fish_ticks per fisk ved fiskevann 1)
     int fish_ticks = 0;
+    bool hunt = false;     // M29: jegerbu – en fiskebu som jakter vilt på land (elg og rein) og gir kjøtt
+    Good catch_good() const { return hunt ? Good::Meat : Good::Fish; }
     bool explorer = false;            // M22: utforskerbu – arbeiderne leter etter ressurser
     // M26: vannkraft ved bekk med fall – mill_batch av mill_in blir mill_yield av mill_out på mill_ticks ved full kraft;
     // mill_in_capacity inne, stakken tar stack_capacity. Kvernhus: korn → mel; M27 sagbruk: tømmer → bord
@@ -115,6 +117,7 @@ struct Building {
     int fish_stack = 0, fish_stack_reserved = 0, fish_reserved = 0;
     float fish_richness = 0;
     bool fish_sea = false;
+    float game_base = 0;   // M29: jegerbua: viltet området gir (fish_richness er det som er igjen)
     float spoil_acc = 0;                                    // M8: påbegynt kornsvinn (lager og åkerstakk)
     // M26: kvernhus: korn inne (og på vei inn), omganger under maling, mel i stakken (og reservert for bæring),
     // vannkraft (fast fra plassering)

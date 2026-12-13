@@ -9,7 +9,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 19;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
+constexpr uint32_t kSaveVersion = 20;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
                                        // M11: størrelse, grunnmur, tilstand og vedlikehold; M12: beite (seter bruker fjøsets felt); M13: bro; M14: fisk; M15: humør og sorg;
                                        // M16: flytting (generator, årstall, misfornøyde dager); M17: farenes generator;
                                        // M18: årets karakter; M21: innerster; M22: kjent-kartet; M23: lik og graver; M25: byggevalg og møkk;
@@ -109,6 +109,7 @@ void put_building(ByteWriter& w, const Building& b) {
     w.i32(b.mill_in_stock); w.i32(b.mill_in_reserved); w.i32(b.grind_reserved);   // M26 (versjon 17)
     w.i32(b.mill_stack); w.i32(b.mill_stack_reserved); w.f32(b.mill_power);
     w.u8(b.planks ? 1 : 0); w.i32(b.planks_delivered); w.i32(b.planks_reserved);   // M27 (versjon 18)
+    w.f32(b.game_base);   // M29 (versjon 20)
 }
 Building get_building(ByteReader& r) {
     Building b;
@@ -333,7 +334,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     ByteReader r(bytes + 4, n - 4);
     const uint32_t version = r.u32();
     if (version != kSaveVersion && (version < 12 || version > kSaveVersion)) return fail("annen versjon (" + std::to_string(version) + ")");
-    g_file_goods = version >= 19 ? kGoodCount : version >= 18 ? 10 : version >= 17 ? 9 : 8;   // M26 mel 17, M27 bord 18, M28 malm/jern 19
+    g_file_goods = version >= 20 ? kGoodCount : version >= 19 ? 12 : version >= 18 ? 10 : version >= 17 ? 9 : 8;   // M29: kjøtt i 20   // M26 mel 17, M27 bord 18, M28 malm/jern 19
     const int w = r.i32(), h = r.i32();
     const uint64_t ntypes = r.u64();
     if (!r.ok()) return fail("filen er ødelagt");
@@ -404,6 +405,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
             b.planks_delivered = br.i32(); b.planks_reserved = br.i32();
             if (b.planks_delivered < 0 || b.planks_reserved < 0) br.fail();
         }
+        b.game_base = version >= 20 ? br.f32() : b.fish_richness;   // M29
         return b;
     }, 64);
     s->ground_ = get_map<int, int>(r);

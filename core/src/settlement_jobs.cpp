@@ -860,7 +860,7 @@ void Settlement::arrive(int id) {
                 st.stock[gi(j.good)] -= j.amount;
                 // Det er langt mellom lager og bekk: er hun sulten, spiser hun en matbit her
                 if (needs_[id].hunger >= p_.snack_at)
-                    for (Good f : {Good::Grain, Good::Flour, Good::Cheese, Good::Fish})
+                    for (Good f : kFoodGoods)
                         if (st.stock[gi(f)] - st.stock_reserved_out[gi(f)] > 0) {
                             --st.stock[gi(f)];
                             ++consumed_[gi(f)];
@@ -895,7 +895,8 @@ void Settlement::arrive(int id) {
             const Building& b = buildings_[j.building];
             if (b.state != BuildingState::Done) { release_job(a); end_job(id); return; }
             a.state = AgentState::Working;
-            j.ticks_left = static_cast<int>(std::lround(types_[b.type].fish_ticks / std::max(p_.fish_min, b.fish_richness)));
+            const float floor = types_[b.type].hunt ? p_.hunt_floor : p_.fish_min;   // M29: utjaktet vilt
+            j.ticks_left = static_cast<int>(std::lround(types_[b.type].fish_ticks / std::max(floor, b.fish_richness)));
             return;
         }
         case JobKind::HaulFirewood: {
@@ -1008,7 +1009,16 @@ void Settlement::finish_work(int id) {
         Building& b = buildings_[j.building];
         --b.fish_reserved;
         ++b.fish_stack;
-        ++produced_[gi(Good::Fish)];
+        ++produced_[gi(types_[b.type].catch_good())];
+        if (types_[b.type].hunt) {   // M29: viltet jaktes ned for alle jegerbuer i nærheten
+            const float cx = b.x + b.w * 0.5f, cy = b.y + b.h * 0.5f;
+            const float d2 = static_cast<float>(p_.hunt_share_dist) * p_.hunt_share_dist;
+            for (Building& o : buildings_) {
+                if (!types_[o.type].hunt || o.state != BuildingState::Done) continue;
+                const float dx = o.x + o.w * 0.5f - cx, dy = o.y + o.h * 0.5f - cy;
+                if (dx * dx + dy * dy <= d2) o.fish_richness *= 1.f - p_.hunt_take;
+            }
+        }
     } else if (j.kind == JobKind::Milk) {
         Building& b = buildings_[j.building];
         --b.milk_reserved;

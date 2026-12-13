@@ -123,6 +123,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M26 (vannkraft: kvernhus): ferdig – kvernhus ved bekk med fall maler korn til mel; overlegget Vannkraft.
 - M27 (sagbruk og bord): ferdig – sagbruk ved bekk sager tømmer til bord; byggevalget bordkledning for tømmerhus.
 - M28 (myrmalm og jern): ferdig – malmgrop i myr, blesterovn gir jern, jern på lager gir jernverktøy (25 % raskere arbeid).
+- M29 (jakt): ferdig – jegerbu gir kjøtt fra elg og rein i utforsket land; viltet jaktes ned og vokser tilbake.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -284,6 +285,12 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   hashes), `tools_day` i `new_day`, `tool_extra` i arbeidskroken (hver `tool_every`-te tick dobbelt). Hendelser 26/27
   (`ToolsOn`/`ToolsOff`). Extension: typer/bygg har `quarry_good`, `mill_water`; oversikten `ore/iron/tools/iron_per_day`.
   GDScript: `tools_text`, `GOOD_NAMES`, `Item.ORE`/`IRON` (atlaskolonne 10–11). Lagringsformat 19 (18 lastes med 10 varer).
+  M29: `Good::Meat` (`kjott`, `kGoodCount` 13). All mat ramses opp med `kFoodGoods` (goods.hpp) – nye matvarer legges bare der.
+  Typen `jegerbu` (nr. 23) er en `fishery` med `hunt`; bruk `t.catch_good()` (Fish/Meat), aldri `Good::Fish`, for fangstbuer.
+  `fishing_water` regner vilt (elg + rein på utforsket land innen `hunt_radius`) for jakt; `fish_richness` er viltet som er
+  igjen, `game_base` det området gir (lagres). Hver kjøtt tar `hunt_take` for buer innen `hunt_share_dist`; `hunt_day` vokser
+  tilbake. Extension: typer/bygg har `hunt`, bygg `game_base`; oversikten `meat`. GDScript: `Item.MEAT` (atlaskolonne 12).
+  Lagringsformat 20 (19 lastes med 12 varer).
   Vinduer (v0.45): bruk variablene i `valley_view` (`building_text`, `building_title`, `person_text`, `person_title`,
   `build_menu`, `build_bar`, `demolish_button`, `workers_row`, `windows_row`), ikke nodestier, i skript og tester.
   Byggvinduet: `UI/Building/VBox/{Header,Body/Inset/Text,Actions}`; knappene i `Actions` har fast plass. Byggeknapper

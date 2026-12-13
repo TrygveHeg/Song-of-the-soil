@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.52
+# Song Of The Soil – Designdokument v0.53
 
 *Sist oppdatert: 10. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -37,7 +37,7 @@ Alle nye ideer måles opp mot disse seks. Passer en idé ikke inn i minst én av
 - Fullt gensystem med mange gener, dominans og mutasjoner. Datamodellen bygges for det allerede i MVP.
 - Prospektering: leting etter skjulte ressurser (malm, fiskeplasser)
 - Fiske og båter: båter, fiskebanker og skreifiske (fiskebu fra land kom i M14)
-- Jakt, og flere husdyr enn kyr (geit, sau, gris, hest), slakt, kjøtt og ull
+- Flere husdyr enn kyr (geit, sau, gris, hest), slakt og ull; skinn og pels fra jakt (jakt kom i M29)
 - Naturfarer: stormflo, jord- og steinskred (flom og snøskred kom i M17, uår i M18)
 - Utforsking i nabodalene (utforskeren i dalen kom i M22)
 - Bosetting i flere regioner, skipstrafikk mellom dem
@@ -285,6 +285,7 @@ Etter MVP:
 27. **M26 – Vannkraft: kvernhus:** Et kvernhus ved en bekk med fall maler korn til mel (5 korn → 6 mel); mel er mat som ikke råtner. Overlegget «Vannkraft» viser hvor fallet er. Bekken fryser om vinteren. *(Valgt av Claude i v0.50 fra parkert-lista: pilar 1, landskapet bestemmer.)* ✅ Ferdig i v0.50.
 28. **M27 – Vannkraft: sagbruk og bord:** Et sagbruk ved bekk med fall sager tømmer til bord (1 stokk → 4 bord). Bordkledning blir et valg for tømmerhus i byggeplanen: 0,7 × ved og 1,5 × levetid. *(Valgt av Claude i v0.51: fullfører vannkraften og gir et svar på kulden spilleren møtte.)*
 29. **M28 – Myrmalm og jern:** Malmgrop i myr gir myrmalm, mye mer på en funnet myrmalmforekomst. Blesterovnen gjør 2 myrmalm til 1 jern. Jern på lager gir jernverktøy: alt arbeid går 25 % raskere, og verktøyet slites. *(Valgt av Claude i v0.52: gir utforskeren og forekomstene en nytte.)*
+30. **M29 – Jakt:** Jegerbu i skog og fjell med elg og rein gir kjøtt, ny mat som ikke råtner. Viltet jaktes ned der det jaktes hardt og vokser langsomt tilbake. *(Valgt av Claude i v0.53: matkilde for innlandsbygder, bruker viltlagene som utforskeren gjør kjent.)*
 
 ## Regel for endringer
 
@@ -342,6 +343,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.50:** M26 vannkraft: kvernhus og mel. Design: `docs/superpowers/specs/2027-01-05-m26-kvernhus-design.md`.
 - **v0.51:** M27 sagbruk og bordkledning. Design: `docs/superpowers/specs/2027-01-06-m27-sagbruk-og-bord-design.md`.
 - **v0.52:** M28 myrmalm, blesterovn og jernverktøy. Design: `docs/superpowers/specs/2027-01-07-m28-myrmalm-og-jern-design.md`.
+- **v0.53:** M29 jakt: jegerbu, kjøtt og utjakting. Design: `docs/superpowers/specs/2027-01-08-m29-jakt-design.md`.
 
 ## Åpne spørsmål
 

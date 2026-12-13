@@ -26,7 +26,7 @@ std::vector<BuildingType> with_sizes(std::vector<BuildingType> v) {
             {"kornlave", kOptStone | kOptFloors}, {"stabbur", kOptStone | kOptFloors},
             {"fjos", kOptFoundation | kOptStone | kOptFloors | kOptManure}, {"fiskebu", kOptFoundation | kOptStone},
             {"utforskerbu", kOptFoundation | kOptStone},
-            {"kvernhus", kOptFoundation | kOptStone}, {"sagbruk", kOptFoundation | kOptStone},
+            {"kvernhus", kOptFoundation | kOptStone}, {"sagbruk", kOptFoundation | kOptStone}, {"jegerbu", kOptFoundation | kOptStone},
         };
         for (const Opt& o : opts)
             if (t.id == o.id) t.options = o.options;
@@ -81,7 +81,7 @@ const std::vector<BuildingType>& default_building_types() {
         [] {
             BuildingType s{"stabbur", "Stabbur", 2, 2, 10, 400, 0, true, 0, 60, 0};
             s.cost_stone = 6;
-            s.accepts = {Good::Grain, Good::Flour};
+            s.accepts = {Good::Grain, Good::Flour, Good::Meat};   // M29: kjøtt i stabburet
             s.spoil_factor = 0.f;
             return s;
         }(),
@@ -200,6 +200,14 @@ const std::vector<BuildingType>& default_building_types() {
             o.stack_capacity = 20;
             return o;
         }(),
+        [] {   // M29: jegerbu i skog og fjell med vilt
+            BuildingType j{"jegerbu", "Jegerbu", 2, 2, 6, 150, 2, false, 0, 0, 0};
+            j.fishery = true;
+            j.hunt = true;
+            j.fish_ticks = 100;
+            j.stack_capacity = 20;
+            return j;
+        }(),
     });
     return t;
 }
@@ -218,6 +226,7 @@ const std::vector<GoodType>& default_goods() {
         {"bord", "Bord", 1, 6},   // M27
         {"myrmalm", "Myrmalm", 3, 2},   // M28
         {"jern", "Jern", 2, 3},
+        {"kjott", "Kjøtt", 1, 4},       // M29
     };
     return g;
 }

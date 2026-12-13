@@ -276,6 +276,12 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 - Jern på lager gir jernverktøy: alt arbeid går 25 % raskere. Verktøyet slites, 0,004 jern per voksen per dag.
   Lagringsformat 19; eldre lagringer lastes. Ikke med: trekull/ved i ovnen, kobber, kleberstein, skifer og kalk.
 
+## M29 jakt (designdokument v0.53)
+- Jegerbu (2×2, 6 tømmer) i skog og fjell: viltet er snittet av elg + rein på utforsket land innen 15 ruter. Gir kjøtt,
+  mat som ikke råtner og som lagres på lager og i stabbur. Jakt hele året.
+- Hver kjøtt tar 1 % av viltet for alle jegerbuer innen 30 ruter; viltet vokser 2 % av avstanden tilbake per dag.
+  Lagringsformat 20; eldre lagringer lastes.
+
 ## Rettet etter første kjøring i Godot
 - Forekomster i dalen: antallet fulgte bare kontinentets malmverdier, som er 0 i det meste av
   lavlandet, så startstedsdalene fikk 0 forekomster. Nå følger antallet forholdene i dalen selv

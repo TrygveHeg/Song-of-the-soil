@@ -378,7 +378,7 @@ int64_t Settlement::goods_in_world(Good g) const {
         if (g == Good::Timber) n += b.timber_delivered;
         if (g == Good::Stone) n += b.stone_delivered;
         if (b.type >= 0 && types_[b.type].quarry && g == types_[b.type].quarry_good) n += b.stone_stack;   // M28
-        if (g == Good::Fish) n += b.fish_stack;   // M14
+        if (b.type >= 0 && types_[b.type].fishery && g == types_[b.type].catch_good()) n += b.fish_stack;   // M14, M29
         if (b.type >= 0 && types_[b.type].mill) {   // M26: kvernhus, M27: sagbruk
             if (g == types_[b.type].mill_in) n += b.mill_in_stock;
             if (g == types_[b.type].mill_out) n += b.mill_stack;
@@ -452,6 +452,7 @@ bool Settlement::place_building(int type, int x, int y, int w, int h, int option
     if (t.fishery) {   // M14
         const FishingWater f = fishing_water(type, x, y, b.w, b.h);
         b.fish_richness = std::min(1.f, f.richness);
+        b.game_base = b.fish_richness;   // M29
         b.fish_sea = f.sea;
     }
     if (t.mill) b.mill_power = t.mill_water ? mill_power(type, x, y, b.w, b.h) : p_.mill_power_ref;   // M26, M28
@@ -871,6 +872,7 @@ uint64_t Settlement::state_hash() const {
         mix(&b.quarry_richness, sizeof b.quarry_richness);
         for (int f : {b.fish_stack, b.fish_stack_reserved, b.fish_reserved}) mix(&f, sizeof f);   // M14
         mix(&b.fish_richness, sizeof b.fish_richness);
+        mix(&b.game_base, sizeof b.game_base);   // M29
         for (int f : {b.mill_in_stock, b.mill_in_reserved, b.grind_reserved, b.mill_stack, b.mill_stack_reserved})
             mix(&f, sizeof f);   // M26
         mix(&b.mill_power, sizeof b.mill_power);

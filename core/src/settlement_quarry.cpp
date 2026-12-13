@@ -39,6 +39,21 @@ FishingWater Settlement::fishing_water(int type, int x, int y, int w, int h) con
     if (w < 0) w = t.w;
     if (h < 0) h = t.h;
     const Valley& v = *v_;
+    if (t.hunt) {   // M29: vilt (elg + rein, høyst 1) på utforskede landruter innen hunt_radius
+        const int hr = p_.hunt_radius;
+        double sum = 0;
+        for (int yy = std::max(0, y - hr); yy < std::min(v.h, y + h + hr); ++yy)
+            for (int xx = std::max(0, x - hr); xx < std::min(v.w, x + w + hr); ++xx) {
+                const size_t i = static_cast<size_t>(yy) * v.w + xx;
+                if (v.ocean[i] || v.lake[i] || v.river[i]) continue;
+                const float game = std::min(1.f, v.elk[i] + v.reindeer[i]);
+                if (game <= 0.f || !explored(xx, yy)) continue;
+                sum += game;
+                ++f.count;
+            }
+        if (f.count > 0) f.richness = static_cast<float>(sum / f.count);
+        return f;
+    }
     const int r = p_.fish_radius;
     double sum = 0;
     int sea = 0;
@@ -58,6 +73,7 @@ FishingWater Settlement::fishing_water(int type, int x, int y, int w, int h) con
 bool Settlement::fishery_ok(int type, int x, int y, int w, int h) const {
     if (type < 0 || type >= static_cast<int>(types_.size()) || !types_[type].fishery) return true;
     const FishingWater f = fishing_water(type, x, y, w, h);
+    if (types_[type].hunt) return f.count >= p_.hunt_min_tiles && f.richness >= p_.hunt_min;   // M29
     return f.count >= p_.fish_min_tiles && f.richness >= p_.fish_min;
 }
 
@@ -66,7 +82,7 @@ Settlement::StackRef Settlement::stack_of(Building& b) {
     if (t.hay_rack) return {Good::Hay, &b.hay, &b.hay_reserved_out};   // M10: tørt høy fra hesja (gras → høy)
     if (t.field) return {t.crop_good(), &b.grain_stack, &b.stack_reserved};
     if (t.quarry) return {t.quarry_good, &b.stone_stack, &b.stone_stack_reserved};   // M28: stein eller myrmalm
-    if (t.fishery) return {Good::Fish, &b.fish_stack, &b.fish_stack_reserved};   // M14
+    if (t.fishery) return {t.catch_good(), &b.fish_stack, &b.fish_stack_reserved};   // M14, M29: kjøtt
     if (t.mill) return {t.mill_out, &b.mill_stack, &b.mill_stack_reserved};   // M26: mel, M27: bord
     if (t.cows_capacity > 0) return {Good::Cheese, &b.cheese_stack, &b.cheese_stack_reserved};
     return {Good::Firewood, &b.firewood, &b.firewood_reserved_out};
@@ -84,7 +100,16 @@ bool Settlement::job_quarry(int id, Building& b) {
     return true;
 }
 
-bool Settlement::fishing_frozen(const Building& b) const { return !b.fish_sea && season() == Season::Winter; }
+bool Settlement::fishing_frozen(const Building& b) const {
+    return !types_[b.type].hunt && !b.fish_sea && season() == Season::Winter;   // M29: jakt går hele året
+}
+
+// M29: viltet ved jegerbuene vokser tilbake mot det området gir
+void Settlement::hunt_day() {
+    for (Building& b : buildings_)
+        if (b.state == BuildingState::Done && types_[b.type].hunt)
+            b.fish_richness += (b.game_base - b.fish_richness) * p_.hunt_regrow;
+}
 
 bool Settlement::job_fishery(int id, Building& b) {
     Agent& a = agents_[id];

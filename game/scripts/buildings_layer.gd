@@ -41,6 +41,7 @@ const STONE_DARK := Color(0.40, 0.40, 0.39)
 const PIT := Color(0.33, 0.31, 0.29)
 const BOG_PIT := Color(0.30, 0.22, 0.14)   # M28: malmgrop
 const RUST := Color(0.52, 0.27, 0.13)
+const ANTLER := Color(0.85, 0.78, 0.62)   # M29
 const BARN_ROOF := Color(0.48, 0.30, 0.20)
 const BYRE_WALL := Color(0.55, 0.16, 0.12)       # M9: fjøs (rødmalt)
 const BYRE_ROOF := Color(0.30, 0.24, 0.20)
@@ -70,7 +71,7 @@ const ROOF_SHADOW := Color(0, 0, 0, 0.28)
 ## Grafikk 4: varer og kyr (tools/blender/build_items.py), 64 px = én rute; kolonne = vare, rad = mengde ¼–full
 ## (for kua fargevariant). Åker og eng (tools/blender/build_fields.py): 256 px = 4×4 ruter, sømløse.
 const ITEMS := preload("res://assets/items_atlas.png")
-enum Item { TIMBER, FIREWOOD, GRAIN, STONE, HAY, CHEESE, FISH, COW, FLOUR, PLANKS, ORE, IRON }
+enum Item { TIMBER, FIREWOOD, GRAIN, STONE, HAY, CHEESE, FISH, COW, FLOUR, PLANKS, ORE, IRON, MEAT }
 # Grafikk 5: lange bygg som sømløse striper (tools/blender/build_structures.py), 64 px per rute, 4 ruter langs lengden.
 # <navn>_ns: (bredde + 1) ruter bred, stripa til venstre; <navn>_ew: (bredde + 1) ruter høy, stripa øverst.
 const STRUCT_DIR := "res://assets/structures/"
@@ -168,6 +169,8 @@ func _draw_building(b: Dictionary) -> void:
 				_draw_wall(b["type"], r)
 			"fiskebu":
 				_draw_fishery(b, r)
+			"jegerbu":   # M29
+				_draw_hunting_lodge(b, r)
 			"kvernhus", "sagbruk":   # M26, M27
 				_draw_mill(b, r)
 			"utforskerbu":   # M22: liten bu med en stang og vimpel
@@ -251,7 +254,7 @@ func _draw_store(b: Dictionary, r: Rect2) -> void:
 	# Grafikk 4: korn, stein, høy, ost, fisk, mel (M26) og bord (M27), én stabel per rute (full: 100, 10, 40, 20, 20, 100, 40)
 	for g in [["korn", Item.GRAIN, 100], ["stein", Item.STONE, 10], ["hoy", Item.HAY, 40], ["ost", Item.CHEESE, 20],
 			["fisk", Item.FISH, 20], ["mel", Item.FLOUR, 100], ["bord", Item.PLANKS, 40], ["myrmalm", Item.ORE, 10],
-			["jern", Item.IRON, 20]]:
+			["jern", Item.IRON, 20], ["kjott", Item.MEAT, 20]]:
 		var n: int = st.get(g[0], 0)
 		var full: int = g[2]
 		for i in ceili(n / float(full)):
@@ -381,6 +384,19 @@ func _strip_tex(key: String) -> Texture2D:
 
 ## Kyr: brune prikker med en lys flekk, tre i hver rad
 ## Fiskebu (M14): hus, og en hjell (to staur og en slå) med fisk som henger – flere jo fullere stakken er
+## M29: jegerbu – lav bu med torvtak, et elggevir over døra og kjøttet i stakken ved siden av
+func _draw_hunting_lodge(b: Dictionary, r: Rect2) -> void:
+	_draw_house(r, TURF, RIDGE)
+	var c := Vector2(r.get_center().x, r.end.y + 0.05)
+	for sx in [-1.0, 1.0]:
+		var base := c + Vector2(0.1 * sx, 0.0)
+		draw_line(base, base + Vector2(0.45 * sx, -0.25), ANTLER, 0.09)
+		for k in 3:
+			var p := base + Vector2((0.15 + 0.12 * k) * sx, -0.08 - 0.06 * k)
+			draw_line(p, p + Vector2(0.05 * sx, -0.18), ANTLER, 0.06)
+	draw_item(Item.MEAT, Vector2(r.end.x + 0.05, r.end.y - 1.0), int(b.get("fish_stack", 0)), maxi(1, int(b.get("fish_capacity", 20))))
+
+
 func _draw_fishery(b: Dictionary, r: Rect2) -> void:
 	_draw_house(r, SHINGLE, WALL_DARK)
 	var x0 := r.end.x + 0.2
