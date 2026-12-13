@@ -11,5 +11,7 @@
 	{"id": "bord", "name": "Bord", "weight": 1, "carry": 6},
 	{"id": "myrmalm", "name": "Myrmalm", "weight": 3, "carry": 2},
 	{"id": "jern", "name": "Jern", "weight": 2, "carry": 3},
-	{"id": "kjott", "name": "Kjøtt", "weight": 1, "carry": 4}
+	{"id": "kjott", "name": "Kjøtt", "weight": 1, "carry": 4},
+	{"id": "lin", "name": "Lin", "weight": 1, "carry": 5},
+	{"id": "klaer", "name": "Klær", "weight": 1, "carry": 4}
 ]

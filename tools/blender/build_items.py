@@ -18,7 +18,7 @@ import numpy as np
 
 CELL = 64
 METERS = 3.0
-COLS = ["tommer", "ved", "korn", "stein", "hoy", "ost", "fisk", "ku", "mel", "bord", "myrmalm", "jern", "kjott"]
+COLS = ["tommer", "ved", "korn", "stein", "hoy", "ost", "fisk", "ku", "mel", "bord", "myrmalm", "jern", "kjott", "lin", "klaer"]
 ROWS = 4
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -279,6 +279,54 @@ def meat(level, rng):
         f.data.materials.append(fat)
 
 
+def flax(level, rng):
+    """Lin (M30): bunter av gyllent linstrå bundet om midten, liggende side om side: 1, 2, 3 eller 5"""
+    n = [1, 2, 3, 5][level]
+    straw = mat("linstraa", (0.55, 0.45, 0.24), (0.80, 0.70, 0.42), 40.0, 0.7)
+    band = mat("linband", (0.30, 0.22, 0.12))
+    for i in range(n):
+        layer = 1 if i >= 3 else 0
+        k = i - 3 * layer
+        x = (k - 1) * 0.42 * (1 if n > 1 else 0) + (0.21 if layer else 0) + rng.uniform(-0.04, 0.04)
+        z = 0.16 + layer * 0.26
+        bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.2, depth=1.7, location=(x, 0, z))
+        o = bpy.context.active_object
+        o.rotation_euler = (1.5708, 0, rng.uniform(-0.12, 0.12))
+        o.scale = (1.0, 0.75, 1.0)
+        tex = bpy.data.textures.new("lin%d_%d" % (level, i), "STUCCI")
+        tex.noise_scale = 0.05
+        dm = o.modifiers.new("strå", "DISPLACE")
+        dm.texture = tex
+        dm.strength = 0.03
+        o.data.materials.append(straw)
+        bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.215, depth=0.12, location=(x, 0, z))
+        b = bpy.context.active_object
+        b.rotation_euler = o.rotation_euler
+        b.scale = (1.0, 0.77, 1.0)
+        b.data.materials.append(band)
+
+
+def clothes(level, rng):
+    """Klær (M30): sammenbrettet vadmel og lin i en stabel, 1, 2, 4 eller 6 plagg"""
+    n = [1, 2, 4, 6][level]
+    cols = [((0.28, 0.12, 0.08), (0.48, 0.22, 0.14)),   # rødbrun vadmel
+            ((0.12, 0.16, 0.30), (0.22, 0.28, 0.48)),   # blå
+            ((0.70, 0.66, 0.56), (0.86, 0.82, 0.72)),   # ubleket lin
+            ((0.20, 0.26, 0.14), (0.34, 0.42, 0.24))]   # grønn
+    for i in range(n):
+        stack, h = divmod(i, 3)
+        x = (stack - 0.5) * 0.95 if n > 3 else 0.0
+        c = cols[(i + level) % 4]
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(x + rng.uniform(-0.04, 0.04), rng.uniform(-0.04, 0.04), 0.09 + h * 0.17))
+        o = bpy.context.active_object
+        o.scale = (0.85, 0.65, 0.15)
+        o.rotation_euler = (0, 0, rng.uniform(-0.15, 0.15))
+        bv = o.modifiers.new("kant", "BEVEL")
+        bv.width = 0.05
+        bv.segments = 3
+        o.data.materials.append(mat("klaer%d" % ((i + level) % 4), c[0], c[1], 25.0, 0.3))
+
+
 def hay(level, rng):
     """Høystakk: kuppel som vokser"""
     r = [0.55, 0.8, 1.0, 1.2][level]
@@ -367,7 +415,8 @@ def cow(variant, rng):
 
 
 BUILD = {"tommer": timber, "ved": firewood, "korn": sacks, "stein": stones, "hoy": hay, "ost": cheese, "fisk": fish,
-         "ku": cow, "mel": lambda level, rng: sacks(level, rng, True), "bord": planks, "myrmalm": ore, "jern": iron, "kjott": meat}
+         "ku": cow, "mel": lambda level, rng: sacks(level, rng, True), "bord": planks, "myrmalm": ore, "jern": iron, "kjott": meat,
+         "lin": flax, "klaer": clothes}
 
 
 def clear_models():

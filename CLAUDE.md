@@ -124,6 +124,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M27 (sagbruk og bord): ferdig – sagbruk ved bekk sager tømmer til bord; byggevalget bordkledning for tømmerhus.
 - M28 (myrmalm og jern): ferdig – malmgrop i myr, blesterovn gir jern, jern på lager gir jernverktøy (25 % raskere arbeid).
 - M29 (jakt): ferdig – jegerbu gir kjøtt fra elg og rein i utforsket land; viltet jaktes ned og vokser tilbake.
+- M30 (lin og klær): ferdig – linåker gir lin, vevstue vever klær, klær på lager gjør at folk fryser saktere.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -291,6 +292,11 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   igjen, `game_base` det området gir (lagres). Hver kjøtt tar `hunt_take` for buer innen `hunt_share_dist`; `hunt_day` vokser
   tilbake. Extension: typer/bygg har `hunt`, bygg `game_base`; oversikten `meat`. GDScript: `Item.MEAT` (atlaskolonne 12).
   Lagringsformat 20 (19 lastes med 12 varer).
+  M30: `Good::Flax`/`Clothes` (`lin`/`klaer`, `kGoodCount` 15). Typene `linaker` (nr. 24, åker med `field_crop` = Flax) og `vevstue`
+  (nr. 25, `mill` uten vann, lin → klær). Bruk alltid `t.crop_good()` (Grass/Grain/Flax) for åkerens vare. `stock_in_stores(good)` og
+  `wear_out` (settlement_mill.cpp) brukes av både verktøy og klær; `clothes_on_`/`clothes_wear_acc_` (lagres, hashes), `clothes_day`
+  slites bare på kalde dager; varmetapet ganges med `clothes_cold`. Hendelser 28/29. Extension: typer/bygg har `field_crop`; oversikten
+  `flax/clothes/clothes_on/clothes_per_day`. GDScript: `clothes_text`, `Item.FLAX`/`CLOTHES` (atlaskolonne 13–14). Lagringsformat 21.
   Vinduer (v0.45): bruk variablene i `valley_view` (`building_text`, `building_title`, `person_text`, `person_title`,
   `build_menu`, `build_bar`, `demolish_button`, `workers_row`, `windows_row`), ikke nodestier, i skript og tester.
   Byggvinduet: `UI/Building/VBox/{Header,Body/Inset/Text,Actions}`; knappene i `Actions` har fast plass. Byggeknapper

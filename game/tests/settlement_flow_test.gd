@@ -334,6 +334,11 @@ func _initialize() -> void:
 		"fish_capacity": 20, "fish_sea": false})   # M29
 	assert(hl[0] == "Vilt: 64 % (fullt: 80 %)" and hl[1] == "Kjøtt i stakken: 3/20", str(hl))
 	assert(view.overview_text().contains("Kjøtt: ") and view.resources_text().contains("Kjøtt: "))
+	var wl: Array[String] = view.mill_lines({"mill_water": false, "mill_power": 1.0, "mill_speed": 1.0, "mill_frozen": false,
+		"mill_in_stock": 6, "mill_in_capacity": 9, "mill_stack": 2, "mill_capacity": 20, "mill_in": "lin", "mill_out": "klaer"})   # M30
+	assert(wl.size() == 2 and wl[0] == "Lin inne: 6/9" and wl[1] == "Klær i stakken: 2/20", str(wl))
+	assert(view.overview_text().contains("Klær: nei"), view.overview_text())
+	assert(view.clothes_text({"clothes_on": true, "clothes_per_day": 0.25}).contains("30 % saktere"))
 	var ore_reason := false   # en malmgrop utenfor myr får forklaringen
 	for k in range(4, 30):
 		ore_reason = ore_reason or view.get_place_reason_text("malmgrop", o + Vector2i(k, -k)).begins_with("for lite myrmalm her")

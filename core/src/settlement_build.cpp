@@ -27,6 +27,7 @@ std::string Settlement::demolish_block_reason(int id) const {
     if (t.mill && (b.mill_stack > 0 || b.mill_in_stock > 0))   // M26/M27
         return t.mill_out == Good::Planks ? "Sagbruket har tømmer eller bord"
              : t.mill_out == Good::Iron   ? "Blesterovnen har myrmalm eller jern"
+             : t.mill_out == Good::Clothes ? "Vevstua har lin eller klær"
                                           : "Kvernhuset har korn eller mel";
     if (t.cows_capacity > 0 && b.cheese_stack > 0) return t.seter ? "Setra har ost i stakken" : "Fjøset har ost i stakken";
     if (t.hay_rack && b.hay > 0) return "Hesja har høy";

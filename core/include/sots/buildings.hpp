@@ -85,7 +85,8 @@ struct BuildingType {
         return o;
     }
 
-    Good crop_good() const { return meadow ? Good::Grass : Good::Grain; }   // M10: slått gras er gras
+    Good field_crop = Good::Grain;   // M30: linåkeren gir lin
+    Good crop_good() const { return meadow ? Good::Grass : field_crop; }   // M10: slått gras er gras
 
     bool takes(Good g) const {
         if (g == Good::Grass) return false;   // M10: rått gras lagres aldri

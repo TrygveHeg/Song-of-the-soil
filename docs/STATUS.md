@@ -282,6 +282,12 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 - Hver kjøtt tar 1 % av viltet for alle jegerbuer innen 30 ruter; viltet vokser 2 % av avstanden tilbake per dag.
   Lagringsformat 20; eldre lagringer lastes.
 
+## M30 lin og klær (designdokument v0.54)
+- Linåker (som kornåker, men gir lin; 6 lin per rute) og vevstue (3 lin → 1 klær, uten vannkraft, 2 vevere).
+- Klær på lager: folk mister varme 30 % saktere i kulda. Klærne slites 0,005 per person per kald dag.
+- Lin og klær lagres på lager; nye varebilder fra Blender (linbunter og sammenbrettede plagg).
+  Lagringsformat 21; eldre lagringer lastes.
+
 ## Rettet etter første kjøring i Godot
 - Forekomster i dalen: antallet fulgte bare kontinentets malmverdier, som er 0 i det meste av
   lavlandet, så startstedsdalene fikk 0 forekomster. Nå følger antallet forholdene i dalen selv

@@ -37,11 +37,39 @@ bool Settlement::mill_frozen() const { return season() == Season::Winter; }
 bool Settlement::mill_stopped(const Building& b) const { return types_[b.type].mill_water && mill_frozen(); }
 
 // M28: jernverktøy. Verktøyet slites av alle voksne; hele jern tas fra lagrene. Finnes det jern på lager, har bygda verktøy.
-int64_t Settlement::iron_in_stores() const {
+int64_t Settlement::stock_in_stores(Good g) const {
     int64_t n = 0;
     for (const Building& b : buildings_)
-        if (b.state == BuildingState::Done) n += b.stock[gi(Good::Iron)] - b.stock_reserved_out[gi(Good::Iron)];
+        if (b.state == BuildingState::Done) n += b.stock[gi(g)] - b.stock_reserved_out[gi(g)];
     return n;
+}
+
+namespace {
+// Tar hele enheter av varen fra lagrene så lenge acc >= 1 (M28 verktøy, M30 klær)
+void wear_out(std::vector<Building>& buildings, Good g, float& acc, std::array<int64_t, kGoodCount>& consumed) {
+    const int k = gi(g);
+    for (Building& b : buildings) {
+        if (acc < 1.f) break;
+        if (b.state != BuildingState::Done) continue;
+        while (acc >= 1.f && b.stock[k] - b.stock_reserved_out[k] > 0) {
+            --b.stock[k];
+            ++consumed[k];
+            acc -= 1.f;
+        }
+    }
+    acc = std::min(acc, 1.f);   // uten varen på lager slites ikke mer
+}
+}  // namespace
+
+// M30: klær slites på kalde dager av alle som bor i bygda
+void Settlement::clothes_day() {
+    if (clothes_on_ && cold() > 0) {
+        clothes_wear_acc_ += alive_count() * p_.clothes_wear;
+        wear_out(buildings_, Good::Clothes, clothes_wear_acc_, consumed_);
+    }
+    const bool on = stock_in_stores(Good::Clothes) > 0;
+    if (on != clothes_on_) events_.push_back({tick_, on ? EventKind::ClothesOn : EventKind::ClothesOff, 0, 0});
+    clothes_on_ = on;
 }
 
 void Settlement::tools_day() {
@@ -50,19 +78,9 @@ void Settlement::tools_day() {
         for (const Person& p : founders_.people)
             if (!p.dead && life_age(p.id) >= p_.work_age_min) ++adults;
         tool_wear_acc_ += adults * p_.tool_wear;
-        for (Building& b : buildings_) {
-            if (tool_wear_acc_ < 1.f) break;
-            if (b.state != BuildingState::Done) continue;
-            const int k = gi(Good::Iron);
-            while (tool_wear_acc_ >= 1.f && b.stock[k] - b.stock_reserved_out[k] > 0) {
-                --b.stock[k];
-                ++consumed_[k];
-                tool_wear_acc_ -= 1.f;
-            }
-        }
-        tool_wear_acc_ = std::min(tool_wear_acc_, 1.f);   // uten jern på lager slites ikke mer
+        wear_out(buildings_, Good::Iron, tool_wear_acc_, consumed_);
     }
-    const bool on = iron_in_stores() > 0;
+    const bool on = stock_in_stores(Good::Iron) > 0;
     if (on != tools_on_) events_.push_back({tick_, on ? EventKind::ToolsOn : EventKind::ToolsOff, 0, 0});
     tools_on_ = on;
 }

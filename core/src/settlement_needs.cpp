@@ -208,6 +208,10 @@ Overview Settlement::overview() const {
     o.cheese = static_cast<int>(goods_in_world(Good::Cheese));
     o.fish = static_cast<int>(goods_in_world(Good::Fish));
     o.meat = static_cast<int>(goods_in_world(Good::Meat));   // M29
+    o.flax = static_cast<int>(goods_in_world(Good::Flax));   // M30
+    o.clothes = static_cast<int>(goods_in_world(Good::Clothes));
+    o.clothes_on = clothes_on_;
+    if (clothes_on_) o.clothes_per_day = alive_count() * p_.clothes_wear;
     o.flour = static_cast<int>(goods_in_world(Good::Flour));   // M26
     o.planks = static_cast<int>(goods_in_world(Good::Planks));   // M27
     o.ore = static_cast<int>(goods_in_world(Good::Ore));   // M28
@@ -319,6 +323,7 @@ void Settlement::new_day() {
     corpse_day();  // M23
     tools_day();   // M28
     hunt_day();    // M29
+    clothes_day(); // M30
     const int d = day_of_year();
     if (d == 0 || d == 60 || d == 150 || d == 210)
         events_.push_back({tick_, EventKind::NewSeason, static_cast<int>(season()), 0});
@@ -348,7 +353,8 @@ void Settlement::update_needs() {
         }
         if (c <= 0) n.warmth += 1.f / (p_.warm_mild_days * tpd);
         else if (a.job.kind == JobKind::WarmUp && a.state == AgentState::Working) n.warmth += 1.f / (p_.warm_up_days * tpd);
-        else n.warmth -= c / ((heated[founders_.people[id].household] ? p_.cold_heated_days : p_.cold_out_days) * tpd);
+        else n.warmth -= c * (clothes_on_ ? p_.clothes_cold : 1.f) /   // M30: klær
+                          ((heated[founders_.people[id].household] ? p_.cold_heated_days : p_.cold_out_days) * tpd);
         n.warmth = std::clamp(n.warmth, 0.f, 1.f);
         const bool starving = n.hunger >= 1.f, freezing = n.warmth <= 0.f;
         const float frail = has_trait(static_cast<int>(id), t_healthy_) ? p_.healthy_factor : 1.f;

@@ -71,7 +71,7 @@ const ROOF_SHADOW := Color(0, 0, 0, 0.28)
 ## Grafikk 4: varer og kyr (tools/blender/build_items.py), 64 px = én rute; kolonne = vare, rad = mengde ¼–full
 ## (for kua fargevariant). Åker og eng (tools/blender/build_fields.py): 256 px = 4×4 ruter, sømløse.
 const ITEMS := preload("res://assets/items_atlas.png")
-enum Item { TIMBER, FIREWOOD, GRAIN, STONE, HAY, CHEESE, FISH, COW, FLOUR, PLANKS, ORE, IRON, MEAT }
+enum Item { TIMBER, FIREWOOD, GRAIN, STONE, HAY, CHEESE, FISH, COW, FLOUR, PLANKS, ORE, IRON, MEAT, FLAX, CLOTHES }
 # Grafikk 5: lange bygg som sømløse striper (tools/blender/build_structures.py), 64 px per rute, 4 ruter langs lengden.
 # <navn>_ns: (bredde + 1) ruter bred, stripa til venstre; <navn>_ew: (bredde + 1) ruter høy, stripa øverst.
 const STRUCT_DIR := "res://assets/structures/"
@@ -155,7 +155,7 @@ func _draw_building(b: Dictionary) -> void:
 				_draw_house(r, TURF, RIDGE)
 				if b.get("burning", false):   # røyk bare når det fyres (kaldt og ved i huset)
 					_draw_smoke(r)
-			"aker":
+			"aker", "linaker":   # M30: linåkeren tegnes som åkeren
 				_draw_field(b, r)
 			"slatteng":
 				_draw_meadow(b, r)
@@ -171,6 +171,8 @@ func _draw_building(b: Dictionary) -> void:
 				_draw_fishery(b, r)
 			"jegerbu":   # M29
 				_draw_hunting_lodge(b, r)
+			"vevstue":   # M30
+				_draw_weaving(b, r)
 			"kvernhus", "sagbruk":   # M26, M27
 				_draw_mill(b, r)
 			"utforskerbu":   # M22: liten bu med en stang og vimpel
@@ -254,7 +256,7 @@ func _draw_store(b: Dictionary, r: Rect2) -> void:
 	# Grafikk 4: korn, stein, høy, ost, fisk, mel (M26) og bord (M27), én stabel per rute (full: 100, 10, 40, 20, 20, 100, 40)
 	for g in [["korn", Item.GRAIN, 100], ["stein", Item.STONE, 10], ["hoy", Item.HAY, 40], ["ost", Item.CHEESE, 20],
 			["fisk", Item.FISH, 20], ["mel", Item.FLOUR, 100], ["bord", Item.PLANKS, 40], ["myrmalm", Item.ORE, 10],
-			["jern", Item.IRON, 20], ["kjott", Item.MEAT, 20]]:
+			["jern", Item.IRON, 20], ["kjott", Item.MEAT, 20], ["lin", Item.FLAX, 50], ["klaer", Item.CLOTHES, 20]]:
 		var n: int = st.get(g[0], 0)
 		var full: int = g[2]
 		for i in ceili(n / float(full)):
@@ -306,16 +308,32 @@ func _draw_field(b: Dictionary, r: Rect2) -> void:
 	var field: PackedByteArray = b["field"]
 	var growth: PackedFloat32Array = b["growth"]
 	var w: int = b["w"]
+	var flax: bool = b.get("field_crop", "korn") == "lin"
 	for k in field.size():
 		var x: int = b["x"] + k % w
 		var y: int = b["y"] + k / w
 		if field[k] == 1:   # sådd: fra spirer til grønne rader etter veksten
 			_draw_field_tile(FIELD_TEX["sadd"], x, y)
 			_draw_field_tile(FIELD_TEX["gronn"], x, y, clampf(growth[k], 0.0, 1.0))
+			if flax:   # M30: linen blomstrer blått før den modnes
+				_draw_flax_bloom(x, y, smoothstep(0.45, 0.85, growth[k]))
 		else:
 			_draw_field_tile(FIELD_TEX["moden" if field[k] == 2 else "brakk"], x, y)
 	draw_rect(r, FENCE, false, 0.12)
-	draw_item(Item.GRAIN, r.end - Vector2(1.0, 1.0), int(b["grain_stack"]), int(b["stack_capacity"]))
+	draw_item(Item.FLAX if flax else Item.GRAIN, r.end - Vector2(1.0, 1.0), int(b["grain_stack"]), int(b["stack_capacity"]))
+
+
+## Linblomster (M30): små blå prikker spredt i ruta, faste for ruta (ikke tilfeldige hver tegning)
+func _draw_flax_bloom(x: int, y: int, a: float) -> void:
+	if a <= 0.01:
+		return
+	var h: int = (x * 73856093) ^ (y * 19349663)
+	for i in 7:
+		h = (h * 1103515245 + 12345) & 0x7fffffff
+		var px := float(h % 1000) / 1000.0
+		h = (h * 1103515245 + 12345) & 0x7fffffff
+		var py := float(h % 1000) / 1000.0
+		draw_circle(Vector2(x + 0.08 + px * 0.84, y + 0.08 + py * 0.84), 0.06, Color(0.42, 0.56, 0.98, 0.9 * a))
 
 
 ## Slåtteng (M9): gras per rute – modent gras høyt og lyst, slått eng stripete; høystakk i hjørnet
@@ -384,6 +402,21 @@ func _strip_tex(key: String) -> Texture2D:
 
 ## Kyr: brune prikker med en lys flekk, tre i hver rad
 ## Fiskebu (M14): hus, og en hjell (to staur og en slå) med fisk som henger – flere jo fullere stakken er
+## M30: vevstue – lite hus med spontak og en oppstadvev (ramme med varp) ved siden av, klær i stakken
+func _draw_weaving(b: Dictionary, r: Rect2) -> void:
+	_draw_house(r, SHINGLE, WALL_DARK)
+	var x0 := r.end.x + 0.15
+	var y0 := r.position.y + 0.2
+	draw_rect(Rect2(x0, y0, 0.9, 1.1), RACK_POLE, false, 0.08)
+	for i in 5:
+		var x := x0 + 0.15 + 0.15 * i
+		draw_line(Vector2(x, y0 + 0.05), Vector2(x, y0 + 1.05), Color(0.9, 0.87, 0.78), 0.03)
+	var woven := clampf(float(b.get("mill_in_stock", 0)) / maxf(1.0, float(b.get("mill_in_capacity", 9))), 0.0, 1.0)
+	if woven > 0.0:
+		draw_rect(Rect2(x0 + 0.08, y0 + 1.05 - 0.9 * woven, 0.74, 0.9 * woven), Color(0.78, 0.72, 0.58))
+	draw_item(Item.CLOTHES, Vector2(r.position.x, r.end.y + 0.05), int(b.get("mill_stack", 0)), maxi(1, int(b.get("mill_capacity", 20))))
+
+
 ## M29: jegerbu – lav bu med torvtak, et elggevir over døra og kjøttet i stakken ved siden av
 func _draw_hunting_lodge(b: Dictionary, r: Rect2) -> void:
 	_draw_house(r, TURF, RIDGE)

@@ -791,6 +791,8 @@ uint64_t Settlement::state_hash() const {
     mix(work_priority_.data(), work_priority_.size());   // M24
     mix(&tools_on_, sizeof tools_on_);   // M28
     mix(&tool_wear_acc_, sizeof tool_wear_acc_);
+    mix(&clothes_on_, sizeof clothes_on_);   // M30
+    mix(&clothes_wear_acc_, sizeof clothes_wear_acc_);
     for (const Corpse& c : corpses_) {   // M23
         mix(&c.person, sizeof c.person); mix(&c.x, sizeof c.x); mix(&c.y, sizeof c.y); mix(&c.state, sizeof c.state);
         mix(&c.rot, sizeof c.rot); mix(&c.carrier, sizeof c.carrier); mix(&c.grave, sizeof c.grave);

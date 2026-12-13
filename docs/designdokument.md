@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.53
+# Song Of The Soil – Designdokument v0.54
 
 *Sist oppdatert: 10. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -286,6 +286,7 @@ Etter MVP:
 28. **M27 – Vannkraft: sagbruk og bord:** Et sagbruk ved bekk med fall sager tømmer til bord (1 stokk → 4 bord). Bordkledning blir et valg for tømmerhus i byggeplanen: 0,7 × ved og 1,5 × levetid. *(Valgt av Claude i v0.51: fullfører vannkraften og gir et svar på kulden spilleren møtte.)*
 29. **M28 – Myrmalm og jern:** Malmgrop i myr gir myrmalm, mye mer på en funnet myrmalmforekomst. Blesterovnen gjør 2 myrmalm til 1 jern. Jern på lager gir jernverktøy: alt arbeid går 25 % raskere, og verktøyet slites. *(Valgt av Claude i v0.52: gir utforskeren og forekomstene en nytte.)*
 30. **M29 – Jakt:** Jegerbu i skog og fjell med elg og rein gir kjøtt, ny mat som ikke råtner. Viltet jaktes ned der det jaktes hardt og vokser langsomt tilbake. *(Valgt av Claude i v0.53: matkilde for innlandsbygder, bruker viltlagene som utforskeren gjør kjent.)*
+31. **M30 – Lin og klær:** Linåker gir lin, vevstua gjør 3 lin til 1 klær. Klær på lager gjør at folk fryser 30 % saktere; klærne slites på kalde dager. *(Valgt av Claude i v0.54: kulda tok flest liv i prøvespillingen.)*
 
 ## Regel for endringer
 
@@ -344,6 +345,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.51:** M27 sagbruk og bordkledning. Design: `docs/superpowers/specs/2027-01-06-m27-sagbruk-og-bord-design.md`.
 - **v0.52:** M28 myrmalm, blesterovn og jernverktøy. Design: `docs/superpowers/specs/2027-01-07-m28-myrmalm-og-jern-design.md`.
 - **v0.53:** M29 jakt: jegerbu, kjøtt og utjakting. Design: `docs/superpowers/specs/2027-01-08-m29-jakt-design.md`.
+- **v0.54:** M30 lin og klær: linåker, vevstue og klær mot kulda. Design: `docs/superpowers/specs/2027-01-09-m30-lin-og-klaer-design.md`.
 
 ## Åpne spørsmål
 

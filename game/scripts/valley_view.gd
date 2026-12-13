@@ -523,9 +523,11 @@ func resources_text() -> String:
 	var text := "Tømmer: %d   Ved: %d%s   Stein: %d   Bord: %d   Korn: %d%s   Mel: %d   Høy: %d   Ost: %d   Fisk: %d   Kjøtt: %d   Kyr: %d   Folk: %d" % [
 		st["tommer"], st["ved"], _days(ov["firewood_days"]), st["stein"], st["bord"], st["korn"], _days(ov["food_days"]), st["mel"],
 		st["hoy"], st["ost"], st["fisk"], st["kjott"], ov["cows"], settlement.get_alive_count()]
-	# M28: malm og jern først når bygda har noe (linja er lang)
+	# M28: malm og jern, M30: lin og klær – først når bygda har noe (linja er lang)
 	if int(ov.get("ore", 0)) > 0 or int(ov.get("iron", 0)) > 0:
 		text += "   Malm: %d   Jern: %d" % [st["myrmalm"], st["jern"]]
+	if int(ov.get("flax", 0)) > 0 or int(ov.get("clothes", 0)) > 0:
+		text += "   Lin: %d   Klær: %d" % [st["lin"], st["klaer"]]
 	return text
 
 
@@ -587,6 +589,8 @@ func overview_text() -> String:
 		"Bord: %d" % o["planks"],
 		"Myrmalm: %d, jern: %d" % [o["ore"], o["iron"]],
 		tools_text(o),
+		"Lin: %d, klær: %d" % [o["flax"], o["clothes"]],
+		clothes_text(o),
 		"Utforsket: %.0f %% av dalen" % (float(o["explored_share"]) * 100.0),
 		"Gravlagte: %d, ubegravde: %d%s" % [o["buried"], o["unburied"],
 			" (%d råtner)" % o["rotting"] if int(o["rotting"]) > 0 else ""],
@@ -644,7 +648,14 @@ static func tools_text(o: Dictionary) -> String:
 	return "Jernverktøy: nei (jern på lager gir 25 % raskere arbeid)"
 
 
-const GOOD_NAMES := {"korn": "Korn", "mel": "Mel", "tommer": "Tømmer", "bord": "Bord", "myrmalm": "Myrmalm", "jern": "Jern"}
+## M30: «Klær: ja …» / «nei …» i «Bygda»
+static func clothes_text(o: Dictionary) -> String:
+	if o.get("clothes_on", false):
+		return "Klær: ja – folk fryser 30 %% saktere, slites %s klær per kald dag" % amount_text(float(o["clothes_per_day"]))
+	return "Klær: nei (klær på lager gjør at folk fryser 30 % saktere)"
+
+
+const GOOD_NAMES := {"korn": "Korn", "mel": "Mel", "tommer": "Tømmer", "bord": "Bord", "myrmalm": "Myrmalm", "jern": "Jern", "lin": "Lin", "klaer": "Klær"}
 
 ## Kvernhus (M26), sagbruk (M27) og blesterovn (M28) i byggpanelet: kraften og farten, varen inne og det ferdige i stakken
 static func mill_lines(b: Dictionary) -> Array[String]:
@@ -744,8 +755,8 @@ func _on_demolish() -> void:
 ## Byggelinja nederst til venstre: kategorier øverst, faste knapper (navn og kostnad) under
 const BUILD_CATEGORIES := [
 	["Bolig og lager", ["lager", "tommerhus", "vedskjul", "kornlave", "stabbur"]],
-	["Mat og dyr", ["aker", "slatteng", "hesje", "fjos", "seter", "fiskebu", "jegerbu", "kvernhus"]],
-	["Råvarer", ["tommerhogst", "steinbrudd", "sagbruk", "malmgrop", "blesterovn", "utforskerbu"]],
+	["Mat og dyr", ["aker", "linaker", "slatteng", "hesje", "fjos", "seter", "fiskebu", "jegerbu", "kvernhus"]],
+	["Råvarer", ["tommerhogst", "steinbrudd", "sagbruk", "malmgrop", "blesterovn", "vevstue", "utforskerbu"]],
 	["Ferdsel og vern", ["bro", "flomvoll", "skredvoll"]],
 ]
 const BUILD_HELP := {
@@ -755,6 +766,8 @@ const BUILD_HELP := {
 	"kornlave": "Lager for korn, mel og høy, med lite svinn. Trenger stein.",
 	"stabbur": "Lager for korn og mel på steinstolper, uten svinn. Trenger stein.",
 	"aker": "Korn: såes om våren, høstes før frosten.",
+	"linaker": "Lin: såes og høstes som korn, men gir lin til vevstua (6 per rute mot 16 korn).",
+	"vevstue": "Vever 3 lin til 1 klær. Klær på lager gjør at folk fryser 30 % saktere; klærne slites om vinteren.",
 	"slatteng": "Gras til høy: slås om sommeren og henges på hesjer.",
 	"hesje": "Graset tørker til høy på hesja.",
 	"fjos": "Kyr gir ost; trenger høy om vinteren.",
@@ -1575,7 +1588,7 @@ func _update_building_panel() -> void:
 		var f: Array = Array(b["field"])
 		lines.append("Frostfri: dag %d–%d%s" % [b["sow_start"] + 1, b["frost_day"], "  (såtid)" if b["sow_ok"] else ""])
 		lines.append("Brakk %d, sådd %d, moden %d" % [f.count(0), f.count(1), f.count(2)])
-		lines.append("Kornstakk: %d/%d" % [b["grain_stack"], b["stack_capacity"]])
+		lines.append("%s: %d/%d" % ["Linstakk" if b.get("field_crop", "") == "lin" else "Kornstakk", b["grain_stack"], b["stack_capacity"]])
 	if b["timber_capacity"] > 0 and b["state"] == "ferdig":
 		lines.append("Tømmer inn: %d/%d" % [b["timber_in"], b["timber_capacity"]])
 	if b["firewood_capacity"] > 0 and b["state"] == "ferdig":

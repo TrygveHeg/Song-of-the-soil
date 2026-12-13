@@ -10,7 +10,7 @@ namespace {
 std::vector<BuildingType> with_sizes(std::vector<BuildingType> v) {
     struct Range { const char* id; int min_w, max_w, min_h, max_h; };
     static const Range ranges[] = {
-        {"lager", 4, 10, 4, 10}, {"tommerhus", 3, 6, 3, 5}, {"aker", 4, 12, 4, 12}, {"vedskjul", 2, 3, 2, 3},
+        {"lager", 4, 10, 4, 10}, {"tommerhus", 3, 6, 3, 5}, {"aker", 4, 12, 4, 12}, {"linaker", 4, 12, 4, 12}, {"vedskjul", 2, 3, 2, 3},
         {"kornlave", 4, 8, 3, 6}, {"stabbur", 2, 3, 2, 3}, {"slatteng", 4, 12, 4, 12}, {"fjos", 3, 6, 3, 5},
         {"hesje", 1, 1, 2, 8}, {"seter", 3, 5, 3, 4}, {"bro", 1, 2, 2, 16},
     };
@@ -27,6 +27,7 @@ std::vector<BuildingType> with_sizes(std::vector<BuildingType> v) {
             {"fjos", kOptFoundation | kOptStone | kOptFloors | kOptManure}, {"fiskebu", kOptFoundation | kOptStone},
             {"utforskerbu", kOptFoundation | kOptStone},
             {"kvernhus", kOptFoundation | kOptStone}, {"sagbruk", kOptFoundation | kOptStone}, {"jegerbu", kOptFoundation | kOptStone},
+            {"vevstue", kOptFoundation | kOptStone},
         };
         for (const Opt& o : opts)
             if (t.id == o.id) t.options = o.options;
@@ -208,6 +209,30 @@ const std::vector<BuildingType>& default_building_types() {
             j.stack_capacity = 20;
             return j;
         }(),
+        [] {   // M30: linåker – sås og høstes som åkeren, gir lin
+            BuildingType a{"linaker", "Linåker", 8, 8, 0, 0, 4, true, 0, 0, 0};
+            a.field = true;
+            a.field_crop = Good::Flax;
+            a.crop_days = 80;
+            a.sow_ticks = 20;
+            a.harvest_ticks = 20;
+            a.yield_per_tile = 6;
+            a.stack_capacity = 200;
+            return a;
+        }(),
+        [] {   // M30: vevstue – 3 lin blir 1 klær
+            BuildingType v{"vevstue", "Vevstue", 2, 2, 8, 200, 2, false, 0, 0, 0};
+            v.mill = true;
+            v.mill_water = false;
+            v.mill_in = Good::Flax;
+            v.mill_out = Good::Clothes;
+            v.mill_ticks = 150;
+            v.mill_batch = 3;
+            v.mill_yield = 1;
+            v.mill_in_capacity = 9;
+            v.stack_capacity = 20;
+            return v;
+        }(),
     });
     return t;
 }
@@ -227,6 +252,8 @@ const std::vector<GoodType>& default_goods() {
         {"myrmalm", "Myrmalm", 3, 2},   // M28
         {"jern", "Jern", 2, 3},
         {"kjott", "Kjøtt", 1, 4},       // M29
+        {"lin", "Lin", 1, 5},           // M30
+        {"klaer", "Klær", 1, 4},
     };
     return g;
 }

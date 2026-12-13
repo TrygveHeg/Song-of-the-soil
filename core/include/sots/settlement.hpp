@@ -83,6 +83,9 @@ struct Overview {
     int planks = 0; // M27
     int ore = 0, iron = 0;   // M28
     int meat = 0;            // M29
+    int flax = 0, clothes = 0;   // M30
+    bool clothes_on = false;     // M30: klær på lager
+    float clothes_per_day = 0;   // M30: slitasjen på en kald dag
     bool tools = false;      // M28: jernverktøy (jern på lager)
     float iron_per_day = 0;  // M28: slitasjen
     float hay_per_day = 0, hay_days = -1;
@@ -155,7 +158,8 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  CorpseRotting = 23 /* M23: a = den døde */,
                                  CorpseDust = 24 /* M23: a = den døde */,
                                  GraveyardMade = 25 /* M23: a = gravplassen */,
-                                 ToolsOn = 26 /* M28: bygda har jernverktøy */, ToolsOff = 27 /* M28: jernet er brukt opp */ };
+                                 ToolsOn = 26 /* M28: bygda har jernverktøy */, ToolsOff = 27 /* M28: jernet er brukt opp */,
+                                 ClothesOn = 28 /* M30: bygda har klær */, ClothesOff = 29 /* M30: klærne er slitt ut */ };
 struct Event { int64_t tick; EventKind kind; int a, b; };
 
 // Årstider (M5): vår dag 0–59, sommer 60–149, høst 150–209, vinter 210–364. Dag 0 = første vårdag.
@@ -209,6 +213,8 @@ struct SettlementParams {
     // M28: myrmalm i vanlig myr, minste rikhet for malmgrop, verktøyets fart (hver tool_every-te tick teller dobbelt)
     // og slitasje (jern per voksen per dag)
     float bog_ore = 0.25f, ore_min = 0.15f, tool_wear = 0.004f;
+    // M30: klær – varmetapet ganges med clothes_cold; slitasje per person per kald dag
+    float clothes_cold = 0.7f, clothes_wear = 0.005f;
     int tool_every = 4;
     // M11: levetid i år uten og med grunnmur, varsel under decay_warn, vedlikehold fra repair_at (til 1),
     // arbeid per stokk
@@ -352,7 +358,9 @@ public:
     bool tools_on() const { return tools_on_; }          // M28: bygda har jernverktøy
     void tools_day();                                    // M28: slitasje og om verktøyet finnes
     void hunt_day();                                     // M29: viltet vokser tilbake
-    int64_t iron_in_stores() const;
+    int64_t stock_in_stores(Good g) const;              // M28/M30: ledig på lagrene (ferdige bygg)
+    bool clothes_on() const { return clothes_on_; }      // M30: bygda har klær
+    void clothes_day();                                  // M30: slitasje og om klærne finnes
     bool quarry_ok(int type, int x, int y) const;
     // M12: setra står i utmarka: hele fotavtrykket minst seter_min_dist ruter (Chebyshev) fra opphavet, og i
     // bygdas område. Sann for alle andre typer.
@@ -714,6 +722,8 @@ private:
     std::vector<Corpse> corpses_;
     std::array<uint8_t, kWorkKinds> work_priority_{3, 2, 2, 2, 2, 2, 2, 2, 2};   // M24
     bool tools_on_ = false;        // M28 (lagres)
+    bool clothes_on_ = false;      // M30 (lagres)
+    float clothes_wear_acc_ = 0.f; // M30 (lagres)
     float tool_wear_acc_ = 0.f;    // M28: slitasje som ikke er blitt et helt jern ennå (lagres)    // M23: alle lik (også gravlagte og de som er blitt jord)
     std::vector<uint8_t> explore_blocked_;   // M22: celler uten vei hit (avledet, lagres ikke; tømmes ved ny merking)
     GridF cost_;

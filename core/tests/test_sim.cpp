@@ -3663,10 +3663,10 @@ static void test_weather_streaks() {
 // ---- M10: gras og hesjer ----------------------------------------------------------------
 static void test_rack_type() {
     const auto& g = default_goods();
-    CHECK(g.size() == 13 && kGoodCount == 13);   // M14: fisk, M26: mel, M27: bord, M28: myrmalm og jern, M29: kjøtt sist
+    CHECK(g.size() == 15 && kGoodCount == 15);   // M14: fisk, M26: mel, M27: bord, M28: myrmalm og jern, M29: kjøtt, M30: lin og klær sist
     CHECK(g[gi(Good::Grass)].id == "gras" && g[6].name == "Gras" && g[6].weight == 2 && g[6].carry == 4);
     const auto& t = default_building_types();
-    CHECK(t.size() == 23);   // M29: jegerbu sist; M12: seter etter hesja, M13: bro etter setra, M14: fiskebu, M19: voller, M26: kvernhus, M27: sagbruk, M28: malmgrop og blesterovn sist
+    CHECK(t.size() == 25);   // M29: jegerbu, M30: linåker og vevstue sist; M12: seter etter hesja, M13: bro etter setra, M14: fiskebu, M19: voller, M26: kvernhus, M27: sagbruk, M28: malmgrop og blesterovn sist
     const BuildingType& h = t[10];
     CHECK(h.id == "hesje" && h.name == "Hesje" && h.w == 1 && h.h == 4 && h.cost_timber == 2 && h.work == 40);
     CHECK(h.hay_rack && h.hay_capacity == 40 && !h.walkable && h.slots == 0 && h.cows_capacity == 0);
@@ -4761,7 +4761,7 @@ static void test_grief() {
 // ---- M14 oppgave 1: varen fisk som mat ----------------------------------------------------
 static void test_fish_good() {
     const auto& g = default_goods();
-    CHECK(g.size() == 13 && g[gi(Good::Fish)].id == "fisk" && g[7].name == "Fisk" && g[7].weight == 1 && g[7].carry == 4);
+    CHECK(g.size() == 15 && g[gi(Good::Fish)].id == "fisk" && g[7].name == "Fisk" && g[7].weight == 1 && g[7].carry == 4);
 }
 
 // Bare fisk i bygda: ingen sulter i hjel, fisken spises
@@ -4795,7 +4795,7 @@ static void test_eat_fish_order() {
 // ---- M14 oppgave 2: byggtypen fiskebu og plassering ---------------------------------------
 static void test_fishery_type() {
     const auto& types = default_building_types();
-    CHECK(types.size() == 23 && types[13].id == "fiskebu");
+    CHECK(types.size() == 25 && types[13].id == "fiskebu");
     const BuildingType& t = types[13];
     CHECK(t.fishery && t.w == 2 && t.h == 2 && t.cost_timber == 6 && t.work == 150 && t.slots == 2);
     CHECK(t.fish_ticks == 60 && t.stack_capacity == 20 && !t.walkable && t.foundation_ok() && !t.size_ok(3, 2));
@@ -4915,7 +4915,7 @@ static void test_mill_type() {
     CHECK(t.id == "kvernhus" && t.mill && t.w == 2 && t.h == 2 && t.cost_timber == 6 && t.slots == 2);
     CHECK(t.mill_ticks == 120 && t.mill_batch == 5 && t.mill_yield == 6 && t.mill_in_capacity == 20 && t.stack_capacity == 30);
     for (const BuildingType& b : types)
-        if (b.id != "kvernhus" && b.id != "sagbruk" && b.id != "blesterovn") CHECK(!b.mill);
+        if (b.id != "kvernhus" && b.id != "sagbruk" && b.id != "blesterovn" && b.id != "vevstue") CHECK(!b.mill);
     const auto& g = default_goods();
     CHECK(g[gi(Good::Flour)].id == "mel" && g[gi(Good::Flour)].carry == 5);
     for (const BuildingType& b : types)
@@ -5076,7 +5076,7 @@ static void test_mill_save() {
 static void test_sawmill_type() {
     const auto& types = default_building_types();
     const BuildingType& t = types[19];
-    CHECK(types.size() == 23 && t.id == "sagbruk" && t.mill && t.w == 3 && t.h == 2 && t.cost_timber == 10 && t.slots == 2);
+    CHECK(types.size() == 25 && t.id == "sagbruk" && t.mill && t.w == 3 && t.h == 2 && t.cost_timber == 10 && t.slots == 2);
     CHECK(t.mill_in == Good::Timber && t.mill_out == Good::Planks && t.mill_batch == 1 && t.mill_yield == 4);
     CHECK(types[18].mill_in == Good::Grain && types[18].mill_out == Good::Flour);
     const auto& g = default_goods();
@@ -5194,7 +5194,7 @@ static void test_plank_site() {
 // ---- M28: myrmalm, blesterovn og jernverktøy ----------------------------------------------
 static void test_ore_types() {
     const auto& types = default_building_types();
-    CHECK(types.size() == 23 && types[20].id == "malmgrop" && types[21].id == "blesterovn");
+    CHECK(types.size() == 25 && types[20].id == "malmgrop" && types[21].id == "blesterovn");
     const BuildingType& m = types[20];
     const BuildingType& o = types[21];
     CHECK(m.quarry && m.quarry_good == Good::Ore && m.w == 2 && m.h == 2 && m.slots == 3);
@@ -5335,8 +5335,8 @@ static void test_tools_wear() {
 // ---- M29: jakt -----------------------------------------------------------------------------
 static void test_hunt_type() {
     const auto& types = default_building_types();
-    const BuildingType& j = types.back();
-    CHECK(types.size() == 23 && j.id == "jegerbu" && j.fishery && j.hunt && j.catch_good() == Good::Meat);
+    const BuildingType& j = types[22];
+    CHECK(types.size() == 25 && j.id == "jegerbu" && j.fishery && j.hunt && j.catch_good() == Good::Meat);
     CHECK(j.fish_ticks == 100 && j.stack_capacity == 20 && j.slots == 2);
     CHECK(types[13].catch_good() == Good::Fish);
     const auto& g = default_goods();
@@ -5417,6 +5417,124 @@ static void test_eat_meat() {
     for (int t = 0; t < 1500; ++t) s.step();
     std::printf("kjøtt som mat: %lld spist, %d i live\n", static_cast<long long>(s.consumed(Good::Meat)), s.alive_count());
     CHECK(s.consumed(Good::Meat) > 0 && s.alive_count() == 10 && s.books_ok());
+}
+
+// ---- M30: lin og klær ------------------------------------------------------------------------
+static void test_flax_types() {
+    const auto& types = default_building_types();
+    CHECK(types.size() == 25 && types[23].id == "linaker" && types[24].id == "vevstue");
+    const BuildingType& f = types[23];
+    const BuildingType& v = types[24];
+    CHECK(f.field && !f.meadow && f.field_crop == Good::Flax && f.crop_good() == Good::Flax && f.yield_per_tile == 6);
+    CHECK(types[2].crop_good() == Good::Grain);
+    CHECK(v.mill && !v.mill_water && v.mill_in == Good::Flax && v.mill_out == Good::Clothes && v.mill_batch == 3 && v.mill_yield == 1);
+    const auto& g = default_goods();
+    CHECK(g[gi(Good::Flax)].id == "lin" && g[gi(Good::Clothes)].id == "klaer" && g[gi(Good::Clothes)].name == "Klær");
+}
+
+static void test_flax_harvest() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 16);
+    CHECK(s.start(80, 80));
+    const int f = make_done(s, "linaker", 95, 80, 4);
+    CHECK(f >= 0);
+    s.debug_set_tick(tick_for_day(19));
+    s.step();
+    s.debug_set_year(YearKind::Normal);
+    while (s.day_of_year() < 160) s.step();
+    std::printf("linåker: %lld lin, %lld korn\n", static_cast<long long>(s.produced(Good::Flax)),
+                static_cast<long long>(s.produced(Good::Grain)));
+    CHECK(s.produced(Good::Flax) >= 150 && s.produced(Good::Grain) == 0 && s.books_ok());
+}
+
+static void test_weaving() {
+    PeopleData d = test_people_data();
+    SettlementParams p = calm_params(10);
+    p.start_goods = {40, 40, 300, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 30};
+    Settlement s(mild_valley(), d, default_building_types(), 5, p);
+    CHECK(s.start(80, 80));
+    const int v = make_done(s, "vevstue", 92, 80, 2);
+    CHECK(v >= 0);
+    if (v < 0) return;
+    bool blocked = false;
+    for (int t = 0; t < 2500; ++t) {
+        s.step();
+        if (!blocked && s.buildings()[v].mill_in_stock > 0) {
+            blocked = true;
+            CHECK(s.demolish_block_reason(v) == "Vevstua har lin eller klær");
+        }
+        if (t % 100 == 0) CHECK(s.books_ok());
+    }
+    const long long clothes = s.produced(Good::Clothes);
+    std::printf("vevstue: %lld klær av %lld lin\n", clothes, static_cast<long long>(s.consumed(Good::Flax)));
+    CHECK(clothes >= 6 && s.consumed(Good::Flax) == clothes * 3 && s.books_ok());
+    CHECK(s.clothes_on());
+}
+
+// Snittvarme for folk uten hus etter fem kalde dager, med eller uten klær på lager
+static float warmth_with_clothes(int clothes) {
+    PeopleData d = test_people_data();
+    SettlementParams p;
+    p.settler_count = 10;
+    p.start_goods = {40, 40, 900, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, clothes};
+    Valley v = make_test_valley(160, 160);
+    v.t_winter = GridF(160, 160, -8.f);
+    Settlement s(share(std::move(v)), d, default_building_types(), 5, p);
+    CHECK(s.start(80, 80));
+    s.debug_set_tick(tick_for_day(230));
+    next_day(s);
+    CHECK((clothes > 0) == s.clothes_on());
+    for (int k = 0; k < 5; ++k) next_day(s);
+    float sum = 0;
+    int n = 0;
+    for (const Person& pr : s.people())
+        if (!pr.dead) { sum += s.needs()[pr.id].warmth; ++n; }
+    return n > 0 ? sum / n : 0.f;
+}
+
+static void test_clothes_warmth() {
+    const float without = warmth_with_clothes(0), with = warmth_with_clothes(50);
+    std::printf("klær: snittvarme %.2f uten, %.2f med etter fem kalde dager\n", without, with);
+    CHECK(with > without + 0.03f);
+}
+
+static void test_clothes_wear() {
+    PeopleData d = test_people_data();
+    SettlementParams p = calm_params(50);
+    p.cold_out_days = p.cold_heated_days = 1e9f;   // ingen fryser i hjel: bare slitasjen måles
+    p.start_goods = {40, 40, 900, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5};
+    Settlement s(share(make_test_valley(160, 160)), d, default_building_types(), 5, p);
+    CHECK(s.start(80, 80));
+    for (int k = 0; k < 30; ++k) next_day(s);   // vår: ingen slitasje
+    CHECK(s.clothes_on() && s.consumed(Good::Clothes) == 0);
+    s.debug_set_tick(tick_for_day(215));
+    int days = 0, off = 0;
+    s.take_events();
+    for (; days < 100 && s.clothes_on(); ++days) {
+        next_day(s);
+        for (const Event& e : s.take_events()) off += e.kind == EventKind::ClothesOff;
+    }
+    std::printf("klær: 5 klær slitt ut etter %d kalde dager (%d personer)\n", days, s.alive_count());
+    const int expect = static_cast<int>(5.f / (s.alive_count() * p.clothes_wear));
+    CHECK(!s.clothes_on() && off == 1 && s.consumed(Good::Clothes) == 5 && s.books_ok());
+    CHECK(days >= expect - 3 && days <= expect + 3);
+    // Lagring
+    SettlementParams p2 = p;
+    p2.start_goods[gi(Good::Clothes)] = 20;
+    Settlement s2(share(make_test_valley(160, 160)), d, default_building_types(), 5, p2);
+    CHECK(s2.start(80, 80));
+    s2.debug_set_tick(tick_for_day(215));
+    for (int k = 0; k < 7; ++k) next_day(s2);
+    const std::vector<uint8_t> bytes = s2.save();
+    std::string err;
+    auto l = Settlement::load(share(make_test_valley(160, 160)), test_people_data(), default_building_types(), p2, bytes.data(), bytes.size(), &err);
+    CHECK(l != nullptr && l->clothes_on() && l->state_hash() == s2.state_hash() && l->save() == bytes);
+    if (!l) return;
+    for (int k = 0; k < 10; ++k) {
+        next_day(s2);
+        next_day(*l);
+    }
+    CHECK(l->state_hash() == s2.state_hash());
 }
 
 // ---- M15 oppgave 3: arbeidstempo -----------------------------------------------------------
@@ -6939,7 +7057,7 @@ static void test_save_m25_roundtrip() {
 
 static void test_guard_types() {
     const auto& t = default_building_types();
-    CHECK(t.size() == 23 && t[14].id == "flomvoll" && t[15].id == "skredvoll");
+    CHECK(t.size() == 25 && t[14].id == "flomvoll" && t[15].id == "skredvoll");
     CHECK(t[14].guard == 1 && t[14].guard_reach == 6 && t[14].cost_timber == 0 && t[14].cost_stone == 4);
     CHECK(t[15].guard == 2 && t[15].guard_reach == 8 && t[15].cost_stone == 6 && !t[14].foundation_ok());
     PeopleData d = test_people_data();
@@ -7189,6 +7307,11 @@ int main() {
     test_hunt_placement();
     test_hunting();
     test_eat_meat();
+    test_flax_types();
+    test_flax_harvest();
+    test_weaving();
+    test_clothes_warmth();
+    test_clothes_wear();
     test_bridge_type();
     test_bridge_placement();
     test_bridge_site_keeps_water();

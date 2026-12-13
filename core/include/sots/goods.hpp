@@ -1,4 +1,4 @@
-// Song Of The Soil - varer (M5): tømmer, ved og korn; M8: stein; M9: høy og ost; M10: gras; M14: fisk; M26: mel; M27: bord; M28: myrmalm og jern; M29: kjøtt. Fast liste; data i game/data/goods.json.
+// Song Of The Soil - varer (M5): tømmer, ved og korn; M8: stein; M9: høy og ost; M10: gras; M14: fisk; M26: mel; M27: bord; M28: myrmalm og jern; M29: kjøtt; M30: lin og klær. Fast liste; data i game/data/goods.json.
 #pragma once
 #include <array>
 #include <cstdint>
@@ -8,8 +8,9 @@
 namespace sots {
 
 enum class Good : uint8_t { Timber = 0, Firewood = 1, Grain = 2, Stone = 3, Hay = 4, Cheese = 5, Grass = 6, Fish = 7, Flour = 8, Planks = 9,
-                          Ore = 10, Iron = 11, Meat = 12 };
-inline constexpr int kGoodCount = 13;
+                          Ore = 10, Iron = 11, Meat = 12,
+                          Flax = 13, Clothes = 14 };
+inline constexpr int kGoodCount = 15;
 // All mat, i rekkefølgen folk velger ved lik avstand (M29: én liste i stedet for mange)
 inline constexpr Good kFoodGoods[] = {Good::Grain, Good::Flour, Good::Cheese, Good::Fish, Good::Meat};
 using Goods = std::array<int, kGoodCount>;   // antall per vare, indeksert med Good
@@ -22,6 +23,6 @@ struct GoodType {
     int weight = 1, carry = 1;
 };
 
-const std::vector<GoodType>& default_goods();  // tommer, ved, korn, stein, hoy, ost, gras, fisk, mel, bord, myrmalm, jern, kjott (i Good-rekkefølge)
+const std::vector<GoodType>& default_goods();  // tommer, ved, korn, stein, hoy, ost, gras, fisk, mel, bord, myrmalm, jern, kjott, lin, klaer (i Good-rekkefølge)
 
 }  // namespace sots

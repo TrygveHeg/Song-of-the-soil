@@ -16,7 +16,7 @@ const char* kSeasonNames[] = {"vår", "sommer", "høst", "vinter"};
 const int kSeasonStart[] = {0, 60, 150, 210};
 const char* kSeasonEvents[] = {"Våren er kommet", "Sommeren er kommet", "Høsten er kommet", "Vinteren er kommet"};
 const char* kDeathCauses[] = {"", "sult", "kulde", "sult og kulde", "alderdom", "flyttet", "snøskred"};   // M16: flyttet, M17: snøskred
-const char* kGoodKeys[] = {"tommer", "ved", "korn", "stein", "hoy", "ost", "gras", "fisk", "mel", "bord", "myrmalm", "jern", "kjott"};
+const char* kGoodKeys[] = {"tommer", "ved", "korn", "stein", "hoy", "ost", "gras", "fisk", "mel", "bord", "myrmalm", "jern", "kjott", "lin", "klaer"};
 static_assert(sizeof(kGoodKeys) / sizeof(kGoodKeys[0]) == sots::kGoodCount, "én nøkkel per vare");
 // Varselgrenser for varsellinja og fargene: sulten/fryser før helsen faller
 constexpr float kHungryAt = 0.9f, kFreezingAt = 0.25f;
@@ -216,6 +216,10 @@ Dictionary SotsSettlement::get_overview() const {
     d["planks"] = o.planks;   // M27
     d["ore"] = o.ore;         // M28
     d["meat"] = o.meat;       // M29
+    d["flax"] = o.flax;       // M30
+    d["clothes"] = o.clothes;
+    d["clothes_on"] = o.clothes_on;
+    d["clothes_per_day"] = o.clothes_per_day;
     d["iron"] = o.iron;
     d["tools"] = o.tools;
     d["iron_per_day"] = o.iron_per_day;
@@ -358,13 +362,14 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
         t.mill_batch = read_int(b, "mill_batch", 0);
         t.mill_yield = read_int(b, "mill_yield", 0);
         t.mill_in_capacity = read_int(b, "mill_in_capacity", 0);
-        for (const char* key : {"mill_in", "mill_out", "quarry_good"}) {   // M27: hva vasshjulet tar inn og gir ut; M28: bruddets vare
+        for (const char* key : {"mill_in", "mill_out", "quarry_good", "field_crop"}) {   // M27: hva vasshjulet tar inn og gir ut; M28: bruddets vare
             if (!b.has(key)) continue;
             int found = -1;
             for (int g = 0; g < sots::kGoodCount; ++g)
                 if (String(b[key]) == kGoodKeys[g]) found = g;
-            ERR_FAIL_COND_V_MSG(found < 0, false, "SotsSettlement: ukjent vare i mill_in/mill_out/quarry_good");
-            (std::string(key) == "mill_in" ? t.mill_in : std::string(key) == "mill_out" ? t.mill_out : t.quarry_good) =
+            ERR_FAIL_COND_V_MSG(found < 0, false, "SotsSettlement: ukjent vare i mill_in/mill_out/quarry_good/field_crop");
+            const std::string k(key);
+            (k == "mill_in" ? t.mill_in : k == "mill_out" ? t.mill_out : k == "quarry_good" ? t.quarry_good : t.field_crop) =
                 static_cast<sots::Good>(found);
         }
         t.graveyard = b.get("graveyard", false);   // M23
@@ -693,7 +698,8 @@ String SotsSettlement::task_text(int id) const {
         case sots::JobKind::Grind:   // M26, M27
         {
             const sots::Good out = sim_->building_types()[sim_->buildings()[j.building].type].mill_out;
-            return String::utf8(out == sots::Good::Planks ? "sager bord" : out == sots::Good::Iron ? "blester jern" : "maler korn");
+            return String::utf8(out == sots::Good::Planks ? "sager bord" : out == sots::Good::Iron ? "blester jern"
+                                : out == sots::Good::Clothes ? "vever klær" : "maler korn");
         }
         case sots::JobKind::FetchToMill: {
             const String g = good_name(static_cast<int>(j.good)).to_lower();
@@ -771,6 +777,7 @@ Array SotsSettlement::get_building_types() const {
         d["bridge"] = t.bridge;                   // M13
         d["fishery"] = t.fishery;                 // M14
         d["hunt"] = t.hunt;                       // M29
+        d["field_crop"] = kGoodKeys[static_cast<int>(t.field_crop)];   // M30
         d["mill"] = t.mill;                       // M26
         d["mill_water"] = t.mill_water;           // M28
         d["quarry_good"] = kGoodKeys[static_cast<int>(t.quarry_good)];
@@ -954,6 +961,7 @@ Array SotsSettlement::get_buildings() const {
         d["fish_richness"] = b.fish_richness;
         d["fish_sea"] = b.fish_sea;
         d["hunt"] = t.hunt;            // M29
+        d["field_crop"] = kGoodKeys[static_cast<int>(t.field_crop)];   // M30
         d["game_base"] = b.game_base;
         d["mill"] = t.mill;   // M26
         d["mill_in"] = kGoodKeys[static_cast<int>(t.mill_in)];    // M27
@@ -1197,6 +1205,12 @@ Array SotsSettlement::take_events() {
                 break;
             case sots::EventKind::ToolsOff:
                 text = String::utf8("Jernet er brukt opp – verktøyet er slitt ut");
+                break;
+            case sots::EventKind::ClothesOn:   // M30
+                text = String::utf8("Bygda har klær – folk fryser saktere");
+                break;
+            case sots::EventKind::ClothesOff:
+                text = String::utf8("Klærne er slitt ut – vev mer av lin");
                 break;
             case sots::EventKind::GraveyardMade:
                 text = String::utf8("Bygda la ut ") + building_label(e.a).to_lower();
