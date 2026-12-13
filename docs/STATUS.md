@@ -250,6 +250,13 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
   (`tools/blender/build_items.py`, `game/assets/items_atlas.png`): tømmer, ved, kornsekker, stein, høy, ost og tørrfisk i
   fire mengder, og kyr i fire farger. Lagrene viser nå også høy, ost og fisk.
 
+## Grafikk, femte runde (designdokument v0.49)
+- Hesjer, bro, flom- og skredvoller og steingarden rundt gravplassen er sømløse striper fra Blender
+  (`tools/blender/build_structures.py`, `game/assets/structures/`), i to retninger så skyggen faller mot sørøst.
+  Hesja viser gras over så stor del som den er full, gult etter tørrheten. Gravene er sprites (`game/assets/graves.png`):
+  fersk jordhaug i dødsåret, ellers grodd haug med trekors, bautastein eller jernkors. Ingen plassholdere står igjen i
+  dalen utenom lik, tomter og små detaljer (stabbursstolper, fiskehjell, vimpel).
+
 ## Rettet etter første kjøring i Godot
 - Forekomster i dalen: antallet fulgte bare kontinentets malmverdier, som er 0 i det meste av
   lavlandet, så startstedsdalene fikk 0 forekomster. Nå følger antallet forholdene i dalen selv

@@ -317,4 +317,5 @@ def main():
     print("skrev", OUT)
 
 
-main()
+if __name__ == "__main__":
+    main()

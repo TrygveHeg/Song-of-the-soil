@@ -61,7 +61,8 @@ tools/
   blender/       build_people.py (folkeatlas), build_ui.py (vindusramme og knapper),
                  build_ground.py (bakketeksturer), build_trees.py (trær og steinblokker), build_roofs.py (tak),
                  build_items.py (varer og kyr), build_fields.py (åker og eng),
-                 render_all.sh [folk|ui|bakke|trær|tak|varer|åker]
+                 build_structures.py (hesjer, bro, voller, graver),
+                 render_all.sh [folk|ui|bakke|trær|tak|varer|åker|bygg]
 docs/          designdokument.md, PORTING.md (arbeidsliste), STATUS.md (oppsummering)
 ```
 
@@ -286,4 +287,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   Grafikk 4: `items_atlas.png` (64 px = 1 rute; kolonne = `buildings_layer.Item`, rad = mengde ¼–full, for kua farge),
   `buildings_layer.draw_item(item, p, n, full)`; åker/eng: `game/assets/fields/*.png`, `_draw_field_tile` (koordinater mod 4).
   `build_fields.py` importerer `build_ground.py` (som bare kjører `main()` når det startes selv).
+  Grafikk 5: `game/assets/structures/<navn>_<ns|ew>.png` (hesje_tom/vat/torr, bro_1/2, flomvoll_1/2, skredvoll_1/2, steingard),
+  sømløse langs lengden (256 px = 4 ruter), (bredde + 1) ruter på tvers med skyggen i den ekstra ruta;
+  `buildings_layer._draw_strip(key, r, from, length, a)`. Graver: `graves.png` (4 celler). `build_structures.py` importerer `build_items.py`.
   Nye PNG-er: kjør `--import` og sett `mipmaps/generate=true` i `.import`-fila. `debug_finish_building(id)` finnes i extension (skjermbilder).

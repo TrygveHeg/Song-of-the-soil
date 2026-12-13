@@ -49,12 +49,9 @@ const CHEESE := Color(0.95, 0.85, 0.45)
 const COW := Color(0.40, 0.25, 0.15)
 const COW_SPOT := Color(0.92, 0.90, 0.85)
 const RACK_POLE := Color(0.38, 0.27, 0.16)
-const GRASS_WET := Color(0.30, 0.55, 0.22)
 const RAIN_VEIL := Color(0.45, 0.55, 0.80, 0.12)
 const SNOW := Color(1.0, 1.0, 1.0, 0.75)
 const FISH := Color(0.70, 0.72, 0.75)   # M14: tørrfisk på hjellen
-const GRAVE := Color(0.36, 0.30, 0.20)   # M23: jordhaug
-const CROSS := Color(0.30, 0.22, 0.14)
 const SHROUD := Color(0.90, 0.88, 0.80)
 const SHROUD_ROT := Color(0.72, 0.66, 0.42)
 const FLY := Color(0.08, 0.08, 0.06)
@@ -71,6 +68,11 @@ const ROOF_SHADOW := Color(0, 0, 0, 0.28)
 ## (for kua fargevariant). Åker og eng (tools/blender/build_fields.py): 256 px = 4×4 ruter, sømløse.
 const ITEMS := preload("res://assets/items_atlas.png")
 enum Item { TIMBER, FIREWOOD, GRAIN, STONE, HAY, CHEESE, FISH, COW }
+# Grafikk 5: lange bygg som sømløse striper (tools/blender/build_structures.py), 64 px per rute, 4 ruter langs lengden.
+# <navn>_ns: (bredde + 1) ruter bred, stripa til venstre; <navn>_ew: (bredde + 1) ruter høy, stripa øverst.
+const STRUCT_DIR := "res://assets/structures/"
+const GRAVES := preload("res://assets/graves.png")   # 4 celler: fersk, trekors, bautastein, jernkors
+var _strips := {}
 const FIELD_TEX := {
 	"brakk": preload("res://assets/fields/brakk.png"), "sadd": preload("res://assets/fields/sadd.png"),
 	"gronn": preload("res://assets/fields/gronn.png"), "moden": preload("res://assets/fields/moden.png"),
@@ -85,6 +87,7 @@ var _ground: Array = []
 var _loose_cows := 0
 var _corpses: Array = []   # M23
 var _weather := "tørt"
+var _year := 0
 var map_size := Vector2.ZERO   # settes av dalvisningen (for værsløret)
 
 
@@ -99,6 +102,7 @@ func refresh(s: SotsSettlement) -> void:
 	_loose_cows = s.get_loose_cows()
 	_corpses = s.get_corpses()
 	_weather = s.get_weather()["weather"]
+	_year = int(s.get_calendar()["year"])
 	queue_redraw()
 
 
@@ -157,8 +161,8 @@ func _draw_building(b: Dictionary) -> void:
 				_draw_seter(b, r)
 			"bro":
 				_draw_bridge(r)
-			"flomvoll", "skredvoll":   # M19: steinrygg
-				_draw_wall(r)
+			"flomvoll", "skredvoll":   # M19: jordvoll med stein / rygg av steinblokker
+				_draw_wall(b["type"], r)
 			"fiskebu":
 				_draw_fishery(b, r)
 			"utforskerbu":   # M22: liten bu med en stang og vimpel
@@ -305,15 +309,41 @@ func _draw_byre(b: Dictionary, r: Rect2) -> void:
 
 ## Hesje: staur langs midten, graset som en grønn stripe (gulere jo tørrere, tykkere jo mer)
 func _draw_rack(b: Dictionary, r: Rect2) -> void:
-	var vertical: bool = r.size.y >= r.size.x
-	var a := Vector2(r.get_center().x, r.position.y + 0.2) if vertical else Vector2(r.position.x + 0.2, r.get_center().y)
-	var e := Vector2(r.get_center().x, r.end.y - 0.2) if vertical else Vector2(r.end.x - 0.2, r.get_center().y)
+	var n := maxf(r.size.x, r.size.y)
+	_draw_strip("hesje_tom", r, 0.5, n - 1.0)   # fra første til siste rutemidte
 	if b["hay"] > 0:
 		var f := minf(1.0, float(b["hay"]) / maxf(1.0, float(b["hay_capacity"])))
-		draw_line(a, e, GRASS_WET.lerp(HAY, clampf(float(b["dryness"]), 0.0, 1.0)), 0.25 + 0.5 * f)
-	draw_line(a, e, RACK_POLE, 0.08)
-	for k in 4:
-		draw_circle(a.lerp(e, k / 3.0), 0.1, RACK_POLE)
+		var length := maxf(0.6, (n - 1.0) * f)
+		_draw_strip("hesje_vat", r, 0.5, length)
+		_draw_strip("hesje_torr", r, 0.5, length, clampf(float(b["dryness"]), 0.0, 1.0))
+
+
+## Grafikk 5: tegner en stripe langs byggets lengste side, fra `from` og `length` ruter langs lengden.
+## Bildet er bredere enn bygget (skyggen faller i en ekstra rute mot øst eller sør).
+func _draw_strip(key: String, r: Rect2, from := 0.0, length := -1.0, a := 1.0) -> void:
+	var ns := r.size.y >= r.size.x
+	var tex := _strip_tex(key + ("_ns" if ns else "_ew"))
+	if tex == null:
+		return
+	var n := (r.size.y if ns else r.size.x)
+	if length < 0.0:
+		length = n - from
+	var cross := float(tex.get_width() if ns else tex.get_height()) / 64.0
+	var col := Color(1, 1, 1, a)
+	# På tvers trekkes et halvt piksel inn, ellers henter lineær filtrering den motsatte kanten (texture_repeat)
+	if ns:
+		draw_texture_rect_region(tex, Rect2(r.position.x, r.position.y + from, cross, length),
+			Rect2(0.5, from * 64.0, cross * 64.0 - 1.0, length * 64.0), col)
+	else:
+		draw_texture_rect_region(tex, Rect2(r.position.x + from, r.position.y, length, cross),
+			Rect2(from * 64.0, 0.5, length * 64.0, cross * 64.0 - 1.0), col)
+
+
+func _strip_tex(key: String) -> Texture2D:
+	if not _strips.has(key):
+		var path := STRUCT_DIR + key + ".png"
+		_strips[key] = load(path) if ResourceLoader.exists(path) else null
+	return _strips[key]
 
 
 ## Kyr: brune prikker med en lys flekk, tre i hver rad
@@ -346,20 +376,19 @@ func _draw_explorer(r: Rect2) -> void:
 ## M23: gravplass – lav steingard med grind i sør, graver i rader (haug og kors) i rekkefølge
 func _draw_graveyard(b: Dictionary, r: Rect2) -> void:
 	draw_rect(r, Color(0.40, 0.48, 0.28, 0.35))
-	var wall := STONE.darkened(0.15)
-	var gate := r.get_center().x
-	draw_line(r.position, Vector2(r.end.x, r.position.y), wall, 0.18)
-	draw_line(Vector2(r.position.x, r.position.y), Vector2(r.position.x, r.end.y), wall, 0.18)
-	draw_line(Vector2(r.end.x, r.position.y), r.end, wall, 0.18)
-	draw_line(Vector2(r.position.x, r.end.y), Vector2(gate - 0.5, r.end.y), wall, 0.18)
-	draw_line(Vector2(gate + 0.5, r.end.y), r.end, wall, 0.18)
 	var w := int(b["w"])
 	var graves: Array = b.get("graves", [])
 	for i in graves.size():
-		var c := r.position + Vector2(i % w + 0.5, i / w + 0.55)
-		draw_rect(Rect2(c - Vector2(0.22, 0.12), Vector2(0.44, 0.38)), GRAVE)
-		draw_line(c + Vector2(0, -0.05), c + Vector2(0, -0.42), CROSS, 0.07)
-		draw_line(c + Vector2(-0.13, -0.3), c + Vector2(0.13, -0.3), CROSS, 0.06)
+		var g: Dictionary = graves[i]
+		var v := 0 if int(g.get("year", -1)) >= _year else 1 + posmod(int(g.get("id", i)) * 7, 3)
+		draw_texture_rect_region(GRAVES, Rect2(r.position + Vector2(i % w, i / w), Vector2(1, 1)), Rect2(v * 64, 0, 64, 64))
+	# Steingard: muren midt i et 1 rute bredt bilde, sentrert på kanten; grind (åpning) midt i sør
+	var gate := r.get_center().x
+	_draw_strip("steingard", Rect2(r.position.x - 0.5, r.position.y, 1, r.size.y))
+	_draw_strip("steingard", Rect2(r.end.x - 0.5, r.position.y, 1, r.size.y))
+	_draw_strip("steingard", Rect2(r.position.x, r.position.y - 0.5, r.size.x, 1))
+	_draw_strip("steingard", Rect2(r.position.x, r.end.y - 0.5, gate - 0.5 - r.position.x, 1))
+	_draw_strip("steingard", Rect2(gate + 0.5, r.end.y - 0.5, r.end.x - gate - 0.5, 1))
 
 
 ## M23: et lik i liksvøp (avlangt); båret holdes litt foran bæreren, råtnende er brune med fluer
@@ -385,34 +414,12 @@ func _draw_corpse(c: Dictionary) -> void:
 
 ## Bro (M13): dekke av planker på tvers av lengden, rekkverk langs langsidene
 ## M19: voll – grå steinrygg med steiner langs ryggen
-func _draw_wall(r: Rect2) -> void:
-	draw_rect(r, STONE.darkened(0.25))
-	draw_rect(r.grow(-0.15), STONE)
-	var along_x := r.size.x >= r.size.y
-	var n := int((r.size.x if along_x else r.size.y) / 0.6)
-	for i in n:
-		var t := 0.3 + 0.6 * i
-		var c := Vector2(r.position.x + t, r.get_center().y) if along_x else Vector2(r.get_center().x, r.position.y + t)
-		draw_circle(c, 0.22, STONE.lightened(0.15))
+func _draw_wall(kind: String, r: Rect2) -> void:
+	_draw_strip("%s_%d" % [kind, clampi(int(minf(r.size.x, r.size.y)), 1, 2)], r)
 
 
 func _draw_bridge(r: Rect2) -> void:
-	draw_rect(r, LOG)
-	var along_x := r.size.x >= r.size.y
-	var length := r.size.x if along_x else r.size.y
-	var n := int(length / 0.5)
-	for i in range(1, n):
-		var t := 0.5 * i
-		if along_x:
-			draw_line(Vector2(r.position.x + t, r.position.y), Vector2(r.position.x + t, r.end.y), WALL_DARK, 0.05)
-		else:
-			draw_line(Vector2(r.position.x, r.position.y + t), Vector2(r.end.x, r.position.y + t), WALL_DARK, 0.05)
-	if along_x:
-		draw_line(Vector2(r.position.x, r.position.y + 0.08), Vector2(r.end.x, r.position.y + 0.08), WALL_DARK, 0.14)
-		draw_line(Vector2(r.position.x, r.end.y - 0.08), Vector2(r.end.x, r.end.y - 0.08), WALL_DARK, 0.14)
-	else:
-		draw_line(Vector2(r.position.x + 0.08, r.position.y), Vector2(r.position.x + 0.08, r.end.y), WALL_DARK, 0.14)
-		draw_line(Vector2(r.end.x - 0.08, r.position.y), Vector2(r.end.x - 0.08, r.end.y), WALL_DARK, 0.14)
+	_draw_strip("bro_%d" % clampi(int(minf(r.size.x, r.size.y)), 1, 2), r)
 
 
 ## Seter (M12): skigard langs kanten, lite torvtakshus i ett hjørne, kyrne på vollen
