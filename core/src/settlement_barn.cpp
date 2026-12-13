@@ -39,6 +39,12 @@ void Settlement::barn_day() {
         const int eat = std::min(due, b.hay);
         b.hay -= eat;
         consumed_[gi(Good::Hay)] += eat;
+        if (b.manure_cellar) {   // M25: møkka fra kyrne som står inne, samles i kjelleren
+            b.manure_acc += b.cows * p_.manure_per_cow_day;
+            const int m = static_cast<int>(b.manure_acc);
+            b.manure_acc -= m;
+            b.manure = std::min(p_.manure_capacity, b.manure + m);
+        }
         const bool hungry = eat < due || (b.hay == 0 && b.hay_acc > 0);
         if (!hungry) {
             b.hungry_days = 0;

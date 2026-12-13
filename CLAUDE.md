@@ -116,6 +116,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M22 (utforsker): ferdig – ressursene er ukjente til en utforsker har vært der; kontinentkartet viser ingen ressurser.
 - M23 (lik og begravelse): ferdig – lik, automatisk gravplass, gravferd med følge, råte og jord.
 - M24 (arbeidsprioriteter): ferdig – spilleren setter av/lav/vanlig/høy for ni slag fellesarbeid.
+- M25 (byggeplan med valg): ferdig – merk tomta, velg grunnmur/steinvegger/to etasjer/møkkakjeller, så «Bygg».
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -248,6 +249,14 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `job_labourer(id, true)` (høy går foran arbeidsplassen). Nytt fellesarbeid skal inn som et slag her, ikke som en løs
   `if` i `job_labourer`. Kommando `command_set_priority`. Extension: `get_work_priorities()`, `set_work_priority(kind, p)`;
   GDScript: `valley_view.show_priorities`/`set_work_priority`, tasten P.
+  M25: byggevalg er bitsettet `BuildOption` (1 grunnmur, 2 stein, 4 etasjer, 8 møkkakjeller); `BuildingType::options`
+  (JSON `"options"`, -1 = bare grunnmur) og `allowed_options()`. Bygg har `stone_walls`, `floors`, `manure_cellar`,
+  `manure`, `fertilized` (åker); `apply_options`/`plan_building` – nye valg skal inn der, i `cost_*`/`work_of`/kapasitetene
+  og i `life_years`. `Command::f` og `place_building(…, options)` er bitsettet (true = grunnmur som før). `JobKind::FetchManure`
+  (`job_manure` fra `job_farmer`), `manure_factor` i høstingen. Extension: `get_build_cost(type, w, h, options)` gir også
+  `beds/store/hay_capacity/cows_capacity/slots/life_years/burn/manure_capacity`; typer har `options`. GDScript: planen
+  (`_begin_mark`/`_end_mark`/`open_plan`/`set_plan_option`/`confirm_plan`/`discard_plan`, `plan_panel`, `plan_checks`,
+  `OPT_*`); `place_at` legger ut straks med valgte valg (brukes av testene). Lagringsformat 16.
   Vinduer (v0.45): bruk variablene i `valley_view` (`building_text`, `building_title`, `person_text`, `person_title`,
   `build_menu`, `build_bar`, `demolish_button`, `workers_row`, `windows_row`), ikke nodestier, i skript og tester.
   Byggvinduet: `UI/Building/VBox/{Header,Body/Inset/Text,Actions}`; knappene i `Actions` har fast plass. Byggeknapper

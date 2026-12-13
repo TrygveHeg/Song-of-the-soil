@@ -103,7 +103,16 @@ var _preview_tile := Vector2i(-1, -1)
 var _place_w := 0                  # M11: valgt bredde og dybde (typens grenser), snudd og grunnmur
 var _place_d := 0
 var _place_turned := false
-var _place_foundation := false
+var _place_foundation := false     # (ubrukt fra M25: valgene står i _plan_options)
+# M25: byggeplan – tomta merkes (dra med musa), så velges valgene i planvinduet før «Bygg»
+var _plan_options := {}            # byggtype → valgte valg (bitsett, som i SotsSettlement)
+var _plan_active := false
+var _plan_tile := Vector2i.ZERO
+var _plan_size := Vector2i.ZERO
+var _marking := false              # venstre knapp holdes nede: tomta merkes
+var _mark_from := Vector2i.ZERO
+var _mark_to := Vector2i.ZERO
+var plan_checks := {}              # valg-bit → CheckBox
 var _events: Array = []            # [{text, left}] siste hendelser, nyeste sist
 var _game_over_shown := false
 var world_meta := {}               # {seed, options} fra kartvisningen, lagres med bygda
@@ -173,6 +182,11 @@ var _log_text: Label
 @onready var confirm: ConfirmationDialog = $UI/Confirm
 @onready var overview_panel: PanelContainer = $UI/Overview
 @onready var demolish_button: Button = $UI/Building/VBox/Actions/Demolish
+@onready var plan_panel: PanelContainer = $UI/Plan                       # M25
+@onready var plan_title: Label = $UI/Plan/VBox/Header/Title
+@onready var plan_text: Label = $UI/Plan/VBox/Body/Inset/Text
+@onready var plan_build_button: Button = $UI/Plan/VBox/Actions/Row/Build
+@onready var plan_discard_button: Button = $UI/Plan/VBox/Actions/Row/Discard
 
 
 ## Kalles før scenen legges inn i treet
@@ -267,10 +281,11 @@ func _ready() -> void:
 	_make_log_panel()
 	_make_priority_panel()
 	_make_demolish_dialog()
+	_make_plan_panel()
 	for p in [overview_panel, log_panel, priority_panel, family_tree_panel]:
 		_dock_left(p)
 	for p in [$UI/Panel, $UI/Person, $UI/Building, $UI/GameOver, $UI/FamilyTree, $UI/Pause, $UI/Overview, log_panel,
-			priority_panel]:
+			priority_panel, plan_panel]:
 		UiDrag.make_draggable(p)
 	_update_info()
 	markers.queue_redraw()
@@ -650,7 +665,7 @@ static func condition_lines(b: Dictionary) -> Array[String]:
 	if b["timber_cost"] <= 0:
 		return out
 	out.append("Tilstand: %d %% (%s)" % [floori(float(b["condition"]) * 100.0 + 0.5),
-		"grunnmur" if b["foundation"] else "uten grunnmur – råtner"])
+		"steinvegger" if b.get("stone_walls", false) else "grunnmur" if b["foundation"] else "uten grunnmur – råtner"])
 	if b["repairing"]:
 		out.append("Repareres")
 	return out
@@ -796,6 +811,8 @@ func begin_placement(type_id: String) -> void:
 	_place_d = t["h"]
 	_place_turned = false
 	_place_foundation = false
+	discard_plan()
+	_marking = false
 	_refresh_placement()
 
 
@@ -805,7 +822,7 @@ func placement_size() -> Vector2i:
 
 
 func placement_foundation() -> bool:
-	return _place_foundation
+	return (plan_options() & OPT_FOUNDATION) != 0
 
 
 ## M11: Q/E bredde, Z/C dybde (innenfor typens grenser), R snu, F grunnmur (bare der den kan velges)
@@ -820,8 +837,15 @@ func _placement_key(key: Key) -> bool:
 		KEY_Z: _place_d = maxi(_place_d - 1, t["min_h"])
 		KEY_C: _place_d = mini(_place_d + 1, t["max_h"])
 		KEY_R: _place_turned = not _place_turned
-		KEY_F: _place_foundation = t["foundation_ok"] and not _place_foundation
+		KEY_F: set_plan_option(OPT_FOUNDATION, not placement_foundation())
+		KEY_ENTER, KEY_KP_ENTER:
+			if not _plan_active:
+				return false
+			confirm_plan()
+			return true
 		_: return false
+	if _plan_active and key in [KEY_Q, KEY_E, KEY_Z, KEY_C, KEY_R]:   # størrelsen gjelder neste tomt
+		return true
 	_refresh_placement()
 	return true
 
@@ -896,18 +920,23 @@ static func hazard_text(hz: Dictionary) -> String:
 func placement_status(reason := "") -> String:
 	var t: Dictionary = _types[_placing]
 	var sz := placement_size()
-	var c: Dictionary = settlement.get_build_cost(_placing, sz.x, sz.y, _place_foundation)
+	if _plan_active:   # M25
+		return "Planlegg %s %d×%d: velg til høyre og trykk Bygg (Enter). Esc forkaster." % [
+			t["name"], _plan_size.x, _plan_size.y]
+	if _marking:
+		sz = _mark_rect().size
+	var c: Dictionary = settlement.get_build_cost(_placing, sz.x, sz.y, plan_options())
 	var parts: Array[String] = ["%d tømmer" % c["timber"]]
 	if c["stone"] > 0:
 		parts.append("%d stein" % c["stone"])
-	parts.append("grunnmur" if _place_foundation or t["cost_stone"] > 0 else
-		"uten grunnmur" if t["foundation_ok"] else "(ingen grunnmur)")
-	var text := "%s %d×%d: %s – Q/E bredde, Z/C dybde, R snu, F grunnmur" % [t["name"], sz.x, sz.y, ", ".join(parts)]
+	var drag := int(t["min_w"]) != int(t["max_w"]) or int(t["min_h"]) != int(t["max_h"])
+	var text := "%s %d×%d: %s – %s tomta, R snur" % [t["name"], sz.x, sz.y, ", ".join(parts),
+		"dra for å merke" if drag else "klikk for å merke"]
 	var hz := hazard_text(settlement.get_hazard(_preview_tile.x, _preview_tile.y, sz.x, sz.y))   # M17
 	if hz != "":
 		text += ". " + hz
 	if reason == "":
-		return text + ". Venstreklikk plasserer, høyreklikk eller Esc avbryter."
+		return text + ". Esc avbryter."
 	return text + ". " + reason.left(1).to_upper() + reason.substr(1) + "."
 
 
@@ -918,9 +947,211 @@ func _refresh_placement() -> void:
 
 
 func cancel_placement() -> void:
+	discard_plan()
+	_marking = false
 	_placing = ""
 	status.text = ""
 	preview.queue_redraw()
+
+
+# ---- M25: byggeplan med valg ------------------------------------------------------------------
+const OPT_FOUNDATION := 1
+const OPT_STONE := 2
+const OPT_FLOORS := 4
+const OPT_MANURE := 8
+const PLAN_OPTIONS := [
+	[OPT_FOUNDATION, "Grunnmur", "Bygget står på stein: holder dobbelt så lenge, og flom gjør halv skade."],
+	[OPT_STONE, "Steinvegger", "Vegger av stein i stedet for tømmer: lite tømmer, mye stein og mer arbeid. Grunnmur følger med, og bygget holder tre ganger så lenge."],
+	[OPT_FLOORS, "To etasjer", "Dobbelt så mange senger eller dobbel lagerplass (høyloft i fjøset), for 1,7 × materialer og 1,8 × arbeid. Et hus bruker mer ved."],
+	[OPT_MANURE, "Møkkakjeller", "Kyrne gir møkk om vinteren. Om våren bærer åkerfolket den ut, og gjødslet åker og slåtteng gir 30 % mer."],
+]
+
+
+## «steinvegger, to etasjer» for valgene i bitsettet
+static func option_names(o: int) -> String:
+	var out: Array[String] = []
+	for opt in PLAN_OPTIONS:
+		if (o & int(opt[0])) != 0:
+			out.append(String(opt[1]).to_lower())
+	return ", ".join(out)
+
+
+func _make_plan_panel() -> void:
+	var box: VBoxContainer = $UI/Plan/VBox/Actions/Options
+	for opt in PLAN_OPTIONS:
+		var c := CheckBox.new()
+		c.text = opt[1]
+		c.tooltip_text = opt[2]
+		c.focus_mode = Control.FOCUS_NONE
+		var bit: int = opt[0]
+		c.toggled.connect(func(on: bool): set_plan_option(bit, on))
+		box.add_child(c)
+		plan_checks[bit] = c
+	plan_build_button.pressed.connect(confirm_plan)
+	plan_discard_button.pressed.connect(discard_plan)
+	$UI/Plan/VBox/Header/Close.pressed.connect(discard_plan)
+
+
+## Valgene for byggtypen som plasseres (bare de typen har)
+func plan_options() -> int:
+	if _placing == "" or not _types.has(_placing):
+		return 0
+	return int(_plan_options.get(_placing, 0)) & int(_types[_placing].get("options", 0))
+
+
+func set_plan_option(bit: int, on: bool) -> void:
+	if _placing == "" or (int(_types[_placing].get("options", 0)) & bit) == 0:
+		return
+	var o := int(_plan_options.get(_placing, 0))
+	_plan_options[_placing] = o | bit if on else o & ~bit
+	_update_plan_panel()
+	if not _plan_active:
+		_refresh_placement()
+
+
+## Merket tomt: venstre knapp ned i _mark_from, musa i _mark_to. Størrelsen holdes innenfor typens grenser
+## (begge retninger), og tomta vokser fra startruta mot musa.
+func _mark_rect() -> Rect2i:
+	var t: Dictionary = _types[_placing]
+	var dx := absi(_mark_to.x - _mark_from.x) + 1
+	var dy := absi(_mark_to.y - _mark_from.y) + 1
+	var a := Vector2i(clampi(dx, t["min_w"], t["max_w"]), clampi(dy, t["min_h"], t["max_h"]))
+	var b := Vector2i(clampi(dx, t["min_h"], t["max_h"]), clampi(dy, t["min_w"], t["max_w"]))
+	var sz := a if absi(a.x - dx) + absi(a.y - dy) <= absi(b.x - dx) + absi(b.y - dy) else b
+	var x := _mark_from.x if _mark_to.x >= _mark_from.x else _mark_from.x - sz.x + 1
+	var y := _mark_from.y if _mark_to.y >= _mark_from.y else _mark_from.y - sz.y + 1
+	return Rect2i(Vector2i(x, y), sz)
+
+
+func _begin_mark(p: Vector2) -> void:
+	discard_plan()
+	_marking = true
+	_mark_from = Vector2i(int(floor(p.x)), int(floor(p.y)))
+	_mark_to = _mark_from
+	preview.queue_redraw()
+
+
+## Slipp: et klikk på stedet bruker valgt størrelse midt under musa; et drag merker rektangelet
+func _end_mark(p: Vector2) -> void:
+	if not _marking:
+		return
+	_marking = false
+	_mark_to = Vector2i(int(floor(p.x)), int(floor(p.y)))
+	var r := Rect2i(_placement_tile(p), placement_size())
+	if _mark_to != _mark_from:
+		r = _mark_rect()
+		# Neste klikk bruker samme størrelse
+		var t: Dictionary = _types[_placing]
+		_place_turned = not (r.size.x >= int(t["min_w"]) and r.size.x <= int(t["max_w"]) and
+			r.size.y >= int(t["min_h"]) and r.size.y <= int(t["max_h"]))
+		_place_w = r.size.y if _place_turned else r.size.x
+		_place_d = r.size.x if _place_turned else r.size.y
+	open_plan(r.position, r.size)
+
+
+## Åpner planvinduet for en merket tomt; false (og grunnen i statuslinja) om bygget ikke kan stå der
+func open_plan(tile: Vector2i, sz: Vector2i) -> bool:
+	if settlement == null or _placing == "":
+		return false
+	var reason := settlement.get_place_reason(_placing, tile.x, tile.y, sz.x, sz.y)
+	if not settlement.can_place(_placing, tile.x, tile.y, sz.x, sz.y):
+		_preview_tile = tile
+		status.text = placement_status(reason if reason != "" else "kan ikke stå her")
+		preview.queue_redraw()
+		return false
+	_plan_active = true
+	_plan_tile = tile
+	_plan_size = sz
+	select_person(-1)
+	select_building(-1)
+	plan_panel.visible = true
+	_update_plan_panel()
+	status.text = placement_status()
+	preview.queue_redraw()
+	return true
+
+
+func is_planning() -> bool:
+	return _plan_active
+
+
+## «Bygg»: planen blir en byggetomt med valgene (kommando, utføres neste tick); man kan merke neste tomt straks
+func confirm_plan() -> bool:
+	if not _plan_active or settlement == null:
+		return false
+	var ok := settlement.can_place(_placing, _plan_tile.x, _plan_tile.y, _plan_size.x, _plan_size.y)
+	if ok:
+		settlement.place_building(_placing, _plan_tile.x, _plan_tile.y, _plan_size.x, _plan_size.y, plan_options())
+	discard_plan()
+	status.text = ("Byggetomta er lagt ut. " if ok else "Plassen er ikke ledig lenger. ") + placement_status()
+	return ok
+
+
+func discard_plan() -> void:
+	if not _plan_active:
+		return
+	_plan_active = false
+	plan_panel.visible = false
+	if _placing != "":
+		_refresh_placement()
+	preview.queue_redraw()
+
+
+## Planvinduet: kostnad og hva bygget gir med valgene; avkrysningene står fast (de typen ikke har, er grå)
+func _update_plan_panel() -> void:
+	if not _plan_active or _placing == "":
+		return
+	var t: Dictionary = _types[_placing]
+	var allowed := int(t.get("options", 0))
+	var o := plan_options()
+	for bit in plan_checks:
+		var c: CheckBox = plan_checks[bit]
+		var forced: bool = bit == OPT_FOUNDATION and ((o & OPT_STONE) != 0 or int(t["cost_stone"]) > 0)
+		c.disabled = (allowed & bit) == 0 or forced
+		c.set_pressed_no_signal((o & bit) != 0 or forced)
+		var tip: String = PLAN_OPTIONS.filter(func(x): return int(x[0]) == bit)[0][2]
+		c.tooltip_text = tip if (allowed & bit) != 0 else "Ikke for %s." % String(t["name"]).to_lower()
+	plan_title.text = "Planlegg %s" % t["name"]
+	plan_text.text = "\n".join(plan_lines())
+
+
+func plan_lines() -> Array[String]:
+	var t: Dictionary = _types[_placing]
+	var c: Dictionary = settlement.get_build_cost(_placing, _plan_size.x, _plan_size.y, plan_options())
+	var lines: Array[String] = ["%s %d×%d" % [t["name"], _plan_size.x, _plan_size.y]]
+	var cost: Array[String] = []
+	if int(c["timber"]) > 0:
+		cost.append("%d tømmer" % c["timber"])
+	if int(c["stone"]) > 0:
+		cost.append("%d stein" % c["stone"])
+	lines.append("Koster: %s" % (", ".join(cost) if not cost.is_empty() else "ingenting"))
+	if int(c["work"]) > 0:
+		lines.append("Arbeid: %d" % c["work"])
+	lines.append("")
+	var gives: Array[String] = []
+	if int(c["beds"]) > 0:
+		gives.append("%d senger" % c["beds"])
+	if int(c["store"]) > 0:
+		gives.append("lagerplass %d" % c["store"])
+	if int(c["cows_capacity"]) > 0:
+		gives.append("plass til %d kyr" % c["cows_capacity"])
+	if int(c["hay_capacity"]) > 0:
+		gives.append("høyloft %d" % c["hay_capacity"])
+	if int(c["slots"]) > 0:
+		gives.append("%d arbeidsplasser" % c["slots"])
+	if not gives.is_empty():
+		lines.append("Gir: " + ", ".join(gives))
+	if float(c["life_years"]) > 0.0:
+		lines.append("Holder: om lag %d år uten vedlikehold" % roundi(float(c["life_years"])))
+	if float(c["burn"]) > 1.0:
+		lines.append("Ved: %s × så mye som ett hus i én etasje" % String.num(float(c["burn"]), 1).replace(".", ","))
+	if int(c["manure_capacity"]) > 0:
+		lines.append("Møkkakjeller: opptil %d møkk om vinteren, gjødsel som gir åker og slåtteng %d %% mer" % [
+			c["manure_capacity"], roundi(float(c["manure_bonus"]) * 100.0)])
+	var hz := hazard_text(settlement.get_hazard(_plan_tile.x, _plan_tile.y, _plan_size.x, _plan_size.y))
+	if hz != "":
+		lines.append(hz)
+	return lines
 
 
 func is_placing() -> bool:
@@ -939,7 +1170,7 @@ func place_at(tile: Vector2i) -> bool:
 	var sz := placement_size()
 	if settlement == null or _placing == "" or not settlement.can_place(_placing, tile.x, tile.y, sz.x, sz.y):
 		return false
-	settlement.place_building(_placing, tile.x, tile.y, sz.x, sz.y, _place_foundation)
+	settlement.place_building(_placing, tile.x, tile.y, sz.x, sz.y, plan_options())
 	return true
 
 
@@ -1213,8 +1444,15 @@ func _update_building_panel() -> void:
 		buy_cow_button.text = "Kjøp ku (%d korn)%s" % [_cow_price, "" if why == "" else " – " + why.to_lower()]
 	var lines: Array[String] = [b["name"], "Status: %s%s" % ["byggetomt" if b["state"] == "tomt" else "ferdig",
 		" (%d×%d)" % [b["w"], b["h"]]]]
+	var chosen := option_names(int(b.get("options", 0)) & ~OPT_FOUNDATION)   # M25: grunnmur står i tilstanden
+	if chosen != "":
+		lines.append("Bygd med: " + chosen)
 	if b["state"] == "ferdig":
 		lines.append_array(condition_lines(b))
+	if b.get("manure_cellar", false):
+		lines.append("Møkk i kjelleren: %d/%d" % [b["manure"], b["manure_capacity"]])
+	if int(b.get("manure_need", 0)) > 0 and b["state"] == "ferdig":
+		lines.append("Gjødslet i år: %d/%d møkk" % [b["fertilized"], b["manure_need"]])
 	var hz := hazard_text(settlement.get_hazard(b["x"], b["y"], b["w"], b["h"]))   # M17
 	if hz != "":
 		lines.append(hz)
@@ -1322,9 +1560,19 @@ func _draw_preview() -> void:
 	if _placing == "" or settlement == null:
 		return
 	var sz := placement_size()
-	var ok := settlement.can_place(_placing, _preview_tile.x, _preview_tile.y, sz.x, sz.y)
+	var at := _preview_tile
+	if _marking:   # M25: tomta som merkes
+		var mr := _mark_rect()
+		at = mr.position
+		sz = mr.size
+	elif _plan_active:
+		at = _plan_tile
+		sz = _plan_size
+	var ok := settlement.can_place(_placing, at.x, at.y, sz.x, sz.y)
 	var col := Color(0.3, 0.9, 0.3, 0.45) if ok else Color(0.95, 0.25, 0.2, 0.45)
-	var r := Rect2(Vector2(_preview_tile), Vector2(sz))
+	if _plan_active:   # planen: gull, ikke byggetomt ennå
+		col = Color(0.95, 0.78, 0.3, 0.35)
+	var r := Rect2(Vector2(at), Vector2(sz))
 	preview.draw_rect(r, col)
 	preview.draw_rect(r, Color(col, 0.9), false, 0.12)
 	var reach: int = _types[_placing].get("guard_reach", 0)   # M19: vollens vernområde
@@ -1623,7 +1871,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
 			_zoom(1.0 / 1.15)
 		elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed and _placing != "":
-			cancel_placement()
+			if _plan_active or _marking:   # M25: forkast planen først, så avbryt
+				_marking = false
+				discard_plan()
+				preview.queue_redraw()
+			else:
+				cancel_placement()
+		elif event.button_index == MOUSE_BUTTON_LEFT and not event.pressed and _marking:
+			_end_mark(get_global_mouse_position())
 		elif event.button_index in [MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
 			_dragging = event.pressed
 		elif event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
@@ -1631,6 +1886,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion:
 		if _dragging:
 			camera.position -= event.relative / camera.zoom
+		if _marking:
+			var mp := get_global_mouse_position()
+			var to := Vector2i(int(floor(mp.x)), int(floor(mp.y)))
+			if to != _mark_to:
+				_mark_to = to
+				var mr := _mark_rect()
+				status.text = placement_status(settlement.get_place_reason(_placing, mr.position.x, mr.position.y,
+					mr.size.x, mr.size.y))
+				preview.queue_redraw()
 		_show_hover()
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if pause_panel.visible:
@@ -1643,6 +1907,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_ESCAPE:
 				if family_tree_panel.visible:
 					show_family_tree(-1)
+				elif _plan_active:
+					discard_plan()
 				elif _placing != "":
 					cancel_placement()
 				elif _settle_mode:
@@ -1685,7 +1951,7 @@ func _left_click(p: Vector2) -> void:
 	elif _settle_mode:
 		settle_at(Vector2i(int(p.x), int(p.y)))
 	elif settlement != null and _placing != "":
-		place_at(_placement_tile(p))
+		_begin_mark(p)   # M25: slippes i _end_mark
 	elif settlement != null:
 		# Klikkradius i ruter: minst 1,5 rute, og minst ca. 6 piksler på skjermen
 		var person := settlement.get_person_at(p.x, p.y, maxf(1.5, 6.0 / camera.zoom.x))
@@ -1711,7 +1977,7 @@ func _process(delta: float) -> void:
 		_update_clock()
 		_apply_object_changes()
 		carry_layer.queue_redraw()
-		if _placing != "":
+		if _placing != "" and not _marking and not _plan_active:
 			var tile := _placement_tile(get_global_mouse_position())
 			if tile != _preview_tile:
 				_preview_tile = tile

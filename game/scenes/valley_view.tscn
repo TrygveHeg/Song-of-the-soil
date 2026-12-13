@@ -312,6 +312,91 @@ focus_mode = 0
 theme_type_variation = &"DangerButton"
 text = "Riv"
 
+[node name="Plan" type="PanelContainer" parent="UI"]
+visible = false
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -358.0
+offset_top = 8.0
+offset_right = -8.0
+offset_bottom = 640.0
+grow_horizontal = 0
+
+[node name="VBox" type="VBoxContainer" parent="UI/Plan"]
+layout_mode = 2
+
+[node name="Header" type="HBoxContainer" parent="UI/Plan/VBox"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="UI/Plan/VBox/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"TitleLabel"
+clip_text = true
+
+[node name="Close" type="Button" parent="UI/Plan/VBox/Header"]
+layout_mode = 2
+focus_mode = 0
+tooltip_text = "Forkast planen (Esc)"
+text = "✕"
+
+[node name="Sep" type="HSeparator" parent="UI/Plan/VBox"]
+layout_mode = 2
+
+[node name="Body" type="ScrollContainer" parent="UI/Plan/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Inset" type="PanelContainer" parent="UI/Plan/VBox/Body"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_type_variation = &"InsetPanel"
+
+[node name="Text" type="Label" parent="UI/Plan/VBox/Body/Inset"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 0
+autowrap_mode = 3
+
+[node name="Sep2" type="HSeparator" parent="UI/Plan/VBox"]
+layout_mode = 2
+
+[node name="Actions" type="VBoxContainer" parent="UI/Plan/VBox"]
+layout_mode = 2
+
+[node name="OptionsLabel" type="Label" parent="UI/Plan/VBox/Actions"]
+layout_mode = 2
+theme_type_variation = &"SectionLabel"
+text = "Valg"
+
+[node name="Options" type="VBoxContainer" parent="UI/Plan/VBox/Actions"]
+layout_mode = 2
+
+[node name="Gap" type="Control" parent="UI/Plan/VBox/Actions"]
+custom_minimum_size = Vector2(0, 18)
+layout_mode = 2
+
+[node name="Row" type="HBoxContainer" parent="UI/Plan/VBox/Actions"]
+layout_mode = 2
+
+[node name="Build" type="Button" parent="UI/Plan/VBox/Actions/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+tooltip_text = "Gjør planen til en byggetomt (Enter)"
+text = "Bygg"
+
+[node name="Discard" type="Button" parent="UI/Plan/VBox/Actions/Row"]
+custom_minimum_size = Vector2(110, 0)
+layout_mode = 2
+focus_mode = 0
+theme_type_variation = &"DangerButton"
+tooltip_text = "Forkast planen (Esc)"
+text = "Forkast"
+
 [node name="Resources" type="Label" parent="UI"]
 visible = false
 anchors_preset = 5

@@ -11,6 +11,10 @@ namespace sots {
 
 struct Valley;
 
+// M25: byggevalg i planvinduet (bitsett); grunnmur = 1, så det gamle flagget «grunnmur» gjelder fortsatt
+enum BuildOption : int { kOptFoundation = 1, kOptStone = 2, kOptFloors = 4, kOptManure = 8 };
+constexpr int kOptAll = kOptFoundation | kOptStone | kOptFloors | kOptManure;
+
 // Fra game/data/buildings.json (sendt inn fra Godot); default_building_types() har samme verdier
 struct BuildingType {
     std::string id, name;
@@ -48,6 +52,7 @@ struct BuildingType {
     int guard = 0, guard_reach = 0;   // M19: voll – 1 verner mot flom, 2 mot skred, innen guard_reach ruter
     // M11: grenser for byggets størrelse (0 = fast, lik w/h); bygget kan snus (bredde og dybde byttes)
     int min_w = 0, max_w = 0, min_h = 0, max_h = 0;
+    int options = -1;   // M25: valg som kan tas (bitsett BuildOption); -1 = bare grunnmur (om foundation_ok)
 
     int lo_w() const { return min_w > 0 ? min_w : w; }
     int hi_w() const { return max_w > 0 ? max_w : w; }
@@ -62,6 +67,13 @@ struct BuildingType {
 
     // M11: grunnmur kan velges for tømmerbygg uten stein (ikke hesje eller åker); steinbygg har den alltid
     bool foundation_ok() const { return cost_timber > 0 && cost_stone == 0 && !hay_rack && !field; }
+    // M25: valgene typen tilbyr (grunnmur bare for tømmerbygg uten stein, steinvegger bare for bygg med tømmer)
+    int allowed_options() const {
+        int o = options < 0 ? kOptFoundation : options & kOptAll;
+        if (!foundation_ok()) o &= ~kOptFoundation;
+        if (cost_timber <= 0) o &= ~kOptStone;
+        return o;
+    }
 
     Good crop_good() const { return meadow ? Good::Grass : Good::Grain; }   // M10: slått gras er gras
 
@@ -134,6 +146,17 @@ struct Building {
     int repair_reserved = 0;
     bool decay_warned = false;
     float grazed = 0;                       // M12: slåtteng: andel av årets gras som kyrne hjemme har beitet
+    // M25: valgene fra planvinduet, møkk i fjøsets kjeller (og reservert for bæring, og påbegynt), og gjødsling
+    // på åker og slåtteng i år (og på vei)
+    bool stone_walls = false, manure_cellar = false;
+    int floors = 1;
+    int manure = 0, manure_reserved = 0;
+    float manure_acc = 0;
+    int fertilized = 0, fertilize_reserved = 0;
+    int options() const {
+        return (foundation ? kOptFoundation : 0) | (stone_walls ? kOptStone : 0) | (floors > 1 ? kOptFloors : 0) |
+               (manure_cellar ? kOptManure : 0);
+    }
 };
 
 // Plasseringsregel: innenfor kartet, framkommelig, ikke vann/elv, ingen steinblokk, helning <= max_slope,

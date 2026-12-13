@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.45
+# Song Of The Soil – Designdokument v0.46
 
 *Sist oppdatert: 10. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -279,6 +279,7 @@ Etter MVP:
 23. **M22 – Utforsker:** Ressursene (forekomster, stein, fisk, torv, vilt) er ukjente utenfor nærområdet til noen har vært der. En utforskerbu gir jobben å lete; utforskeren går til nærmeste ukjente område, gjør det kjent og melder funn. Kontinentkartet viser ikke lenger ressurser. *(Ønske fra Trygve, v0.38.)* ✅ Ferdig i v0.39.
 24. **M23 – Lik, begravelse og gravplass:** De døde blir liggende som lik. En gravplass lages automatisk og holder oversikt over de gravlagte. En ledig bærer liket dit og graver; nær familie og husstand følger og får sorgen lettet. Uten folk til å begrave råtner likene (humøret synker), og etter 40 dager blir de til jord. *(Ønske fra Trygve, v0.42.)* ✅ Ferdig i v0.43.
 25. **M24 – Arbeidsprioriteter:** Fellesarbeidet (begravelse, ved til husene, korn, høy, byggevarer, bygging, vedlikehold, rydding, varer til lager) får prioritet av/lav/vanlig/høy som spilleren setter. Høy betyr at også folk med fast arbeid hjelper til. *(Ønske fra Trygve etter prøvespilling, v0.44: kornet ble båret inn mens høyet ble liggende på hesjene.)* ✅ Ferdig i v0.44.
+26. **M25 – Byggeplan med valg:** Tomta merkes først (dra et rektangel), så velges hvordan bygget skal være (grunnmur, steinvegger, to etasjer, møkkakjeller i fjøset …) med levende pris og fordeler, og «Bygg» starter byggingen. Møkk fra fjøset gjødsler åker og slåtteng. *(Ønske fra Trygve, v0.46, etter SoS.)* ✅ Ferdig i v0.46.
 
 ## Regel for endringer
 
@@ -329,6 +330,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.43:** M23 ferdig: lik der man døde, gravplass (5×5) legges ut av bygda, bærer og graver, følget (nær familie og husstand) legger ned arbeidet og får sorgen halvert, råtnende lik senker humøret, jord etter 40 dager. Fra prøvespilling: en tomt som venter på stein får den fra steinbruddet før rydding og annet arbeid, og steinbryterne bærer selv når stakken er full. Neste milepæl er ikke satt.
 - **v0.44:** Ny M24 Arbeidsprioriteter (ønske fra Trygve). Design: `docs/superpowers/specs/2026-12-29-m24-arbeidsprioriteter-design.md`.
 - **v0.45:** Vinduer som står stille (ønske fra Trygve, etter SoS): faste vindusstørrelser, tittellinje med lukkeknapp, knapper samlet nederst og «Riv» med spørsmål, byggemeny som verktøylinje med kategorier, vinduer langs kanten. Design: `docs/superpowers/specs/2026-12-30-vinduer-design.md`. ✅ Ferdig.
+- **v0.46:** Ny M25 Byggeplan med valg (ønske fra Trygve). Design: `docs/superpowers/specs/2026-12-31-m25-byggeplan-design.md`. ✅ Ferdig.
 
 ## Åpne spørsmål
 

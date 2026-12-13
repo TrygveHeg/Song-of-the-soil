@@ -22,7 +22,7 @@ void Settlement::decay_day() {
     for (size_t k = 0; k < buildings_.size(); ++k) {
         Building& b = buildings_[k];
         if (b.state != BuildingState::Done || cost_timber(b) <= 0) continue;
-        const float life = b.foundation ? p_.life_founded_years : p_.life_bare_years;
+        const float life = life_years(b);   // M25: steinvegger holder lengst
         b.condition -= 1.f / (life * 365.f);
         if (b.condition <= 0.f) {
             b.condition = 0.f;

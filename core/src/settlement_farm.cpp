@@ -49,6 +49,7 @@ void Settlement::field_day_tick() {
     for (Building& b : buildings_) {
         const BuildingType& t = types_[b.type];
         if (!t.field || b.state != BuildingState::Done) continue;
+        if (d == 0) b.fertilized = 0;   // M25: gjødslingen gjelder ett år
         if (d >= frost_day_of(b)) {
             // Frosten tar alt som står; den som sår eller høster en rute, får ingenting når hun er ferdig
             int lost = 0;
@@ -97,7 +98,34 @@ bool Settlement::job_farmer(int id, Building& b) {
         request_path(id, tile);
         return true;
     }
-    return false;
+    return job_manure(id, b);   // M25: 3. gjødsle
+}
+
+// M25: fra såstart til manure_last_day henter åkerfolket møkk fra nærmeste fjøs med møkk til eget jordstykke
+bool Settlement::job_manure(int id, Building& f) {
+    Agent& a = agents_[id];
+    const int d = day_of_year();
+    if (d < sow_start_day() || d > p_.manure_last_day) return false;
+    const int want = manure_need(f) - f.fertilized - f.fertilize_reserved;
+    if (want <= 0) return false;
+    int best = -1;
+    float best_d = 0;
+    for (const Building& o : buildings_) {
+        if (o.state != BuildingState::Done || !o.manure_cellar || o.unreachable_until > tick_) continue;
+        if (o.manure - o.manure_reserved <= 0) continue;
+        const float dx = o.x + o.w * 0.5f - a.x, dy = o.y + o.h * 0.5f - a.y, dd = dx * dx + dy * dy;
+        if (best < 0 || dd < best_d) { best = o.id; best_d = dd; }
+    }
+    if (best < 0) return false;
+    Building& barn = buildings_[best];
+    const int tile = access_tile(barn, a.x, a.y);
+    if (tile < 0) return false;
+    const int n = std::min({p_.manure_carry, want, barn.manure - barn.manure_reserved});
+    barn.manure_reserved += n;
+    f.fertilize_reserved += n;
+    a.job = Job{JobKind::FetchManure, tile, barn.id, f.id, 0, 0, n};
+    request_path(id, tile);
+    return true;
 }
 
 bool Settlement::job_from_field(int id) {
@@ -137,7 +165,7 @@ void Settlement::burn_tick() {
     const float per_tick = p_.burn_per_cold * c / static_cast<float>(ticks_per_day());   // M11: × arealet
     for (Building& b : buildings_) {
         if (b.state != BuildingState::Done || types_[b.type].housing <= 0 || b.household < 0) continue;
-        b.burn_acc += per_tick * area_factor(b);
+        b.burn_acc += per_tick * area_factor(b) * (b.floors > 1 ? p_.floors_burn : 1.f);   // M25: to etasjer
         if (b.burn_acc < 1.f) continue;
         if (b.firewood > 0) {
             --b.firewood;

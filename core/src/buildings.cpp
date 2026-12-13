@@ -19,6 +19,16 @@ std::vector<BuildingType> with_sizes(std::vector<BuildingType> v) {
         t.min_h = t.max_h = t.h;
         for (const Range& r : ranges)
             if (t.id == r.id) { t.min_w = r.min_w; t.max_w = r.max_w; t.min_h = r.min_h; t.max_h = r.max_h; }
+        // M25: byggevalg (som i buildings.json); de andre får bare grunnmur
+        struct Opt { const char* id; int options; };
+        static const Opt opts[] = {
+            {"tommerhus", kOptFoundation | kOptStone | kOptFloors}, {"vedskjul", kOptFoundation | kOptStone},
+            {"kornlave", kOptStone | kOptFloors}, {"stabbur", kOptStone | kOptFloors},
+            {"fjos", kOptFoundation | kOptStone | kOptFloors | kOptManure}, {"fiskebu", kOptFoundation | kOptStone},
+            {"utforskerbu", kOptFoundation | kOptStone},
+        };
+        for (const Opt& o : opts)
+            if (t.id == o.id) t.options = o.options;
     }
     return v;
 }

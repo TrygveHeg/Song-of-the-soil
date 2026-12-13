@@ -38,7 +38,8 @@ enum class JobKind : uint8_t { None, Deliver, PickupGround, Fell, HaulToSite, Bu
                                Sow, Harvest, HaulFromStack, FetchTimber, Chop, HaulFirewood, Quarry,
                                FetchHay, Milk, HangHay, Repair, Fish /* M14 */, Explore /* M22 */,
                                Bury /* M23: building = gravplass, dest_building = lik */,
-                               Mourn /* M23: building = gravplass, dest_building = lik */ };
+                               Mourn /* M23: building = gravplass, dest_building = lik */,
+                               FetchManure /* M25: building = fjøs, dest_building = åker eller slåtteng */ };
 struct Job {
     JobKind kind = JobKind::None;
     int target = -1, building = -1, dest_building = -1;
@@ -227,6 +228,14 @@ struct SettlementParams {
     // M12: kyr hjemme beiter på slåttengene fra graze_start til vinteren (gras per ku per dag)
     int graze_start = 60;
     float graze_per_cow_day = 0.5f;
+    // M25: byggevalg – steinvegger (tømmer × stone_timber, stein + tømmer × stone_from_timber, arbeid × stone_work,
+    // levetid × stone_life), to etasjer (materialer × floors_cost, arbeid × floors_work, ved × floors_burn) og
+    // møkkakjeller (møkk per ku per vinterdag, høyst manure_capacity; gjødsling 1 møkk per manure_tiles ruter gir
+    // manure_bonus mer avling; møkka spres fra såstart til manure_last_day, manure_carry per bør)
+    float stone_timber = 0.25f, stone_from_timber = 0.75f, stone_work = 1.5f, stone_life = 3.f;
+    float floors_cost = 1.7f, floors_work = 1.8f, floors_burn = 1.5f;
+    float manure_per_cow_day = 0.25f, manure_bonus = 0.3f;
+    int manure_capacity = 200, manure_tiles = 4, manure_last_day = 120, manure_carry = 5;
     int fell_base = 60, fell_per_size = 8, assign_interval = 20;
     int unreachable_ticks = 2000, job_max_expansions = 100000, start_store_search = 30;
     float max_build_slope = 0.3f;
@@ -292,7 +301,7 @@ public:
 
     void command_all_go(int x, int y);  // feilsøking; utføres ved starten av neste step()
     // utføres neste tick og sjekkes på nytt; M11: størrelse (-1 = typens) og grunnmur
-    void command_place(int type, int x, int y, int w = -1, int h = -1, bool foundation = false);
+    void command_place(int type, int x, int y, int w = -1, int h = -1, int options = 0);   // M25: options = BuildOption
     void command_set_workers(int building, int n);
     // M7: rive (settlement_build.cpp). Grunnen er tom når bygget kan rives.
     void command_demolish(int building);
@@ -394,7 +403,12 @@ public:
     float area_factor(const Building& b) const;
     int scaled(const Building& b, int base) const;    // base > 0 ? max(1, lround(base · f)) : 0
     // M11: kostnad for type i størrelse w×h, med eller uten grunnmur (stein ⌈w·h/2⌉, arbeid + 5·w·h)
-    BuildCost build_cost(int type, int w, int h, bool foundation) const;
+    // M25: options er bitsett BuildOption (true = grunnmur som før); valg typen ikke har, ses bort fra
+    BuildCost build_cost(int type, int w, int h, int options) const;
+    Building plan_building(int type, int w, int h, int options) const;   // M25: tenkt bygg (kostnad og kapasitet)
+    float life_years(const Building& b) const;        // M25: år fra nytt til falt sammen uten vedlikehold
+    int manure_need(const Building& field) const;     // M25: møkk for full gjødsling
+    float manure_factor(const Building& field) const; // M25: 1 + bonus × gjødslet andel
     int cost_timber(const Building& b) const;
     int cost_stone(const Building& b) const;          // typens stein skalert pluss grunnmursteinen
     int work_of(const Building& b) const;
@@ -453,6 +467,7 @@ public:
     void debug_reserve_out(int building, Good g, int n) { buildings_[building].stock_reserved_out[gi(g)] += n; }
     void debug_add(int building, Good g, int n);       // M9, bare for tester: varer i et lager (føres som produsert)
     void debug_set_hay(int building, int n);           // M9, bare for tester: høy i et fjøs (føres som produsert)
+    void debug_set_manure(int building, int n) { buildings_[building].manure = n; }   // M25, bare for tester
     void debug_set_rack(int building, int grass, float dryness);   // M10, bare for tester: gras på hesje eller i
                                                        // slåttengstakk (føres som produsert)
     void debug_set_condition(int building, float c) { buildings_[building].condition = c; }   // M11, bare for tester
@@ -516,7 +531,7 @@ public:
 
 private:
     enum class CommandKind : uint8_t { AllGo, Place, SetWorkers, Demolish, BuyCow /* M21 */, SetPriority /* M24 */ };
-    struct Command { CommandKind kind; int a, b, c, d = -1, e = -1, f = 0; };   // M11: Place: d, e = størrelse, f = grunnmur
+    struct Command { CommandKind kind; int a, b, c, d = -1, e = -1, f = 0; };   // M11: Place: d, e = størrelse, f = valg (M25)
 
     int region_at(float x, float y) const;
     void update_idle(int id);
@@ -524,7 +539,7 @@ private:
     void process_paths();
     void set_idle(Agent& a);
     void apply_command(const Command& c);
-    bool place_building(int type, int x, int y, int w = -1, int h = -1, bool foundation = false);   // uten kø; false om
+    bool place_building(int type, int x, int y, int w = -1, int h = -1, int options = 0);   // uten kø; false om
                                                                                                     // regelen ikke holder
     void remove_object(size_t i);                    // fjerner objekt, oppdaterer kost og endringsliste
     // Flytt nybyggere ut av ruter som er blitt stengt; foretrekk ruter i område region (bygget lå der)
@@ -559,7 +574,9 @@ private:
 
     // Åker (settlement_farm.cpp)
     void field_day_tick();                            // modning og frost, én gang per dag
-    bool job_farmer(int id, Building& b);             // høste → så; false om ingenting å gjøre
+    bool job_farmer(int id, Building& b);             // høste → så → gjødsle; false om ingenting å gjøre
+    bool job_manure(int id, Building& field);         // M25: hente møkk fra et fjøs til eget jordstykke
+    void apply_options(Building& b, int options) const;   // M25
     bool job_from_field(int id);                      // arbeidsfolk: korn fra åkerstakk → lager
     // Ved (settlement_farm.cpp)
     void burn_tick();                                 // husene brenner ved når det er kaldt

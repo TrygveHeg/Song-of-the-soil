@@ -162,6 +162,10 @@ void Settlement::release_job(Agent& a) {
             --buildings_[j.building].graves_reserved;
             break;
         }
+        case JobKind::FetchManure:   // M25: møkk som bæres, er borte (den er ingen vare)
+            if (j.stage == 0) buildings_[j.building].manure_reserved -= j.amount;
+            buildings_[j.dest_building].fertilize_reserved -= j.amount;
+            break;
         case JobKind::HaulFirewood:
             if (j.stage == 0) {
                 Building& s = buildings_[j.building];
@@ -236,6 +240,7 @@ void Settlement::job_failed(int id) {
         case JobKind::HaulFirewood:
         case JobKind::HangHay:
         case JobKind::Repair:
+        case JobKind::FetchManure:   // M25
             mark_unreachable(j.stage == 0 ? j.building : j.dest_building);
             break;
         default:
@@ -800,6 +805,26 @@ void Settlement::arrive(int id) {
             j.amount = 0;
             return;
         }
+        case JobKind::FetchManure: {   // M25
+            if (j.stage == 0) {   // i fjøset: ta møkka og gå til jordstykket
+                Building& barn = buildings_[j.building];
+                barn.manure_reserved -= j.amount;
+                j.amount = std::min(j.amount, barn.manure);
+                barn.manure -= j.amount;
+                j.stage = 1;
+                Building& f = buildings_[j.dest_building];
+                const int tile = f.state == BuildingState::Done ? access_tile(f, a.x, a.y) : -1;
+                if (tile < 0 || j.amount <= 0) { release_job(a); end_job(id); return; }
+                j.target = tile;
+                request_path(id, tile);
+                return;
+            }
+            Building& f = buildings_[j.dest_building];
+            f.fertilize_reserved -= j.amount;
+            f.fertilized += j.amount;
+            end_job(id);
+            return;
+        }
         case JobKind::Mourn:   // M23: bli ved graven til gravferden er over
             a.state = AgentState::Working;
             j.ticks_left = std::max<int64_t>(1, needs_[id].mourn_until - tick_);
@@ -883,7 +908,7 @@ void Settlement::finish_work(int id) {
             b.sow_day[k] = static_cast<int16_t>(day_of_year());
         } else if (j.kind == JobKind::Harvest && b.field[k] == FieldTile::Ripe) {
             // M12: på slåttenga er det kyrne har beitet, borte; ruta kan være helt nedbeitet
-            const float base = t.yield_per_tile * v_->fertility[j.target] * year_yield();   // M18: årets avling
+            const float base = t.yield_per_tile * v_->fertility[j.target] * year_yield() * manure_factor(b);   // M18, M25
             const int n = t.meadow ? static_cast<int>(std::lround(base * (1.f - b.grazed)))
                                    : std::max(1, static_cast<int>(std::lround(base)));
             b.field[k] = FieldTile::Fallow;

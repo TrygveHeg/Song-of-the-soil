@@ -4134,7 +4134,7 @@ static std::pair<int, int> find_place_sized(const Settlement& s, int type, int x
 }
 
 // Plasser et bygg i valgt størrelse (og grunnmur) og gjør det ferdig; -1 om det ikke fant plass
-static int make_sized(Settlement& s, const char* id, int x0, int y0, int w, int h, int workers, bool foundation = false) {
+static int make_sized(Settlement& s, const char* id, int x0, int y0, int w, int h, int workers, int foundation = 0) {
     const int type = s.type_index(id);
     auto [x, y] = find_place_sized(s, type, x0, y0, w, h);
     if (x < 0) return -1;
@@ -6316,6 +6316,116 @@ static void test_work_priority() {
 }
 
 // ---- M19: vern mot farer ------------------------------------------------------------------
+// ---- M25: byggeplan med valg ---------------------------------------------------------------
+static void test_build_options_cost() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 5, calm_params(10));
+    CHECK(s.start(80, 80));
+    const int house = s.type_index("tommerhus"), barn = s.type_index("fjos"), grain = s.type_index("kornlave");
+    auto same = [](BuildCost a, int t, int st, int w) { return a.timber == t && a.stone == st && a.work == w; };
+    CHECK(same(s.build_cost(house, 3, 3, 0), 20, 0, 600));
+    CHECK(same(s.build_cost(house, 3, 3, kOptFoundation), 20, 5, 645));               // som før (M11)
+    CHECK(same(s.build_cost(house, 3, 3, kOptStone), 5, 20, 945));                    // steinvegger har grunnmur
+    CHECK(same(s.build_cost(house, 3, 3, kOptFloors), 34, 0, 1080));
+    CHECK(same(s.build_cost(house, 3, 3, kOptStone | kOptFloors), 9, 31, 1665));
+    CHECK(same(s.build_cost(house, 3, 3, kOptManure), 20, 0, 600));                   // ikke et valg for hus
+    CHECK(same(s.build_cost(barn, 4, 3, kOptManure), 20, 6, 560));
+    CHECK(same(s.build_cost(grain, 5, 4, kOptStone), 6, 30, 1200));                   // har grunnmur fra før
+    const auto& t = s.building_types();
+    CHECK(t[house].allowed_options() == (kOptFoundation | kOptStone | kOptFloors));
+    CHECK(t[barn].allowed_options() == kOptAll);
+    CHECK(t[grain].allowed_options() == (kOptStone | kOptFloors));
+    CHECK(t[s.type_index("lager")].allowed_options() == 0 && t[s.type_index("aker")].allowed_options() == 0);
+    CHECK(t[s.type_index("tommerhogst")].allowed_options() == kOptFoundation);
+    // Tenkt bygg: senger, lagerplass og levetid
+    const Building h2 = s.plan_building(house, 3, 3, kOptFloors), h1 = s.plan_building(house, 3, 3, 0);
+    CHECK(s.beds_of(h2) == 2 * s.beds_of(h1) && h2.floors == 2 && !h2.foundation);
+    const Building g2 = s.plan_building(grain, 5, 4, kOptFloors), g1 = s.plan_building(grain, 5, 4, 0);
+    CHECK(s.store_capacity(g2) == 2 * s.store_capacity(g1));
+    const Building b2 = s.plan_building(barn, 4, 3, kOptFloors | kOptManure);
+    CHECK(s.hay_capacity_of(b2) == 2 * s.hay_capacity_of(s.plan_building(barn, 4, 3, 0)) && b2.manure_cellar);
+    CHECK(s.cows_capacity_of(b2) == s.cows_capacity_of(s.plan_building(barn, 4, 3, 0)));
+    const Building st = s.plan_building(house, 3, 3, kOptStone);
+    CHECK(st.stone_walls && st.foundation && s.life_years(st) == 150.f && s.life_years(h1) == 4.f);
+    // Plassert med valg: kommandoen bærer dem fram, og valg typen ikke har, faller bort
+    const int a = make_sized(s, "tommerhus", 95, 80, 3, 3, 0, kOptStone | kOptFloors | kOptManure);
+    CHECK(a >= 0 && s.buildings()[a].stone_walls && s.buildings()[a].floors == 2 && !s.buildings()[a].manure_cellar);
+    CHECK(a >= 0 && s.cost_stone(s.buildings()[a]) == 31 && s.beds_of(s.buildings()[a]) == 16);
+}
+
+// Kyrne i et fjøs med møkkakjeller gir møkk om vinteren, høyst manure_capacity; uten kjeller ingenting
+static void test_manure_from_barn() {
+    PeopleData d = test_people_data();
+    SettlementParams p = barn_params();
+    Settlement s(mild_valley(), d, default_building_types(), 21, p);
+    CHECK(s.start(80, 80));
+    const int b = make_sized(s, "fjos", s.origin_x() + 14, s.origin_y(), 4, 3, 0, kOptManure);
+    const int plain = make_sized(s, "fjos", s.origin_x() - 14, s.origin_y(), 4, 3, 0);
+    CHECK(b >= 0 && plain >= 0);
+    if (b < 0 || plain < 0) return;
+    run_to_day(s, s.day_of_year() + 1);   // de løse kyrne går inn
+    s.debug_set_tick(tick_for_day(250));
+    s.debug_set_hay(b, 60);
+    s.debug_set_hay(plain, 60);
+    s.step();
+    const int cows = s.buildings()[b].cows;
+    CHECK(cows > 0);
+    run_to_day(s, 270);
+    const int m = s.buildings()[b].manure;
+    std::printf("møkk: %d kyr gir %d møkk på 20 vinterdager\n", cows, m);
+    CHECK(m >= static_cast<int>(cows * p.manure_per_cow_day * 18) && s.buildings()[plain].manure == 0);
+    s.debug_set_manure(b, p.manure_capacity - 1);
+    run_to_day(s, 290);
+    CHECK(s.buildings()[b].manure == p.manure_capacity);
+}
+
+// Åkerfolket bærer møkk fra fjøset til åkeren om våren, og full gjødsling gir manure_bonus mer korn
+static long long harvest_manured(bool manure, int* fertilized) {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 16);
+    CHECK(s.start(80, 80));
+    const int b = make_sized(s, "fjos", 95, 60, 4, 3, 0, kOptManure);
+    CHECK(b >= 0);
+    const int f = make_field(s, 95, 80, 4);
+    if (manure && b >= 0) s.debug_set_manure(b, 100);
+    s.debug_set_tick(tick_for_day(19));
+    s.step();
+    s.debug_set_year(YearKind::Normal);
+    while (s.day_of_year() < 160) s.step();
+    if (fertilized) *fertilized = f >= 0 ? s.buildings()[f].fertilized : 0;
+    CHECK(s.books_ok());
+    return s.produced(Good::Grain);
+}
+
+static void test_manure_on_field() {
+    int fert = 0, none = 0;
+    const long long with = harvest_manured(true, &fert), without = harvest_manured(false, &none);
+    std::printf("gjødsling: %d møkk på åkeren, %lld korn mot %lld uten\n", fert, with, without);
+    CHECK(fert == 16 && none == 0);   // 8×8 ruter: 1 møkk per 4 ruter
+    CHECK(with >= static_cast<long long>(without * 1.2) && with <= static_cast<long long>(without * 1.4) + 1);
+}
+
+static void test_save_m25_roundtrip() {
+    PeopleData d = test_people_data();
+    SettlementParams p = barn_params();
+    auto v = mild_valley();
+    Settlement s(v, d, default_building_types(), 21, p);
+    CHECK(s.start(80, 80));
+    const int b = make_sized(s, "fjos", s.origin_x() + 14, s.origin_y(), 4, 3, 0, kOptManure | kOptStone | kOptFloors);
+    CHECK(b >= 0);
+    if (b < 0) return;
+    s.debug_set_manure(b, 37);
+    for (int t = 0; t < 200; ++t) s.step();
+    const std::vector<uint8_t> bytes = s.save();
+    std::string err;
+    auto l = Settlement::load(v, d, default_building_types(), p, bytes.data(), bytes.size(), &err);
+    CHECK(l != nullptr);
+    if (!l) return;
+    const Building& c = l->buildings()[b];
+    CHECK(c.manure_cellar && c.stone_walls && c.floors == 2 && c.manure == 37);
+    CHECK(l->save() == bytes && l->state_hash() == s.state_hash());
+}
+
 static void test_guard_types() {
     const auto& t = default_building_types();
     CHECK(t.size() == 18 && t[14].id == "flomvoll" && t[15].id == "skredvoll");
@@ -6518,6 +6628,10 @@ int main() {
     test_house_burn_scales();
     test_workers_clamped();
     test_foundation_cost();
+    test_build_options_cost();
+    test_manure_from_barn();
+    test_manure_on_field();
+    test_save_m25_roundtrip();
     test_foundation_waits_for_stone();
     test_foundation_ignored();
     test_demolish_refund_scaled();

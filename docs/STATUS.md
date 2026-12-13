@@ -1,4 +1,4 @@
-# Status – kartgenerering, nybyggere, økonomi, behov, familier og spillbar MVP (M0–M24)
+# Status – kartgenerering, nybyggere, økonomi, behov, familier og spillbar MVP (M0–M25)
 
 *Oppsummering for nye tråder, både i Claude Code og i claude.ai-prosjektet «Song Of The Soil».
 Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/kartgenerering-status.md`.*
@@ -213,6 +213,18 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
   «Prioriteter» og slektstreet åpnes inntil hovedpanelet, ett om gangen. Temaet har `InsetPanel`, `TitleLabel`,
   `SectionLabel` og `DangerButton`. Design: `docs/superpowers/specs/2026-12-30-vinduer-design.md`.
 
+## M25 – Byggeplan med valg (designdokument v0.46)
+- Tomta merkes først: dra et rektangel med musa (innenfor typens størrelser, begge retninger), eller klikk for bygg med
+  fast størrelse. Planen vises i gull, og planvinduet til høyre har fire faste avkrysninger (grunnmur, steinvegger, to
+  etasjer, møkkakjeller; de typen ikke har, er grå), levende kostnad og hva bygget gir. «Bygg» (Enter) legger ut tomta,
+  «Forkast» (Esc, høyreklikk) fjerner planen. Valgene huskes per byggtype.
+- Steinvegger: tømmeret blir ¼ og ¾ av det blir stein, 1,5 × arbeid, grunnmur følger med, holder tre ganger så lenge.
+  To etasjer: 1,7 × materialer, 1,8 × arbeid, dobbelt så mange senger, dobbel lagerplass og høyloft, huset bruker
+  1,5 × ved. Møkkakjeller (fjøs): kyrne gir ¼ møkk per vinterdag (høyst 200); fra såstart til dag 120 bærer åkerfolket
+  møkk til åker og slåtteng, og full gjødsling (1 møkk per 4 ruter) gir 30 % mer avling det året.
+- Valgene står i `buildings.json` (`"options"`). Lagres i format 16. Design:
+  `docs/superpowers/specs/2026-12-31-m25-byggeplan-design.md`.
+
 ## Grafikk, første runde (designdokument v0.40)
 - Folk er figurer rett ovenfra fra Blender (`tools/blender/build_people.py`): mann med rød topplue, kvinne med skaut
   og forkle, gutt og jente med lyst hår, gammel mann med svart hatt og gammel kone med mørkt skaut. 8 retninger,
@@ -237,8 +249,8 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 - Generering i bakgrunnstråd, fargeskalaer og tegnforklaring på overlegg, grunnformer fra JSON.
 - Dalkart: spillbarhetskontroll for startsteder, litt stripete bekkemønster i bratte fjordlier.
 
-## Gjenstår etter M24
-- Ny milepæl er ikke satt i designdokumentet (lista M0–M24 er ferdig).
+## Gjenstår etter M25
+- Ny milepæl er ikke satt i designdokumentet (lista M0–M25 er ferdig). Flere byggevalg kommer etter hvert som Trygve spiller.
 - Tetthet av forekomster (Trygve: for spredt, justeres senere); bruk av forekomster (gruvedrift); utforsking i nabodalene.
 - Stormflo, jord- og steinskred; skredoverbygg.
 - Egenskaper som endrer humøret; enkeltpersoner (ungdom) som flytter. Sykdom; mutasjoner og innavl. Jakt, båter.

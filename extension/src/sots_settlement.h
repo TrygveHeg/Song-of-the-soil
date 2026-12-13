@@ -53,9 +53,11 @@ public:
     // M4: bygg og varer
     Array get_building_types() const;                      // {id, name, w, h, cost_timber}
     bool can_place(const String& type_id, int x, int y, int w = -1, int h = -1) const;
+    // M25: options = bitsett (1 grunnmur, 2 steinvegger, 4 to etasjer, 8 møkkakjeller); true = grunnmur som før
     void place_building(const String& type_id, int x, int y, int w = -1, int h = -1,
-                        bool foundation = false);  // kommando, utføres neste tick
-    Dictionary get_build_cost(const String& type_id, int w, int h, bool foundation) const;  // M11: {timber, stone, work}
+                        int options = 0);  // kommando, utføres neste tick
+    // M11: {timber, stone, work}; M25: også det bygget gir (beds, store, hay_capacity, cows_capacity, life_years …)
+    Dictionary get_build_cost(const String& type_id, int w, int h, int options) const;
     Dictionary get_hazard(int x, int y, int w, int h) const;
     // M22: kjent-kartet. Bilde med én piksel per celle (255 = kjent), cellestørrelse i ruter, kjente forekomster
     Ref<Image> get_explored_image() const;

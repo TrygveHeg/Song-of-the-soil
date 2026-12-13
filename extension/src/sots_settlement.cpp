@@ -47,9 +47,9 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("command_all_go", "x", "y"), &SotsSettlement::command_all_go);
     ClassDB::bind_method(D_METHOD("get_building_types"), &SotsSettlement::get_building_types);
     ClassDB::bind_method(D_METHOD("can_place", "type_id", "x", "y", "w", "h"), &SotsSettlement::can_place, DEFVAL(-1), DEFVAL(-1));
-    ClassDB::bind_method(D_METHOD("place_building", "type_id", "x", "y", "w", "h", "foundation"), &SotsSettlement::place_building,
-                         DEFVAL(-1), DEFVAL(-1), DEFVAL(false));
-    ClassDB::bind_method(D_METHOD("get_build_cost", "type_id", "w", "h", "foundation"), &SotsSettlement::get_build_cost);
+    ClassDB::bind_method(D_METHOD("place_building", "type_id", "x", "y", "w", "h", "options"), &SotsSettlement::place_building,
+                         DEFVAL(-1), DEFVAL(-1), DEFVAL(0));
+    ClassDB::bind_method(D_METHOD("get_build_cost", "type_id", "w", "h", "options"), &SotsSettlement::get_build_cost);
     ClassDB::bind_method(D_METHOD("get_hazard", "x", "y", "w", "h"), &SotsSettlement::get_hazard);
     ClassDB::bind_method(D_METHOD("get_explored_image"), &SotsSettlement::get_explored_image);
     ClassDB::bind_method(D_METHOD("get_explore_cell"), &SotsSettlement::get_explore_cell);
@@ -340,6 +340,15 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
         t.explorer = b.get("explorer", false);   // M22
         t.graveyard = b.get("graveyard", false);   // M23
         t.auto_place = b.get("auto", false);
+        if (b.has("options")) {   // M25: byggevalg
+            const Array o = b["options"];
+            t.options = 0;
+            for (int k = 0; k < o.size(); ++k) {
+                const String n = o[k];
+                t.options |= n == "grunnmur" ? sots::kOptFoundation : n == "stein" ? sots::kOptStone
+                           : n == "etasjer" ? sots::kOptFloors : n == "mokkakjeller" ? sots::kOptManure : 0;
+            }
+        }
         {   // M19: voll
             const String g = b.get("guard", String());
             t.guard = g == "flom" ? 1 : g == "ras" ? 2 : 0;
@@ -677,6 +686,9 @@ String SotsSettlement::task_text(int id) const {
                  : j.stage == 1 ? String::utf8("bærer ") + who + String::utf8(" til gravplassen")
                                 : String::utf8("graver grav for ") + who;
         }
+        case sots::JobKind::FetchManure:   // M25
+            return j.stage == 0 ? String::utf8("henter møkk i ") + building_label(j.building)
+                                : String::utf8("sprer møkk på ") + building_label(j.dest_building);
         case sots::JobKind::Mourn: {
             const sots::Person& p = sim_->people()[sim_->corpses()[j.dest_building].person];
             return String::utf8("følger ") + gstr(p.first_name) + String::utf8(" til graven");
@@ -709,6 +721,7 @@ Array SotsSettlement::get_building_types() const {
         d["cows_capacity"] = t.cows_capacity;
         d["hay_rack"] = t.hay_rack;   // M10
         d["foundation_ok"] = t.foundation_ok();   // M11
+        d["options"] = t.allowed_options();       // M25: bitsett
         d["seter"] = t.seter;                     // M12
         d["bridge"] = t.bridge;                   // M13
         d["fishery"] = t.fishery;                 // M14
@@ -728,11 +741,11 @@ bool SotsSettlement::can_place(const String& type_id, int x, int y, int w, int h
     return t >= 0 && sim_->can_place(t, x, y, w, h);
 }
 
-void SotsSettlement::place_building(const String& type_id, int x, int y, int w, int h, bool foundation) {
+void SotsSettlement::place_building(const String& type_id, int x, int y, int w, int h, int options) {
     ERR_FAIL_COND_MSG(!ready(), "SotsSettlement: kall start() først");
     int t = sim_->type_index(utf8(type_id));
     ERR_FAIL_COND_MSG(t < 0, "SotsSettlement: ukjent byggtype");
-    sim_->command_place(t, x, y, w, h, foundation);
+    sim_->command_place(t, x, y, w, h, options);
 }
 
 Dictionary SotsSettlement::get_year() const {
@@ -776,15 +789,29 @@ Dictionary SotsSettlement::get_hazard(int x, int y, int w, int h) const {
     return d;
 }
 
-Dictionary SotsSettlement::get_build_cost(const String& type_id, int w, int h, bool foundation) const {
+Dictionary SotsSettlement::get_build_cost(const String& type_id, int w, int h, int options) const {
     Dictionary d;
     if (!ready()) return d;
     const int t = sim_->type_index(utf8(type_id));
     if (t < 0) return d;
-    const sots::BuildCost c = sim_->build_cost(t, w, h, foundation);
+    const sots::BuildCost c = sim_->build_cost(t, w, h, options);
     d["timber"] = c.timber;
     d["stone"] = c.stone;
     d["work"] = c.work;
+    // M25: det bygget gir med disse valgene (planvinduet)
+    const sots::Building b = sim_->plan_building(t, w, h, options);
+    const sots::BuildingType& bt = sim_->building_types()[t];
+    const sots::SettlementParams& p = sim_->params();
+    d["options"] = b.options();
+    d["beds"] = sim_->beds_of(b);
+    d["store"] = bt.capacity_per_tile > 0 ? sim_->store_capacity(b) : 0;
+    d["hay_capacity"] = bt.hay_rack ? 0 : sim_->hay_capacity_of(b);
+    d["cows_capacity"] = sim_->cows_capacity_of(b);
+    d["slots"] = sim_->slots_of(b);
+    d["life_years"] = bt.cost_timber > 0 ? sim_->life_years(b) : 0.f;
+    d["burn"] = bt.housing > 0 ? (b.floors > 1 ? p.floors_burn : 1.f) : 0.f;
+    d["manure_capacity"] = b.manure_cellar ? p.manure_capacity : 0;
+    d["manure_bonus"] = p.manure_bonus;
     return d;
 }
 
@@ -826,6 +853,14 @@ Array SotsSettlement::get_buildings() const {
         d["hay_rack"] = t.hay_rack;   // M10: hesje (hay = gras på hesja)
         d["dryness"] = b.dryness;
         d["foundation"] = b.foundation;   // M11
+        d["options"] = b.options();       // M25
+        d["stone_walls"] = b.stone_walls;
+        d["floors"] = b.floors;
+        d["manure_cellar"] = b.manure_cellar;
+        d["manure"] = b.manure;
+        d["manure_capacity"] = b.manure_cellar ? sim_->params().manure_capacity : 0;
+        d["fertilized"] = b.fertilized;
+        d["manure_need"] = t.field ? sim_->manure_need(b) : 0;
         d["condition"] = b.condition;
         d["repairing"] = b.repairing;
         d["seter"] = t.seter;   // M12

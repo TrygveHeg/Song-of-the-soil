@@ -246,27 +246,76 @@ float Settlement::area_factor(const Building& b) const {
     return static_cast<float>(b.w * b.h) / static_cast<float>(t.w * t.h);
 }
 
-BuildCost Settlement::build_cost(int type, int w, int h, bool foundation) const {
+// M25: valgene typen ikke har, ses bort fra; steinvegger har alltid grunnmur, og steinbygg har den fra før
+void Settlement::apply_options(Building& b, int options) const {
+    const BuildingType& t = types_[b.type];
+    const int o = options & t.allowed_options();
+    b.stone_walls = (o & kOptStone) != 0;
+    b.floors = (o & kOptFloors) ? 2 : 1;
+    b.manure_cellar = (o & kOptManure) != 0;
+    b.foundation = t.cost_stone > 0 || b.stone_walls || (o & kOptFoundation) != 0;
+}
+
+Building Settlement::plan_building(int type, int w, int h, int options) const {
     const BuildingType& t = types_[type];
     Building b;
     b.type = type;
     b.w = w < 0 ? t.w : w;
     b.h = h < 0 ? t.h : h;
-    b.foundation = t.cost_stone > 0 || (foundation && t.foundation_ok());
+    apply_options(b, options);
+    return b;
+}
+
+BuildCost Settlement::build_cost(int type, int w, int h, int options) const {
+    const Building b = plan_building(type, w, h, options);
     return {cost_timber(b), cost_stone(b), work_of(b)};
 }
 
-int Settlement::cost_timber(const Building& b) const { return scaled(b, types_[b.type].cost_timber); }
+namespace {
+int times(int n, float f) { return n <= 0 ? 0 : std::max(1, static_cast<int>(std::lround(n * f))); }
+}  // namespace
+
+// M25: tømmeret før steinveggene (to etasjer gir mer av alt)
+static int base_timber(const Settlement& s, const Building& b, float floors_cost) {
+    const int t = s.scaled(b, s.building_types()[b.type].cost_timber);
+    return b.floors > 1 ? times(t, floors_cost) : t;
+}
+
+int Settlement::cost_timber(const Building& b) const {
+    const int t = base_timber(*this, b, p_.floors_cost);
+    return b.stone_walls ? times(t, p_.stone_timber) : t;
+}
 
 int Settlement::cost_stone(const Building& b) const {
     const BuildingType& t = types_[b.type];
-    const int extra = b.foundation && t.foundation_ok() ? (b.w * b.h + 1) / 2 : 0;
-    return scaled(b, t.cost_stone) + extra;
+    int s = scaled(b, t.cost_stone);
+    if (b.floors > 1) s = times(s, p_.floors_cost);
+    if (b.stone_walls) s += times(base_timber(*this, b, p_.floors_cost), p_.stone_from_timber);
+    if (b.foundation && t.foundation_ok()) s += (b.w * b.h + 1) / 2;
+    if (b.manure_cellar) s += (b.w * b.h + 1) / 2;
+    return s;
 }
 
 int Settlement::work_of(const Building& b) const {
     const BuildingType& t = types_[b.type];
-    return scaled(b, t.work) + (b.foundation && t.foundation_ok() ? 5 * b.w * b.h : 0);
+    float w = static_cast<float>(scaled(b, t.work));
+    if (b.floors > 1) w *= p_.floors_work;
+    if (b.stone_walls) w *= p_.stone_work;
+    int n = w > 0 ? std::max(1, static_cast<int>(std::lround(w))) : 0;
+    if (b.foundation && t.foundation_ok()) n += 5 * b.w * b.h;
+    if (b.manure_cellar) n += 5 * b.w * b.h;
+    return n;
+}
+
+float Settlement::life_years(const Building& b) const {
+    if (b.stone_walls) return p_.life_founded_years * p_.stone_life;
+    return b.foundation ? p_.life_founded_years : p_.life_bare_years;
+}
+
+int Settlement::manure_need(const Building& f) const { return std::max(1, (f.w * f.h + p_.manure_tiles - 1) / p_.manure_tiles); }
+
+float Settlement::manure_factor(const Building& f) const {
+    return 1.f + p_.manure_bonus * std::min(1.f, static_cast<float>(f.fertilized) / static_cast<float>(manure_need(f)));
 }
 
 int Settlement::scaled(const Building& b, int base) const {
@@ -275,9 +324,9 @@ int Settlement::scaled(const Building& b, int base) const {
 }
 
 int Settlement::slots_of(const Building& b) const { return scaled(b, types_[b.type].slots); }
-int Settlement::beds_of(const Building& b) const { return scaled(b, types_[b.type].beds); }
+int Settlement::beds_of(const Building& b) const { return scaled(b, types_[b.type].beds) * b.floors; }   // M25: etasjer
 int Settlement::cows_capacity_of(const Building& b) const { return scaled(b, types_[b.type].cows_capacity); }
-int Settlement::hay_capacity_of(const Building& b) const { return scaled(b, types_[b.type].hay_capacity); }
+int Settlement::hay_capacity_of(const Building& b) const { return scaled(b, types_[b.type].hay_capacity) * b.floors; }
 int Settlement::stack_capacity_of(const Building& b) const {
     const BuildingType& t = types_[b.type];
     return t.quarry ? t.stack_capacity : scaled(b, t.stack_capacity);
@@ -304,7 +353,7 @@ Goods Settlement::stock_totals() const {
 
 int Settlement::store_capacity(const Building& b) const {
     const BuildingType& t = types_[b.type];
-    return b.w * b.h * t.capacity_per_tile;
+    return b.w * b.h * t.capacity_per_tile * b.floors;   // M25: to etasjer gir dobbel plass
 }
 
 int Settlement::store_free(const Building& b) const {
@@ -352,7 +401,7 @@ void Settlement::remove_object(size_t i) {
     if (occupied_[i] < 0 || types_[buildings_[occupied_[i]].type].walkable) cost_[i] = tile_cost(*v_, objects_, i, p_.cost);
 }
 
-bool Settlement::place_building(int type, int x, int y, int w, int h, bool foundation) {
+bool Settlement::place_building(int type, int x, int y, int w, int h, int options) {
     if (!can_place(type, x, y, w, h)) return false;
     const BuildingType& t = types_[type];
     Building b;
@@ -361,8 +410,8 @@ bool Settlement::place_building(int type, int x, int y, int w, int h, bool found
     b.x = x;
     b.y = y;
     b.w = w < 0 ? t.w : w;
-    b.foundation = t.cost_stone > 0 || (foundation && t.foundation_ok());
     b.h = h < 0 ? t.h : h;
+    apply_options(b, options);   // M25
     bool trees = false;
     // Hele fotavtrykket ligger i ett område (plasseringsregelen); steinblokker (steinbrudd) har ingen region
     int region = -1;
@@ -473,8 +522,8 @@ bool Settlement::place_start_store() {
 }
 
 void Settlement::command_all_go(int x, int y) { commands_.push_back({CommandKind::AllGo, x, y, 0}); }
-void Settlement::command_place(int type, int x, int y, int w, int h, bool foundation) {
-    commands_.push_back({CommandKind::Place, type, x, y, w, h, foundation ? 1 : 0});
+void Settlement::command_place(int type, int x, int y, int w, int h, int options) {
+    commands_.push_back({CommandKind::Place, type, x, y, w, h, options});
 }
 void Settlement::command_set_workers(int building, int n) { commands_.push_back({CommandKind::SetWorkers, building, n, 0}); }
 
@@ -604,7 +653,7 @@ void Settlement::apply_command(const Command& c) {
     switch (c.kind) {
         case CommandKind::Place:   // M23: gravplassen legges ut av bygda selv
             if (c.a >= 0 && c.a < static_cast<int>(types_.size()) && !types_[c.a].auto_place)
-                place_building(c.a, c.b, c.c, c.d, c.e, c.f != 0);
+                place_building(c.a, c.b, c.c, c.d, c.e, c.f);
             return;
         case CommandKind::Demolish: demolish(c.a); return;
         case CommandKind::BuyCow: buy_cow(c.a); return;   // M21
@@ -788,8 +837,10 @@ uint64_t Settlement::state_hash() const {
                       b.stone_delivered, b.stone_reserved, b.stone_stack, b.stone_stack_reserved, b.quarry_reserved,  // M8
                       b.cows, b.hay, b.hay_reserved_in, b.milk_ready, b.milk_reserved, b.cheese_stack,       // M9
                       b.cheese_stack_reserved, b.hungry_days, b.hay_reserved_out, b.rot_reported ? 1 : 0,     // M10
-                      b.w, b.h, b.foundation ? 1 : 0, b.repairing ? 1 : 0, b.repair_reserved, b.decay_warned ? 1 : 0})   // M11
+                      b.w, b.h, b.foundation ? 1 : 0, b.repairing ? 1 : 0, b.repair_reserved, b.decay_warned ? 1 : 0,   // M11
+                      b.options(), b.manure, b.manure_reserved, b.fertilized, b.fertilize_reserved})   // M25
             mix(&v, sizeof v);
+        mix(&b.manure_acc, sizeof b.manure_acc);
         mix(&b.dryness, sizeof b.dryness);
         mix(&b.condition, sizeof b.condition);   // M11
         mix(&b.grazed, sizeof b.grazed);         // M12

@@ -405,6 +405,54 @@ func _initialize() -> void:
 	assert(founded_lines.contains("Tilstand: 100 % (grunnmur)"), founded_lines)
 	assert(view.overview_text().contains("Slitte bygg: 0"), view.overview_text())
 
+	# M25: byggeplan – merk tomta ved å dra, velg i planvinduet, «Bygg» legger ut tomta med valgene
+	view.begin_placement("fjos")
+	var fj := _find_place(s, "fjos", o + Vector2i(-30, 20), 5, 4)
+	assert(fj.x >= 0)
+	view._begin_mark(Vector2(fj) + Vector2(0.5, 0.5))
+	view._mark_to = fj + Vector2i(4, 3)
+	assert(view._mark_rect() == Rect2i(fj, Vector2i(5, 4)), str(view._mark_rect()))
+	view._mark_to = fj + Vector2i(20, 1)   # for langt: holdes innenfor typens grenser (snudd om det passer bedre)
+	assert(view._mark_rect().size.x <= 6 and view._mark_rect().size.y >= 3, str(view._mark_rect()))
+	view._end_mark(Vector2(fj + Vector2i(4, 3)) + Vector2(0.5, 0.5))
+	assert(view.is_planning() and view.plan_panel.visible and view.is_placing())
+	assert(not view.building_panel.visible and not view.person_panel.visible)
+	assert(view.plan_title.text == "Planlegg Fjøs", view.plan_title.text)
+	var plan0: String = view.plan_text.text
+	assert(plan0.contains("Fjøs 5×4") and plan0.contains("Koster: ") and plan0.contains("plass til") and plan0.contains("Holder: "), plan0)
+	for bit in [view.OPT_FOUNDATION, view.OPT_STONE, view.OPT_FLOORS, view.OPT_MANURE]:
+		assert(not view.plan_checks[bit].disabled, "fjøset har alle valgene")
+	var build_at: Vector2 = view.plan_build_button.global_position
+	view.set_plan_option(view.OPT_MANURE, true)
+	view.set_plan_option(view.OPT_STONE, true)
+	assert(view.plan_checks[view.OPT_FOUNDATION].disabled and view.plan_checks[view.OPT_FOUNDATION].button_pressed, "steinvegger har grunnmur")
+	var plan1: String = view.plan_text.text
+	assert(plan1.contains("Møkkakjeller: opptil") and plan1 != plan0, plan1)
+	assert(view.plan_build_button.global_position == build_at, "Bygg-knappen flyttet seg")
+	await _press(KEY_ESCAPE)   # Esc forkaster planen, men blir i plasseringsmodus
+	assert(not view.is_planning() and not view.plan_panel.visible and view.is_placing())
+	assert(view.open_plan(fj, Vector2i(5, 4)))
+	await _press(KEY_ENTER)    # Enter = Bygg
+	assert(not view.is_planning() and view.is_placing())
+	view.cancel_placement()
+	s.step(1)
+	var plan_id := s.get_building_at(fj.x, fj.y)
+	assert(plan_id >= 0)
+	var plan_b: Dictionary = s.get_buildings()[plan_id]
+	assert(plan_b["manure_cellar"] and plan_b["stone_walls"] and plan_b["foundation"] and plan_b["floors"] == 1 and plan_b["w"] == 5, str(plan_b))
+	view.select_building(plan_id)
+	assert(view.building_text.text.contains("Bygd med: steinvegger, møkkakjeller"), view.building_text.text)
+	view.select_building(-1)
+	# Huset har ikke møkkakjeller: valget er grått
+	view.begin_placement("tommerhus")
+	assert(view.open_plan(_find_place(s, "tommerhus", o + Vector2i(-30, -20)), Vector2i(3, 3)))
+	assert(view.plan_checks[view.OPT_MANURE].disabled and not view.plan_checks[view.OPT_FLOORS].disabled)
+	view.set_plan_option(view.OPT_FLOORS, true)
+	assert(view.plan_text.text.contains("16 senger") and view.plan_text.text.contains("Ved: 1,5"), view.plan_text.text)
+	view.set_plan_option(view.OPT_FLOORS, false)
+	view.cancel_placement()
+	assert(not view.plan_panel.visible)
+
 	# M7: rive. Lageret med korn kan ikke rives (knappen er av, grunnen i verktøytipset); en ny tomt kan.
 	view.select_building(0)
 	var riv: Button = view.demolish_button

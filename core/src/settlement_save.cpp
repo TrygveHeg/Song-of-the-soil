@@ -9,10 +9,10 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 15;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
+constexpr uint32_t kSaveVersion = 16;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
                                        // M11: størrelse, grunnmur, tilstand og vedlikehold; M12: beite (seter bruker fjøsets felt); M13: bro; M14: fisk; M15: humør og sorg;
                                        // M16: flytting (generator, årstall, misfornøyde dager); M17: farenes generator;
-                                       // M18: årets karakter; M21: innerster; M22: kjent-kartet; M23: lik og graver (versjon 12–14 kan fortsatt lastes)
+                                       // M18: årets karakter; M21: innerster; M22: kjent-kartet; M23: lik og graver; M25: byggevalg og møkk (versjon 12–15 kan fortsatt lastes)
 
 void put_goods(ByteWriter& w, const Goods& g) {
     for (int v : g) w.i32(v);
@@ -100,6 +100,9 @@ void put_building(ByteWriter& w, const Building& b) {
     put_ints(w, b.lodgers);   // M21 (versjon 13)
     put_ints(w, b.graves);    // M23 (versjon 15)
     w.i32(b.graves_reserved);
+    w.u8(b.stone_walls ? 1 : 0); w.u8(b.manure_cellar ? 1 : 0); w.i32(b.floors);   // M25 (versjon 16)
+    w.i32(b.manure); w.i32(b.manure_reserved); w.f32(b.manure_acc);
+    w.i32(b.fertilized); w.i32(b.fertilize_reserved);
 }
 Building get_building(ByteReader& r) {
     Building b;
@@ -374,6 +377,14 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
         if (version >= 15) {   // M23
             b.graves = get_ints(br);
             b.graves_reserved = br.i32();
+        }
+        if (version >= 16) {   // M25
+            b.stone_walls = br.u8() != 0;
+            b.manure_cellar = br.u8() != 0;
+            b.floors = br.i32();
+            if (b.floors < 1 || b.floors > 2) br.fail();
+            b.manure = br.i32(); b.manure_reserved = br.i32(); b.manure_acc = br.f32();
+            b.fertilized = br.i32(); b.fertilize_reserved = br.i32();
         }
         return b;
     }, 64);
