@@ -100,8 +100,9 @@ void Settlement::release_job(Agent& a) {
             break;
         case JobKind::HaulToSite:
             if (j.stage == 0) buildings_[j.building].stock_reserved_out[gi(j.good)] -= j.amount;
-            (j.good == Good::Stone ? buildings_[j.dest_building].stone_reserved
-                                   : buildings_[j.dest_building].timber_reserved) -= j.amount;
+            (j.good == Good::Stone    ? buildings_[j.dest_building].stone_reserved
+             : j.good == Good::Planks ? buildings_[j.dest_building].planks_reserved   // M27
+                                      : buildings_[j.dest_building].timber_reserved) -= j.amount;
             break;
         case JobKind::Eat:
             --buildings_[j.building].stock_reserved_out[gi(j.good)];
@@ -124,9 +125,9 @@ void Settlement::release_job(Agent& a) {
         case JobKind::Fish:   // M14
             --buildings_[j.building].fish_reserved;
             break;
-        case JobKind::FetchGrain:   // M26
-            if (j.stage == 0) buildings_[j.building].stock_reserved_out[gi(Good::Grain)] -= j.amount;
-            buildings_[j.dest_building].mill_grain_reserved_in -= j.amount;
+        case JobKind::FetchToMill:   // M26
+            if (j.stage == 0) buildings_[j.building].stock_reserved_out[gi(j.good)] -= j.amount;
+            buildings_[j.dest_building].mill_in_reserved -= j.amount;
             break;
         case JobKind::Grind:
             --buildings_[j.building].grind_reserved;
@@ -249,7 +250,7 @@ void Settlement::job_failed(int id) {
         case JobKind::HangHay:
         case JobKind::Repair:
         case JobKind::FetchManure:   // M25
-        case JobKind::FetchGrain:    // M26
+        case JobKind::FetchToMill:    // M26
             mark_unreachable(j.stage == 0 ? j.building : j.dest_building);
             break;
         default:
@@ -357,7 +358,7 @@ void Settlement::mark_unreachable(int building) {
 }
 
 bool Settlement::site_supplied(const Building& b) const {
-    return b.timber_delivered >= cost_timber(b) && b.stone_delivered >= cost_stone(b);
+    return b.timber_delivered >= cost_timber(b) && b.stone_delivered >= cost_stone(b) && b.planks_delivered >= cost_planks(b);
 }
 
 int Settlement::site_wait(int building) const {
@@ -377,7 +378,14 @@ int Settlement::site_wait(int building) const {
             quarry = quarry || (q.state == BuildingState::Done && types_[q.type].quarry);
         if (!quarry) w |= kWaitNoQuarry;
     }
-    if (!site_supplied(b) && !(w & (kWaitTimberStock | kWaitStoneStock))) w |= kWaitHauling;
+    if (b.planks_delivered + b.planks_reserved < cost_planks(b) && nearest_store(cx, cy, Good::Planks, 0, true) < 0) {   // M27
+        w |= kWaitPlankStock;
+        bool saw = false;
+        for (const Building& q : buildings_)
+            saw = saw || (q.state == BuildingState::Done && types_[q.type].mill && types_[q.type].mill_out == Good::Planks);
+        if (!saw) w |= kWaitNoSawmill;
+    }
+    if (!site_supplied(b) && !(w & (kWaitTimberStock | kWaitStoneStock | kWaitPlankStock))) w |= kWaitHauling;
     if (site_has_trees(b)) w |= kWaitTrees;
     if (site_supplied(b) && !site_has_trees(b) && b.work_done < work_of(b)) w |= kWaitWork;
     // Ingen uten arbeidsplass: arbeidsfolk-jobbene (bæring, bygging, rydding) tas bare når arbeidsplassen er tom
@@ -442,13 +450,15 @@ bool Settlement::job_supply(int id) {
         int best = -1, best_tile = -1;
         Good best_good = Good::Timber;
         float best_d = 0;
-        const int stores[2] = {nearest_store(a.x, a.y, Good::Timber, 0, true), nearest_store(a.x, a.y, Good::Stone, 0, true)};
-        if (stores[0] >= 0 || stores[1] >= 0)
+        const int stores[3] = {nearest_store(a.x, a.y, Good::Timber, 0, true), nearest_store(a.x, a.y, Good::Stone, 0, true),
+                               nearest_store(a.x, a.y, Good::Planks, 0, true)};   // M27: bord
+        if (stores[0] >= 0 || stores[1] >= 0 || stores[2] >= 0)
             for (const Building& b : buildings_) {
                 if (!site_open(b)) continue;
                 Good g;
                 if (stores[0] >= 0 && b.timber_delivered + b.timber_reserved < cost_timber(b)) g = Good::Timber;
                 else if (stores[1] >= 0 && b.stone_delivered + b.stone_reserved < cost_stone(b)) g = Good::Stone;
+                else if (stores[2] >= 0 && b.planks_delivered + b.planks_reserved < cost_planks(b)) g = Good::Planks;
                 else continue;
                 float d = dist2(a.x, a.y, (b.y + b.h / 2) * cost_.w + b.x + b.w / 2, cost_.w);
                 if (best >= 0 && d >= best_d) continue;
@@ -457,17 +467,18 @@ bool Settlement::job_supply(int id) {
                 best_good = g;
                 best_d = d;
             }
-        const int store = best >= 0 ? stores[best_good == Good::Stone] : -1;
+        const int store = best >= 0 ? stores[best_good == Good::Stone ? 1 : best_good == Good::Planks ? 2 : 0] : -1;
         if (best >= 0) best_tile = store_tile(buildings_[store], a.x, a.y);
         if (best >= 0 && best_tile >= 0) {
             Building& st = buildings_[store];
             Building& site = buildings_[best];
             const int k = gi(best_good);
-            const int missing = best_good == Good::Stone ? cost_stone(site) - site.stone_delivered - site.stone_reserved
-                                                         : cost_timber(site) - site.timber_delivered - site.timber_reserved;
+            const int missing = best_good == Good::Stone    ? cost_stone(site) - site.stone_delivered - site.stone_reserved
+                              : best_good == Good::Planks ? cost_planks(site) - site.planks_delivered - site.planks_reserved
+                                                          : cost_timber(site) - site.timber_delivered - site.timber_reserved;
             const int n = std::min({goods_[k].carry, missing, st.stock[k] - st.stock_reserved_out[k]});
             st.stock_reserved_out[k] += n;
-            (best_good == Good::Stone ? site.stone_reserved : site.timber_reserved) += n;
+            (best_good == Good::Stone ? site.stone_reserved : best_good == Good::Planks ? site.planks_reserved : site.timber_reserved) += n;
             a.job = Job{JobKind::HaulToSite, best_tile, store, best, 0, 0, n, best_good};
             request_path(id, best_tile);
             return true;
@@ -634,6 +645,9 @@ void Settlement::arrive(int id) {
             if (j.good == Good::Stone) {
                 site.stone_reserved -= j.amount;
                 site.stone_delivered += a.carry;
+            } else if (j.good == Good::Planks) {   // M27
+                site.planks_reserved -= j.amount;
+                site.planks_delivered += a.carry;
             } else {
                 site.timber_reserved -= j.amount;
                 site.timber_delivered += a.carry;
@@ -839,12 +853,12 @@ void Settlement::arrive(int id) {
             a.state = AgentState::Working;
             j.ticks_left = std::max<int64_t>(1, needs_[id].mourn_until - tick_);
             return;
-        case JobKind::FetchGrain: {   // M26
-            if (j.stage == 0) {  // ved lageret: ta kornet og gå til kvernhuset
+        case JobKind::FetchToMill: {   // M26
+            if (j.stage == 0) {  // ved lageret: ta varen og gå til kvernhuset eller sagbruket
                 Building& st = buildings_[j.building];
-                st.stock_reserved_out[gi(Good::Grain)] -= j.amount;
-                st.stock[gi(Good::Grain)] -= j.amount;
-                // Mølleren går langt mellom lager og bekk: er hun sulten, spiser hun en matbit her
+                st.stock_reserved_out[gi(j.good)] -= j.amount;
+                st.stock[gi(j.good)] -= j.amount;
+                // Det er langt mellom lager og bekk: er hun sulten, spiser hun en matbit her
                 if (needs_[id].hunger >= p_.snack_at)
                     for (Good f : {Good::Grain, Good::Flour, Good::Cheese, Good::Fish})
                         if (st.stock[gi(f)] - st.stock_reserved_out[gi(f)] > 0) {
@@ -854,7 +868,7 @@ void Settlement::arrive(int id) {
                             break;
                         }
                 a.carry = j.amount;
-                a.carry_good = Good::Grain;
+                a.carry_good = j.good;
                 j.stage = 1;
                 int tile = access_tile(buildings_[j.dest_building], a.x, a.y);
                 if (tile < 0) { release_job(a); end_job(id); return; }
@@ -863,8 +877,8 @@ void Settlement::arrive(int id) {
                 return;
             }
             Building& m = buildings_[j.dest_building];
-            m.mill_grain_reserved_in -= j.amount;
-            m.mill_grain += a.carry;
+            m.mill_in_reserved -= j.amount;
+            m.mill_in_stock += a.carry;
             a.carry = 0;
             end_job(id);
             return;
@@ -986,10 +1000,10 @@ void Settlement::finish_work(int id) {
         Building& b = buildings_[j.building];
         const BuildingType& t = types_[b.type];
         --b.grind_reserved;
-        b.mill_grain -= t.mill_batch;
-        b.flour_stack += t.mill_yield;
-        consumed_[gi(Good::Grain)] += t.mill_batch;
-        produced_[gi(Good::Flour)] += t.mill_yield;
+        b.mill_in_stock -= t.mill_batch;
+        b.mill_stack += t.mill_yield;
+        consumed_[gi(t.mill_in)] += t.mill_batch;
+        produced_[gi(t.mill_out)] += t.mill_yield;
     } else if (j.kind == JobKind::Fish) {   // M14
         Building& b = buildings_[j.building];
         --b.fish_reserved;

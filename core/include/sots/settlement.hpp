@@ -40,7 +40,7 @@ enum class JobKind : uint8_t { None, Deliver, PickupGround, Fell, HaulToSite, Bu
                                Bury /* M23: building = gravplass, dest_building = lik */,
                                Mourn /* M23: building = gravplass, dest_building = lik */,
                                FetchManure /* M25: building = fjøs, dest_building = åker eller slåtteng */,
-                               FetchGrain /* M26: building = lager, dest_building = kvernhus */,
+                               FetchToMill /* M26: building = lager, dest_building = kvernhus/sagbruk; good = varen */,
                                Grind /* M26: building = kvernhus */ };
 struct Job {
     JobKind kind = JobKind::None;
@@ -80,6 +80,7 @@ struct Overview {
     int cows = 0, loose_cows = 0, hay = 0, cheese = 0, calves_year = 0, cows_died_year = 0;
     int fish = 0;   // M14
     int flour = 0;  // M26
+    int planks = 0; // M27
     float hay_per_day = 0, hay_days = -1;
     int hay_drying = 0;                  // M10: slått gras som ikke er tørt ennå (på bakken, på hesjer, båret)
     int worn = 0;                        // M11: ferdige bygg med tilstand under 0,5
@@ -240,6 +241,7 @@ struct SettlementParams {
     // manure_bonus mer avling; møkka spres fra såstart til manure_last_day, manure_carry per bør)
     float stone_timber = 0.25f, stone_from_timber = 0.75f, stone_work = 1.5f, stone_life = 3.f;
     float floors_cost = 1.7f, floors_work = 1.8f, floors_burn = 1.5f;
+    float planks_burn = 0.7f, planks_life = 1.5f;   // M27: bordkledning: ved og levetid
     float manure_per_cow_day = 0.25f, manure_bonus = 0.3f;
     int manure_capacity = 200, manure_tiles = 4, manure_last_day = 120, manure_carry = 5;
     int fell_base = 60, fell_per_size = 8, assign_interval = 20;
@@ -276,6 +278,7 @@ struct SettlementParams {
 // M11: hva et bygg koster (tømmer, stein, arbeid)
 struct BuildCost {
     int timber = 0, stone = 0, work = 0;
+    int planks = 0;   // M27
 };
 
 // M14: fiskevann rundt ei fiskebu
@@ -400,6 +403,7 @@ public:
     enum SiteWait : int {
         kWaitUnreachable = 1, kWaitTimberStock = 2, kWaitStoneStock = 4, kWaitNoQuarry = 8,
         kWaitHauling = 16, kWaitTrees = 32, kWaitNoHands = 64, kWaitWork = 128,
+        kWaitPlankStock = 256, kWaitNoSawmill = 512,   // M27
     };
     int site_wait(int building) const;
     std::vector<int> take_object_changes();           // rute-indekser med endrede objekter; tømmes
@@ -424,6 +428,8 @@ public:
     float manure_factor(const Building& field) const; // M25: 1 + bonus × gjødslet andel
     int cost_timber(const Building& b) const;
     int cost_stone(const Building& b) const;          // typens stein skalert pluss grunnmursteinen
+    int cost_planks(const Building& b) const;         // M27: bordkledning: bredde × dybde × etasjer
+    float burn_factor(const Building& b) const;       // M27: etasjer og bordkledning (1 = ett hus i én etasje)
     int work_of(const Building& b) const;
     int slots_of(const Building& b) const;
     int beds_of(const Building& b) const;

@@ -23,7 +23,8 @@ std::string Settlement::demolish_block_reason(int id) const {
     if (t.firewood_per_timber > 0 && (b.firewood > 0 || b.timber_in > 0)) return "Vedskjulet har ved eller tømmer";
     if (t.quarry && b.stone_stack > 0) return "Steinbruddet har stein i stakken";
     if (t.fishery && b.fish_stack > 0) return "Fiskebua har fisk i stakken";   // M14
-    if (t.mill && (b.flour_stack > 0 || b.mill_grain > 0)) return "Kvernhuset har korn eller mel";   // M26
+    if (t.mill && (b.mill_stack > 0 || b.mill_in_stock > 0))   // M26/M27
+        return t.mill_out == Good::Planks ? "Sagbruket har tømmer eller bord" : "Kvernhuset har korn eller mel";
     if (t.cows_capacity > 0 && b.cheese_stack > 0) return t.seter ? "Setra har ost i stakken" : "Fjøset har ost i stakken";
     if (t.hay_rack && b.hay > 0) return "Hesja har høy";
     return "";
@@ -78,9 +79,11 @@ void Settlement::remove_building(int id, bool collapsed) {
     lost_[gi(Good::Stone)] += b.stone_stack;
     lost_[gi(Good::Fish)] += b.fish_stack;   // M14
     b.fish_stack = b.fish_stack_reserved = b.fish_reserved = 0;
-    lost_[gi(Good::Grain)] += b.mill_grain;   // M26
-    lost_[gi(Good::Flour)] += b.flour_stack;
-    b.mill_grain = b.mill_grain_reserved_in = b.grind_reserved = b.flour_stack = b.flour_stack_reserved = 0;
+    if (t.mill) {   // M26/M27
+        lost_[gi(t.mill_in)] += b.mill_in_stock;
+        lost_[gi(t.mill_out)] += b.mill_stack;
+    }
+    b.mill_in_stock = b.mill_in_reserved = b.grind_reserved = b.mill_stack = b.mill_stack_reserved = 0;
     lost_[gi(Good::Cheese)] += b.cheese_stack;
     b.grain_stack = b.stack_reserved = b.timber_in = b.timber_reserved_in = b.chop_reserved = 0;
     b.stone_stack = b.stone_stack_reserved = b.quarry_reserved = b.cheese_stack = b.cheese_stack_reserved = 0;
@@ -132,6 +135,18 @@ void Settlement::remove_building(int id, bool collapsed) {
     lost_[gi(Good::Stone)] += stone_lost;
     b.stone_delivered = 0;
     b.stone_reserved = 0;
+    // M27: bord på en tomt går tilbake til lager (det som får plass); bord i et ferdig hus er spikret fast og tapt
+    int planks_lost = b.planks_delivered;
+    if (b.state == BuildingState::Site && b.planks_delivered > 0) {
+        const int w = goods_[gi(Good::Planks)].weight;
+        const int s = nearest_store(b.x + b.w * 0.5f, b.y + b.h * 0.5f, Good::Planks, w, false);
+        const int fit = s >= 0 ? std::min(b.planks_delivered, store_free(buildings_[s]) / w) : 0;
+        if (fit > 0) buildings_[s].stock[gi(Good::Planks)] += fit;
+        planks_lost -= fit;
+    }
+    lost_[gi(Good::Planks)] += planks_lost;
+    b.planks_delivered = 0;
+    b.planks_reserved = 0;
     b.stock_reserved_in = 0;
     b.stock_reserved_out = {};
     if (back > 0) {

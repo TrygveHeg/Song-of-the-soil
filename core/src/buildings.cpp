@@ -22,10 +22,11 @@ std::vector<BuildingType> with_sizes(std::vector<BuildingType> v) {
         // M25: byggevalg (som i buildings.json); de andre får bare grunnmur
         struct Opt { const char* id; int options; };
         static const Opt opts[] = {
-            {"tommerhus", kOptFoundation | kOptStone | kOptFloors}, {"vedskjul", kOptFoundation | kOptStone},
+            {"tommerhus", kOptFoundation | kOptStone | kOptFloors | kOptPlanks}, {"vedskjul", kOptFoundation | kOptStone},
             {"kornlave", kOptStone | kOptFloors}, {"stabbur", kOptStone | kOptFloors},
             {"fjos", kOptFoundation | kOptStone | kOptFloors | kOptManure}, {"fiskebu", kOptFoundation | kOptStone},
             {"utforskerbu", kOptFoundation | kOptStone},
+            {"kvernhus", kOptFoundation | kOptStone}, {"sagbruk", kOptFoundation | kOptStone},
         };
         for (const Opt& o : opts)
             if (t.id == o.id) t.options = o.options;
@@ -161,9 +162,21 @@ const std::vector<BuildingType>& default_building_types() {
             k.mill_ticks = 120;
             k.mill_batch = 5;
             k.mill_yield = 6;
-            k.mill_grain_capacity = 20;
+            k.mill_in_capacity = 20;
             k.stack_capacity = 30;
             return k;
+        }(),
+        [] {   // M27: sagbruk (oppgangssag) ved en bekk med fall
+            BuildingType s{"sagbruk", "Sagbruk", 3, 2, 10, 200, 2, false, 0, 0, 0};
+            s.mill = true;
+            s.mill_in = Good::Timber;
+            s.mill_out = Good::Planks;
+            s.mill_ticks = 90;
+            s.mill_batch = 1;
+            s.mill_yield = 4;
+            s.mill_in_capacity = 6;
+            s.stack_capacity = 40;
+            return s;
         }(),
     });
     return t;
@@ -180,6 +193,7 @@ const std::vector<GoodType>& default_goods() {
         {"gras", "Gras", 2, 4},
         {"fisk", "Fisk", 1, 4},   // M14
         {"mel", "Mel", 1, 5},     // M26
+        {"bord", "Bord", 1, 6},   // M27
     };
     return g;
 }

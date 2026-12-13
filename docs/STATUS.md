@@ -261,7 +261,14 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 - Kvernhus ved bekk eller elv med fall (vannføring × helning ≥ 0,15, overlegget «Vannkraft»): møllerne henter korn og
   maler 5 korn til 6 mel, saktere ved lite fall (ned til 25 %), ikke om vinteren. Mel er mat, råtner ikke og lagres i
   lager, kornlåve og stabbur. Møllere som henter korn, spiser ved lageret når de er sultne (ellers sultet en møller i
-  hjel på lange turer). Sagbruk står igjen på parkert-lista.
+  hjel på lange turer).
+
+## M27 sagbruk og bord (designdokument v0.51)
+- Sagbruk (3×2, 10 tømmer) ved bekk med fall, laget som et vasshjulsbygg likt kvernhuset: sagerne henter tømmer
+  og sager 1 tømmer til 4 bord. Varen bord lagres på lageret.
+- Byggevalget «Bordkledning» for tømmerhus (ikke steinhus): koster bredde × dybde × etasjer bord og litt mer arbeid,
+  huset bruker 30 % mindre ved og holder 1,5 × så lenge. Tomta sier fra når den venter på bord eller mangler sagbruk.
+  Lagringsformat 18; eldre lagringer lastes.
 
 ## Rettet etter første kjøring i Godot
 - Forekomster i dalen: antallet fulgte bare kontinentets malmverdier, som er 0 i det meste av

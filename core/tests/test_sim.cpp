@@ -3663,10 +3663,10 @@ static void test_weather_streaks() {
 // ---- M10: gras og hesjer ----------------------------------------------------------------
 static void test_rack_type() {
     const auto& g = default_goods();
-    CHECK(g.size() == 9 && kGoodCount == 9);   // M14: fisk, M26: mel sist
+    CHECK(g.size() == 10 && kGoodCount == 10);   // M14: fisk, M26: mel, M27: bord sist
     CHECK(g[gi(Good::Grass)].id == "gras" && g[6].name == "Gras" && g[6].weight == 2 && g[6].carry == 4);
     const auto& t = default_building_types();
-    CHECK(t.size() == 19);   // M12: seter etter hesja, M13: bro etter setra, M14: fiskebu, M19: voller, M26: kvernhus sist
+    CHECK(t.size() == 20);   // M12: seter etter hesja, M13: bro etter setra, M14: fiskebu, M19: voller, M26: kvernhus, M27: sagbruk sist
     const BuildingType& h = t[10];
     CHECK(h.id == "hesje" && h.name == "Hesje" && h.w == 1 && h.h == 4 && h.cost_timber == 2 && h.work == 40);
     CHECK(h.hay_rack && h.hay_capacity == 40 && !h.walkable && h.slots == 0 && h.cows_capacity == 0);
@@ -4761,7 +4761,7 @@ static void test_grief() {
 // ---- M14 oppgave 1: varen fisk som mat ----------------------------------------------------
 static void test_fish_good() {
     const auto& g = default_goods();
-    CHECK(g.size() == 9 && g[gi(Good::Fish)].id == "fisk" && g[7].name == "Fisk" && g[7].weight == 1 && g[7].carry == 4);
+    CHECK(g.size() == 10 && g[gi(Good::Fish)].id == "fisk" && g[7].name == "Fisk" && g[7].weight == 1 && g[7].carry == 4);
 }
 
 // Bare fisk i bygda: ingen sulter i hjel, fisken spises
@@ -4795,7 +4795,7 @@ static void test_eat_fish_order() {
 // ---- M14 oppgave 2: byggtypen fiskebu og plassering ---------------------------------------
 static void test_fishery_type() {
     const auto& types = default_building_types();
-    CHECK(types.size() == 19 && types[13].id == "fiskebu");
+    CHECK(types.size() == 20 && types[13].id == "fiskebu");
     const BuildingType& t = types[13];
     CHECK(t.fishery && t.w == 2 && t.h == 2 && t.cost_timber == 6 && t.work == 150 && t.slots == 2);
     CHECK(t.fish_ticks == 60 && t.stack_capacity == 20 && !t.walkable && t.foundation_ok() && !t.size_ok(3, 2));
@@ -4911,11 +4911,11 @@ static void test_fishery_collapse() {
 // ---- M26: kvernhus ------------------------------------------------------------------------
 static void test_mill_type() {
     const auto& types = default_building_types();
-    const BuildingType& t = types.back();
+    const BuildingType& t = types[18];
     CHECK(t.id == "kvernhus" && t.mill && t.w == 2 && t.h == 2 && t.cost_timber == 6 && t.slots == 2);
-    CHECK(t.mill_ticks == 120 && t.mill_batch == 5 && t.mill_yield == 6 && t.mill_grain_capacity == 20 && t.stack_capacity == 30);
+    CHECK(t.mill_ticks == 120 && t.mill_batch == 5 && t.mill_yield == 6 && t.mill_in_capacity == 20 && t.stack_capacity == 30);
     for (const BuildingType& b : types)
-        if (b.id != "kvernhus") CHECK(!b.mill);
+        if (b.id != "kvernhus" && b.id != "sagbruk") CHECK(!b.mill);
     const auto& g = default_goods();
     CHECK(g[gi(Good::Flour)].id == "mel" && g[gi(Good::Flour)].carry == 5);
     for (const BuildingType& b : types)
@@ -4969,7 +4969,7 @@ static void test_milling() {
     bool blocked = false;
     for (int t = 0; t < 2000; ++t) {
         s.step();
-        if (!blocked && s.buildings()[b].mill_grain > 0) {
+        if (!blocked && s.buildings()[b].mill_in_stock > 0) {
             blocked = true;
             CHECK(s.demolish_block_reason(b) == "Kvernhuset har korn eller mel");
         }
@@ -5064,12 +5064,131 @@ static void test_mill_save() {
     CHECK(l != nullptr);
     if (!l) return;
     CHECK(l->state_hash() == s.state_hash() && l->save() == bytes);
-    CHECK(l->buildings()[b].mill_power == s.buildings()[b].mill_power && l->buildings()[b].flour_stack == s.buildings()[b].flour_stack);
+    CHECK(l->buildings()[b].mill_power == s.buildings()[b].mill_power && l->buildings()[b].mill_stack == s.buildings()[b].mill_stack);
     for (int t = 0; t < 1500; ++t) {
         s.step();
         l->step();
     }
     CHECK(l->state_hash() == s.state_hash() && l->books_ok());
+}
+
+// ---- M27: sagbruk og bordkledning ---------------------------------------------------------
+static void test_sawmill_type() {
+    const auto& types = default_building_types();
+    const BuildingType& t = types.back();
+    CHECK(types.size() == 20 && t.id == "sagbruk" && t.mill && t.w == 3 && t.h == 2 && t.cost_timber == 10 && t.slots == 2);
+    CHECK(t.mill_in == Good::Timber && t.mill_out == Good::Planks && t.mill_batch == 1 && t.mill_yield == 4);
+    CHECK(types[18].mill_in == Good::Grain && types[18].mill_out == Good::Flour);
+    const auto& g = default_goods();
+    CHECK(g[gi(Good::Planks)].id == "bord" && g[gi(Good::Planks)].carry == 6 && g[gi(Good::Planks)].weight == 1);
+    for (const BuildingType& b : types)
+        if (b.id != "tommerhus") CHECK(!(b.allowed_options() & kOptPlanks));
+}
+
+static SettlementParams saw_params() {
+    SettlementParams p = calm_params(10);
+    p.start_goods = {40, 40, 300};
+    return p;
+}
+
+static void test_sawing() {
+    PeopleData d = test_people_data();
+    Settlement s(share(mill_valley()), d, default_building_types(), 5, saw_params());
+    CHECK(s.start(80, 80));
+    const int k = s.type_index("sagbruk");
+    CHECK(k >= 0 && s.mill_ok(k, 117, 80) && !s.mill_ok(k, 110, 80));
+    const int b = make_done(s, "sagbruk", 117, 80, 2);
+    CHECK(b >= 0);
+    if (b < 0) return;
+    bool blocked = false;
+    for (int t = 0; t < 2500; ++t) {
+        s.step();
+        if (!blocked && s.buildings()[b].mill_in_stock > 0) {
+            blocked = true;
+            CHECK(s.demolish_block_reason(b) == "Sagbruket har tømmer eller bord");
+        }
+        if (t % 50 == 0) CHECK(s.books_ok());
+    }
+    const long long planks = s.produced(Good::Planks);
+    std::printf("sagbruk (kraft 0,5): %lld bord på 2500 tick, %d i stakken\n", planks, s.buildings()[b].mill_stack);
+    CHECK(blocked && planks >= 12 && planks % 4 == 0 && s.produced(Good::Flour) == 0 && s.books_ok());
+}
+
+static void test_plank_option() {
+    PeopleData d = test_people_data();
+    Settlement s(share(make_test_valley(160, 160)), d, default_building_types(), 5, calm_params(4));
+    CHECK(s.start(80, 80));
+    const int house = s.type_index("tommerhus");
+    const BuildCost c = s.build_cost(house, 3, 3, kOptPlanks);
+    CHECK(c.timber == 20 && c.stone == 0 && c.planks == 9 && c.work == 618);
+    CHECK(s.build_cost(house, 3, 3, kOptPlanks | kOptFloors).planks == 18);
+    CHECK(s.build_cost(house, 3, 3, kOptPlanks | kOptStone).planks == 0);   // steinhus kles ikke
+    CHECK(s.build_cost(s.type_index("fjos"), 4, 3, kOptPlanks).planks == 0);
+    const Building plain = s.plan_building(house, 3, 3, 0), clad = s.plan_building(house, 3, 3, kOptPlanks);
+    CHECK(clad.planks && !plain.planks && clad.options() == kOptPlanks);
+    CHECK(std::abs(s.burn_factor(clad) - 0.7f) < 1e-5f && s.burn_factor(plain) == 1.f);
+    CHECK(std::abs(s.life_years(clad) - 1.5f * s.life_years(plain)) < 1e-3f);
+    const Building both = s.plan_building(house, 3, 3, kOptPlanks | kOptFloors);
+    CHECK(std::abs(s.burn_factor(both) - 0.7f * 1.5f) < 1e-5f);
+}
+
+// Hus med bordkledning: venter på bord uten sagbruk, bygges når bordene finnes; riving av tomta gir bordene tilbake
+static void test_plank_site() {
+    PeopleData d = test_people_data();
+    {
+        Settlement s(share(make_test_valley(160, 160)), d, default_building_types(), 5, calm_params(6));
+        CHECK(s.start(80, 80));
+        const int house = s.type_index("tommerhus");
+        auto [x, y] = find_place(s, house, 88, 80);
+        s.command_place(house, x, y, 3, 3, kOptPlanks);
+        s.step();
+        const int b = s.building_at(x, y);
+        CHECK(b >= 0);
+        if (b < 0) return;
+        CHECK(s.buildings()[b].planks);
+        for (int t = 0; t < 400; ++t) s.step();
+        const int w = s.site_wait(b);
+        CHECK((w & Settlement::kWaitPlankStock) && (w & Settlement::kWaitNoSawmill));
+        CHECK(s.buildings()[b].state == BuildingState::Site);
+    }
+    SettlementParams p = calm_params(6);
+    p.start_goods = {60, 40, 900, 0, 0, 0, 0, 0, 0, 20};
+    Settlement s(share(make_test_valley(160, 160)), d, default_building_types(), 5, p);
+    CHECK(s.start(80, 80));
+    const int house = s.type_index("tommerhus");
+    auto [x, y] = find_place(s, house, 88, 80);
+    s.command_place(house, x, y, 3, 3, kOptPlanks);
+    s.step();
+    const int b = s.building_at(x, y);
+    std::printf("bordkledd hus: tomt %d ved %d,%d\n", b, x, y);
+    CHECK(b >= 0);
+    if (b < 0) return;
+    int t = 0;
+    for (; t < 6000 && s.buildings()[b].state != BuildingState::Done; ++t) {
+        s.step();
+        if (t % 100 == 0) CHECK(s.books_ok());
+    }
+    std::printf("bordkledd hus: ferdig etter %d tick, %d bord inne\n", t, s.buildings()[b].planks_delivered);
+    CHECK(s.buildings()[b].state == BuildingState::Done && s.buildings()[b].planks_delivered == 9 && s.books_ok());
+    // Ny tomt som får noen bord og så rives: bordene går tilbake til lageret
+    auto [x2, y2] = find_place(s, house, 72, 80);
+    s.command_place(house, x2, y2, 3, 3, kOptPlanks);
+    s.step();
+    const int b2 = s.building_at(x2, y2);
+    CHECK(b2 >= 0);
+    if (b2 < 0) return;
+    for (int k = 0; k < 3000 && s.buildings()[b2].planks_delivered == 0; ++k) s.step();
+    const long long lost = s.lost(Good::Planks);
+    CHECK(s.buildings()[b2].planks_delivered > 0);
+    s.command_demolish(b2);
+    s.step();
+    CHECK(s.lost(Good::Planks) == lost && s.books_ok());
+    const std::vector<uint8_t> bytes = s.save();
+    std::string err;
+    auto l = Settlement::load(share(make_test_valley(160, 160)), test_people_data(), default_building_types(), p, bytes.data(),
+                              bytes.size(), &err);
+    CHECK(l != nullptr && l->state_hash() == s.state_hash() && l->save() == bytes);
+    if (l) CHECK(l->buildings()[b].planks && l->buildings()[b].planks_delivered == 9);
 }
 
 // ---- M15 oppgave 3: arbeidstempo -----------------------------------------------------------
@@ -6496,8 +6615,8 @@ static void test_build_options_cost() {
     CHECK(same(s.build_cost(barn, 4, 3, kOptManure), 20, 6, 560));
     CHECK(same(s.build_cost(grain, 5, 4, kOptStone), 6, 30, 1200));                   // har grunnmur fra før
     const auto& t = s.building_types();
-    CHECK(t[house].allowed_options() == (kOptFoundation | kOptStone | kOptFloors));
-    CHECK(t[barn].allowed_options() == kOptAll);
+    CHECK(t[house].allowed_options() == (kOptFoundation | kOptStone | kOptFloors | kOptPlanks));
+    CHECK(t[barn].allowed_options() == (kOptAll & ~kOptPlanks));
     CHECK(t[grain].allowed_options() == (kOptStone | kOptFloors));
     CHECK(t[s.type_index("lager")].allowed_options() == 0 && t[s.type_index("aker")].allowed_options() == 0);
     CHECK(t[s.type_index("tommerhogst")].allowed_options() == kOptFoundation);
@@ -6592,7 +6711,7 @@ static void test_save_m25_roundtrip() {
 
 static void test_guard_types() {
     const auto& t = default_building_types();
-    CHECK(t.size() == 19 && t[14].id == "flomvoll" && t[15].id == "skredvoll");
+    CHECK(t.size() == 20 && t[14].id == "flomvoll" && t[15].id == "skredvoll");
     CHECK(t[14].guard == 1 && t[14].guard_reach == 6 && t[14].cost_timber == 0 && t[14].cost_stone == 4);
     CHECK(t[15].guard == 2 && t[15].guard_reach == 8 && t[15].cost_stone == 6 && !t[14].foundation_ok());
     PeopleData d = test_people_data();
@@ -6829,6 +6948,10 @@ int main() {
     test_eat_flour();
     test_miller_eats();
     test_mill_save();
+    test_sawmill_type();
+    test_sawing();
+    test_plank_option();
+    test_plank_site();
     test_bridge_type();
     test_bridge_placement();
     test_bridge_site_keeps_water();

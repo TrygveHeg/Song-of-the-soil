@@ -515,13 +515,13 @@ func _begin(s: SotsSettlement) -> void:
 	refresh_buildings()
 
 
-## «Tømmer: 30   Ved: 40 (12 dager)   Stein: 0   Korn: 900 (85 dager)   Mel: 0   Høy: 0   Ost: 0   Fisk: 0   Kyr: 4   Folk: 50».
+## «Tømmer: 30   Ved: 40 (12 dager)   Stein: 0   Bord: 0   Korn: 900 (85 dager)   Mel: 0   Høy: 0   Ost: 0   Fisk: 0   Kyr: 4   Folk: 50».
 ## Dagene regnes av all ved og all mat (korn, mel, ost og fisk) i bygda (også i stakker, skjul, hus og det som bæres).
 func resources_text() -> String:
 	var st: Dictionary = settlement.get_stock_totals()
 	var ov: Dictionary = settlement.get_overview()
-	return "Tømmer: %d   Ved: %d%s   Stein: %d   Korn: %d%s   Mel: %d   Høy: %d   Ost: %d   Fisk: %d   Kyr: %d   Folk: %d" % [
-		st["tommer"], st["ved"], _days(ov["firewood_days"]), st["stein"], st["korn"], _days(ov["food_days"]), st["mel"],
+	return "Tømmer: %d   Ved: %d%s   Stein: %d   Bord: %d   Korn: %d%s   Mel: %d   Høy: %d   Ost: %d   Fisk: %d   Kyr: %d   Folk: %d" % [
+		st["tommer"], st["ved"], _days(ov["firewood_days"]), st["stein"], st["bord"], st["korn"], _days(ov["food_days"]), st["mel"],
 		st["hoy"], st["ost"], st["fisk"], ov["cows"], settlement.get_alive_count()]
 
 
@@ -579,6 +579,7 @@ func overview_text() -> String:
 		"Ost: %d" % o["cheese"],
 		"Fisk: %d" % o["fish"],
 		"Mel: %d" % o["flour"],
+		"Bord: %d" % o["planks"],
 		"Utforsket: %.0f %% av dalen" % (float(o["explored_share"]) * 100.0),
 		"Gravlagte: %d, ubegravde: %d%s" % [o["buried"], o["unburied"],
 			" (%d råtner)" % o["rotting"] if int(o["rotting"]) > 0 else ""],
@@ -624,12 +625,13 @@ static func fishery_lines(b: Dictionary) -> Array[String]:
 	return out
 
 
-## Kvernhuset i byggpanelet (M26): vannkraften og farten, korn inne og mel i stakken
+## Kvernhus (M26) og sagbruk (M27) i byggpanelet: vannkraften og farten, varen inne og det ferdige i stakken
 static func mill_lines(b: Dictionary) -> Array[String]:
-	var out: Array[String] = ["Vannkraft: %.2f (maler med %d %% fart)%s" % [float(b["mill_power"]),
+	var saw: bool = b.get("mill_out", "mel") == "bord"
+	var out: Array[String] = ["Vannkraft: %.2f (%s med %d %% fart)%s" % [float(b["mill_power"]), "sager" if saw else "maler",
 		roundi(float(b["mill_speed"]) * 100.0), ", bekken er frosset" if b["mill_frozen"] else ""]]
-	out.append("Korn inne: %d/%d" % [b["mill_grain"], b["mill_grain_capacity"]])
-	out.append("Mel i stakken: %d/%d" % [b["flour_stack"], b["flour_capacity"]])
+	out.append("%s inne: %d/%d" % ["Tømmer" if saw else "Korn", b["mill_in_stock"], b["mill_in_capacity"]])
+	out.append("%s i stakken: %d/%d" % ["Bord" if saw else "Mel", b["mill_stack"], b["mill_capacity"]])
 	return out
 
 
@@ -718,7 +720,7 @@ func _on_demolish() -> void:
 const BUILD_CATEGORIES := [
 	["Bolig og lager", ["lager", "tommerhus", "vedskjul", "kornlave", "stabbur"]],
 	["Mat og dyr", ["aker", "slatteng", "hesje", "fjos", "seter", "fiskebu", "kvernhus"]],
-	["Råvarer", ["tommerhogst", "steinbrudd", "utforskerbu"]],
+	["Råvarer", ["tommerhogst", "steinbrudd", "sagbruk", "utforskerbu"]],
 	["Ferdsel og vern", ["bro", "flomvoll", "skredvoll"]],
 ]
 const BUILD_HELP := {
@@ -735,6 +737,7 @@ const BUILD_HELP := {
 	"fiskebu": "Fiske ved hav, innsjø eller elv. Ferskvann fryser om vinteren.",
 	"kvernhus": "Maler 5 korn til 6 mel ved en bekk med fall (se overlegget Vannkraft). Mel råtner ikke. Står om vinteren.",
 	"tommerhogst": "Feller trær i nærheten og gir tømmer.",
+	"sagbruk": "Sager 1 tømmer til 4 bord ved en bekk med fall (se overlegget Vannkraft). Bord trengs til bordkledde hus. Står om vinteren.",
 	"steinbrudd": "Bryter stein der det er steingrunn.",
 	"utforskerbu": "Utforskere leter etter ressurser i ukjent land.",
 	"bro": "Tømmerbro over vann.",
@@ -893,6 +896,10 @@ static func site_wait_lines(w: int) -> Array[String]:
 		out.append("Venter på: stein – ingen på lager (sett folk på steinbruddet, og ha plass til stein på et lager)")
 	if w & 2:
 		out.append("Venter på: tømmer – ingen på lager (sett folk på tømmerhogsten)")
+	if w & 512:
+		out.append("Venter på: bord – bygg et sagbruk ved en bekk med fall og sett folk der")
+	elif w & 256:
+		out.append("Venter på: bord – ingen på lager (sett folk på sagbruket, og ha tømmer på lager)")
 	if w & 16:
 		out.append("Venter på: at varene bæres hit")
 	if w & 32:
@@ -971,10 +978,12 @@ const OPT_FOUNDATION := 1
 const OPT_STONE := 2
 const OPT_FLOORS := 4
 const OPT_MANURE := 8
+const OPT_PLANKS := 16   # M27
 const PLAN_OPTIONS := [
 	[OPT_FOUNDATION, "Grunnmur", "Bygget står på stein: holder dobbelt så lenge, og flom gjør halv skade."],
 	[OPT_STONE, "Steinvegger", "Vegger av stein i stedet for tømmer: lite tømmer, mye stein og mer arbeid. Grunnmur følger med, og bygget holder tre ganger så lenge."],
 	[OPT_FLOORS, "To etasjer", "Dobbelt så mange senger eller dobbel lagerplass (høyloft i fjøset), for 1,7 × materialer og 1,8 × arbeid. Et hus bruker mer ved."],
+	[OPT_PLANKS, "Bordkledning", "Bord fra sagbruket utenpå tømmerveggene: huset holder 1,5 × så lenge og bruker 30 % mindre ved. Ikke for steinhus."],
 	[OPT_MANURE, "Møkkakjeller", "Kyrne gir møkk om vinteren. Om våren bærer åkerfolket den ut, og gjødslet åker og slåtteng gir 30 % mer."],
 ]
 
@@ -1119,8 +1128,9 @@ func _update_plan_panel() -> void:
 	for bit in plan_checks:
 		var c: CheckBox = plan_checks[bit]
 		var forced: bool = bit == OPT_FOUNDATION and ((o & OPT_STONE) != 0 or int(t["cost_stone"]) > 0)
-		c.disabled = (allowed & bit) == 0 or forced
-		c.set_pressed_no_signal((o & bit) != 0 or forced)
+		var blocked: bool = bit == OPT_PLANKS and (o & OPT_STONE) != 0   # M27: steinhus kles ikke
+		c.disabled = (allowed & bit) == 0 or forced or blocked
+		c.set_pressed_no_signal(((o & bit) != 0 or forced) and not blocked)
 		var tip: String = PLAN_OPTIONS.filter(func(x): return int(x[0]) == bit)[0][2]
 		c.tooltip_text = tip if (allowed & bit) != 0 else "Ikke for %s." % String(t["name"]).to_lower()
 	plan_title.text = "Planlegg %s" % t["name"]
@@ -1136,6 +1146,8 @@ func plan_lines() -> Array[String]:
 		cost.append("%d tømmer" % c["timber"])
 	if int(c["stone"]) > 0:
 		cost.append("%d stein" % c["stone"])
+	if int(c.get("planks", 0)) > 0:
+		cost.append("%d bord" % c["planks"])
 	lines.append("Koster: %s" % (", ".join(cost) if not cost.is_empty() else "ingenting"))
 	if int(c["work"]) > 0:
 		lines.append("Arbeid: %d" % c["work"])
@@ -1155,8 +1167,8 @@ func plan_lines() -> Array[String]:
 		lines.append("Gir: " + ", ".join(gives))
 	if float(c["life_years"]) > 0.0:
 		lines.append("Holder: om lag %d år uten vedlikehold" % roundi(float(c["life_years"])))
-	if float(c["burn"]) > 1.0:
-		lines.append("Ved: %s × så mye som ett hus i én etasje" % String.num(float(c["burn"]), 1).replace(".", ","))
+	if float(c["burn"]) > 0.0 and absf(float(c["burn"]) - 1.0) > 0.01:
+		lines.append("Ved: %s × så mye som ett hus i én etasje" % String.num(float(c["burn"]), 2).replace(".", ","))
 	if int(c["manure_capacity"]) > 0:
 		lines.append("Møkkakjeller: opptil %d møkk om vinteren, gjødsel som gir åker og slåtteng %d %% mer" % [
 			c["manure_capacity"], roundi(float(c["manure_bonus"]) * 100.0)])
@@ -1473,6 +1485,8 @@ func _update_building_panel() -> void:
 		lines.append("Tømmer: %d/%d" % [b["timber_delivered"], b["timber_cost"]])
 	if b["stone_cost"] > 0:
 		lines.append("Stein: %d/%d" % [b["stone_delivered"], b["stone_cost"]])
+	if int(b.get("planks_cost", 0)) > 0 and b["state"] == "tomt":   # M27
+		lines.append("Bord: %d/%d" % [b["planks_delivered"], b["planks_cost"]])
 	if b.get("fishery", false) and b["state"] == "ferdig":
 		lines.append_array(fishery_lines(b))
 	if b.get("mill", false) and b["state"] == "ferdig":   # M26

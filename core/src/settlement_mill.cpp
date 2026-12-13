@@ -1,4 +1,5 @@
-// Song Of The Soil - kvernhus (M26): står ved en bekk med fall, mølleren henter korn og maler det til mel.
+// Song Of The Soil - vannkraft: kvernhus (M26, korn → mel) og sagbruk (M27, tømmer → bord). Står ved en bekk med
+// fall; arbeiderne henter varen fra lageret, og vasshjulet gjør jobben.
 // Vannkraften i en elverute er vannføring × helning; kvernhuset får den sterkeste elveruta innen 1 rute.
 #include <algorithm>
 #include <cmath>
@@ -37,9 +38,9 @@ bool Settlement::job_mill(int id, Building& b) {
     Agent& a = agents_[id];
     const BuildingType& t = types_[b.type];
     if (b.state != BuildingState::Done || mill_frozen()) return false;
-    // 1. Male: nok korn som ikke males alt, og plass i stakken til melet
-    if (b.mill_grain - b.grind_reserved * t.mill_batch >= t.mill_batch &&
-        b.flour_stack + (b.grind_reserved + 1) * t.mill_yield <= t.stack_capacity) {
+    // 1. Male/sage: nok inne som ikke er under arbeid, og plass i stakken
+    if (b.mill_in_stock - b.grind_reserved * t.mill_batch >= t.mill_batch &&
+        b.mill_stack + (b.grind_reserved + 1) * t.mill_yield <= t.stack_capacity) {
         const int tile = access_tile(b, a.x, a.y);
         if (tile >= 0) {
             ++b.grind_reserved;
@@ -48,18 +49,19 @@ bool Settlement::job_mill(int id, Building& b) {
             return true;
         }
     }
-    // 2. Hente korn fra nærmeste lager (en full bør, eller det som får plass)
-    const int room = t.mill_grain_capacity - b.mill_grain - b.mill_grain_reserved_in;
+    // 2. Hente varen fra nærmeste lager (en full bør, eller det som får plass)
+    const int room = t.mill_in_capacity - b.mill_in_stock - b.mill_in_reserved;
     if (room <= 0) return false;
-    const int s = nearest_store(a.x, a.y, Good::Grain, 0, true);
+    const int g = gi(t.mill_in);
+    const int s = nearest_store(a.x, a.y, t.mill_in, 0, true);
     if (s < 0) return false;
     Building& st = buildings_[s];
-    const int n = std::min({goods_[gi(Good::Grain)].carry, room, st.stock[gi(Good::Grain)] - st.stock_reserved_out[gi(Good::Grain)]});
+    const int n = std::min({goods_[g].carry, room, st.stock[g] - st.stock_reserved_out[g]});
     const int tile = n > 0 ? store_tile(st, a.x, a.y) : -1;
     if (tile < 0 || access_tile(b, a.x, a.y) < 0) return false;
-    st.stock_reserved_out[gi(Good::Grain)] += n;
-    b.mill_grain_reserved_in += n;
-    a.job = Job{JobKind::FetchGrain, tile, s, b.id, 0, 0, n};
+    st.stock_reserved_out[g] += n;
+    b.mill_in_reserved += n;
+    a.job = Job{JobKind::FetchToMill, tile, s, b.id, 0, 0, n, t.mill_in};
     request_path(id, tile);
     return true;
 }

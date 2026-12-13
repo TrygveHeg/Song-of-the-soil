@@ -12,8 +12,9 @@ namespace sots {
 struct Valley;
 
 // M25: byggevalg i planvinduet (bitsett); grunnmur = 1, så det gamle flagget «grunnmur» gjelder fortsatt
-enum BuildOption : int { kOptFoundation = 1, kOptStone = 2, kOptFloors = 4, kOptManure = 8 };
-constexpr int kOptAll = kOptFoundation | kOptStone | kOptFloors | kOptManure;
+// M27: bordkledning (bord fra sagbruket) = 16
+enum BuildOption : int { kOptFoundation = 1, kOptStone = 2, kOptFloors = 4, kOptManure = 8, kOptPlanks = 16 };
+constexpr int kOptAll = kOptFoundation | kOptStone | kOptFloors | kOptManure | kOptPlanks;
 
 // Fra game/data/buildings.json (sendt inn fra Godot); default_building_types() har samme verdier
 struct BuildingType {
@@ -47,10 +48,11 @@ struct BuildingType {
     bool fishery = false;  // M14: fiskebu – fiskerne fisker ved bua (fish_ticks per fisk ved fiskevann 1)
     int fish_ticks = 0;
     bool explorer = false;            // M22: utforskerbu – arbeiderne leter etter ressurser
-    // M26: kvernhus ved bekk med fall – mill_batch korn blir mill_yield mel på mill_ticks ved full kraft;
-    // mill_grain_capacity korn inne, stakken tar stack_capacity mel
+    // M26: vannkraft ved bekk med fall – mill_batch av mill_in blir mill_yield av mill_out på mill_ticks ved full kraft;
+    // mill_in_capacity inne, stakken tar stack_capacity. Kvernhus: korn → mel; M27 sagbruk: tømmer → bord
     bool mill = false;
-    int mill_ticks = 0, mill_batch = 0, mill_yield = 0, mill_grain_capacity = 0;
+    int mill_ticks = 0, mill_batch = 0, mill_yield = 0, mill_in_capacity = 0;
+    Good mill_in = Good::Grain, mill_out = Good::Flour;
     bool graveyard = false;           // M23: gravplass – én grav per rute
     bool auto_place = false;          // M23: plasseres bare av bygda selv (ikke i byggemenyen, kan ikke rives)
     int guard = 0, guard_reach = 0;   // M19: voll – 1 verner mot flom, 2 mot skred, innen guard_reach ruter
@@ -75,7 +77,7 @@ struct BuildingType {
     int allowed_options() const {
         int o = options < 0 ? kOptFoundation : options & kOptAll;
         if (!foundation_ok()) o &= ~kOptFoundation;
-        if (cost_timber <= 0) o &= ~kOptStone;
+        if (cost_timber <= 0) o &= ~(kOptStone | kOptPlanks);
         return o;
     }
 
@@ -114,7 +116,7 @@ struct Building {
     float spoil_acc = 0;                                    // M8: påbegynt kornsvinn (lager og åkerstakk)
     // M26: kvernhus: korn inne (og på vei inn), omganger under maling, mel i stakken (og reservert for bæring),
     // vannkraft (fast fra plassering)
-    int mill_grain = 0, mill_grain_reserved_in = 0, grind_reserved = 0, flour_stack = 0, flour_stack_reserved = 0;
+    int mill_in_stock = 0, mill_in_reserved = 0, grind_reserved = 0, mill_stack = 0, mill_stack_reserved = 0;
     float mill_power = 0;
     int work_done = 0;
     int workers_wanted = 0;
@@ -157,13 +159,15 @@ struct Building {
     // M25: valgene fra planvinduet, møkk i fjøsets kjeller (og reservert for bæring, og påbegynt), og gjødsling
     // på åker og slåtteng i år (og på vei)
     bool stone_walls = false, manure_cellar = false;
+    bool planks = false;                                    // M27: bordkledd (ikke sammen med steinvegger)
+    int planks_delivered = 0, planks_reserved = 0;          // M27: byggetomt
     int floors = 1;
     int manure = 0, manure_reserved = 0;
     float manure_acc = 0;
     int fertilized = 0, fertilize_reserved = 0;
     int options() const {
         return (foundation ? kOptFoundation : 0) | (stone_walls ? kOptStone : 0) | (floors > 1 ? kOptFloors : 0) |
-               (manure_cellar ? kOptManure : 0);
+               (manure_cellar ? kOptManure : 0) | (planks ? kOptPlanks : 0);
     }
 };
 

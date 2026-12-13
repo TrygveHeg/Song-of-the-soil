@@ -18,7 +18,7 @@ import numpy as np
 
 CELL = 64
 METERS = 3.0
-COLS = ["tommer", "ved", "korn", "stein", "hoy", "ost", "fisk", "ku", "mel"]
+COLS = ["tommer", "ved", "korn", "stein", "hoy", "ost", "fisk", "ku", "mel", "bord"]
 ROWS = 4
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -143,6 +143,37 @@ def timber(level, rng):
             y = (i - (cnt - 1) / 2) * r * 2.05
             log(rng.uniform(-0.08, 0.08), y, r + li * r * 1.75, 2.4, r * rng.uniform(0.9, 1.05), rng)
             k += 1
+
+
+def planks(level, rng):
+    """Bordstabel (M27): lyse, nysagde bord i lag på to strøbjelker; bredere og høyere med mengden
+    (ovenfra ses bredden, med strø på tvers mellom lagene)"""
+    layers = [1, 2, 3, 4][level]
+    wide = [2, 3, 4, 5][level]
+    m = mat("bord", (0.72, 0.56, 0.36), (0.90, 0.76, 0.52), 30.0, bump=0.2, rough=0.7)
+    dark = mat("strø", (0.35, 0.26, 0.16))
+    for y in (-0.55, 0.55):
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(y, 0, 0.06))
+        o = bpy.context.active_object
+        o.scale = (0.14, 1.2, 0.12)
+        o.data.materials.append(dark)
+    t = 0.07
+    for li in range(layers):
+        z = 0.12 + t * (li + 0.5)
+        if li > 0:   # strø på tvers mellom lagene
+            for x in (-0.7, 0.7):
+                bpy.ops.mesh.primitive_cube_add(size=1, location=(x, 0, z - t * 0.5))
+                o = bpy.context.active_object
+                o.scale = (0.06, wide * 0.23 + 0.05, 0.03)
+                o.data.materials.append(dark)
+            z += 0.03 * li
+        for i in range(wide):
+            bpy.ops.mesh.primitive_cube_add(size=1, location=(rng.uniform(-0.04, 0.04),
+                                                              (i - (wide - 1) / 2) * 0.23 + rng.uniform(-0.01, 0.01), z))
+            o = bpy.context.active_object
+            o.scale = (2.3, 0.21, t * 0.92)
+            o.rotation_euler = (0, 0, rng.uniform(-0.02, 0.02))
+            o.data.materials.append(m)
 
 
 def firewood(level, rng):
@@ -278,7 +309,7 @@ def cow(variant, rng):
 
 
 BUILD = {"tommer": timber, "ved": firewood, "korn": sacks, "stein": stones, "hoy": hay, "ost": cheese, "fisk": fish,
-         "ku": cow, "mel": lambda level, rng: sacks(level, rng, True)}
+         "ku": cow, "mel": lambda level, rng: sacks(level, rng, True), "bord": planks}
 
 
 def clear_models():

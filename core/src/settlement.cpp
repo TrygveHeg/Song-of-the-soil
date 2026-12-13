@@ -253,6 +253,7 @@ void Settlement::apply_options(Building& b, int options) const {
     b.stone_walls = (o & kOptStone) != 0;
     b.floors = (o & kOptFloors) ? 2 : 1;
     b.manure_cellar = (o & kOptManure) != 0;
+    b.planks = (o & kOptPlanks) != 0 && !b.stone_walls;   // M27: steinhus har ingen tømmervegger å kle
     b.foundation = t.cost_stone > 0 || b.stone_walls || (o & kOptFoundation) != 0;
 }
 
@@ -268,7 +269,7 @@ Building Settlement::plan_building(int type, int w, int h, int options) const {
 
 BuildCost Settlement::build_cost(int type, int w, int h, int options) const {
     const Building b = plan_building(type, w, h, options);
-    return {cost_timber(b), cost_stone(b), work_of(b)};
+    return {cost_timber(b), cost_stone(b), work_of(b), cost_planks(b)};
 }
 
 namespace {
@@ -304,12 +305,19 @@ int Settlement::work_of(const Building& b) const {
     int n = w > 0 ? std::max(1, static_cast<int>(std::lround(w))) : 0;
     if (b.foundation && t.foundation_ok()) n += 5 * b.w * b.h;
     if (b.manure_cellar) n += 5 * b.w * b.h;
+    if (b.planks) n += 2 * b.w * b.h;   // M27
     return n;
+}
+
+int Settlement::cost_planks(const Building& b) const { return b.planks ? b.w * b.h * b.floors : 0; }
+
+float Settlement::burn_factor(const Building& b) const {
+    return (b.floors > 1 ? p_.floors_burn : 1.f) * (b.planks ? p_.planks_burn : 1.f);
 }
 
 float Settlement::life_years(const Building& b) const {
     if (b.stone_walls) return p_.life_founded_years * p_.stone_life;
-    return b.foundation ? p_.life_founded_years : p_.life_bare_years;
+    return (b.foundation ? p_.life_founded_years : p_.life_bare_years) * (b.planks ? p_.planks_life : 1.f);   // M27
 }
 
 int Settlement::manure_need(const Building& f) const { return std::max(1, (f.w * f.h + p_.manure_tiles - 1) / p_.manure_tiles); }
@@ -370,8 +378,11 @@ int64_t Settlement::goods_in_world(Good g) const {
         if (g == Good::Timber) n += b.timber_delivered;
         if (g == Good::Stone) n += b.stone_delivered + b.stone_stack;
         if (g == Good::Fish) n += b.fish_stack;   // M14
-        if (g == Good::Grain) n += b.mill_grain;  // M26
-        if (g == Good::Flour) n += b.flour_stack;
+        if (b.type >= 0 && types_[b.type].mill) {   // M26: kvernhus, M27: sagbruk
+            if (g == types_[b.type].mill_in) n += b.mill_in_stock;
+            if (g == types_[b.type].mill_out) n += b.mill_stack;
+        }
+        if (g == Good::Planks) n += b.planks_delivered;   // M27
         if (b.type >= 0 && types_[b.type].field && types_[b.type].crop_good() == g) n += b.grain_stack;  // åker: korn, slåtteng: høy
         if (g == Good::Firewood) n += b.firewood;
         if (g == Good::Timber) n += b.timber_in;
@@ -841,7 +852,8 @@ uint64_t Settlement::state_hash() const {
                       b.cows, b.hay, b.hay_reserved_in, b.milk_ready, b.milk_reserved, b.cheese_stack,       // M9
                       b.cheese_stack_reserved, b.hungry_days, b.hay_reserved_out, b.rot_reported ? 1 : 0,     // M10
                       b.w, b.h, b.foundation ? 1 : 0, b.repairing ? 1 : 0, b.repair_reserved, b.decay_warned ? 1 : 0,   // M11
-                      b.options(), b.manure, b.manure_reserved, b.fertilized, b.fertilize_reserved})   // M25
+                      b.options(), b.manure, b.manure_reserved, b.fertilized, b.fertilize_reserved,   // M25
+                      b.planks_delivered, b.planks_reserved})   // M27
             mix(&v, sizeof v);
         mix(&b.manure_acc, sizeof b.manure_acc);
         mix(&b.dryness, sizeof b.dryness);
@@ -853,7 +865,7 @@ uint64_t Settlement::state_hash() const {
         mix(&b.quarry_richness, sizeof b.quarry_richness);
         for (int f : {b.fish_stack, b.fish_stack_reserved, b.fish_reserved}) mix(&f, sizeof f);   // M14
         mix(&b.fish_richness, sizeof b.fish_richness);
-        for (int f : {b.mill_grain, b.mill_grain_reserved_in, b.grind_reserved, b.flour_stack, b.flour_stack_reserved})
+        for (int f : {b.mill_in_stock, b.mill_in_reserved, b.grind_reserved, b.mill_stack, b.mill_stack_reserved})
             mix(&f, sizeof f);   // M26
         mix(&b.mill_power, sizeof b.mill_power);
         const uint8_t sea = b.fish_sea ? 1 : 0;

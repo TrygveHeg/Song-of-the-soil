@@ -9,13 +9,13 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 17;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
+constexpr uint32_t kSaveVersion = 18;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
                                        // M11: størrelse, grunnmur, tilstand og vedlikehold; M12: beite (seter bruker fjøsets felt); M13: bro; M14: fisk; M15: humør og sorg;
                                        // M16: flytting (generator, årstall, misfornøyde dager); M17: farenes generator;
                                        // M18: årets karakter; M21: innerster; M22: kjent-kartet; M23: lik og graver; M25: byggevalg og møkk;
-                                       // M26: mel og kvernhus (versjon 12–16 kan fortsatt lastes, med 8 varer)
+                                       // M26: mel og kvernhus; M27: bord, sagbruk og bordkledning (versjon 12–17 kan fortsatt lastes, med 8–9 varer)
 
-int g_file_goods = kGoodCount;   // M26: antall varer i fila som lastes (8 før versjon 17)
+int g_file_goods = kGoodCount;   // M26: antall varer i fila som lastes (8 før versjon 17, 9 i versjon 17)
 
 void put_goods(ByteWriter& w, const Goods& g) {
     for (int v : g) w.i32(v);
@@ -106,8 +106,9 @@ void put_building(ByteWriter& w, const Building& b) {
     w.u8(b.stone_walls ? 1 : 0); w.u8(b.manure_cellar ? 1 : 0); w.i32(b.floors);   // M25 (versjon 16)
     w.i32(b.manure); w.i32(b.manure_reserved); w.f32(b.manure_acc);
     w.i32(b.fertilized); w.i32(b.fertilize_reserved);
-    w.i32(b.mill_grain); w.i32(b.mill_grain_reserved_in); w.i32(b.grind_reserved);   // M26 (versjon 17)
-    w.i32(b.flour_stack); w.i32(b.flour_stack_reserved); w.f32(b.mill_power);
+    w.i32(b.mill_in_stock); w.i32(b.mill_in_reserved); w.i32(b.grind_reserved);   // M26 (versjon 17)
+    w.i32(b.mill_stack); w.i32(b.mill_stack_reserved); w.f32(b.mill_power);
+    w.u8(b.planks ? 1 : 0); w.i32(b.planks_delivered); w.i32(b.planks_reserved);   // M27 (versjon 18)
 }
 Building get_building(ByteReader& r) {
     Building b;
@@ -331,7 +332,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     ByteReader r(bytes + 4, n - 4);
     const uint32_t version = r.u32();
     if (version != kSaveVersion && (version < 12 || version > kSaveVersion)) return fail("annen versjon (" + std::to_string(version) + ")");
-    g_file_goods = version >= 17 ? kGoodCount : 8;   // M26: melet kom i versjon 17
+    g_file_goods = version >= 18 ? kGoodCount : version >= 17 ? 9 : 8;   // M26: mel i versjon 17, M27: bord i 18
     const int w = r.i32(), h = r.i32();
     const uint64_t ntypes = r.u64();
     if (!r.ok()) return fail("filen er ødelagt");
@@ -393,9 +394,14 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
             b.fertilized = br.i32(); b.fertilize_reserved = br.i32();
         }
         if (version >= 17) {   // M26
-            b.mill_grain = br.i32(); b.mill_grain_reserved_in = br.i32(); b.grind_reserved = br.i32();
-            b.flour_stack = br.i32(); b.flour_stack_reserved = br.i32(); b.mill_power = br.f32();
-            if (b.mill_grain < 0 || b.flour_stack < 0) br.fail();
+            b.mill_in_stock = br.i32(); b.mill_in_reserved = br.i32(); b.grind_reserved = br.i32();
+            b.mill_stack = br.i32(); b.mill_stack_reserved = br.i32(); b.mill_power = br.f32();
+            if (b.mill_in_stock < 0 || b.mill_stack < 0) br.fail();
+        }
+        if (version >= 18) {   // M27
+            b.planks = br.u8() != 0;
+            b.planks_delivered = br.i32(); b.planks_reserved = br.i32();
+            if (b.planks_delivered < 0 || b.planks_reserved < 0) br.fail();
         }
         return b;
     }, 64);

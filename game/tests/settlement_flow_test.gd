@@ -317,9 +317,14 @@ func _initialize() -> void:
 	assert(view.overview_text().contains("Fisk: "), view.overview_text())
 	assert(view.resources_text().contains("Fisk: "), view.resources_text())
 	assert(view.overview_text().contains("Mel: ") and view.resources_text().contains("Mel: "))   # M26
-	var ml: Array[String] = view.mill_lines({"mill_power": 0.5, "mill_speed": 0.5, "mill_frozen": false, "mill_grain": 5,
-		"mill_grain_capacity": 20, "flour_stack": 6, "flour_capacity": 30})
+	var ml: Array[String] = view.mill_lines({"mill_power": 0.5, "mill_speed": 0.5, "mill_frozen": false, "mill_in_stock": 5,
+		"mill_in_capacity": 20, "mill_stack": 6, "mill_capacity": 30})
 	assert(ml.size() == 3 and ml[0].contains("50 %") and ml[2] == "Mel i stakken: 6/30", str(ml))
+	var sl: Array[String] = view.mill_lines({"mill_power": 1.0, "mill_speed": 1.0, "mill_frozen": false, "mill_in_stock": 2,
+		"mill_in_capacity": 6, "mill_stack": 8, "mill_capacity": 40, "mill_out": "bord"})   # M27: sagbruk
+	assert(sl[0].contains("sager") and sl[1] == "Tømmer inne: 2/6" and sl[2] == "Bord i stakken: 8/40", str(sl))
+	assert(view.resources_text().contains("Bord: ") and view.overview_text().contains("Bord: "))
+	assert(view.site_wait_lines(512 | 256)[0].contains("bygg et sagbruk"), str(view.site_wait_lines(512 | 256)))
 	# M15: humør og sorg
 	var mood_text := "\n".join(view.mood_lines({"mood": 0.72, "mood_reasons": ["har hus", "i sorg etter Olav"]}))
 	assert(mood_text.contains("Humør: 72 % (nøytralt)") and mood_text.contains("har hus, i sorg etter Olav"), mood_text)
@@ -426,6 +431,7 @@ func _initialize() -> void:
 	assert(plan0.contains("Fjøs 5×4") and plan0.contains("Koster: ") and plan0.contains("plass til") and plan0.contains("Holder: "), plan0)
 	for bit in [view.OPT_FOUNDATION, view.OPT_STONE, view.OPT_FLOORS, view.OPT_MANURE]:
 		assert(not view.plan_checks[bit].disabled, "fjøset har alle valgene")
+	assert(view.plan_checks[view.OPT_PLANKS].disabled, "fjøset kles ikke med bord")
 	var build_at: Vector2 = view.plan_build_button.global_position
 	view.set_plan_option(view.OPT_MANURE, true)
 	view.set_plan_option(view.OPT_STONE, true)
@@ -454,6 +460,15 @@ func _initialize() -> void:
 	view.set_plan_option(view.OPT_FLOORS, true)
 	assert(view.plan_text.text.contains("16 senger") and view.plan_text.text.contains("Ved: 1,5"), view.plan_text.text)
 	view.set_plan_option(view.OPT_FLOORS, false)
+	# M27: bordkledning koster bord og sparer ved; steinvegger utelukker den
+	assert(not view.plan_checks[view.OPT_PLANKS].disabled)
+	view.set_plan_option(view.OPT_PLANKS, true)
+	assert(view.plan_text.text.contains("9 bord") and view.plan_text.text.contains("Ved: 0,7"), view.plan_text.text)
+	view.set_plan_option(view.OPT_STONE, true)
+	assert(view.plan_checks[view.OPT_PLANKS].disabled and not view.plan_checks[view.OPT_PLANKS].button_pressed)
+	assert(not view.plan_text.text.contains("bord"), view.plan_text.text)
+	view.set_plan_option(view.OPT_STONE, false)
+	view.set_plan_option(view.OPT_PLANKS, false)
 	view.cancel_placement()
 	assert(not view.plan_panel.visible)
 

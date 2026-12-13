@@ -61,8 +61,14 @@ func _init() -> void:
 	assert(s.get_building_types()[11]["id"] == "seter" and s.get_building_types()[11]["seter"])
 	assert(s.get_building_types()[12]["id"] == "bro" and s.get_building_types()[12]["bridge"])   # M13
 	assert(not s.get_building_types()[11]["bridge"])
-	assert(s.get_building_types().size() == 19)   # M14: 14, M19: 16, M22: 17, M23: 18, M26: 19
+	assert(s.get_building_types().size() == 20)   # M14: 14, M19: 16, M22: 17, M23: 18, M26: 19, M27: 20
 	assert(s.get_building_types()[18]["id"] == "kvernhus" and s.get_building_types()[18]["mill"])   # M26
+	assert(s.get_building_types()[19]["id"] == "sagbruk" and s.get_building_types()[19]["mill"])   # M27
+	for t in s.get_building_types():   # M27: bare tømmerhuset kan bordkles
+		assert(bool(int(t.get("options", 0)) & 16) == (t["id"] == "tommerhus"), t["id"])
+	var clad: Dictionary = s.get_build_cost("tommerhus", 3, 3, 16)
+	assert(int(clad["planks"]) == 9 and absf(float(clad["burn"]) - 0.7) < 0.01)
+	assert(s.get_stock_totals().has("bord") and s.get_overview().has("planks"))
 	assert(s.get_building_types()[13]["id"] == "fiskebu" and s.get_building_types()[13]["fishery"])
 	assert(not s.get_building_types()[12]["fishery"])
 	# M22: utforskerbu og kjent-kartet

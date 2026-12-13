@@ -20,6 +20,7 @@ const RIDGE := Color(0.24, 0.32, 0.14)
 const SHINGLE := Color(0.33, 0.27, 0.22)
 const LOG := Color(0.58, 0.40, 0.21)
 const LOG_END := Color(0.78, 0.62, 0.40)
+const PLANK := Color(0.86, 0.72, 0.48)   # M27: bord
 const FENCE := Color(0.50, 0.40, 0.27)
 const YARD := Color(0.47, 0.42, 0.30, 0.55)
 const SITE := Color(0.95, 0.88, 0.60, 0.95)
@@ -67,7 +68,7 @@ const ROOF_SHADOW := Color(0, 0, 0, 0.28)
 ## Grafikk 4: varer og kyr (tools/blender/build_items.py), 64 px = én rute; kolonne = vare, rad = mengde ¼–full
 ## (for kua fargevariant). Åker og eng (tools/blender/build_fields.py): 256 px = 4×4 ruter, sømløse.
 const ITEMS := preload("res://assets/items_atlas.png")
-enum Item { TIMBER, FIREWOOD, GRAIN, STONE, HAY, CHEESE, FISH, COW, FLOUR }
+enum Item { TIMBER, FIREWOOD, GRAIN, STONE, HAY, CHEESE, FISH, COW, FLOUR, PLANKS }
 # Grafikk 5: lange bygg som sømløse striper (tools/blender/build_structures.py), 64 px per rute, 4 ruter langs lengden.
 # <navn>_ns: (bredde + 1) ruter bred, stripa til venstre; <navn>_ew: (bredde + 1) ruter høy, stripa øverst.
 const STRUCT_DIR := "res://assets/structures/"
@@ -165,7 +166,7 @@ func _draw_building(b: Dictionary) -> void:
 				_draw_wall(b["type"], r)
 			"fiskebu":
 				_draw_fishery(b, r)
-			"kvernhus":   # M26
+			"kvernhus", "sagbruk":   # M26, M27
 				_draw_mill(b, r)
 			"utforskerbu":   # M22: liten bu med en stang og vimpel
 				_draw_explorer(r)
@@ -241,9 +242,9 @@ func _draw_store(b: Dictionary, r: Rect2) -> void:
 		if k < tiles:
 			_draw_woodpile(Vector2(b["x"] + k % w, b["y"] + k / w), mini(20, wood - i * 20))
 		k += 1
-	# Grafikk 4: korn, stein, høy, ost, fisk og mel (M26), én stabel per rute (full: 100, 10, 40, 20, 20, 100)
+	# Grafikk 4: korn, stein, høy, ost, fisk, mel (M26) og bord (M27), én stabel per rute (full: 100, 10, 40, 20, 20, 100, 40)
 	for g in [["korn", Item.GRAIN, 100], ["stein", Item.STONE, 10], ["hoy", Item.HAY, 40], ["ost", Item.CHEESE, 20],
-			["fisk", Item.FISH, 20], ["mel", Item.FLOUR, 100]]:
+			["fisk", Item.FISH, 20], ["mel", Item.FLOUR, 100], ["bord", Item.PLANKS, 40]]:
 		var n: int = st.get(g[0], 0)
 		var full: int = g[2]
 		for i in ceili(n / float(full)):
@@ -366,6 +367,7 @@ func _draw_fishery(b: Dictionary, r: Rect2) -> void:
 
 
 ## M26: kvernhus – lite hus med spontak, vasshjul på siden mot bekken, melsekker i stakken
+## M27: sagbruket er likt, men har bordstabel i stakken og en tømmerstokk ved veggen
 func _draw_mill(b: Dictionary, r: Rect2) -> void:
 	var dir: Vector2 = b.get("mill_dir", Vector2.RIGHT)
 	var side := Vector2(signf(dir.x), 0.0) if absf(dir.x) >= absf(dir.y) else Vector2(0.0, signf(dir.y))
@@ -379,7 +381,11 @@ func _draw_mill(b: Dictionary, r: Rect2) -> void:
 		draw_line(c, c + Vector2(cos(a), sin(a)) * 0.58, WALL_DARK, 0.08)
 	draw_circle(c, 0.12, WALL_DARK)
 	_draw_house(r, SHINGLE, WALL_DARK)
-	draw_item(Item.FLOUR, Vector2(r.position.x, r.end.y + 0.05), int(b.get("flour_stack", 0)), maxi(1, int(b.get("flour_capacity", 30))))
+	var saw: bool = b.get("mill_out", "mel") == "bord"
+	var cap := maxi(1, int(b.get("mill_capacity", 30)))
+	draw_item(Item.PLANKS if saw else Item.FLOUR, Vector2(r.position.x, r.end.y + 0.05), int(b.get("mill_stack", 0)), cap)
+	if saw and int(b.get("mill_in_stock", 0)) > 0:
+		draw_item(Item.TIMBER, Vector2(r.end.x - 1.0, r.end.y + 0.05), mini(3, int(b["mill_in_stock"])), 10)
 
 
 ## M22: utforskerbu – lite hus med torvtak og en stang med rød vimpel
@@ -497,12 +503,17 @@ func _draw_site(b: Dictionary, r: Rect2) -> void:
 		_draw_stack(r.position, mini(10, int(b["timber_delivered"]) / 2))
 	if b.get("stone_delivered", 0) > 0:
 		_draw_stones(Vector2(r.end.x - 1.0, r.position.y), mini(10, int(b["stone_delivered"])))
+	if int(b.get("planks_delivered", 0)) > 0:   # M27
+		draw_item(Item.PLANKS, Vector2(r.position.x, r.end.y - 1.0), int(b["planks_delivered"]), maxi(1, int(b["planks_cost"])))
 	var y := r.end.y + 0.3
 	if b["timber_cost"] > 0:
 		_draw_bar(Vector2(r.position.x, y), r.size.x, float(b["timber_delivered"]) / b["timber_cost"], LOG)
 		y += 0.45
 	if b.get("stone_cost", 0) > 0:
 		_draw_bar(Vector2(r.position.x, y), r.size.x, float(b["stone_delivered"]) / b["stone_cost"], STONE)
+		y += 0.45
+	if int(b.get("planks_cost", 0)) > 0:   # M27
+		_draw_bar(Vector2(r.position.x, y), r.size.x, float(b["planks_delivered"]) / b["planks_cost"], PLANK)
 		y += 0.45
 	if b["work_total"] > 0:
 		_draw_bar(Vector2(r.position.x, y), r.size.x, float(b["work_done"]) / b["work_total"], WORK)

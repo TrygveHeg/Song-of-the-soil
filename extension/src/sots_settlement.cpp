@@ -16,7 +16,7 @@ const char* kSeasonNames[] = {"vår", "sommer", "høst", "vinter"};
 const int kSeasonStart[] = {0, 60, 150, 210};
 const char* kSeasonEvents[] = {"Våren er kommet", "Sommeren er kommet", "Høsten er kommet", "Vinteren er kommet"};
 const char* kDeathCauses[] = {"", "sult", "kulde", "sult og kulde", "alderdom", "flyttet", "snøskred"};   // M16: flyttet, M17: snøskred
-const char* kGoodKeys[] = {"tommer", "ved", "korn", "stein", "hoy", "ost", "gras", "fisk", "mel"};
+const char* kGoodKeys[] = {"tommer", "ved", "korn", "stein", "hoy", "ost", "gras", "fisk", "mel", "bord"};
 static_assert(sizeof(kGoodKeys) / sizeof(kGoodKeys[0]) == sots::kGoodCount, "én nøkkel per vare");
 // Varselgrenser for varsellinja og fargene: sulten/fryser før helsen faller
 constexpr float kHungryAt = 0.9f, kFreezingAt = 0.25f;
@@ -213,6 +213,7 @@ Dictionary SotsSettlement::get_overview() const {
     d["cheese"] = o.cheese;
     d["fish"] = o.fish;   // M14
     d["flour"] = o.flour;   // M26
+    d["planks"] = o.planks;   // M27
     d["explored_share"] = o.explored_share;   // M22
     d["unburied"] = o.unburied;   // M23
     d["rotting"] = o.rotting;
@@ -349,7 +350,15 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
         t.mill_ticks = read_int(b, "mill_ticks", 0);
         t.mill_batch = read_int(b, "mill_batch", 0);
         t.mill_yield = read_int(b, "mill_yield", 0);
-        t.mill_grain_capacity = read_int(b, "mill_grain_capacity", 0);
+        t.mill_in_capacity = read_int(b, "mill_in_capacity", 0);
+        for (const char* key : {"mill_in", "mill_out"}) {   // M27: hva vasshjulet tar inn og gir ut
+            if (!b.has(key)) continue;
+            int found = -1;
+            for (int g = 0; g < sots::kGoodCount; ++g)
+                if (String(b[key]) == kGoodKeys[g]) found = g;
+            ERR_FAIL_COND_V_MSG(found < 0, false, "SotsSettlement: ukjent vare i mill_in/mill_out");
+            (std::string(key) == "mill_in" ? t.mill_in : t.mill_out) = static_cast<sots::Good>(found);
+        }
         t.graveyard = b.get("graveyard", false);   // M23
         t.auto_place = b.get("auto", false);
         if (b.has("options")) {   // M25: byggevalg
@@ -358,7 +367,8 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
             for (int k = 0; k < o.size(); ++k) {
                 const String n = o[k];
                 t.options |= n == "grunnmur" ? sots::kOptFoundation : n == "stein" ? sots::kOptStone
-                           : n == "etasjer" ? sots::kOptFloors : n == "mokkakjeller" ? sots::kOptManure : 0;
+                           : n == "etasjer" ? sots::kOptFloors : n == "mokkakjeller" ? sots::kOptManure
+                           : n == "bord" ? sots::kOptPlanks : 0;
             }
         }
         {   // M19: voll
@@ -662,17 +672,21 @@ String SotsSettlement::task_text(int id) const {
                                                                            : st.field ? st.crop_good()
                                                                            : st.quarry ? sots::Good::Stone
                                                                            : st.fishery ? sots::Good::Fish
-                                                                           : st.mill ? sots::Good::Flour
+                                                                           : st.mill ? st.mill_out
                                                                            : st.cows_capacity > 0 ? sots::Good::Cheese
                                                                                                   : sots::Good::Firewood)).to_lower() +
                    " fra " + building_label(j.building);
         }
         case sots::JobKind::Quarry: return "bryter stein";
         case sots::JobKind::Fish: return "fisker";   // M14
-        case sots::JobKind::Grind: return "maler korn";   // M26
-        case sots::JobKind::FetchGrain:
-            return j.stage == 0 ? String::utf8("henter korn til ") + building_label(j.dest_building)
-                                : String::utf8("bærer korn til ") + building_label(j.dest_building);
+        case sots::JobKind::Grind:   // M26, M27
+            return sim_->building_types()[sim_->buildings()[j.building].type].mill_out == sots::Good::Planks ? "sager bord"
+                                                                                                         : "maler korn";
+        case sots::JobKind::FetchToMill: {
+            const String g = good_name(static_cast<int>(j.good)).to_lower();
+            return j.stage == 0 ? String::utf8("henter ") + g + " til " + building_label(j.dest_building)
+                                : String::utf8("bærer ") + g + " til " + building_label(j.dest_building);
+        }
         case sots::JobKind::Milk: return "yster";
         case sots::JobKind::HangHay:   // M10
             return j.stage == 0 ? String::utf8("henter gras på ") + building_label(j.building)
@@ -816,6 +830,7 @@ Dictionary SotsSettlement::get_build_cost(const String& type_id, int w, int h, i
     const sots::BuildCost c = sim_->build_cost(t, w, h, options);
     d["timber"] = c.timber;
     d["stone"] = c.stone;
+    d["planks"] = c.planks;   // M27
     d["work"] = c.work;
     // M25: det bygget gir med disse valgene (planvinduet)
     const sots::Building b = sim_->plan_building(t, w, h, options);
@@ -828,7 +843,7 @@ Dictionary SotsSettlement::get_build_cost(const String& type_id, int w, int h, i
     d["cows_capacity"] = sim_->cows_capacity_of(b);
     d["slots"] = sim_->slots_of(b);
     d["life_years"] = bt.cost_timber > 0 ? sim_->life_years(b) : 0.f;
-    d["burn"] = bt.housing > 0 ? (b.floors > 1 ? p.floors_burn : 1.f) : 0.f;
+    d["burn"] = bt.housing > 0 ? sim_->burn_factor(b) : 0.f;   // M25 etasjer, M27 bordkledning
     d["manure_capacity"] = b.manure_cellar ? p.manure_capacity : 0;
     d["manure_bonus"] = p.manure_bonus;
     return d;
@@ -857,6 +872,9 @@ Array SotsSettlement::get_buildings() const {
         d["timber_cost"] = sim_->cost_timber(b);   // M11: byggets egen kostnad
         d["stone_delivered"] = b.stone_delivered;
         d["stone_cost"] = sim_->cost_stone(b);
+        d["planks_delivered"] = b.planks_delivered;   // M27
+        d["planks_cost"] = sim_->cost_planks(b);
+        d["planks"] = b.planks;
         d["stone_stack"] = b.stone_stack;
         d["quarry"] = t.quarry;
         d["quarry_richness"] = b.quarry_richness;
@@ -919,12 +937,14 @@ Array SotsSettlement::get_buildings() const {
         d["fish_richness"] = b.fish_richness;
         d["fish_sea"] = b.fish_sea;
         d["mill"] = t.mill;   // M26
+        d["mill_in"] = kGoodKeys[static_cast<int>(t.mill_in)];    // M27
+        d["mill_out"] = kGoodKeys[static_cast<int>(t.mill_out)];
         d["mill_power"] = b.mill_power;
         d["mill_speed"] = t.mill ? std::clamp(b.mill_power / sim_->params().mill_power_ref, sim_->params().mill_slowest, 1.f) : 0.f;
-        d["mill_grain"] = b.mill_grain;
-        d["mill_grain_capacity"] = t.mill_grain_capacity;
-        d["flour_stack"] = b.flour_stack;
-        d["flour_capacity"] = t.mill ? t.stack_capacity : 0;
+        d["mill_in_stock"] = b.mill_in_stock;
+        d["mill_in_capacity"] = t.mill_in_capacity;
+        d["mill_stack"] = b.mill_stack;
+        d["mill_capacity"] = t.mill ? t.stack_capacity : 0;
         d["mill_frozen"] = t.mill && sim_->mill_frozen();
         if (t.mill) {   // retningen til den sterkeste elveruta inntil kvernhuset (der vasshjulet sitter)
             float best = 0.f;

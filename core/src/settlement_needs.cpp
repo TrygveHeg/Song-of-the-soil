@@ -208,6 +208,7 @@ Overview Settlement::overview() const {
     o.cheese = static_cast<int>(goods_in_world(Good::Cheese));
     o.fish = static_cast<int>(goods_in_world(Good::Fish));
     o.flour = static_cast<int>(goods_in_world(Good::Flour));   // M26
+    o.planks = static_cast<int>(goods_in_world(Good::Planks));   // M27
     if (o.grain_per_day > 0) o.food_days = (o.grain + o.cheese + o.fish + o.flour) / o.grain_per_day;   // M9: ost, M14: fisk, M26: mel
     if (o.firewood_per_day > 0) o.firewood_days = o.firewood / o.firewood_per_day;
     o.births_year = births_year_;

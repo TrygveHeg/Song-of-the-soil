@@ -165,7 +165,7 @@ void Settlement::burn_tick() {
     const float per_tick = p_.burn_per_cold * c / static_cast<float>(ticks_per_day());   // M11: × arealet
     for (Building& b : buildings_) {
         if (b.state != BuildingState::Done || types_[b.type].housing <= 0 || b.household < 0) continue;
-        b.burn_acc += per_tick * area_factor(b) * (b.floors > 1 ? p_.floors_burn : 1.f);   // M25: to etasjer
+        b.burn_acc += per_tick * area_factor(b) * burn_factor(b);   // M25: to etasjer, M27: bordkledning
         if (b.burn_acc < 1.f) continue;
         if (b.firewood > 0) {
             --b.firewood;

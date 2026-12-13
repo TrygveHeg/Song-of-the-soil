@@ -57,7 +57,7 @@ Settlement::StackRef Settlement::stack_of(Building& b) {
     if (t.field) return {t.crop_good(), &b.grain_stack, &b.stack_reserved};
     if (t.quarry) return {Good::Stone, &b.stone_stack, &b.stone_stack_reserved};
     if (t.fishery) return {Good::Fish, &b.fish_stack, &b.fish_stack_reserved};   // M14
-    if (t.mill) return {Good::Flour, &b.flour_stack, &b.flour_stack_reserved};   // M26
+    if (t.mill) return {t.mill_out, &b.mill_stack, &b.mill_stack_reserved};   // M26: mel, M27: bord
     if (t.cows_capacity > 0) return {Good::Cheese, &b.cheese_stack, &b.cheese_stack_reserved};
     return {Good::Firewood, &b.firewood, &b.firewood_reserved_out};
 }
