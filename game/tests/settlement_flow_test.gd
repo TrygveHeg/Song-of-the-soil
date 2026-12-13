@@ -114,9 +114,9 @@ func _initialize() -> void:
 	print("Huset sto etter ", ticks, " tick")
 	view.refresh_buildings()
 	view.select_building(hid)
-	var panel_text: String = view.get_node("UI/Building/VBox/Text").text
+	var panel_text: String = view.building_text.text
 	assert(view.get_node("UI/Building").visible)
-	assert(panel_text.contains("Tømmerhus") and panel_text.contains("Tømmer: 20/20"))
+	assert(view.building_title.text.contains("Tømmerhus") and panel_text.contains("Tømmer: 20/20"))
 	assert(not panel_text.contains("Venter på") and s.get_buildings()[hid]["wait"] == 0)
 	assert(panel_text.contains("Bor her: husholdning") and panel_text.contains("Senger: "), panel_text)   # M21
 	assert(s.get_buildings()[hid]["households"].size() >= 1 and s.get_overview()["cow_price"] == 60)
@@ -140,6 +140,37 @@ func _initialize() -> void:
 	view.UiDrag.move_by(bp, Vector2(-100000, -100000))   # holdes på skjermen
 	assert(bp.position.y >= 0.0 and bp.position.x + bp.size.x >= 59.0)
 	assert(view.amount_text(0.03) == "0.03" and view.amount_text(2.0) == "2.0" and view.amount_text(0.0) == "0.0")
+	# Vinduer som står stille: knappene i byggvinduet flytter seg ikke når teksten blir kortere eller lengre
+	await process_frame
+	var minus: Control = view.workers_row.get_node("Minus")
+	var at_minus := minus.global_position
+	var at_riv: Vector2 = view.demolish_button.global_position
+	view.building_text.text = "kort"
+	await process_frame
+	await process_frame
+	assert(minus.global_position == at_minus and view.demolish_button.global_position == at_riv, "knappene flyttet seg")
+	view.building_text.text = "lang\n".repeat(60)
+	await process_frame
+	await process_frame
+	assert(minus.global_position == at_minus and view.demolish_button.global_position == at_riv, "knappene flyttet seg")
+	assert(not view.workers_row.visible or view.demolish_button.global_position.y - minus.global_position.y > 60.0, "«Riv» står for nær arbeiderknappene")
+	# «Riv» spør først
+	view._ask_demolish()
+	assert(view._demolish_dialog.visible and view._demolish_dialog.dialog_text.begins_with("Rive Tømmerhus"))
+	view._demolish_dialog.hide()
+	assert(s.get_buildings()[hid]["state"] == "ferdig")
+	# Byggelinja: kategorier viser bare sine knapper
+	view.show_build_category(1)
+	for b in view.build_menu.get_children():
+		if b.get_meta("type_id") in ["fjos", "lager"]:
+			assert(b.visible == (b.get_meta("type_id") == "fjos"))
+	view.show_build_category(0)
+	# Vinduene til venstre: ett om gangen, inntil hovedpanelet
+	view.show_overview(true)
+	view.show_priorities(true)
+	assert(view.priority_panel.visible and not view.overview_panel.visible)
+	assert(view.priority_panel.position.x >= view.get_node("UI/Panel").get_rect().end.x)
+	view.show_priorities(false)
 	assert(s.get_buildings()[hid].has("burning") and (int(s.get_calendar()["day"]) >= 180 or not s.get_buildings()[hid]["burning"]))   # ingen fyring før senhøsten
 	view.select_building(-1)
 	# Hendelsesloggen (H): hendelsene fra byggingen er med, med dato, og panelet åpnes og lukkes
@@ -182,10 +213,10 @@ func _initialize() -> void:
 	view._update_clock()
 	assert(view.get_node("UI/Panel/VBox/Clock").text.begins_with("Sommer") or view.get_node("UI/Panel/VBox/Clock").text.begins_with("Høst"))
 	view.select_person(0)
-	assert(view.get_node("UI/Person/VBox/Text").text.contains("Sult"))
+	assert(view.person_text.text.contains("Sult"))
 	view.select_person(-1)
 	view.select_building(fid)
-	assert(view.get_node("UI/Building/VBox/Text").text.contains("Frostfri"))
+	assert(view.building_text.text.contains("Frostfri"))
 	view.select_building(-1)
 	assert(view.warnings_text() is String)
 	view.show_game_over()
@@ -196,7 +227,7 @@ func _initialize() -> void:
 	while s.get_person(alive)["dead"]:
 		alive += 1
 	view.select_person(alive)
-	assert(view.get_node("UI/Person/VBox/Text").text.contains("Gener:"))
+	assert(view.person_text.text.contains("Gener:"))
 	view.show_family_tree(alive)
 	assert(view.get_node("UI/FamilyTree").visible)
 	assert(view.family_tree_text().contains(s.get_person(alive)["first_name"]))
@@ -211,7 +242,7 @@ func _initialize() -> void:
 	assert(not view.get_node("UI/Overview").visible)
 	# M8: stein, steinbrudd og lagerbygg
 	var stone_button := false
-	for b in view.get_node("UI/Panel/VBox/BuildMenu").get_children():
+	for b in view.build_menu.get_children():
 		stone_button = stone_button or (b is Button and b.text.contains("12 stein"))
 	assert(stone_button, "byggemenyen viser ikke steinkostnaden")
 	view.refresh_buildings()
@@ -230,14 +261,14 @@ func _initialize() -> void:
 	s.step(1)
 	var barn := s.get_building_at(barn_tile.x, barn_tile.y)
 	view.select_building(barn)
-	assert(view.get_node("UI/Building/VBox/Text").text.contains("Stein: 0/12"), view.get_node("UI/Building/VBox/Text").text)
+	assert(view.building_text.text.contains("Stein: 0/12"), view.building_text.text)
 	view.select_building(-1)
 	# M9: husdyr og høy
 	var barn_button := false
 	var meadow_button := false
-	for b in view.get_node("UI/Panel/VBox/BuildMenu").get_children():
-		barn_button = barn_button or (b is Button and b.text.begins_with("Fjøs (20 tømmer)"))
-		meadow_button = meadow_button or (b is Button and b.text.begins_with("Slåtteng ("))
+	for b in view.build_menu.get_children():
+		barn_button = barn_button or (b is Button and b.text == "Fjøs\n20 tømmer")
+		meadow_button = meadow_button or (b is Button and b.text.begins_with("Slåtteng\n"))
 	assert(barn_button and meadow_button, "byggemenyen mangler fjøs eller slåtteng")
 	view.refresh_buildings()
 	var res: String = view.get_node("UI/Resources").text
@@ -249,7 +280,7 @@ func _initialize() -> void:
 	view.cancel_placement()
 	s.step(1)
 	view.select_building(s.get_building_at(fjos_tile.x, fjos_tile.y))
-	var fjos_text: String = view.get_node("UI/Building/VBox/Text").text
+	var fjos_text: String = view.building_text.text
 	assert(fjos_text.contains("Kyr: 0/6") and fjos_text.contains("Tømmer: 0/20"), fjos_text)
 	var fjos_id := s.get_building_at(fjos_tile.x, fjos_tile.y)   # M21: tomta kan ikke kjøpe ku
 	assert(not view.buy_cow_button.visible and s.get_buy_cow_reason(fjos_id).contains("ferdig fjøs"))
@@ -315,8 +346,8 @@ func _initialize() -> void:
 	var clock_text: String = view.get_node("UI/Panel/VBox/Clock").text
 	assert(clock_text.contains("Varsel:") and clock_text.contains("%"), clock_text)
 	var rack_button := false
-	for b in view.get_node("UI/Panel/VBox/BuildMenu").get_children():
-		rack_button = rack_button or (b is Button and b.text.begins_with("Hesje (2 tømmer)"))
+	for b in view.build_menu.get_children():
+		rack_button = rack_button or (b is Button and b.text == "Hesje\n2 tømmer")
 	assert(rack_button, "byggemenyen mangler hesje")
 	var rack_tile := _find_place(s, "hesje", o + Vector2i(-28, -10))
 	view.begin_placement("hesje")
@@ -326,7 +357,7 @@ func _initialize() -> void:
 	var rid := s.get_building_at(rack_tile.x, rack_tile.y)
 	assert(rid >= 0)
 	view.select_building(rid)
-	var rack_text: String = view.get_node("UI/Building/VBox/Text").text
+	var rack_text: String = view.building_text.text
 	assert(rack_text.contains("Gras: 0/40"), rack_text)
 	view.select_building(-1)
 	var ready_rack := {"hay": 40, "hay_capacity": 40, "dryness": 1.0, "ready": true}
@@ -365,7 +396,7 @@ func _initialize() -> void:
 	var big: Dictionary = s.get_buildings()[big_id]
 	assert(big["w"] == 4 and big["h"] == 3 and big["foundation"] and big["stone_cost"] == 6, str(big))
 	view.select_building(hid)   # huset fra starten er ferdig og har stått noen dager
-	var house_text: String = view.get_node("UI/Building/VBox/Text").text
+	var house_text: String = view.building_text.text
 	assert(house_text.contains("Tilstand: ") and house_text.contains("uten grunnmur – råtner"), house_text)
 	view.select_building(-1)
 	var bare_lines := "\n".join(view.condition_lines({"condition": 0.85, "foundation": false, "repairing": true, "timber_cost": 20}))
@@ -376,7 +407,7 @@ func _initialize() -> void:
 
 	# M7: rive. Lageret med korn kan ikke rives (knappen er av, grunnen i verktøytipset); en ny tomt kan.
 	view.select_building(0)
-	var riv: Button = view.get_node("UI/Building/VBox/Demolish")
+	var riv: Button = view.demolish_button
 	assert(riv.disabled and riv.tooltip_text != "", "lageret med korn kunne rives")
 	var site_tile := _find_place(s, "tommerhus", o + Vector2i(10, -25))
 	view.begin_placement("tommerhus")

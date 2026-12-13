@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.44
+# Song Of The Soil – Designdokument v0.45
 
 *Sist oppdatert: 10. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -328,6 +328,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.42:** Ny M23 Lik, begravelse og gravplass (ønske fra Trygve). Design: `docs/superpowers/specs/2026-12-28-m23-begravelse-design.md`.
 - **v0.43:** M23 ferdig: lik der man døde, gravplass (5×5) legges ut av bygda, bærer og graver, følget (nær familie og husstand) legger ned arbeidet og får sorgen halvert, råtnende lik senker humøret, jord etter 40 dager. Fra prøvespilling: en tomt som venter på stein får den fra steinbruddet før rydding og annet arbeid, og steinbryterne bærer selv når stakken er full. Neste milepæl er ikke satt.
 - **v0.44:** Ny M24 Arbeidsprioriteter (ønske fra Trygve). Design: `docs/superpowers/specs/2026-12-29-m24-arbeidsprioriteter-design.md`.
+- **v0.45:** Vinduer som står stille (ønske fra Trygve, etter SoS): faste vindusstørrelser, tittellinje med lukkeknapp, knapper samlet nederst og «Riv» med spørsmål, byggemeny som verktøylinje med kategorier, vinduer langs kanten. Design: `docs/superpowers/specs/2026-12-30-vinduer-design.md`. ✅ Ferdig.
 
 ## Åpne spørsmål
 

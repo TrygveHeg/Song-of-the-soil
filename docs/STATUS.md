@@ -206,6 +206,13 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
   start, resten på vanlig. «Prioriteter (P)» åpner et flyttbart vindu med fire knapper per slag. Lagres i format 15.
   Design: `docs/superpowers/specs/2026-12-29-m24-arbeidsprioriteter-design.md`.
 
+## Vinduer som står stille (designdokument v0.45)
+- Bygg- og personvinduet har fast størrelse til høyre, tittellinje med ✕, innholdet i et mørkt felt som ruller, og
+  knappene samlet nederst; «Riv» står for seg selv nederst og spør først. Byggemenyen er en linje nederst til venstre med
+  fire kategorier og faste knapper (navn og kostnad; størrelse og forklaring i verktøytipset). «Bygda», «Hendelser»,
+  «Prioriteter» og slektstreet åpnes inntil hovedpanelet, ett om gangen. Temaet har `InsetPanel`, `TitleLabel`,
+  `SectionLabel` og `DangerButton`. Design: `docs/superpowers/specs/2026-12-30-vinduer-design.md`.
+
 ## Grafikk, første runde (designdokument v0.40)
 - Folk er figurer rett ovenfra fra Blender (`tools/blender/build_people.py`): mann med rød topplue, kvinne med skaut
   og forkle, gutt og jente med lyst hår, gammel mann med svart hatt og gammel kone med mørkt skaut. 8 retninger,

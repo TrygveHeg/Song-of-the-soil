@@ -1,4 +1,4 @@
-[gd_resource type="Theme" load_steps=14 format=3]
+[gd_resource type="Theme" load_steps=16 format=3]
 
 [ext_resource type="Texture2D" path="res://assets/ui/panel.png" id="1_panel"]
 [ext_resource type="Texture2D" path="res://assets/ui/button_normal.png" id="2_bn"]
@@ -94,6 +94,26 @@ border_color = Color(0.36, 0.25, 0.15, 1)
 [sub_resource type="StyleBoxFlat" id="popup_hover"]
 bg_color = Color(0.47, 0.34, 0.2, 1)
 
+[sub_resource type="StyleBoxFlat" id="inset"]
+content_margin_left = 10.0
+content_margin_top = 8.0
+content_margin_right = 10.0
+content_margin_bottom = 8.0
+bg_color = Color(0.06, 0.05, 0.04, 0.78)
+border_width_left = 1
+border_width_top = 2
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.03, 0.02, 0.01, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="StyleBoxLine" id="sep"]
+color = Color(0.55, 0.42, 0.24, 0.8)
+thickness = 2
+
 [resource]
 default_font_size = 16
 Button/colors/font_color = Color(0.95, 0.9, 0.78, 1)
@@ -134,3 +154,18 @@ PopupMenu/styles/hover = SubResource("popup_hover")
 PopupMenu/styles/panel = SubResource("popup")
 TooltipPanel/styles/panel = SubResource("popup")
 Tree/styles/panel = SubResource("field")
+InsetPanel/base_type = &"PanelContainer"
+InsetPanel/styles/panel = SubResource("inset")
+TitleLabel/base_type = &"Label"
+TitleLabel/colors/font_color = Color(1, 0.84, 0.45, 1)
+TitleLabel/colors/font_outline_color = Color(0.1, 0.07, 0.04, 1)
+TitleLabel/constants/outline_size = 4
+TitleLabel/font_sizes/font_size = 19
+SectionLabel/base_type = &"Label"
+SectionLabel/colors/font_color = Color(0.86, 0.72, 0.45, 1)
+SectionLabel/font_sizes/font_size = 14
+DangerButton/base_type = &"Button"
+DangerButton/colors/font_color = Color(1, 0.62, 0.5, 1)
+DangerButton/colors/font_hover_color = Color(1, 0.72, 0.6, 1)
+HSeparator/styles/separator = SubResource("sep")
+HSeparator/constants/separation = 10

@@ -140,7 +140,7 @@ var _log_text: Label
 @onready var markers: Node2D = $Markers
 @onready var camera: Camera2D = $Camera
 @onready var overlay_pick: OptionButton = $UI/Panel/VBox/OverlayPick
-@onready var info: Label = $UI/Panel/VBox/Info
+@onready var info: Label = $UI/Panel/VBox/InfoBox/Info
 @onready var hover: Label = $UI/Hover
 @onready var settlers: MultiMeshInstance2D = $Settlers
 @onready var settle_button: Button = $UI/Panel/VBox/Settle
@@ -148,15 +148,20 @@ var _log_text: Label
 @onready var clock: Label = $UI/Panel/VBox/Clock
 @onready var speed_row: HBoxContainer = $UI/Panel/VBox/Speed
 @onready var person_panel: PanelContainer = $UI/Person
-@onready var person_text: Label = $UI/Person/VBox/Text
-@onready var family_box: VBoxContainer = $UI/Person/VBox/Family
+@onready var person_text: Label = $UI/Person/VBox/Body/Inset/Content/Text
+@onready var person_title: Label = $UI/Person/VBox/Header/Title
+@onready var family_box: VBoxContainer = $UI/Person/VBox/Body/Inset/Content/Family
 @onready var buildings_layer: Node2D = $Buildings
 @onready var carry_layer: Node2D = $Carry
 @onready var preview: Node2D = $Preview
-@onready var build_menu: GridContainer = $UI/Panel/VBox/BuildMenu
+@onready var build_menu: GridContainer = $UI/BuildBar/VBox/BuildMenu
+@onready var build_bar: PanelContainer = $UI/BuildBar
+@onready var build_tabs: HBoxContainer = $UI/BuildBar/VBox/Tabs
+@onready var windows_row: HBoxContainer = $UI/Panel/VBox/Windows
 @onready var building_panel: PanelContainer = $UI/Building
-@onready var building_text: Label = $UI/Building/VBox/Text
-@onready var workers_row: HBoxContainer = $UI/Building/VBox/Workers
+@onready var building_text: Label = $UI/Building/VBox/Body/Inset/Text
+@onready var building_title: Label = $UI/Building/VBox/Header/Title
+@onready var workers_row: HBoxContainer = $UI/Building/VBox/Actions/Workers
 @onready var resources: Label = $UI/Resources
 @onready var warnings: Label = $UI/Warnings
 @onready var game_over_panel: PanelContainer = $UI/GameOver
@@ -167,7 +172,7 @@ var _log_text: Label
 @onready var load_list: VBoxContainer = $UI/Pause/VBox/LoadList
 @onready var confirm: ConfirmationDialog = $UI/Confirm
 @onready var overview_panel: PanelContainer = $UI/Overview
-@onready var demolish_button: Button = $UI/Building/VBox/Demolish
+@onready var demolish_button: Button = $UI/Building/VBox/Actions/Demolish
 
 
 ## Kalles før scenen legges inn i treet
@@ -211,12 +216,14 @@ func _ready() -> void:
 	$UI/Panel/VBox/Speed/X1.pressed.connect(func(): set_speed(1))
 	$UI/Panel/VBox/Speed/X3.pressed.connect(func(): set_speed(3))
 	$UI/Panel/VBox/Speed/X10.pressed.connect(func(): set_speed(10))
-	$UI/Building/VBox/Workers/Minus.pressed.connect(func(): _change_workers(-1))
-	$UI/Building/VBox/Workers/Plus.pressed.connect(func(): _change_workers(1))
+	$UI/Building/VBox/Actions/Workers/Minus.pressed.connect(func(): _change_workers(-1))
+	$UI/Building/VBox/Actions/Workers/Plus.pressed.connect(func(): _change_workers(1))
+	$UI/Building/VBox/Header/Close.pressed.connect(func(): select_building(-1))
+	$UI/Person/VBox/Header/Close.pressed.connect(func(): select_person(-1))
 	$UI/GameOver/VBox/Back.pressed.connect(func(): confirm_leave(func(): closed.emit()))
-	$UI/Building/VBox/Demolish.pressed.connect(_on_demolish)
-	$UI/Panel/VBox/OverviewButton.pressed.connect(func(): show_overview(not overview_panel.visible))
-	$UI/Overview/VBox/Close.pressed.connect(func(): show_overview(false))
+	demolish_button.pressed.connect(_ask_demolish)
+	$UI/Panel/VBox/Windows/OverviewButton.pressed.connect(func(): show_overview(not overview_panel.visible))
+	$UI/Overview/VBox/Header/Close.pressed.connect(func(): show_overview(false))
 	$UI/Pause/VBox/Resume.pressed.connect(func(): show_pause_menu(false))
 	$UI/Pause/VBox/Save.pressed.connect(func():
 		var path := save_now()
@@ -231,7 +238,7 @@ func _ready() -> void:
 		_pending_leave = Callable()
 		if action.is_valid():
 			action.call())
-	$UI/Person/VBox/Tree.pressed.connect(func(): show_family_tree(selected))
+	$UI/Person/VBox/Actions/Tree.pressed.connect(func(): show_family_tree(selected))
 	$UI/FamilyTree/VBox/Close.pressed.connect(func(): show_family_tree(-1))
 	carry_layer.draw.connect(_draw_carry)
 	preview.draw.connect(_draw_preview)
@@ -255,10 +262,13 @@ func _ready() -> void:
 	buy_cow_button.pressed.connect(func():
 		if settlement != null and _selected_building >= 0:
 			settlement.buy_cow(_selected_building))
-	$UI/Building/VBox.add_child(buy_cow_button)
-	$UI/Building/VBox.move_child(buy_cow_button, demolish_button.get_index())
+	$UI/Building/VBox/Actions.add_child(buy_cow_button)
+	$UI/Building/VBox/Actions.move_child(buy_cow_button, $UI/Building/VBox/Actions/Gap.get_index())
 	_make_log_panel()
 	_make_priority_panel()
+	_make_demolish_dialog()
+	for p in [overview_panel, log_panel, priority_panel, family_tree_panel]:
+		_dock_left(p)
 	for p in [$UI/Panel, $UI/Person, $UI/Building, $UI/GameOver, $UI/FamilyTree, $UI/Pause, $UI/Overview, log_panel,
 			priority_panel]:
 		UiDrag.make_draggable(p)
@@ -330,6 +340,8 @@ func _update_edge_buttons() -> void:
 			pos.y = 48.0   # under ressurslinja
 		elif d.y > 0:
 			pos.y = vs.y - sz.y - 40.0
+			if build_bar.visible and pos.x < build_bar.get_rect().end.x:
+				pos.y = build_bar.get_rect().position.y - sz.y - 8.0
 		elif d.x < 0:
 			var pr: Rect2 = $UI/Panel.get_rect()   # til høyre for panelet om det står i veien (det kan flyttes)
 			pos.x = pr.end.x + 8.0 if pr.position.x < 200.0 and pr.position.y < pos.y + sz.y and pr.end.y > pos.y else 8.0
@@ -482,10 +494,8 @@ func _begin(s: SotsSettlement) -> void:
 	_build_menu()
 	resources.visible = true
 	warnings.visible = true
-	$UI/Panel/VBox/OverviewButton.visible = true
+	windows_row.visible = true
 	_cow_price = int(s.get_overview().get("cow_price", 60))   # M21
-	$UI/Panel/VBox/LogButton.visible = true
-	$UI/Panel/VBox/PriorityButton.visible = true
 	refresh_buildings()
 
 
@@ -509,10 +519,31 @@ static func _days(d: float) -> String:
 	return "" if d < 0.0 else " (%d dager)" % floori(d)
 
 
+## Vinduene «Bygda», «Hendelser», «Prioriteter» og slektstreet står inntil hovedpanelet (venstre kant), ett om gangen
+func _dock_left(panel: Control) -> void:
+	var w := panel.offset_right - panel.offset_left
+	panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	panel.offset_left = 346.0
+	panel.offset_top = 84.0   # under ressurslinja og varslene
+	panel.offset_right = 346.0 + w
+	panel.offset_bottom = 136.0
+
+
+func _side_opened(panel: Control) -> void:
+	for p in [overview_panel, log_panel, priority_panel, family_tree_panel]:
+		if p != panel and p != null and p.visible:
+			if p == family_tree_panel:
+				show_family_tree(-1)
+			else:
+				p.visible = false
+
+
 func show_overview(on: bool) -> void:
 	overview_panel.visible = on and settlement != null
 	if overview_panel.visible:
-		$UI/Overview/VBox/Text.text = overview_text()
+		_side_opened(overview_panel)
+	if overview_panel.visible:
+		$UI/Overview/VBox/Inset/Text.text = overview_text()
 
 
 func overview_text() -> String:
@@ -626,6 +657,27 @@ static func condition_lines(b: Dictionary) -> Array[String]:
 
 
 ## Riv valgt bygg (kommando, utføres neste tick)
+var _demolish_dialog: ConfirmationDialog
+
+
+func _make_demolish_dialog() -> void:
+	_demolish_dialog = ConfirmationDialog.new()
+	_demolish_dialog.title = "Rive?"
+	_demolish_dialog.ok_button_text = "Riv"
+	_demolish_dialog.cancel_button_text = "Avbryt"
+	_demolish_dialog.confirmed.connect(_on_demolish)
+	$UI.add_child(_demolish_dialog)
+
+
+## «Riv» spør først (det er lett å bomme med musa)
+func _ask_demolish() -> void:
+	if settlement == null or _selected_building < 0 or settlement.get_demolish_reason(_selected_building) != "":
+		return
+	var b: Dictionary = settlement.get_buildings()[_selected_building]
+	_demolish_dialog.dialog_text = ("Avbryte tomta til %s?" if b["state"] == "tomt" else "Rive %s?") % b["name"]
+	_demolish_dialog.popup_centered()
+
+
 func _on_demolish() -> void:
 	if settlement == null or _selected_building < 0:
 		return
@@ -636,28 +688,103 @@ func _on_demolish() -> void:
 
 
 ## Én knapp per byggtype, i to kolonner (M22: 17 typer). Størrelsen vises når bygget plasseres.
+## Byggelinja nederst til venstre: kategorier øverst, faste knapper (navn og kostnad) under
+const BUILD_CATEGORIES := [
+	["Bolig og lager", ["lager", "tommerhus", "vedskjul", "kornlave", "stabbur"]],
+	["Mat og dyr", ["aker", "slatteng", "hesje", "fjos", "seter", "fiskebu"]],
+	["Råvarer", ["tommerhogst", "steinbrudd", "utforskerbu"]],
+	["Ferdsel og vern", ["bro", "flomvoll", "skredvoll"]],
+]
+const BUILD_HELP := {
+	"lager": "Lagrer tømmer, ved, korn, stein og mat.",
+	"tommerhus": "Hus for en husholdning (og innerster). Trenger ved om vinteren.",
+	"vedskjul": "Hugger ved av tømmer.",
+	"kornlave": "Lager for korn og høy, med lite svinn. Trenger stein.",
+	"stabbur": "Lager for mat på steinstolper, lite svinn. Trenger stein.",
+	"aker": "Korn: såes om våren, høstes før frosten.",
+	"slatteng": "Gras til høy: slås om sommeren og henges på hesjer.",
+	"hesje": "Graset tørker til høy på hesja.",
+	"fjos": "Kyr gir ost; trenger høy om vinteren.",
+	"seter": "Sommerbeite i utmarka, mer melk.",
+	"fiskebu": "Fiske ved hav, innsjø eller elv. Ferskvann fryser om vinteren.",
+	"tommerhogst": "Feller trær i nærheten og gir tømmer.",
+	"steinbrudd": "Bryter stein der det er steingrunn.",
+	"utforskerbu": "Utforskere leter etter ressurser i ukjent land.",
+	"bro": "Tømmerbro over vann.",
+	"flomvoll": "Steinvoll som demper flomfaren rundt seg.",
+	"skredvoll": "Steinvoll som demper rasfaren rundt seg.",
+}
+var _build_category := 0
+var _build_tab_group := ButtonGroup.new()
+
+
+static func _cost_text(t: Dictionary) -> String:
+	var cost := []
+	if t["cost_timber"] > 0:
+		cost.append("%d tømmer" % t["cost_timber"])
+	if t.get("cost_stone", 0) > 0:
+		cost.append("%d stein" % t["cost_stone"])
+	return ", ".join(cost) if not cost.is_empty() else "gratis"
+
+
+static func _category_of(type_id: String) -> int:
+	for k in BUILD_CATEGORIES.size():
+		if type_id in BUILD_CATEGORIES[k][1]:
+			return k
+	return BUILD_CATEGORIES.size() - 1
+
+
 func _build_menu() -> void:
 	_types.clear()
-	for c in build_menu.get_children():
-		build_menu.remove_child(c)
+	for c in build_menu.get_children() + build_tabs.get_children():
+		c.get_parent().remove_child(c)
 		c.queue_free()
+	for k in BUILD_CATEGORIES.size():
+		var tab := Button.new()
+		tab.text = BUILD_CATEGORIES[k][0]
+		tab.toggle_mode = true
+		tab.button_group = _build_tab_group
+		tab.focus_mode = Control.FOCUS_NONE
+		tab.custom_minimum_size = Vector2(150, 0)
+		tab.add_theme_color_override("font_pressed_color", Color(1.0, 0.84, 0.45))
+		tab.add_theme_color_override("font_hover_pressed_color", Color(1.0, 0.88, 0.55))
+		tab.pressed.connect(func(): show_build_category(k))
+		build_tabs.add_child(tab)
+	var hint := Label.new()
+	hint.text = "  Høyreklikk avbryter plassering"
+	hint.theme_type_variation = &"SectionLabel"
+	hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	build_tabs.add_child(hint)
 	for t in settlement.get_building_types():
 		_types[t["id"]] = t
 		if t.get("auto", false):   # M23: gravplassen legges ut av bygda selv
 			continue
 		var b := Button.new()
-		var cost := []
-		if t["cost_timber"] > 0:
-			cost.append("%d tømmer" % t["cost_timber"])
-		if t.get("cost_stone", 0) > 0:
-			cost.append("%d stein" % t["cost_stone"])
-		b.text = "%s (%s)" % [t["name"], ", ".join(cost) if not cost.is_empty() else "gratis"]
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.text = "%s\n%s" % [t["name"], _cost_text(t)]
+		b.custom_minimum_size = Vector2(158, 52)
 		b.focus_mode = Control.FOCUS_NONE
+		b.clip_text = true
+		var size := "%d×%d" % [t["w"], t["h"]]
+		if t["min_w"] != t["max_w"] or t["min_h"] != t["max_h"]:
+			size += " (kan endres)"
+		b.tooltip_text = "%s – %s\n%s\nKostnad: %s" % [t["name"], size, BUILD_HELP.get(t["id"], ""), _cost_text(t)]
 		var id: String = t["id"]
+		b.set_meta("type_id", id)
+		b.set_meta("category", _category_of(id))
 		b.pressed.connect(func(): begin_placement(id))
 		build_menu.add_child(b)
-	build_menu.visible = true
+	build_bar.visible = true
+	show_build_category(_build_category)
+
+
+func show_build_category(k: int) -> void:
+	_build_category = k
+	for i in build_tabs.get_child_count():
+		var tab := build_tabs.get_child(i)
+		if tab is Button:
+			tab.set_pressed_no_signal(i == k)
+	for b in build_menu.get_children():
+		b.visible = int(b.get_meta("category", 0)) == k
 
 
 func begin_placement(type_id: String) -> void:
@@ -830,7 +957,7 @@ func refresh_buildings() -> void:
 	buildings_layer.refresh(settlement)
 	resources.text = resources_text()
 	if overview_panel.visible:
-		$UI/Overview/VBox/Text.text = overview_text()
+		$UI/Overview/VBox/Inset/Text.text = overview_text()
 	_collect_events()
 	warnings.text = warnings_text()
 	warnings.modulate = COLOR_WARN if warnings.text != "" else Color.WHITE
@@ -895,6 +1022,7 @@ func show_log(on: bool) -> void:
 		return
 	log_panel.visible = on and settlement != null
 	if log_panel.visible:
+		_side_opened(log_panel)
 		_log_text.text = log_text()
 
 
@@ -902,11 +1030,9 @@ func show_log(on: bool) -> void:
 func _make_log_panel() -> void:
 	log_panel = PanelContainer.new()
 	log_panel.visible = false
-	log_panel.set_anchors_preset(Control.PRESET_CENTER)
-	log_panel.offset_left = -330.0
-	log_panel.offset_right = 330.0
-	log_panel.offset_top = -260.0
-	log_panel.offset_bottom = 260.0
+	log_panel.offset_left = 0.0
+	log_panel.offset_right = 560.0
+	log_panel.custom_minimum_size = Vector2(0, 520)
 	var box := VBoxContainer.new()
 	log_panel.add_child(box)
 	var title := Label.new()
@@ -928,12 +1054,12 @@ func _make_log_panel() -> void:
 	$UI.add_child(log_panel)
 	var open := Button.new()
 	open.name = "LogButton"
-	open.text = "Hendelser (H)"
+	open.text = "Hendelser"
+	open.tooltip_text = "Hendelser siden bygda ble åpnet (H)"
 	open.focus_mode = Control.FOCUS_NONE
-	open.visible = false
+	open.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	open.pressed.connect(func(): show_log(not log_panel.visible))
-	$UI/Panel/VBox.add_child(open)
-	$UI/Panel/VBox.move_child(open, $UI/Panel/VBox/OverviewButton.get_index() + 1)
+	windows_row.add_child(open)
 
 
 const PRIORITY_NAMES := ["Av", "Lav", "Vanlig", "Høy"]
@@ -943,11 +1069,8 @@ const PRIORITY_NAMES := ["Av", "Lav", "Vanlig", "Høy"]
 func _make_priority_panel() -> void:
 	priority_panel = PanelContainer.new()
 	priority_panel.visible = false
-	priority_panel.set_anchors_preset(Control.PRESET_CENTER)
-	priority_panel.offset_left = -60.0
-	priority_panel.offset_right = 540.0
-	priority_panel.offset_top = -230.0
-	priority_panel.offset_bottom = 230.0
+	priority_panel.offset_left = 0.0
+	priority_panel.offset_right = 600.0
 	var box := VBoxContainer.new()
 	priority_panel.add_child(box)
 	var title := Label.new()
@@ -969,12 +1092,12 @@ func _make_priority_panel() -> void:
 	$UI.add_child(priority_panel)
 	var open := Button.new()
 	open.name = "PriorityButton"
-	open.text = "Prioriteter (P)"
+	open.text = "Prioriteter"
+	open.tooltip_text = "Hva fellesarbeidet skal prioritere (P)"
 	open.focus_mode = Control.FOCUS_NONE
-	open.visible = false
+	open.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	open.pressed.connect(func(): show_priorities(not priority_panel.visible))
-	$UI/Panel/VBox.add_child(open)
-	$UI/Panel/VBox.move_child(open, $UI/Panel/VBox/LogButton.get_index() + 1)
+	windows_row.add_child(open)
 
 
 func show_priorities(on: bool) -> void:
@@ -983,6 +1106,7 @@ func show_priorities(on: bool) -> void:
 	priority_panel.visible = on and settlement != null
 	if not priority_panel.visible:
 		return
+	_side_opened(priority_panel)
 	var grid := _priority_grid
 	if _priority_buttons.is_empty():
 		for w in settlement.get_work_priorities():
@@ -1164,9 +1288,12 @@ func _update_building_panel() -> void:
 		for w in b["workers"]:
 			names.append(w["name"])
 		lines.append("Arbeidere: %s" % (", ".join(names) if not names.is_empty() else "ingen"))
-	building_text.text = "\n".join(lines)
+	building_title.text = lines[0]
+	building_text.text = "\n".join(lines.slice(1))
 	workers_row.visible = b["slots"] > 0
-	$UI/Building/VBox/Workers/Count.text = "  %d/%d ønsket (av %d)  " % [b["workers"].size(), b["workers_wanted"], b["slots"]]
+	$UI/Building/VBox/Actions/WorkersLabel.visible = workers_row.visible
+	$UI/Building/VBox/Actions/Workers/Count.text = "%d i arbeid, %d ønsket (av %d)" % [b["workers"].size(),
+		b["workers_wanted"], b["slots"]]
 
 
 ## M23: gravplassen – hvor mange graver som er brukt, og de gravlagte (nyeste først, høyst 10)
@@ -1376,7 +1503,9 @@ func _update_person_panel() -> void:
 			_bar(p["hunger"]), _bar(p["warmth"]), _bar(p["health"]), p["job"], p["task"],
 			"  → (%d, %d)" % [t.x, t.y] if p["state"] != "ledig" else ""]
 		text += "\n" + "\n".join(mood_lines(p))
-	person_text.text = text
+	var first := text.find("\n")
+	person_title.text = text.substr(0, first)
+	person_text.text = text.substr(first + 1)
 
 
 func _rebuild_family_buttons() -> void:
@@ -1654,6 +1783,7 @@ func show_family_tree(id: int) -> void:
 		c.queue_free()
 	if not family_tree_panel.visible:
 		return
+	_side_opened(family_tree_panel)
 	var t := settlement.get_family_tree(id)
 	$UI/FamilyTree/VBox/Title.text = "Slektstre – %s" % settlement.get_person(id)["name"]
 	var rows := [["Besteforeldre", t["grandparents"]], ["Foreldre", t["parents"]],

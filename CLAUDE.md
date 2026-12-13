@@ -248,6 +248,11 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `job_labourer(id, true)` (høy går foran arbeidsplassen). Nytt fellesarbeid skal inn som et slag her, ikke som en løs
   `if` i `job_labourer`. Kommando `command_set_priority`. Extension: `get_work_priorities()`, `set_work_priority(kind, p)`;
   GDScript: `valley_view.show_priorities`/`set_work_priority`, tasten P.
+  Vinduer (v0.45): bruk variablene i `valley_view` (`building_text`, `building_title`, `person_text`, `person_title`,
+  `build_menu`, `build_bar`, `demolish_button`, `workers_row`, `windows_row`), ikke nodestier, i skript og tester.
+  Byggvinduet: `UI/Building/VBox/{Header,Body/Inset/Text,Actions}`; knappene i `Actions` har fast plass. Byggeknapper
+  har meta `type_id`/`category` (`BUILD_CATEGORIES`, `BUILD_HELP`); `show_build_category(k)`. Venstre vinduer dokkes med
+  `_dock_left` og lukker hverandre (`_side_opened`). «Riv» går via `_ask_demolish` (dialog) → `_on_demolish`.
 - Når Godot-editoren er åpen, er `game/bin/libsots…dll` låst. Gi den nytt navn (`.dll.old`) før
   `scons`, og slett `.old`-fila når editoren er lukket.
 - Veisøk har et telt budsjett (`SettlementParams::path_budget`, 6000 utvidede ruter per tick) i
