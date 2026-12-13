@@ -39,6 +39,8 @@ const SMOKE := Color(0.75, 0.75, 0.75, 0.7)
 const STONE := Color(0.62, 0.62, 0.60)
 const STONE_DARK := Color(0.40, 0.40, 0.39)
 const PIT := Color(0.33, 0.31, 0.29)
+const BOG_PIT := Color(0.30, 0.22, 0.14)   # M28: malmgrop
+const RUST := Color(0.52, 0.27, 0.13)
 const BARN_ROOF := Color(0.48, 0.30, 0.20)
 const BYRE_WALL := Color(0.55, 0.16, 0.12)       # M9: fjøs (rødmalt)
 const BYRE_ROOF := Color(0.30, 0.24, 0.20)
@@ -68,7 +70,7 @@ const ROOF_SHADOW := Color(0, 0, 0, 0.28)
 ## Grafikk 4: varer og kyr (tools/blender/build_items.py), 64 px = én rute; kolonne = vare, rad = mengde ¼–full
 ## (for kua fargevariant). Åker og eng (tools/blender/build_fields.py): 256 px = 4×4 ruter, sømløse.
 const ITEMS := preload("res://assets/items_atlas.png")
-enum Item { TIMBER, FIREWOOD, GRAIN, STONE, HAY, CHEESE, FISH, COW, FLOUR, PLANKS }
+enum Item { TIMBER, FIREWOOD, GRAIN, STONE, HAY, CHEESE, FISH, COW, FLOUR, PLANKS, ORE, IRON }
 # Grafikk 5: lange bygg som sømløse striper (tools/blender/build_structures.py), 64 px per rute, 4 ruter langs lengden.
 # <navn>_ns: (bredde + 1) ruter bred, stripa til venstre; <navn>_ew: (bredde + 1) ruter høy, stripa øverst.
 const STRUCT_DIR := "res://assets/structures/"
@@ -179,6 +181,10 @@ func _draw_building(b: Dictionary) -> void:
 				_draw_woodpile(Vector2(r.end.x + 0.1, r.position.y), int(b["firewood"]))
 			"steinbrudd":
 				_draw_quarry(b, r)
+			"malmgrop":   # M28
+				_draw_ore_pit(b, r)
+			"blesterovn":
+				_draw_bloomery(b, r)
 			"kornlave":
 				_draw_house(r, SHINGLE, WALL_DARK)
 			"stabbur":
@@ -244,7 +250,8 @@ func _draw_store(b: Dictionary, r: Rect2) -> void:
 		k += 1
 	# Grafikk 4: korn, stein, høy, ost, fisk, mel (M26) og bord (M27), én stabel per rute (full: 100, 10, 40, 20, 20, 100, 40)
 	for g in [["korn", Item.GRAIN, 100], ["stein", Item.STONE, 10], ["hoy", Item.HAY, 40], ["ost", Item.CHEESE, 20],
-			["fisk", Item.FISH, 20], ["mel", Item.FLOUR, 100], ["bord", Item.PLANKS, 40]]:
+			["fisk", Item.FISH, 20], ["mel", Item.FLOUR, 100], ["bord", Item.PLANKS, 40], ["myrmalm", Item.ORE, 10],
+			["jern", Item.IRON, 20]]:
 		var n: int = st.get(g[0], 0)
 		var full: int = g[2]
 		for i in ceili(n / float(full)):
@@ -261,6 +268,29 @@ func _draw_quarry(b: Dictionary, r: Rect2) -> void:
 		draw_circle(r.position + p, 0.32, STONE_DARK)
 		draw_circle(r.position + p - Vector2(0.06, 0.06), 0.24, STONE)
 	_draw_stones(Vector2(r.end.x + 0.05, r.end.y - 1.0), mini(10, int(b["stone_stack"])))
+
+
+## M28: malmgrop – brun grop i myra med rustne klumper, myrmalmen i stakken ved siden av
+func _draw_ore_pit(b: Dictionary, r: Rect2) -> void:
+	draw_rect(r.grow(-0.1), BOG_PIT)
+	draw_rect(r.grow(-0.1), WALL_DARK, false, 0.12)
+	for p in [Vector2(0.6, 0.7), Vector2(1.4, 0.6), Vector2(1.0, 1.4)]:
+		draw_circle(r.position + p, 0.22, RUST)
+	draw_item(Item.ORE, Vector2(r.end.x + 0.05, r.end.y - 1.0), int(b["stone_stack"]), maxi(1, int(b.get("quarry_capacity", 20))))
+
+
+## M28: blesterovn – lite hus med en rund steinovn ved siden av, røyk når det er malm i ovnen, jern i stakken
+func _draw_bloomery(b: Dictionary, r: Rect2) -> void:
+	_draw_house(Rect2(r.position, Vector2(r.size.x, r.size.y * 0.6)), SHINGLE, WALL_DARK)
+	var c := Vector2(r.get_center().x, r.end.y - 0.45)
+	draw_circle(c + Vector2(0.08, 0.08), 0.5, ROOF_SHADOW)
+	draw_circle(c, 0.48, STONE_DARK)
+	draw_circle(c, 0.3, STONE)
+	var hot: bool = int(b.get("mill_in_stock", 0)) > 0 and not (b.get("workers", []) as Array).is_empty()
+	draw_circle(c, 0.16, Color(0.95, 0.45, 0.1) if hot else PIT)
+	if hot:
+		_draw_smoke(Rect2(c - Vector2(0.9, 0.0), Vector2(1, 1)))
+	draw_item(Item.IRON, Vector2(r.end.x + 0.05, r.end.y - 1.0), int(b.get("mill_stack", 0)), maxi(1, int(b.get("mill_capacity", 20))))
 
 
 ## Steinhaug: opptil ti små steiner i en rute

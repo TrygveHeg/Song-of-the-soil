@@ -81,6 +81,9 @@ struct Overview {
     int fish = 0;   // M14
     int flour = 0;  // M26
     int planks = 0; // M27
+    int ore = 0, iron = 0;   // M28
+    bool tools = false;      // M28: jernverktøy (jern på lager)
+    float iron_per_day = 0;  // M28: slitasjen
     float hay_per_day = 0, hay_days = -1;
     int hay_drying = 0;                  // M10: slått gras som ikke er tørt ennå (på bakken, på hesjer, båret)
     int worn = 0;                        // M11: ferdige bygg med tilstand under 0,5
@@ -150,7 +153,8 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  Funeral = 22 /* M23: a = den døde, b = følget */,
                                  CorpseRotting = 23 /* M23: a = den døde */,
                                  CorpseDust = 24 /* M23: a = den døde */,
-                                 GraveyardMade = 25 /* M23: a = gravplassen */ };
+                                 GraveyardMade = 25 /* M23: a = gravplassen */,
+                                 ToolsOn = 26 /* M28: bygda har jernverktøy */, ToolsOff = 27 /* M28: jernet er brukt opp */ };
 struct Event { int64_t tick; EventKind kind; int a, b; };
 
 // Årstider (M5): vår dag 0–59, sommer 60–149, høst 150–209, vinter 210–364. Dag 0 = første vårdag.
@@ -201,6 +205,10 @@ struct SettlementParams {
     int rot_after = 4;
     float rot_rate = 0.05f, ground_rot_rate = 0.1f;   // hesje 5 %: ellers berges nesten ikke høy i en våt dal
     float quarry_min_stone = 0.2f;
+    // M28: myrmalm i vanlig myr, minste rikhet for malmgrop, verktøyets fart (hver tool_every-te tick teller dobbelt)
+    // og slitasje (jern per voksen per dag)
+    float bog_ore = 0.25f, ore_min = 0.15f, tool_wear = 0.004f;
+    int tool_every = 4;
     // M11: levetid i år uten og med grunnmur, varsel under decay_warn, vedlikehold fra repair_at (til 1),
     // arbeid per stokk
     float life_bare_years = 4.f, life_founded_years = 50.f, decay_warn = 0.25f, repair_at = 0.7f;
@@ -334,7 +342,11 @@ public:
     bool site_supplied(const Building& b) const;      // M8: tomta har fått alt tømmer og all stein
     // M8: steinbrudd (settlement_quarry.cpp). quarry_stone = snittet av dalens stein-lag over fotavtrykket;
     // quarry_ok er sann for andre typer og for steinbrudd med snitt >= quarry_min_stone.
-    float quarry_stone(int type, int x, int y) const;
+    float quarry_stone(int type, int x, int y) const;   // M28: rikheten for typens vare (stein eller myrmalm)
+    float ore_at(int x, int y) const;                    // M28: myrmalm i ruta (myr, eller utforsket forekomst)
+    bool tools_on() const { return tools_on_; }          // M28: bygda har jernverktøy
+    void tools_day();                                    // M28: slitasje og om verktøyet finnes
+    int64_t iron_in_stores() const;
     bool quarry_ok(int type, int x, int y) const;
     // M12: setra står i utmarka: hele fotavtrykket minst seter_min_dist ruter (Chebyshev) fra opphavet, og i
     // bygdas område. Sann for alle andre typer.
@@ -386,6 +398,7 @@ public:
     float mill_power(int type, int x, int y, int w = -1, int h = -1) const;
     bool mill_ok(int type, int x, int y, int w = -1, int h = -1) const;
     bool mill_frozen() const;   // M26: bekken er frosset (vinter)
+    bool mill_stopped(const Building& b) const;   // M28: frosset vasshjul (blesterovnen stopper aldri)
     // M13: merker alle områder på nytt (bro ferdig eller borte), finner bygdas område fra opphavet og nullstiller
     // «kan ikke nås»-merkene
     void relabel_regions();
@@ -693,7 +706,9 @@ private:
     Grid<uint8_t> objects_;
     Grid<uint8_t> explored_;         // M22: 1 = kjent celle
     std::vector<Corpse> corpses_;
-    std::array<uint8_t, kWorkKinds> work_priority_{3, 2, 2, 2, 2, 2, 2, 2, 2};   // M24    // M23: alle lik (også gravlagte og de som er blitt jord)
+    std::array<uint8_t, kWorkKinds> work_priority_{3, 2, 2, 2, 2, 2, 2, 2, 2};   // M24
+    bool tools_on_ = false;        // M28 (lagres)
+    float tool_wear_acc_ = 0.f;    // M28: slitasje som ikke er blitt et helt jern ennå (lagres)    // M23: alle lik (også gravlagte og de som er blitt jord)
     std::vector<uint8_t> explore_blocked_;   // M22: celler uten vei hit (avledet, lagres ikke; tømmes ved ny merking)
     GridF cost_;
     GridI regions_;

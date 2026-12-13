@@ -321,10 +321,19 @@ func _initialize() -> void:
 		"mill_in_capacity": 20, "mill_stack": 6, "mill_capacity": 30})
 	assert(ml.size() == 3 and ml[0].contains("50 %") and ml[2] == "Mel i stakken: 6/30", str(ml))
 	var sl: Array[String] = view.mill_lines({"mill_power": 1.0, "mill_speed": 1.0, "mill_frozen": false, "mill_in_stock": 2,
-		"mill_in_capacity": 6, "mill_stack": 8, "mill_capacity": 40, "mill_out": "bord"})   # M27: sagbruk
+		"mill_in_capacity": 6, "mill_stack": 8, "mill_capacity": 40, "mill_in": "tommer", "mill_out": "bord"})   # M27: sagbruk
 	assert(sl[0].contains("sager") and sl[1] == "Tømmer inne: 2/6" and sl[2] == "Bord i stakken: 8/40", str(sl))
 	assert(view.resources_text().contains("Bord: ") and view.overview_text().contains("Bord: "))
 	assert(view.site_wait_lines(512 | 256)[0].contains("bygg et sagbruk"), str(view.site_wait_lines(512 | 256)))
+	var bl: Array[String] = view.mill_lines({"mill_water": false, "mill_power": 1.0, "mill_speed": 1.0, "mill_frozen": false,
+		"mill_in_stock": 4, "mill_in_capacity": 8, "mill_stack": 3, "mill_capacity": 20, "mill_in": "myrmalm", "mill_out": "jern"})   # M28
+	assert(bl.size() == 2 and bl[0] == "Myrmalm inne: 4/8" and bl[1] == "Jern i stakken: 3/20", str(bl))
+	assert(view.overview_text().contains("Jernverktøy: nei"), view.overview_text())
+	assert(view.tools_text({"tools": true, "iron_per_day": 0.12}).contains("0.12 jern om dagen"), view.tools_text({"tools": true, "iron_per_day": 0.12}))
+	var ore_reason := false   # en malmgrop utenfor myr får forklaringen
+	for k in range(4, 30):
+		ore_reason = ore_reason or view.get_place_reason_text("malmgrop", o + Vector2i(k, -k)).begins_with("for lite myrmalm her")
+	assert(ore_reason)
 	# M15: humør og sorg
 	var mood_text := "\n".join(view.mood_lines({"mood": 0.72, "mood_reasons": ["har hus", "i sorg etter Olav"]}))
 	assert(mood_text.contains("Humør: 72 % (nøytralt)") and mood_text.contains("har hus, i sorg etter Olav"), mood_text)

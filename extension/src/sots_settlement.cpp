@@ -16,7 +16,7 @@ const char* kSeasonNames[] = {"vår", "sommer", "høst", "vinter"};
 const int kSeasonStart[] = {0, 60, 150, 210};
 const char* kSeasonEvents[] = {"Våren er kommet", "Sommeren er kommet", "Høsten er kommet", "Vinteren er kommet"};
 const char* kDeathCauses[] = {"", "sult", "kulde", "sult og kulde", "alderdom", "flyttet", "snøskred"};   // M16: flyttet, M17: snøskred
-const char* kGoodKeys[] = {"tommer", "ved", "korn", "stein", "hoy", "ost", "gras", "fisk", "mel", "bord"};
+const char* kGoodKeys[] = {"tommer", "ved", "korn", "stein", "hoy", "ost", "gras", "fisk", "mel", "bord", "myrmalm", "jern"};
 static_assert(sizeof(kGoodKeys) / sizeof(kGoodKeys[0]) == sots::kGoodCount, "én nøkkel per vare");
 // Varselgrenser for varsellinja og fargene: sulten/fryser før helsen faller
 constexpr float kHungryAt = 0.9f, kFreezingAt = 0.25f;
@@ -214,6 +214,10 @@ Dictionary SotsSettlement::get_overview() const {
     d["fish"] = o.fish;   // M14
     d["flour"] = o.flour;   // M26
     d["planks"] = o.planks;   // M27
+    d["ore"] = o.ore;         // M28
+    d["iron"] = o.iron;
+    d["tools"] = o.tools;
+    d["iron_per_day"] = o.iron_per_day;
     d["explored_share"] = o.explored_share;   // M22
     d["unburied"] = o.unburied;   // M23
     d["rotting"] = o.rotting;
@@ -336,6 +340,7 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
         t.cost_stone = read_int(b, "cost_stone", 0);
         t.spoil_factor = static_cast<float>(double(b.get("spoil_factor", 1.0)));
         t.quarry = b.get("quarry", false);
+        t.mill_water = b.get("mill_water", true);   // M28
         t.quarry_ticks = read_int(b, "quarry_ticks", 0);
         t.meadow = b.get("meadow", false);
         t.cows_capacity = read_int(b, "cows_capacity", 0);
@@ -351,13 +356,14 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
         t.mill_batch = read_int(b, "mill_batch", 0);
         t.mill_yield = read_int(b, "mill_yield", 0);
         t.mill_in_capacity = read_int(b, "mill_in_capacity", 0);
-        for (const char* key : {"mill_in", "mill_out"}) {   // M27: hva vasshjulet tar inn og gir ut
+        for (const char* key : {"mill_in", "mill_out", "quarry_good"}) {   // M27: hva vasshjulet tar inn og gir ut; M28: bruddets vare
             if (!b.has(key)) continue;
             int found = -1;
             for (int g = 0; g < sots::kGoodCount; ++g)
                 if (String(b[key]) == kGoodKeys[g]) found = g;
-            ERR_FAIL_COND_V_MSG(found < 0, false, "SotsSettlement: ukjent vare i mill_in/mill_out");
-            (std::string(key) == "mill_in" ? t.mill_in : t.mill_out) = static_cast<sots::Good>(found);
+            ERR_FAIL_COND_V_MSG(found < 0, false, "SotsSettlement: ukjent vare i mill_in/mill_out/quarry_good");
+            (std::string(key) == "mill_in" ? t.mill_in : std::string(key) == "mill_out" ? t.mill_out : t.quarry_good) =
+                static_cast<sots::Good>(found);
         }
         t.graveyard = b.get("graveyard", false);   // M23
         t.auto_place = b.get("auto", false);
@@ -670,18 +676,22 @@ String SotsSettlement::task_text(int id) const {
             const sots::BuildingType& st = sim_->building_types()[sim_->buildings()[j.building].type];
             return String::utf8("henter ") + good_name(static_cast<int>(st.hay_rack ? sots::Good::Hay
                                                                            : st.field ? st.crop_good()
-                                                                           : st.quarry ? sots::Good::Stone
+                                                                           : st.quarry ? st.quarry_good
                                                                            : st.fishery ? sots::Good::Fish
                                                                            : st.mill ? st.mill_out
                                                                            : st.cows_capacity > 0 ? sots::Good::Cheese
                                                                                                   : sots::Good::Firewood)).to_lower() +
                    " fra " + building_label(j.building);
         }
-        case sots::JobKind::Quarry: return "bryter stein";
+        case sots::JobKind::Quarry:   // M28: malmgropa graver myrmalm
+            return sim_->building_types()[sim_->buildings()[j.building].type].quarry_good == sots::Good::Ore ? "graver myrmalm"
+                                                                                                            : "bryter stein";
         case sots::JobKind::Fish: return "fisker";   // M14
         case sots::JobKind::Grind:   // M26, M27
-            return sim_->building_types()[sim_->buildings()[j.building].type].mill_out == sots::Good::Planks ? "sager bord"
-                                                                                                         : "maler korn";
+        {
+            const sots::Good out = sim_->building_types()[sim_->buildings()[j.building].type].mill_out;
+            return String::utf8(out == sots::Good::Planks ? "sager bord" : out == sots::Good::Iron ? "blester jern" : "maler korn");
+        }
         case sots::JobKind::FetchToMill: {
             const String g = good_name(static_cast<int>(j.good)).to_lower();
             return j.stage == 0 ? String::utf8("henter ") + g + " til " + building_label(j.dest_building)
@@ -758,6 +768,8 @@ Array SotsSettlement::get_building_types() const {
         d["bridge"] = t.bridge;                   // M13
         d["fishery"] = t.fishery;                 // M14
         d["mill"] = t.mill;                       // M26
+        d["mill_water"] = t.mill_water;           // M28
+        d["quarry_good"] = kGoodKeys[static_cast<int>(t.quarry_good)];
         d["explorer"] = t.explorer;               // M22
         d["graveyard"] = t.graveyard;             // M23
         d["auto"] = t.auto_place;                 // M23: legges ut av bygda selv
@@ -877,6 +889,7 @@ Array SotsSettlement::get_buildings() const {
         d["planks"] = b.planks;
         d["stone_stack"] = b.stone_stack;
         d["quarry"] = t.quarry;
+        d["quarry_good"] = kGoodKeys[static_cast<int>(t.quarry_good)];   // M28
         d["quarry_richness"] = b.quarry_richness;
         d["quarry_capacity"] = t.quarry ? t.stack_capacity : 0;
         d["meadow"] = t.meadow;   // M9
@@ -945,8 +958,9 @@ Array SotsSettlement::get_buildings() const {
         d["mill_in_capacity"] = t.mill_in_capacity;
         d["mill_stack"] = b.mill_stack;
         d["mill_capacity"] = t.mill ? t.stack_capacity : 0;
-        d["mill_frozen"] = t.mill && sim_->mill_frozen();
-        if (t.mill) {   // retningen til den sterkeste elveruta inntil kvernhuset (der vasshjulet sitter)
+        d["mill_frozen"] = t.mill && sim_->mill_stopped(b);   // M28: blesterovnen stopper ikke
+        d["mill_water"] = t.mill && t.mill_water;
+        if (t.mill && t.mill_water) {   // retningen til den sterkeste elveruta inntil kvernhuset (der vasshjulet sitter)
             float best = 0.f;
             Vector2 dir(1, 0);
             for (int yy = b.y - 1; yy <= b.y + b.h; ++yy)
@@ -1172,6 +1186,12 @@ Array SotsSettlement::take_events() {
                 text = String::utf8("Liket av ") + gstr(p.first_name + " " + p.patronym) + String::utf8(" er blitt til jord");
                 break;
             }
+            case sots::EventKind::ToolsOn:   // M28
+                text = String::utf8("Bygda har jernverktøy – arbeidet går raskere");
+                break;
+            case sots::EventKind::ToolsOff:
+                text = String::utf8("Jernet er brukt opp – verktøyet er slitt ut");
+                break;
             case sots::EventKind::GraveyardMade:
                 text = String::utf8("Bygda la ut ") + building_label(e.a).to_lower();
                 break;
@@ -1234,7 +1254,8 @@ String SotsSettlement::get_place_reason(const String& type_id, int x, int y, int
                Array::make(static_cast<int>(std::lround(pw / sim_->params().mill_min_power * 100)));
     }
     if (!sim_->quarry_ok(t, x, y))
-        return String::utf8("for lite stein her (%d %%)") % Array::make(static_cast<int>(std::lround(sim_->quarry_stone(t, x, y) * 100)));
+        return String::utf8(bt.quarry_good == sots::Good::Ore ? "for lite myrmalm her (%d %%) – grav i myr eller på en funnet forekomst"
+                                                              : "for lite stein her (%d %%)") % Array::make(static_cast<int>(std::lround(sim_->quarry_stone(t, x, y) * 100)));
     return String::utf8("kan ikke bygges her");
 }
 

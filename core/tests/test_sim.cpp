@@ -3663,10 +3663,10 @@ static void test_weather_streaks() {
 // ---- M10: gras og hesjer ----------------------------------------------------------------
 static void test_rack_type() {
     const auto& g = default_goods();
-    CHECK(g.size() == 10 && kGoodCount == 10);   // M14: fisk, M26: mel, M27: bord sist
+    CHECK(g.size() == 12 && kGoodCount == 12);   // M14: fisk, M26: mel, M27: bord, M28: myrmalm og jern sist
     CHECK(g[gi(Good::Grass)].id == "gras" && g[6].name == "Gras" && g[6].weight == 2 && g[6].carry == 4);
     const auto& t = default_building_types();
-    CHECK(t.size() == 20);   // M12: seter etter hesja, M13: bro etter setra, M14: fiskebu, M19: voller, M26: kvernhus, M27: sagbruk sist
+    CHECK(t.size() == 22);   // M12: seter etter hesja, M13: bro etter setra, M14: fiskebu, M19: voller, M26: kvernhus, M27: sagbruk, M28: malmgrop og blesterovn sist
     const BuildingType& h = t[10];
     CHECK(h.id == "hesje" && h.name == "Hesje" && h.w == 1 && h.h == 4 && h.cost_timber == 2 && h.work == 40);
     CHECK(h.hay_rack && h.hay_capacity == 40 && !h.walkable && h.slots == 0 && h.cows_capacity == 0);
@@ -4761,7 +4761,7 @@ static void test_grief() {
 // ---- M14 oppgave 1: varen fisk som mat ----------------------------------------------------
 static void test_fish_good() {
     const auto& g = default_goods();
-    CHECK(g.size() == 10 && g[gi(Good::Fish)].id == "fisk" && g[7].name == "Fisk" && g[7].weight == 1 && g[7].carry == 4);
+    CHECK(g.size() == 12 && g[gi(Good::Fish)].id == "fisk" && g[7].name == "Fisk" && g[7].weight == 1 && g[7].carry == 4);
 }
 
 // Bare fisk i bygda: ingen sulter i hjel, fisken spises
@@ -4795,7 +4795,7 @@ static void test_eat_fish_order() {
 // ---- M14 oppgave 2: byggtypen fiskebu og plassering ---------------------------------------
 static void test_fishery_type() {
     const auto& types = default_building_types();
-    CHECK(types.size() == 20 && types[13].id == "fiskebu");
+    CHECK(types.size() == 22 && types[13].id == "fiskebu");
     const BuildingType& t = types[13];
     CHECK(t.fishery && t.w == 2 && t.h == 2 && t.cost_timber == 6 && t.work == 150 && t.slots == 2);
     CHECK(t.fish_ticks == 60 && t.stack_capacity == 20 && !t.walkable && t.foundation_ok() && !t.size_ok(3, 2));
@@ -4915,7 +4915,7 @@ static void test_mill_type() {
     CHECK(t.id == "kvernhus" && t.mill && t.w == 2 && t.h == 2 && t.cost_timber == 6 && t.slots == 2);
     CHECK(t.mill_ticks == 120 && t.mill_batch == 5 && t.mill_yield == 6 && t.mill_in_capacity == 20 && t.stack_capacity == 30);
     for (const BuildingType& b : types)
-        if (b.id != "kvernhus" && b.id != "sagbruk") CHECK(!b.mill);
+        if (b.id != "kvernhus" && b.id != "sagbruk" && b.id != "blesterovn") CHECK(!b.mill);
     const auto& g = default_goods();
     CHECK(g[gi(Good::Flour)].id == "mel" && g[gi(Good::Flour)].carry == 5);
     for (const BuildingType& b : types)
@@ -5075,8 +5075,8 @@ static void test_mill_save() {
 // ---- M27: sagbruk og bordkledning ---------------------------------------------------------
 static void test_sawmill_type() {
     const auto& types = default_building_types();
-    const BuildingType& t = types.back();
-    CHECK(types.size() == 20 && t.id == "sagbruk" && t.mill && t.w == 3 && t.h == 2 && t.cost_timber == 10 && t.slots == 2);
+    const BuildingType& t = types[19];
+    CHECK(types.size() == 22 && t.id == "sagbruk" && t.mill && t.w == 3 && t.h == 2 && t.cost_timber == 10 && t.slots == 2);
     CHECK(t.mill_in == Good::Timber && t.mill_out == Good::Planks && t.mill_batch == 1 && t.mill_yield == 4);
     CHECK(types[18].mill_in == Good::Grain && types[18].mill_out == Good::Flour);
     const auto& g = default_goods();
@@ -5189,6 +5189,147 @@ static void test_plank_site() {
                               bytes.size(), &err);
     CHECK(l != nullptr && l->state_hash() == s.state_hash() && l->save() == bytes);
     if (l) CHECK(l->buildings()[b].planks && l->buildings()[b].planks_delivered == 9);
+}
+
+// ---- M28: myrmalm, blesterovn og jernverktøy ----------------------------------------------
+static void test_ore_types() {
+    const auto& types = default_building_types();
+    CHECK(types.size() == 22 && types[20].id == "malmgrop" && types[21].id == "blesterovn");
+    const BuildingType& m = types[20];
+    const BuildingType& o = types[21];
+    CHECK(m.quarry && m.quarry_good == Good::Ore && m.w == 2 && m.h == 2 && m.slots == 3);
+    CHECK(o.mill && !o.mill_water && o.mill_in == Good::Ore && o.mill_out == Good::Iron && o.mill_batch == 2 && o.mill_yield == 1);
+    CHECK(o.cost_stone == 6 && types[18].mill_water && types[19].mill_water);
+    for (const BuildingType& b : types)
+        if (b.quarry && b.id != "malmgrop") CHECK(b.quarry_good == Good::Stone);
+    const auto& g = default_goods();
+    CHECK(g[gi(Good::Ore)].id == "myrmalm" && g[gi(Good::Ore)].weight == 3 && g[gi(Good::Iron)].id == "jern");
+}
+
+// Dal 160×160: myr ved (100..111, 76..87), en myrmalmforekomst midt i myra (kjent) og en langt unna (ukjent)
+static Valley ore_valley() {
+    Valley v = make_test_valley(160, 160);
+    for (int y = 76; y < 88; ++y)
+        for (int x = 100; x < 112; ++x) {
+            v.ground(x, y) = kGBog;
+            v.vegetation(x, y) = kVBogPlants;
+        }
+    for (int y = 140; y < 152; ++y)
+        for (int x = 140; x < 152; ++x) {
+            v.ground(x, y) = kGBog;
+            v.vegetation(x, y) = kVBogPlants;
+        }
+    for (int y = 80; y < 84; ++y)
+        for (int x = 106; x < 110; ++x) { v.deposit(x, y) = kDIron; v.deposit_richness(x, y) = 0.8f; }
+    for (int y = 144; y < 148; ++y)
+        for (int x = 144; x < 148; ++x) { v.deposit(x, y) = kDIron; v.deposit_richness(x, y) = 0.8f; }
+    v.deposits.push_back({kDIron, 108, 82, 3.f, 0.8f});
+    v.deposits.push_back({kDIron, 146, 146, 3.f, 0.8f});
+    return v;
+}
+
+static void test_ore_placement() {
+    PeopleData d = test_people_data();
+    Settlement s(share(ore_valley()), d, default_building_types(), 5, calm_params(10));
+    CHECK(s.start(80, 80));
+    const int m = s.type_index("malmgrop"), o = s.type_index("blesterovn");
+    CHECK(std::abs(s.ore_at(101, 77) - 0.25f) < 1e-5f && s.ore_at(90, 80) == 0.f);
+    CHECK(std::abs(s.ore_at(107, 81) - 0.8f) < 1e-5f);     // kjent forekomst
+    CHECK(std::abs(s.ore_at(145, 145) - 0.25f) < 1e-5f);   // ukjent forekomst teller som vanlig myr
+    CHECK(std::abs(s.quarry_stone(m, 101, 77) - 0.25f) < 1e-5f && s.quarry_ok(m, 101, 77));
+    CHECK(std::abs(s.quarry_stone(m, 106, 80) - 0.8f) < 1e-5f);
+    CHECK(!s.quarry_ok(m, 90, 80));
+    CHECK(s.mill_ok(o, 90, 80) && s.can_place(o, 90, 80));   // ovnen trenger ingen bekk
+}
+
+static void test_ore_and_iron() {
+    PeopleData d = test_people_data();
+    SettlementParams p = calm_params(10);
+    p.start_goods = {40, 40, 300, 20};
+    Settlement s(share(ore_valley()), d, default_building_types(), 5, p);
+    CHECK(s.start(80, 80));
+    const int pit = make_done(s, "malmgrop", 106, 80, 3);
+    const int oven = make_done(s, "blesterovn", 92, 80, 2);
+    CHECK(pit >= 0 && oven >= 0);
+    if (pit < 0 || oven < 0) return;
+    CHECK(std::abs(s.buildings()[pit].quarry_richness - 0.8f) < 1e-4f);
+    CHECK(!s.mill_stopped(s.buildings()[oven]));
+    bool blocked = false;
+    for (int t = 0; t < 6000; ++t) {
+        s.step();
+        if (!blocked && s.buildings()[oven].mill_in_stock > 0) {
+            blocked = true;
+            CHECK(s.demolish_block_reason(oven) == "Blesterovnen har myrmalm eller jern");
+        }
+        if (t % 100 == 0) CHECK(s.books_ok());
+    }
+    const long long ore = s.produced(Good::Ore), iron = s.produced(Good::Iron);
+    std::printf("myrmalm og jern: %lld myrmalm, %lld jern på 6000 tick, verktøy %s\n", ore, iron, s.tools_on() ? "ja" : "nei");
+    CHECK(ore >= 20 && iron >= 5 && s.consumed(Good::Ore) == iron * 2 && s.produced(Good::Stone) == 0 && s.books_ok());
+    CHECK(s.tools_on());
+}
+
+// Stein fra et steinbrudd på 1500 tick, med eller uten jern på lager
+static long long stone_with_iron(int iron) {
+    PeopleData d = test_people_data();
+    SettlementParams p = calm_params(10);
+    p.mood_rate = 0.f;
+    p.start_goods = {40, 40, 900, 0, 0, 0, 0, 0, 0, 0, 0, iron};
+    Valley v = make_test_valley(160, 160);
+    for (int y = 70; y < 90; ++y)
+        for (int x = 95; x < 110; ++x) v.stone(x, y) = 1.f;
+    Settlement s(share(std::move(v)), d, default_building_types(), 5, p);
+    CHECK(s.start(80, 80));
+    const int q = make_done(s, "steinbrudd", 98, 78, 4);
+    CHECK(q >= 0);
+    for (int t = 0; t < 1500; ++t) s.step();   // kort nok til at stakken ikke blir full (bæringen begrenser da)
+    CHECK(s.books_ok() && (iron == 0) != s.tools_on());
+    return s.produced(Good::Stone);
+}
+
+static void test_tools_speed() {
+    const long long plain = stone_with_iron(0), tools = stone_with_iron(50);
+    std::printf("jernverktøy: %lld stein uten, %lld med\n", plain, tools);
+    CHECK(tools * 100 >= plain * 112);
+}
+
+static void test_tools_wear() {
+    PeopleData d = test_people_data();
+    SettlementParams p = calm_params(50);
+    p.start_goods = {40, 40, 900, 0, 0, 0, 0, 0, 0, 0, 0, 3};
+    Settlement s(share(make_test_valley(160, 160)), d, default_building_types(), 5, p);
+    CHECK(s.start(80, 80));
+    CHECK(!s.tools_on());
+    next_day(s);
+    CHECK(s.tools_on());
+    int on = 0, off = 0, days = 1;
+    for (const Event& e : s.take_events()) on += e.kind == EventKind::ToolsOn;
+    for (; days < 200 && s.tools_on(); ++days) {
+        next_day(s);
+        for (const Event& e : s.take_events()) off += e.kind == EventKind::ToolsOff;
+    }
+    const int adults = s.overview().adults;
+    std::printf("slitasje: 3 jern brukt opp etter %d dager (%d voksne)\n", days, adults);
+    CHECK(on == 1 && off == 1 && !s.tools_on() && s.consumed(Good::Iron) == 3 && s.books_ok());
+    const int expect = static_cast<int>(3.f / (adults * p.tool_wear));
+    CHECK(days >= expect - 3 && days <= expect + 3);
+    // Lagring: verktøyet og slitasjen følger med
+    SettlementParams p2 = p;
+    p2.start_goods[gi(Good::Iron)] = 5;
+    Settlement s2(share(make_test_valley(160, 160)), d, default_building_types(), 5, p2);
+    CHECK(s2.start(80, 80));
+    for (int k = 0; k < 7; ++k) next_day(s2);
+    const std::vector<uint8_t> bytes = s2.save();
+    std::string err;
+    auto l = Settlement::load(share(make_test_valley(160, 160)), test_people_data(), default_building_types(), p2, bytes.data(),
+                              bytes.size(), &err);
+    CHECK(l != nullptr && l->tools_on() && l->state_hash() == s2.state_hash() && l->save() == bytes);
+    if (!l) return;
+    for (int k = 0; k < 20; ++k) {
+        next_day(s2);
+        next_day(*l);
+    }
+    CHECK(l->state_hash() == s2.state_hash());
 }
 
 // ---- M15 oppgave 3: arbeidstempo -----------------------------------------------------------
@@ -6711,7 +6852,7 @@ static void test_save_m25_roundtrip() {
 
 static void test_guard_types() {
     const auto& t = default_building_types();
-    CHECK(t.size() == 20 && t[14].id == "flomvoll" && t[15].id == "skredvoll");
+    CHECK(t.size() == 22 && t[14].id == "flomvoll" && t[15].id == "skredvoll");
     CHECK(t[14].guard == 1 && t[14].guard_reach == 6 && t[14].cost_timber == 0 && t[14].cost_stone == 4);
     CHECK(t[15].guard == 2 && t[15].guard_reach == 8 && t[15].cost_stone == 6 && !t[14].foundation_ok());
     PeopleData d = test_people_data();
@@ -6952,6 +7093,11 @@ int main() {
     test_sawing();
     test_plank_option();
     test_plank_site();
+    test_ore_types();
+    test_ore_placement();
+    test_ore_and_iron();
+    test_tools_speed();
+    test_tools_wear();
     test_bridge_type();
     test_bridge_placement();
     test_bridge_site_keeps_water();

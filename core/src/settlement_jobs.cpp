@@ -982,7 +982,7 @@ void Settlement::finish_work(int id) {
         Building& b = buildings_[j.building];
         --b.quarry_reserved;
         ++b.stone_stack;
-        ++produced_[gi(Good::Stone)];
+        ++produced_[gi(types_[b.type].quarry_good)];   // M28: stein eller myrmalm
     } else if (j.kind == JobKind::Bury) {   // M23: venter på følget (høyst funeral_wait), så senkes liket
         if (j.amount < p_.funeral_wait && !mourners_present(j.dest_building)) {
             j.amount += 10;

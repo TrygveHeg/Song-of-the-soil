@@ -28,16 +28,49 @@ float Settlement::mill_power(int type, int x, int y, int w, int h) const {
 }
 
 bool Settlement::mill_ok(int type, int x, int y, int w, int h) const {
-    if (type < 0 || type >= static_cast<int>(types_.size()) || !types_[type].mill) return true;
+    if (type < 0 || type >= static_cast<int>(types_.size()) || !types_[type].mill || !types_[type].mill_water) return true;
     return mill_power(type, x, y, w, h) >= p_.mill_min_power;
 }
 
 bool Settlement::mill_frozen() const { return season() == Season::Winter; }
 
+bool Settlement::mill_stopped(const Building& b) const { return types_[b.type].mill_water && mill_frozen(); }
+
+// M28: jernverktøy. Verktøyet slites av alle voksne; hele jern tas fra lagrene. Finnes det jern på lager, har bygda verktøy.
+int64_t Settlement::iron_in_stores() const {
+    int64_t n = 0;
+    for (const Building& b : buildings_)
+        if (b.state == BuildingState::Done) n += b.stock[gi(Good::Iron)] - b.stock_reserved_out[gi(Good::Iron)];
+    return n;
+}
+
+void Settlement::tools_day() {
+    if (tools_on_) {
+        int adults = 0;
+        for (const Person& p : founders_.people)
+            if (!p.dead && life_age(p.id) >= p_.work_age_min) ++adults;
+        tool_wear_acc_ += adults * p_.tool_wear;
+        for (Building& b : buildings_) {
+            if (tool_wear_acc_ < 1.f) break;
+            if (b.state != BuildingState::Done) continue;
+            const int k = gi(Good::Iron);
+            while (tool_wear_acc_ >= 1.f && b.stock[k] - b.stock_reserved_out[k] > 0) {
+                --b.stock[k];
+                ++consumed_[k];
+                tool_wear_acc_ -= 1.f;
+            }
+        }
+        tool_wear_acc_ = std::min(tool_wear_acc_, 1.f);   // uten jern på lager slites ikke mer
+    }
+    const bool on = iron_in_stores() > 0;
+    if (on != tools_on_) events_.push_back({tick_, on ? EventKind::ToolsOn : EventKind::ToolsOff, 0, 0});
+    tools_on_ = on;
+}
+
 bool Settlement::job_mill(int id, Building& b) {
     Agent& a = agents_[id];
     const BuildingType& t = types_[b.type];
-    if (b.state != BuildingState::Done || mill_frozen()) return false;
+    if (b.state != BuildingState::Done || mill_stopped(b)) return false;
     // 1. Male/sage: nok inne som ikke er under arbeid, og plass i stakken
     if (b.mill_in_stock - b.grind_reserved * t.mill_batch >= t.mill_batch &&
         b.mill_stack + (b.grind_reserved + 1) * t.mill_yield <= t.stack_capacity) {

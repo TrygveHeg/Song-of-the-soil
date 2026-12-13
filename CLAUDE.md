@@ -122,6 +122,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M25 (byggeplan med valg): ferdig – merk tomta, velg grunnmur/steinvegger/to etasjer/møkkakjeller, så «Bygg».
 - M26 (vannkraft: kvernhus): ferdig – kvernhus ved bekk med fall maler korn til mel; overlegget Vannkraft.
 - M27 (sagbruk og bord): ferdig – sagbruk ved bekk sager tømmer til bord; byggevalget bordkledning for tømmerhus.
+- M28 (myrmalm og jern): ferdig – malmgrop i myr, blesterovn gir jern, jern på lager gir jernverktøy (25 % raskere arbeid).
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -276,6 +277,13 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   levetid × `planks_life`. Tomta venter på bord (`kWaitPlankStock` 256, `kWaitNoSawmill` 512); bord på en revet tomt går til lager.
   Extension: `get_build_cost` har `planks`, bygg har `planks/planks_cost/planks_delivered/mill_in/mill_out`, oversikten `planks`.
   GDScript: `OPT_PLANKS`, `buildings_layer.Item.PLANKS` (atlaskolonne 9). Lagringsformat 18 (17 lastes med 9 varer).
+  M28: `Good::Ore`/`Iron` (`myrmalm`/`jern`, `kGoodCount` 12). Typene `malmgrop` (nr. 21, `quarry` med `quarry_good` = Ore) og
+  `blesterovn` (nr. 22, `mill` med `mill_water` = false). Brudd bruker alltid typens `quarry_good` (stakken heter fortsatt
+  `stone_stack`); `ore_at(x, y)` = `bog_ore` på myr eller rikheten på en *utforsket* myrmalmforekomst; `quarry_ok` bruker `ore_min`.
+  `mill_stopped(b)` (bare vasshjul fryser) i stedet for `mill_frozen()` per bygg. Verktøy: `tools_on_`/`tool_wear_acc_` (lagres,
+  hashes), `tools_day` i `new_day`, `tool_extra` i arbeidskroken (hver `tool_every`-te tick dobbelt). Hendelser 26/27
+  (`ToolsOn`/`ToolsOff`). Extension: typer/bygg har `quarry_good`, `mill_water`; oversikten `ore/iron/tools/iron_per_day`.
+  GDScript: `tools_text`, `GOOD_NAMES`, `Item.ORE`/`IRON` (atlaskolonne 10–11). Lagringsformat 19 (18 lastes med 10 varer).
   Vinduer (v0.45): bruk variablene i `valley_view` (`building_text`, `building_title`, `person_text`, `person_title`,
   `build_menu`, `build_bar`, `demolish_button`, `workers_row`, `windows_row`), ikke nodestier, i skript og tester.
   Byggvinduet: `UI/Building/VBox/{Header,Body/Inset/Text,Actions}`; knappene i `Actions` har fast plass. Byggeknapper

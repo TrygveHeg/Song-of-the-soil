@@ -9,7 +9,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 18;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
+constexpr uint32_t kSaveVersion = 19;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
                                        // M11: størrelse, grunnmur, tilstand og vedlikehold; M12: beite (seter bruker fjøsets felt); M13: bro; M14: fisk; M15: humør og sorg;
                                        // M16: flytting (generator, årstall, misfornøyde dager); M17: farenes generator;
                                        // M18: årets karakter; M21: innerster; M22: kjent-kartet; M23: lik og graver; M25: byggevalg og møkk;
@@ -317,6 +317,7 @@ std::vector<uint8_t> Settlement::save() const {
         bw.i32(c.carrier); bw.i32(c.grave); bw.u8(c.rot_warned ? 1 : 0); bw.i64(c.unreachable_until);
     });
     for (uint8_t pr : work_priority_) w.u8(pr);   // M24 (versjon 15)
+    w.u8(tools_on_ ? 1 : 0); w.f32(tool_wear_acc_);   // M28 (versjon 19)
     return w.take();
 }
 
@@ -332,7 +333,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     ByteReader r(bytes + 4, n - 4);
     const uint32_t version = r.u32();
     if (version != kSaveVersion && (version < 12 || version > kSaveVersion)) return fail("annen versjon (" + std::to_string(version) + ")");
-    g_file_goods = version >= 18 ? kGoodCount : version >= 17 ? 9 : 8;   // M26: mel i versjon 17, M27: bord i 18
+    g_file_goods = version >= 19 ? kGoodCount : version >= 18 ? 10 : version >= 17 ? 9 : 8;   // M26 mel 17, M27 bord 18, M28 malm/jern 19
     const int w = r.i32(), h = r.i32();
     const uint64_t ntypes = r.u64();
     if (!r.ok()) return fail("filen er ødelagt");
@@ -459,6 +460,10 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
             pr = r.u8();
             if (pr > kPriorityHigh) r.fail();
         }
+    if (version >= 19) {   // M28
+        s->tools_on_ = r.u8() != 0;
+        s->tool_wear_acc_ = r.f32();
+    }
     if (!r.ok() || r.left() != 0) return fail("filen er ødelagt");
     // Samsvar mellom listene og rutenettene
     const size_t people = s->founders_.people.size();

@@ -18,7 +18,7 @@ import numpy as np
 
 CELL = 64
 METERS = 3.0
-COLS = ["tommer", "ved", "korn", "stein", "hoy", "ost", "fisk", "ku", "mel", "bord"]
+COLS = ["tommer", "ved", "korn", "stein", "hoy", "ost", "fisk", "ku", "mel", "bord", "myrmalm", "jern"]
 ROWS = 4
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -221,6 +221,38 @@ def stones(level, rng):
         o.data.materials.append(m)
 
 
+def ore(level, rng):
+    """Myrmalm (M28): rustbrune, porøse klumper i en haug"""
+    n = [4, 7, 11, 16][level]
+    m = mat("myrmalm", (0.30, 0.15, 0.07), (0.62, 0.33, 0.14), 14.0, 1.0, 0.95)
+    for i in range(n):
+        a = rng.uniform(0, math.tau)
+        d = 0.6 * math.sqrt(rng.random()) * (0.6 + 0.4 * level / 3)
+        r = rng.uniform(0.22, 0.34)
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=r,
+                                              location=(d * math.cos(a), d * math.sin(a), r * 0.5 + (0.12 if i > n * 0.7 else 0)))
+        o = bpy.context.active_object
+        o.scale = (rng.uniform(0.7, 1.3), rng.uniform(0.7, 1.3), rng.uniform(0.5, 0.8))
+        o.rotation_euler = (rng.uniform(0, 3), rng.uniform(0, 3), rng.uniform(0, 3))
+        o.data.materials.append(m)
+
+
+def iron(level, rng):
+    """Jern (M28): mørke, smidde stenger i kryss, 2, 4, 6 eller 9"""
+    n = [2, 4, 6, 9][level]
+    m = mat("jern", (0.06, 0.06, 0.07), (0.20, 0.19, 0.19), 25.0, 0.5, 0.7)
+    for i in range(n):
+        layer, k = divmod(i, 3)
+        across = layer % 2 == 1
+        off = (k - 1) * 0.42
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(off if across else rng.uniform(-0.05, 0.05),
+                                                          rng.uniform(-0.05, 0.05) if across else off, 0.1 + layer * 0.17))
+        o = bpy.context.active_object
+        o.scale = (0.3, 1.7, 0.16) if across else (1.7, 0.3, 0.16)
+        o.rotation_euler = (0, 0, rng.uniform(-0.05, 0.05))
+        o.data.materials.append(m)
+
+
 def hay(level, rng):
     """Høystakk: kuppel som vokser"""
     r = [0.55, 0.8, 1.0, 1.2][level]
@@ -309,7 +341,7 @@ def cow(variant, rng):
 
 
 BUILD = {"tommer": timber, "ved": firewood, "korn": sacks, "stein": stones, "hoy": hay, "ost": cheese, "fisk": fish,
-         "ku": cow, "mel": lambda level, rng: sacks(level, rng, True), "bord": planks}
+         "ku": cow, "mel": lambda level, rng: sacks(level, rng, True), "bord": planks, "myrmalm": ore, "jern": iron}
 
 
 def clear_models():

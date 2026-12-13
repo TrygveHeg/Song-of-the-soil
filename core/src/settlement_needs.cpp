@@ -209,13 +209,23 @@ Overview Settlement::overview() const {
     o.fish = static_cast<int>(goods_in_world(Good::Fish));
     o.flour = static_cast<int>(goods_in_world(Good::Flour));   // M26
     o.planks = static_cast<int>(goods_in_world(Good::Planks));   // M27
+    o.ore = static_cast<int>(goods_in_world(Good::Ore));   // M28
+    o.iron = static_cast<int>(goods_in_world(Good::Iron));
+    o.tools = tools_on_;
+    if (tools_on_) {
+        int adults = 0;
+        for (const Person& p : founders_.people)
+            if (!p.dead && life_age(p.id) >= p_.work_age_min) ++adults;
+        o.iron_per_day = adults * p_.tool_wear;
+    }
     if (o.grain_per_day > 0) o.food_days = (o.grain + o.cheese + o.fish + o.flour) / o.grain_per_day;   // M9: ost, M14: fisk, M26: mel
     if (o.firewood_per_day > 0) o.firewood_days = o.firewood / o.firewood_per_day;
     o.births_year = births_year_;
     o.deaths_year = deaths_year_;
     // Stein som kan brukes: i lager og i steinbruddenes stakker, ikke det som er bygd inn eller ligger på tomter
     for (const Building& b : buildings_)
-        if (b.state == BuildingState::Done) o.stone += b.stock[gi(Good::Stone)] + b.stone_stack;
+        if (b.state == BuildingState::Done)
+            o.stone += b.stock[gi(Good::Stone)] + (types_[b.type].quarry_good == Good::Stone ? b.stone_stack : 0);
     o.spoiled_year = grain_spoiled_year_;
     o.cows = cows_total();
     for (const Building& b : buildings_)
@@ -306,6 +316,7 @@ void Settlement::new_day() {
     migrate_day(); // M16
     house_homeless();   // M21: husløse inn der det er senger
     corpse_day();  // M23
+    tools_day();   // M28
     const int d = day_of_year();
     if (d == 0 || d == 60 || d == 150 || d == 210)
         events_.push_back({tick_, EventKind::NewSeason, static_cast<int>(season()), 0});

@@ -376,7 +376,8 @@ int64_t Settlement::goods_in_world(Good g) const {
     for (const Building& b : buildings_) {
         n += b.stock[k];
         if (g == Good::Timber) n += b.timber_delivered;
-        if (g == Good::Stone) n += b.stone_delivered + b.stone_stack;
+        if (g == Good::Stone) n += b.stone_delivered;
+        if (b.type >= 0 && types_[b.type].quarry && g == types_[b.type].quarry_good) n += b.stone_stack;   // M28
         if (g == Good::Fish) n += b.fish_stack;   // M14
         if (b.type >= 0 && types_[b.type].mill) {   // M26: kvernhus, M27: sagbruk
             if (g == types_[b.type].mill_in) n += b.mill_in_stock;
@@ -453,7 +454,7 @@ bool Settlement::place_building(int type, int x, int y, int w, int h, int option
         b.fish_richness = std::min(1.f, f.richness);
         b.fish_sea = f.sea;
     }
-    if (t.mill) b.mill_power = mill_power(type, x, y, b.w, b.h);   // M26
+    if (t.mill) b.mill_power = t.mill_water ? mill_power(type, x, y, b.w, b.h) : p_.mill_power_ref;   // M26, M28
     buildings_.push_back(b);
     if (!t.walkable && !t.bridge) {
         displace_agents(region);
@@ -725,6 +726,8 @@ void Settlement::step() {
             // tick teller ikke; glad: hver mood_happy_every-te tick teller dobbelt. Egne mønstre, så «flink med
             // hendene» ((tick + id) % handy_every) ikke kanselleres.
             const bool paced = a.job.kind != JobKind::WarmUp && a.job.kind != JobKind::Eat;
+            // M28: jernverktøy – hver tool_every-te tick teller dobbelt (eget mønster)
+            const bool tool_extra = paced && tools_on_ && a.job.kind != JobKind::Mourn && (tick_ + i + 3) % p_.tool_every == 0;
             const float mood = needs_[id].mood;
             const bool sad_skip = paced && mood < p_.mood_sad - 0.005f && (tick_ + i + 2) % p_.mood_sad_every == 0;
             const bool happy_extra = paced && mood >= p_.mood_happy - 0.005f && (tick_ + i + 1) % p_.mood_happy_every == 0;
@@ -733,12 +736,13 @@ void Settlement::step() {
             } else if (a.job.kind == JobKind::Build) {
                 build_tick(i);
                 if (happy_extra && a.state == AgentState::Working && a.job.kind == JobKind::Build) build_tick(i);
+                if (tool_extra && a.state == AgentState::Working && a.job.kind == JobKind::Build) build_tick(i);
             } else if (a.job.kind == JobKind::WarmUp) {
                 if (needs_[id].warmth >= p_.warm_up_done || cold() <= 0 ||
                     !household_heated(founders_.people[id].household))
                     end_job(i);
             } else {
-                a.job.ticks_left -= happy_extra ? 2 : 1;   // aldri dobbelt finish_work
+                a.job.ticks_left -= 1 + (happy_extra ? 1 : 0) + (tool_extra ? 1 : 0);   // aldri dobbelt finish_work
                 if (a.job.ticks_left <= 0) finish_work(i);
             }
         }
@@ -784,6 +788,8 @@ uint64_t Settlement::state_hash() const {
     mix(&tick_, sizeof tick_);
     mix(&home_region_, sizeof home_region_);   // M13: bro endrer bygdas område
     mix(work_priority_.data(), work_priority_.size());   // M24
+    mix(&tools_on_, sizeof tools_on_);   // M28
+    mix(&tool_wear_acc_, sizeof tool_wear_acc_);
     for (const Corpse& c : corpses_) {   // M23
         mix(&c.person, sizeof c.person); mix(&c.x, sizeof c.x); mix(&c.y, sizeof c.y); mix(&c.state, sizeof c.state);
         mix(&c.rot, sizeof c.rot); mix(&c.carrier, sizeof c.carrier); mix(&c.grave, sizeof c.grave);

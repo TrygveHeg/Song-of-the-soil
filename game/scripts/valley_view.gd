@@ -520,9 +520,13 @@ func _begin(s: SotsSettlement) -> void:
 func resources_text() -> String:
 	var st: Dictionary = settlement.get_stock_totals()
 	var ov: Dictionary = settlement.get_overview()
-	return "Tømmer: %d   Ved: %d%s   Stein: %d   Bord: %d   Korn: %d%s   Mel: %d   Høy: %d   Ost: %d   Fisk: %d   Kyr: %d   Folk: %d" % [
+	var text := "Tømmer: %d   Ved: %d%s   Stein: %d   Bord: %d   Korn: %d%s   Mel: %d   Høy: %d   Ost: %d   Fisk: %d   Kyr: %d   Folk: %d" % [
 		st["tommer"], st["ved"], _days(ov["firewood_days"]), st["stein"], st["bord"], st["korn"], _days(ov["food_days"]), st["mel"],
 		st["hoy"], st["ost"], st["fisk"], ov["cows"], settlement.get_alive_count()]
+	# M28: malm og jern først når bygda har noe (linja er lang)
+	if int(ov.get("ore", 0)) > 0 or int(ov.get("iron", 0)) > 0:
+		text += "   Malm: %d   Jern: %d" % [st["myrmalm"], st["jern"]]
+	return text
 
 
 ## « (12 dager)», tom når forbruket er 0
@@ -580,6 +584,8 @@ func overview_text() -> String:
 		"Fisk: %d" % o["fish"],
 		"Mel: %d" % o["flour"],
 		"Bord: %d" % o["planks"],
+		"Myrmalm: %d, jern: %d" % [o["ore"], o["iron"]],
+		tools_text(o),
 		"Utforsket: %.0f %% av dalen" % (float(o["explored_share"]) * 100.0),
 		"Gravlagte: %d, ubegravde: %d%s" % [o["buried"], o["unburied"],
 			" (%d råtner)" % o["rotting"] if int(o["rotting"]) > 0 else ""],
@@ -625,13 +631,26 @@ static func fishery_lines(b: Dictionary) -> Array[String]:
 	return out
 
 
-## Kvernhus (M26) og sagbruk (M27) i byggpanelet: vannkraften og farten, varen inne og det ferdige i stakken
+## M28: «Jernverktøy: ja …» / «nei …» i «Bygda»
+static func tools_text(o: Dictionary) -> String:
+	if o.get("tools", false):
+		return "Jernverktøy: ja – arbeidet går 25 %% raskere, slites %s jern om dagen" % amount_text(float(o["iron_per_day"]))
+	return "Jernverktøy: nei (jern på lager gir 25 % raskere arbeid)"
+
+
+const GOOD_NAMES := {"korn": "Korn", "mel": "Mel", "tommer": "Tømmer", "bord": "Bord", "myrmalm": "Myrmalm", "jern": "Jern"}
+
+## Kvernhus (M26), sagbruk (M27) og blesterovn (M28) i byggpanelet: kraften og farten, varen inne og det ferdige i stakken
 static func mill_lines(b: Dictionary) -> Array[String]:
-	var saw: bool = b.get("mill_out", "mel") == "bord"
-	var out: Array[String] = ["Vannkraft: %.2f (%s med %d %% fart)%s" % [float(b["mill_power"]), "sager" if saw else "maler",
-		roundi(float(b["mill_speed"]) * 100.0), ", bekken er frosset" if b["mill_frozen"] else ""]]
-	out.append("%s inne: %d/%d" % ["Tømmer" if saw else "Korn", b["mill_in_stock"], b["mill_in_capacity"]])
-	out.append("%s i stakken: %d/%d" % ["Bord" if saw else "Mel", b["mill_stack"], b["mill_capacity"]])
+	var in_key: String = b.get("mill_in", "korn")
+	var out_key: String = b.get("mill_out", "mel")
+	var out: Array[String] = []
+	if b.get("mill_water", true):
+		var verb := "sager" if out_key == "bord" else "maler"
+		out.append("Vannkraft: %.2f (%s med %d %% fart)%s" % [float(b["mill_power"]), verb,
+			roundi(float(b["mill_speed"]) * 100.0), ", bekken er frosset" if b["mill_frozen"] else ""])
+	out.append("%s inne: %d/%d" % [GOOD_NAMES.get(in_key, in_key), b["mill_in_stock"], b["mill_in_capacity"]])
+	out.append("%s i stakken: %d/%d" % [GOOD_NAMES.get(out_key, out_key), b["mill_stack"], b["mill_capacity"]])
 	return out
 
 
@@ -720,7 +739,7 @@ func _on_demolish() -> void:
 const BUILD_CATEGORIES := [
 	["Bolig og lager", ["lager", "tommerhus", "vedskjul", "kornlave", "stabbur"]],
 	["Mat og dyr", ["aker", "slatteng", "hesje", "fjos", "seter", "fiskebu", "kvernhus"]],
-	["Råvarer", ["tommerhogst", "steinbrudd", "sagbruk", "utforskerbu"]],
+	["Råvarer", ["tommerhogst", "steinbrudd", "sagbruk", "malmgrop", "blesterovn", "utforskerbu"]],
 	["Ferdsel og vern", ["bro", "flomvoll", "skredvoll"]],
 ]
 const BUILD_HELP := {
@@ -737,6 +756,8 @@ const BUILD_HELP := {
 	"fiskebu": "Fiske ved hav, innsjø eller elv. Ferskvann fryser om vinteren.",
 	"kvernhus": "Maler 5 korn til 6 mel ved en bekk med fall (se overlegget Vannkraft). Mel råtner ikke. Står om vinteren.",
 	"tommerhogst": "Feller trær i nærheten og gir tømmer.",
+	"malmgrop": "Graver myrmalm i myr. En funnet myrmalmforekomst (utforskeren) gir mye mer.",
+	"blesterovn": "Blester 2 myrmalm til 1 jern. Jern på lager gir jernverktøy: alt arbeid går 25 % raskere, og verktøyet slites.",
 	"sagbruk": "Sager 1 tømmer til 4 bord ved en bekk med fall (se overlegget Vannkraft). Bord trengs til bordkledde hus. Står om vinteren.",
 	"steinbrudd": "Bryter stein der det er steingrunn.",
 	"utforskerbu": "Utforskere leter etter ressurser i ukjent land.",
@@ -1206,11 +1227,29 @@ func get_place_reason_text(type_id: String, tile: Vector2i) -> String:
 	return settlement.get_place_reason(type_id, tile.x, tile.y, sz.x, sz.y)
 
 
+## Ressurslinja står mellom vinduene til venstre og høyre (345 px hver vei): krymp skriften når linja er for lang
+func _fit_resources() -> void:
+	var room := get_viewport().get_visible_rect().size.x - 2.0 * 345.0
+	var font := resources.get_theme_font("font")
+	var size := resources.get_theme_font_size("font_size")
+	var base := size
+	if resources.has_meta("base_size"):
+		base = int(resources.get_meta("base_size"))
+	else:
+		resources.set_meta("base_size", base)
+	var fit := base
+	while fit > 10 and font.get_string_size(resources.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fit).x > room:
+		fit -= 1
+	if fit != size:
+		resources.add_theme_font_size_override("font_size", fit)
+
+
 func refresh_buildings() -> void:
 	if settlement == null:
 		return
 	buildings_layer.refresh(settlement)
 	resources.text = resources_text()
+	_fit_resources()
 	if overview_panel.visible:
 		$UI/Overview/VBox/Inset/Text.text = overview_text()
 	_collect_events()
@@ -1494,8 +1533,9 @@ func _update_building_panel() -> void:
 	if b.get("graveyard", false):   # M23
 		lines.append_array(graveyard_lines(b))
 	if b["quarry"]:
-		lines.append("Steinrikhet: %d %%" % roundi(b["quarry_richness"] * 100.0))
-		lines.append("Stein i stakken: %d/%d" % [b["stone_stack"], b["quarry_capacity"]])
+		var ore: bool = b.get("quarry_good", "stein") == "myrmalm"   # M28: malmgrop
+		lines.append("%s: %d %%" % ["Malmrikhet" if ore else "Steinrikhet", roundi(b["quarry_richness"] * 100.0)])
+		lines.append("%s i stakken: %d/%d" % ["Myrmalm" if ore else "Stein", b["stone_stack"], b["quarry_capacity"]])
 	if b["work_total"] > 0:
 		lines.append("Arbeid: %d/%d" % [b["work_done"], b["work_total"]])
 	if b["unreachable"]:

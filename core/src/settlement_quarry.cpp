@@ -1,4 +1,5 @@
 // Song Of The Soil - steinbrudd (M8): plassering på steingrunn, bryting på stedet, stakken bæres til lager.
+// M28: malmgropa er et brudd for myrmalm (i myr, eller på en utforsket myrmalmforekomst).
 #include <algorithm>
 #include <cmath>
 
@@ -7,19 +8,28 @@
 
 namespace sots {
 
+float Settlement::ore_at(int x, int y) const {
+    if (x < 0 || y < 0 || x >= v_->w || y >= v_->h) return 0.f;
+    const size_t i = static_cast<size_t>(y) * v_->w + x;
+    float r = v_->ground.size() > i && v_->ground[i] == kGBog ? p_.bog_ore : 0.f;
+    if (v_->deposit.size() > i && v_->deposit_richness.size() > i && v_->deposit[i] == kDIron && explored(x, y)) r = std::max(r, v_->deposit_richness[i]);
+    return r;
+}
+
 float Settlement::quarry_stone(int type, int x, int y) const {
     if (type < 0 || type >= static_cast<int>(types_.size())) return 0.f;
     const BuildingType& t = types_[type];
     if (x < 0 || y < 0 || x + t.w > v_->w || y + t.h > v_->h) return 0.f;
+    const bool ore = t.quarry_good == Good::Ore;
     double sum = 0;
     for (int yy = y; yy < y + t.h; ++yy)
-        for (int xx = x; xx < x + t.w; ++xx) sum += v_->stone[static_cast<size_t>(yy) * v_->w + xx];
+        for (int xx = x; xx < x + t.w; ++xx) sum += ore ? ore_at(xx, yy) : v_->stone[static_cast<size_t>(yy) * v_->w + xx];
     return static_cast<float>(sum / (t.w * t.h));
 }
 
 bool Settlement::quarry_ok(int type, int x, int y) const {
     if (type < 0 || type >= static_cast<int>(types_.size()) || !types_[type].quarry) return true;
-    return quarry_stone(type, x, y) >= p_.quarry_min_stone;
+    return quarry_stone(type, x, y) >= (types_[type].quarry_good == Good::Ore ? p_.ore_min : p_.quarry_min_stone);
 }
 
 FishingWater Settlement::fishing_water(int type, int x, int y, int w, int h) const {
@@ -55,7 +65,7 @@ Settlement::StackRef Settlement::stack_of(Building& b) {
     const BuildingType& t = types_[b.type];
     if (t.hay_rack) return {Good::Hay, &b.hay, &b.hay_reserved_out};   // M10: tørt høy fra hesja (gras → høy)
     if (t.field) return {t.crop_good(), &b.grain_stack, &b.stack_reserved};
-    if (t.quarry) return {Good::Stone, &b.stone_stack, &b.stone_stack_reserved};
+    if (t.quarry) return {t.quarry_good, &b.stone_stack, &b.stone_stack_reserved};   // M28: stein eller myrmalm
     if (t.fishery) return {Good::Fish, &b.fish_stack, &b.fish_stack_reserved};   // M14
     if (t.mill) return {t.mill_out, &b.mill_stack, &b.mill_stack_reserved};   // M26: mel, M27: bord
     if (t.cows_capacity > 0) return {Good::Cheese, &b.cheese_stack, &b.cheese_stack_reserved};
@@ -100,12 +110,15 @@ bool Settlement::job_from_stack(int id, bool stone_only) {
     float best_d = 0;
     for (Building& b : buildings_) {
         const BuildingType& t = types_[b.type];
-        if (!(t.quarry || ((t.fishery || t.mill) && !stone_only)) || b.state != BuildingState::Done || b.unreachable_until > tick_) continue;
+        const bool stone_quarry = t.quarry && t.quarry_good == Good::Stone;
+        if (!(stone_quarry || ((t.fishery || t.mill || t.quarry) && !stone_only)) || b.state != BuildingState::Done ||
+            b.unreachable_until > tick_)
+            continue;
         const StackRef st = stack_of(b);
         // Fulle bører mens noen arbeider; står stakken stille, tas resten også (ellers blir det liggende igjen)
         const int avail = *st.stack - *st.reserved;
         const bool idle = t.quarry ? b.workers.empty() && b.quarry_reserved == 0
-                          : t.mill   ? b.grind_reserved == 0 && (b.workers.empty() || mill_frozen())   // M26
+                          : t.mill   ? b.grind_reserved == 0 && (b.workers.empty() || mill_stopped(b))   // M26
                                      : b.fish_reserved == 0 && (b.workers.empty() || fishing_frozen(b));
         if (avail < (idle ? 1 : goods_[gi(st.good)].carry)) continue;
         float dx = b.x + b.w * 0.5f - a.x, dy = b.y + b.h * 0.5f - a.y, d = dx * dx + dy * dy;

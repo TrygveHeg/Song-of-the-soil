@@ -37,6 +37,7 @@ struct BuildingType {
     float spoil_factor = 1.f;
     bool quarry = false;
     int quarry_ticks = 0;
+    Good quarry_good = Good::Stone;   // M28: malmgropa graver myrmalm
     // M9: slåtteng (åker uten såing, avlingen er høy) og fjøs (kyr, høy inn, ost i stakken på milk_ticks)
     bool meadow = false;
     int cows_capacity = 0, hay_capacity = 0, milk_ticks = 0;
@@ -53,6 +54,7 @@ struct BuildingType {
     bool mill = false;
     int mill_ticks = 0, mill_batch = 0, mill_yield = 0, mill_in_capacity = 0;
     Good mill_in = Good::Grain, mill_out = Good::Flour;
+    bool mill_water = true;   // M28: blesterovnen har ikke vasshjul (står hvor som helst, går om vinteren)
     bool graveyard = false;           // M23: gravplass – én grav per rute
     bool auto_place = false;          // M23: plasseres bare av bygda selv (ikke i byggemenyen, kan ikke rives)
     int guard = 0, guard_reach = 0;   // M19: voll – 1 verner mot flom, 2 mot skred, innen guard_reach ruter

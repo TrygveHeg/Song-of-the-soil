@@ -178,6 +178,28 @@ const std::vector<BuildingType>& default_building_types() {
             s.stack_capacity = 40;
             return s;
         }(),
+        [] {   // M28: malmgrop i myr (eller på en funnet myrmalmforekomst)
+            BuildingType q{"malmgrop", "Malmgrop", 2, 2, 4, 150, 3, false, 0, 0, 0};
+            q.quarry = true;
+            q.quarry_good = Good::Ore;
+            q.quarry_ticks = 60;
+            q.stack_capacity = 20;
+            return q;
+        }(),
+        [] {   // M28: blesterovn – 2 myrmalm blir 1 jern
+            BuildingType o{"blesterovn", "Blesterovn", 2, 2, 2, 200, 2, false, 0, 0, 0};
+            o.cost_stone = 6;
+            o.mill = true;
+            o.mill_water = false;
+            o.mill_in = Good::Ore;
+            o.mill_out = Good::Iron;
+            o.mill_ticks = 200;
+            o.mill_batch = 2;
+            o.mill_yield = 1;
+            o.mill_in_capacity = 8;
+            o.stack_capacity = 20;
+            return o;
+        }(),
     });
     return t;
 }
@@ -194,6 +216,8 @@ const std::vector<GoodType>& default_goods() {
         {"fisk", "Fisk", 1, 4},   // M14
         {"mel", "Mel", 1, 5},     // M26
         {"bord", "Bord", 1, 6},   // M27
+        {"myrmalm", "Myrmalm", 3, 2},   // M28
+        {"jern", "Jern", 2, 3},
     };
     return g;
 }

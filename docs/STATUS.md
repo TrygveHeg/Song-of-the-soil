@@ -270,6 +270,12 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
   huset bruker 30 % mindre ved og holder 1,5 × så lenge. Tomta sier fra når den venter på bord eller mangler sagbruk.
   Lagringsformat 18; eldre lagringer lastes.
 
+## M28 myrmalm og jern (designdokument v0.52)
+- Malmgrop (2×2) graver myrmalm i myr (rikhet 0,25), og mye mer på en myrmalmforekomst utforskeren har funnet.
+- Blesterovn (2×2, 6 stein) står hvor som helst og går hele året: 2 myrmalm blir 1 jern.
+- Jern på lager gir jernverktøy: alt arbeid går 25 % raskere. Verktøyet slites, 0,004 jern per voksen per dag.
+  Lagringsformat 19; eldre lagringer lastes. Ikke med: trekull/ved i ovnen, kobber, kleberstein, skifer og kalk.
+
 ## Rettet etter første kjøring i Godot
 - Forekomster i dalen: antallet fulgte bare kontinentets malmverdier, som er 0 i det meste av
   lavlandet, så startstedsdalene fikk 0 forekomster. Nå følger antallet forholdene i dalen selv

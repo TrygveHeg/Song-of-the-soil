@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.51
+# Song Of The Soil – Designdokument v0.52
 
 *Sist oppdatert: 10. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -284,6 +284,7 @@ Etter MVP:
 26. **M25 – Byggeplan med valg:** Tomta merkes først (dra et rektangel), så velges hvordan bygget skal være (grunnmur, steinvegger, to etasjer, møkkakjeller i fjøset …) med levende pris og fordeler, og «Bygg» starter byggingen. Møkk fra fjøset gjødsler åker og slåtteng. *(Ønske fra Trygve, v0.46, etter SoS.)* ✅ Ferdig i v0.46.
 27. **M26 – Vannkraft: kvernhus:** Et kvernhus ved en bekk med fall maler korn til mel (5 korn → 6 mel); mel er mat som ikke råtner. Overlegget «Vannkraft» viser hvor fallet er. Bekken fryser om vinteren. *(Valgt av Claude i v0.50 fra parkert-lista: pilar 1, landskapet bestemmer.)* ✅ Ferdig i v0.50.
 28. **M27 – Vannkraft: sagbruk og bord:** Et sagbruk ved bekk med fall sager tømmer til bord (1 stokk → 4 bord). Bordkledning blir et valg for tømmerhus i byggeplanen: 0,7 × ved og 1,5 × levetid. *(Valgt av Claude i v0.51: fullfører vannkraften og gir et svar på kulden spilleren møtte.)*
+29. **M28 – Myrmalm og jern:** Malmgrop i myr gir myrmalm, mye mer på en funnet myrmalmforekomst. Blesterovnen gjør 2 myrmalm til 1 jern. Jern på lager gir jernverktøy: alt arbeid går 25 % raskere, og verktøyet slites. *(Valgt av Claude i v0.52: gir utforskeren og forekomstene en nytte.)*
 
 ## Regel for endringer
 
@@ -340,6 +341,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.49:** Grafikk, femte runde: hesjer, bro, voller og gravplass. Design: `docs/superpowers/specs/2027-01-04-grafikk-5-hesjer-bro-voller-graver-design.md`.
 - **v0.50:** M26 vannkraft: kvernhus og mel. Design: `docs/superpowers/specs/2027-01-05-m26-kvernhus-design.md`.
 - **v0.51:** M27 sagbruk og bordkledning. Design: `docs/superpowers/specs/2027-01-06-m27-sagbruk-og-bord-design.md`.
+- **v0.52:** M28 myrmalm, blesterovn og jernverktøy. Design: `docs/superpowers/specs/2027-01-07-m28-myrmalm-og-jern-design.md`.
 
 ## Åpne spørsmål
 
