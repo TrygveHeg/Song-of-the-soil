@@ -16,7 +16,7 @@ const char* kSeasonNames[] = {"vår", "sommer", "høst", "vinter"};
 const int kSeasonStart[] = {0, 60, 150, 210};
 const char* kSeasonEvents[] = {"Våren er kommet", "Sommeren er kommet", "Høsten er kommet", "Vinteren er kommet"};
 const char* kDeathCauses[] = {"", "sult", "kulde", "sult og kulde", "alderdom", "flyttet", "snøskred"};   // M16: flyttet, M17: snøskred
-const char* kGoodKeys[] = {"tommer", "ved", "korn", "stein", "hoy", "ost", "gras", "fisk"};
+const char* kGoodKeys[] = {"tommer", "ved", "korn", "stein", "hoy", "ost", "gras", "fisk", "mel"};
 static_assert(sizeof(kGoodKeys) / sizeof(kGoodKeys[0]) == sots::kGoodCount, "én nøkkel per vare");
 // Varselgrenser for varsellinja og fargene: sulten/fryser før helsen faller
 constexpr float kHungryAt = 0.9f, kFreezingAt = 0.25f;
@@ -212,6 +212,7 @@ Dictionary SotsSettlement::get_overview() const {
     d["hay"] = o.hay;
     d["cheese"] = o.cheese;
     d["fish"] = o.fish;   // M14
+    d["flour"] = o.flour;   // M26
     d["explored_share"] = o.explored_share;   // M22
     d["unburied"] = o.unburied;   // M23
     d["rotting"] = o.rotting;
@@ -344,6 +345,11 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
         t.fishery = b.get("fishery", false);     // M14
         t.fish_ticks = read_int(b, "fish_ticks", 0);
         t.explorer = b.get("explorer", false);   // M22
+        t.mill = b.get("mill", false);           // M26
+        t.mill_ticks = read_int(b, "mill_ticks", 0);
+        t.mill_batch = read_int(b, "mill_batch", 0);
+        t.mill_yield = read_int(b, "mill_yield", 0);
+        t.mill_grain_capacity = read_int(b, "mill_grain_capacity", 0);
         t.graveyard = b.get("graveyard", false);   // M23
         t.auto_place = b.get("auto", false);
         if (b.has("options")) {   // M25: byggevalg
@@ -628,6 +634,7 @@ String SotsSettlement::job_text(int id) const {
         if (t.firewood_per_timber > 0) return String::utf8("vedhugger ved ") + building_label(wp);
         if (t.quarry) return String::utf8("steinhogger ved ") + building_label(wp);
         if (t.fishery) return String::utf8("fisker ved ") + building_label(wp);   // M14
+        if (t.mill) return String::utf8("møller ved ") + building_label(wp);   // M26
         if (t.explorer) return String::utf8("utforsker ved ") + building_label(wp);   // M22
         if (t.seter) return String::utf8("budeie ved ") + building_label(wp);   // M12
         if (t.cows_capacity > 0) return String::utf8("fjøsarbeider ved ") + building_label(wp);
@@ -655,12 +662,17 @@ String SotsSettlement::task_text(int id) const {
                                                                            : st.field ? st.crop_good()
                                                                            : st.quarry ? sots::Good::Stone
                                                                            : st.fishery ? sots::Good::Fish
+                                                                           : st.mill ? sots::Good::Flour
                                                                            : st.cows_capacity > 0 ? sots::Good::Cheese
                                                                                                   : sots::Good::Firewood)).to_lower() +
                    " fra " + building_label(j.building);
         }
         case sots::JobKind::Quarry: return "bryter stein";
         case sots::JobKind::Fish: return "fisker";   // M14
+        case sots::JobKind::Grind: return "maler korn";   // M26
+        case sots::JobKind::FetchGrain:
+            return j.stage == 0 ? String::utf8("henter korn til ") + building_label(j.dest_building)
+                                : String::utf8("bærer korn til ") + building_label(j.dest_building);
         case sots::JobKind::Milk: return "yster";
         case sots::JobKind::HangHay:   // M10
             return j.stage == 0 ? String::utf8("henter gras på ") + building_label(j.building)
@@ -731,6 +743,7 @@ Array SotsSettlement::get_building_types() const {
         d["seter"] = t.seter;                     // M12
         d["bridge"] = t.bridge;                   // M13
         d["fishery"] = t.fishery;                 // M14
+        d["mill"] = t.mill;                       // M26
         d["explorer"] = t.explorer;               // M22
         d["graveyard"] = t.graveyard;             // M23
         d["auto"] = t.auto_place;                 // M23: legges ut av bygda selv
@@ -905,6 +918,27 @@ Array SotsSettlement::get_buildings() const {
         d["fish_capacity"] = t.fishery ? t.stack_capacity : 0;
         d["fish_richness"] = b.fish_richness;
         d["fish_sea"] = b.fish_sea;
+        d["mill"] = t.mill;   // M26
+        d["mill_power"] = b.mill_power;
+        d["mill_speed"] = t.mill ? std::clamp(b.mill_power / sim_->params().mill_power_ref, sim_->params().mill_slowest, 1.f) : 0.f;
+        d["mill_grain"] = b.mill_grain;
+        d["mill_grain_capacity"] = t.mill_grain_capacity;
+        d["flour_stack"] = b.flour_stack;
+        d["flour_capacity"] = t.mill ? t.stack_capacity : 0;
+        d["mill_frozen"] = t.mill && sim_->mill_frozen();
+        if (t.mill) {   // retningen til den sterkeste elveruta inntil kvernhuset (der vasshjulet sitter)
+            float best = 0.f;
+            Vector2 dir(1, 0);
+            for (int yy = b.y - 1; yy <= b.y + b.h; ++yy)
+                for (int xx = b.x - 1; xx <= b.x + b.w; ++xx) {
+                    const float pw = sim_->waterpower_at(xx, yy);
+                    if (pw > best) {
+                        best = pw;
+                        dir = Vector2(xx + 0.5f - (b.x + b.w * 0.5f), yy + 0.5f - (b.y + b.h * 0.5f));
+                    }
+                }
+            d["mill_dir"] = dir;
+        }
         d["grazed"] = b.grazed;
         d["ready"] = sim_->hay_ready(b);
         PackedStringArray accepts;
@@ -1173,6 +1207,12 @@ String SotsSettlement::get_place_reason(const String& type_id, int x, int y, int
     if (!sim_->fishery_ok(t, x, y, w, h))   // M14
         return String::utf8("for lite fiskevann her (%d %%)") %
                Array::make(static_cast<int>(std::lround(sim_->fishing_water(t, x, y, w, h).richness * 100)));
+    if (!sim_->mill_ok(t, x, y, w, h)) {   // M26
+        const float pw = sim_->mill_power(t, x, y, w, h);
+        if (pw <= 0.f) return String::utf8("må stå inntil en bekk eller elv");
+        return String::utf8("for lite fall i bekken her (%d %% av det som trengs)") %
+               Array::make(static_cast<int>(std::lround(pw / sim_->params().mill_min_power * 100)));
+    }
     if (!sim_->quarry_ok(t, x, y))
         return String::utf8("for lite stein her (%d %%)") % Array::make(static_cast<int>(std::lround(sim_->quarry_stone(t, x, y) * 100)));
     return String::utf8("kan ikke bygges her");

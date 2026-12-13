@@ -39,7 +39,9 @@ enum class JobKind : uint8_t { None, Deliver, PickupGround, Fell, HaulToSite, Bu
                                FetchHay, Milk, HangHay, Repair, Fish /* M14 */, Explore /* M22 */,
                                Bury /* M23: building = gravplass, dest_building = lik */,
                                Mourn /* M23: building = gravplass, dest_building = lik */,
-                               FetchManure /* M25: building = fjøs, dest_building = åker eller slåtteng */ };
+                               FetchManure /* M25: building = fjøs, dest_building = åker eller slåtteng */,
+                               FetchGrain /* M26: building = lager, dest_building = kvernhus */,
+                               Grind /* M26: building = kvernhus */ };
 struct Job {
     JobKind kind = JobKind::None;
     int target = -1, building = -1, dest_building = -1;
@@ -77,6 +79,7 @@ struct Overview {
     // M9: kyr (i fjøs og løse), høy og ost i bygda, høy per vinterdag og hvor mange vinterdager høyet rekker
     int cows = 0, loose_cows = 0, hay = 0, cheese = 0, calves_year = 0, cows_died_year = 0;
     int fish = 0;   // M14
+    int flour = 0;  // M26
     float hay_per_day = 0, hay_days = -1;
     int hay_drying = 0;                  // M10: slått gras som ikke er tørt ennå (på bakken, på hesjer, båret)
     int worn = 0;                        // M11: ferdige bygg med tilstand under 0,5
@@ -221,6 +224,9 @@ struct SettlementParams {
     float good_year_chance = 0.2f, bad_year_chance = 0.2f, good_yield = 1.2f, bad_yield = 0.7f;
     int bad_spring_delay = 10, bad_frost_shift = -15, good_frost_shift = 10;
     float fish_min = 0.1f;     // M14: minste fiskevann for ei fiskebu
+    // M26: vannkraft (vannføring × helning i en elverute): minst mill_min_power for et kvernhus, full fart ved
+    // mill_power_ref, aldri saktere enn mill_slowest av full fart
+    float mill_min_power = 0.15f, mill_power_ref = 1.f, mill_slowest = 0.25f;
     int fish_radius = 6, fish_min_tiles = 4;
     // M12: seterperioden (buføring fra buforing_day, heimføring heimforing_day) og melk på setra
     int buforing_day = 60, heimforing_day = 150;
@@ -243,6 +249,7 @@ struct SettlementParams {
     // M5: behov (dager = spilldager à 24000/365 tick)
     float hunger_days = 30;                 // sult 0 → 1 (en dag er bare ≈ 66 tick: et måltid holder ≈ 3 uker)
     float eat_at = 0.6f, start_hunger_max = 0.3f;
+    float snack_at = 0.3f;   // M26: møllere som henter korn i et lager, spiser der fra denne sulten
     int eat_ticks = 30;
     float cold_out_days = 4, cold_heated_days = 20, warm_up_days = 1, warm_mild_days = 2;
     float warm_up_at = 0.5f, warm_up_done = 0.95f;
@@ -370,6 +377,12 @@ public:
     // antall og om flest er hav. fishery_ok er sann for andre typer.
     FishingWater fishing_water(int type, int x, int y, int w = -1, int h = -1) const;
     bool fishery_ok(int type, int x, int y, int w = -1, int h = -1) const;
+    // M26: vannkraft i ruta (0 utenfor elver), sterkeste elverute innen 1 rute fra fotavtrykket, og om et kvernhus kan
+    // stå der (mill_ok er sann for andre typer)
+    float waterpower_at(int x, int y) const;
+    float mill_power(int type, int x, int y, int w = -1, int h = -1) const;
+    bool mill_ok(int type, int x, int y, int w = -1, int h = -1) const;
+    bool mill_frozen() const;   // M26: bekken er frosset (vinter)
     // M13: merker alle områder på nytt (bro ferdig eller borte), finner bygdas område fra opphavet og nullstiller
     // «kan ikke nås»-merkene
     void relabel_regions();
@@ -592,6 +605,7 @@ private:
     bool try_work(int id, WorkKind w);   // stone_only: bare steinbrudd
     bool site_needs_stone() const;   // en åpen tomt mangler stein som ikke er på vei                      // M8/M14: arbeidsfolk: stein eller fisk fra stakken → lager
     bool job_fishery(int id, Building& b);            // M14: fiske; false ved is eller full stakk
+    bool job_mill(int id, Building& b);               // M26: male, eller hente korn til kvernhuset
     bool fishing_frozen(const Building& b) const;     // M14: ferskvannsbu om vinteren
     struct StackRef { Good good; int* stack; int* reserved; };
     StackRef stack_of(Building& b);                   // M8: åkerens, vedskjulets eller steinbruddets stakk (M9: fjøsets ost)

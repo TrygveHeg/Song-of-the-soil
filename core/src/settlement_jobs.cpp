@@ -124,6 +124,13 @@ void Settlement::release_job(Agent& a) {
         case JobKind::Fish:   // M14
             --buildings_[j.building].fish_reserved;
             break;
+        case JobKind::FetchGrain:   // M26
+            if (j.stage == 0) buildings_[j.building].stock_reserved_out[gi(Good::Grain)] -= j.amount;
+            buildings_[j.dest_building].mill_grain_reserved_in -= j.amount;
+            break;
+        case JobKind::Grind:
+            --buildings_[j.building].grind_reserved;
+            break;
         case JobKind::FetchHay:
             if (j.stage == 0) {
                 Building& s = buildings_[j.building];
@@ -221,6 +228,7 @@ void Settlement::job_failed(int id) {
         case JobKind::Chop:
         case JobKind::Quarry:
         case JobKind::Fish:
+        case JobKind::Grind:   // M26
         case JobKind::Milk:
             mark_unreachable(j.building);
             break;
@@ -241,6 +249,7 @@ void Settlement::job_failed(int id) {
         case JobKind::HangHay:
         case JobKind::Repair:
         case JobKind::FetchManure:   // M25
+        case JobKind::FetchGrain:    // M26
             mark_unreachable(j.stage == 0 ? j.building : j.dest_building);
             break;
         default:
@@ -334,6 +343,7 @@ bool Settlement::choose_job(int id) {
                      : t.firewood_per_timber > 0 ? job_chopper(id, wp)
                      : t.quarry                  ? job_quarry(id, wp) || job_from_stack(id, true)   // full stakk: bær selv
                      : t.fishery                 ? job_fishery(id, wp)
+                     : t.mill                    ? job_mill(id, wp) || job_from_stack(id)   // M26: full stakk: bær selv
                      : t.cows_capacity > 0       ? job_barn(id, wp)
                      : t.explorer                ? job_explore(id, wp)
                                                  : job_woodcutter(id, wp);
@@ -829,6 +839,44 @@ void Settlement::arrive(int id) {
             a.state = AgentState::Working;
             j.ticks_left = std::max<int64_t>(1, needs_[id].mourn_until - tick_);
             return;
+        case JobKind::FetchGrain: {   // M26
+            if (j.stage == 0) {  // ved lageret: ta kornet og gå til kvernhuset
+                Building& st = buildings_[j.building];
+                st.stock_reserved_out[gi(Good::Grain)] -= j.amount;
+                st.stock[gi(Good::Grain)] -= j.amount;
+                // Mølleren går langt mellom lager og bekk: er hun sulten, spiser hun en matbit her
+                if (needs_[id].hunger >= p_.snack_at)
+                    for (Good f : {Good::Grain, Good::Flour, Good::Cheese, Good::Fish})
+                        if (st.stock[gi(f)] - st.stock_reserved_out[gi(f)] > 0) {
+                            --st.stock[gi(f)];
+                            ++consumed_[gi(f)];
+                            needs_[id].hunger = 0;
+                            break;
+                        }
+                a.carry = j.amount;
+                a.carry_good = Good::Grain;
+                j.stage = 1;
+                int tile = access_tile(buildings_[j.dest_building], a.x, a.y);
+                if (tile < 0) { release_job(a); end_job(id); return; }
+                j.target = tile;
+                request_path(id, tile);
+                return;
+            }
+            Building& m = buildings_[j.dest_building];
+            m.mill_grain_reserved_in -= j.amount;
+            m.mill_grain += a.carry;
+            a.carry = 0;
+            end_job(id);
+            return;
+        }
+        case JobKind::Grind: {   // M26: malingen går etter vannkraften, ikke etter mølleren
+            const Building& b = buildings_[j.building];
+            if (b.state != BuildingState::Done) { release_job(a); end_job(id); return; }
+            a.state = AgentState::Working;
+            const float speed = std::clamp(b.mill_power / p_.mill_power_ref, p_.mill_slowest, 1.f);
+            j.ticks_left = static_cast<int>(std::lround(types_[b.type].mill_ticks / speed));
+            return;
+        }
         case JobKind::Fish: {   // M14: «sterk» gjelder ikke fiske
             const Building& b = buildings_[j.building];
             if (b.state != BuildingState::Done) { release_job(a); end_job(id); return; }
@@ -934,6 +982,14 @@ void Settlement::finish_work(int id) {
     } else if (j.kind == JobKind::Explore) {   // M22
         const int cw = explored_.w;
         explore_cells(j.dest_building % cw, j.dest_building / cw, p_.explore_reach);
+    } else if (j.kind == JobKind::Grind) {   // M26
+        Building& b = buildings_[j.building];
+        const BuildingType& t = types_[b.type];
+        --b.grind_reserved;
+        b.mill_grain -= t.mill_batch;
+        b.flour_stack += t.mill_yield;
+        consumed_[gi(Good::Grain)] += t.mill_batch;
+        produced_[gi(Good::Flour)] += t.mill_yield;
     } else if (j.kind == JobKind::Fish) {   // M14
         Building& b = buildings_[j.building];
         --b.fish_reserved;

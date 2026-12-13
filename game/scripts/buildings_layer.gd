@@ -67,7 +67,7 @@ const ROOF_SHADOW := Color(0, 0, 0, 0.28)
 ## Grafikk 4: varer og kyr (tools/blender/build_items.py), 64 px = én rute; kolonne = vare, rad = mengde ¼–full
 ## (for kua fargevariant). Åker og eng (tools/blender/build_fields.py): 256 px = 4×4 ruter, sømløse.
 const ITEMS := preload("res://assets/items_atlas.png")
-enum Item { TIMBER, FIREWOOD, GRAIN, STONE, HAY, CHEESE, FISH, COW }
+enum Item { TIMBER, FIREWOOD, GRAIN, STONE, HAY, CHEESE, FISH, COW, FLOUR }
 # Grafikk 5: lange bygg som sømløse striper (tools/blender/build_structures.py), 64 px per rute, 4 ruter langs lengden.
 # <navn>_ns: (bredde + 1) ruter bred, stripa til venstre; <navn>_ew: (bredde + 1) ruter høy, stripa øverst.
 const STRUCT_DIR := "res://assets/structures/"
@@ -165,6 +165,8 @@ func _draw_building(b: Dictionary) -> void:
 				_draw_wall(b["type"], r)
 			"fiskebu":
 				_draw_fishery(b, r)
+			"kvernhus":   # M26
+				_draw_mill(b, r)
 			"utforskerbu":   # M22: liten bu med en stang og vimpel
 				_draw_explorer(r)
 			"gravplass":   # M23
@@ -239,9 +241,9 @@ func _draw_store(b: Dictionary, r: Rect2) -> void:
 		if k < tiles:
 			_draw_woodpile(Vector2(b["x"] + k % w, b["y"] + k / w), mini(20, wood - i * 20))
 		k += 1
-	# Grafikk 4: korn, stein, høy, ost og fisk, én stabel per rute (full: 100, 10, 40, 20, 20)
+	# Grafikk 4: korn, stein, høy, ost, fisk og mel (M26), én stabel per rute (full: 100, 10, 40, 20, 20, 100)
 	for g in [["korn", Item.GRAIN, 100], ["stein", Item.STONE, 10], ["hoy", Item.HAY, 40], ["ost", Item.CHEESE, 20],
-			["fisk", Item.FISH, 20]]:
+			["fisk", Item.FISH, 20], ["mel", Item.FLOUR, 100]]:
 		var n: int = st.get(g[0], 0)
 		var full: int = g[2]
 		for i in ceili(n / float(full)):
@@ -361,6 +363,23 @@ func _draw_fishery(b: Dictionary, r: Rect2) -> void:
 	for i in n:
 		var fx := x0 + 0.2 + 0.2 * i
 		draw_line(Vector2(fx, y0 + 0.15), Vector2(fx, y0 + 0.75), FISH, 0.1)
+
+
+## M26: kvernhus – lite hus med spontak, vasshjul på siden mot bekken, melsekker i stakken
+func _draw_mill(b: Dictionary, r: Rect2) -> void:
+	var dir: Vector2 = b.get("mill_dir", Vector2.RIGHT)
+	var side := Vector2(signf(dir.x), 0.0) if absf(dir.x) >= absf(dir.y) else Vector2(0.0, signf(dir.y))
+	var c := r.get_center() + side * (r.size * 0.5 + Vector2(0.15, 0.15))
+	draw_circle(c + Vector2(0.08, 0.08), 0.62, ROOF_SHADOW)
+	draw_circle(c, 0.6, WALL_DARK)
+	draw_circle(c, 0.45, LOG)
+	var spin := 0.0 if b.get("mill_frozen", false) else Time.get_ticks_msec() * 0.0015
+	for k in 6:
+		var a := spin + k * TAU / 6.0
+		draw_line(c, c + Vector2(cos(a), sin(a)) * 0.58, WALL_DARK, 0.08)
+	draw_circle(c, 0.12, WALL_DARK)
+	_draw_house(r, SHINGLE, WALL_DARK)
+	draw_item(Item.FLOUR, Vector2(r.position.x, r.end.y + 0.05), int(b.get("flour_stack", 0)), maxi(1, int(b.get("flour_capacity", 30))))
 
 
 ## M22: utforskerbu – lite hus med torvtak og en stang med rød vimpel

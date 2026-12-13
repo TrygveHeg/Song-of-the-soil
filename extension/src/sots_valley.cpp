@@ -13,7 +13,8 @@ namespace {
 const char* kLayers[] = {"height_m", "slope", "flow", "ocean", "lake", "river", "t_summer", "t_winter",
                          "grow_days", "precip", "snow", "ground", "soil_depth", "fertility", "vegetation",
                          "tree_density", "geology", "deposit", "deposit_richness", "stone", "peat", "fish",
-                         "reindeer", "elk", "objects", "flood_risk", "avalanche_risk" /* M17 */};
+                         "reindeer", "elk", "objects", "flood_risk", "avalanche_risk" /* M17 */,
+                         "waterpower" /* M26 */};
 
 PackedStringArray to_psa(const std::vector<std::string>& v) {
     PackedStringArray a;
@@ -132,6 +133,11 @@ bool SotsValley::layer_as_float(const String& n, sots::GridF& out) const {
     if (n == "elk") { out = v.elk; return true; }
     if (n == "flood_risk") { out = v.flood_risk; return true; }          // M17
     if (n == "avalanche_risk") { out = v.avalanche_risk; return true; }
+    if (n == "waterpower") {   // M26: vannkraft = vannføring × helning i elveruter
+        out = sots::GridF(v.w, v.h, 0.f);
+        for (size_t i = 0; i < out.size(); ++i) out[i] = v.river[i] ? v.flow[i] * v.slope[i] : 0.f;
+        return true;
+    }
     if (n == "ocean") { copy_grid(v.ocean, out); return true; }
     if (n == "lake") { copy_grid(v.lake, out); return true; }
     if (n == "river") { copy_grid(v.river, out); return true; }
@@ -190,6 +196,7 @@ double SotsValley::get_value(const String& name, int x, int y) const {
     if (name == "stone") return v.stone[i];
     if (name == "peat") return v.peat[i];
     if (name == "objects") return v.objects[i];
+    if (name == "waterpower") return v.river[i] ? v.flow[i] * v.slope[i] : 0.0;   // M26
     sots::GridF g;  // øvrige lag (tregere vei)
     if (layer_as_float(name, g)) return g[i];
     return 0.0;

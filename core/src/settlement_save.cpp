@@ -9,17 +9,20 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 16;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
+constexpr uint32_t kSaveVersion = 17;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
                                        // M11: størrelse, grunnmur, tilstand og vedlikehold; M12: beite (seter bruker fjøsets felt); M13: bro; M14: fisk; M15: humør og sorg;
                                        // M16: flytting (generator, årstall, misfornøyde dager); M17: farenes generator;
-                                       // M18: årets karakter; M21: innerster; M22: kjent-kartet; M23: lik og graver; M25: byggevalg og møkk (versjon 12–15 kan fortsatt lastes)
+                                       // M18: årets karakter; M21: innerster; M22: kjent-kartet; M23: lik og graver; M25: byggevalg og møkk;
+                                       // M26: mel og kvernhus (versjon 12–16 kan fortsatt lastes, med 8 varer)
+
+int g_file_goods = kGoodCount;   // M26: antall varer i fila som lastes (8 før versjon 17)
 
 void put_goods(ByteWriter& w, const Goods& g) {
     for (int v : g) w.i32(v);
 }
 Goods get_goods(ByteReader& r) {
     Goods g{};
-    for (int& v : g) v = r.i32();
+    for (int k = 0; k < g_file_goods; ++k) g[k] = r.i32();
     return g;
 }
 
@@ -103,6 +106,8 @@ void put_building(ByteWriter& w, const Building& b) {
     w.u8(b.stone_walls ? 1 : 0); w.u8(b.manure_cellar ? 1 : 0); w.i32(b.floors);   // M25 (versjon 16)
     w.i32(b.manure); w.i32(b.manure_reserved); w.f32(b.manure_acc);
     w.i32(b.fertilized); w.i32(b.fertilize_reserved);
+    w.i32(b.mill_grain); w.i32(b.mill_grain_reserved_in); w.i32(b.grind_reserved);   // M26 (versjon 17)
+    w.i32(b.flour_stack); w.i32(b.flour_stack_reserved); w.f32(b.mill_power);
 }
 Building get_building(ByteReader& r) {
     Building b;
@@ -326,6 +331,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     ByteReader r(bytes + 4, n - 4);
     const uint32_t version = r.u32();
     if (version != kSaveVersion && (version < 12 || version > kSaveVersion)) return fail("annen versjon (" + std::to_string(version) + ")");
+    g_file_goods = version >= 17 ? kGoodCount : 8;   // M26: melet kom i versjon 17
     const int w = r.i32(), h = r.i32();
     const uint64_t ntypes = r.u64();
     if (!r.ok()) return fail("filen er ødelagt");
@@ -386,10 +392,15 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
             b.manure = br.i32(); b.manure_reserved = br.i32(); b.manure_acc = br.f32();
             b.fertilized = br.i32(); b.fertilize_reserved = br.i32();
         }
+        if (version >= 17) {   // M26
+            b.mill_grain = br.i32(); b.mill_grain_reserved_in = br.i32(); b.grind_reserved = br.i32();
+            b.flour_stack = br.i32(); b.flour_stack_reserved = br.i32(); b.mill_power = br.f32();
+            if (b.mill_grain < 0 || b.flour_stack < 0) br.fail();
+        }
         return b;
     }, 64);
     s->ground_ = get_map<int, int>(r);
-    for (int g = 0; g < kGoodCount; ++g) { s->produced_[g] = r.i64(); s->consumed_[g] = r.i64(); s->lost_[g] = r.i64(); }
+    for (int g = 0; g < g_file_goods; ++g) { s->produced_[g] = r.i64(); s->consumed_[g] = r.i64(); s->lost_[g] = r.i64(); }
     s->founders_.people = get_list<Person>(r, get_person, 32);
     s->founders_.households = get_list<Household>(r, [](ByteReader& br) {
         Household hh;

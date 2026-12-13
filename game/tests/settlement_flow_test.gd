@@ -316,6 +316,10 @@ func _initialize() -> void:
 	assert(view.get_place_reason_text("fiskebu", o + Vector2i(5, 0)).begins_with("for lite fiskevann her"))
 	assert(view.overview_text().contains("Fisk: "), view.overview_text())
 	assert(view.resources_text().contains("Fisk: "), view.resources_text())
+	assert(view.overview_text().contains("Mel: ") and view.resources_text().contains("Mel: "))   # M26
+	var ml: Array[String] = view.mill_lines({"mill_power": 0.5, "mill_speed": 0.5, "mill_frozen": false, "mill_grain": 5,
+		"mill_grain_capacity": 20, "flour_stack": 6, "flour_capacity": 30})
+	assert(ml.size() == 3 and ml[0].contains("50 %") and ml[2] == "Mel i stakken: 6/30", str(ml))
 	# M15: humør og sorg
 	var mood_text := "\n".join(view.mood_lines({"mood": 0.72, "mood_reasons": ["har hus", "i sorg etter Olav"]}))
 	assert(mood_text.contains("Humør: 72 % (nøytralt)") and mood_text.contains("har hus, i sorg etter Olav"), mood_text)

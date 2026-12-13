@@ -61,7 +61,8 @@ func _init() -> void:
 	assert(s.get_building_types()[11]["id"] == "seter" and s.get_building_types()[11]["seter"])
 	assert(s.get_building_types()[12]["id"] == "bro" and s.get_building_types()[12]["bridge"])   # M13
 	assert(not s.get_building_types()[11]["bridge"])
-	assert(s.get_building_types().size() == 18)   # M14: 14, M19: 16, M22: 17, M23: 18
+	assert(s.get_building_types().size() == 19)   # M14: 14, M19: 16, M22: 17, M23: 18, M26: 19
+	assert(s.get_building_types()[18]["id"] == "kvernhus" and s.get_building_types()[18]["mill"])   # M26
 	assert(s.get_building_types()[13]["id"] == "fiskebu" and s.get_building_types()[13]["fishery"])
 	assert(not s.get_building_types()[12]["fishery"])
 	# M22: utforskerbu og kjent-kartet

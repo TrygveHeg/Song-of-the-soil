@@ -30,7 +30,7 @@ core/          Ren C++17, ingen Godot-avhengighet. All simulering og kartgenerer
                  settlement_migrate.cpp (innflytting og utflytting, M16),
                  hazards.cpp (farekart i dalen, M17), settlement_hazards.cpp (flom og snøskred, M17),
                  settlement_year.cpp (uår, M18), settlement_explore.cpp (utforsker, M22),
-                 settlement_burial.cpp (lik og gravplass, M23)
+                 settlement_burial.cpp (lik og gravplass, M23), settlement_mill.cpp (kvernhus, M26)
   tools/         mapgen_cli.cpp – genererer kart fra kommandolinjen og skriver PPM-bilder
   tests/         test_core.cpp (kart) og test_sim.cpp (M3–M18) – enkle tester uten rammeverk (ctest)
 extension/     GDExtension: tynt lag mellom core og Godot
@@ -120,6 +120,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M23 (lik og begravelse): ferdig – lik, automatisk gravplass, gravferd med følge, råte og jord.
 - M24 (arbeidsprioriteter): ferdig – spilleren setter av/lav/vanlig/høy for ni slag fellesarbeid.
 - M25 (byggeplan med valg): ferdig – merk tomta, velg grunnmur/steinvegger/to etasjer/møkkakjeller, så «Bygg».
+- M26 (vannkraft: kvernhus): ferdig – kvernhus ved bekk med fall maler korn til mel; overlegget Vannkraft.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -260,6 +261,13 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `beds/store/hay_capacity/cows_capacity/slots/life_years/burn/manure_capacity`; typer har `options`. GDScript: planen
   (`_begin_mark`/`_end_mark`/`open_plan`/`set_plan_option`/`confirm_plan`/`discard_plan`, `plan_panel`, `plan_checks`,
   `OPT_*`); `place_at` legger ut straks med valgte valg (brukes av testene). Lagringsformat 16.
+  M26: `Good::Flour` (id `mel`, `kGoodCount` 9). Typen `kvernhus` er nr. 19 (`mill`, `mill_ticks/batch/yield/grain_capacity`);
+  bygg har `mill_grain`, `mill_grain_reserved_in`, `grind_reserved`, `flour_stack(_reserved)`, `mill_power`. `waterpower_at`
+  (elverute: vannføring × helning), `mill_power`/`mill_ok` (sterkeste elverute innen 1 rute, ≥ `mill_min_power`), `mill_frozen`
+  (vinter); `JobKind::FetchGrain`/`Grind` (sist i lista), `job_mill`; møllere spiser ved lageret fra `snack_at`. Mel er mat
+  (`food_store`, variert kost, innflytting) og råtner ikke. Extension: lag `waterpower` i `SotsValley`; bygg har `mill_power`,
+  `mill_speed`, `mill_grain`, `flour_stack`, `flour_capacity`, `mill_frozen`, `mill_dir`; oversikten `flour`. Lagringsformat 17
+  (`g_file_goods`: 12–16 lastes med 8 varer).
   Vinduer (v0.45): bruk variablene i `valley_view` (`building_text`, `building_title`, `person_text`, `person_title`,
   `build_menu`, `build_bar`, `demolish_button`, `workers_row`, `windows_row`), ikke nodestier, i skript og tester.
   Byggvinduet: `UI/Building/VBox/{Header,Body/Inset/Text,Actions}`; knappene i `Actions` har fast plass. Byggeknapper

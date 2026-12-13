@@ -41,6 +41,7 @@ const OVERLAYS := [
 	["Elg", "elk", 0.0, 1.0],
 	["Flomfare", "flood_risk", 0.0, 1.0],      # M17
 	["Rasfare", "avalanche_risk", 0.0, 1.0],
+	["Vannkraft", "waterpower", 0.0, 0.5],     # M26: fall × vannføring i bekker og elver
 ]
 ## M22: lag som bare vises der bygda har utforsket (ukjent land skyggelegges)
 const RESOURCE_LAYERS := ["stone", "peat", "deposit_richness", "fish", "reindeer", "elk"]
@@ -514,14 +515,14 @@ func _begin(s: SotsSettlement) -> void:
 	refresh_buildings()
 
 
-## «Tømmer: 30   Ved: 40 (12 dager)   Stein: 0   Korn: 900 (85 dager)   Høy: 0   Ost: 0   Fisk: 0   Kyr: 4   Folk: 50».
-## Dagene regnes av all ved og all mat (korn, ost og fisk) i bygda (også i stakker, skjul, hus og det som bæres).
+## «Tømmer: 30   Ved: 40 (12 dager)   Stein: 0   Korn: 900 (85 dager)   Mel: 0   Høy: 0   Ost: 0   Fisk: 0   Kyr: 4   Folk: 50».
+## Dagene regnes av all ved og all mat (korn, mel, ost og fisk) i bygda (også i stakker, skjul, hus og det som bæres).
 func resources_text() -> String:
 	var st: Dictionary = settlement.get_stock_totals()
 	var ov: Dictionary = settlement.get_overview()
-	return "Tømmer: %d   Ved: %d%s   Stein: %d   Korn: %d%s   Høy: %d   Ost: %d   Fisk: %d   Kyr: %d   Folk: %d" % [
-		st["tommer"], st["ved"], _days(ov["firewood_days"]), st["stein"], st["korn"], _days(ov["food_days"]), st["hoy"],
-		st["ost"], st["fisk"], ov["cows"], settlement.get_alive_count()]
+	return "Tømmer: %d   Ved: %d%s   Stein: %d   Korn: %d%s   Mel: %d   Høy: %d   Ost: %d   Fisk: %d   Kyr: %d   Folk: %d" % [
+		st["tommer"], st["ved"], _days(ov["firewood_days"]), st["stein"], st["korn"], _days(ov["food_days"]), st["mel"],
+		st["hoy"], st["ost"], st["fisk"], ov["cows"], settlement.get_alive_count()]
 
 
 ## « (12 dager)», tom når forbruket er 0
@@ -577,6 +578,7 @@ func overview_text() -> String:
 			_days_long(o["hay_days"])],
 		"Ost: %d" % o["cheese"],
 		"Fisk: %d" % o["fish"],
+		"Mel: %d" % o["flour"],
 		"Utforsket: %.0f %% av dalen" % (float(o["explored_share"]) * 100.0),
 		"Gravlagte: %d, ubegravde: %d%s" % [o["buried"], o["unburied"],
 			" (%d råtner)" % o["rotting"] if int(o["rotting"]) > 0 else ""],
@@ -619,6 +621,15 @@ static func fishery_lines(b: Dictionary) -> Array[String]:
 	var water := "hav" if b["fish_sea"] else "ferskvann, islagt om vinteren"
 	var out: Array[String] = ["Fiskevann: %d %% (%s)" % [roundi(float(b["fish_richness"]) * 100.0), water]]
 	out.append("Fisk i stakken: %d/%d" % [b["fish_stack"], b["fish_capacity"]])
+	return out
+
+
+## Kvernhuset i byggpanelet (M26): vannkraften og farten, korn inne og mel i stakken
+static func mill_lines(b: Dictionary) -> Array[String]:
+	var out: Array[String] = ["Vannkraft: %.2f (maler med %d %% fart)%s" % [float(b["mill_power"]),
+		roundi(float(b["mill_speed"]) * 100.0), ", bekken er frosset" if b["mill_frozen"] else ""]]
+	out.append("Korn inne: %d/%d" % [b["mill_grain"], b["mill_grain_capacity"]])
+	out.append("Mel i stakken: %d/%d" % [b["flour_stack"], b["flour_capacity"]])
 	return out
 
 
@@ -706,7 +717,7 @@ func _on_demolish() -> void:
 ## Byggelinja nederst til venstre: kategorier øverst, faste knapper (navn og kostnad) under
 const BUILD_CATEGORIES := [
 	["Bolig og lager", ["lager", "tommerhus", "vedskjul", "kornlave", "stabbur"]],
-	["Mat og dyr", ["aker", "slatteng", "hesje", "fjos", "seter", "fiskebu"]],
+	["Mat og dyr", ["aker", "slatteng", "hesje", "fjos", "seter", "fiskebu", "kvernhus"]],
 	["Råvarer", ["tommerhogst", "steinbrudd", "utforskerbu"]],
 	["Ferdsel og vern", ["bro", "flomvoll", "skredvoll"]],
 ]
@@ -714,14 +725,15 @@ const BUILD_HELP := {
 	"lager": "Lagrer tømmer, ved, korn, stein og mat.",
 	"tommerhus": "Hus for en husholdning (og innerster). Trenger ved om vinteren.",
 	"vedskjul": "Hugger ved av tømmer.",
-	"kornlave": "Lager for korn og høy, med lite svinn. Trenger stein.",
-	"stabbur": "Lager for mat på steinstolper, lite svinn. Trenger stein.",
+	"kornlave": "Lager for korn, mel og høy, med lite svinn. Trenger stein.",
+	"stabbur": "Lager for korn og mel på steinstolper, uten svinn. Trenger stein.",
 	"aker": "Korn: såes om våren, høstes før frosten.",
 	"slatteng": "Gras til høy: slås om sommeren og henges på hesjer.",
 	"hesje": "Graset tørker til høy på hesja.",
 	"fjos": "Kyr gir ost; trenger høy om vinteren.",
 	"seter": "Sommerbeite i utmarka, mer melk.",
 	"fiskebu": "Fiske ved hav, innsjø eller elv. Ferskvann fryser om vinteren.",
+	"kvernhus": "Maler 5 korn til 6 mel ved en bekk med fall (se overlegget Vannkraft). Mel råtner ikke. Står om vinteren.",
 	"tommerhogst": "Feller trær i nærheten og gir tømmer.",
 	"steinbrudd": "Bryter stein der det er steingrunn.",
 	"utforskerbu": "Utforskere leter etter ressurser i ukjent land.",
@@ -1463,6 +1475,8 @@ func _update_building_panel() -> void:
 		lines.append("Stein: %d/%d" % [b["stone_delivered"], b["stone_cost"]])
 	if b.get("fishery", false) and b["state"] == "ferdig":
 		lines.append_array(fishery_lines(b))
+	if b.get("mill", false) and b["state"] == "ferdig":   # M26
+		lines.append_array(mill_lines(b))
 	if b.get("graveyard", false):   # M23
 		lines.append_array(graveyard_lines(b))
 	if b["quarry"]:

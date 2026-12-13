@@ -257,6 +257,12 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
   fersk jordhaug i dødsåret, ellers grodd haug med trekors, bautastein eller jernkors. Ingen plassholdere står igjen i
   dalen utenom lik, tomter og små detaljer (stabbursstolper, fiskehjell, vimpel).
 
+## M26 vannkraft: kvernhus (designdokument v0.50)
+- Kvernhus ved bekk eller elv med fall (vannføring × helning ≥ 0,15, overlegget «Vannkraft»): møllerne henter korn og
+  maler 5 korn til 6 mel, saktere ved lite fall (ned til 25 %), ikke om vinteren. Mel er mat, råtner ikke og lagres i
+  lager, kornlåve og stabbur. Møllere som henter korn, spiser ved lageret når de er sultne (ellers sultet en møller i
+  hjel på lange turer). Sagbruk står igjen på parkert-lista.
+
 ## Rettet etter første kjøring i Godot
 - Forekomster i dalen: antallet fulgte bare kontinentets malmverdier, som er 0 i det meste av
   lavlandet, så startstedsdalene fikk 0 forekomster. Nå følger antallet forholdene i dalen selv

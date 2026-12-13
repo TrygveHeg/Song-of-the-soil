@@ -128,7 +128,7 @@ bool Settlement::can_place(int type, int x, int y, int w, int h) const {
     return placement_ok(*v_, objects_, occupied_, regions_, region_sizes_, p_.min_region, p_.max_build_slope,
                         t, x, y, w, h, home_region_) &&
            field_ok(type, x, y, w, h) && quarry_ok(type, x, y) && seter_ok(type, x, y, w, h) &&
-           fishery_ok(type, x, y, w, h) && guard_ok(type, x, y, w, h);
+           fishery_ok(type, x, y, w, h) && guard_ok(type, x, y, w, h) && mill_ok(type, x, y, w, h);
 }
 
 bool Settlement::seter_ok(int type, int x, int y, int w, int h) const {
@@ -370,6 +370,8 @@ int64_t Settlement::goods_in_world(Good g) const {
         if (g == Good::Timber) n += b.timber_delivered;
         if (g == Good::Stone) n += b.stone_delivered + b.stone_stack;
         if (g == Good::Fish) n += b.fish_stack;   // M14
+        if (g == Good::Grain) n += b.mill_grain;  // M26
+        if (g == Good::Flour) n += b.flour_stack;
         if (b.type >= 0 && types_[b.type].field && types_[b.type].crop_good() == g) n += b.grain_stack;  // åker: korn, slåtteng: høy
         if (g == Good::Firewood) n += b.firewood;
         if (g == Good::Timber) n += b.timber_in;
@@ -440,6 +442,7 @@ bool Settlement::place_building(int type, int x, int y, int w, int h, int option
         b.fish_richness = std::min(1.f, f.richness);
         b.fish_sea = f.sea;
     }
+    if (t.mill) b.mill_power = mill_power(type, x, y, b.w, b.h);   // M26
     buildings_.push_back(b);
     if (!t.walkable && !t.bridge) {
         displace_agents(region);
@@ -850,6 +853,9 @@ uint64_t Settlement::state_hash() const {
         mix(&b.quarry_richness, sizeof b.quarry_richness);
         for (int f : {b.fish_stack, b.fish_stack_reserved, b.fish_reserved}) mix(&f, sizeof f);   // M14
         mix(&b.fish_richness, sizeof b.fish_richness);
+        for (int f : {b.mill_grain, b.mill_grain_reserved_in, b.grind_reserved, b.flour_stack, b.flour_stack_reserved})
+            mix(&f, sizeof f);   // M26
+        mix(&b.mill_power, sizeof b.mill_power);
         const uint8_t sea = b.fish_sea ? 1 : 0;
         mix(&sea, sizeof sea);
         mix(&b.spoil_acc, sizeof b.spoil_acc);

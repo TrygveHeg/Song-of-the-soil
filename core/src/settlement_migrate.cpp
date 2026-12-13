@@ -40,7 +40,7 @@ bool Settlement::arrival_allowed() const {
     }
     if (n == 0 || sum < hundredths(p_.arrive_mood) * n) return false;
     const double food = static_cast<double>(goods_in_world(Good::Grain) + goods_in_world(Good::Cheese) +
-                                            goods_in_world(Good::Fish));
+                                            goods_in_world(Good::Fish) + goods_in_world(Good::Flour));
     return food >= p_.arrive_food_days * grain_per_day();
 }
 

@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.49
+# Song Of The Soil – Designdokument v0.50
 
 *Sist oppdatert: 10. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -35,7 +35,7 @@ Alle nye ideer måles opp mot disse seks. Passer en idé ikke inn i minst én av
 ## Ute av MVP (parkert, ikke glemt)
 
 - Fullt gensystem med mange gener, dominans og mutasjoner. Datamodellen bygges for det allerede i MVP.
-- Vannkraft: sagbruk og kvernhus ved fosser og stryk (sterk kandidat, passer Fjordlandet)
+- Vannkraft: sagbruk ved fosser og stryk (kvernhuset kom i M26)
 - Prospektering: leting etter skjulte ressurser (malm, fiskeplasser)
 - Fiske og båter: båter, fiskebanker og skreifiske (fiskebu fra land kom i M14)
 - Jakt, og flere husdyr enn kyr (geit, sau, gris, hest), slakt, kjøtt og ull
@@ -283,6 +283,7 @@ Etter MVP:
 24. **M23 – Lik, begravelse og gravplass:** De døde blir liggende som lik. En gravplass lages automatisk og holder oversikt over de gravlagte. En ledig bærer liket dit og graver; nær familie og husstand følger og får sorgen lettet. Uten folk til å begrave råtner likene (humøret synker), og etter 40 dager blir de til jord. *(Ønske fra Trygve, v0.42.)* ✅ Ferdig i v0.43.
 25. **M24 – Arbeidsprioriteter:** Fellesarbeidet (begravelse, ved til husene, korn, høy, byggevarer, bygging, vedlikehold, rydding, varer til lager) får prioritet av/lav/vanlig/høy som spilleren setter. Høy betyr at også folk med fast arbeid hjelper til. *(Ønske fra Trygve etter prøvespilling, v0.44: kornet ble båret inn mens høyet ble liggende på hesjene.)* ✅ Ferdig i v0.44.
 26. **M25 – Byggeplan med valg:** Tomta merkes først (dra et rektangel), så velges hvordan bygget skal være (grunnmur, steinvegger, to etasjer, møkkakjeller i fjøset …) med levende pris og fordeler, og «Bygg» starter byggingen. Møkk fra fjøset gjødsler åker og slåtteng. *(Ønske fra Trygve, v0.46, etter SoS.)* ✅ Ferdig i v0.46.
+27. **M26 – Vannkraft: kvernhus:** Et kvernhus ved en bekk med fall maler korn til mel (5 korn → 6 mel); mel er mat som ikke råtner. Overlegget «Vannkraft» viser hvor fallet er. Bekken fryser om vinteren. *(Valgt av Claude i v0.50 fra parkert-lista: pilar 1, landskapet bestemmer.)* ✅ Ferdig i v0.50.
 
 ## Regel for endringer
 
@@ -337,6 +338,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.47:** Grafikk, tredje runde: trær, steinblokker og tak. Design: `docs/superpowers/specs/2027-01-02-grafikk-3-trær-og-tak-design.md`.
 - **v0.48:** Grafikk, fjerde runde: åker, eng, varer og kyr. Design: `docs/superpowers/specs/2027-01-03-grafikk-4-jorder-varer-og-kyr-design.md`.
 - **v0.49:** Grafikk, femte runde: hesjer, bro, voller og gravplass. Design: `docs/superpowers/specs/2027-01-04-grafikk-5-hesjer-bro-voller-graver-design.md`.
+- **v0.50:** M26 vannkraft: kvernhus og mel. Design: `docs/superpowers/specs/2027-01-05-m26-kvernhus-design.md`.
 
 ## Åpne spørsmål
 

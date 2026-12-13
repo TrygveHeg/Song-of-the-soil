@@ -47,6 +47,10 @@ struct BuildingType {
     bool fishery = false;  // M14: fiskebu – fiskerne fisker ved bua (fish_ticks per fisk ved fiskevann 1)
     int fish_ticks = 0;
     bool explorer = false;            // M22: utforskerbu – arbeiderne leter etter ressurser
+    // M26: kvernhus ved bekk med fall – mill_batch korn blir mill_yield mel på mill_ticks ved full kraft;
+    // mill_grain_capacity korn inne, stakken tar stack_capacity mel
+    bool mill = false;
+    int mill_ticks = 0, mill_batch = 0, mill_yield = 0, mill_grain_capacity = 0;
     bool graveyard = false;           // M23: gravplass – én grav per rute
     bool auto_place = false;          // M23: plasseres bare av bygda selv (ikke i byggemenyen, kan ikke rives)
     int guard = 0, guard_reach = 0;   // M19: voll – 1 verner mot flom, 2 mot skred, innen guard_reach ruter
@@ -108,6 +112,10 @@ struct Building {
     float fish_richness = 0;
     bool fish_sea = false;
     float spoil_acc = 0;                                    // M8: påbegynt kornsvinn (lager og åkerstakk)
+    // M26: kvernhus: korn inne (og på vei inn), omganger under maling, mel i stakken (og reservert for bæring),
+    // vannkraft (fast fra plassering)
+    int mill_grain = 0, mill_grain_reserved_in = 0, grind_reserved = 0, flour_stack = 0, flour_stack_reserved = 0;
+    float mill_power = 0;
     int work_done = 0;
     int workers_wanted = 0;
     std::vector<int> workers;                               // person-id

@@ -4,7 +4,7 @@ Kjør:
   "E:/Program Files/Blender Foundation/Blender 5.2/blender.exe" --background --python tools/blender/build_items.py -- [utfil]
 
 Atlas (brukes av game/scripts/buildings_layer.gd): CELL×CELL piksler per celle, én celle = én rute (3 m).
-  Kolonner: 0 tømmerstabel, 1 vedstabel, 2 kornsekker, 3 steinhaug, 4 høystakk, 5 ost, 6 tørrfisk, 7 ku.
+  Kolonner: 0 tømmerstabel, 1 vedstabel, 2 kornsekker, 3 steinhaug, 4 høystakk, 5 ost, 6 tørrfisk, 7 ku, 8 melsekker (M26).
   Rad = mengde (0 = ¼, 1 = ½, 2 = ¾, 3 = full); for kua fargevariant (rødkolle, sidet, brun, grå).
 Lys fra nordvest, skygge mot sørøst på en skyggefanger. Blender: X øst, Y nord, Z opp; meter.
 """
@@ -18,7 +18,7 @@ import numpy as np
 
 CELL = 64
 METERS = 3.0
-COLS = ["tommer", "ved", "korn", "stein", "hoy", "ost", "fisk", "ku"]
+COLS = ["tommer", "ved", "korn", "stein", "hoy", "ost", "fisk", "ku", "mel"]
 ROWS = 4
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -160,9 +160,10 @@ def firewood(level, rng):
             o.data.materials.append(m)
 
 
-def sacks(level, rng):
+def sacks(level, rng, flour=False):
     n = [2, 4, 6, 9][level]
-    m = mat("sekk", (0.70, 0.62, 0.45), (0.84, 0.77, 0.58), 10.0, 0.6)
+    m = (mat("melsekk", (0.86, 0.85, 0.80), (0.97, 0.96, 0.92), 10.0, 0.6) if flour
+         else mat("sekk", (0.70, 0.62, 0.45), (0.84, 0.77, 0.58), 10.0, 0.6))
     spots = [(-0.6, 0.6), (0.0, 0.65), (0.6, 0.6), (-0.6, 0.0), (0.0, 0.0), (0.6, 0.0), (-0.6, -0.6), (0.0, -0.6), (0.6, -0.6)]
     for i in range(n):
         x, y = spots[i]
@@ -277,7 +278,7 @@ def cow(variant, rng):
 
 
 BUILD = {"tommer": timber, "ved": firewood, "korn": sacks, "stein": stones, "hoy": hay, "ost": cheese, "fisk": fish,
-         "ku": cow}
+         "ku": cow, "mel": lambda level, rng: sacks(level, rng, True)}
 
 
 def clear_models():

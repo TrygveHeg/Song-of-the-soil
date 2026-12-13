@@ -3663,10 +3663,10 @@ static void test_weather_streaks() {
 // ---- M10: gras og hesjer ----------------------------------------------------------------
 static void test_rack_type() {
     const auto& g = default_goods();
-    CHECK(g.size() == 8 && kGoodCount == 8);   // M14: fisk sist
+    CHECK(g.size() == 9 && kGoodCount == 9);   // M14: fisk, M26: mel sist
     CHECK(g[gi(Good::Grass)].id == "gras" && g[6].name == "Gras" && g[6].weight == 2 && g[6].carry == 4);
     const auto& t = default_building_types();
-    CHECK(t.size() == 18);   // M12: seter etter hesja, M13: bro etter setra, M14: fiskebu, M19: voller sist
+    CHECK(t.size() == 19);   // M12: seter etter hesja, M13: bro etter setra, M14: fiskebu, M19: voller, M26: kvernhus sist
     const BuildingType& h = t[10];
     CHECK(h.id == "hesje" && h.name == "Hesje" && h.w == 1 && h.h == 4 && h.cost_timber == 2 && h.work == 40);
     CHECK(h.hay_rack && h.hay_capacity == 40 && !h.walkable && h.slots == 0 && h.cows_capacity == 0);
@@ -4761,7 +4761,7 @@ static void test_grief() {
 // ---- M14 oppgave 1: varen fisk som mat ----------------------------------------------------
 static void test_fish_good() {
     const auto& g = default_goods();
-    CHECK(g.size() == 8 && g[gi(Good::Fish)].id == "fisk" && g[7].name == "Fisk" && g[7].weight == 1 && g[7].carry == 4);
+    CHECK(g.size() == 9 && g[gi(Good::Fish)].id == "fisk" && g[7].name == "Fisk" && g[7].weight == 1 && g[7].carry == 4);
 }
 
 // Bare fisk i bygda: ingen sulter i hjel, fisken spises
@@ -4795,7 +4795,7 @@ static void test_eat_fish_order() {
 // ---- M14 oppgave 2: byggtypen fiskebu og plassering ---------------------------------------
 static void test_fishery_type() {
     const auto& types = default_building_types();
-    CHECK(types.size() == 18 && types[13].id == "fiskebu");
+    CHECK(types.size() == 19 && types[13].id == "fiskebu");
     const BuildingType& t = types[13];
     CHECK(t.fishery && t.w == 2 && t.h == 2 && t.cost_timber == 6 && t.work == 150 && t.slots == 2);
     CHECK(t.fish_ticks == 60 && t.stack_capacity == 20 && !t.walkable && t.foundation_ok() && !t.size_ok(3, 2));
@@ -4906,6 +4906,170 @@ static void test_fishery_collapse() {
     for (const Agent& a : s.agents()) CHECK(a.job.building != b && a.job.dest_building != b);
     for (int t = 0; t < 500; ++t) s.step();
     CHECK(s.books_ok());
+}
+
+// ---- M26: kvernhus ------------------------------------------------------------------------
+static void test_mill_type() {
+    const auto& types = default_building_types();
+    const BuildingType& t = types.back();
+    CHECK(t.id == "kvernhus" && t.mill && t.w == 2 && t.h == 2 && t.cost_timber == 6 && t.slots == 2);
+    CHECK(t.mill_ticks == 120 && t.mill_batch == 5 && t.mill_yield == 6 && t.mill_grain_capacity == 20 && t.stack_capacity == 30);
+    for (const BuildingType& b : types)
+        if (b.id != "kvernhus") CHECK(!b.mill);
+    const auto& g = default_goods();
+    CHECK(g[gi(Good::Flour)].id == "mel" && g[gi(Good::Flour)].carry == 5);
+    for (const BuildingType& b : types)
+        if (b.id == "stabbur" || b.id == "kornlave") CHECK(b.takes(Good::Flour));
+}
+
+// Dal 160×160: bekk med fall langs x = 120 (kraft 5 × 0,1 = 0,5), slak elv langs x = 40 (kraft 0,05)
+static Valley mill_valley() {
+    Valley v = make_test_valley(160, 160);
+    v.t_winter = GridF(160, 160, 2.f);
+    for (int y = 20; y < 140; ++y) {
+        set_river(v, 120, y, 5.f); v.slope(120, y) = 0.1f;
+        set_river(v, 40, y, 5.f); v.slope(40, y) = 0.01f;
+    }
+    return v;
+}
+
+static SettlementParams mill_params() {
+    SettlementParams p = calm_params(10);
+    p.start_goods = {30, 40, 300};
+    return p;
+}
+
+static void test_mill_placement() {
+    PeopleData d = test_people_data();
+    Settlement s(share(mill_valley()), d, default_building_types(), 5, mill_params());
+    CHECK(s.start(80, 80));
+    const int k = s.type_index("kvernhus"), barn = s.type_index("fjos");
+    CHECK(k >= 0);
+    CHECK(std::abs(s.waterpower_at(120, 80) - 0.5f) < 1e-4f && s.waterpower_at(119, 80) == 0.f);
+    CHECK(std::abs(s.mill_power(k, 118, 80) - 0.5f) < 1e-4f && s.mill_ok(k, 118, 80) && s.can_place(k, 118, 80));
+    CHECK(s.mill_power(k, 110, 80) == 0.f && !s.mill_ok(k, 110, 80) && !s.can_place(k, 110, 80));   // langt fra bekken
+    CHECK(!s.mill_ok(k, 38, 80) && !s.can_place(k, 38, 80));   // for lite fall
+    CHECK(s.mill_ok(barn, 110, 80));   // andre typer påvirkes ikke
+    s.command_place(k, 118, 80);
+    s.step();
+    const int b = s.building_at(118, 80);
+    CHECK(b >= 0 && std::abs(s.buildings()[b].mill_power - 0.5f) < 1e-4f);
+}
+
+// Kvernhus ved bekken med to møllere
+static int mill_at(Settlement& s) { return make_done(s, "kvernhus", 118, 80, 2); }
+
+static void test_milling() {
+    PeopleData d = test_people_data();
+    Settlement s(share(mill_valley()), d, default_building_types(), 5, mill_params());
+    CHECK(s.start(80, 80));
+    const int b = mill_at(s);
+    CHECK(b >= 0);
+    if (b < 0) return;
+    bool blocked = false;
+    for (int t = 0; t < 2000; ++t) {
+        s.step();
+        if (!blocked && s.buildings()[b].mill_grain > 0) {
+            blocked = true;
+            CHECK(s.demolish_block_reason(b) == "Kvernhuset har korn eller mel");
+        }
+        if (t % 100 == 0) CHECK(s.books_ok());
+    }
+    const long long flour = s.produced(Good::Flour), grain = s.consumed(Good::Grain);
+    std::printf("kvernhus (kraft 0,5): %lld korn malt til %lld mel på 2000 tick, %d mel i lager\n", grain, flour,
+                s.stock_totals()[gi(Good::Flour)]);
+    CHECK(blocked && flour >= 18 && flour * 5 == grain * 6);
+    CHECK(s.stock_totals()[gi(Good::Flour)] > 0);
+    CHECK(s.overview().flour == s.goods_in_world(Good::Flour));
+    CHECK(s.books_ok());
+}
+
+// Full kraft maler dobbelt så fort som kraft 0,5; bekken fryser om vinteren
+static void test_mill_power_and_winter() {
+    PeopleData d = test_people_data();
+    Valley strong = mill_valley();
+    for (int y = 20; y < 140; ++y) strong.slope(120, y) = 0.4f;   // kraft 2: full fart
+    long long made[2] = {0, 0};
+    for (int k = 0; k < 2; ++k) {
+        // Bygda grunnlegges ved bekken, så malingen (ikke bæringen fra lageret) bestemmer farten
+        Settlement s(share(k ? strong : mill_valley()), d, default_building_types(), 5, mill_params());
+        CHECK(s.start(108, 80));
+        const int b = mill_at(s);
+        CHECK(b >= 0);
+        if (b < 0) return;
+        for (int t = 0; t < 3000; ++t) s.step();
+        made[k] = s.produced(Good::Flour);
+    }
+    std::printf("kvernhus: %lld mel ved kraft 0,5, %lld ved full kraft\n", made[0], made[1]);
+    CHECK(made[1] > made[0] * 3 / 2);
+    Settlement s(share(mill_valley()), d, default_building_types(), 5, mill_params());
+    CHECK(s.start(80, 80));
+    const int b = mill_at(s);
+    if (b < 0) return;
+    run_to_day(s, 212);
+    const long long p0 = s.produced(Good::Flour);
+    run_to_day(s, 230);
+    CHECK(p0 > 0 && s.produced(Good::Flour) - p0 <= 6);   // bare en omgang som var i gang
+    CHECK(s.books_ok());
+}
+
+// Folk spiser mel når det er det som finnes, og mel råtner ikke
+static void test_eat_flour() {
+    PeopleData d = test_people_data();
+    SettlementParams p = mill_params();
+    p.hunger_days = 2.f;
+    p.start_goods = {30, 40, 0, 0, 0, 0, 0, 0, 200};   // bare mel
+    Settlement s(share(mill_valley()), d, default_building_types(), 5, p);
+    CHECK(s.start(80, 80));
+    for (int t = 0; t < 1500; ++t) s.step();
+    CHECK(s.consumed(Good::Flour) > 0 && s.alive_count() == 10);
+    CHECK(s.books_ok());
+}
+
+// Kvernhus langt fra lageret: møllerne spiser når de henter korn, og ingen sulter (fra prøvespilling: en møller
+// gikk sulten fram og tilbake mellom lager og bekk og døde)
+static void test_miller_eats() {
+    PeopleData d = test_people_data();
+    SettlementParams p = calm_params(10);
+    p.hunger_days = 30.f;
+    p.start_goods = {30, 40, 400};
+    Settlement s(share(mill_valley()), d, default_building_types(), 5, p);
+    CHECK(s.start(60, 80));
+    const int b = mill_at(s);
+    CHECK(b >= 0);
+    if (b < 0) return;
+    float worst = 0.f;
+    for (int t = 0; t < 6000; ++t) {
+        s.step();
+        for (int w : s.buildings()[b].workers) worst = std::max(worst, s.needs()[w].hunger);
+    }
+    std::printf("møllere 58 ruter fra lageret: høyeste sult %.2f, %lld mel, %d i live\n", worst,
+                static_cast<long long>(s.produced(Good::Flour)), s.alive_count());
+    CHECK(s.alive_count() == 10 && worst < 0.9f && s.produced(Good::Flour) > 0 && s.books_ok());
+}
+
+static void test_mill_save() {
+    PeopleData d = test_people_data();
+    auto v = share(mill_valley());
+    const SettlementParams p = mill_params();
+    Settlement s(v, d, default_building_types(), 5, p);
+    CHECK(s.start(80, 80));
+    const int b = mill_at(s);
+    if (b < 0) return;
+    for (int t = 0; t < 900; ++t) s.step();
+    CHECK(s.produced(Good::Flour) > 0);
+    const std::vector<uint8_t> bytes = s.save();
+    std::string err;
+    auto l = Settlement::load(v, test_people_data(), default_building_types(), p, bytes.data(), bytes.size(), &err);
+    CHECK(l != nullptr);
+    if (!l) return;
+    CHECK(l->state_hash() == s.state_hash() && l->save() == bytes);
+    CHECK(l->buildings()[b].mill_power == s.buildings()[b].mill_power && l->buildings()[b].flour_stack == s.buildings()[b].flour_stack);
+    for (int t = 0; t < 1500; ++t) {
+        s.step();
+        l->step();
+    }
+    CHECK(l->state_hash() == s.state_hash() && l->books_ok());
 }
 
 // ---- M15 oppgave 3: arbeidstempo -----------------------------------------------------------
@@ -6428,7 +6592,7 @@ static void test_save_m25_roundtrip() {
 
 static void test_guard_types() {
     const auto& t = default_building_types();
-    CHECK(t.size() == 18 && t[14].id == "flomvoll" && t[15].id == "skredvoll");
+    CHECK(t.size() == 19 && t[14].id == "flomvoll" && t[15].id == "skredvoll");
     CHECK(t[14].guard == 1 && t[14].guard_reach == 6 && t[14].cost_timber == 0 && t[14].cost_stone == 4);
     CHECK(t[15].guard == 2 && t[15].guard_reach == 8 && t[15].cost_stone == 6 && !t[14].foundation_ok());
     PeopleData d = test_people_data();
@@ -6658,6 +6822,13 @@ int main() {
     test_fishing();
     test_fish_winter();
     test_fishery_collapse();
+    test_mill_type();   // M26
+    test_mill_placement();
+    test_milling();
+    test_mill_power_and_winter();
+    test_eat_flour();
+    test_miller_eats();
+    test_mill_save();
     test_bridge_type();
     test_bridge_placement();
     test_bridge_site_keeps_water();
