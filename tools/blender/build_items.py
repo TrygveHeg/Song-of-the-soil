@@ -1,0 +1,320 @@
+"""Varer og kyr sett rett ovenfra (grafikk 4): bygger modeller og rendrer dem til game/assets/items_atlas.png.
+
+Kjør:
+  "E:/Program Files/Blender Foundation/Blender 5.2/blender.exe" --background --python tools/blender/build_items.py -- [utfil]
+
+Atlas (brukes av game/scripts/buildings_layer.gd): CELL×CELL piksler per celle, én celle = én rute (3 m).
+  Kolonner: 0 tømmerstabel, 1 vedstabel, 2 kornsekker, 3 steinhaug, 4 høystakk, 5 ost, 6 tørrfisk, 7 ku.
+  Rad = mengde (0 = ¼, 1 = ½, 2 = ¾, 3 = full); for kua fargevariant (rødkolle, sidet, brun, grå).
+Lys fra nordvest, skygge mot sørøst på en skyggefanger. Blender: X øst, Y nord, Z opp; meter.
+"""
+import math
+import os
+import random
+import sys
+
+import bpy
+import numpy as np
+
+CELL = 64
+METERS = 3.0
+COLS = ["tommer", "ved", "korn", "stein", "hoy", "ost", "fisk", "ku"]
+ROWS = 4
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+OUT = argv[0] if argv else os.path.join(ROOT, "game", "assets", "items_atlas.png")
+TMP = os.path.join(os.environ.get("TEMP", "/tmp"), "sots_items")
+os.makedirs(TMP, exist_ok=True)
+
+
+def lin(c):
+    return tuple(x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c)
+
+
+def setup():
+    for o in list(bpy.data.objects):
+        bpy.data.objects.remove(o, do_unlink=True)
+    sc = bpy.context.scene
+    sc.render.engine = "CYCLES"
+    sc.cycles.device = "CPU"
+    sc.cycles.samples = 48
+    sc.cycles.use_denoising = False
+    sc.render.resolution_x = CELL
+    sc.render.resolution_y = CELL
+    sc.render.film_transparent = True
+    sc.render.image_settings.file_format = "PNG"
+    sc.render.image_settings.color_mode = "RGBA"
+    sc.view_settings.view_transform = "Standard"
+    if not sc.world:
+        sc.world = bpy.data.worlds.new("himmel")
+    sc.world.use_nodes = True
+    bg = sc.world.node_tree.nodes["Background"]
+    bg.inputs["Color"].default_value = (*lin((0.62, 0.68, 0.78)), 1.0)
+    bg.inputs["Strength"].default_value = 0.9
+    cd = bpy.data.cameras.new("kamera")
+    cd.type = "ORTHO"
+    cd.ortho_scale = METERS
+    cam = bpy.data.objects.new("kamera", cd)
+    cam.location = (0, 0, 20)
+    sc.collection.objects.link(cam)
+    sc.camera = cam
+    sd = bpy.data.lights.new("sol", "SUN")
+    sd.energy = 3.6
+    sd.angle = math.radians(4)
+    sun = bpy.data.objects.new("sol", sd)
+    from mathutils import Vector
+    elev, az = math.radians(58), math.radians(135)
+    d = Vector((math.cos(elev) * math.cos(az), math.cos(elev) * math.sin(az), math.sin(elev)))
+    sun.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
+    sc.collection.objects.link(sun)
+    bpy.ops.mesh.primitive_plane_add(size=20, location=(0, 0, 0))
+    g = bpy.context.active_object
+    g.name = "skyggefanger"
+    g.is_shadow_catcher = True
+
+
+_mats = {}
+
+
+def mat(name, dark, light=None, scale=6.0, bump=0.4, rough=0.85):
+    """Farge (med støy mellom dark og light om light er gitt)"""
+    if name in _mats:
+        return _mats[name]
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    b = nt.nodes["Principled BSDF"]
+    b.inputs["Roughness"].default_value = rough
+    if light is None:
+        b.inputs["Base Color"].default_value = (*lin(dark), 1.0)
+    else:
+        tc = nt.nodes.new("ShaderNodeTexCoord")
+        n = nt.nodes.new("ShaderNodeTexNoise")
+        n.inputs["Scale"].default_value = scale
+        n.inputs["Detail"].default_value = 6.0
+        nt.links.new(tc.outputs["Object"], n.inputs["Vector"])
+        r = nt.nodes.new("ShaderNodeValToRGB")
+        r.color_ramp.elements[0].position = 0.3
+        r.color_ramp.elements[0].color = (*lin(dark), 1.0)
+        r.color_ramp.elements[1].position = 0.7
+        r.color_ramp.elements[1].color = (*lin(light), 1.0)
+        nt.links.new(n.outputs["Fac"], r.inputs["Fac"])
+        nt.links.new(r.outputs["Color"], b.inputs["Base Color"])
+        bp = nt.nodes.new("ShaderNodeBump")
+        bp.inputs["Strength"].default_value = bump
+        nt.links.new(n.outputs["Fac"], bp.inputs["Height"])
+        nt.links.new(bp.outputs["Normal"], b.inputs["Normal"])
+    _mats[name] = m
+    return m
+
+
+def smooth(o, m):
+    o.data.materials.append(m)
+    for p in o.data.polygons:
+        p.use_smooth = True
+    return o
+
+
+def log(x, y, z, length, r, rng):
+    """Stokk langs X med lyse endeflater"""
+    bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=r, depth=length, location=(x, y, z))
+    o = bpy.context.active_object
+    o.rotation_euler = (0, math.pi / 2, rng.uniform(-0.04, 0.04))
+    smooth(o, mat("bark", (0.30, 0.20, 0.12), (0.48, 0.34, 0.20), 14.0))
+    for s in (-1, 1):
+        bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=r * 0.96, depth=0.02,
+                                            location=(x + s * length / 2, y, z))
+        e = bpy.context.active_object
+        e.rotation_euler = (0, math.pi / 2, 0)
+        e.data.materials.append(mat("ende", (0.80, 0.64, 0.42)))
+
+
+def timber(level, rng):
+    """Stabel av stokker: 3, 5, 7, 10 (i lag som en pyramide)"""
+    n = [3, 5, 7, 10][level]
+    r = 0.16
+    layers = [4, 3, 2, 1]
+    k = 0
+    for li, cnt in enumerate(layers):
+        for i in range(cnt):
+            if k >= n:
+                return
+            y = (i - (cnt - 1) / 2) * r * 2.05
+            log(rng.uniform(-0.08, 0.08), y, r + li * r * 1.75, 2.4, r * rng.uniform(0.9, 1.05), rng)
+            k += 1
+
+
+def firewood(level, rng):
+    """Vedstabel: kløyvde kubber i rader (sett ovenfra ser man oversiden og endene)"""
+    rows = [1, 2, 3, 4][level]
+    m = mat("ved", (0.55, 0.40, 0.25), (0.75, 0.58, 0.38), 20.0)
+    for row in range(rows):
+        y = 0.9 - row * 0.55
+        for i in range(9):
+            x = -1.05 + i * 0.26 + rng.uniform(-0.03, 0.03)
+            bpy.ops.mesh.primitive_cylinder_add(vertices=3, radius=0.13, depth=0.5,
+                                                location=(x, y + rng.uniform(-0.03, 0.03), 0.12 + rng.uniform(0, 0.08)))
+            o = bpy.context.active_object
+            o.rotation_euler = (math.pi / 2, rng.uniform(0, math.tau), 0)
+            o.data.materials.append(m)
+
+
+def sacks(level, rng):
+    n = [2, 4, 6, 9][level]
+    m = mat("sekk", (0.70, 0.62, 0.45), (0.84, 0.77, 0.58), 10.0, 0.6)
+    spots = [(-0.6, 0.6), (0.0, 0.65), (0.6, 0.6), (-0.6, 0.0), (0.0, 0.0), (0.6, 0.0), (-0.6, -0.6), (0.0, -0.6), (0.6, -0.6)]
+    for i in range(n):
+        x, y = spots[i]
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, radius=0.32,
+                                             location=(x + rng.uniform(-0.05, 0.05), y + rng.uniform(-0.05, 0.05), 0.2))
+        o = bpy.context.active_object
+        o.scale = (1.0, 0.8, 0.6)
+        o.rotation_euler = (0, 0, rng.uniform(-0.4, 0.4))
+        smooth(o, m)
+
+
+def stones(level, rng):
+    n = [4, 7, 11, 16][level]
+    m = mat("stein", (0.40, 0.40, 0.39), (0.62, 0.61, 0.58), 8.0, 0.8)
+    for i in range(n):
+        a = rng.uniform(0, math.tau)
+        d = 0.9 * math.sqrt(rng.random()) * (0.6 + 0.4 * level / 3)
+        r = rng.uniform(0.16, 0.26)
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=r,
+                                              location=(d * math.cos(a), d * math.sin(a), r * 0.5 + (0.15 if i > n * 0.7 else 0)))
+        o = bpy.context.active_object
+        o.scale = (rng.uniform(0.8, 1.2), rng.uniform(0.8, 1.2), rng.uniform(0.6, 0.8))
+        o.rotation_euler = (rng.uniform(0, 3), rng.uniform(0, 3), rng.uniform(0, 3))
+        o.data.materials.append(m)
+
+
+def hay(level, rng):
+    """Høystakk: kuppel som vokser"""
+    r = [0.55, 0.8, 1.0, 1.2][level]
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=r, location=(0, 0, 0))
+    o = bpy.context.active_object
+    o.scale = (1.0, 1.0, 0.8)
+    tex = bpy.data.textures.new("hoy%d" % level, "CLOUDS")
+    tex.noise_scale = 0.15
+    dm = o.modifiers.new("strå", "DISPLACE")
+    dm.texture = tex
+    dm.strength = 0.08
+    smooth(o, mat("hoy", (0.52, 0.48, 0.26), (0.74, 0.66, 0.38), 30.0, 0.8))
+
+
+def cheese(level, rng):
+    n = [2, 4, 6, 9][level]
+    m = mat("ost", (0.62, 0.42, 0.20), (0.78, 0.55, 0.28), 10.0, 0.2)
+    for i in range(n):
+        x = -0.6 + (i % 3) * 0.6
+        y = 0.6 - (i // 3) * 0.6
+        bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.24, depth=0.18, location=(x, y, 0.09))
+        smooth(bpy.context.active_object, m)
+
+
+def fish(level, rng):
+    """Tørrfisk i par, lagt i rader"""
+    n = [2, 4, 6, 8][level]
+    m = mat("fisk", (0.55, 0.55, 0.52), (0.78, 0.77, 0.72), 12.0, 0.3)
+    for i in range(n):
+        x = -0.9 + (i % 4) * 0.6
+        y = 0.45 - (i // 4) * 0.9
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.4, location=(x, y, 0.06))
+        o = bpy.context.active_object
+        o.scale = (0.25, 1.0, 0.12)
+        o.rotation_euler = (0, 0, rng.uniform(-0.2, 0.2))
+        smooth(o, m)
+        bpy.ops.mesh.primitive_cone_add(vertices=3, radius1=0.12, depth=0.2, location=(x, y - 0.42, 0.06))
+        t = bpy.context.active_object
+        t.rotation_euler = (math.pi / 2, 0, 0)
+        t.scale = (1.0, 1.0, 0.4)
+        t.data.materials.append(m)
+
+
+COW_COLORS = [((0.55, 0.20, 0.12), (0.92, 0.90, 0.85)), ((0.10, 0.10, 0.10), (0.92, 0.90, 0.86)),
+              ((0.42, 0.28, 0.16), (0.50, 0.35, 0.20)), ((0.55, 0.53, 0.50), (0.85, 0.84, 0.80))]
+
+
+def cow(variant, rng):
+    """Ku sett ovenfra, mot øst: kropp, hode, horn og flekker (variant = farge)"""
+    dark, light = COW_COLORS[variant]
+    m = bpy.data.materials.new("ku%d" % variant)
+    m.use_nodes = True
+    nt = m.node_tree
+    b = nt.nodes["Principled BSDF"]
+    b.inputs["Roughness"].default_value = 0.8
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    v = nt.nodes.new("ShaderNodeTexVoronoi")
+    v.inputs["Scale"].default_value = 3.0
+    nt.links.new(tc.outputs["Object"], v.inputs["Vector"])
+    r = nt.nodes.new("ShaderNodeValToRGB")
+    r.color_ramp.interpolation = "CONSTANT"
+    r.color_ramp.elements[0].color = (*lin(dark), 1.0)
+    r.color_ramp.elements[1].position = 0.55 if variant in (0, 1) else 0.99
+    r.color_ramp.elements[1].color = (*lin(light), 1.0)
+    nt.links.new(v.outputs["Distance"], r.inputs["Fac"])
+    nt.links.new(r.outputs["Color"], b.inputs["Base Color"])
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=0.5, location=(-0.1, 0, 0.9))
+    body = bpy.context.active_object
+    body.scale = (1.9, 0.85, 0.75)
+    smooth(body, m)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=8, radius=0.25, location=(0.95, 0, 0.95))
+    head = bpy.context.active_object
+    head.scale = (1.4, 0.85, 0.8)
+    smooth(head, mat("hode%d" % variant, dark))
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=6, radius=0.11, location=(1.25, 0, 0.88))
+    smooth(bpy.context.active_object, mat("mule", (0.75, 0.55, 0.50)))
+    for s in (-1, 1):
+        bpy.ops.mesh.primitive_cone_add(vertices=6, radius1=0.04, radius2=0.01, depth=0.22, location=(0.88, s * 0.24, 1.12))
+        h = bpy.context.active_object
+        h.rotation_euler = (s * 1.2, 0, 0)
+        h.data.materials.append(mat("horn", (0.85, 0.80, 0.65)))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=0.03, depth=0.5, location=(-1.1, 0, 0.75))
+    t = bpy.context.active_object
+    t.rotation_euler = (0, 1.2, 0)
+    t.data.materials.append(mat("hode%d" % variant, dark))
+
+
+BUILD = {"tommer": timber, "ved": firewood, "korn": sacks, "stein": stones, "hoy": hay, "ost": cheese, "fisk": fish,
+         "ku": cow}
+
+
+def clear_models():
+    for o in list(bpy.data.objects):
+        if o.type == "MESH" and o.name != "skyggefanger":
+            bpy.data.objects.remove(o, do_unlink=True)
+
+
+def render_cell(path):
+    bpy.context.scene.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+    img = bpy.data.images.load(path, check_existing=False)
+    px = np.array(img.pixels[:], dtype=np.float32).reshape(CELL, CELL, 4)[::-1]
+    bpy.data.images.remove(img)
+    e = np.minimum(np.arange(CELL), np.arange(CELL)[::-1]).astype(np.float32)
+    f = np.clip(e / 6.0, 0.0, 1.0)
+    px[..., 3] *= np.minimum.outer(f, f)
+    return px
+
+
+def main():
+    setup()
+    atlas = np.zeros((CELL * ROWS, CELL * len(COLS), 4), dtype=np.float32)
+    for c, name in enumerate(COLS):
+        for row in range(ROWS):
+            clear_models()
+            BUILD[name](row, random.Random(c * 100 + row))
+            px = render_cell(os.path.join(TMP, "%s_%d.png" % (name, row)))
+            atlas[row * CELL:(row + 1) * CELL, c * CELL:(c + 1) * CELL] = px
+            print("rendret", name, row, flush=True)
+    h, w = atlas.shape[:2]
+    out = bpy.data.images.new("atlas", w, h, alpha=True)
+    out.pixels = atlas[::-1].ravel().tolist()
+    out.filepath_raw = OUT
+    out.file_format = "PNG"
+    out.save()
+    print("skrev", OUT)
+
+
+main()

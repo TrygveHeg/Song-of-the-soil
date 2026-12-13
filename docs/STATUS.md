@@ -244,6 +244,12 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
   (`tools/blender/build_roofs.py`): torv, spon og skifer (steinvegger), sømløse langs mønet, med veggkant og skygge.
   Plassholderskriptet `tools/make_object_atlas.py` er fjernet.
 
+## Grafikk, fjerde runde (designdokument v0.48)
+- Åker og eng har sømløse teksturer fra Blender (`tools/blender/build_fields.py`, `game/assets/fields/`): brakk, sådd,
+  grønn, moden, moden eng og slått eng; hver rute tegner sin del (koordinater mod 4). Varer og kyr er sprites
+  (`tools/blender/build_items.py`, `game/assets/items_atlas.png`): tømmer, ved, kornsekker, stein, høy, ost og tørrfisk i
+  fire mengder, og kyr i fire farger. Lagrene viser nå også høy, ost og fisk.
+
 ## Rettet etter første kjøring i Godot
 - Forekomster i dalen: antallet fulgte bare kontinentets malmverdier, som er 0 i det meste av
   lavlandet, så startstedsdalene fikk 0 forekomster. Nå følger antallet forholdene i dalen selv
@@ -263,7 +269,7 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
   Flytte og oppgradere bygg.
 - Lagringer med annen versjon avvises (ingen konvertering); kontinentkartets visning lagres ikke.
 - Balansen er bare sjekket for én dal (seed 42); juster etter spilling.
-- Plassholdergrafikk som gjenstår: kyr, lager og stabler, åker og hesjer tegnes fortsatt med `_draw`.
+- Plassholdergrafikk som gjenstår: hesjer, broer, voller og gravplassen tegnes fortsatt med `_draw`.
 
 ## Grensesnitt som nybygger-arbeidet (M3) kan bygge på
 - Dalen (`sots::Valley`, i Godot `SotsValley`): `height_m`, `slope`, `ground` (hav, innsjø, elv,

@@ -323,4 +323,5 @@ def main():
         print("BAKKE:", name, flush=True)
 
 
-main()
+if __name__ == "__main__":
+    main()

@@ -60,7 +60,8 @@ prototype/     mapgen.py – Python-referanse for kartgeneratoren (fasit for for
 tools/
   blender/       build_people.py (folkeatlas), build_ui.py (vindusramme og knapper),
                  build_ground.py (bakketeksturer), build_trees.py (trær og steinblokker), build_roofs.py (tak),
-                 render_all.sh [folk|ui|bakke|trær|tak]
+                 build_items.py (varer og kyr), build_fields.py (åker og eng),
+                 render_all.sh [folk|ui|bakke|trær|tak|varer|åker]
 docs/          designdokument.md, PORTING.md (arbeidsliste), STATUS.md (oppsummering)
 ```
 
@@ -282,4 +283,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   Grafikk 3: objektatlaset har celler på 96 px (3×3 ruter), kolonne = slag × 4 + variant, rad = størrelse; varianten
   velges i `objects.gdshader` fra rutas koordinater (`textureGrad`, mipmaps). Tak: `game/assets/roofs/<torv|spon|skifer>_<ew|ns>.png`,
   256 px = 4 ruter langs mønet; `buildings_layer._draw_house` gjentar dem (`texture_repeat`) og velger skifer for `stone_walls`.
+  Grafikk 4: `items_atlas.png` (64 px = 1 rute; kolonne = `buildings_layer.Item`, rad = mengde ¼–full, for kua farge),
+  `buildings_layer.draw_item(item, p, n, full)`; åker/eng: `game/assets/fields/*.png`, `_draw_field_tile` (koordinater mod 4).
+  `build_fields.py` importerer `build_ground.py` (som bare kjører `main()` når det startes selv).
   Nye PNG-er: kjør `--import` og sett `mipmaps/generate=true` i `.import`-fila. `debug_finish_building(id)` finnes i extension (skjermbilder).

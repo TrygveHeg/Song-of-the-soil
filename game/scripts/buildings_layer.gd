@@ -67,6 +67,16 @@ const ROOFS := {
 	"skifer": [preload("res://assets/roofs/skifer_ew.png"), preload("res://assets/roofs/skifer_ns.png")],
 }
 const ROOF_SHADOW := Color(0, 0, 0, 0.28)
+## Grafikk 4: varer og kyr (tools/blender/build_items.py), 64 px = én rute; kolonne = vare, rad = mengde ¼–full
+## (for kua fargevariant). Åker og eng (tools/blender/build_fields.py): 256 px = 4×4 ruter, sømløse.
+const ITEMS := preload("res://assets/items_atlas.png")
+enum Item { TIMBER, FIREWOOD, GRAIN, STONE, HAY, CHEESE, FISH, COW }
+const FIELD_TEX := {
+	"brakk": preload("res://assets/fields/brakk.png"), "sadd": preload("res://assets/fields/sadd.png"),
+	"gronn": preload("res://assets/fields/gronn.png"), "moden": preload("res://assets/fields/moden.png"),
+	"eng": preload("res://assets/ground/00_eng.png"), "eng_moden": preload("res://assets/fields/eng_moden.png"),
+	"eng_slatt": preload("res://assets/fields/eng_slatt.png"),
+}
 
 var selected := -1
 var _stone := false   # M25: bygget som tegnes, har steinvegger (skifertak, grå vegger)
@@ -223,19 +233,17 @@ func _draw_store(b: Dictionary, r: Rect2) -> void:
 	var wood: int = st["ved"]
 	for i in ceili(wood / 20.0):
 		if k < tiles:
-			_draw_woodpile(Vector2(b["x"] + k % w, b["y"] + k / w + 0.2), mini(20, wood - i * 20))
+			_draw_woodpile(Vector2(b["x"] + k % w, b["y"] + k / w), mini(20, wood - i * 20))
 		k += 1
-	var grain: int = st["korn"]
-	for i in ceili(grain / 100.0):
-		if k < tiles:
-			var p := Vector2(b["x"] + k % w + 0.5, b["y"] + k / w + 0.55)
-			draw_circle(p, 0.18 + 0.17 * minf(1.0, (grain - i * 100) / 100.0), GRAIN)
-		k += 1
-	var stone: int = st.get("stein", 0)
-	for i in ceili(stone / 10.0):
-		if k < tiles:
-			_draw_stones(Vector2(b["x"] + k % w, b["y"] + k / w), mini(10, stone - i * 10))
-		k += 1
+	# Grafikk 4: korn, stein, høy, ost og fisk, én stabel per rute (full: 100, 10, 40, 20, 20)
+	for g in [["korn", Item.GRAIN, 100], ["stein", Item.STONE, 10], ["hoy", Item.HAY, 40], ["ost", Item.CHEESE, 20],
+			["fisk", Item.FISH, 20]]:
+		var n: int = st.get(g[0], 0)
+		var full: int = g[2]
+		for i in ceili(n / float(full)):
+			if k < tiles:
+				draw_item(g[1], Vector2(b["x"] + k % w, b["y"] + k / w), mini(full, n - i * full), full)
+			k += 1
 
 
 ## Steinbrudd: grå grop med blokker, stakken med brutt stein i hjørnet
@@ -250,9 +258,7 @@ func _draw_quarry(b: Dictionary, r: Rect2) -> void:
 
 ## Steinhaug: opptil ti små steiner i en rute
 func _draw_stones(p: Vector2, n: int) -> void:
-	for i in n:
-		var q := p + Vector2(0.2 + 0.3 * (i % 3), 0.75 - 0.22 * (i / 3))
-		draw_circle(q, 0.13, STONE)
+	draw_item(Item.STONE, p, n, 10)
 
 
 ## Åker: en farge per rute, gjerde rundt, kornstakk i hjørnet
@@ -261,16 +267,15 @@ func _draw_field(b: Dictionary, r: Rect2) -> void:
 	var growth: PackedFloat32Array = b["growth"]
 	var w: int = b["w"]
 	for k in field.size():
-		var c := FALLOW
-		if field[k] == 1:
-			c = SOWN.lerp(GREEN, growth[k])
-		elif field[k] == 2:
-			c = RIPE
-		draw_rect(Rect2(b["x"] + k % w, b["y"] + k / w, 1, 1).grow(-0.04), c)
+		var x: int = b["x"] + k % w
+		var y: int = b["y"] + k / w
+		if field[k] == 1:   # sådd: fra spirer til grønne rader etter veksten
+			_draw_field_tile(FIELD_TEX["sadd"], x, y)
+			_draw_field_tile(FIELD_TEX["gronn"], x, y, clampf(growth[k], 0.0, 1.0))
+		else:
+			_draw_field_tile(FIELD_TEX["moden" if field[k] == 2 else "brakk"], x, y)
 	draw_rect(r, FENCE, false, 0.12)
-	if b["grain_stack"] > 0:
-		var p := r.end - Vector2(0.6, 0.6)
-		draw_circle(p, 0.2 + 0.3 * minf(1.0, float(b["grain_stack"]) / b["stack_capacity"]), GRAIN)
+	draw_item(Item.GRAIN, r.end - Vector2(1.0, 1.0), int(b["grain_stack"]), int(b["stack_capacity"]))
 
 
 ## Slåtteng (M9): gras per rute – modent gras høyt og lyst, slått eng stripete; høystakk i hjørnet
@@ -278,29 +283,24 @@ func _draw_meadow(b: Dictionary, r: Rect2) -> void:
 	var field: PackedByteArray = b["field"]
 	var w: int = b["w"]
 	for k in field.size():
-		var t := Rect2(b["x"] + k % w, b["y"] + k / w, 1, 1)
+		var x: int = b["x"] + k % w
+		var y: int = b["y"] + k / w
+		var tex := "eng"
 		if field[k] == 2:
-			draw_rect(t, MEADOW_RIPE)
-			draw_line(t.position + Vector2(0.3, 0.8), t.position + Vector2(0.35, 0.3), MEADOW, 0.08)
-			draw_line(t.position + Vector2(0.7, 0.8), t.position + Vector2(0.65, 0.35), MEADOW, 0.08)
-		else:
-			draw_rect(t, MEADOW)
-			if b["state"] == "ferdig" and b["day"] >= b["sow_start"] + b["crop_days"]:   # slått (ikke voksende) gras
-				draw_line(t.position + Vector2(0.0, 0.5), t.position + Vector2(1.0, 0.5), MEADOW_CUT, 0.06)
+			tex = "eng_moden"
+		elif b["state"] == "ferdig" and b["day"] >= b["sow_start"] + b["crop_days"]:   # slått (ikke voksende) gras
+			tex = "eng_slatt"
+		_draw_field_tile(FIELD_TEX[tex], x, y)
 	draw_rect(r, FENCE, false, 0.12)
-	if b["grain_stack"] > 0:
-		var p := r.end - Vector2(0.6, 0.6)
-		draw_circle(p, 0.2 + 0.35 * minf(1.0, float(b["grain_stack"]) / b["stack_capacity"]), HAY)
+	draw_item(Item.HAY, r.end - Vector2(1.0, 1.0), int(b["grain_stack"]), int(b["stack_capacity"]))
 
 
 ## Fjøs (M9): rødt hus, høy i en stakk ved gavlen, ost ved døra og kyrne som brune prikker på tunet
 func _draw_byre(b: Dictionary, r: Rect2) -> void:
 	_draw_house(r, SHINGLE, WALL_DARK, BYRE_WALL)   # rødmalt fjøs
-	if b["hay"] > 0:
-		draw_circle(Vector2(r.end.x + 0.45, r.position.y + 0.6), 0.2 + 0.3 * minf(1.0, float(b["hay"]) / b["hay_capacity"]), HAY)
-	for i in mini(int(b["cheese_stack"]), 6):
-		draw_rect(Rect2(r.position.x + 0.2 + 0.35 * i, r.end.y + 0.1, 0.28, 0.28), CHEESE)
-	draw_cows(Vector2(r.position.x, r.end.y + 0.6), int(b["cows"]))
+	draw_item(Item.HAY, Vector2(r.end.x + 0.05, r.position.y + 0.1), int(b["hay"]), int(b["hay_capacity"]))
+	draw_item(Item.CHEESE, Vector2(r.position.x + 0.1, r.end.y + 0.05), int(b["cheese_stack"]), int(b["cheese_capacity"]))
+	draw_cows(Vector2(r.position.x + 1.1, r.end.y + 0.4), int(b["cows"]))
 
 
 ## Hesje: staur langs midten, graset som en grønn stripe (gulere jo tørrere, tykkere jo mer)
@@ -421,26 +421,34 @@ func _draw_seter(b: Dictionary, r: Rect2) -> void:
 	draw_rect(r.grow(-0.1), FENCE, false, 0.12)
 	var hut := Rect2(r.position + Vector2(0.25, 0.25), Vector2(1.6, 1.4))
 	_draw_house(hut, TURF, RIDGE)
-	for i in mini(int(b["cheese_stack"]), 6):
-		draw_rect(Rect2(hut.position.x + 0.05 + 0.27 * i, hut.end.y + 0.1, 0.22, 0.22), CHEESE)
+	draw_item(Item.CHEESE, Vector2(hut.position.x, hut.end.y + 0.05), int(b["cheese_stack"]), int(b["cheese_capacity"]))
 	draw_cows(Vector2(r.position.x + 1.7, r.position.y + 0.1), mini(int(b["cows"]), 9))
 
 
 func draw_cows(p: Vector2, n: int) -> void:
 	for i in n:
-		var q := p + Vector2(0.4 + 0.9 * (i % 3), 0.4 + 0.7 * (i / 3))
-		draw_circle(q, 0.3, COW)
-		draw_circle(q + Vector2(0.1, -0.08), 0.1, COW_SPOT)
+		var q := p + Vector2(0.95 * (i % 3), 0.42 * (i / 3) - 0.3)
+		var v := (i * 7 + int(p.x) + int(p.y) * 3) % 4   # fast farge per plass
+		draw_texture_rect_region(ITEMS, Rect2(q, Vector2(1, 1)), Rect2(Item.COW * 64, v * 64, 64, 64))
 
 
-## Vedstabel: korte kløyvde vedstykker i rader (høyst fire rader)
-func _draw_woodpile(p: Vector2, n: int) -> void:
+## En vare fra atlaset i en rute (p = øvre venstre hjørne); mengden n av full gir raden (¼, ½, ¾, full)
+func draw_item(item: int, p: Vector2, n: int, full: int, size := 1.0) -> void:
 	if n <= 0:
 		return
-	var rows := clampi(ceili(n / 10.0), 1, 4)
-	for i in rows:
-		var y := p.y + 0.7 - i * 0.16
-		draw_line(Vector2(p.x + 0.1, y), Vector2(p.x + 0.8, y), FIREWOOD, 0.13)
+	var row := clampi(ceili(4.0 * n / maxf(1.0, float(full))) - 1, 0, 3)
+	draw_texture_rect_region(ITEMS, Rect2(p, Vector2(size, size)), Rect2(item * 64, row * 64, 64, 64))
+
+
+## Vedstabel (20 ved er en full stabel)
+func _draw_woodpile(p: Vector2, n: int) -> void:
+	draw_item(Item.FIREWOOD, p, n, 20)
+
+
+## Én rute av en åker eller eng med sin del av en sømløs tekstur (rutas koordinater mod 4)
+func _draw_field_tile(tex: Texture2D, x: int, y: int, a := 1.0) -> void:
+	draw_texture_rect_region(tex, Rect2(x, y, 1, 1), Rect2(posmod(x, 4) * 64, posmod(y, 4) * 64, 64, 64),
+		Color(1, 1, 1, a))
 
 
 ## Røyk fra pipa: tre grå prikker som stiger
@@ -451,11 +459,7 @@ func _draw_smoke(r: Rect2) -> void:
 
 
 func _draw_stack(p: Vector2, n: int) -> void:
-	var rows := clampi(ceili(n / 3.0), 1, 4)
-	for i in rows:
-		var y := p.y + 0.8 - i * 0.18
-		draw_line(Vector2(p.x + 0.15, y), Vector2(p.x + 0.85, y), LOG, 0.16)
-		draw_circle(Vector2(p.x + 0.15, y), 0.08, LOG_END)
+	draw_item(Item.TIMBER, p, n, 10)
 
 
 ## Byggetomt: stiplet omriss, levert tømmer som stabel, stolper for tømmer og arbeid
@@ -485,6 +489,4 @@ func _draw_bar(p: Vector2, w: float, f: float, col: Color) -> void:
 
 ## Stokker på bakken: én kort strek per stokk (høyst tre)
 func _draw_logs(p: Vector2, n: int) -> void:
-	for i in mini(n, 3):
-		var y := p.y + 0.3 + i * 0.2
-		draw_line(Vector2(p.x + 0.2, y), Vector2(p.x + 0.8, y - 0.1), LOG, 0.14)
+	draw_item(Item.TIMBER, p, mini(n, 3), 10)

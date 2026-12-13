@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.47
+# Song Of The Soil – Designdokument v0.48
 
 *Sist oppdatert: 10. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -248,6 +248,7 @@ Et **kompakt, oppdiktet kontinent** inspirert av norske landskap, ikke en kopi a
 - **Første runde (v0.40):** folk som figurer rett ovenfra (man, kvinne, gutt, jente, gammel mann, gammel kone; 8 retninger, gange og arbeid) og felles vindus- og knappestil (treramme med jernbeslag, planke-knapper). Design: `docs/superpowers/specs/2026-12-26-grafikk-1-folk-og-rammer-design.md`.
 - **Andre runde (v0.41):** bakketeksturer i dalen (eng, skogbunn, berg, lynghei, myr, strand, grus, jord, snø, vann) med myke overganger. Design: `docs/superpowers/specs/2026-12-27-grafikk-2-bakke-design.md`.
 - **Tredje runde (v0.47):** trær og steinblokker fra Blender i fire varianter, og tak (torv, spon, skifer) på byggene. Design: `docs/superpowers/specs/2027-01-02-grafikk-3-trær-og-tak-design.md`. ✅
+- **Fjerde runde (v0.48):** åker og eng med teksturer, varer på lagrene og kyr fra Blender. Design: `docs/superpowers/specs/2027-01-03-grafikk-4-jorder-varer-og-kyr-design.md`. ✅
 - **Lyd:** Gratis lyd med CC0-lisens (f.eks. Freesound) og eventuelle egne opptak.
 
 ## Milepæler
@@ -333,6 +334,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.45:** Vinduer som står stille (ønske fra Trygve, etter SoS): faste vindusstørrelser, tittellinje med lukkeknapp, knapper samlet nederst og «Riv» med spørsmål, byggemeny som verktøylinje med kategorier, vinduer langs kanten. Design: `docs/superpowers/specs/2026-12-30-vinduer-design.md`. ✅ Ferdig.
 - **v0.46:** Ny M25 Byggeplan med valg (ønske fra Trygve). Design: `docs/superpowers/specs/2026-12-31-m25-byggeplan-design.md`. ✅ Ferdig.
 - **v0.47:** Grafikk, tredje runde: trær, steinblokker og tak. Design: `docs/superpowers/specs/2027-01-02-grafikk-3-trær-og-tak-design.md`.
+- **v0.48:** Grafikk, fjerde runde: åker, eng, varer og kyr. Design: `docs/superpowers/specs/2027-01-03-grafikk-4-jorder-varer-og-kyr-design.md`.
 
 ## Åpne spørsmål
 
