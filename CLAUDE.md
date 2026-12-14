@@ -125,6 +125,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M28 (myrmalm og jern): ferdig – malmgrop i myr, blesterovn gir jern, jern på lager gir jernverktøy (25 % raskere arbeid).
 - M29 (jakt): ferdig – jegerbu gir kjøtt fra elg og rein i utforsket land; viltet jaktes ned og vokser tilbake.
 - M30 (lin og klær): ferdig – linåker gir lin, vevstue vever klær, klær på lager gjør at folk fryser saktere.
+- M31 (sau og ull): ferdig – sauefjøs, sauer kjøpes for korn, lammer og klippes; vevstua vever også ull.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -297,6 +298,12 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `wear_out` (settlement_mill.cpp) brukes av både verktøy og klær; `clothes_on_`/`clothes_wear_acc_` (lagres, hashes), `clothes_day`
   slites bare på kalde dager; varmetapet ganges med `clothes_cold`. Hendelser 28/29. Extension: typer/bygg har `field_crop`; oversikten
   `flax/clothes/clothes_on/clothes_per_day`. GDScript: `clothes_text`, `Item.FLAX`/`CLOTHES` (atlaskolonne 13–14). Lagringsformat 21.
+  M31: `Good::Wool` (`ull`, `kGoodCount` 16). Typen `sauefjos` (nr. 26) er et fjøs med `sheep`: `cows` er sauer, `cheese_stack` er ull
+  (bruk `stack_of(b).good`, aldri `Good::Cheese` direkte, for fjøsets stakk). Sauer er aldri løse, går ikke til seter og beiter ikke;
+  `cows_total()` teller ikke sauer (`sheep_total()`). Lam dag 60 (`lamb_rate`), klipping `shear_day` (hendelse 30 `Sheared`); kalv/ku død/kjøp
+  gjenbrukes for sau. `animal_price(t)` (ku 60, sau 20). Mill-bygg har `mill_in_good` (lagres, hashes): bruk det, aldri typens `mill_in`, for
+  varen som er inne; `mill_alt`/`mill_in2` (vevstua: lin først, så ull). Extension: typer/bygg har `sheep`, oversikten `sheep/wool/sheep_price`.
+  GDScript: `Item.WOOL`/`SHEEP` (atlaskolonne 15–16), `draw_sheep`. Lagringsformat 22 (21 lastes med 15 varer).
   Vinduer (v0.45): bruk variablene i `valley_view` (`building_text`, `building_title`, `person_text`, `person_title`,
   `build_menu`, `build_bar`, `demolish_button`, `workers_row`, `windows_row`), ikke nodestier, i skript og tester.
   Byggvinduet: `UI/Building/VBox/{Header,Body/Inset/Text,Actions}`; knappene i `Actions` har fast plass. Byggeknapper

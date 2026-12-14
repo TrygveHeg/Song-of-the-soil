@@ -103,8 +103,12 @@ bool Settlement::job_mill(int id, Building& b) {
     // 2. Hente varen fra nærmeste lager (en full bør, eller det som får plass)
     const int room = t.mill_in_capacity - b.mill_in_stock - b.mill_in_reserved;
     if (room <= 0) return false;
-    const int g = gi(t.mill_in);
-    const int s = nearest_store(a.x, a.y, t.mill_in, 0, true);
+    // M31: tom vevstue velger på nytt – lin om det finnes på lager, ellers ull
+    if (t.mill_alt && b.mill_in_stock == 0 && b.mill_in_reserved == 0 && b.grind_reserved == 0)
+        b.mill_in_good = stock_in_stores(t.mill_in) <= 0 && stock_in_stores(t.mill_in2) > 0 ? t.mill_in2 : t.mill_in;
+    const Good want = b.mill_in_good;
+    const int g = gi(want);
+    const int s = nearest_store(a.x, a.y, want, 0, true);
     if (s < 0) return false;
     Building& st = buildings_[s];
     const int n = std::min({goods_[g].carry, room, st.stock[g] - st.stock_reserved_out[g]});
@@ -112,7 +116,7 @@ bool Settlement::job_mill(int id, Building& b) {
     if (tile < 0 || access_tile(b, a.x, a.y) < 0) return false;
     st.stock_reserved_out[g] += n;
     b.mill_in_reserved += n;
-    a.job = Job{JobKind::FetchToMill, tile, s, b.id, 0, 0, n, t.mill_in};
+    a.job = Job{JobKind::FetchToMill, tile, s, b.id, 0, 0, n, want};
     request_path(id, tile);
     return true;
 }

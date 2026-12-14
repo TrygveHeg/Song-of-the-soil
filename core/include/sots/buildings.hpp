@@ -41,6 +41,7 @@ struct BuildingType {
     // M9: slåtteng (åker uten såing, avlingen er høy) og fjøs (kyr, høy inn, ost i stakken på milk_ticks)
     bool meadow = false;
     int cows_capacity = 0, hay_capacity = 0, milk_ticks = 0;
+    bool sheep = false;   // M31: sauefjøs – «kyrne» er sauer: lite høy, lam, ull i stakken i stedet for ost
     // M10: hesje (slått gras henges her og tørker; hay_capacity er plassen på hesja)
     bool hay_rack = false;
     // M12: seter (fjøs i utmarka uten høy: kyrne er der om sommeren, budeiene yster)
@@ -56,6 +57,8 @@ struct BuildingType {
     bool mill = false;
     int mill_ticks = 0, mill_batch = 0, mill_yield = 0, mill_in_capacity = 0;
     Good mill_in = Good::Grain, mill_out = Good::Flour;
+    bool mill_alt = false;          // M31: tar også mill_in2 (vevstua: ull) når mill_in mangler
+    Good mill_in2 = Good::Grain;
     bool mill_water = true;   // M28: blesterovnen har ikke vasshjul (står hvor som helst, går om vinteren)
     bool graveyard = false;           // M23: gravplass – én grav per rute
     bool auto_place = false;          // M23: plasseres bare av bygda selv (ikke i byggemenyen, kan ikke rives)
@@ -123,6 +126,7 @@ struct Building {
     // M26: kvernhus: korn inne (og på vei inn), omganger under maling, mel i stakken (og reservert for bæring),
     // vannkraft (fast fra plassering)
     int mill_in_stock = 0, mill_in_reserved = 0, grind_reserved = 0, mill_stack = 0, mill_stack_reserved = 0;
+    Good mill_in_good = Good::Grain;   // M31: varen som er inne (typens mill_in, eller mill_in2)
     float mill_power = 0;
     int work_done = 0;
     int workers_wanted = 0;

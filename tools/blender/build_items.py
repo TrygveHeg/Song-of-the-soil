@@ -18,7 +18,7 @@ import numpy as np
 
 CELL = 64
 METERS = 3.0
-COLS = ["tommer", "ved", "korn", "stein", "hoy", "ost", "fisk", "ku", "mel", "bord", "myrmalm", "jern", "kjott", "lin", "klaer"]
+COLS = ["tommer", "ved", "korn", "stein", "hoy", "ost", "fisk", "ku", "mel", "bord", "myrmalm", "jern", "kjott", "lin", "klaer", "ull", "sau"]
 ROWS = 4
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -327,6 +327,28 @@ def clothes(level, rng):
         o.data.materials.append(mat("klaer%d" % ((i + level) % 4), c[0], c[1], 25.0, 0.3))
 
 
+def wool(level, rng):
+    """Ull (M31): kvite ulldotter i en kurv av never, 1, 2, 4 eller 6"""
+    n = [1, 2, 4, 6][level]
+    basket = mat("neverkurv", (0.45, 0.33, 0.20), (0.60, 0.46, 0.30), 25.0)
+    fleece = mat("ull", (0.80, 0.77, 0.70), (0.95, 0.93, 0.88), 30.0, 0.9)
+    for i in range(n):
+        row, col = divmod(i, 3)
+        x = (col - 1) * 0.6 * (1 if n > 1 else 0) + rng.uniform(-0.04, 0.04)
+        y = (row - 0.5) * 0.6 * (1 if n > 3 else 0) + rng.uniform(-0.04, 0.04)
+        bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.3, depth=0.22, location=(x, y, 0.11))
+        bpy.context.active_object.data.materials.append(basket)
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=10, radius=0.3, location=(x, y, 0.27))
+        o = bpy.context.active_object
+        o.scale = (1.0, 1.0, 0.6)
+        tex = bpy.data.textures.new("ull%d_%d" % (level, i), "CLOUDS")
+        tex.noise_scale = 0.08
+        dm = o.modifiers.new("dott", "DISPLACE")
+        dm.texture = tex
+        dm.strength = 0.06
+        smooth(o, fleece)
+
+
 def hay(level, rng):
     """Høystakk: kuppel som vokser"""
     r = [0.55, 0.8, 1.0, 1.2][level]
@@ -414,9 +436,39 @@ def cow(variant, rng):
     t.data.materials.append(mat("hode%d" % variant, dark))
 
 
+SHEEP_COLORS = [((0.78, 0.75, 0.68), (0.92, 0.90, 0.84)),   # kvit
+                ((0.48, 0.46, 0.43), (0.62, 0.60, 0.56)),   # grå
+                ((0.10, 0.09, 0.08), (0.20, 0.18, 0.16)),   # svart
+                ((0.36, 0.25, 0.16), (0.50, 0.37, 0.25))]   # brun
+
+
+def sheep(variant, rng):
+    """Sau (M31) sett ovenfra, mot øst: ullen kropp, mørkt hode og ører (variant = farge)"""
+    dark, light = SHEEP_COLORS[variant]
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=0.5, location=(-0.1, 0, 0.8))
+    body = bpy.context.active_object
+    body.scale = (1.45, 0.95, 0.8)
+    tex = bpy.data.textures.new("ullsau%d" % variant, "CLOUDS")
+    tex.noise_scale = 0.12
+    dm = body.modifiers.new("ull", "DISPLACE")
+    dm.texture = tex
+    dm.strength = 0.07
+    smooth(body, mat("sau%d" % variant, dark, light, 30.0, 0.9))
+    face = (0.12, 0.10, 0.09) if variant != 2 else (0.06, 0.05, 0.05)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=8, radius=0.2, location=(0.72, 0, 0.88))
+    head = bpy.context.active_object
+    head.scale = (1.35, 0.8, 0.8)
+    smooth(head, mat("saueansikt%d" % variant, face))
+    for sd in (-1, 1):
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=8, ring_count=4, radius=0.08, location=(0.62, sd * 0.2, 0.95))
+        e = bpy.context.active_object
+        e.scale = (0.6, 1.4, 0.4)
+        smooth(e, mat("saueansikt%d" % variant, face))
+
+
 BUILD = {"tommer": timber, "ved": firewood, "korn": sacks, "stein": stones, "hoy": hay, "ost": cheese, "fisk": fish,
          "ku": cow, "mel": lambda level, rng: sacks(level, rng, True), "bord": planks, "myrmalm": ore, "jern": iron, "kjott": meat,
-         "lin": flax, "klaer": clothes}
+         "lin": flax, "klaer": clothes, "ull": wool, "sau": sheep}
 
 
 def clear_models():

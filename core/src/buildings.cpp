@@ -231,7 +231,17 @@ const std::vector<BuildingType>& default_building_types() {
             v.mill_yield = 1;
             v.mill_in_capacity = 9;
             v.stack_capacity = 20;
+            v.mill_alt = true;   // M31: ull når det ikke er lin
+            v.mill_in2 = Good::Wool;
             return v;
+        }(),
+        [] {   // M31: sauefjøs – sauer som eter lite høy, lammer og klippes for ull
+            BuildingType f{"sauefjos", "Sauefjøs", 4, 3, 12, 300, 1, false, 0, 0, 0};
+            f.cows_capacity = 12;
+            f.sheep = true;
+            f.hay_capacity = 40;
+            f.stack_capacity = 30;
+            return f;
         }(),
     });
     return t;
@@ -254,6 +264,7 @@ const std::vector<GoodType>& default_goods() {
         {"kjott", "Kjøtt", 1, 4},       // M29
         {"lin", "Lin", 1, 5},           // M30
         {"klaer", "Klær", 1, 4},
+        {"ull", "Ull", 1, 5},   // M31
     };
     return g;
 }

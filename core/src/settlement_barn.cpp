@@ -9,7 +9,14 @@ namespace sots {
 int Settlement::cows_total() const {
     int n = loose_cows_;
     for (const Building& b : buildings_)
-        if (b.state == BuildingState::Done && types_[b.type].cows_capacity > 0) n += b.cows;
+        if (b.state == BuildingState::Done && types_[b.type].cows_capacity > 0 && !types_[b.type].sheep) n += b.cows;
+    return n;
+}
+
+int Settlement::sheep_total() const {   // M31
+    int n = 0;
+    for (const Building& b : buildings_)
+        if (b.state == BuildingState::Done && types_[b.type].sheep) n += b.cows;
     return n;
 }
 
@@ -19,7 +26,7 @@ void Settlement::barn_day() {
     // 1. Løse kyr flytter inn i ferdige fjøs med plass (M12: ikke i setra; dit kommer de ved buføring)
     for (Building& b : buildings_) {
         const BuildingType& t = types_[b.type];
-        if (b.state != BuildingState::Done || t.cows_capacity <= 0 || t.seter || loose_cows_ <= 0) continue;
+        if (b.state != BuildingState::Done || t.cows_capacity <= 0 || t.seter || t.sheep || loose_cows_ <= 0) continue;
         const int n = std::min(loose_cows_, cows_capacity_of(b) - b.cows);
         b.cows += n;
         loose_cows_ -= n;
@@ -33,7 +40,7 @@ void Settlement::barn_day() {
             b.hay_acc = 0;
             continue;
         }
-        b.hay_acc += b.cows * p_.hay_per_cow_day;
+        b.hay_acc += b.cows * p_.hay_per_cow_day * (t.sheep ? p_.sheep_hay_factor : 1.f);   // M31: en sau eter lite
         const int due = static_cast<int>(b.hay_acc);
         b.hay_acc -= due;
         const int eat = std::min(due, b.hay);
@@ -50,7 +57,7 @@ void Settlement::barn_day() {
             b.hungry_days = 0;
         } else if (++b.hungry_days >= p_.cow_starve_days) {
             --b.cows;
-            ++cows_died_year_;
+            if (!t.sheep) ++cows_died_year_;
             b.hungry_days = 0;
             events_.push_back({tick_, EventKind::CowDied, b.id, 0});
         }
@@ -70,6 +77,13 @@ void Settlement::barn_day() {
         for (Building& b : buildings_) {
             const BuildingType& t = types_[b.type];
             if (b.state != BuildingState::Done || t.cows_capacity <= 0 || t.seter || b.hungry_days > 0) continue;
+            if (t.sheep) {   // M31: lam så langt det er plass; sauene blir aldri løse
+                const int lambs = std::min(static_cast<int>(b.cows * p_.lamb_rate), cows_capacity_of(b) - b.cows);
+                if (lambs <= 0) continue;
+                b.cows += lambs;
+                events_.push_back({tick_, EventKind::Calves, b.id, lambs});
+                continue;
+            }
             const int n = b.cows / 2;
             if (n <= 0) continue;
             const int fit = std::min(n, cows_capacity_of(b) - b.cows);
@@ -81,10 +95,21 @@ void Settlement::barn_day() {
     // M12: buføring og heimføring (etter kalvingen), så beite for kyrne som er hjemme
     seter_day(d);
     graze_day(d);
+    // M31: klipping – ull fra mette sauer i stakken (det som ikke får plass, er borte)
+    if (d == p_.shear_day)
+        for (Building& b : buildings_) {
+            const BuildingType& t = types_[b.type];
+            if (b.state != BuildingState::Done || !t.sheep || b.hungry_days > 0 || b.cows <= 0) continue;
+            const int n = std::min(b.cows * p_.wool_per_sheep, std::max(0, stack_capacity_of(b) - b.cheese_stack));
+            if (n <= 0) continue;
+            b.cheese_stack += n;
+            produced_[gi(Good::Wool)] += n;
+            events_.push_back({tick_, EventKind::Sheared, b.id, n});
+        }
     // 4. Melk fra mette kyr; det som ikke får plass i stakken, er borte (melk er ikke en vare). M12: mer på setra
     for (Building& b : buildings_) {
         const BuildingType& t = types_[b.type];
-        if (b.state != BuildingState::Done || t.cows_capacity <= 0 || b.hungry_days > 0) continue;
+        if (b.state != BuildingState::Done || t.cows_capacity <= 0 || t.sheep || b.hungry_days > 0) continue;
         b.milk_acc += b.cows * p_.cheese_per_cow_day * (t.seter ? p_.seter_milk_factor : 1.f);
         const int whole = static_cast<int>(b.milk_acc);
         b.milk_acc -= whole;
@@ -105,7 +130,7 @@ void Settlement::seter_day(int d) {
             st.cows += moved;
             for (Building& f : buildings_) {
                 const BuildingType& ft = types_[f.type];
-                if (f.state != BuildingState::Done || ft.cows_capacity <= 0 || ft.seter) continue;
+                if (f.state != BuildingState::Done || ft.cows_capacity <= 0 || ft.seter || ft.sheep) continue;
                 const int n = std::min(f.cows, cows_capacity_of(st) - st.cows);
                 f.cows -= n;
                 st.cows += n;
@@ -116,7 +141,7 @@ void Settlement::seter_day(int d) {
             const int moved = st.cows;
             for (Building& f : buildings_) {
                 const BuildingType& ft = types_[f.type];
-                if (f.state != BuildingState::Done || ft.cows_capacity <= 0 || ft.seter) continue;
+                if (f.state != BuildingState::Done || ft.cows_capacity <= 0 || ft.seter || ft.sheep) continue;
                 const int n = std::min(st.cows, cows_capacity_of(f) - f.cows);
                 f.cows += n;
                 st.cows -= n;
@@ -137,7 +162,7 @@ void Settlement::graze_day(int d) {
     int cows = loose_cows_;
     for (const Building& b : buildings_) {
         const BuildingType& t = types_[b.type];
-        if (b.state == BuildingState::Done && t.cows_capacity > 0 && !t.seter) cows += b.cows;
+        if (b.state == BuildingState::Done && t.cows_capacity > 0 && !t.seter && !t.sheep) cows += b.cows;   // M31: sauene går i utmarka
     }
     if (cows <= 0) return;
     auto standing = [&](const Building& b) {
@@ -207,7 +232,6 @@ bool Settlement::job_barn(int id, Building& b) {
 
 bool Settlement::job_from_barn(int id) {
     Agent& a = agents_[id];
-    const int carry = goods_[gi(Good::Cheese)].carry, weight = goods_[gi(Good::Cheese)].weight;
     int best = -1;
     float best_d = 0;
     for (const Building& b : buildings_) {
@@ -219,8 +243,10 @@ bool Settlement::job_from_barn(int id) {
     }
     if (best < 0) return false;
     Building& b = buildings_[best];
+    const Good g = types_[b.type].sheep ? Good::Wool : Good::Cheese;   // M31: ull fra sauefjøset
+    const int carry = goods_[gi(g)].carry, weight = goods_[gi(g)].weight;
     const int n = std::min(carry, b.cheese_stack - b.cheese_stack_reserved);   // alltid det som er der (lærdom fra M8)
-    const int s = nearest_store(a.x, a.y, Good::Cheese, n * weight, false);
+    const int s = nearest_store(a.x, a.y, g, n * weight, false);
     if (s < 0) return false;
     const int tile = access_tile(b, a.x, a.y);
     if (tile < 0) return false;

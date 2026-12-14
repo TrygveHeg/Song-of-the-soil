@@ -1003,7 +1003,7 @@ void Settlement::finish_work(int id) {
         --b.grind_reserved;
         b.mill_in_stock -= t.mill_batch;
         b.mill_stack += t.mill_yield;
-        consumed_[gi(t.mill_in)] += t.mill_batch;
+        consumed_[gi(b.mill_in_good)] += t.mill_batch;   // M31
         produced_[gi(t.mill_out)] += t.mill_yield;
     } else if (j.kind == JobKind::Fish) {   // M14
         Building& b = buildings_[j.building];

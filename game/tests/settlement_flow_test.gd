@@ -339,6 +339,23 @@ func _initialize() -> void:
 	assert(wl.size() == 2 and wl[0] == "Lin inne: 6/9" and wl[1] == "Klær i stakken: 2/20", str(wl))
 	assert(view.overview_text().contains("Klær: nei"), view.overview_text())
 	assert(view.clothes_text({"clothes_on": true, "clothes_per_day": 0.25}).contains("30 % saktere"))
+	assert(view.overview_text().contains("Sauer: 0, ull: 0"), view.overview_text())   # M31
+	var fold := _find_place(view.settlement, "sauefjos", o + Vector2i(-12, 6))
+	assert(fold.x >= 0)
+	view.settlement.place_building("sauefjos", fold.x, fold.y, -1, -1, 1)
+	view.settlement.step(1)
+	var fold_id: int = view.settlement.get_building_at(fold.x, fold.y)
+	view.settlement.debug_finish_building(fold_id)
+	var why: String = view.settlement.get_buy_cow_reason(fold_id)
+	if why == "":
+		view.settlement.buy_cow(fold_id)
+		view.settlement.step(1)
+		var fb: Dictionary = view.settlement.get_buildings()[fold_id]
+		assert(fb["sheep"] and fb["cows"] == 1, str(fb["cows"]))
+		assert(view.settlement.get_overview()["sheep"] == 1 and view.resources_text().contains("Sauer: 1"), view.resources_text())
+	else:
+		assert(why.contains("sau") or why.contains("korn"), why)
+	print("SAUEFJØS ", why, " ", view.settlement.get_calendar())
 	var ore_reason := false   # en malmgrop utenfor myr får forklaringen
 	for k in range(4, 30):
 		ore_reason = ore_reason or view.get_place_reason_text("malmgrop", o + Vector2i(k, -k)).begins_with("for lite myrmalm her")

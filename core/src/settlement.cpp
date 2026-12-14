@@ -380,7 +380,7 @@ int64_t Settlement::goods_in_world(Good g) const {
         if (b.type >= 0 && types_[b.type].quarry && g == types_[b.type].quarry_good) n += b.stone_stack;   // M28
         if (b.type >= 0 && types_[b.type].fishery && g == types_[b.type].catch_good()) n += b.fish_stack;   // M14, M29
         if (b.type >= 0 && types_[b.type].mill) {   // M26: kvernhus, M27: sagbruk
-            if (g == types_[b.type].mill_in) n += b.mill_in_stock;
+            if (g == b.mill_in_good) n += b.mill_in_stock;   // M31: lin eller ull
             if (g == types_[b.type].mill_out) n += b.mill_stack;
         }
         if (g == Good::Planks) n += b.planks_delivered;   // M27
@@ -388,7 +388,7 @@ int64_t Settlement::goods_in_world(Good g) const {
         if (g == Good::Firewood) n += b.firewood;
         if (g == Good::Timber) n += b.timber_in;
         if (b.type >= 0 && g == (types_[b.type].hay_rack ? Good::Grass : Good::Hay)) n += b.hay;   // M9: fjøs, M10: gras på hesje
-        if (g == Good::Cheese) n += b.cheese_stack;
+        if (b.type >= 0 && g == (types_[b.type].sheep ? Good::Wool : Good::Cheese)) n += b.cheese_stack;   // M31: ull i sauefjøset
     }
     if (g == Good::Timber)
         for (auto& [i, c] : ground_) n += c;
@@ -456,6 +456,7 @@ bool Settlement::place_building(int type, int x, int y, int w, int h, int option
         b.fish_sea = f.sea;
     }
     if (t.mill) b.mill_power = t.mill_water ? mill_power(type, x, y, b.w, b.h) : p_.mill_power_ref;   // M26, M28
+    b.mill_in_good = t.mill_in;   // M31
     buildings_.push_back(b);
     if (!t.walkable && !t.bridge) {
         displace_agents(region);
@@ -875,6 +876,7 @@ uint64_t Settlement::state_hash() const {
         for (int f : {b.fish_stack, b.fish_stack_reserved, b.fish_reserved}) mix(&f, sizeof f);   // M14
         mix(&b.fish_richness, sizeof b.fish_richness);
         mix(&b.game_base, sizeof b.game_base);   // M29
+        mix(&b.mill_in_good, sizeof b.mill_in_good);   // M31
         for (int f : {b.mill_in_stock, b.mill_in_reserved, b.grind_reserved, b.mill_stack, b.mill_stack_reserved})
             mix(&f, sizeof f);   // M26
         mix(&b.mill_power, sizeof b.mill_power);

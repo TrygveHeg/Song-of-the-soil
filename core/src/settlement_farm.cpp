@@ -373,14 +373,15 @@ int Settlement::buy_cow_problem(int id) const {
     int64_t grain = 0;
     for (const Building& s : buildings_)
         if (s.state == BuildingState::Done) grain += s.stock[gi(Good::Grain)] - s.stock_reserved_out[gi(Good::Grain)];
-    if (grain < p_.cow_price) return 3;
+    if (grain < animal_price(t)) return 3;   // M31: sau er billigere
     if (season() == Season::Winter) return 4;
     return 0;
 }
 
 void Settlement::buy_cow(int id) {
     if (buy_cow_problem(id) != 0) return;
-    int left = p_.cow_price;
+    const int price = animal_price(types_[buildings_[id].type]);   // M31
+    int left = price;
     const int k = gi(Good::Grain);
     for (Building& s : buildings_) {   // lagrene i id-rekkefølge; det reserverte blir liggende
         if (left == 0) break;
@@ -390,9 +391,9 @@ void Settlement::buy_cow(int id) {
         s.stock[k] -= n;
         left -= n;
     }
-    consumed_[k] += p_.cow_price;
+    consumed_[k] += price;
     ++buildings_[id].cows;
-    events_.push_back({tick_, EventKind::CowBought, id, p_.cow_price});
+    events_.push_back({tick_, EventKind::CowBought, id, price});
 }
 
 void Settlement::vacate_if_empty(int household) {

@@ -84,6 +84,7 @@ struct Overview {
     int ore = 0, iron = 0;   // M28
     int meat = 0;            // M29
     int flax = 0, clothes = 0;   // M30
+    int sheep = 0, wool = 0;     // M31
     bool clothes_on = false;     // M30: klær på lager
     float clothes_per_day = 0;   // M30: slitasjen på en kald dag
     bool tools = false;      // M28: jernverktøy (jern på lager)
@@ -159,7 +160,8 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  CorpseDust = 24 /* M23: a = den døde */,
                                  GraveyardMade = 25 /* M23: a = gravplassen */,
                                  ToolsOn = 26 /* M28: bygda har jernverktøy */, ToolsOff = 27 /* M28: jernet er brukt opp */,
-                                 ClothesOn = 28 /* M30: bygda har klær */, ClothesOff = 29 /* M30: klærne er slitt ut */ };
+                                 ClothesOn = 28 /* M30: bygda har klær */, ClothesOff = 29 /* M30: klærne er slitt ut */,
+                                 Sheared = 30 /* M31: sauene er klippet, b = ull */ };
 struct Event { int64_t tick; EventKind kind; int a, b; };
 
 // Årstider (M5): vår dag 0–59, sommer 60–149, høst 150–209, vinter 210–364. Dag 0 = første vårdag.
@@ -215,6 +217,9 @@ struct SettlementParams {
     float bog_ore = 0.25f, ore_min = 0.15f, tool_wear = 0.004f;
     // M30: klær – varmetapet ganges med clothes_cold; slitasje per person per kald dag
     float clothes_cold = 0.7f, clothes_wear = 0.005f;
+    // M31: sauer – høy i forhold til ei ku, pris i korn, lam per mett søye, klippedag og ull per sau
+    float sheep_hay_factor = 0.2f, lamb_rate = 0.8f;
+    int sheep_price = 20, shear_day = 70, wool_per_sheep = 2;
     int tool_every = 4;
     // M11: levetid i år uten og med grunnmur, varsel under decay_warn, vedlikehold fra repair_at (til 1),
     // arbeid per stokk
@@ -528,6 +533,8 @@ public:
     // M9: kyr (settlement_barn.cpp)
     int loose_cows() const { return loose_cows_; }     // kyr uten fjøs
     int cows_total() const;                            // i fjøs + løse
+    int sheep_total() const;                           // M31: i sauefjøsene
+    int animal_price(const BuildingType& t) const { return t.sheep ? p_.sheep_price : p_.cow_price; }
     int calves_year() const { return calves_year_; }
     int cows_died_year() const { return cows_died_year_; }
     int alive_count() const;

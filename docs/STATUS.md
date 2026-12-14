@@ -288,6 +288,11 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 - Lin og klær lagres på lager; nye varebilder fra Blender (linbunter og sammenbrettede plagg).
   Lagringsformat 21; eldre lagringer lastes.
 
+## M31 sau og ull (designdokument v0.55)
+- Sauefjøs (4×3, 12 sauer, 40 høy). Sauer kjøpes for 20 korn; en sau eter en femdel av ei ku om vinteren.
+- Lam dag 60 (4 per 5 mette søyer, så langt det er plass), klipping dag 70: 2 ull per sau i stakken.
+- Vevstua vever ull som lin (3 → 1 klær); den tar lin først. Lagringsformat 22; eldre lagringer lastes.
+
 ## Rettet etter første kjøring i Godot
 - Forekomster i dalen: antallet fulgte bare kontinentets malmverdier, som er 0 i det meste av
   lavlandet, så startstedsdalene fikk 0 forekomster. Nå følger antallet forholdene i dalen selv

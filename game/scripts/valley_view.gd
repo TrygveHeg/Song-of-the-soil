@@ -136,6 +136,7 @@ var edge_buttons := {}                      # retning → Button
 var home_button: Button
 var buy_cow_button: Button                   # M21
 var _cow_price := 60
+var _sheep_price := 20   # M31
 const LOG_MAX := 2000                       # hendelsesloggen: så mange hendelser huskes
 var event_log: Array[Dictionary] = []       # {date, text}, eldste først (siden bygda ble åpnet)
 var log_panel: PanelContainer
@@ -512,6 +513,7 @@ func _begin(s: SotsSettlement) -> void:
 	warnings.visible = true
 	windows_row.visible = true
 	_cow_price = int(s.get_overview().get("cow_price", 60))   # M21
+	_sheep_price = int(s.get_overview().get("sheep_price", 20))
 	refresh_buildings()
 
 
@@ -528,6 +530,8 @@ func resources_text() -> String:
 		text += "   Malm: %d   Jern: %d" % [st["myrmalm"], st["jern"]]
 	if int(ov.get("flax", 0)) > 0 or int(ov.get("clothes", 0)) > 0:
 		text += "   Lin: %d   Klær: %d" % [st["lin"], st["klaer"]]
+	if int(ov.get("sheep", 0)) > 0 or int(ov.get("wool", 0)) > 0:   # M31
+		text += "   Sauer: %d   Ull: %d" % [ov["sheep"], st["ull"]]
 	return text
 
 
@@ -590,6 +594,7 @@ func overview_text() -> String:
 		"Myrmalm: %d, jern: %d" % [o["ore"], o["iron"]],
 		tools_text(o),
 		"Lin: %d, klær: %d" % [o["flax"], o["clothes"]],
+		"Sauer: %d, ull: %d" % [o.get("sheep", 0), o.get("wool", 0)],
 		clothes_text(o),
 		"Utforsket: %.0f %% av dalen" % (float(o["explored_share"]) * 100.0),
 		"Gravlagte: %d, ubegravde: %d%s" % [o["buried"], o["unburied"],
@@ -655,7 +660,7 @@ static func clothes_text(o: Dictionary) -> String:
 	return "Klær: nei (klær på lager gjør at folk fryser 30 % saktere)"
 
 
-const GOOD_NAMES := {"korn": "Korn", "mel": "Mel", "tommer": "Tømmer", "bord": "Bord", "myrmalm": "Myrmalm", "jern": "Jern", "lin": "Lin", "klaer": "Klær"}
+const GOOD_NAMES := {"korn": "Korn", "mel": "Mel", "tommer": "Tømmer", "bord": "Bord", "myrmalm": "Myrmalm", "jern": "Jern", "lin": "Lin", "klaer": "Klær", "ull": "Ull"}
 
 ## Kvernhus (M26), sagbruk (M27) og blesterovn (M28) i byggpanelet: kraften og farten, varen inne og det ferdige i stakken
 static func mill_lines(b: Dictionary) -> Array[String]:
@@ -755,7 +760,7 @@ func _on_demolish() -> void:
 ## Byggelinja nederst til venstre: kategorier øverst, faste knapper (navn og kostnad) under
 const BUILD_CATEGORIES := [
 	["Bolig og lager", ["lager", "tommerhus", "vedskjul", "kornlave", "stabbur"]],
-	["Mat og dyr", ["aker", "linaker", "slatteng", "hesje", "fjos", "seter", "fiskebu", "jegerbu", "kvernhus"]],
+	["Mat og dyr", ["aker", "linaker", "slatteng", "hesje", "fjos", "sauefjos", "seter", "fiskebu", "jegerbu", "kvernhus"]],
 	["Råvarer", ["tommerhogst", "steinbrudd", "sagbruk", "malmgrop", "blesterovn", "vevstue", "utforskerbu"]],
 	["Ferdsel og vern", ["bro", "flomvoll", "skredvoll"]],
 ]
@@ -771,6 +776,7 @@ const BUILD_HELP := {
 	"slatteng": "Gras til høy: slås om sommeren og henges på hesjer.",
 	"hesje": "Graset tørker til høy på hesja.",
 	"fjos": "Kyr gir ost; trenger høy om vinteren.",
+	"sauefjos": "Sauer kjøpes for korn, eter lite høy og gir ull om sommeren (til klær i vevstua).",
 	"seter": "Sommerbeite i utmarka, mer melk.",
 	"fiskebu": "Fiske ved hav, innsjø eller elv. Ferskvann fryser om vinteren.",
 	"jegerbu": "Jakter elg og rein i utforsket skog og fjell og gir kjøtt, som ikke råtner. Viltet tar slutt der det jaktes hardt.",
@@ -1199,7 +1205,7 @@ func plan_lines() -> Array[String]:
 	if int(c["store"]) > 0:
 		gives.append("lagerplass %d" % c["store"])
 	if int(c["cows_capacity"]) > 0:
-		gives.append("plass til %d kyr" % c["cows_capacity"])
+		gives.append("plass til %d %s" % [c["cows_capacity"], "sauer" if t.get("sheep", false) else "kyr"])   # M31
 	if int(c["hay_capacity"]) > 0:
 		gives.append("høyloft %d" % c["hay_capacity"])
 	if int(c["slots"]) > 0:
@@ -1519,12 +1525,14 @@ func _update_building_panel() -> void:
 	demolish_button.tooltip_text = reason
 	demolish_button.text = "Avbryt tomta" if b["state"] == "tomt" else "Riv"
 	var can_buy: bool = b["state"] == "ferdig" and b["cows_capacity"] > 0 and not b.get("seter", false)   # M21
+	var fold: bool = b.get("sheep", false)   # M31: sauefjøset kjøper sauer
 	buy_cow_button.visible = can_buy
 	if can_buy:
 		var why := settlement.get_buy_cow_reason(_selected_building)
 		buy_cow_button.disabled = why != ""
 		buy_cow_button.tooltip_text = why
-		buy_cow_button.text = "Kjøp ku (%d korn)%s" % [_cow_price, "" if why == "" else " – " + why.to_lower()]
+		buy_cow_button.text = "Kjøp %s (%d korn)%s" % ["sau" if fold else "ku", _sheep_price if fold else _cow_price,
+			"" if why == "" else " – " + why.to_lower()]
 	var lines: Array[String] = [b["name"], "Status: %s%s" % ["byggetomt" if b["state"] == "tomt" else "ferdig",
 		" (%d×%d)" % [b["w"], b["h"]]]]
 	var chosen := option_names(int(b.get("options", 0)) & ~OPT_FOUNDATION)   # M25: grunnmur står i tilstanden
@@ -1574,10 +1582,13 @@ func _update_building_panel() -> void:
 	if b.get("seter", false):
 		lines.append_array(seter_lines(b))
 	elif b["cows_capacity"] > 0:
-		lines.append("Kyr: %d/%d" % [b["cows"], b["cows_capacity"]])
+		var sheep_fold: bool = b.get("sheep", false)   # M31
+		lines.append("%s: %d/%d" % ["Sauer" if sheep_fold else "Kyr", b["cows"], b["cows_capacity"]])
 		if b["state"] == "ferdig":
 			lines.append("Høy: %d/%d" % [b["hay"], b["hay_capacity"]])
-			lines.append("Ost i stakken: %d/%d" % [b["cheese_stack"], b["cheese_capacity"]])
+			lines.append("%s i stakken: %d/%d" % ["Ull" if sheep_fold else "Ost", b["cheese_stack"], b["cheese_capacity"]])
+			if sheep_fold:
+				lines.append("Lammer dag 61, klippes dag 71")
 			if b["hungry_days"] > 0:
 				lines.append("Sulter: %d dager" % b["hungry_days"])
 	if b["hay_rack"]:

@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.54
+# Song Of The Soil – Designdokument v0.55
 
 *Sist oppdatert: 10. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -37,7 +37,7 @@ Alle nye ideer måles opp mot disse seks. Passer en idé ikke inn i minst én av
 - Fullt gensystem med mange gener, dominans og mutasjoner. Datamodellen bygges for det allerede i MVP.
 - Prospektering: leting etter skjulte ressurser (malm, fiskeplasser)
 - Fiske og båter: båter, fiskebanker og skreifiske (fiskebu fra land kom i M14)
-- Flere husdyr enn kyr (geit, sau, gris, hest), slakt og ull; skinn og pels fra jakt (jakt kom i M29)
+- Flere husdyr enn kyr (geit, sau, gris, hest), slakt og ull; skinn og pels fra jakt (jakt kom i M29, sau og ull i M31)
 - Naturfarer: stormflo, jord- og steinskred (flom og snøskred kom i M17, uår i M18)
 - Utforsking i nabodalene (utforskeren i dalen kom i M22)
 - Bosetting i flere regioner, skipstrafikk mellom dem
@@ -287,6 +287,7 @@ Etter MVP:
 29. **M28 – Myrmalm og jern:** Malmgrop i myr gir myrmalm, mye mer på en funnet myrmalmforekomst. Blesterovnen gjør 2 myrmalm til 1 jern. Jern på lager gir jernverktøy: alt arbeid går 25 % raskere, og verktøyet slites. *(Valgt av Claude i v0.52: gir utforskeren og forekomstene en nytte.)*
 30. **M29 – Jakt:** Jegerbu i skog og fjell med elg og rein gir kjøtt, ny mat som ikke råtner. Viltet jaktes ned der det jaktes hardt og vokser langsomt tilbake. *(Valgt av Claude i v0.53: matkilde for innlandsbygder, bruker viltlagene som utforskeren gjør kjent.)*
 31. **M30 – Lin og klær:** Linåker gir lin, vevstua gjør 3 lin til 1 klær. Klær på lager gjør at folk fryser 30 % saktere; klærne slites på kalde dager. *(Valgt av Claude i v0.54: kulda tok flest liv i prøvespillingen.)*
+32. **M31 – Sau og ull:** Sauefjøs med sauer som kjøpes for korn, eter lite høy, lammer om sommeren og klippes for ull. Vevstua vever klær av ull som av lin. *(Valgt av Claude i v0.55 etter Trygves spørsmål om flere husdyr.)*
 
 ## Regel for endringer
 
@@ -346,6 +347,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.52:** M28 myrmalm, blesterovn og jernverktøy. Design: `docs/superpowers/specs/2027-01-07-m28-myrmalm-og-jern-design.md`.
 - **v0.53:** M29 jakt: jegerbu, kjøtt og utjakting. Design: `docs/superpowers/specs/2027-01-08-m29-jakt-design.md`.
 - **v0.54:** M30 lin og klær: linåker, vevstue og klær mot kulda. Design: `docs/superpowers/specs/2027-01-09-m30-lin-og-klaer-design.md`.
+- **v0.55:** M31 sau og ull: sauefjøs, kjøp av sau, lamming, klipping, ull i vevstua. Design: `docs/superpowers/specs/2027-01-10-m31-sau-og-ull-design.md`.
 
 ## Åpne spørsmål
 

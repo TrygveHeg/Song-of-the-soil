@@ -210,6 +210,8 @@ Overview Settlement::overview() const {
     o.meat = static_cast<int>(goods_in_world(Good::Meat));   // M29
     o.flax = static_cast<int>(goods_in_world(Good::Flax));   // M30
     o.clothes = static_cast<int>(goods_in_world(Good::Clothes));
+    o.wool = static_cast<int>(goods_in_world(Good::Wool));   // M31
+    o.sheep = sheep_total();
     o.clothes_on = clothes_on_;
     if (clothes_on_) o.clothes_per_day = alive_count() * p_.clothes_wear;
     o.flour = static_cast<int>(goods_in_world(Good::Flour));   // M26
@@ -266,7 +268,7 @@ Overview Settlement::overview() const {
         o.flood_exposed += hz.flood > 0.1f;
         o.avalanche_exposed += hz.avalanche > 0.1f;
     }
-    o.hay_per_day = o.cows * p_.hay_per_cow_day;
+    o.hay_per_day = (o.cows + o.sheep * p_.sheep_hay_factor) * p_.hay_per_cow_day;   // M31: sauene eter en femdel
     if (o.hay_per_day > 0) o.hay_days = o.hay / o.hay_per_day;
     o.calves_year = calves_year_;
     o.cows_died_year = cows_died_year_;
