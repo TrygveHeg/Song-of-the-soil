@@ -274,6 +274,7 @@ struct SettlementParams {
     int dugnad_every = 7;                   // M40: under dugnad teller hver så mange tick dobbelt i bygging, reparasjon og rydding
     int glass_tiles = 3;                    // M42: én glassrute per så mange ruter gulv (per etasje)
     float glass_burn = 0.85f, stove_burn = 0.7f;   // M42: ved med glass i vinduene og med vedovn
+    float joined_burn = 0.85f;   // v0.70: hus sammenbygd med et fjøs med dyr – varmen fra dyra sparer ved
     int mood_windows = 3, mood_smoke = -4, mood_fine = 4;   // M42: lyse vinduer, røyk i stua, fint hus
     float smoke_heal = 0.6f;                // M42: helsen bygges opp så mye saktere i røyk
     float mower_bonus = 1.0f;               // M42: slåmaskin med hest: slåtten går så mye raskere per maskin
@@ -598,6 +599,9 @@ public:
     bool can_place(int type, int x, int y, int w = -1, int h = -1, const TileMask* mask = nullptr) const;
     // v0.69: et ferdig bygg av samme type som tomta ligger inntil, og der de to sammen har en lov form (-1 = ingen)
     int extension_target(int type, int x, int y, int w, int h, const TileMask* mask = nullptr) const;
+    // v0.70: ferdige bygg som deler en vegg med b – hus og fjøs/stall er sammenbygd (gård i ett)
+    std::vector<int> joined_with(const Building& b) const;
+    bool warm_from_animals(const Building& house) const;   // sammenbygd med et fjøs der det står dyr
     bool field_ok(int type, int x, int y, int w = -1, int h = -1, const TileMask* mask = nullptr) const;      // åker: snitt grow_days ≥ crop_days + margin (andre: true)
     int field_frost_day(int type, int x, int y, int w = -1, int h = -1) const;
     bool sow_allowed(const Building& b) const;        // innenfor frostfri periode, og rekker å modnes

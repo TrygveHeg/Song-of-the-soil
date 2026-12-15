@@ -858,6 +858,10 @@ static func home_lines(b: Dictionary) -> Array[String]:
 		out.append("Vinduer: glugger – glass %d/%d (kjøpes av kjøpmannen)" % [int(b.get("glass", 0)), int(b.get("glass_need", 0))])
 	out.append("Ildsted: vedovn (30 % mindre ved, ingen røyk)" if b.get("stove", false)
 		else "Ildsted: åpen grue – røyk i stua (vedovn kjøpes av kjøpmannen)")
+	if b.get("warm_animals", false):   # v0.70
+		out.append("Sammenbygd med fjøset: varmen fra dyra sparer 15 % ved")
+	elif not b.get("joined", []).is_empty():
+		out.append("Sammenbygd med fjøset (uten dyr nå)")
 	return out
 
 

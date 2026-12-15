@@ -1358,6 +1358,12 @@ Array SotsSettlement::get_buildings() const {
         d["glass"] = b.glass;
         d["glass_need"] = sim_->glass_need(b);
         d["windows"] = t.housing > 0 && sim_->has_windows(b);
+        {   // v0.70: sammenbygd med (hus ↔ fjøs), og varme fra dyra
+            Array joined;
+            for (int id : sim_->joined_with(b)) joined.push_back(id);
+            d["joined"] = joined;
+            d["warm_animals"] = t.housing > 0 && sim_->warm_from_animals(b);
+        }
         d["stove"] = b.stove;
         if (t.boat) {   // båten: ute når en fisker er i arbeid; retning mot sjøen fra naustet (bare visning)
             bool out = false;

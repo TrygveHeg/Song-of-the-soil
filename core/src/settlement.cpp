@@ -358,7 +358,41 @@ int Settlement::cost_planks(const Building& b) const {
 
 float Settlement::burn_factor(const Building& b) const {
     return (b.floors > 1 ? p_.floors_burn : 1.f) * (b.planks ? p_.planks_burn : 1.f) *
-           (b.glass > 0 && has_windows(b) ? p_.glass_burn : 1.f) * (b.stove ? p_.stove_burn : 1.f);   // M42
+           (b.glass > 0 && has_windows(b) ? p_.glass_burn : 1.f) * (b.stove ? p_.stove_burn : 1.f) *   // M42
+           (b.id >= 0 && warm_from_animals(b) ? p_.joined_burn : 1.f);   // v0.70
+}
+
+// v0.70: bolig og fjøs (eller stall, sauefjøs …) som deler vegg, er sammenbygd
+static bool joins(const BuildingType& a, const BuildingType& b) {
+    auto house = [](const BuildingType& t) { return t.housing > 0; };
+    auto barn = [](const BuildingType& t) { return t.cows_capacity > 0 && !t.seter; };
+    return (house(a) && barn(b)) || (barn(a) && house(b));
+}
+
+std::vector<int> Settlement::joined_with(const Building& b) const {
+    std::vector<int> out;
+    if (b.state != BuildingState::Done || b.id < 0 || occupied_.size() == 0) return out;
+    const BuildingType& t = types_[b.type];
+    for (int yy = b.y; yy < b.y + b.h; ++yy)
+        for (int xx = b.x; xx < b.x + b.w; ++xx) {
+            if (!b.covers(xx, yy)) continue;
+            const int nx[4] = {xx - 1, xx + 1, xx, xx}, ny[4] = {yy, yy, yy - 1, yy + 1};
+            for (int k = 0; k < 4; ++k) {
+                if (!occupied_.inside(nx[k], ny[k])) continue;
+                const int id = occupied_(nx[k], ny[k]);
+                if (id < 0 || id == b.id || std::find(out.begin(), out.end(), id) != out.end()) continue;
+                const Building& o = buildings_[id];
+                if (o.state == BuildingState::Done && joins(t, types_[o.type])) out.push_back(id);
+            }
+        }
+    return out;
+}
+
+bool Settlement::warm_from_animals(const Building& house) const {
+    if (types_[house.type].housing <= 0) return false;
+    for (int id : joined_with(house))
+        if (buildings_[id].cows > 0) return true;
+    return false;
 }
 
 float Settlement::life_years(const Building& b) const {

@@ -125,6 +125,7 @@ func _draw() -> void:
 	for b in _buildings:
 		if b["state"] != "revet":
 			_draw_building(b)
+	_draw_joins()
 	for g in _ground:
 		_draw_logs(Vector2(g["x"], g["y"]), int(g["count"]))
 	# Kyr og sauer tegnes av animals_layer.gd (de rusler rundt)
@@ -416,6 +417,36 @@ func _draw_meadow(b: Dictionary, r: Rect2) -> void:
 		_draw_field_tile(FIELD_TEX[tex], x, y)
 	_draw_outline(b, r, FENCE, 0.12)
 	draw_item(Item.HAY, _stack_corner(b, r), int(b["grain_stack"]), int(b["stack_capacity"]))
+
+
+## v0.70: hus og fjøs som deler vegg: takdal (mørk renne) og vegg over mellomrommet der de møtes
+func _draw_joins() -> void:
+	for b in _buildings:
+		for o_id in b.get("joined", []):
+			if int(o_id) < int(b["id"]) or int(o_id) >= _buildings.size():
+				continue
+			var o: Dictionary = _buildings[int(o_id)]
+			var a := Rect2(b["x"], b["y"], b["w"], b["h"])
+			var c := Rect2(o["x"], o["y"], o["w"], o["h"])
+			var seam := Rect2()
+			if is_equal_approx(a.end.x, c.position.x) or is_equal_approx(c.end.x, a.position.x):   # side om side
+				var x := a.end.x if is_equal_approx(a.end.x, c.position.x) else a.position.x
+				var y0 := maxf(a.position.y, c.position.y)
+				var y1 := minf(a.end.y, c.end.y)
+				if y1 - y0 < 0.5:
+					continue
+				seam = Rect2(x - 0.16, y0 + 0.16, 0.32, y1 - y0 - 0.32)
+			elif is_equal_approx(a.end.y, c.position.y) or is_equal_approx(c.end.y, a.position.y):   # over og under
+				var y := a.end.y if is_equal_approx(a.end.y, c.position.y) else a.position.y
+				var x0 := maxf(a.position.x, c.position.x)
+				var x1 := minf(a.end.x, c.end.x)
+				if x1 - x0 < 0.5:
+					continue
+				seam = Rect2(x0 + 0.16, y - 0.16, x1 - x0 - 0.32, 0.32)
+			else:
+				continue
+			draw_rect(seam, WALL_DARK)
+			draw_rect(seam.grow(-0.08), Color(0.12, 0.09, 0.06))
 
 
 ## v0.68: gjerdet langs tomta (rektangelet når tomta ikke har egen form)

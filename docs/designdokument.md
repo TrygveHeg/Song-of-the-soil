@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.69
+# Song Of The Soil – Designdokument v0.70
 
 *Sist oppdatert: 15. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -331,6 +331,7 @@ Etter MVP:
     - Påbygget trenger ikke typens minste størrelse alene (en fløy på 2×2 er nok), men bygget og påbygget sammen må holde formreglene. Gir de ikke en lov form, blir tomta et eget bygg.
     - Veggene kan lukkes mot siden av et bygg: tre vegger fra husveggen er nok. Åker og eng uten kostnad slås sammen straks.
     - Rives bygget før påbygget er ferdig, blir påbygget et eget bygg. *(Valgt av Claude i v0.69.)*
+    - **Sammenbygd gård:** et hus og et fjøs (eller stall, sauefjøs, geitefjøs, grisehus) som deler vegg, er sammenbygd, slik det er vanlig med bolig og løe. De er fortsatt to bygg, men tegnes med felles takdal, og står det dyr i fjøset, holder varmen fra dyra huset lunt: huset bruker 15 % mindre ved. Fjøstomta kan lukkes mot husveggen med vegger. *(Ønske fra Trygve, v0.70; varmen er valgt av Claude.)*
 
 ## Regel for endringer
 
@@ -403,6 +404,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.65:** M40 klasser, kirke og bygdelov: bønder og husmenn, kirke med humør, tre lover og et årlig ting.
 - **v0.66:** M41 lyd: syntetiserte lyder for bakgrunn, arbeid og hendelser; M slår av og på.
 - **v0.67:** M42 bord til finere bygg (kirke, handelsbu, våningshus), glass og vedovn kjøpt av kjøpmannen, penger, hester og slåmaskin.
+- **v0.70:** Sammenbygd gård: hus og fjøs som deler vegg, felles takdal, varme fra dyra sparer ved.
 - **v0.69:** M44 påbygg (ønske fra Trygve): en ny tomt inntil et bygg av samme type blir en del av det når den er ferdig.
 - **v0.68:** M43 tomt med vegger (ønske fra Trygve): åker og eng i fri form, hus som rektangel, L eller T.
 

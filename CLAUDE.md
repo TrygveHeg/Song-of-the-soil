@@ -417,6 +417,8 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   over til bygget, jobber mot påbygget slippes, påbygget `Removed` + `merged`, hendelse 48 `Extended`). Lagringsformat 35.
   Extension: `get_extension_target`, bygg har `extends`/`merged`. GDScript: `_plan_extends` (planvinduet «Bygg på …», valgene låst);
   `enclosed_lot` regner bygg som vegger.
+  v0.70 sammenbygd gård: `joined_with(b)` (ferdige hus ↔ fjøs/stall som deler vegg), `warm_from_animals(house)` → `burn_factor`
+  × `joined_burn`. Extension: bygg har `joined`/`warm_animals`. GDScript: `buildings_layer._draw_joins` (takdal), linje i `home_lines`.
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
   `kat:<nøkkel>` (`CATEGORY_COLORS`, navnene fra `overlay_names(o)`). `OverlayStyle.material(o, navn)` og `fill_legend(legend, o, navn)`.
   Kodelag må ha `hi` = antall kategorier − 1.

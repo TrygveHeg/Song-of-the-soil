@@ -8260,6 +8260,35 @@ static void test_extensions() {
     CHECK(l2->save() == bytes && l2->state_hash() == s.state_hash());
 }
 
+// v0.70: bolig og fjøs som deler vegg, er sammenbygd; står det dyr i fjøset, sparer huset ved
+static void test_joined_farm() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 21, barn_params());
+    CHECK(s.start(80, 80));
+    const int hi = s.type_index("tommerhus"), bi = s.type_index("fjos");
+    auto [x, y] = find_place_sized(s, s.type_index("lager"), s.origin_x() + 14, s.origin_y(), 7, 4);   // plass til 7×3
+    CHECK(x >= 0);
+    if (x < 0) return;
+    s.command_place(hi, x, y, 3, 3, 0);
+    s.command_place(bi, x + 3, y, 4, 3, 0);
+    s.step();
+    const int house = s.building_at(x, y), barn = s.building_at(x + 3, y);
+    CHECK(house >= 0 && barn >= 0 && house != barn);
+    if (house < 0 || barn < 0) return;
+    CHECK(s.extension_target(bi, x + 3, y, 4, 3) == -1);   // ikke påbygg: ulike typer
+    CHECK(s.joined_with(s.buildings()[house]).empty());     // tomter er ikke sammenbygd ennå
+    s.debug_finish_building(house);
+    s.debug_finish_building(barn);
+    CHECK(s.joined_with(s.buildings()[house]) == std::vector<int>{barn});
+    CHECK(s.joined_with(s.buildings()[barn]) == std::vector<int>{house});
+    const float cold = s.burn_factor(s.buildings()[house]);
+    for (int t = 0; t < 2000 && s.buildings()[barn].cows == 0; ++t) s.step();
+    CHECK(s.buildings()[barn].cows > 0);
+    CHECK(s.warm_from_animals(s.buildings()[house]));
+    CHECK(std::abs(s.burn_factor(s.buildings()[house]) - cold * s.params().joined_burn) < 1e-4f);
+    CHECK(!s.warm_from_animals(s.buildings()[barn]));   // bare huset får varmen
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -8428,6 +8457,7 @@ int main() {
     test_build_options_cost();
     test_tile_masks();
     test_extensions();
+    test_joined_farm();
     test_manure_from_barn();
     test_manure_on_field();
     test_save_m25_roundtrip();
