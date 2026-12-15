@@ -2778,7 +2778,7 @@ static void test_goods_m9() {
     CHECK(t[6].takes(Good::Hay) && t[6].takes(Good::Grain) && !t[6].takes(Good::Timber));
     CHECK(!t[7].takes(Good::Hay));
     const SettlementParams p;
-    CHECK(p.start_cows == 4 && p.hay_per_cow_day == 0.5f && p.cheese_per_cow_day == 0.25f && p.cow_starve_days == 15);
+    CHECK(p.start_cows == 4 && p.hay_per_cow_day == 0.5f && p.cheese_per_cow_day == 0.12f && p.cow_starve_days == 15);
     CHECK((p.start_goods == Goods{30, 40, 900, 0, 0, 0}));
 }
 
@@ -2943,7 +2943,7 @@ static void test_barn_makes_cheese() {
     run_to_day(s, 41);
     std::printf("fjøs: %lld ost på 40 dager, %d i lager, %d i stakken\n", static_cast<long long>(s.produced(Good::Cheese)),
                 s.stock_totals()[gi(Good::Cheese)], s.buildings()[b].cheese_stack);
-    CHECK(s.produced(Good::Cheese) >= 30);
+    CHECK(s.produced(Good::Cheese) >= 14);   // 6 kyr × 0,12 × 40 dager ≈ 29, minus oppstart
     CHECK(s.stock_totals()[gi(Good::Cheese)] > 0);
     CHECK(s.books_ok());
 }
@@ -6100,7 +6100,8 @@ static void test_seter_milk() {
     next_day(s);
     next_day(s);
     std::printf("melk på setra: %d på to dager\n", s.buildings()[v.seter].milk_ready - m0);
-    CHECK(s.buildings()[v.seter].milk_ready - m0 == 6);   // 8 × 0,25 × 1,5 = 3 per dag
+    const int milk2 = s.buildings()[v.seter].milk_ready - m0;
+    CHECK(milk2 == 2 || milk2 == 3);   // 8 × 0,12 × 1,5 = 1,44 per dag
     s.command_set_workers(v.seter, 2);
     for (int k = 0; k < 25; ++k) next_day(s);
     std::printf("ost fra setra: %d i lager, %d i stakken\n", s.stock_totals()[gi(Good::Cheese)], s.buildings()[v.seter].cheese_stack);

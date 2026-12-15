@@ -241,7 +241,7 @@ struct SettlementParams {
     float grain_spoil_per_day = 0.0005f;
     // M9: kyr – løse kyr ved start, høy per ku per vinterdag, ost per mett ku per dag, sultedager før en ku dør
     int start_cows = 4;
-    float hay_per_cow_day = 0.5f, cheese_per_cow_day = 0.25f;
+    float hay_per_cow_day = 0.5f, cheese_per_cow_day = 0.12f;   // balanse: 6 kyr ≈ en tredjedel av maten til 50 folk
     int cow_starve_days = 15;
     int cow_price = 60;                     // M21: korn for en ku
     int explore_cell = 10;                  // M22: kjent-kartets celle (dalruter)

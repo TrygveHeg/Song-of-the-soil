@@ -58,9 +58,11 @@ Referanse for kartformlene: `prototype/mapgen.py`.
 
 ### Balanse (etter mer spilling)
 16. [ ] Flere daler og regioner (Vestlandet, Østlandet, Nord-Norge) bør spilles gjennom.
-17. [ ] Ost er en sterk matkilde (6 kyr ≈ 1,5 ost per dag mot ≈ 2 måltider per dag for 50 folk).
+17. [x] **Ost som matkilde.** *(Gjort: `cheese_per_cow_day` 0,25 → 0,12. 50 folk spiser ≈ 2 mat om dagen; før ga de fire
+    startkyrne halvparten av maten og seks kyr tre firedeler, nå ≈ en firedel og en tredjedel. En åker på 8 × 8 gir
+    ≈ 500 korn i året og er igjen hovedkilden.)*
 18. [ ] Priser og verdier i handelen (glass, ovn, slåmaskin, hester) og røykstraffen uten ovn (M42).
-19. [ ] Beite som tømmes over år (avbeitingen nullstilles hvert år).
+19. [x] **Beite over flere år.** *(Avgjort: avbeitingen nullstilles hvert år, som før – ingen langsiktig slitasje, som i Songs of Syx.)*
 
 ## Kjente forskjeller fra prototypen
 - RNG: PCG32 i stedet for numpy. Kartene får samme karakter, men ikke samme utseende for samme seed.
