@@ -596,9 +596,31 @@ bool Settlement::try_work(int id, WorkKind w) {
 
 // Fellesarbeid etter spillerens prioriteter (høy før vanlig før lav, like i fast rekkefølge). only_high: bare
 // slagene på høy – de tas også av folk med arbeidsplass, før arbeidsplassen.
+// Spilletest: med like prioriteter bar folk korn det var nok av mens høyet ble liggende. Når det tørre høyet
+// rekker færre dager enn maten, tas høy foran åker – og i åkerarbeidet tas enga først.
+bool Settlement::hay_urgent() const {
+    if (hay_urgent_tick_ == tick_) return hay_urgent_;
+    hay_urgent_tick_ = tick_;
+    hay_urgent_ = false;
+    const float hay_per_day = (cows_total() + sheep_total() * p_.sheep_hay_factor) * p_.hay_per_cow_day;
+    if (hay_per_day <= 0) return false;
+    const double hay = static_cast<double>(goods_in_world(Good::Hay));   // bare tørt høy, ikke gras på eng og hesje
+    double food = 0;
+    for (Good g : kFoodGoods) food += static_cast<double>(goods_in_world(g));
+    const float eat = grain_per_day();
+    hay_urgent_ = eat <= 0 || hay / hay_per_day < food / eat;
+    return hay_urgent_;
+}
+
 bool Settlement::job_labourer(int id, bool only_high) {
+    // Rekkefølgen innen samme prioritet: fast, men høy foran åker når høyet haster
+    std::array<int, kWorkKinds> order;
+    for (int w = 0; w < kWorkKinds; ++w) order[w] = w;
+    if (work_priority_[static_cast<int>(WorkKind::Hay)] == work_priority_[static_cast<int>(WorkKind::Field)] &&
+        hay_urgent())
+        std::swap(order[static_cast<int>(WorkKind::Hay)], order[static_cast<int>(WorkKind::Field)]);
     for (int p = kPriorityHigh; p >= (only_high ? kPriorityHigh : kPriorityLow); --p)
-        for (int w = 0; w < kWorkKinds; ++w)
+        for (int w : order)
             if (work_priority_[w] == p && try_work(id, static_cast<WorkKind>(w))) return true;
     return false;  // vandre rundt hjemmet
 }

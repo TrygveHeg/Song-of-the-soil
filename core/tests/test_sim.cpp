@@ -7044,6 +7044,37 @@ static void test_work_priority() {
     }
 }
 
+// Spilletest: med like prioriteter tas høy fra hesjene og gras fra enga foran kornet når høyet rekker kortere enn maten
+static void test_hay_urgent_first() {
+    PeopleData d = test_people_data();
+    // Hva tar folk først: tørt høy fra hesja (1) eller gras fra enga (2)?
+    auto first = [&](int extra_hay) {
+        Settlement s(mild_valley(), d, default_building_types(), 21, barn_params());
+        CHECK(s.start(80, 80));
+        const int b = barn_at(s, 0);
+        const int m = make_done(s, "slatteng", s.origin_x() - 14, s.origin_y(), 0);
+        const int r = make_done(s, "hesje", s.origin_x(), s.origin_y() + 10, 0);
+        const int r2 = make_done(s, "hesje", s.origin_x() - 14, s.origin_y() + 10, 0);   // tom: til graset fra enga
+        CHECK(b >= 0 && m >= 0 && r >= 0 && r2 >= 0);
+        if (b < 0 || m < 0 || r < 0) return 0;
+        run_to_day(s, 100);
+        if (extra_hay > 0) s.debug_add(0, Good::Hay, extra_hay);
+        s.debug_set_rack(m, 8, 0);
+        s.debug_set_rack(r, 4, 1.f);
+        for (int t = 0; t < 200; ++t) {
+            s.step();
+            for (const Agent& a : s.agents()) {
+                if (a.job.kind == JobKind::HaulFromStack && a.job.building == r) return 1;
+                if (a.job.kind == JobKind::HangHay && a.job.building == m) return 2;
+            }
+        }
+        return 0;
+    };
+    const int short_hay = first(0), much_hay = first(400);
+    std::printf("høy haster: først %d uten høy, %d med mye høy (1 hesje, 2 eng)\n", short_hay, much_hay);
+    CHECK(short_hay == 1 && much_hay == 2);
+}
+
 // ---- M19: vern mot farer ------------------------------------------------------------------
 // ---- M25: byggeplan med valg ---------------------------------------------------------------
 static void test_build_options_cost() {
@@ -7460,6 +7491,7 @@ int main() {
     test_burial();
     test_corpse_rot();
     test_work_priority();
+    test_hay_urgent_first();
     test_lodgers();
     test_buy_cow();
     test_buy_cow_needs_grain();

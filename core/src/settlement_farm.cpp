@@ -130,16 +130,18 @@ bool Settlement::job_manure(int id, Building& f) {
 
 bool Settlement::job_from_field(int id) {
     Agent& a = agents_[id];
-    int best = -1;
+    int best = -1, best_rank = 0;
     float best_d = 0;
+    const bool hay_first = hay_urgent();   // spilletest: enga før kornet når høyet haster
     for (const Building& b : buildings_) {
         const BuildingType& t = types_[b.type];
         if (!t.field || b.state != BuildingState::Done || b.unreachable_until > tick_) continue;
         if (b.grain_stack - b.stack_reserved <= 0) continue;
         if (t.meadow ? rack_for(b.x + b.w * 0.5f, b.y + b.h * 0.5f, 1) < 0   // M10: gras går til hesje
                      : nearest_store(a.x, a.y, t.crop_good(), goods_[gi(t.crop_good())].weight, false) < 0) continue;
+        const int rank = hay_first && !t.meadow;
         float dx = b.x + b.w * 0.5f - a.x, dy = b.y + b.h * 0.5f - a.y, d = dx * dx + dy * dy;
-        if (best < 0 || d < best_d) { best = b.id; best_d = d; }
+        if (best < 0 || rank < best_rank || (rank == best_rank && d < best_d)) { best = b.id; best_d = d; best_rank = rank; }
     }
     if (best < 0) return false;
     Building& b = buildings_[best];

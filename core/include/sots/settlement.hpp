@@ -630,6 +630,7 @@ private:
     bool job_farmer(int id, Building& b);             // høste → så → gjødsle; false om ingenting å gjøre
     bool job_manure(int id, Building& field);         // M25: hente møkk fra et fjøs til eget jordstykke
     void apply_options(Building& b, int options) const;   // M25
+    bool hay_urgent() const;                          // høyet rekker kortere enn maten: hesjer og eng først
     bool job_from_field(int id);                      // arbeidsfolk: korn fra åkerstakk → lager
     // Ved (settlement_farm.cpp)
     void burn_tick();                                 // husene brenner ved når det er kaldt
@@ -728,6 +729,8 @@ private:
     Grid<uint8_t> explored_;         // M22: 1 = kjent celle
     std::vector<Corpse> corpses_;
     std::array<uint8_t, kWorkKinds> work_priority_{3, 2, 2, 2, 2, 2, 2, 2, 2};   // M24
+    mutable int64_t hay_urgent_tick_ = -1;   // avledet: hay_urgent() regnes én gang per tick
+    mutable bool hay_urgent_ = false;
     bool tools_on_ = false;        // M28 (lagres)
     bool clothes_on_ = false;      // M30 (lagres)
     float clothes_wear_acc_ = 0.f; // M30 (lagres)
