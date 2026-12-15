@@ -36,11 +36,11 @@ Referanse for kartformlene: `prototype/mapgen.py`.
 9. [x] **Rundere stier.** *(Gjort i tegningen: `valley_view.round_corners` lar figuren gli etter posisjonen med fast
    etterslep (≈ 0,4 rute), så knekkene i 8-retningsstiene rundes av. Simuleringen er uendret; ekte stiglatting i
    kjernen kan komme om det trengs.)*
-10. [ ] Ytelse med mange folk: HPA* om veisøkene blir trege; arbeidsfolk søker gjennom alle stokker og tomter ved
-        hvert jobbvalg (avgrens søket); «Alle hit» over hele dalen gjør 50 like søk (del ett søk fra målet).
+10. [x] **Ytelse med mange folk.** *(Målt: `test_crowd_performance` med 300 nybyggere, fire hogster og seks hus gir
+    0,075 ms snitt og 0,7 ms verst per tick – langt under 4 ms. HPA* trengs ikke nå; testen krever under 2 ms i snitt.)*
 
 ### Bygg
-11. [ ] Flytte bygg (riving og avbrutte tomter finnes).
+11. [x] **Flytte bygg.** *(Avgjort: ikke egen flytting, som i Songs of Syx – riv (halve materialene tilbake) og bygg på nytt.)*
 12. [x] **Steinbrudd tømmes ikke.** *(Avgjort: beholdes slik, som i Songs of Syx der brudd og gruver ikke går tomme.)*
 
 ### Folk og familier

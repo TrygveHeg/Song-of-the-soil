@@ -951,6 +951,32 @@ static void test_work_performance() {
 #endif
 }
 
+// Ytelse med mange folk: 300 nybyggere med fire tømmerhogster og seks hus (PORTING punkt 10)
+static void test_crowd_performance() {
+#ifdef NDEBUG
+    PeopleData d = test_people_data();
+    auto v = std::make_shared<const Valley>(valley42());
+    SettlementParams sp;
+    sp.settler_count = 300;
+    Settlement s(v, d, 42, sp);
+    CHECK(s.start(500, 500));
+    double total = 0, worst = 0;
+    int worst_t = -1;
+    const int n = 6000;
+    for (int t = 0; t < n; ++t) {
+        work_commands({&s}, t, s.origin_x(), s.origin_y(), 4, 6, 4);
+        auto t0 = std::chrono::steady_clock::now();
+        s.step();
+        double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        total += ms;
+        if (ms > worst) { worst = ms; worst_t = t; }
+    }
+    std::printf("ytelse med %d folk: snitt %.3f ms, maks %.3f ms (tick %d)\n", static_cast<int>(s.agents().size()), total / n,
+                worst, worst_t);
+    CHECK(total / n < 2.0);
+#endif
+}
+
 // I1: en tømmerhogger feller det siste treet på en lagertomt → lageret blir ferdig
 static void test_store_finished_by_woodcutter() {
     PeopleData d = test_people_data();
@@ -8063,6 +8089,7 @@ int main() {
     test_calendar();
     test_settlement_performance();
     test_work_performance();
+    test_crowd_performance();
     test_placement();
     test_timber_accounting_start();
     test_woodcutting();
