@@ -10,3 +10,4 @@ Punkter Trygve noterte under spilletesting (desember 2026). Tas før neste milep
 - [ ] **Kornlåven blir ikke fylt.** Folk må flytte korn fra lagerplassene over til kornlåven.
 - [ ] **Snø skal bli liggende på bakken.** Snøen smelter ikke før det er plussgrader, og hvor fort den
       smelter avhenger av hvor mye det har snødd (snødybde).
+- [ ] **Dyrene må bevege seg.** Nå står de bare ved lageret.

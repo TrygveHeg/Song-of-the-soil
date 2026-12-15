@@ -2124,7 +2124,7 @@ func _show_hover() -> void:
 	var ground: String = valley.get_ground_names()[int(valley.get_value("ground", x, y))]
 	var veg: String = valley.get_vegetation_names()[int(valley.get_value("vegetation", x, y))]
 	var dep := int(valley.get_value("deposit", x, y)) if tile_explored(x, y) else 0
-	hover.text = "(%d, %d)  %s, %s   %.0f moh   helning %.2f   fruktbarhet %.2f   skog %.2f   vekstsesong %.0f d%s" % [
+	hover.text = "(%d, %d)  %s, %s   %.0f moh\nhelning %.2f   fruktbarhet %.2f   skog %.2f   vekstsesong %.0f d%s" % [
 		x, y, ground, veg, valley.get_value("height_m", x, y), valley.get_value("slope", x, y),
 		valley.get_value("fertility", x, y), valley.get_value("tree_density", x, y),
 		valley.get_value("grow_days", x, y),
