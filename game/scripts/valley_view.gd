@@ -87,6 +87,11 @@ var _tick_cur := PackedVector2Array()
 var _pos_tick := -1
 var _tick_step := 0
 var draw_pos := PackedVector2Array()    # der folk tegnes denne framen (figurer, bæring, ringer)
+## Rundere stier: figuren følger posisjonen med et lite etterslep, så knekkene i rutestiene (8 retninger) rundes av.
+## Bare tegning; etterslepet er fast i ruter (raten følger farten), og hopp over 2 ruter tas straks.
+const CORNER_RATE := 10.0
+var _shown := PackedVector2Array()
+var interp_pos := PackedVector2Array()   # mellom tickene, før avrundingen (testene)
 var _dir := PackedInt32Array()          # 0 = øst, så med klokka i steg på 45°
 var _walked := PackedFloat32Array()     # tilbakelagt strekning (gangbilde)
 var _anim_time := 0.0                   # arbeidsbildet veksler med tiden
@@ -2399,15 +2404,29 @@ func smooth_positions(pos: PackedVector2Array) -> PackedVector2Array:
 		_tick_prev = _tick_cur if _tick_cur.size() == pos.size() else pos
 		_tick_cur = pos
 		_pos_tick = tick
-	if _tick_step != 1:
-		return pos
-	var f := clampf(_acc, 0.0, 1.0)
-	var out := PackedVector2Array()
-	out.resize(pos.size())
-	for i in pos.size():
-		var a: Vector2 = _tick_prev[i]
-		out[i] = pos[i] if a.distance_squared_to(pos[i]) > 4.0 else a.lerp(pos[i], f)
-	return out
+	var out := pos
+	if _tick_step == 1:
+		var f := clampf(_acc, 0.0, 1.0)
+		out = PackedVector2Array()
+		out.resize(pos.size())
+		for i in pos.size():
+			var a: Vector2 = _tick_prev[i]
+			out[i] = pos[i] if a.distance_squared_to(pos[i]) > 4.0 else a.lerp(pos[i], f)
+	interp_pos = out
+	return round_corners(out)
+
+
+## Glir de tegnede posisjonene mot målet (avrundede hjørner); store hopp og pause tas straks
+func round_corners(target: PackedVector2Array) -> PackedVector2Array:
+	if _shown.size() != target.size():
+		_shown = target.duplicate()
+		return _shown
+	var k := 1.0 - exp(-get_process_delta_time() * CORNER_RATE * maxf(speed, 1))
+	for i in target.size():
+		var s: Vector2 = _shown[i]
+		var t: Vector2 = target[i]
+		_shown[i] = t if s.distance_squared_to(t) > 4.0 else s.lerp(t, k)
+	return _shown
 
 
 func _update_settlers() -> void:

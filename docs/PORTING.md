@@ -33,7 +33,9 @@ Referanse for kartformlene: `prototype/mapgen.py`.
 ### Folk og veier
 8. [x] **Glattere bevegelse på 1×.** *(Gjort: `valley_view.smooth_positions` tegner folk og det de bærer mellom forrige
    og siste tick etter `_acc`; bare når klokka gikk ett tick, og ikke over hopp på mer enn 2 ruter.)*
-9. [ ] Stiglatting (line-of-sight) om stiene ser for kantete ut.
+9. [x] **Rundere stier.** *(Gjort i tegningen: `valley_view.round_corners` lar figuren gli etter posisjonen med fast
+   etterslep (≈ 0,4 rute), så knekkene i 8-retningsstiene rundes av. Simuleringen er uendret; ekte stiglatting i
+   kjernen kan komme om det trengs.)*
 10. [ ] Ytelse med mange folk: HPA* om veisøkene blir trege; arbeidsfolk søker gjennom alle stokker og tomter ved
         hvert jobbvalg (avgrens søket); «Alle hit» over hele dalen gjør 50 like søk (del ett søk fra målet).
 

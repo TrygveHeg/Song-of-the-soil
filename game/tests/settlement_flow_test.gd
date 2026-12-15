@@ -110,7 +110,8 @@ func _initialize() -> void:
 				var a: Vector2 = view._tick_prev[i]
 				var b: Vector2 = view._tick_cur[i]
 				if a.distance_to(b) > 0.01 and a.distance_to(b) < 2.0:
-					assert(view.draw_pos[i].distance_to(a.lerp(b, clampf(view._acc, 0.0, 1.0))) < 0.001)
+					assert(view.interp_pos[i].distance_to(a.lerp(b, clampf(view._acc, 0.0, 1.0))) < 0.001)
+					assert(view.draw_pos[i].distance_to(view.interp_pos[i]) < 0.5)   # avrundede hjørner: lite etterslep
 					moved = true
 	assert(moved, "ingen ble tegnet mellom to tick")
 	view.set_speed(10)
