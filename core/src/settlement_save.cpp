@@ -9,7 +9,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 22;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
+constexpr uint32_t kSaveVersion = 23;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
                                        // M11: størrelse, grunnmur, tilstand og vedlikehold; M12: beite (seter bruker fjøsets felt); M13: bro; M14: fisk; M15: humør og sorg;
                                        // M16: flytting (generator, årstall, misfornøyde dager); M17: farenes generator;
                                        // M18: årets karakter; M21: innerster; M22: kjent-kartet; M23: lik og graver; M25: byggevalg og møkk;
@@ -321,6 +321,7 @@ std::vector<uint8_t> Settlement::save() const {
     for (uint8_t pr : work_priority_) w.u8(pr);   // M24 (versjon 15)
     w.u8(tools_on_ ? 1 : 0); w.f32(tool_wear_acc_);   // M28 (versjon 19)
     w.u8(clothes_on_ ? 1 : 0); w.f32(clothes_wear_acc_);   // M30 (versjon 21)
+    w.f32(snow_cm_);   // v0.56 (versjon 23)
     return w.take();
 }
 
@@ -476,6 +477,10 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     if (version >= 21) {   // M30
         s->clothes_on_ = r.u8() != 0;
         s->clothes_wear_acc_ = r.f32();
+    }
+    if (version >= 23) {   // v0.56: snødekke
+        s->snow_cm_ = r.f32();
+        if (!(s->snow_cm_ >= 0.f && s->snow_cm_ < 1e5f)) r.fail();
     }
     if (version < 22)   // M31: eldre lagringer har typens vare inne
         for (Building& b : s->buildings_)

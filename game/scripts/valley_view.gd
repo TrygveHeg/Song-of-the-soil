@@ -1809,8 +1809,22 @@ func _update_clock() -> void:
 	var fart := "pause" if speed == 0 else "%d×" % speed
 	var season: String = cal["season"]
 	var yk: String = settlement.get_year()["kind"]   # M18: «, uår» / «, godt år»
+	var wx := settlement.get_weather()
 	clock.text = "%s, dag %d – år %d%s   (%s)   %s" % [season.capitalize(), cal["season_day"] + 1, cal["year"] + 1,
-		"" if yk == "vanlig år" else ", " + yk, fart, weather_text(settlement.get_weather())]
+		"" if yk == "vanlig år" else ", " + yk, fart, weather_text(wx)]
+	_update_snow(float(wx.get("snow_cm", 0.0)))
+
+
+## v0.56: snødekket i bakkeshaderen (høyden ved opphavet er grunnlaget for mer snø i høyden)
+func _update_snow(cm: float) -> void:
+	var m := terrain.material as ShaderMaterial
+	if m == null:
+		return
+	if not m.get_meta("snow_base_set", false):
+		var o := settlement.get_origin()
+		m.set_shader_parameter("snow_base_h", valley.get_value("height_m", o.x, o.y))
+		m.set_meta("snow_base_set", true)
+	m.set_shader_parameter("snow_cm", cm)
 
 
 ## «Regn   Varsel: 40 %, 35 %, 30 %» eller «Tørt (3 dager)   Varsel: …» (M10)
@@ -1822,6 +1836,10 @@ static func weather_text(wx: Dictionary) -> String:
 	var pct: Array[String] = []
 	for c in wx["rain_chance"]:
 		pct.append("%d %%" % roundi(float(c) * 100.0))
+	now += ", %+.0f °C" % float(wx.get("temperature", 0.0))   # v0.56
+	var snow := float(wx.get("snow_cm", 0.0))
+	if snow >= 1.0:
+		now += ", snø %d cm" % roundi(snow)
 	return "%s   Varsel: %s" % [now, ", ".join(pct)]
 
 

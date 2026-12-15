@@ -830,6 +830,7 @@ uint64_t Settlement::state_hash() const {
     mix(&dry_streak_, sizeof dry_streak_);
     mix(&wet_streak_, sizeof wet_streak_);
     mix(&wetness_, sizeof wetness_);
+    mix(&snow_cm_, sizeof snow_cm_);   // v0.56
     for (const Agent& a : agents_) {
         mix(&a.x, sizeof a.x);
         mix(&a.y, sizeof a.y);

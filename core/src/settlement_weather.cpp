@@ -17,11 +17,20 @@ void Settlement::weather_day() {
     const float p = base_chance(p_, wetness_), r = p_.rain_persist;
     const float chance = wet() ? p + r * (1 - p) : p * (1 - r);
     bool w = weather_rng_.uniform() < chance;   // trekkes alltid, så tvunget vær ikke forskyver rekka
-    if (!forced_weather_.empty()) {
-        w = forced_weather_.front() != Weather::Dry;
+    Weather forced = Weather::Dry;
+    const bool is_forced = !forced_weather_.empty();
+    if (is_forced) {
+        forced = forced_weather_.front();
+        w = forced != Weather::Dry;
         forced_weather_.pop_front();
     }
-    weather_ = !w ? Weather::Dry : season() == Season::Winter ? Weather::Snow : Weather::Rain;
+    // v0.56: snø når det er kuldegrader, ellers regn (før: snø hele vinteren)
+    const float temp = temperature();
+    weather_ = is_forced ? forced : !w ? Weather::Dry : temp <= p_.snow_temp ? Weather::Snow : Weather::Rain;
+    // Snødekket: snøen legger seg, og smelter bare på plussgrader (regn på snøen tærer også)
+    if (weather_ == Weather::Snow) snow_cm_ += p_.snow_per_day;
+    if (temp > 0) snow_cm_ -= p_.melt_per_degree * temp + (weather_ == Weather::Rain ? p_.rain_melt : 0.f);
+    snow_cm_ = std::max(0.f, snow_cm_);
     if (w) {
         ++wet_streak_;
         dry_streak_ = 0;
@@ -29,6 +38,32 @@ void Settlement::weather_day() {
         ++dry_streak_;
         wet_streak_ = 0;
     }
+}
+
+// v0.56: dagstemperatur fra dalens vinter- og sommertemperatur ved opphavet (kaldeste og varmeste måned) med en
+// jevn variasjon over noen dager og litt fra dag til dag. Ren funksjon av dagen og stedet: lagres ikke, trekker ingenting.
+static float hash01(uint64_t k) {
+    k += 0x9E3779B97F4A7C15ull;
+    k = (k ^ (k >> 30)) * 0xBF58476D1CE4E5B9ull;
+    k = (k ^ (k >> 27)) * 0x94D049BB133111EBull;
+    k ^= k >> 31;
+    return static_cast<float>(k >> 40) / static_cast<float>(1ull << 24);
+}
+
+float Settlement::temperature(int days_ahead) const {
+    const float tw = v_->t_winter.inside(ox_, oy_) ? v_->t_winter(ox_, oy_) : -4.f;
+    const float ts = v_->t_summer.inside(ox_, oy_) ? v_->t_summer(ox_, oy_) : 14.f;
+    const int64_t day = tick_ / kTicksPerYear * 365 + day_of_year() + days_ahead;
+    const int d = static_cast<int>(day % 365);
+    const float mean = 0.5f * (tw + ts), amp = 0.5f * std::max(0.f, ts - tw);
+    const float season = mean + amp * std::cos(6.2831853f * (d - p_.temp_warmest_day) / 365.f);
+    const uint64_t key = static_cast<uint64_t>(ox_) * 73856093ull ^ static_cast<uint64_t>(oy_) * 19349663ull;
+    const int64_t knot = day / 4;
+    const float f = static_cast<float>(day % 4) / 4.f, s = f * f * (3 - 2 * f);
+    const float a = hash01(key ^ static_cast<uint64_t>(knot) * 0x632BE59BD9B4E019ull);
+    const float b = hash01(key ^ static_cast<uint64_t>(knot + 1) * 0x632BE59BD9B4E019ull);
+    const float daily = hash01(key * 31 ^ static_cast<uint64_t>(day) * 0x8CB92BA72F3D8DD7ull);
+    return season + ((a + (b - a) * s) * 2 - 1) * p_.temp_noise + (daily * 2 - 1) * p_.temp_noise_daily;
 }
 
 // P(vått om k dager) = p + (i dag − p) × r^k, der «i dag» er 1 når det er vått og 0 når det er tørt

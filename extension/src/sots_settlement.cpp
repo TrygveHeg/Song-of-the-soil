@@ -186,6 +186,8 @@ Dictionary SotsSettlement::get_weather() const {
     Array chance;
     for (int k = 1; k <= 3; ++k) chance.push_back(ready() ? sim_->rain_chance(k) : 0.f);
     d["rain_chance"] = chance;
+    d["temperature"] = ready() ? sim_->temperature() : 0.f;   // v0.56: °C ved bygda
+    d["snow_cm"] = ready() ? sim_->snow_cm() : 0.f;           // v0.56: snødekket
     return d;
 }
 

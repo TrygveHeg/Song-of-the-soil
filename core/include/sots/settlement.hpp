@@ -204,6 +204,10 @@ struct SettlementParams {
     // M10: vær – sjanse for nedbør p = rain_base + rain_per_precip × dalens snittnedbør; vedvarenhet r gir
     // P(vått | vått i går) = p + r(1 − p) og P(vått | tørt i går) = p(1 − r)
     float rain_base = 0.12f, rain_per_precip = 0.33f, rain_persist = 0.5f;
+    // v0.56 (spilletest): dagstemperatur ved bygda og snødekke i cm. Nedbør er snø når temperaturen er ≤ snow_temp.
+    // Snøen smelter bare på plussgrader: melt_per_degree cm per grad og dag, og rain_melt cm ekstra når det regner.
+    float temp_warmest_day = 100.f, temp_noise = 3.5f, temp_noise_daily = 1.2f, snow_temp = 0.5f;
+    float snow_per_day = 2.5f, melt_per_degree = 2.f, rain_melt = 3.f;   // snøen setter seg: lite per dag
     // M10: nytt gras henges ikke på ei hesje som er så tørr (og har gras)
     float dry_mix_max = 0.3f;
     // M10: tørking (tørr dag +1/dry_days, våt dag −rain_setback; klar ved tørrhet 1 og dry_last_days tørre dager),
@@ -498,6 +502,8 @@ public:
     // Vær (M10, settlement_weather.cpp)
     Weather weather() const { return weather_; }
     bool wet() const { return weather_ != Weather::Dry; }
+    float temperature(int days_ahead = 0) const;       // v0.56: °C ved bygda i dag (eller om noen dager)
+    float snow_cm() const { return snow_cm_; }        // v0.56: snødybde på bakken ved bygda
     int dry_streak() const { return dry_streak_; }    // tørre dager i strekk, dagens med
     int wet_streak() const { return wet_streak_; }
     float rain_chance(int days_ahead) const;          // sannsynlighet for nedbør om 1–3 dager (Markov)
@@ -727,6 +733,7 @@ private:
     Weather weather_ = Weather::Dry;
     int dry_streak_ = 1, wet_streak_ = 0;
     float wetness_ = 0;
+    float snow_cm_ = 0;   // v0.56: snødekke (lagres, hashes)
     std::deque<Weather> forced_weather_;   // bare for tester, lagres ikke
     Grid<uint8_t> objects_;
     Grid<uint8_t> explored_;         // M22: 1 = kjent celle

@@ -41,7 +41,8 @@ int Settlement::field_frost_day(int type, int x, int y, int w, int h) const {
 
 bool Settlement::sow_allowed(const Building& b) const {
     const int d = day_of_year();
-    return d >= sow_start_day() && d + types_[b.type].crop_days < frost_day_of(b);   // M18: årets vår og frost
+    return d >= sow_start_day() && d + types_[b.type].crop_days < frost_day_of(b) &&   // M18: årets vår og frost
+           snow_cm_ <= 0;                                                                 // v0.56: ikke i snø
 }
 
 void Settlement::field_day_tick() {

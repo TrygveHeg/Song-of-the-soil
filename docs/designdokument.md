@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.55
+# Song Of The Soil – Designdokument v0.56
 
 *Sist oppdatert: 10. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -212,6 +212,11 @@ Et **kompakt, oppdiktet kontinent** inspirert av norske landskap, ikke en kopi a
   bygd får samme år, og følger regionen: Fjordlandet er vått, Flatbygdene tørrere. Spilleren ser dagens vær og en
   kort varsel (noen dager fram, usikker som i virkeligheten).
 - Været påvirker først og fremst høyonna. Senere kan det styre andre ting (vekst, ras, flom, fiske).
+- **Temperatur og snødekke (v0.56, fra spilletest):** Hver dag har en temperatur ved bygda, fra dalens klima
+  (vinter- og sommertemperatur) med variasjon fra dag til dag. Nedbør faller som snø når det er kuldegrader,
+  ellers som regn. Snøen blir liggende på bakken og smelter bare på dager med plussgrader, fortere jo varmere
+  det er og når det regner på snøen. Mye snø tar derfor lang tid å smelte. Snøen vises på kartet (mer i høyden),
+  og værfeltet viser temperatur og snødybde. Åkrene kan ikke sås før snøen er borte.
 
 ### Høyonn med hesjer
 - Gras som skal bli høy, **slås og henges på hesjer** på slåttenga. Ei hesje er en innretning av staur og streng
@@ -348,6 +353,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.53:** M29 jakt: jegerbu, kjøtt og utjakting. Design: `docs/superpowers/specs/2027-01-08-m29-jakt-design.md`.
 - **v0.54:** M30 lin og klær: linåker, vevstue og klær mot kulda. Design: `docs/superpowers/specs/2027-01-09-m30-lin-og-klaer-design.md`.
 - **v0.55:** M31 sau og ull: sauefjøs, kjøp av sau, lamming, klipping, ull i vevstua. Design: `docs/superpowers/specs/2027-01-10-m31-sau-og-ull-design.md`.
+- **v0.56:** Fra spilletest: daglig temperatur, snø når det er kuldegrader, snødekke som ligger til det smelter på plussgrader, og ingen såing i snø.
 
 ## Åpne spørsmål
 

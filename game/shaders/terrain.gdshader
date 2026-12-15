@@ -12,6 +12,9 @@ uniform sampler2D height_map : filter_linear;
 uniform sampler2DArray ground_tex : filter_linear_mipmap, repeat_enable;
 uniform float tiles_per_texture = 4.0;
 uniform float tile_m = 3.0;
+// v0.56: snødekket ved bygda (cm) og høyden der (m). Høyere opp ligger det mer snø, lavere mindre.
+uniform float snow_cm = 0.0;
+uniform float snow_base_h = 0.0;
 
 // Lagindekser i ground_tex (samme rekkefølge som TEXTURES i build_ground.py)
 const int ENG = 0;
@@ -112,6 +115,14 @@ void fragment() {
 	float shade = 0.55 + 0.6 * clamp(hs, 0.0, 1.0);
 	// Lavfrekvent variasjon så gjentakelsen ikke synes
 	float macro = 0.88 + 0.24 * macro_noise(p * 0.05);
+	// v0.56: snø på bakken – tynt lag gir flekker, fra ca. 20 cm er alt hvitt (ikke på vannet)
+	if (snow_cm > 0.0 && wl > 0.0) {
+		float h = height_at(p, size);
+		float local = snow_cm * max(0.0, 1.0 + (h - snow_base_h) / 400.0);
+		float cover = smoothstep(1.0, 22.0, local + (macro_noise(p * 0.21) - 0.5) * 14.0);
+		vec3 sn = texture(ground_tex, vec3(uv, float(SNO))).rgb;
+		land = mix(land, sn * wl, cover);
+	}
 	vec3 col = land * shade * macro + water;
 	COLOR = vec4(col, 1.0);
 }

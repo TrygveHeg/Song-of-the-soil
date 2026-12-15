@@ -14,6 +14,10 @@ Punkter Trygve noterte under spilletesting (desember 2026). Tas før neste milep
 - [x] **Kornlåven blir ikke fylt.** Folk må flytte korn fra lagerplassene over til kornlåven.
       *Gjort:* under «Varer til lager» flytter folk korn fra lager der det råtner mer til kornlåven eller
       stabburet (minst svinn først, så nærmeste) når det er plass. Kornet bæres fortsatt først til nærmeste lager.
-- [ ] **Snø skal bli liggende på bakken.** Snøen smelter ikke før det er plussgrader, og hvor fort den
+- [x] **Snø skal bli liggende på bakken.** Snøen smelter ikke før det er plussgrader, og hvor fort den
       smelter avhenger av hvor mye det har snødd (snødybde).
+      *Gjort (designdokument v0.56):* daglig temperatur fra dalens klima, nedbør er snø på kuldegrader og
+      regn ellers. Snødekket vokser på snødager og smelter bare på plussgrader (mer når det er varmt eller
+      regner), så mye snø ligger lenger. Snøen vises på kartet (mer i høyden), værlinja viser °C og snødybde,
+      og åkrene sås ikke før snøen er borte. I ekte daler: rundt 1 m snø på det meste, bar mark midt i april.
 - [ ] **Dyrene må bevege seg.** Nå står de bare ved lageret.
