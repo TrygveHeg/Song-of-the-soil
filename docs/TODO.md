@@ -24,3 +24,8 @@ Punkter Trygve noterte under spilletesting (desember 2026). Tas før neste milep
       *Gjort:* kyr og sauer rusler sakte rundt på tunet ved fjøset, på setervollen eller rundt lageret (kyr uten
       fjøs), og går ikke gjennom hus eller ut i vann. Bare visning (`game/scripts/animals_layer.gd`); de står
       stille når spillet er på pause.
+
+- [ ] **Livshistorie for hver person.** Klikk på en person og få en utvidet liste over alt hen har gjort:
+      praktisk arbeid (hvor mange trær hen har hogget, hvor mange tonn stein hen har båret osv.) og andre
+      hendelser, som familierelasjoner. Mest mulig. Det må også gå an å klikke på en død person på
+      kirkegården og se det samme.

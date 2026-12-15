@@ -7,7 +7,7 @@
  {
   "id": "utholdende",
   "name": "Utholdende",
-  "description": "Blir sjeldnere sliten og tåler lange arbeidsdager."
+  "description": "Går raskere og holder ut lenger."
  },
  {
   "id": "flink_med_hendene",
@@ -33,5 +33,10 @@
   "id": "trassig",
   "name": "Trassig",
   "description": "Følger prioriteringene dårligere, men gir seg ikke."
+ },
+ {
+  "id": "sykelig",
+  "name": "Sykelig",
+  "description": "Arvelig svakhet: tåler sult og kulde dårligere og blir seinere frisk."
  }
 ]

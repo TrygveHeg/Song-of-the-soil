@@ -9,7 +9,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 23;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
+constexpr uint32_t kSaveVersion = 24;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
                                        // M11: størrelse, grunnmur, tilstand og vedlikehold; M12: beite (seter bruker fjøsets felt); M13: bro; M14: fisk; M15: humør og sorg;
                                        // M16: flytting (generator, årstall, misfornøyde dager); M17: farenes generator;
                                        // M18: årets karakter; M21: innerster; M22: kjent-kartet; M23: lik og graver; M25: byggevalg og møkk;
@@ -322,6 +322,7 @@ std::vector<uint8_t> Settlement::save() const {
     w.u8(tools_on_ ? 1 : 0); w.f32(tool_wear_acc_);   // M28 (versjon 19)
     w.u8(clothes_on_ ? 1 : 0); w.f32(clothes_wear_acc_);   // M30 (versjon 21)
     w.f32(snow_cm_);   // v0.56 (versjon 23)
+    w.u64(gene_rng_.raw_state()); w.u64(gene_rng_.raw_inc());   // M32 (versjon 24)
     return w.take();
 }
 
@@ -482,6 +483,10 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
         s->snow_cm_ = r.f32();
         if (!(s->snow_cm_ >= 0.f && s->snow_cm_ < 1e5f)) r.fail();
     }
+    if (version >= 24) {   // M32: mutasjonenes generator (eldre lagringer beholder den fra seed)
+        const uint64_t gs = r.u64(), gi2 = r.u64();
+        s->gene_rng_.set_raw(gs, gi2);
+    }
     if (version < 22)   // M31: eldre lagringer har typens vare inne
         for (Building& b : s->buildings_)
             if (b.type >= 0 && b.type < static_cast<int>(s->types_.size())) b.mill_in_good = s->types_[b.type].mill_in;
@@ -509,6 +514,8 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     s->t_healthy_ = trait_index(s->data_, "frisk");
     s->t_strong_ = trait_index(s->data_, "sterk");
     s->t_handy_ = trait_index(s->data_, "flink_med_hendene");
+    s->t_sickly_ = trait_index(s->data_, "sykelig");      // M32
+    s->t_enduring_ = trait_index(s->data_, "utholdende");
     s->block_footprints();   // spilletest: kornlåve og stabbur var gåbare før
     s->pf_ = std::make_unique<Pathfinder>(s->cost_, s->min_cost_);
     s->active_search_ = -1;

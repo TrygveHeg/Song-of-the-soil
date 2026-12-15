@@ -25,6 +25,7 @@ inline constexpr uint64_t kWeatherSeq = 0x5eed0f0a11ULL;  // M10: egen sekvens f
 inline constexpr uint64_t kMigrateSeq = 0x5eedf1777eULL;  // M16: egen sekvens for flyttingens generator
 inline constexpr uint64_t kHazardSeq = 0x5eedf100d5ULL;   // M17: egen sekvens for naturfarenes generator
 inline constexpr uint64_t kYearSeq = 0x5eedfea77eULL;     // M18: egen sekvens for årets karakter
+inline constexpr uint64_t kGeneSeq = 0x5eed9e9e5eULL;     // M32: egen sekvens for mutasjoner
 
 enum class AgentState : uint8_t { Idle = 0, WaitingForPath = 1, Walking = 2, Working = 3, Dead = 4 };
 
@@ -301,6 +302,8 @@ struct SettlementParams {
     int old_age_start = 50, short_lived_years = 10, handy_every = 4;
     float old_age_base = 0.01f, old_age_scale = 7.f;   // dødsrisiko per leveår = base · e^((alder − 50) / scale)
     float frugal_factor = 0.8f, healthy_factor = 0.75f, strong_factor = 0.8f;
+    float sickly_factor = 1.6f, sickly_heal = 0.6f, enduring_speed = 1.1f;   // M32: sykelig, utholdende
+    double mutation_rate = 0.003;                                            // M32: per anlegg per fødsel
     float child_hunger_factor = 0.5f, childhood_hunger_days = 20.f;
 };
 
@@ -556,6 +559,7 @@ public:
     const std::vector<Household>& households() const { return founders_.households; }
     const std::vector<Agent>& agents() const { return agents_; }
     const Valley& valley() const { return *v_; }   // M22
+    const PeopleData& people_data() const { return data_; }   // M32: genenes dominans
     // M24: arbeidsprioriteter
     int work_priority(WorkKind w) const { return work_priority_[static_cast<int>(w)]; }
     void command_set_priority(WorkKind w, int priority);   // utføres neste tick; ugyldig verdi avvises der
@@ -712,6 +716,7 @@ private:
     Pcg32 hazard_rng_;               // M17: egen generator for flom og skred
     bool has_flood_ = false, has_avalanche_ = false;   // M17: dalen har farelag med fare (regnes fra dalen)
     Pcg32 year_rng_;                 // M18: egen generator for årets karakter
+    Pcg32 gene_rng_;                 // M32: mutasjoner (lagres, hashes)
     YearKind year_kind_ = YearKind::Normal;
     void year_day();                 // M18: dag 0: trekk årets karakter
     void init_hazards();
@@ -780,6 +785,7 @@ private:
     int calves_year_ = 0, cows_died_year_ = 0;     // M9: nullstilles dag 0
     // M6: egenskaper med virkning (indeks i traits.json, -1 om de mangler)
     int t_short_ = -1, t_frugal_ = -1, t_healthy_ = -1, t_strong_ = -1, t_handy_ = -1;
+    int t_sickly_ = -1, t_enduring_ = -1;   // M32
 };
 
 }  // namespace sots

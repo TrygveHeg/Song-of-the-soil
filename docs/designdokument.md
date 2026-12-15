@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.56
+# Song Of The Soil – Designdokument v0.57
 
 *Sist oppdatert: 10. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -204,6 +204,12 @@ Et **kompakt, oppdiktet kontinent** inspirert av norske landskap, ikke en kopi a
 - Gener gir **anlegg**, ikke garantier. Uttrykket påvirkes av oppvekst, for eksempel mat i barndommen.
 - **MVP:** 4–6 gener med enkel dominant/recessiv arv.
 - **Senere:** Flere gener, mutasjoner, innavlsrisiko i små og isolerte samfunn, og regionale trekk som utvikler seg over tid.
+- **M32 (v0.57):** Hvert gen har en dominans: *recessivt* (egenskapen bare med to like anlegg, «aa»), *dominant*
+  (ett anlegg er nok) eller *rangert* (utseende: det sterkeste anlegget vises, f.eks. mørkt hår over lyst over rødt).
+  Nye gener: utholdenhet (går raskere), nøysomhet, en sjelden arvelig svakhet (sykelig: tåler sult og kulde dårligere
+  og blir seinere frisk), hårfarge og øyefarge. Grunnleggerne og innflytterne trekker anleggene etter frekvenser som
+  varierer med regionen (Nordkysten mørkere, Fjordlandet flere rødhårede). Ved hver fødsel kan et anlegg mutere (sjelden).
+  Søskenbarn kan gifte seg; i en liten bygd blir arvelig svakhet da vanligere – innavlsrisikoen følger av genene selv.
 
 ## Vær, høyonn og byggeskikk
 
@@ -293,6 +299,7 @@ Etter MVP:
 30. **M29 – Jakt:** Jegerbu i skog og fjell med elg og rein gir kjøtt, ny mat som ikke råtner. Viltet jaktes ned der det jaktes hardt og vokser langsomt tilbake. *(Valgt av Claude i v0.53: matkilde for innlandsbygder, bruker viltlagene som utforskeren gjør kjent.)*
 31. **M30 – Lin og klær:** Linåker gir lin, vevstua gjør 3 lin til 1 klær. Klær på lager gjør at folk fryser 30 % saktere; klærne slites på kalde dager. *(Valgt av Claude i v0.54: kulda tok flest liv i prøvespillingen.)*
 32. **M31 – Sau og ull:** Sauefjøs med sauer som kjøpes for korn, eter lite høy, lammer om sommeren og klippes for ull. Vevstua vever klær av ull som av lin. *(Valgt av Claude i v0.55 etter Trygves spørsmål om flere husdyr.)*
+33. **M32 – Fullt gensystem:** Dominans per gen, flere gener (utholdenhet, nøysomhet, arvelig svakhet, hårfarge, øyefarge), regionale allelfrekvenser og mutasjoner; innavl gir mer arvelig svakhet. *(Valgt av Claude i v0.57 fra parkert-lista etter Trygves ønske om å ta hele lista.)*
 
 ## Regel for endringer
 
@@ -354,6 +361,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.54:** M30 lin og klær: linåker, vevstue og klær mot kulda. Design: `docs/superpowers/specs/2027-01-09-m30-lin-og-klaer-design.md`.
 - **v0.55:** M31 sau og ull: sauefjøs, kjøp av sau, lamming, klipping, ull i vevstua. Design: `docs/superpowers/specs/2027-01-10-m31-sau-og-ull-design.md`.
 - **v0.56:** Fra spilletest: daglig temperatur, snø når det er kuldegrader, snødekke som ligger til det smelter på plussgrader, og ingen såing i snø.
+- **v0.57:** Trygve ba om at hele parkert-lista tas. Krig tas ikke med (visjonen: naturen er motstanderen, ikke fiender); diplomati bare som forholdet til nabolandet i handelen. M32 fullt gensystem.
 
 ## Åpne spørsmål
 

@@ -114,6 +114,7 @@ private:
     PackedStringArray trait_names_;
     PackedStringArray gene_names_;                 // M6: «Styrke» …
     std::vector<PackedStringArray> gene_alleles_;  // «A», «a» per gen
+    std::vector<PackedStringArray> gene_phenotypes_;  // M32: utseendet per anlegg for rangerte gener
     String load_error_;
 };
 

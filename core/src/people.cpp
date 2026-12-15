@@ -23,13 +23,54 @@ bool gene_expressed(const Genome& g, int gene) {
     return gene >= 0 && gene < static_cast<int>(g.genes.size()) && g.genes[gene][0] > 0 && g.genes[gene][1] > 0;
 }
 
+bool gene_expressed(const PeopleData& d, const Genome& g, int gene) {
+    if (gene < 0 || gene >= static_cast<int>(g.genes.size())) return false;
+    const uint8_t dom = gene < static_cast<int>(d.gene_dominance.size()) ? d.gene_dominance[gene] : kGeneRecessive;
+    if (dom == kGeneDominant) return g.genes[gene][0] > 0 || g.genes[gene][1] > 0;
+    if (dom == kGeneRanked) return false;
+    return gene_expressed(g, gene);
+}
+
+int gene_phenotype(const Genome& g, int gene) {
+    if (gene < 0 || gene >= static_cast<int>(g.genes.size())) return 0;
+    return std::min(g.genes[gene][0], g.genes[gene][1]);
+}
+
+int draw_allele(const PeopleData& d, int gene, Pcg32& rng) {
+    const int a = d.gene_allele_counts[gene];
+    const std::vector<float>* f = nullptr;
+    if (d.region >= 0 && gene < static_cast<int>(d.gene_region_freq.size()) &&
+        d.region < static_cast<int>(d.gene_region_freq[gene].size()) &&
+        static_cast<int>(d.gene_region_freq[gene][d.region].size()) == a)
+        f = &d.gene_region_freq[gene][d.region];
+    else if (gene < static_cast<int>(d.gene_freq.size()) && static_cast<int>(d.gene_freq[gene].size()) == a)
+        f = &d.gene_freq[gene];
+    if (!f) return rng.integers(0, a);   // som før M32: like sannsynlige (samme trekk)
+    double sum = 0;
+    for (float x : *f) sum += std::max(0.f, x);
+    if (sum <= 0) return rng.integers(0, a);
+    double u = rng.uniform() * sum;
+    for (int k = 0; k < a; ++k) {
+        u -= std::max(0.f, (*f)[k]);
+        if (u < 0) return k;
+    }
+    return a - 1;
+}
+
+void mutate_genome(const PeopleData& d, Genome& g, double rate, Pcg32& rng) {
+    const size_t n = std::min(g.genes.size(), d.gene_allele_counts.size());
+    for (size_t k = 0; k < n; ++k)
+        for (uint8_t& al : g.genes[k])
+            if (rng.uniform() < rate) al = static_cast<uint8_t>(rng.integers(0, d.gene_allele_counts[k]));
+}
+
 std::vector<int> traits_from_genome(const PeopleData& data, const Genome& g, Pcg32& rng) {
     std::vector<char> has(data.trait_count, 0), by_gene(data.trait_count, 0);
     for (size_t k = 0; k < data.gene_trait.size(); ++k) {
         int t = data.gene_trait[k];
         if (t < 0 || t >= data.trait_count) continue;
         by_gene[t] = 1;
-        if (gene_expressed(g, static_cast<int>(k))) has[t] = 1;
+        if (gene_expressed(data, g, static_cast<int>(k))) has[t] = 1;
     }
     for (int t = 0; t < data.trait_count; ++t)
         if (!by_gene[t] && rng.uniform() < 0.2) has[t] = 1;
@@ -66,8 +107,10 @@ struct Builder {
         p.birth_tick = now - static_cast<int64_t>(age) * kTicksPerLifeYear - rng.integers(0, static_cast<int>(kTicksPerLifeYear));
         p.household = household;
         // Genom: tilfeldige alleler for grunnleggerne; egenskapene følger av genomet (M6)
-        for (int a : d.gene_allele_counts)
-            p.genome.genes.push_back({static_cast<uint8_t>(rng.integers(0, a)), static_cast<uint8_t>(rng.integers(0, a))});
+        for (int k = 0; k < static_cast<int>(d.gene_allele_counts.size()); ++k) {   // M32: etter regionens frekvenser
+            const uint8_t a0 = static_cast<uint8_t>(draw_allele(d, k, rng));
+            p.genome.genes.push_back({a0, static_cast<uint8_t>(draw_allele(d, k, rng))});
+        }
         p.traits = traits_from_genome(d, p.genome, rng);
         f.people.push_back(p);
         f.households[household].members.push_back(p.id);
@@ -100,8 +143,10 @@ std::vector<Person> generate_newcomers(const PeopleData& data, int64_t now_tick,
         else p.first_name = data.female[rng.integers(0, static_cast<int>(data.female.size()))];
         p.birth_tick = now_tick - static_cast<int64_t>(age) * kTicksPerLifeYear -
                        rng.integers(0, static_cast<int>(kTicksPerLifeYear));
-        for (int a : data.gene_allele_counts)
-            p.genome.genes.push_back({static_cast<uint8_t>(rng.integers(0, a)), static_cast<uint8_t>(rng.integers(0, a))});
+        for (int k = 0; k < static_cast<int>(data.gene_allele_counts.size()); ++k) {   // M32
+            const uint8_t a0 = static_cast<uint8_t>(draw_allele(data, k, rng));
+            p.genome.genes.push_back({a0, static_cast<uint8_t>(draw_allele(data, k, rng))});
+        }
         p.traits = traits_from_genome(data, p.genome, rng);
         out.push_back(p);
         return p.id;

@@ -14,7 +14,9 @@ Settlement::Settlement(std::shared_ptr<const Valley> v, const PeopleData& data, 
 
 Settlement::Settlement(std::shared_ptr<const Valley> v, const PeopleData& data, std::vector<BuildingType> types,
                        uint64_t seed, const SettlementParams& p, std::vector<GoodType> goods)
-    : v_(std::move(v)), data_(data), p_(p), rng_(seed), weather_rng_(seed, kWeatherSeq), migrate_rng_(seed, kMigrateSeq), hazard_rng_(seed, kHazardSeq), year_rng_(seed, kYearSeq), types_(std::move(types)), goods_(std::move(goods)) {}
+    : v_(std::move(v)), data_(data), p_(p), rng_(seed), weather_rng_(seed, kWeatherSeq), migrate_rng_(seed, kMigrateSeq), hazard_rng_(seed, kHazardSeq), year_rng_(seed, kYearSeq), gene_rng_(seed, kGeneSeq), types_(std::move(types)), goods_(std::move(goods)) {
+    data_.region = v_ ? v_->region : -1;   // M32: regionens allelfrekvenser
+}
 
 bool Settlement::passable(int x, int y) const { return cost_.inside(x, y) && !std::isinf(cost_(x, y)); }
 
@@ -82,6 +84,8 @@ bool Settlement::start(int origin_x, int origin_y) {
     t_healthy_ = trait_index(data_, "frisk");
     t_strong_ = trait_index(data_, "sterk");
     t_handy_ = trait_index(data_, "flink_med_hendene");
+    t_sickly_ = trait_index(data_, "sykelig");      // M32
+    t_enduring_ = trait_index(data_, "utholdende");
     for (auto& h : founders_.households) { h.home_x = ox_; h.home_y = oy_; }
     workplace_.assign(founders_.people.size(), -1);
     const int home_region = regions_(ox_, oy_);
@@ -612,7 +616,7 @@ void Settlement::update_idle(int id) {
 
 void Settlement::move(int id) {
     Agent& a = agents_[id];
-    float remaining = p_.speed;
+    float remaining = p_.speed * (has_trait(id, t_enduring_) ? p_.enduring_speed : 1.f);   // M32: utholdende
     while (remaining > 0 && a.path_i < a.path.size()) {
         int ix = static_cast<int>(std::floor(a.x)), iy = static_cast<int>(std::floor(a.y));
         float c = cost_.inside(ix, iy) && !std::isinf(cost_(ix, iy)) ? cost_(ix, iy) : 1.f;
@@ -944,6 +948,8 @@ uint64_t Settlement::state_hash() const {
     mix(&hr, sizeof hr);
     const uint64_t yr = year_rng_.raw_state();     // M18
     mix(&yr, sizeof yr);
+    const uint64_t gr = gene_rng_.raw_state();     // M32
+    mix(&gr, sizeof gr);
     mix(&year_kind_, sizeof year_kind_);
     return h;
 }

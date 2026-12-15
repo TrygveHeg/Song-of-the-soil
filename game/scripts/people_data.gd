@@ -19,7 +19,11 @@ static func load_all() -> Dictionary:
 	var traits: Array = _read("res://data/traits.json")
 	var genes: Array = []
 	for g in _read("res://data/genes.json"):
-		genes.append({"id": g["id"], "name": g["name"], "alleles": PackedStringArray(g["alleles"])})
+		# M32: egenskap, dominans, frekvenser og utseende (før M32 ble «trait» ikke sendt videre)
+		genes.append({"id": g["id"], "name": g["name"], "alleles": PackedStringArray(g["alleles"]),
+			"trait": g.get("trait", ""), "dominance": g.get("dominance", "recessiv"),
+			"freq": g.get("freq", []), "region_freq": g.get("region_freq", {}),
+			"phenotypes": PackedStringArray(g.get("phenotypes", []))})
 	return {
 		"male": male,
 		"female": PackedStringArray(names["female"]),

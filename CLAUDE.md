@@ -314,6 +314,11 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `temperature`, `snow_cm`; `terrain.gdshader` har `snow_cm`/`snow_base_h` (`valley_view._update_snow`). Lagringsformat 23.
   Dyr: `animals_layer.gd` (lages i `valley_view._ready`, oppdateres i `_refresh_animals`) tegner kyr og sauer som rusler; bare
   visning. `buildings_layer` tegner ikke lenger dyrene.
+  M32: `PeopleData` har `gene_dominance` (`kGeneRecessive/Dominant/Ranked`), `gene_freq`, `gene_region_freq` og `region` (satt
+  fra dalen i konstruktøren). Bruk `gene_expressed(data, g, gene)` (med dominans); `gene_phenotype` for utseende; `draw_allele`
+  (uten frekvens: samme trekk som før); `mutate_genome` med `gene_rng_` (lagres, hashes). Egenskapene `sykelig` og `utholdende`
+  har virkning (`t_sickly_`, `t_enduring_`). `people_data.gd` sender nå `trait` (før ga genene ingen egenskaper i spillet).
+  Extension: genet har `phenotype`. Lagringsformat 24.
   Vinduer (v0.45): bruk variablene i `valley_view` (`building_text`, `building_title`, `person_text`, `person_title`,
   `build_menu`, `build_bar`, `demolish_button`, `workers_row`, `windows_row`), ikke nodestier, i skript og tester.
   Byggvinduet: `UI/Building/VBox/{Header,Body/Inset/Text,Actions}`; knappene i `Actions` har fast plass. Byggeknapper

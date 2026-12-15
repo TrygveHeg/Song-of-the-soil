@@ -359,10 +359,12 @@ void Settlement::update_needs() {
                           ((heated[founders_.people[id].household] ? p_.cold_heated_days : p_.cold_out_days) * tpd);
         n.warmth = std::clamp(n.warmth, 0.f, 1.f);
         const bool starving = n.hunger >= 1.f, freezing = n.warmth <= 0.f;
-        const float frail = has_trait(static_cast<int>(id), t_healthy_) ? p_.healthy_factor : 1.f;
+        const bool sickly = has_trait(static_cast<int>(id), t_sickly_);   // M32: arvelig svakhet
+        const float frail = (has_trait(static_cast<int>(id), t_healthy_) ? p_.healthy_factor : 1.f) *
+                            (sickly ? p_.sickly_factor : 1.f);
         if (starving) n.health -= frail / (p_.starve_days * tpd);
         if (freezing) n.health -= frail / (p_.freeze_days * tpd);
-        if (n.hunger < 0.8f && n.warmth > 0.3f) n.health += 1.f / (p_.heal_days * tpd);
+        if (n.hunger < 0.8f && n.warmth > 0.3f) n.health += (sickly ? p_.sickly_heal : 1.f) / (p_.heal_days * tpd);
         n.health = std::min(n.health, 1.f);
         if (n.health <= 0.f) {
             n.health = 0.f;

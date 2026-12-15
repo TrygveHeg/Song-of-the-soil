@@ -2182,7 +2182,10 @@ func _show_hover() -> void:
 func genes_text(p: Dictionary) -> String:
 	var parts := []
 	for g in p["genes"]:
-		parts.append("%s %s%s" % [g["name"], g["alleles"], " (uttrykt)" if g["expressed"] else ""])
+		if str(g.get("phenotype", "")) != "":   # M32: utseende (rangert gen)
+			parts.append("%s %s (%s)" % [g["name"], g["alleles"], g["phenotype"]])
+		else:
+			parts.append("%s %s%s" % [g["name"], g["alleles"], " (uttrykt)" if g["expressed"] else ""])
 	return ", ".join(parts)
 
 

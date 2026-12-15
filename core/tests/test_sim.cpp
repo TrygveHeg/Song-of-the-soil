@@ -7115,6 +7115,54 @@ static void test_work_priority() {
     }
 }
 
+// M32: dominans, regionale frekvenser, mutasjoner, sykelig
+static void test_gene_system() {
+    PeopleData d = test_people_data();
+    d.gene_allele_counts = {2, 2, 3};
+    d.gene_trait = {0, -1, -1};
+    d.gene_dominance = {kGeneDominant, kGeneRecessive, kGeneRanked};
+    Genome g;
+    g.genes = {{0, 1}, {0, 1}, {2, 1}};
+    CHECK(gene_expressed(d, g, 0) && !gene_expressed(d, g, 1) && !gene_expressed(d, g, 2));
+    CHECK(gene_phenotype(g, 2) == 1);
+    // Frekvenser: regionen går foran genets egne
+    d.gene_freq = {{}, {0.9f, 0.1f}, {}};
+    d.gene_region_freq = {{}, {{}, {}, {}, {0.1f, 0.9f}}, {}};
+    Pcg32 rng(5);
+    int ones = 0, ones_r = 0;
+    for (int i = 0; i < 4000; ++i) ones += draw_allele(d, 1, rng);
+    d.region = 3;
+    for (int i = 0; i < 4000; ++i) ones_r += draw_allele(d, 1, rng);
+    std::printf("gener: andel «a» %.2f uten region, %.2f på Nordkysten\n", ones / 4000.0, ones_r / 4000.0);
+    CHECK(ones > 300 && ones < 500 && ones_r > 3500);
+    // Mutasjon: rate 0 endrer ingenting, rate 1 trekker alt på nytt
+    Genome m = g;
+    mutate_genome(d, m, 0.0, rng);
+    CHECK(m.genes == g.genes);
+    int changed = 0;
+    for (int i = 0; i < 200; ++i) {
+        Genome k = g;
+        mutate_genome(d, k, 1.0, rng);
+        changed += k.genes != g.genes;
+    }
+    CHECK(changed > 150);
+    // Sykelig: mister helsa fortere når hun sulter
+    PeopleData pd = test_people_data();
+    pd.trait_ids.push_back("sykelig");
+    pd.trait_count = static_cast<int>(pd.trait_ids.size());
+    Settlement s(mild_valley(), pd, default_building_types(), 3, calm_params(10));
+    CHECK(s.start(80, 80));
+    const int sick = static_cast<int>(pd.trait_ids.size()) - 1;
+    s.debug_set_traits(0, {sick});
+    s.debug_set_traits(1, {});
+    for (int t = 0; t < 400; ++t) {
+        for (int id : {0, 1}) s.debug_set_needs(id, Needs{1.f, 1.f, s.needs()[id].health});
+        s.step();
+    }
+    std::printf("sykelig: helse %.3f mot %.3f\n", s.needs()[0].health, s.needs()[1].health);
+    CHECK(s.needs()[0].health < s.needs()[1].health - 0.01f);
+}
+
 // Spilletest: med like prioriteter tas høy fra hesjene og gras fra enga foran kornet når høyet rekker kortere enn maten
 static void test_hay_urgent_first() {
     PeopleData d = test_people_data();
@@ -7362,6 +7410,7 @@ int main() {
     test_field_unreachable();
     test_life_years();
     test_traits_from_genes();
+    test_gene_system();
     test_inherit_genome();
     test_birth();
     test_no_birth_without_bed();

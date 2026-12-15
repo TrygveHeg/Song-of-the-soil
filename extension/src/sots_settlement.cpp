@@ -6,6 +6,8 @@
 
 #include <godot_cpp/core/class_db.hpp>
 
+#include "sots/world.hpp"   // M32: regionnavn for genfrekvensene
+
 namespace godot {
 
 namespace {
@@ -271,7 +273,7 @@ bool SotsSettlement::load_state(const Ref<SotsValley>& valley, const Dictionary&
     }
     // Navnene leses inn i kopier: en mislykket lasting skal ikke røre bosettingen som går
     PackedStringArray old_traits = trait_names_, old_genes = gene_names_;
-    std::vector<PackedStringArray> old_alleles = gene_alleles_;
+    std::vector<PackedStringArray> old_alleles = gene_alleles_, old_pheno = gene_phenotypes_;
     sots::PeopleData pd;
     std::vector<sots::BuildingType> types;
     std::vector<sots::GoodType> goods;
@@ -284,6 +286,7 @@ bool SotsSettlement::load_state(const Ref<SotsValley>& valley, const Dictionary&
         trait_names_ = old_traits;
         gene_names_ = old_genes;
         gene_alleles_ = old_alleles;
+        gene_phenotypes_ = old_pheno;
         load_error_ = String::utf8(error.c_str());
         return false;
     }
@@ -310,6 +313,7 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
     Array genes = data.get("genes", Array());
     gene_names_.clear();
     gene_alleles_.clear();
+    gene_phenotypes_.clear();
     for (int i = 0; i < genes.size(); ++i) {
         Dictionary g = genes[i];
         PackedStringArray alleles = g.get("alleles", PackedStringArray());
@@ -317,6 +321,24 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
         pd.gene_trait.push_back(sots::trait_index(pd, utf8(g.get("trait", ""))));
         gene_names_.push_back(String(g.get("name", "")));
         gene_alleles_.push_back(alleles);
+        // M32: dominans, frekvenser (også per region) og navn på utseendet
+        const String dom = g.get("dominance", "recessiv");
+        pd.gene_dominance.push_back(dom == "dominant" ? sots::kGeneDominant : dom == "rangert" ? sots::kGeneRanked
+                                                                                               : sots::kGeneRecessive);
+        std::vector<float> freq;
+        Array fa = g.get("freq", Array());
+        for (int k = 0; k < fa.size(); ++k) freq.push_back(static_cast<float>(double(fa[k])));
+        pd.gene_freq.push_back(freq);
+        std::vector<std::vector<float>> by_region(sots::region_names().size());
+        Dictionary rf = g.get("region_freq", Dictionary());
+        for (size_t r = 0; r < by_region.size(); ++r) {
+            const String key = String::utf8(sots::region_names()[r].c_str());
+            if (!rf.has(key)) continue;
+            Array ra = rf[key];
+            for (int k = 0; k < ra.size(); ++k) by_region[r].push_back(static_cast<float>(double(ra[k])));
+        }
+        pd.gene_region_freq.push_back(by_region);
+        gene_phenotypes_.push_back(PackedStringArray(g.get("phenotypes", PackedStringArray())));
     }
     ERR_FAIL_COND_V_MSG(pd.male.empty() || pd.female.empty(), false, "SotsSettlement: navnelistene er tomme");
 
@@ -544,7 +566,9 @@ Dictionary SotsSettlement::get_person(int id) const {
             al += known ? gene_alleles_[g][a] : String::num_int64(a);
         }
         gd["alleles"] = al;
-        gd["expressed"] = sots::gene_expressed(p.genome, static_cast<int>(g));
+        gd["expressed"] = sots::gene_expressed(sim_->people_data(), p.genome, static_cast<int>(g));   // M32: dominans
+        const int ph = sots::gene_phenotype(p.genome, static_cast<int>(g));
+        gd["phenotype"] = g < gene_phenotypes_.size() && ph < gene_phenotypes_[g].size() ? gene_phenotypes_[g][ph] : String();
         genes.push_back(gd);
     }
     d["genes"] = genes;

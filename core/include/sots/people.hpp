@@ -27,7 +27,18 @@ struct PeopleData {
     std::vector<std::string> trait_ids;   // M6: id per egenskap (traits.json), f.eks. «kortlivet»
     std::vector<int> gene_allele_counts;  // antall alleler per gen
     std::vector<int> gene_trait;          // M6: egenskap (indeks) som genet gir ved «aa», −1 = ingen
+    // M32: dominans per gen (tom = recessivt for alle), allelfrekvenser (tom = like sannsynlige) og frekvenser per
+    // region (indeks = sots::Region; tom = gene_freq). region settes av bosettingen (dalens region).
+    std::vector<uint8_t> gene_dominance;
+    std::vector<std::vector<float>> gene_freq;
+    std::vector<std::vector<std::vector<float>>> gene_region_freq;
+    int region = -1;
 };
+
+// M32: hvordan et gen uttrykkes
+inline constexpr uint8_t kGeneRecessive = 0;   // egenskapen bare med to «svake» anlegg (begge > 0), som i M6
+inline constexpr uint8_t kGeneDominant = 1;    // ett anlegg > 0 er nok
+inline constexpr uint8_t kGeneRanked = 2;      // utseende: det laveste anlegget (sterkeste) vises; ingen egenskap
 
 struct Genome { std::vector<std::array<uint8_t, 2>> genes; };  // to alleler per gen, én fra hver forelder
 
@@ -66,6 +77,12 @@ std::string patronym(const MaleName& father, Sex child);
 int trait_index(const PeopleData& data, const std::string& id);
 // Genet er uttrykt når begge alleler er recessive (indeks > 0, «aa»)
 bool gene_expressed(const Genome& g, int gene);
+// M32: med genets dominans (rangerte gener er aldri «uttrykt» som egenskap)
+bool gene_expressed(const PeopleData& d, const Genome& g, int gene);
+int gene_phenotype(const Genome& g, int gene);   // M32: rangert gen: anlegget som vises (det laveste)
+int draw_allele(const PeopleData& d, int gene, Pcg32& rng);   // M32: etter (regionens) frekvens
+// M32: hvert anlegg muterer med sannsynlighet rate til et tilfeldig anlegg (egen generator, så arven ellers er lik)
+void mutate_genome(const PeopleData& d, Genome& g, double rate, Pcg32& rng);
 // Egenskaper fra genomet (uttrykte gener) pluss hver egenskap uten gen med 20 % sjanse; sortert
 std::vector<int> traits_from_genome(const PeopleData& data, const Genome& g, Pcg32& rng);
 // Barnet får ett tilfeldig allel fra mor og ett fra far for hvert gen
