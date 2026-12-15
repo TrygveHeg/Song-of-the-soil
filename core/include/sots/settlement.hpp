@@ -182,7 +182,9 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  ClothesOn = 28 /* M30: bygda har klær */, ClothesOff = 29 /* M30: klærne er slitt ut */,
                                  Sheared = 30 /* M31: sauene er klippet, b = ull */,
                                  DepositHint = 31 /* M33: spor av en skjult forekomst, a = indeks */,
-                                 ProspectEmpty = 32 /* M33: skjerpet fant ingenting, a = bygg */ };
+                                 ProspectEmpty = 32 /* M33: skjerpet fant ingenting, a = bygg */,
+                                 BankFound = 33 /* M34: båtene fant fiskebanken, a = kvalitet i % */,
+                                 SkreiArrived = 34 /* M34: skreien er kommet, a = bygg */ };
 struct Event { int64_t tick; EventKind kind; int a, b; };
 
 // Årstider (M5): vår dag 0–59, sommer 60–149, høst 150–209, vinter 210–364. Dag 0 = første vårdag.
@@ -274,6 +276,10 @@ struct SettlementParams {
     // mill_power_ref, aldri saktere enn mill_slowest av full fart
     float mill_min_power = 0.15f, mill_power_ref = 1.f, mill_slowest = 0.25f;
     int fish_radius = 6, fish_min_tiles = 4;
+    // M34: båtene finner banken etter bank_search_trips turer; ekstra fisk per tur = bank_catch × kvalitet,
+    // og i skreisesongen (fra skrei_start_day) skrei_catch × skreifeltets kvalitet
+    int bank_search_trips = 4, skrei_start_day = 300;
+    float bank_catch = 3.f, skrei_catch = 4.f;
     // M29: jakt – vilt innen hunt_radius (minst hunt_min_tiles ruter, snitt hunt_min); hver kjøtt tar hunt_take av viltet
     // for buer innen hunt_share_dist, og viltet vokser hunt_regrow av avstanden opp mot det området gir per dag
     int hunt_radius = 15, hunt_min_tiles = 20, hunt_share_dist = 30;
@@ -375,6 +381,10 @@ public:
     float explored_share() const;
     std::vector<int> known_deposits() const;          // indekser i Valley::deposits
     std::vector<int> deposit_hints() const;           // M33: skjulte forekomster med spor (kjent celle, ikke funnet)
+    bool bank_found() const { return bank_found_; }   // M34
+    int boat_trips() const { return boat_trips_; }
+    bool skrei_season() const;                        // M34: skreisesong og dalen har skreifelt
+    int boat_catch() const;                           // M34: fisk per båttur nå
     bool deposit_known(int i) const;                  // M33: kjent celle og (ikke skjult eller funnet med skjerp)
     int deposit_at(int x, int y) const;               // M33: forekomsten ruta ligger i (-1 = ingen)
     int house_beds_free(const Building& b) const;     // M21: senger − levende − gravide, alle husstander i huset
@@ -441,6 +451,7 @@ public:
     // antall og om flest er hav. fishery_ok er sann for andre typer.
     FishingWater fishing_water(int type, int x, int y, int w = -1, int h = -1) const;
     bool fishery_ok(int type, int x, int y, int w = -1, int h = -1) const;
+    void boat_trip(Building& b);   // M34: en båttur er ferdig – fangst, banken og skreien
     // M26: vannkraft i ruta (0 utenfor elver), sterkeste elverute innen 1 rute fra fotavtrykket, og om et kvernhus kan
     // stå der (mill_ok er sann for andre typer)
     float waterpower_at(int x, int y) const;
@@ -767,6 +778,9 @@ private:
     Grid<uint8_t> objects_;
     Grid<uint8_t> explored_;         // M22: 1 = kjent celle
     std::vector<uint8_t> deposit_found_;   // M33: 1 = skjult forekomst funnet med skjerp (lagres, hashes)
+    int boat_trips_ = 0;          // M34: båtturer i alt (lagres, hashes)
+    bool bank_found_ = false;     // M34: båtene har funnet fiskebanken
+    int skrei_year_ = -1;         // M34: året skreien sist ble meldt
     std::vector<Corpse> corpses_;
     std::array<uint8_t, kWorkKinds> work_priority_{3, 2, 2, 2, 2, 2, 2, 2, 2};   // M24
     mutable int64_t hay_urgent_tick_ = -1;   // avledet: hay_urgent() regnes én gang per tick

@@ -128,6 +128,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M31 (sau og ull): ferdig – sauefjøs, sauer kjøpes for korn, lammer og klippes; vevstua vever også ull.
 - M32 (fullt gensystem): ferdig – dominans, flere gener, regionale frekvenser, mutasjoner.
 - M33 (prospektering): ferdig – halvparten av forekomstene er skjult; utforskeren ser spor, et skjerp finner dem.
+- M34 (båter og havfiske): ferdig – naust ved sjøen, båtene finner fiskebanken, skreisesong om vinteren.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -327,6 +328,12 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `complete()` kaller `prospect(b)` → `Discovery` eller hendelse 32 `ProspectEmpty`; utforskeren gir hendelse 31 `DepositHint`.
   Extension: `get_deposit_hints()`, typer har `prospect`. GDScript: `deposit_hints()`, stiplet «?»-ring i `_draw_markers`.
   Lagringsformat 26 (eldre: det som var kjent, regnes som funnet).
+  M34: `Valley::bank_quality`/`skrei_quality`/`bank_dx`/`bank_dy` (fra kontinentets `fish_features`, uten RNG; 0 uten hav).
+  Typen `naust` er nr. 27 (`fishery` + `boat`, krever `FishingWater::sea`). En båttur (`JobKind::Fish` ved et `boat`-bygg) går
+  gjennom `boat_trip(b)`: `boat_catch()` fisk (1 + `bank_catch` × bank når `bank_found_`, + `skrei_catch` × skrei når `skrei_season()`),
+  `boat_trips_`/`bank_found_`/`skrei_year_` (lagres, hashes). Hendelser 33 `BankFound`, 34 `SkreiArrived`. Extension: typer har `boat`,
+  bygg `boat_out`/`sea_dir`, oversikten `bank_found/bank_quality/skrei_quality/skrei_season/boat_trips/boat_catch`, dalens info
+  `bank_quality/skrei_quality`. GDScript: `boat_lines(o)`, `fishery_lines(b, o)`, `_draw_boathouse`. Lagringsformat 27.
   Livshistorie: `PersonLog` per person (`logs_`, lagres, hashes ikke): `done[JobKind]` (telles i `finish_work`), `carried[Good]`
   (`count_carry` etter hvert tick), `build_ticks`, `walked`, `events` (`LifeKind`, legges inn med `life(id, kind, a)`). Ny
   JobKind krever et navn i `kWork` i `get_life` (static_assert). GDScript: `show_life`, `show_graves`, `life_text`. Format 25.

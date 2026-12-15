@@ -850,6 +850,7 @@ uint64_t Settlement::state_hash() const {
     }
     if (explored_.size()) mix(&explored_[0], explored_.size());   // M22: kjent-kartet
     if (!deposit_found_.empty()) mix(deposit_found_.data(), deposit_found_.size());   // M33
+    mix(&boat_trips_, sizeof boat_trips_); mix(&bank_found_, sizeof bank_found_); mix(&skrei_year_, sizeof skrei_year_);   // M34
     // M10: vær
     const uint64_t wr = weather_rng_.raw_state();
     mix(&wr, sizeof wr);

@@ -1096,8 +1096,11 @@ void Settlement::finish_work(int id) {
     } else if (j.kind == JobKind::Fish) {   // M14
         Building& b = buildings_[j.building];
         --b.fish_reserved;
-        ++b.fish_stack;
-        ++produced_[gi(types_[b.type].catch_good())];
+        if (types_[b.type].boat) boat_trip(b);   // M34: båten kan ta mer enn én fisk
+        else {
+            ++b.fish_stack;
+            ++produced_[gi(types_[b.type].catch_good())];
+        }
         if (types_[b.type].hunt) {   // M29: viltet jaktes ned for alle jegerbuer i nærheten
             const float cx = b.x + b.w * 0.5f, cy = b.y + b.h * 0.5f;
             const float d2 = static_cast<float>(p_.hunt_share_dist) * p_.hunt_share_dist;

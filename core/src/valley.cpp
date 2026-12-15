@@ -418,7 +418,7 @@ Valley generate_valley(const World& w, int cx, int cy, const ValleyParams& p) {
         if (g == kGRock || g == kGThinSoil)
             v.stone[i] = clampf((g == kGRock ? 0.8f : 0.4f) + ((geo == 0 || geo == 1) ? 0.2f : 0.f), 0, 1);
         if (g == kGBog) v.peat[i] = clampf(0.5f + 0.5f * static_cast<float>(nz.fbm(x / 25.0 + 900, y / 25.0, 3)), 0.2f, 1.f);
-        if (v.ocean[i]) v.fish[i] = sample_lin(w.fish, U(x), V(y));
+        if (v.ocean[i]) v.fish[i] = std::max(0.15f, sample_lin(w.fish, U(x), V(y)));   // M34: litt kystfisk i alt hav
         else if (v.lake[i]) v.fish[i] = 0.25f;  // ferskvann (åpent designspørsmål for Flatbygdene)
         else if (v.river[i] && v.flow[i] > 40.f) v.fish[i] = 0.15f + sample_lin(w.salmon, U(x), V(y));
         uint8_t veg = v.vegetation[i];
@@ -475,6 +475,27 @@ Valley generate_valley(const World& w, int cx, int cy, const ValleyParams& p) {
                 }
             v.deposits.push_back({static_cast<uint8_t>(ore_to_dep[k]), x, y, rad, rich});
             ++placed;
+        }
+    }
+    // M34: havet utenfor dalen (ingen tilfeldighet): beste fiskebank og skreifelt fra kontinentets fiskeplasser,
+    // med kvaliteten som faller lineært til 0 ved 80 (bank) eller 40 (skrei) kontinentruter fra feltets kant
+    {
+        bool sea = false;
+        for (size_t i = 0; i < v.ocean.size() && !sea; ++i) sea = v.ocean[i] != 0;
+        constexpr float kBankReach = 80.f, kSkreiReach = 40.f;   // båtene seiler langt etter banken
+        if (sea) {
+            float best_bank = 0.f;
+            for (const FishFeature& f : w.fish_features) {
+                const float dist = std::hypot(static_cast<float>(f.x - cx), static_cast<float>(f.y - cy));
+                const bool bank = f.type == "fiskebank";
+                const float q = f.quality * std::max(0.f, 1.f - std::max(0.f, dist - f.radius) / (bank ? kBankReach : kSkreiReach));
+                if (bank) {
+                    if (q > best_bank) { best_bank = q; v.bank_dx = f.x - cx; v.bank_dy = f.y - cy; }
+                } else {
+                    v.skrei_quality = std::max(v.skrei_quality, q);
+                }
+            }
+            v.bank_quality = best_bank;
         }
     }
     // M33: omtrent halvparten av forekomstene ligger skjult (fast for dalen, ingen tilfeldighet trekkes)

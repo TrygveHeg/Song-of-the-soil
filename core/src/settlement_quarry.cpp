@@ -74,6 +74,7 @@ bool Settlement::fishery_ok(int type, int x, int y, int w, int h) const {
     if (type < 0 || type >= static_cast<int>(types_.size()) || !types_[type].fishery) return true;
     const FishingWater f = fishing_water(type, x, y, w, h);
     if (types_[type].hunt) return f.count >= p_.hunt_min_tiles && f.richness >= p_.hunt_min;   // M29
+    if (types_[type].boat && !f.sea) return false;   // M34: naustet står ved sjøen
     return f.count >= p_.fish_min_tiles && f.richness >= p_.fish_min;
 }
 
@@ -102,6 +103,33 @@ bool Settlement::job_quarry(int id, Building& b) {
 
 bool Settlement::fishing_frozen(const Building& b) const {
     return !types_[b.type].hunt && !b.fish_sea && season() == Season::Winter;   // M29: jakt går hele året
+}
+
+// M34: båtene – skreisesong, fangst per tur og funn av banken
+bool Settlement::skrei_season() const { return v_->skrei_quality > 0.f && day_of_year() >= p_.skrei_start_day; }
+
+int Settlement::boat_catch() const {
+    float n = 1.f;
+    if (bank_found_) n += p_.bank_catch * v_->bank_quality;
+    if (skrei_season()) n += p_.skrei_catch * v_->skrei_quality;
+    return std::max(1, static_cast<int>(std::lround(n)));
+}
+
+void Settlement::boat_trip(Building& b) {
+    const int cap = types_[b.type].stack_capacity;
+    const int n = std::max(1, std::min(boat_catch(), cap - b.fish_stack - b.fish_reserved));
+    b.fish_stack += n;
+    produced_[gi(Good::Fish)] += n;
+    ++boat_trips_;
+    if (!bank_found_ && v_->bank_quality > 0.f && boat_trips_ >= p_.bank_search_trips) {
+        bank_found_ = true;
+        events_.push_back({tick_, EventKind::BankFound, static_cast<int>(std::lround(v_->bank_quality * 100)), 0});
+    }
+    const int year = static_cast<int>(tick_ / kTicksPerYear);
+    if (skrei_season() && skrei_year_ != year) {
+        skrei_year_ = year;
+        events_.push_back({tick_, EventKind::SkreiArrived, b.id, 0});
+    }
 }
 
 // M29: viltet ved jegerbuene vokser tilbake mot det området gir

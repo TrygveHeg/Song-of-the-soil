@@ -27,7 +27,7 @@ std::vector<BuildingType> with_sizes(std::vector<BuildingType> v) {
             {"fjos", kOptFoundation | kOptStone | kOptFloors | kOptManure}, {"fiskebu", kOptFoundation | kOptStone},
             {"utforskerbu", kOptFoundation | kOptStone},
             {"kvernhus", kOptFoundation | kOptStone}, {"sagbruk", kOptFoundation | kOptStone}, {"jegerbu", kOptFoundation | kOptStone},
-            {"vevstue", kOptFoundation | kOptStone},
+            {"vevstue", kOptFoundation | kOptStone}, {"naust", kOptFoundation | kOptStone},
         };
         for (const Opt& o : opts)
             if (t.id == o.id) t.options = o.options;
@@ -247,6 +247,14 @@ const std::vector<BuildingType>& default_building_types() {
             BuildingType s{"skjerp", "Skjerp", 1, 1, 2, 120, 0, false, 0, 0, 0};
             s.prospect = 12;
             return s;
+        }(),
+        [] {   // M34: naust – båt ved sjøen, fisker i kystvannet og på banken utenfor
+            BuildingType n{"naust", "Naust", 3, 2, 14, 300, 2, false, 0, 0, 0};
+            n.fishery = true;
+            n.boat = true;
+            n.fish_ticks = 60;
+            n.stack_capacity = 30;
+            return n;
         }(),
     });
     return t;

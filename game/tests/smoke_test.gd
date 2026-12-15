@@ -67,7 +67,9 @@ func _init() -> void:
 	assert(s.get_building_types()[11]["id"] == "seter" and s.get_building_types()[11]["seter"])
 	assert(s.get_building_types()[12]["id"] == "bro" and s.get_building_types()[12]["bridge"])   # M13
 	assert(not s.get_building_types()[11]["bridge"])
-	assert(s.get_building_types().size() == 27)   # M14: 14, M19: 16, M22: 17, M23: 18, M26: 19, M27: 20, M28: 22, M29: 23, M30: 25, M31: 26, M33: 27
+	assert(s.get_building_types().size() == 28)   # M14: 14, M19: 16, M22: 17, M23: 18, M26: 19, M27: 20, M28: 22, M29: 23, M30: 25, M31: 26, M33: 27, M34: 28
+	assert(s.get_building_types()[27]["id"] == "naust" and s.get_building_types()[27]["boat"])   # M34
+	assert(s.get_overview().has("bank_found") and s.get_overview().has("boat_catch"))
 	assert(s.get_building_types()[26]["id"] == "skjerp" and s.get_building_types()[26]["prospect"] == 12)   # M33
 	assert(s.get_deposit_hints() is PackedInt32Array)
 	assert(s.get_building_types()[22]["id"] == "jegerbu" and s.get_building_types()[22]["hunt"])   # M29

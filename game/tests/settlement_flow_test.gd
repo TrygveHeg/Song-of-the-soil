@@ -313,6 +313,10 @@ func _initialize() -> void:
 	var fish_text := "\n".join(view.fishery_lines({"fish_richness": 0.25, "fish_sea": false, "fish_stack": 3, "fish_capacity": 20}))
 	assert(fish_text.contains("Fiskevann: 25 % (ferskvann, islagt om vinteren)") and fish_text.contains("Fisk i stakken: 3/20"), fish_text)
 	assert("\n".join(view.fishery_lines({"fish_richness": 0.6, "fish_sea": true, "fish_stack": 0, "fish_capacity": 20})).contains("Fiskevann: 60 % (hav)"))
+	# M34: naustet viser banken, skreien og fangsten per tur
+	var bl34 := "\n".join(view.fishery_lines({"boat": true, "fish_richness": 0.6, "fish_sea": true, "fish_stack": 0, "fish_capacity": 30},
+		{"bank_found": true, "bank_quality": 0.48, "skrei_quality": 0.5, "skrei_season": false, "boat_catch": 2}))
+	assert(bl34.contains("Fiskebank: funnet (kvalitet 48 %)") and bl34.contains("Skrei: februar–april") and bl34.contains("Fangst per tur: 2 fisk"), bl34)
 	assert(view.get_place_reason_text("fiskebu", o + Vector2i(5, 0)).begins_with("for lite fiskevann her"))
 	assert(view.overview_text().contains("Fisk: "), view.overview_text())
 	assert(view.resources_text().contains("Fisk: "), view.resources_text())

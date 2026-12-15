@@ -658,7 +658,7 @@ static func meadow_lines(b: Dictionary, day: int) -> Array[String]:
 
 
 ## Fiskebua i byggpanelet (M14): fiskevannet (hav fisker hele året, ferskvann islegges om vinteren) og stakken
-static func fishery_lines(b: Dictionary) -> Array[String]:
+static func fishery_lines(b: Dictionary, o: Dictionary = {}) -> Array[String]:
 	if b.get("hunt", false):   # M29: jegerbu
 		var hunt: Array[String] = ["Vilt: %d %% (fullt: %d %%)" % [roundi(float(b["fish_richness"]) * 100.0),
 			roundi(float(b.get("game_base", 0.0)) * 100.0)]]
@@ -667,6 +667,25 @@ static func fishery_lines(b: Dictionary) -> Array[String]:
 	var water := "hav" if b["fish_sea"] else "ferskvann, islagt om vinteren"
 	var out: Array[String] = ["Fiskevann: %d %% (%s)" % [roundi(float(b["fish_richness"]) * 100.0), water]]
 	out.append("Fisk i stakken: %d/%d" % [b["fish_stack"], b["fish_capacity"]])
+	if b.get("boat", false):   # M34: naustet
+		out.append_array(boat_lines(o))
+	return out
+
+
+## M34: båtene i naustvinduet – banken, skreien og fangsten per tur
+static func boat_lines(o: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	var bank := float(o.get("bank_quality", 0.0))
+	var skrei := float(o.get("skrei_quality", 0.0))
+	if o.get("bank_found", false):
+		out.append("Fiskebank: funnet (kvalitet %d %%)" % roundi(bank * 100.0))
+	elif bank > 0.0:
+		out.append("Fiskebank: ikke funnet ennå (båtene leter, %d turer)" % int(o.get("boat_trips", 0)))
+	else:
+		out.append("Fiskebank: ingen innen rekkevidde")
+	if skrei > 0.0:
+		out.append("Skrei: %s (kvalitet %d %%)" % ["sesong nå" if o.get("skrei_season", false) else "februar–april", roundi(skrei * 100.0)])
+	out.append("Fangst per tur: %d fisk" % int(o.get("boat_catch", 1)))
 	return out
 
 
@@ -784,7 +803,7 @@ func _on_demolish() -> void:
 ## Byggelinja nederst til venstre: kategorier øverst, faste knapper (navn og kostnad) under
 const BUILD_CATEGORIES := [
 	["Bolig og lager", ["lager", "tommerhus", "vedskjul", "kornlave", "stabbur"]],
-	["Mat og dyr", ["aker", "linaker", "slatteng", "hesje", "fjos", "sauefjos", "seter", "fiskebu", "jegerbu", "kvernhus"]],
+	["Mat og dyr", ["aker", "linaker", "slatteng", "hesje", "fjos", "sauefjos", "seter", "fiskebu", "naust", "jegerbu", "kvernhus"]],
 	["Råvarer", ["tommerhogst", "steinbrudd", "sagbruk", "malmgrop", "blesterovn", "vevstue", "utforskerbu", "skjerp"]],
 	["Ferdsel og vern", ["bro", "flomvoll", "skredvoll"]],
 ]
@@ -803,6 +822,7 @@ const BUILD_HELP := {
 	"sauefjos": "Sauer kjøpes for korn, eter lite høy og gir ull om sommeren (til klær i vevstua).",
 	"seter": "Sommerbeite i utmarka, mer melk.",
 	"fiskebu": "Fiske ved hav, innsjø eller elv. Ferskvann fryser om vinteren.",
+	"naust": "Båter ved sjøen. Etter noen turer finner båtene fiskebanken utenfor kysten og får mer fisk; om vinteren kommer skreien.",
 	"jegerbu": "Jakter elg og rein i utforsket skog og fjell og gir kjøtt, som ikke råtner. Viltet tar slutt der det jaktes hardt.",
 	"kvernhus": "Maler 5 korn til 6 mel ved en bekk med fall (se overlegget Vannkraft). Mel råtner ikke. Står om vinteren.",
 	"tommerhogst": "Feller trær i nærheten og gir tømmer.",
@@ -1712,7 +1732,7 @@ func _update_building_panel() -> void:
 	if int(b.get("planks_cost", 0)) > 0 and b["state"] == "tomt":   # M27
 		lines.append("Bord: %d/%d" % [b["planks_delivered"], b["planks_cost"]])
 	if b.get("fishery", false) and b["state"] == "ferdig":
-		lines.append_array(fishery_lines(b))
+		lines.append_array(fishery_lines(b, settlement.get_overview() if b.get("boat", false) else {}))
 	if b.get("mill", false) and b["state"] == "ferdig":   # M26
 		lines.append_array(mill_lines(b))
 	if b.get("graveyard", false):   # M23

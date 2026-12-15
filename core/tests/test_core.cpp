@@ -162,6 +162,9 @@ static void test_valley() {
         const Valley sv = generate_valley(w, st.x, st.y);
         with_dep += !sv.deposits.empty();
         for (const DepositSite& d : sv.deposits) { ++deps; hidden += d.hidden; }   // M33: omtrent halvparten skjult
+        int sea = 0;
+        for (size_t i = 0; i < sv.ocean.size(); ++i) sea += sv.ocean[i] != 0;
+        std::printf("  start (%d, %d): hav %d ruter, fiskebank %.2f, skrei %.2f\n", st.x, st.y, sea, sv.bank_quality, sv.skrei_quality);   // M34
     }
     CHECK(with_dep * 2 >= static_cast<int>(w.starts.size()));
     std::printf("forekomster i startdalene: %d, skjult %d\n", deps, hidden);

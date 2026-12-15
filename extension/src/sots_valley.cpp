@@ -62,6 +62,8 @@ Dictionary SotsValley::get_info() const {
     d["region"] = String::utf8(sots::region_names()[valley_->region].c_str());
     d["tile_m"] = valley_->tile_m;
     d["seed"] = static_cast<int64_t>(valley_->seed);
+    d["bank_quality"] = valley_->bank_quality;   // M34: havet utenfor
+    d["skrei_quality"] = valley_->skrei_quality;
     d["width"] = valley_->w;
     d["height"] = valley_->h;
     return d;

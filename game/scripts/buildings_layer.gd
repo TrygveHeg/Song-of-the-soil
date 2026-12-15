@@ -168,6 +168,8 @@ func _draw_building(b: Dictionary) -> void:
 				_draw_wall(b["type"], r)
 			"fiskebu":
 				_draw_fishery(b, r)
+			"naust":   # M34
+				_draw_boathouse(b, r)
 			"jegerbu":   # M29
 				_draw_hunting_lodge(b, r)
 			"vevstue":   # M30
@@ -457,9 +459,14 @@ func _draw_hunting_lodge(b: Dictionary, r: Rect2) -> void:
 
 func _draw_fishery(b: Dictionary, r: Rect2) -> void:
 	_draw_house(r, SHINGLE, WALL_DARK)
-	var x0 := r.end.x + 0.2
+	_draw_fishery_stack(b, Vector2(r.end.x + 0.2, r.position.y + 0.2))
+
+
+## Fiskehjell med fisk etter hvor full stakken er (fiskebu og naust)
+func _draw_fishery_stack(b: Dictionary, at: Vector2) -> void:
+	var x0 := at.x
 	var x1 := x0 + 1.4
-	var y0 := r.position.y + 0.2
+	var y0 := at.y
 	draw_line(Vector2(x0, y0), Vector2(x0, y0 + 1.2), RACK_POLE, 0.1)
 	draw_line(Vector2(x1, y0), Vector2(x1, y0 + 1.2), RACK_POLE, 0.1)
 	draw_line(Vector2(x0, y0 + 0.1), Vector2(x1, y0 + 0.1), RACK_POLE, 0.08)
@@ -468,6 +475,28 @@ func _draw_fishery(b: Dictionary, r: Rect2) -> void:
 	for i in n:
 		var fx := x0 + 0.2 + 0.2 * i
 		draw_line(Vector2(fx, y0 + 0.15), Vector2(fx, y0 + 0.75), FISH, 0.1)
+
+
+## M34: naust – langt hus med torvtak og en båt i vannet ved siden av, eller ute på sjøen når noen fisker
+func _draw_boathouse(b: Dictionary, r: Rect2) -> void:
+	_draw_house(r, TURF, RIDGE)
+	var dir: Vector2 = b.get("sea_dir", Vector2.RIGHT)
+	var c := r.get_center() + dir * (r.size.length() * 0.5 + 0.8)
+	if b.get("boat_out", false):
+		c = r.get_center() + dir * (r.size.length() * 0.5 + 7.0) + dir.orthogonal() * sin(Time.get_ticks_msec() * 0.0005) * 1.5
+	var ang := dir.angle()
+	var pts := PackedVector2Array()
+	for p in [Vector2(-0.9, 0), Vector2(-0.4, -0.32), Vector2(0.5, -0.3), Vector2(1.0, 0), Vector2(0.5, 0.3), Vector2(-0.4, 0.32)]:
+		pts.append(c + (p as Vector2).rotated(ang))
+	var shadow := PackedVector2Array()
+	for p in pts:
+		shadow.append(p + Vector2(0.08, 0.08))
+	draw_colored_polygon(shadow, ROOF_SHADOW)
+	draw_colored_polygon(pts, LOG)
+	draw_polyline(pts + PackedVector2Array([pts[0]]), WALL_DARK, 0.06)
+	draw_line(c + Vector2(-0.2, 0).rotated(ang), c + Vector2(0.3, 0).rotated(ang), WALL_DARK, 0.08)
+	# Hjellet står på landsiden, motsatt av sjøen
+	_draw_fishery_stack(b, r.get_center() - dir * (r.size.length() * 0.5 + 1.0) - Vector2(0.7, 0.6))
 
 
 ## M26: kvernhus – lite hus med spontak, vasshjul på siden mot bekken, melsekker i stakken

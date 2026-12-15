@@ -63,6 +63,10 @@ struct Valley {
     GridF peat;                  // torv 0..1
     GridF fish;                  // fisk i vann 0..1 (hav, innsjø, elv)
     GridF reindeer, elk;         // vilt 0..1
+    // M34: havet utenfor – beste fiskebank og skreifelt (kvalitet, faller til 0 ved 80 / 40 kontinentruter),
+    // retning dit i kontinentruter (bare visning). 0 når dalen ikke har hav.
+    float bank_quality = 0.f, skrei_quality = 0.f;
+    int bank_dx = 0, bank_dy = 0;
 
     Grid<uint8_t> objects;       // trær og steinblokker (sots/objects.hpp)
     GridF flood_risk;            // M17: flomfare 0..1 (tom = ingen)

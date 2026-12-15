@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.58
+# Song Of The Soil – Designdokument v0.59
 
 *Sist oppdatert: 15. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -35,8 +35,8 @@ Alle nye ideer måles opp mot disse seks. Passer en idé ikke inn i minst én av
 ## Ute av MVP (parkert, ikke glemt)
 
 - Fullt gensystem med mange gener, dominans og mutasjoner. Datamodellen bygges for det allerede i MVP.
-- Prospektering: leting etter skjulte ressurser (malm, fiskeplasser) – malm kom i M33; fiskeplasser kommer med fiskebankene
-- Fiske og båter: båter, fiskebanker og skreifiske (fiskebu fra land kom i M14)
+- Prospektering: leting etter skjulte ressurser (malm, fiskeplasser) – malm kom i M33, fiskeplasser (bankene) i M34
+- Fiske og båter: båter, fiskebanker og skreifiske (fiskebu fra land kom i M14) – kom i M34
 - Flere husdyr enn kyr (geit, sau, gris, hest), slakt og ull; skinn og pels fra jakt (jakt kom i M29, sau og ull i M31)
 - Naturfarer: stormflo, jord- og steinskred (flom og snøskred kom i M17, uår i M18)
 - Utforsking i nabodalene (utforskeren i dalen kom i M22)
@@ -301,6 +301,7 @@ Etter MVP:
 32. **M31 – Sau og ull:** Sauefjøs med sauer som kjøpes for korn, eter lite høy, lammer om sommeren og klippes for ull. Vevstua vever klær av ull som av lin. *(Valgt av Claude i v0.55 etter Trygves spørsmål om flere husdyr.)*
 33. **M32 – Fullt gensystem:** Dominans per gen, flere gener (utholdenhet, nøysomhet, arvelig svakhet, hårfarge, øyefarge), regionale allelfrekvenser og mutasjoner; innavl gir mer arvelig svakhet. *(Valgt av Claude i v0.57 fra parkert-lista etter Trygves ønske om å ta hele lista.)*
 34. **M33 – Prospektering:** Omtrent halvparten av forekomstene i dalen ligger skjult. Valget er fast for dalen (fra dalens seed og forekomstens nummer, ingen tilfeldighet i spillet). Utforskeren ser ikke en skjult forekomst, bare *spor* av den (hendelse og et spørsmålstegn på kartet). Spilleren graver et **skjerp** (1×1 rute, 2 tømmer, kort arbeid, ingen arbeidsplasser) der sporene er. Når skjerpet er ferdig, blir alle skjulte forekomster det når (innen 12 ruter fra forekomstens kant) funnet og kan brukes; ellers kommer meldingen «ingenting funnet». Skjerpet blir stående som en grop og kan rives. Fiskeplasser til havs hører til fiskebankene (neste milepæl). *(Valgt av Claude i v0.58.)*
+35. **M34 – Båter og havfiske:** Dalen arver havet utenfor: den beste fiskebanken og det beste skreifeltet fra kontinentets fiskeplasser, med kvaliteten som faller jevnt til null 80 kontinentruter fra bankens kant (40 for skreifelt), bare når dalen har hav. Omtrent tre av fire kystdaler får en bank. Nytt bygg **naust** (3×2, ved sjøen, 2 fiskere): fiskerne ror ut og fisker i kystvannet som fra ei fiskebu. Banken er ukjent til båtene har vært ute 4 turer; da kommer meldingen «fant en fiskebank» og hver tur gir 1 + 3 × bankens kvalitet fisk. I skreisesongen (dag 300–364, februar–april) gir skreifeltet i tillegg 4 × kvaliteten per tur, med melding når skreien kommer. Sjøen fryser ikke. Båten tegnes ved naustet, og ute på sjøen mens noen fisker. *(Valgt av Claude i v0.59.)*
 
 ## Regel for endringer
 
@@ -364,6 +365,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.56:** Fra spilletest: daglig temperatur, snø når det er kuldegrader, snødekke som ligger til det smelter på plussgrader, og ingen såing i snø.
 - **v0.57:** Trygve ba om at hele parkert-lista tas. Krig tas ikke med (visjonen: naturen er motstanderen, ikke fiender); diplomati bare som forholdet til nabolandet i handelen. M32 fullt gensystem.
 - **v0.58:** M33 prospektering: skjulte forekomster, spor fra utforskeren, skjerp som finner dem.
+- **v0.59:** M34 båter og havfiske: naust, fiskebank som båtene finner, skreisesong om vinteren.
 
 ## Åpne spørsmål
 

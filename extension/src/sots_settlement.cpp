@@ -225,6 +225,12 @@ Dictionary SotsSettlement::get_overview() const {
     d["planks"] = o.planks;   // M27
     d["ore"] = o.ore;         // M28
     d["meat"] = o.meat;       // M29
+    d["bank_found"] = sim_->bank_found();   // M34
+    d["bank_quality"] = sim_->valley().bank_quality;
+    d["skrei_quality"] = sim_->valley().skrei_quality;
+    d["skrei_season"] = sim_->skrei_season();
+    d["boat_trips"] = sim_->boat_trips();
+    d["boat_catch"] = sim_->boat_catch();
     d["flax"] = o.flax;       // M30
     d["clothes"] = o.clothes;
     d["clothes_on"] = o.clothes_on;
@@ -391,6 +397,7 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
         t.fish_ticks = read_int(b, "fish_ticks", 0);
         t.explorer = b.get("explorer", false);   // M22
         t.prospect = b.get("prospect", 0);       // M33
+        t.boat = b.get("boat", false);           // M34
         t.mill = b.get("mill", false);           // M26
         t.mill_ticks = read_int(b, "mill_ticks", 0);
         t.mill_batch = read_int(b, "mill_batch", 0);
@@ -894,6 +901,7 @@ Array SotsSettlement::get_building_types() const {
         d["quarry_good"] = kGoodKeys[static_cast<int>(t.quarry_good)];
         d["explorer"] = t.explorer;               // M22
         d["prospect"] = t.prospect;               // M33
+        d["boat"] = t.boat;                       // M34
         d["graveyard"] = t.graveyard;             // M23
         d["auto"] = t.auto_place;                 // M23: legges ut av bygda selv
         d["guard"] = t.guard == 1 ? "flom" : t.guard == 2 ? "ras" : "";   // M19
@@ -1048,6 +1056,22 @@ Array SotsSettlement::get_buildings() const {
         d["fishery"] = t.fishery;   // M14
         d["explorer"] = t.explorer;   // M22
         d["prospect"] = t.prospect;   // M33
+        d["boat"] = t.boat;           // M34
+        if (t.boat) {   // båten: ute når en fisker er i arbeid; retning mot sjøen fra naustet (bare visning)
+            bool out = false;
+            for (const sots::Agent& a : sim_->agents())
+                out = out || (a.job.kind == sots::JobKind::Fish && a.job.building == b.id && a.state == sots::AgentState::Working);
+            d["boat_out"] = out;
+            const sots::Valley& v = sim_->valley();
+            const float cx = b.x + b.w * 0.5f, cy = b.y + b.h * 0.5f;
+            float sx = 0.f, sy = 0.f;
+            const int r = sim_->params().fish_radius + 2;
+            for (int yy = std::max(0, b.y - r); yy < std::min(v.h, b.y + b.h + r); ++yy)
+                for (int xx = std::max(0, b.x - r); xx < std::min(v.w, b.x + b.w + r); ++xx)
+                    if (v.ocean(xx, yy)) { sx += xx + 0.5f - cx; sy += yy + 0.5f - cy; }
+            const float len = std::sqrt(sx * sx + sy * sy);
+            d["sea_dir"] = len > 0.f ? Vector2(sx / len, sy / len) : Vector2(1, 0);
+        }
         d["graveyard"] = t.graveyard;   // M23
         if (t.graveyard) {   // de gravlagte, eldste grav først
             Array graves;
@@ -1351,6 +1375,13 @@ Array SotsSettlement::take_events() {
                        String::utf8(" under jorda – grav et skjerp der for å finne det");
                 break;
             }
+            case sots::EventKind::BankFound:   // M34
+                text = String::utf8("Båtene fant en fiskebank utenfor kysten (kvalitet ") + String::num_int64(e.a) +
+                       String::utf8(" %) – mer fisk per tur");
+                break;
+            case sots::EventKind::SkreiArrived:   // M34
+                text = String::utf8("Skreien er kommet! Båtene fra ") + building_label(e.a) + String::utf8(" får mye fisk til våren");
+                break;
             case sots::EventKind::ProspectEmpty:   // M33
                 text = String::utf8("Skjerpet fant ingenting");
                 break;
