@@ -75,6 +75,23 @@ func _initialize() -> void:
 		view.advance(1.0 / 60.0)
 	var t: int = view.settlement.get_tick()
 	assert(t > 0)
+	# Jevn gange: på 1× tegnes folk mellom forrige og siste tick
+	view.set_speed(1)
+	var moved := false
+	for k in 40:
+		view.advance(1.0 / 60.0)
+		view._update_settlers()
+		assert(view.draw_pos.size() == view.settlement.get_person_count())
+		if view._tick_step == 1 and view._acc > 0.1 and view._acc < 0.9:
+			for i in view.draw_pos.size():
+				var a: Vector2 = view._tick_prev[i]
+				var b: Vector2 = view._tick_cur[i]
+				if a.distance_to(b) > 0.01 and a.distance_to(b) < 2.0:
+					assert(view.draw_pos[i].distance_to(a.lerp(b, clampf(view._acc, 0.0, 1.0))) < 0.001)
+					moved = true
+	assert(moved, "ingen ble tegnet mellom to tick")
+	view.set_speed(10)
+	t = view.settlement.get_tick()
 	view.select_person(0)
 	assert(view.selected == 0)
 

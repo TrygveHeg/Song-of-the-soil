@@ -80,6 +80,13 @@ const STRIDE := 0.35         # ruter per gangbilde
 const CHILD_AGE := 15.0
 const ELDER_AGE := 60.0
 var _prev_pos := PackedVector2Array()   # forrige posisjon per person (retning og gange)
+## Jevn gange: posisjonene ved forrige og siste tick; figurene tegnes mellom dem etter hvor langt det er til neste
+## tick (_acc). Bare når klokka gikk ett tick sist (på høy fart tegnes de der de er).
+var _tick_prev := PackedVector2Array()
+var _tick_cur := PackedVector2Array()
+var _pos_tick := -1
+var _tick_step := 0
+var draw_pos := PackedVector2Array()    # der folk tegnes denne framen (figurer, bæring, ringer)
 var _dir := PackedInt32Array()          # 0 = øst, så med klokka i steg på 45°
 var _walked := PackedFloat32Array()     # tilbakelagt strekning (gangbilde)
 var _anim_time := 0.0                   # arbeidsbildet veksler med tiden
@@ -616,6 +623,8 @@ func _begin(s: SotsSettlement) -> void:
 	sm.set_shader_parameter("atlas", PEOPLE_ATLAS)
 	settlers.material = sm
 	_prev_pos = PackedVector2Array()
+	_tick_cur = PackedVector2Array()
+	_pos_tick = -1
 	_dir = PackedInt32Array()
 	_walked = PackedFloat32Array()
 	_acc = 0.0
@@ -2286,7 +2295,7 @@ func _draw_preview() -> void:
 func _draw_carry() -> void:
 	if settlement == null:
 		return
-	var pos := settlement.get_positions()
+	var pos := draw_pos if draw_pos.size() == settlement.get_person_count() else settlement.get_positions()
 	var carry := settlement.get_carrying()
 	var goods := settlement.get_carrying_goods()
 	var needs := settlement.get_needs()
@@ -2359,6 +2368,25 @@ func select_person(id: int) -> void:
 	markers.queue_redraw()
 
 
+## Posisjonene mellom forrige og siste tick (jevn gange på lav fart); store hopp tegnes uten mellomsteg
+func smooth_positions(pos: PackedVector2Array) -> PackedVector2Array:
+	var tick: int = settlement.get_tick()
+	if tick != _pos_tick or _tick_cur.size() != pos.size():
+		_tick_step = tick - _pos_tick if _tick_cur.size() == pos.size() else 0
+		_tick_prev = _tick_cur if _tick_cur.size() == pos.size() else pos
+		_tick_cur = pos
+		_pos_tick = tick
+	if _tick_step != 1:
+		return pos
+	var f := clampf(_acc, 0.0, 1.0)
+	var out := PackedVector2Array()
+	out.resize(pos.size())
+	for i in pos.size():
+		var a: Vector2 = _tick_prev[i]
+		out[i] = pos[i] if a.distance_squared_to(pos[i]) > 4.0 else a.lerp(pos[i], f)
+	return out
+
+
 func _update_settlers() -> void:
 	var mm := settlers.multimesh
 	var pos := settlement.get_positions()
@@ -2378,6 +2406,7 @@ func _update_settlers() -> void:
 			_dir[i] = 2   # sør
 			_walked[i] = 0.0
 	_anim_time += get_process_delta_time()
+	draw_pos = smooth_positions(pos)
 	for i in pos.size():
 		if needs[i] & 12:  # død (4) eller på langtur (8, M37): vises ikke
 			mm.set_instance_transform_2d(i, Transform2D(Vector2.ZERO, Vector2.ZERO, pos[i]))
@@ -2399,7 +2428,7 @@ func _update_settlers() -> void:
 		elif age > ELDER_AGE:
 			row += 4
 		var k := 0.6 + 0.4 * minf(age, CHILD_AGE) / CHILD_AGE  # barn er mindre
-		mm.set_instance_transform_2d(i, Transform2D(Vector2(k, 0), Vector2(0, k), pos[i]))
+		mm.set_instance_transform_2d(i, Transform2D(Vector2(k, 0), Vector2(0, k), draw_pos[i]))
 		mm.set_instance_custom_data(i, Color(_dir[i] * 6 + frame, row, 1.0 if i == selected else 0.0, 0.0))
 
 
