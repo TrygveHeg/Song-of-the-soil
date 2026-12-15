@@ -2594,6 +2594,22 @@ func _update_info() -> void:
 		dep_text if dep_text != "" else " ingen"]
 	if neighbour_known and settlement == null:   # M37
 		info.text += "\nUtforsket av utforskeren fra bygda"
+	if settlement == null:
+		info.text += "\n" + check_text(valley.get_check())
+
+
+## Spillbarhet rundt midten av dalen (stein er ukjent før utforskingen, M22, og nevnes ikke)
+func check_text(c: Dictionary) -> String:
+	var lack: Array[String] = []
+	if not c["farm_ok"]:
+		lack.append("dyrkbar jord")
+	if not c["forest_ok"]:
+		lack.append("skog")
+	if not c["water_ok"]:
+		lack.append("vann")
+	if lack.is_empty():
+		return "Rundt midten: jord, skog og vann"
+	return "Rundt midten mangler: " + ", ".join(lack)
 
 
 ## M22: når bygda har utforsket mer, tegnes overlegg, forekomster og infopanel på nytt

@@ -41,6 +41,7 @@ void SotsValley::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_height"), &SotsValley::get_height);
     ClassDB::bind_method(D_METHOD("get_tile_m"), &SotsValley::get_tile_m);
     ClassDB::bind_method(D_METHOD("get_info"), &SotsValley::get_info);
+    ClassDB::bind_method(D_METHOD("get_check", "x", "y"), &SotsValley::get_check, DEFVAL(-1), DEFVAL(-1));
     ClassDB::bind_method(D_METHOD("get_deposits"), &SotsValley::get_deposits);
     ClassDB::bind_method(D_METHOD("get_river_entries"), &SotsValley::get_river_entries);
     ClassDB::bind_method(D_METHOD("get_layer_names"), &SotsValley::get_layer_names);
@@ -53,6 +54,26 @@ void SotsValley::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_layer_image", "name"), &SotsValley::get_layer_image);
     ClassDB::bind_method(D_METHOD("get_layer_preview", "name", "lo", "hi"), &SotsValley::get_layer_preview);
     ClassDB::bind_method(D_METHOD("get_value", "name", "x", "y"), &SotsValley::get_value);
+}
+
+Dictionary SotsValley::get_check(int x, int y) const {
+    sots::ValleyCheckParams p;
+    sots::ValleyCheck c = sots::check_valley(*valley_, x, y, p);
+    Dictionary d;
+    d["farm"] = c.farm;
+    d["forest"] = c.forest;
+    d["water"] = c.water;
+    d["stone"] = c.stone;
+    d["land"] = c.land;
+    d["ok"] = c.ok;
+    d["missing"] = String::utf8(c.missing.c_str());
+    d["radius_m"] = p.radius * valley_->tile_m;
+    d["water_radius_m"] = p.water_radius * valley_->tile_m;
+    d["farm_ok"] = c.farm >= p.min_farm;
+    d["forest_ok"] = c.forest >= p.min_forest;
+    d["water_ok"] = c.water >= p.min_water;
+    d["stone_ok"] = c.stone >= p.min_stone;
+    return d;
 }
 
 Dictionary SotsValley::get_info() const {

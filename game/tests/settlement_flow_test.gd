@@ -64,6 +64,11 @@ func _initialize() -> void:
 	view._update_overlay()
 	assert(not view.overlay.visible and not view.legend.visible)
 
+	# Spillbarhet rundt midten (startstedet for seed 42)
+	var chk: Dictionary = view.valley.get_check()
+	assert(chk["farm_ok"] and chk["forest_ok"] and chk["water_ok"])
+	assert(view.info.text.contains("Rundt midten: jord, skog og vann"))
+
 	assert(view.settle_at(Vector2i(500, 500)))
 	view.set_speed(10)
 	for i in 600:

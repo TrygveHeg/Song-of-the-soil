@@ -25,6 +25,7 @@ public:
     int get_height() const { return valley_->h; }
     double get_tile_m() const { return valley_->tile_m; }
     Dictionary get_info() const;          // cx, cy, region, tile_m, seed
+    Dictionary get_check(int x = -1, int y = -1) const;   // spillbarhet rundt (x, y), standard midten
     Array get_deposits() const;           // [{type, x, y, radius, richness}]
     Array get_river_entries() const;      // [{x, y, flow}]
 

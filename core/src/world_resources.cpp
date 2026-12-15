@@ -372,10 +372,12 @@ void finish_world(World& w, Pcg32& rng, const Noise& nz, const GridF& F, const G
     const int k = 7;
     GridF n_farm = box_blur(w.farmable, 2 * k + 1), n_forest = box_blur(w.forest_density, 2 * k + 1);
     GridF n_water = box_blur(as_float(water), 2 * k + 1), n_stone = box_blur(w.stone, 2 * k + 1);
+    // Dalen dekker bare 3×3 ruter: vannet må ligge høyst to ruter unna for å finnes i eller like ved startdalen
+    GridF near_water = box_blur(as_float(water), 5);
     GridF score(W, H, -1.f);
     for (size_t i = 0; i < h.size(); ++i) {
         bool ok = onland[i] && w.playable[i] && w.slope[i] < 0.2f && n_farm[i] > 0.08f && n_forest[i] > 0.1f &&
-                  n_water[i] > 0.02f && n_stone[i] > 0.03f;
+                  n_water[i] > 0.02f && near_water[i] > 0.f && n_stone[i] > 0.03f;
         if (ok)
             score[i] = 1.4f * n_farm[i] + 0.6f * n_forest[i] + 0.5f * std::min(n_water[i] * 4, 1.f) + 0.3f * n_stone[i];
     }

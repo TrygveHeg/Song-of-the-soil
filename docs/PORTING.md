@@ -22,7 +22,10 @@ Referanse for kartformlene: `prototype/mapgen.py`.
 4. [x] **Tegnforklaring.** *(Gjort: under overleggsvalget vises en fargestripe med lav/høy verdi, eller fargeruter med
    navn for biomer, regioner og bergarter på kartet og grunntyper og vegetasjon i dalen – alle fem er nye eller
    fargelagte overlegg.)*
-5. [ ] Spillbarhetskontroll for dalen: nok dyrkbar jord, skog og vann nær midten når dalen er et foreslått startsted.
+5. [x] **Spillbarhetskontroll for dalen.** *(Gjort: `check_valley(v)` teller dyrkbar jord, skog og stein innen 600 m og
+   vann innen 1,2 km fra midten. Testen lager dalene for alle startstedene til seed 42, 7 og 1234: før var 7 av 24 uten
+   vann; nå krever startstedene vann høyst to kontinentruter unna, og alle 24 består. Dalens infopanel viser
+   «Rundt midten: jord, skog og vann» eller hva som mangler, før bosetting.)*
 6. [ ] Visuelt: bratte fjordlier får litt stripete bekkemønster; strandsonen kan bli finere.
 7. [ ] Utzoomet trelag: tone etter tetthet med mipmaps i stedet for én rute per piksel (kan flimre ved panorering).
 

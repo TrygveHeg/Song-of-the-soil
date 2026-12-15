@@ -561,4 +561,39 @@ std::vector<unsigned char> render_valley(const Valley& v) {
     return rgb;
 }
 
+ValleyCheck check_valley(const Valley& v, int x, int y, const ValleyCheckParams& p) {
+    ValleyCheck c;
+    if (x < 0) x = v.w / 2;
+    if (y < 0) y = v.h / 2;
+    const int r = p.radius, rw = std::max(p.radius, p.water_radius);
+    for (int yy = std::max(0, y - rw); yy <= std::min(v.h - 1, y + rw); ++yy) {
+        for (int xx = std::max(0, x - rw); xx <= std::min(v.w - 1, x + rw); ++xx) {
+            const int dx = xx - x, dy = yy - y, d2 = dx * dx + dy * dy;
+            if (d2 > rw * rw) continue;
+            const size_t i = static_cast<size_t>(yy) * v.w + xx;
+            const bool wet = v.ocean.d[i] || v.lake.d[i] || v.river.d[i];
+            if (wet && d2 <= p.water_radius * p.water_radius) ++c.water;
+            if (wet || d2 > r * r) continue;
+            ++c.land;
+            const uint8_t g = v.ground.d[i];
+            if (g != kGRock && g != kGBog && g != kGBeach && g != kGIce && v.fertility.d[i] >= p.farm_fert &&
+                v.slope.d[i] <= p.farm_slope)
+                ++c.farm;
+            if (v.tree_density.d[i] >= p.forest_min) ++c.forest;
+            if (v.stone.d[i] >= p.stone_min) ++c.stone;
+        }
+    }
+    auto miss = [&](bool lack, const char* name) {
+        if (!lack) return;
+        if (!c.missing.empty()) c.missing += ", ";
+        c.missing += name;
+    };
+    miss(c.farm < p.min_farm, "dyrkbar jord");
+    miss(c.forest < p.min_forest, "skog");
+    miss(c.water < p.min_water, "vann");
+    miss(c.stone < p.min_stone, "stein");
+    c.ok = c.missing.empty();
+    return c;
+}
+
 }  // namespace sots

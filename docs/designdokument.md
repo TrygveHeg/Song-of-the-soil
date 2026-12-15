@@ -133,7 +133,9 @@ Eget ressurskart for fiske, med verdier fra 0 til 1:
 Hvert lag kan vises som eget overlegg: høyde, helning, nedbør, vintertemperatur, vekstsesong, snømengde, fruktbarhet, dyrkbarhet, skogtetthet, mineraler, vilt, vannkraft og fiske. Spilleren skal kunne lese landskapet før bostedet velges.
 
 ### Spillbarhetskontroller
-- Hvert startsted har jord, skog, vann og stein innenfor rekkevidde, og ligger innenfor riksgrensen.
+- Hvert startsted har jord, skog, vann og stein innenfor rekkevidde, og ligger innenfor riksgrensen. Dalen til
+  startstedet har dyrkbar jord, skog og stein innen 600 m og vann innen 1,2 km fra midten (kontinentet krever vann
+  høyst to ruter unna startstedet).
 - Minst to foreslåtte startsteder i hver region.
 - Flatbygdene har ingen kystruter, og klart mest dyrkbar jord av regionene.
 - Hver region har minst én sterk ressurs de andre mangler, slik at handel blir nødvendig.

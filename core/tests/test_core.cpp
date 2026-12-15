@@ -132,6 +132,27 @@ static void test_shape_data() {
     std::printf("grunnformer: %zu innebygde, land %zu -> %zu med kysten flyttet\n", shapes.size(), land_a, land_c);
 }
 
+// Startstedene: jord, skog, vann og stein nær midten av dalen (designdokumentet, spillbarhetskontroller)
+static void test_start_valleys() {
+    int total = 0, good = 0;
+    for (uint64_t seed : {42ull, 7ull, 1234ull}) {
+        GenParams p;
+        p.seed = seed;
+        World w = generate(p);
+        for (auto& s : w.starts) {
+            Valley v = generate_valley(w, s.x, s.y);
+            ValleyCheck c = check_valley(v);
+            ++total;
+            good += c.ok;
+            std::printf("  seed %llu start (%d, %d) region %d: jord %d, skog %d, vann %d, stein %d, land %d %s\n",
+                        static_cast<unsigned long long>(seed), s.x, s.y, s.region, c.farm, c.forest, c.water, c.stone,
+                        c.land, c.ok ? "ok" : ("mangler " + c.missing).c_str());
+        }
+    }
+    std::printf("startdaler: %d av %d spillbare\n", good, total);
+    CHECK(good == total);
+}
+
 // Spillbarhetskontrollene fra designdokumentet, på kart i full størrelse for flere seeds.
 static void test_playability() {
     for (uint64_t seed : {42ull, 7ull, 1234ull}) {
@@ -212,6 +233,7 @@ int main() {
     test_shape_data();
     test_playability();
     test_valley();
+    test_start_valleys();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle tester OK\n");
     return 0;

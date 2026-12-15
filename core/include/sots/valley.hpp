@@ -111,4 +111,20 @@ Valley generate_valley(const World& w, int cx, int cy, const ValleyParams& p = V
 // RGB8-visning av dalen (rad for rad).
 std::vector<unsigned char> render_valley(const Valley& v);
 
+// Spillbarhet: det som finnes innen radius ruter fra (x, y) (standard: midten av dalen). Dyrkbar = land med
+// jord (ikke berg, myr, strand eller is), fruktbarhet ≥ farm_fert og helning ≤ farm_slope; skog = tretetthet ≥
+// forest_min; stein = brytbar stein ≥ stone_min (som steinbruddet). ok når alle fire når minstekravene.
+struct ValleyCheck {
+    int farm = 0, forest = 0, water = 0, stone = 0, land = 0;   // ruter
+    bool ok = false;
+    std::string missing;   // norsk, kommaliste over det som mangler ("" når ok)
+};
+struct ValleyCheckParams {
+    int radius = 200;                 // 600 m
+    int water_radius = 400;           // 1,2 km: vann (bekk, elv, innsjø eller hav)
+    float farm_fert = 0.3f, farm_slope = 0.25f, forest_min = 0.3f, stone_min = 0.2f;
+    int min_farm = 2000, min_forest = 3000, min_water = 1, min_stone = 20;
+};
+ValleyCheck check_valley(const Valley& v, int x = -1, int y = -1, const ValleyCheckParams& p = ValleyCheckParams());
+
 }  // namespace sots
