@@ -1,0 +1,30 @@
+{
+  "_note": "Grunnformer og spesialformer for kontinentkartet (leses av extension ved første kartgenerering; mangler fila eller er den feil, brukes de innebygde i core/src/world.cpp). Koordinater er normaliserte: x 0..1 vest→øst, y 0..1 nord→sør. west = kystlinjen i vest som [y, x]-punkter, north = kysten i nord som [x, y]-punkter (minst to punkter, stigende første tall). add = halvøyer og cut = bukter som kapsler [x0, y0, x1, y1, radius]. Spesialformene har virkning etter navnet (skjærgård, store innsjøer, høyfjellsvidde); her kan bare sannsynligheten endres. Flere eller færre grunnformer endrer hvilke kart et seed gir.",
+  "shapes": [
+    {"name": "rett kyst",
+     "west": [[0, 0.13], [0.3, 0.16], [0.6, 0.12], [1, 0.14]],
+     "north": [[0, 0.07], [0.5, 0.09], [1, 0.06]]},
+    {"name": "diagonal",
+     "west": [[0, 0.42], [0.35, 0.29], [0.7, 0.13], [1, 0.03]],
+     "north": [[0, 0.24], [0.4, 0.14], [0.75, 0.05], [1, 0.02]]},
+    {"name": "stor bukt",
+     "west": [[0, 0.12], [0.5, 0.14], [1, 0.12]],
+     "north": [[0, 0.08], [1, 0.07]],
+     "cut": [[0.0, 0.48, 0.38, 0.60, 0.065]]},
+    {"name": "sørvesthalvøy",
+     "west": [[0, 0.14], [0.5, 0.20], [0.75, 0.27], [1, 0.28]],
+     "north": [[0, 0.10], [0.6, 0.07], [1, 0.05]],
+     "add": [[0.34, 0.62, 0.02, 0.74, 0.075]]},
+    {"name": "nordkapp",
+     "west": [[0, 0.26], [0.45, 0.14], [1, 0.15]],
+     "north": [[0, 0.28], [0.28, 0.26], [0.40, 0.06], [0.48, 0.02], [0.58, 0.05], [0.70, 0.24], [1, 0.22]]},
+    {"name": "smal midje",
+     "west": [[0, 0.10], [0.28, 0.15], [0.50, 0.36], [0.72, 0.15], [1, 0.10]],
+     "north": [[0, 0.07], [1, 0.08]]}
+  ],
+  "features": [
+    {"name": "skjærgård", "probability": 0.5},
+    {"name": "store innsjøer", "probability": 0.6},
+    {"name": "høyfjellsvidde", "probability": 0.5}
+  ]
+}

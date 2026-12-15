@@ -36,6 +36,23 @@ const std::vector<FeatureDef>& builtin_features() {
     return f;
 }
 
+std::string shape_problem(const ShapeDef& s) {
+    if (s.name.empty()) return "grunnformen mangler navn";
+    for (auto* line : {&s.west, &s.north}) {
+        const char* side = line == &s.west ? "west" : "north";
+        if (line->size() < 2) return s.name + ": " + side + " trenger minst to punkter";
+        for (size_t i = 0; i < line->size(); ++i) {
+            auto [a, b] = (*line)[i];
+            if (a < 0 || a > 1 || b < 0 || b > 1) return s.name + ": " + side + " har punkter utenfor 0..1";
+            if (i > 0 && a <= (*line)[i - 1].first) return s.name + ": " + side + " må ha stigende første tall";
+        }
+    }
+    for (auto* caps : {&s.add, &s.cut})
+        for (auto& c : *caps)
+            if (!(c.r > 0)) return s.name + ": en halvøy eller bukt har radius 0 eller mindre";
+    return "";
+}
+
 // ----------------------------------------------------------------------------
 // Hjelpere
 // ----------------------------------------------------------------------------
@@ -242,7 +259,8 @@ World generate(const GenParams& p) {
     wd.seed = p.seed;
 
     // Valg fra seed (samme rekkefølge som prototypen)
-    const auto& shapes = builtin_shapes();
+    const auto& shapes = p.shape_defs && !p.shape_defs->empty() ? *p.shape_defs : builtin_shapes();
+    const auto& feature_defs = p.feature_defs ? *p.feature_defs : builtin_features();
     const ShapeDef* shape = &shapes[0];
     if (p.shape.empty()) {
         shape = &shapes[rng.integers(0, static_cast<int>(shapes.size()))];
@@ -253,7 +271,7 @@ World generate(const GenParams& p) {
     if (p.features_set) {
         wd.features = p.features;
     } else {
-        for (auto& f : builtin_features()) if (rng.uniform() < f.probability) wd.features.push_back(f.name);
+        for (auto& f : feature_defs) if (rng.uniform() < f.probability) wd.features.push_back(f.name);
     }
     wd.shape = shape->name;
     Noise nz(rng);

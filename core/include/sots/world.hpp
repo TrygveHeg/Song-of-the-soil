@@ -28,6 +28,8 @@ struct FeatureDef { std::string name; float probability; };
 
 const std::vector<ShapeDef>& builtin_shapes();
 const std::vector<FeatureDef>& builtin_features();
+// Feil i en grunnform som kommer utenfra (game/data/shapes.json): "" = brukbar
+std::string shape_problem(const ShapeDef& s);
 
 struct GenParams {
     uint64_t seed = 42;
@@ -37,6 +39,9 @@ struct GenParams {
     int lofoten = -1;                   // -1 = velg fra seed, 0 = nei, 1 = ja
     bool features_set = false;          // false = velg fra seed
     std::vector<std::string> features;  // brukes når features_set = true
+    // Grunnformer og spesialformer (fra shapes.json); null = de innebygde. Må leve under generate().
+    const std::vector<ShapeDef>* shape_defs = nullptr;
+    const std::vector<FeatureDef>* feature_defs = nullptr;
 };
 
 struct IslandCut { float t; bool through; float width; };

@@ -5,6 +5,8 @@ extends SceneTree
 func _init() -> void:
 	var w := SotsWorld.new()
 	print("Grunnformer: ", w.get_shape_names())
+	assert(w.shapes_from_json(), "grunnformene ble ikke lest fra data/shapes.json")
+	assert(w.get_shape_names().size() == 6 and w.get_feature_names().size() == 3)
 	w.generate(42, {})
 	var info := w.get_info()
 	print("Info: ", info)

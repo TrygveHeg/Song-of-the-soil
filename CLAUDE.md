@@ -48,7 +48,7 @@ game/          Godot-prosjektet (åpne game/project.godot)
                  save_game.gd (lagringsfiler i user://saves/, M7), ui_drag.gd (flyttbare vinduer), sound_player.gd (lyd, M41),
                  buildings_layer.gd (tegner bygg, tomter, stabler, stokker, åker og ved, M4–M5)
   data/          names.json, traits.json, genes.json, buildings.json (byggtyper, M4),
-                 goods.json (varer, M5)
+                 goods.json (varer, M5), shapes.json (grunnformer og spesialformer for kontinentkartet)
   shaders/       objects.gdshader – trær og steinblokker, people.gdshader – folk (grafikk 1),
                  overlay.gdshader – overleggene i farger, ukjent land i ressursoverleggene (M22),
                  terrain.gdshader – bakketeksturer i dalen (grafikk 2)
@@ -405,6 +405,9 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
   `kat:<nøkkel>` (`CATEGORY_COLORS`, navnene fra `overlay_names(o)`). `OverlayStyle.material(o, navn)` og `fill_legend(legend, o, navn)`.
   Kodelag må ha `hi` = antall kategorier − 1.
+  Grunnformer: `GenParams::shape_defs`/`feature_defs` (null = innebygde), `shape_problem(def)`; extension leser
+  `res://data/shapes.json` én gang (`shape_data()`, faller tilbake på innebygde med advarsel), `shapes_from_json()`.
+  Rekkefølgen og antallet grunnformer er en del av seed-kontrakten (trekket velger indeks).
   Bakgrunn: `scripts/bg_task.gd` (`BG_TASK.run(host, callable, tekst)` → await, tråd + ventevindu). `map_view` har
   `_valley_cache`/`_valley(x, y)`/`prepare_valleys(cells)` og `open_cell_bg`/`open_saved_bg`/`open_neighbour_bg` (UI-veiene;
   `busy` stenger klikk); de synkrone `open_cell`/`open_saved`/`open_neighbour` brukes av testene. Hovedmenyen: `make_preview_bg`.

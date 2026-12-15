@@ -27,6 +27,7 @@ public:
 
     PackedStringArray get_shape_names() const;
     PackedStringArray get_feature_names() const;
+    bool shapes_from_json() const;   // true når grunnformene kom fra data/shapes.json
     PackedStringArray get_layer_names() const;
 
     // Ferdig fargelagt terrengbilde (RGB8)

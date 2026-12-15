@@ -13,7 +13,9 @@ Referanse for kartformlene: `prototype/mapgen.py`.
        «Lager dalkart … 1,2 s»; forhåndsvisningen i hovedmenyen, klikk på kartet, kantknappene og lasting fra
        pausemenyen bruker den. Bygda går videre mens en nabodal lages.)* Gjenstår: lasting fra hovedmenyen og lagringer
        fra et annet kart lager fortsatt kart og dal i hovedtråden; ekte prosent ville kreve fremdrift fra core.
-2. [ ] Grunnformer og spesialformasjoner fra JSON (`game/data/shapes.json`), så de kan justeres uten kompilering.
+2. [x] **Grunnformer og spesialformer fra JSON.** *(Gjort: `game/data/shapes.json` leses av extension første gang et kart
+   lages; feil i fila gir en advarsel og de innebygde formene. Spesialformene har virkning etter navnet, så der kan bare
+   sannsynligheten justeres.)*
 3. [x] **Fargeskalaer på overleggene.** *(Gjort: `shaders/overlay.gdshader` slår gråtonen opp i en fargeskala
    (mengde, høyde, temperatur, vann, grønn, fare, helning, ja/nei) eller én farge per kode; ressurslagene skyggelegger
    ukjent land i samme shader. Fargene står i `scripts/overlay_style.gd`.)*

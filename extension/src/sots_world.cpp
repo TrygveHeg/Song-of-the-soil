@@ -4,6 +4,9 @@
 #include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/packed_float32_array.hpp>
 #include <godot_cpp/variant/array.hpp>
+#include <godot_cpp/classes/file_access.hpp>
+#include <godot_cpp/classes/json.hpp>
+#include <godot_cpp/variant/utility_functions.hpp>
 
 #include "sots/render.hpp"
 
@@ -22,6 +25,80 @@ const char* kBoolLayers[] = {"ocean", "land", "lakes", "river", "playable", "bog
 const char* kCodeLayers[] = {"biome", "geology", "region"};  // heltallskoder, se get_*_names()
 const char* kOreLayers[] = {"ore_iron", "ore_copper", "ore_soapstone", "ore_slate", "ore_lime"};
 
+// Grunnformer og spesialformer fra res://data/shapes.json, lest én gang (trådsikkert: kart lages også i
+// bakgrunnstråder). Mangler fila eller er noe feil, brukes de innebygde, og feilen skrives i loggen.
+struct ShapeData {
+    std::vector<sots::ShapeDef> shapes;
+    std::vector<sots::FeatureDef> features;
+    bool from_json = false;
+    std::string error;
+};
+
+std::vector<std::pair<float, float>> read_points(const Array& a) {
+    std::vector<std::pair<float, float>> v;
+    for (int i = 0; i < a.size(); ++i) {
+        Array pt = a[i];
+        if (pt.size() == 2) v.push_back({float(double(pt[0])), float(double(pt[1]))});
+    }
+    return v;
+}
+
+std::vector<sots::Capsule> read_capsules(const Array& a) {
+    std::vector<sots::Capsule> v;
+    for (int i = 0; i < a.size(); ++i) {
+        Array c = a[i];
+        if (c.size() == 5)
+            v.push_back({float(double(c[0])), float(double(c[1])), float(double(c[2])), float(double(c[3])),
+                         float(double(c[4]))});
+        else
+            v.push_back({0, 0, 0, 0, 0});   // gir feil i shape_problem
+    }
+    return v;
+}
+
+ShapeData load_shape_data() {
+    ShapeData d;
+    const String path = "res://data/shapes.json";
+    if (!FileAccess::file_exists(path)) { d.error = "fant ikke shapes.json"; return d; }
+    Variant root = JSON::parse_string(FileAccess::get_file_as_string(path));
+    if (root.get_type() != Variant::DICTIONARY) { d.error = "shapes.json er ikke gyldig JSON"; return d; }
+    Dictionary r = root;
+    Array shapes = r.get("shapes", Array());
+    for (int i = 0; i < shapes.size(); ++i) {
+        Dictionary s = shapes[i];
+        sots::ShapeDef def;
+        def.name = String(s.get("name", "")).utf8().get_data();
+        def.west = read_points(s.get("west", Array()));
+        def.north = read_points(s.get("north", Array()));
+        def.add = read_capsules(s.get("add", Array()));
+        def.cut = read_capsules(s.get("cut", Array()));
+        std::string err = sots::shape_problem(def);
+        if (!err.empty()) { d.error = "shapes.json: " + err; return d; }
+        d.shapes.push_back(def);
+    }
+    if (d.shapes.empty()) { d.error = "shapes.json har ingen grunnformer"; return d; }
+    Array feats = r.get("features", Array());
+    for (int i = 0; i < feats.size(); ++i) {
+        Dictionary f = feats[i];
+        d.features.push_back({String(f.get("name", "")).utf8().get_data(), float(double(f.get("probability", 0.0)))});
+    }
+    d.from_json = true;
+    return d;
+}
+
+const ShapeData& shape_data() {
+    static const ShapeData d = [] {
+        ShapeData x = load_shape_data();
+        if (!x.from_json) {
+            UtilityFunctions::push_warning(String::utf8(("Grunnformer: " + x.error + " – bruker de innebygde").c_str()));
+            x.shapes = sots::builtin_shapes();
+            x.features = sots::builtin_features();
+        }
+        return x;
+    }();
+    return d;
+}
+
 PackedStringArray to_psa(const std::vector<std::string>& v) {
     PackedStringArray a;
     for (auto& s : v) a.push_back(String::utf8(s.c_str()));
@@ -37,6 +114,7 @@ void SotsWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_info"), &SotsWorld::get_info);
     ClassDB::bind_method(D_METHOD("get_shape_names"), &SotsWorld::get_shape_names);
     ClassDB::bind_method(D_METHOD("get_feature_names"), &SotsWorld::get_feature_names);
+    ClassDB::bind_method(D_METHOD("shapes_from_json"), &SotsWorld::shapes_from_json);
     ClassDB::bind_method(D_METHOD("get_layer_names"), &SotsWorld::get_layer_names);
     ClassDB::bind_method(D_METHOD("get_terrain_image"), &SotsWorld::get_terrain_image);
     ClassDB::bind_method(D_METHOD("get_layer_image", "name"), &SotsWorld::get_layer_image);
@@ -54,6 +132,8 @@ void SotsWorld::_bind_methods() {
 void SotsWorld::generate(int64_t seed, const Dictionary& options) {
     sots::GenParams p;
     p.seed = static_cast<uint64_t>(seed);
+    p.shape_defs = &shape_data().shapes;
+    p.feature_defs = &shape_data().features;
     if (options.has("width")) p.width = options["width"];
     if (options.has("height")) p.height = options["height"];
     if (options.has("erosion_iters")) p.erosion_iters = options["erosion_iters"];
@@ -83,13 +163,15 @@ Dictionary SotsWorld::get_info() const {
 
 PackedStringArray SotsWorld::get_shape_names() const {
     PackedStringArray a;
-    for (auto& s : sots::builtin_shapes()) a.push_back(String::utf8(s.name.c_str()));
+    for (auto& s : shape_data().shapes) a.push_back(String::utf8(s.name.c_str()));
     return a;
 }
 
+bool SotsWorld::shapes_from_json() const { return shape_data().from_json; }
+
 PackedStringArray SotsWorld::get_feature_names() const {
     PackedStringArray a;
-    for (auto& f : sots::builtin_features()) a.push_back(String::utf8(f.name.c_str()));
+    for (auto& f : shape_data().features) a.push_back(String::utf8(f.name.c_str()));
     return a;
 }
 

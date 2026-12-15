@@ -103,6 +103,35 @@ static void test_world_small() {
     CHECK(ocean_west > ocean_east);  // hav i vest, land i øst
 }
 
+// Grunnformer utenfra (shapes.json): en kopi av de innebygde gir samme kart, en endret form et annet
+static void test_shape_data() {
+    for (auto& s : builtin_shapes()) CHECK(shape_problem(s).empty());
+    ShapeDef bad{"feil", {{0, .1f}}, {{0, .1f}, {1, .1f}}, {}, {}};
+    CHECK(!shape_problem(bad).empty());
+    bad.west = {{.5f, .1f}, {.2f, .1f}};
+    CHECK(!shape_problem(bad).empty());
+    GenParams p;
+    p.seed = 7;
+    p.width = 96;
+    p.height = 134;
+    p.erosion_iters = 2;
+    World a = generate(p);
+    std::vector<ShapeDef> shapes = builtin_shapes();
+    std::vector<FeatureDef> feats = builtin_features();
+    p.shape_defs = &shapes;
+    p.feature_defs = &feats;
+    World b = generate(p);
+    CHECK(a.height.d == b.height.d && a.shape == b.shape && a.features == b.features);
+    for (auto& s : shapes) for (auto& pt : s.west) pt.second += 0.1f;   // kysten lenger øst
+    for (auto& f : feats) f.probability = 1.0f;                         // alle spesialformer
+    World c = generate(p);
+    CHECK(c.shape == a.shape && c.features.size() == feats.size());
+    size_t land_a = 0, land_c = 0;
+    for (size_t i = 0; i < a.land.d.size(); ++i) { land_a += a.land.d[i]; land_c += c.land.d[i]; }
+    CHECK(land_c < land_a);
+    std::printf("grunnformer: %zu innebygde, land %zu -> %zu med kysten flyttet\n", shapes.size(), land_a, land_c);
+}
+
 // Spillbarhetskontrollene fra designdokumentet, på kart i full størrelse for flere seeds.
 static void test_playability() {
     for (uint64_t seed : {42ull, 7ull, 1234ull}) {
@@ -180,6 +209,7 @@ int main() {
     test_flood_drains();
     test_distance();
     test_world_small();
+    test_shape_data();
     test_playability();
     test_valley();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
