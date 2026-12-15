@@ -142,6 +142,12 @@ var _life_box: VBoxContainer
 var life_person := -1                         # den som vises (-1 = lista over graver)
 var _cow_price := 60
 var _sheep_price := 20   # M31
+var _animal_prices := {"ku": 60, "sau": 20, "geit": 15, "gris": 25, "hest": 80}   # M35: pris i korn per dyreart
+## M35: dyreartene i fjøsene – entall, flertall og når de får unger
+const ANIMAL_ONE := {"ku": "ku", "sau": "sau", "geit": "geit", "gris": "gris", "hest": "hest"}
+const ANIMAL_MANY := {"ku": "Kyr", "sau": "Sauer", "geit": "Geiter", "gris": "Griser", "hest": "Hester"}
+const ANIMAL_NOTE := {"sau": "Lammer dag 61, klippes dag 71", "geit": "Kje dag 61, melkes som kyr (halvparten)",
+	"gris": "Smågriser dag 61, slaktes ned til to dag 196", "hest": "Føll dag 61; hver hest gjør såing og skurd 10 % raskere"}
 const LOG_MAX := 2000                       # hendelsesloggen: så mange hendelser huskes
 var event_log: Array[Dictionary] = []       # {date, text}, eldste først (siden bygda ble åpnet)
 var log_panel: PanelContainer
@@ -538,6 +544,9 @@ func _begin(s: SotsSettlement) -> void:
 	windows_row.visible = true
 	_cow_price = int(s.get_overview().get("cow_price", 60))   # M21
 	_sheep_price = int(s.get_overview().get("sheep_price", 20))
+	var ov0: Dictionary = s.get_overview()
+	_animal_prices = {"ku": _cow_price, "sau": _sheep_price, "geit": int(ov0.get("goat_price", 15)),
+		"gris": int(ov0.get("pig_price", 25)), "hest": int(ov0.get("horse_price", 80))}
 	refresh_buildings()
 
 
@@ -556,6 +565,12 @@ func resources_text() -> String:
 		text += "   Lin: %d   Klær: %d" % [st["lin"], st["klaer"]]
 	if int(ov.get("sheep", 0)) > 0 or int(ov.get("wool", 0)) > 0:   # M31
 		text += "   Sauer: %d   Ull: %d" % [ov["sheep"], st["ull"]]
+	# M35: geiter, griser, hester og skinn når bygda har noen
+	for pair in [["goats", "Geiter"], ["pigs", "Griser"], ["horses", "Hester"]]:
+		if int(ov.get(pair[0], 0)) > 0:
+			text += "   %s: %d" % [pair[1], ov[pair[0]]]
+	if int(ov.get("hides", 0)) > 0:
+		text += "   Skinn: %d" % st["skinn"]
 	return text
 
 
@@ -619,6 +634,8 @@ func overview_text() -> String:
 		tools_text(o),
 		"Lin: %d, klær: %d" % [o["flax"], o["clothes"]],
 		"Sauer: %d, ull: %d" % [o.get("sheep", 0), o.get("wool", 0)],
+		"Geiter: %d, griser: %d, hester: %d, skinn: %d" % [o.get("goats", 0), o.get("pigs", 0), o.get("horses", 0), o.get("hides", 0)],
+		horse_text(o),
 		clothes_text(o),
 		"Utforsket: %.0f %% av dalen" % (float(o["explored_share"]) * 100.0),
 		"Gravlagte: %d, ubegravde: %d%s" % [o["buried"], o["unburied"],
@@ -689,6 +706,14 @@ static func boat_lines(o: Dictionary) -> Array[String]:
 	return out
 
 
+## M35: hestene i «Bygda»
+static func horse_text(o: Dictionary) -> String:
+	var bonus := float(o.get("horse_bonus", 0.0))
+	if bonus <= 0.0:
+		return "Hester: ingen (hester i stall gjør såing og skurd raskere)"
+	return "Hester: såing og skurd går %d %% raskere" % roundi(bonus * 100.0)
+
+
 ## M28: «Jernverktøy: ja …» / «nei …» i «Bygda»
 static func tools_text(o: Dictionary) -> String:
 	if o.get("tools", false):
@@ -703,7 +728,7 @@ static func clothes_text(o: Dictionary) -> String:
 	return "Klær: nei (klær på lager gjør at folk fryser 30 % saktere)"
 
 
-const GOOD_NAMES := {"korn": "Korn", "mel": "Mel", "tommer": "Tømmer", "bord": "Bord", "myrmalm": "Myrmalm", "jern": "Jern", "lin": "Lin", "klaer": "Klær", "ull": "Ull"}
+const GOOD_NAMES := {"korn": "Korn", "mel": "Mel", "tommer": "Tømmer", "bord": "Bord", "myrmalm": "Myrmalm", "jern": "Jern", "lin": "Lin", "klaer": "Klær", "ull": "Ull", "skinn": "Skinn"}
 
 ## Kvernhus (M26), sagbruk (M27) og blesterovn (M28) i byggpanelet: kraften og farten, varen inne og det ferdige i stakken
 static func mill_lines(b: Dictionary) -> Array[String]:
@@ -803,7 +828,7 @@ func _on_demolish() -> void:
 ## Byggelinja nederst til venstre: kategorier øverst, faste knapper (navn og kostnad) under
 const BUILD_CATEGORIES := [
 	["Bolig og lager", ["lager", "tommerhus", "vedskjul", "kornlave", "stabbur"]],
-	["Mat og dyr", ["aker", "linaker", "slatteng", "hesje", "fjos", "sauefjos", "seter", "fiskebu", "naust", "jegerbu", "kvernhus"]],
+	["Mat og dyr", ["aker", "linaker", "slatteng", "hesje", "fjos", "sauefjos", "geitefjos", "grisehus", "stall", "seter", "fiskebu", "naust", "jegerbu", "kvernhus"]],
 	["Råvarer", ["tommerhogst", "steinbrudd", "sagbruk", "malmgrop", "blesterovn", "vevstue", "utforskerbu", "skjerp"]],
 	["Ferdsel og vern", ["bro", "flomvoll", "skredvoll"]],
 ]
@@ -815,11 +840,14 @@ const BUILD_HELP := {
 	"stabbur": "Lager for korn og mel på steinstolper, uten svinn. Trenger stein.",
 	"aker": "Korn: såes om våren, høstes før frosten.",
 	"linaker": "Lin: såes og høstes som korn, men gir lin til vevstua (6 per rute mot 16 korn).",
-	"vevstue": "Vever 3 lin til 1 klær. Klær på lager gjør at folk fryser 30 % saktere; klærne slites om vinteren.",
+	"vevstue": "Vever 3 lin (eller ull, eller skinn) til 1 klær. Klær på lager gjør at folk fryser 30 % saktere; klærne slites om vinteren.",
 	"slatteng": "Gras til høy: slås om sommeren og henges på hesjer.",
 	"hesje": "Graset tørker til høy på hesja.",
 	"fjos": "Kyr gir ost; trenger høy om vinteren.",
 	"sauefjos": "Sauer kjøpes for korn, eter lite høy og gir ull om sommeren (til klær i vevstua).",
+	"geitefjos": "Geiter kjøpes for korn, eter lite høy og gir litt ost.",
+	"grisehus": "Griser kjøpes for korn og får mange smågriser; om høsten slaktes de til kjøtt.",
+	"stall": "Hester kjøpes for korn og eter som ei ku. Hver hest gjør såing og skurd 10 % raskere.",
 	"seter": "Sommerbeite i utmarka, mer melk.",
 	"fiskebu": "Fiske ved hav, innsjø eller elv. Ferskvann fryser om vinteren.",
 	"naust": "Båter ved sjøen. Etter noen turer finner båtene fiskebanken utenfor kysten og får mer fisk; om vinteren kommer skreien.",
@@ -1250,7 +1278,7 @@ func plan_lines() -> Array[String]:
 	if int(c["store"]) > 0:
 		gives.append("lagerplass %d" % c["store"])
 	if int(c["cows_capacity"]) > 0:
-		gives.append("plass til %d %s" % [c["cows_capacity"], "sauer" if t.get("sheep", false) else "kyr"])   # M31
+		gives.append("plass til %d %s" % [c["cows_capacity"], String(ANIMAL_MANY.get(t.get("animal", "ku"), "Kyr")).to_lower()])   # M31, M35
 	if int(c["hay_capacity"]) > 0:
 		gives.append("høyloft %d" % c["hay_capacity"])
 	if int(c["slots"]) > 0:
@@ -1453,10 +1481,10 @@ const PRIORITY_NAMES := ["Av", "Lav", "Vanlig", "Høy"]
 
 ## Livshistorie: omtrentlig vekt per enhet (kg), for «tonn båret»
 const GOOD_KG := {"tommer": 150, "ved": 20, "korn": 25, "stein": 60, "hoy": 30, "ost": 5, "gras": 25, "fisk": 4,
-	"mel": 25, "bord": 15, "myrmalm": 40, "jern": 10, "kjott": 10, "lin": 8, "klaer": 3, "ull": 5}
+	"mel": 25, "bord": 15, "myrmalm": 40, "jern": 10, "kjott": 10, "lin": 8, "klaer": 3, "ull": 5, "skinn": 5}
 const GOOD_TITLES := {"tommer": "stokker tømmer", "ved": "favner ved", "korn": "sekker korn", "stein": "stein",
 	"hoy": "bører høy", "ost": "oster", "gras": "bører gras", "fisk": "fisk", "mel": "sekker mel", "bord": "bord",
-	"myrmalm": "kurver myrmalm", "jern": "jern", "kjott": "kjøtt", "lin": "lin", "klaer": "klær", "ull": "ull"}
+	"myrmalm": "kurver myrmalm", "jern": "jern", "kjott": "kjøtt", "lin": "lin", "klaer": "klær", "ull": "ull", "skinn": "skinn"}
 
 
 ## Livshistorien (bygges i kode): overskrift, rullbart innhold og «Lukk»
@@ -1701,14 +1729,14 @@ func _update_building_panel() -> void:
 	demolish_button.tooltip_text = reason
 	demolish_button.text = "Avbryt tomta" if b["state"] == "tomt" else "Riv"
 	var can_buy: bool = b["state"] == "ferdig" and b["cows_capacity"] > 0 and not b.get("seter", false)   # M21
-	var fold: bool = b.get("sheep", false)   # M31: sauefjøset kjøper sauer
+	var animal: String = b.get("animal", "ku")   # M31, M35: fjøset kjøper sin dyreart
 	buy_cow_button.visible = can_buy
 	graves_button.visible = b.get("graveyard", false) and b.get("graves", []).size() > 0   # livshistorie
 	if can_buy:
 		var why := settlement.get_buy_cow_reason(_selected_building)
 		buy_cow_button.disabled = why != ""
 		buy_cow_button.tooltip_text = why
-		buy_cow_button.text = "Kjøp %s (%d korn)%s" % ["sau" if fold else "ku", _sheep_price if fold else _cow_price,
+		buy_cow_button.text = "Kjøp %s (%d korn)%s" % [ANIMAL_ONE.get(animal, "ku"), int(_animal_prices.get(animal, _cow_price)),
 			"" if why == "" else " – " + why.to_lower()]
 	var lines: Array[String] = [b["name"], "Status: %s%s" % ["byggetomt" if b["state"] == "tomt" else "ferdig",
 		" (%d×%d)" % [b["w"], b["h"]]]]
@@ -1759,13 +1787,14 @@ func _update_building_panel() -> void:
 	if b.get("seter", false):
 		lines.append_array(seter_lines(b))
 	elif b["cows_capacity"] > 0:
-		var sheep_fold: bool = b.get("sheep", false)   # M31
-		lines.append("%s: %d/%d" % ["Sauer" if sheep_fold else "Kyr", b["cows"], b["cows_capacity"]])
+		var animal_b: String = b.get("animal", "ku")   # M31, M35
+		lines.append("%s: %d/%d" % [ANIMAL_MANY.get(animal_b, "Kyr"), b["cows"], b["cows_capacity"]])
 		if b["state"] == "ferdig":
 			lines.append("Høy: %d/%d" % [b["hay"], b["hay_capacity"]])
-			lines.append("%s i stakken: %d/%d" % ["Ull" if sheep_fold else "Ost", b["cheese_stack"], b["cheese_capacity"]])
-			if sheep_fold:
-				lines.append("Lammer dag 61, klippes dag 71")
+			if int(b["cheese_capacity"]) > 0:
+				lines.append("%s i stakken: %d/%d" % ["Ull" if animal_b == "sau" else "Ost", b["cheese_stack"], b["cheese_capacity"]])
+			if ANIMAL_NOTE.has(animal_b):
+				lines.append(ANIMAL_NOTE[animal_b])
 			if b["hungry_days"] > 0:
 				lines.append("Sulter: %d dager" % b["hungry_days"])
 	if b["hay_rack"]:

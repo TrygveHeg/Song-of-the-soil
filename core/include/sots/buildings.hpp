@@ -17,6 +17,9 @@ enum BuildOption : int { kOptFoundation = 1, kOptStone = 2, kOptFloors = 4, kOpt
 constexpr int kOptAll = kOptFoundation | kOptStone | kOptFloors | kOptManure | kOptPlanks;
 
 // Fra game/data/buildings.json (sendt inn fra Godot); default_building_types() har samme verdier
+// M35: dyrearten i et fjøs (kyr er de eneste som kan bli løse og gå til seters)
+enum class Animal : uint8_t { Cow = 0, Sheep = 1, Goat = 2, Pig = 3, Horse = 4 };
+
 struct BuildingType {
     std::string id, name;
     int w = 1, h = 1;
@@ -42,6 +45,8 @@ struct BuildingType {
     bool meadow = false;
     int cows_capacity = 0, hay_capacity = 0, milk_ticks = 0;
     bool sheep = false;   // M31: sauefjøs – «kyrne» er sauer: lite høy, lam, ull i stakken i stedet for ost
+    Animal animal = Animal::Cow;   // M35: dyrearten i fjøset (sheep == (animal == Sheep))
+    Good stack_good() const { return animal == Animal::Sheep ? Good::Wool : Good::Cheese; }   // fjøsets stakk
     // M10: hesje (slått gras henges her og tørker; hay_capacity er plassen på hesja)
     bool hay_rack = false;
     // M12: seter (fjøs i utmarka uten høy: kyrne er der om sommeren, budeiene yster)
@@ -61,6 +66,8 @@ struct BuildingType {
     Good mill_in = Good::Grain, mill_out = Good::Flour;
     bool mill_alt = false;          // M31: tar også mill_in2 (vevstua: ull) når mill_in mangler
     Good mill_in2 = Good::Grain;
+    bool mill_alt3 = false;         // M35: tar også mill_in3 (vevstua: skinn) når de to andre mangler
+    Good mill_in3 = Good::Grain;
     bool mill_water = true;   // M28: blesterovnen har ikke vasshjul (står hvor som helst, går om vinteren)
     bool graveyard = false;           // M23: gravplass – én grav per rute
     bool auto_place = false;          // M23: plasseres bare av bygda selv (ikke i byggemenyen, kan ikke rives)

@@ -18,7 +18,14 @@ const char* kSeasonNames[] = {"vår", "sommer", "høst", "vinter"};
 const int kSeasonStart[] = {0, 60, 150, 210};
 const char* kSeasonEvents[] = {"Våren er kommet", "Sommeren er kommet", "Høsten er kommet", "Vinteren er kommet"};
 const char* kDeathCauses[] = {"", "sult", "kulde", "sult og kulde", "alderdom", "flyttet", "snøskred"};   // M16: flyttet, M17: snøskred
-const char* kGoodKeys[] = {"tommer", "ved", "korn", "stein", "hoy", "ost", "gras", "fisk", "mel", "bord", "myrmalm", "jern", "kjott", "lin", "klaer", "ull"};
+const char* kGoodKeys[] = {"tommer", "ved", "korn", "stein", "hoy", "ost", "gras", "fisk", "mel", "bord", "myrmalm", "jern", "kjott", "lin", "klaer", "ull", "skinn"};
+// M35: dyreartene (sots::Animal): nøkkel, entall, flertall, unge (entall/flertall), bygg
+const char* kAnimalKeys[] = {"ku", "sau", "geit", "gris", "hest"};
+const char* kAnimalOne[] = {"en ku", "en sau", "ei geit", "en gris", "en hest"};
+const char* kAnimalMany[] = {"kyr", "sauer", "geiter", "griser", "hester"};
+const char* kYoungOne[] = {"En kalv", "Et lam", "Et kje", "En smågris", "Et føll"};
+const char* kYoungMany[] = {" kalver", " lam", " kje", " smågriser", " føll"};
+const char* kBarnNames[] = {"Fjøset", "Sauefjøset", "Geitefjøset", "Grisehuset", "Stallen"};
 static_assert(sizeof(kGoodKeys) / sizeof(kGoodKeys[0]) == sots::kGoodCount, "én nøkkel per vare");
 // Varselgrenser for varsellinja og fargene: sulten/fryser før helsen faller
 constexpr float kHungryAt = 0.9f, kFreezingAt = 0.25f;
@@ -118,14 +125,15 @@ void SotsSettlement::buy_cow(int building_id) {
 
 String SotsSettlement::get_buy_cow_reason(int building_id) const {
     if (!ready()) return String::utf8("Ingen bygd");
-    const bool fold = building_id >= 0 && building_id < static_cast<int>(sim_->buildings().size()) &&
-                      sim_->building_types()[sim_->buildings()[building_id].type].sheep;   // M31
+    const bool valid = building_id >= 0 && building_id < static_cast<int>(sim_->buildings().size());
+    const sots::BuildingType* bt = valid ? &sim_->building_types()[sim_->buildings()[building_id].type] : nullptr;
+    const int k = bt ? static_cast<int>(bt->animal) : 0;   // M31, M35: dyrearten
     switch (sim_->buy_cow_problem(building_id)) {
         case 0: return String();
-        case 2: return String::utf8(fold ? "Sauefjøset er fullt" : "Fjøset er fullt");
+        case 2: return String::utf8(kBarnNames[k]) + String::utf8(" er fullt");
         case 3: return String::utf8("For lite korn på lager (trenger ") +
-                       String::num_int64(fold ? sim_->params().sheep_price : sim_->params().cow_price) + ")";
-        case 4: return String::utf8(fold ? "Ingen sauer til salgs om vinteren" : "Ingen kyr til salgs om vinteren");
+                       String::num_int64(bt ? sim_->animal_price(*bt) : sim_->params().cow_price) + ")";
+        case 4: return String::utf8("Ingen ") + String::utf8(kAnimalMany[k]) + String::utf8(" til salgs om vinteren");
         default: return String::utf8("Bare et ferdig fjøs kan kjøpe kyr");
     }
 }
@@ -235,6 +243,11 @@ Dictionary SotsSettlement::get_overview() const {
     d["clothes"] = o.clothes;
     d["clothes_on"] = o.clothes_on;
     d["sheep"] = o.sheep;     // M31
+    d["goats"] = o.goats;     // M35
+    d["pigs"] = o.pigs;
+    d["horses"] = o.horses;
+    d["hides"] = o.hides;
+    d["horse_bonus"] = o.horse_bonus;
     d["wool"] = o.wool;
     d["clothes_per_day"] = o.clothes_per_day;
     d["iron"] = o.iron;
@@ -259,6 +272,9 @@ Dictionary SotsSettlement::get_overview() const {
     d["year_kind"] = o.year_kind;                   // M18
     d["cow_price"] = sim_->params().cow_price;      // M21
     d["sheep_price"] = sim_->params().sheep_price;  // M31
+    d["goat_price"] = sim_->params().goat_price;    // M35
+    d["pig_price"] = sim_->params().pig_price;
+    d["horse_price"] = sim_->params().horse_price;
     d["flood_exposed"] = o.flood_exposed;           // M17
     d["avalanche_exposed"] = o.avalanche_exposed;
     return d;
@@ -394,6 +410,15 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
         t.fishery = b.get("fishery", false);     // M14
         t.hunt = b.get("hunt", false);           // M29
         t.sheep = b.get("sheep", false);         // M31
+        if (t.sheep) t.animal = sots::Animal::Sheep;
+        if (b.has("animal")) {   // M35: "ku", "sau", "geit", "gris", "hest"
+            int found = -1;
+            for (int k = 0; k < 5; ++k)
+                if (String(b["animal"]) == kAnimalKeys[k]) found = k;
+            ERR_FAIL_COND_V_MSG(found < 0, false, "SotsSettlement: ukjent dyreart");
+            t.animal = static_cast<sots::Animal>(found);
+            t.sheep = t.animal == sots::Animal::Sheep;
+        }
         t.fish_ticks = read_int(b, "fish_ticks", 0);
         t.explorer = b.get("explorer", false);   // M22
         t.prospect = b.get("prospect", 0);       // M33
@@ -403,7 +428,7 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
         t.mill_batch = read_int(b, "mill_batch", 0);
         t.mill_yield = read_int(b, "mill_yield", 0);
         t.mill_in_capacity = read_int(b, "mill_in_capacity", 0);
-        for (const char* key : {"mill_in", "mill_out", "quarry_good", "field_crop", "mill_in2"}) {   // M27: hva vasshjulet tar inn og gir ut; M28: bruddets vare
+        for (const char* key : {"mill_in", "mill_out", "quarry_good", "field_crop", "mill_in2", "mill_in3"}) {   // M27: hva vasshjulet tar inn og gir ut; M28: bruddets vare
             if (!b.has(key)) continue;
             int found = -1;
             for (int g = 0; g < sots::kGoodCount; ++g)
@@ -411,8 +436,9 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
             ERR_FAIL_COND_V_MSG(found < 0, false, "SotsSettlement: ukjent vare i mill_in/mill_out/quarry_good/field_crop");
             const std::string k(key);
             (k == "mill_in" ? t.mill_in : k == "mill_out" ? t.mill_out : k == "quarry_good" ? t.quarry_good
-             : k == "mill_in2" ? t.mill_in2 : t.field_crop) = static_cast<sots::Good>(found);
+             : k == "mill_in2" ? t.mill_in2 : k == "mill_in3" ? t.mill_in3 : t.field_crop) = static_cast<sots::Good>(found);
             if (k == "mill_in2") t.mill_alt = true;   // M31: vevstua tar også ull
+            if (k == "mill_in3") t.mill_alt3 = true;  // M35: og skinn
         }
         t.graveyard = b.get("graveyard", false);   // M23
         t.auto_place = b.get("auto", false);
@@ -800,7 +826,7 @@ String SotsSettlement::task_text(int id) const {
                                                                            : st.quarry ? st.quarry_good
                                                                            : st.fishery ? st.catch_good()
                                                                            : st.mill ? st.mill_out
-                                                                           : st.cows_capacity > 0 ? (st.sheep ? sots::Good::Wool : sots::Good::Cheese)
+                                                                           : st.cows_capacity > 0 ? st.stack_good()
                                                                                                   : sots::Good::Firewood)).to_lower() +
                    " fra " + building_label(j.building);
         }
@@ -895,6 +921,7 @@ Array SotsSettlement::get_building_types() const {
         d["fishery"] = t.fishery;                 // M14
         d["hunt"] = t.hunt;                       // M29
         d["sheep"] = t.sheep;                     // M31
+        d["animal"] = kAnimalKeys[static_cast<int>(t.animal)];   // M35
         d["field_crop"] = kGoodKeys[static_cast<int>(t.field_crop)];   // M30
         d["mill"] = t.mill;                       // M26
         d["mill_water"] = t.mill_water;           // M28
@@ -1106,6 +1133,7 @@ Array SotsSettlement::get_buildings() const {
         d["fish_sea"] = b.fish_sea;
         d["hunt"] = t.hunt;            // M29
         d["sheep"] = t.sheep;          // M31
+        d["animal"] = kAnimalKeys[static_cast<int>(t.animal)];   // M35
         d["field_crop"] = kGoodKeys[static_cast<int>(t.field_crop)];   // M30
         d["game_base"] = b.game_base;
         d["mill"] = t.mill;   // M26
@@ -1254,9 +1282,9 @@ bool SotsSettlement::is_game_over() const { return ready() && sim_->game_over();
 Array SotsSettlement::take_events() {
     Array out;
     if (!ready()) return out;
-    auto is_fold = [&](int id) {   // M31: hendelsen gjelder et sauefjøs
-        return id >= 0 && id < static_cast<int>(sim_->buildings().size()) &&
-               sim_->building_types()[sim_->buildings()[id].type].sheep;
+    auto animal_of = [&](int id) {   // M31, M35: dyrearten i fjøset hendelsen gjelder (0 = ku)
+        return id >= 0 && id < static_cast<int>(sim_->buildings().size())
+                   ? static_cast<int>(sim_->building_types()[sim_->buildings()[id].type].animal) : 0;
     };
     for (const sots::Event& e : sim_->take_events()) {
         String text;
@@ -1282,15 +1310,12 @@ Array SotsSettlement::take_events() {
                        " har giftet seg";
                 break;
             case sots::EventKind::Calves:
-                if (is_fold(e.a))   // M31
-                    text = e.b == 1 ? String::utf8("Et lam ble født i ") + building_label(e.a)
-                                    : String::num_int64(e.b) + String::utf8(" lam ble født i ") + building_label(e.a);
-                else
-                    text = e.b == 1 ? String::utf8("En kalv ble født i ") + building_label(e.a)
-                                    : String::num_int64(e.b) + String::utf8(" kalver ble født i ") + building_label(e.a);
+                text = e.b == 1 ? String::utf8(kYoungOne[animal_of(e.a)]) + String::utf8(" ble født i ") + building_label(e.a)
+                                : String::num_int64(e.b) + String::utf8(kYoungMany[animal_of(e.a)]) + String::utf8(" ble født i ") +
+                                      building_label(e.a);   // M31, M35
                 break;
             case sots::EventKind::CowDied:
-                text = e.a >= 0 ? String::utf8(is_fold(e.a) ? "En sau døde av sult i " : "En ku døde av sult i ") + building_label(e.a)
+                text = e.a >= 0 ? String::utf8(kAnimalOne[animal_of(e.a)]).capitalize() + String::utf8(" døde av sult i ") + building_label(e.a)
                                 : String::utf8("En ku uten fjøs døde av sult");
                 break;
             case sots::EventKind::HayRotted:   // M10
@@ -1375,6 +1400,10 @@ Array SotsSettlement::take_events() {
                        String::utf8(" under jorda – grav et skjerp der for å finne det");
                 break;
             }
+            case sots::EventKind::Slaughtered:   // M35
+                text = String::utf8("Høstslakt: ") + String::num_int64(e.a) + String::utf8(e.a == 1 ? " dyr ga " : " dyr ga ") +
+                       String::num_int64(e.b) + String::utf8(" kjøtt");
+                break;
             case sots::EventKind::BankFound:   // M34
                 text = String::utf8("Båtene fant en fiskebank utenfor kysten (kvalitet ") + String::num_int64(e.a) +
                        String::utf8(" %) – mer fisk per tur");
@@ -1392,7 +1421,7 @@ Array SotsSettlement::take_events() {
                 text = String::utf8("Bygda la ut ") + building_label(e.a).to_lower();
                 break;
             case sots::EventKind::CowBought:   // M21
-                text = String::utf8(is_fold(e.a) ? "Kjøpte en sau til " : "Kjøpte en ku til ") + building_label(e.a) + String::utf8(" for ") +
+                text = String::utf8("Kjøpte ") + String::utf8(kAnimalOne[animal_of(e.a)]) + String::utf8(" til ") + building_label(e.a) + String::utf8(" for ") +
                        String::num_int64(e.b) + String::utf8(" korn");
                 break;
             case sots::EventKind::YearOmen:   // M18

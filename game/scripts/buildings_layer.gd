@@ -71,7 +71,8 @@ const ROOF_SHADOW := Color(0, 0, 0, 0.28)
 ## Grafikk 4: varer og kyr (tools/blender/build_items.py), 64 px = én rute; kolonne = vare, rad = mengde ¼–full
 ## (for kua fargevariant). Åker og eng (tools/blender/build_fields.py): 256 px = 4×4 ruter, sømløse.
 const ITEMS := preload("res://assets/items_atlas.png")
-enum Item { TIMBER, FIREWOOD, GRAIN, STONE, HAY, CHEESE, FISH, COW, FLOUR, PLANKS, ORE, IRON, MEAT, FLAX, CLOTHES, WOOL, SHEEP }
+enum Item { TIMBER, FIREWOOD, GRAIN, STONE, HAY, CHEESE, FISH, COW, FLOUR, PLANKS, ORE, IRON, MEAT, FLAX, CLOTHES, WOOL, SHEEP,
+	HIDE, GOAT, PIG, HORSE }   # M35: skinn og tre nye dyr (kolonne 17–20)
 # Grafikk 5: lange bygg som sømløse striper (tools/blender/build_structures.py), 64 px per rute, 4 ruter langs lengden.
 # <navn>_ns: (bredde + 1) ruter bred, stripa til venstre; <navn>_ew: (bredde + 1) ruter høy, stripa øverst.
 const STRUCT_DIR := "res://assets/structures/"
@@ -160,6 +161,15 @@ func _draw_building(b: Dictionary) -> void:
 				_draw_byre(b, r)
 			"sauefjos":   # M31
 				_draw_fold(b, r)
+			"geitefjos":   # M35: som sauefjøset, ost ved døra
+				_draw_house(r, TURF, RIDGE)
+				draw_item(Item.HAY, Vector2(r.end.x + 0.05, r.position.y + 0.1), int(b["hay"]), int(b["hay_capacity"]))
+				draw_item(Item.CHEESE, Vector2(r.position.x + 0.1, r.end.y + 0.05), int(b["cheese_stack"]), int(b["cheese_capacity"]))
+			"grisehus":   # M35: lavt hus med torvtak og en innhegning foran
+				_draw_sty(b, r)
+			"stall":   # M35: rødmalt stall med spontak
+				_draw_house(r, SHINGLE, WALL_DARK, BYRE_WALL)
+				draw_item(Item.HAY, Vector2(r.end.x + 0.05, r.position.y + 0.1), int(b["hay"]), int(b["hay_capacity"]))
 			"seter":
 				_draw_seter(b, r)
 			"bro":
@@ -259,7 +269,8 @@ func _draw_store(b: Dictionary, r: Rect2) -> void:
 	# Grafikk 4: korn, stein, høy, ost, fisk, mel (M26) og bord (M27), én stabel per rute (full: 100, 10, 40, 20, 20, 100, 40)
 	for g in [["korn", Item.GRAIN, 100], ["stein", Item.STONE, 10], ["hoy", Item.HAY, 40], ["ost", Item.CHEESE, 20],
 			["fisk", Item.FISH, 20], ["mel", Item.FLOUR, 100], ["bord", Item.PLANKS, 40], ["myrmalm", Item.ORE, 10],
-			["jern", Item.IRON, 20], ["kjott", Item.MEAT, 20], ["lin", Item.FLAX, 50], ["klaer", Item.CLOTHES, 20], ["ull", Item.WOOL, 30]]:
+			["jern", Item.IRON, 20], ["kjott", Item.MEAT, 20], ["lin", Item.FLAX, 50], ["klaer", Item.CLOTHES, 20], ["ull", Item.WOOL, 30],
+			["skinn", Item.HIDE, 30]]:
 		var n: int = st.get(g[0], 0)
 		var full: int = g[2]
 		for i in ceili(n / float(full)):
@@ -378,6 +389,15 @@ func _draw_fold(b: Dictionary, r: Rect2) -> void:
 	_draw_house(r, TURF, RIDGE)
 	draw_item(Item.HAY, Vector2(r.end.x + 0.05, r.position.y + 0.1), int(b["hay"]), int(b["hay_capacity"]))
 	draw_item(Item.WOOL, Vector2(r.position.x + 0.1, r.end.y + 0.05), int(b["cheese_stack"]), int(b["cheese_capacity"]))
+
+
+## M35: grisehus – lavt hus med torvtak og en grind av staur foran døra
+func _draw_sty(b: Dictionary, r: Rect2) -> void:
+	_draw_house(Rect2(r.position, Vector2(r.size.x, r.size.y * 0.7)), TURF, RIDGE)
+	var pen := Rect2(r.position.x, r.position.y + r.size.y * 0.7, r.size.x, r.size.y * 0.3 + 1.2)
+	draw_rect(pen, Color(0.42, 0.34, 0.24, 0.5))
+	draw_rect(pen, RACK_POLE, false, 0.08)
+	draw_item(Item.HAY, Vector2(r.end.x + 0.05, r.position.y + 0.1), int(b["hay"]), int(b["hay_capacity"]))
 
 
 ## Sauer: små figurer i fire farger (fast per plass), fire på rad

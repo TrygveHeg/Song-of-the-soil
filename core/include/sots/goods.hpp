@@ -1,4 +1,4 @@
-// Song Of The Soil - varer (M5): tømmer, ved og korn; M8: stein; M9: høy og ost; M10: gras; M14: fisk; M26: mel; M27: bord; M28: myrmalm og jern; M29: kjøtt; M30: lin og klær. Fast liste; data i game/data/goods.json.
+// Song Of The Soil - varer (M5): tømmer, ved og korn; M8: stein; M9: høy og ost; M10: gras; M14: fisk; M26: mel; M27: bord; M28: myrmalm og jern; M29: kjøtt; M30: lin og klær; M31: ull; M35: skinn. Fast liste; data i game/data/goods.json.
 #pragma once
 #include <array>
 #include <cstdint>
@@ -9,8 +9,8 @@ namespace sots {
 
 enum class Good : uint8_t { Timber = 0, Firewood = 1, Grain = 2, Stone = 3, Hay = 4, Cheese = 5, Grass = 6, Fish = 7, Flour = 8, Planks = 9,
                           Ore = 10, Iron = 11, Meat = 12,
-                          Flax = 13, Clothes = 14, Wool = 15 };
-inline constexpr int kGoodCount = 16;
+                          Flax = 13, Clothes = 14, Wool = 15, Hide = 16 };
+inline constexpr int kGoodCount = 17;
 // All mat, i rekkefølgen folk velger ved lik avstand (M29: én liste i stedet for mange)
 inline constexpr Good kFoodGoods[] = {Good::Grain, Good::Flour, Good::Cheese, Good::Fish, Good::Meat};
 using Goods = std::array<int, kGoodCount>;   // antall per vare, indeksert med Good

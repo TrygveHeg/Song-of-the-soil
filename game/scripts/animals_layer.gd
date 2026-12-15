@@ -6,6 +6,9 @@ extends Node2D
 const ITEMS := preload("res://assets/items_atlas.png")
 const COW_ITEM := 7     # buildings_layer.Item.COW
 const SHEEP_ITEM := 16  # buildings_layer.Item.SHEEP
+const GOAT_ITEM := 18   # M35: buildings_layer.Item.GOAT, PIG, HORSE
+const PIG_ITEM := 19
+const HORSE_ITEM := 20
 const WALK := 0.25      # ruter per sekund ved 1×
 const MAX_STEP := 0.5   # ruter per bilde (høy fart skal ikke teleportere dyrene)
 
@@ -37,6 +40,13 @@ func refresh(buildings: Array, loose_cows: int, occupied: Callable) -> void:
 				_herds.append({"key": "f%d" % b["id"], "area": _yard(r, 3.0), "n": n, "item": COW_ITEM, "size": 1.0})
 			"sauefjos":
 				_herds.append({"key": "s%d" % b["id"], "area": _yard(r, 3.0), "n": n, "item": SHEEP_ITEM, "size": 0.7})
+			"geitefjos":   # M35
+				_herds.append({"key": "g%d" % b["id"], "area": _yard(r, 3.0), "n": n, "item": GOAT_ITEM, "size": 0.65})
+			"grisehus":   # griser i innhegningen foran huset
+				_herds.append({"key": "p%d" % b["id"], "area": Rect2(r.position.x, r.position.y + r.size.y * 0.7, r.size.x, r.size.y * 0.3 + 1.2).grow(-0.3),
+					"n": n, "item": PIG_ITEM, "size": 0.6})
+			"stall":
+				_herds.append({"key": "h%d" % b["id"], "area": _yard(r, 4.0), "n": n, "item": HORSE_ITEM, "size": 1.1})
 			"seter":
 				_herds.append({"key": "v%d" % b["id"], "area": r.grow(-0.6), "n": mini(n, 12), "item": COW_ITEM, "size": 1.0})
 	if loose_cows > 0 and not buildings.is_empty():

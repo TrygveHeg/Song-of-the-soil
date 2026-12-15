@@ -394,7 +394,7 @@ int64_t Settlement::goods_in_world(Good g) const {
         if (g == Good::Firewood) n += b.firewood;
         if (g == Good::Timber) n += b.timber_in;
         if (b.type >= 0 && g == (types_[b.type].hay_rack ? Good::Grass : Good::Hay)) n += b.hay;   // M9: fjøs, M10: gras på hesje
-        if (b.type >= 0 && g == (types_[b.type].sheep ? Good::Wool : Good::Cheese)) n += b.cheese_stack;   // M31: ull i sauefjøset
+        if (b.type >= 0 && g == types_[b.type].stack_good()) n += b.cheese_stack;   // M31: ull i sauefjøset
     }
     if (g == Good::Timber)
         for (auto& [i, c] : ground_) n += c;
@@ -850,6 +850,7 @@ uint64_t Settlement::state_hash() const {
     }
     if (explored_.size()) mix(&explored_[0], explored_.size());   // M22: kjent-kartet
     if (!deposit_found_.empty()) mix(deposit_found_.data(), deposit_found_.size());   // M33
+    mix(&hunt_meat_count_, sizeof hunt_meat_count_);   // M35
     mix(&boat_trips_, sizeof boat_trips_); mix(&bank_found_, sizeof bank_found_); mix(&skrei_year_, sizeof skrei_year_);   // M34
     // M10: vær
     const uint64_t wr = weather_rng_.raw_state();

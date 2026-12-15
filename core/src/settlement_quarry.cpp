@@ -85,7 +85,7 @@ Settlement::StackRef Settlement::stack_of(Building& b) {
     if (t.quarry) return {t.quarry_good, &b.stone_stack, &b.stone_stack_reserved};   // M28: stein eller myrmalm
     if (t.fishery) return {t.catch_good(), &b.fish_stack, &b.fish_stack_reserved};   // M14, M29: kjøtt
     if (t.mill) return {t.mill_out, &b.mill_stack, &b.mill_stack_reserved};   // M26: mel, M27: bord
-    if (t.cows_capacity > 0) return {t.sheep ? Good::Wool : Good::Cheese, &b.cheese_stack, &b.cheese_stack_reserved};   // M31
+    if (t.cows_capacity > 0) return {t.stack_good(), &b.cheese_stack, &b.cheese_stack_reserved};   // M31
     return {Good::Firewood, &b.firewood, &b.firewood_reserved_out};
 }
 

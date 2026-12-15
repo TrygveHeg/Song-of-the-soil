@@ -28,6 +28,7 @@ std::vector<BuildingType> with_sizes(std::vector<BuildingType> v) {
             {"utforskerbu", kOptFoundation | kOptStone},
             {"kvernhus", kOptFoundation | kOptStone}, {"sagbruk", kOptFoundation | kOptStone}, {"jegerbu", kOptFoundation | kOptStone},
             {"vevstue", kOptFoundation | kOptStone}, {"naust", kOptFoundation | kOptStone},
+            {"geitefjos", kOptFoundation | kOptStone}, {"grisehus", kOptFoundation | kOptStone}, {"stall", kOptFoundation | kOptStone},
         };
         for (const Opt& o : opts)
             if (t.id == o.id) t.options = o.options;
@@ -233,12 +234,15 @@ const std::vector<BuildingType>& default_building_types() {
             v.stack_capacity = 20;
             v.mill_alt = true;   // M31: ull når det ikke er lin
             v.mill_in2 = Good::Wool;
+            v.mill_alt3 = true;   // M35: skinn når det verken er lin eller ull
+            v.mill_in3 = Good::Hide;
             return v;
         }(),
         [] {   // M31: sauefjøs – sauer som eter lite høy, lammer og klippes for ull
             BuildingType f{"sauefjos", "Sauefjøs", 4, 3, 12, 300, 1, false, 0, 0, 0};
             f.cows_capacity = 12;
             f.sheep = true;
+            f.animal = Animal::Sheep;
             f.hay_capacity = 40;
             f.stack_capacity = 30;
             return f;
@@ -255,6 +259,29 @@ const std::vector<BuildingType>& default_building_types() {
             n.fish_ticks = 60;
             n.stack_capacity = 30;
             return n;
+        }(),
+        [] {   // M35: geitefjøs – geiter eter lite høy og gir litt ost
+            BuildingType f{"geitefjos", "Geitefjøs", 3, 3, 10, 250, 1, false, 0, 0, 0};
+            f.cows_capacity = 12;
+            f.animal = Animal::Goat;
+            f.hay_capacity = 40;
+            f.milk_ticks = 40;
+            f.stack_capacity = 20;
+            return f;
+        }(),
+        [] {   // M35: grisehus – griser formerer seg raskt og slaktes om høsten
+            BuildingType f{"grisehus", "Grisehus", 3, 2, 8, 200, 0, false, 0, 0, 0};
+            f.cows_capacity = 10;
+            f.animal = Animal::Pig;
+            f.hay_capacity = 20;
+            return f;
+        }(),
+        [] {   // M35: stall – hester gjør åkerarbeidet raskere
+            BuildingType f{"stall", "Stall", 3, 3, 12, 300, 0, false, 0, 0, 0};
+            f.cows_capacity = 4;
+            f.animal = Animal::Horse;
+            f.hay_capacity = 40;
+            return f;
         }(),
     });
     return t;
@@ -278,6 +305,7 @@ const std::vector<GoodType>& default_goods() {
         {"lin", "Lin", 1, 5},           // M30
         {"klaer", "Klær", 1, 4},
         {"ull", "Ull", 1, 5},   // M31
+        {"skinn", "Skinn", 1, 4},   // M35
     };
     return g;
 }

@@ -313,6 +313,9 @@ func _initialize() -> void:
 	var fish_text := "\n".join(view.fishery_lines({"fish_richness": 0.25, "fish_sea": false, "fish_stack": 3, "fish_capacity": 20}))
 	assert(fish_text.contains("Fiskevann: 25 % (ferskvann, islagt om vinteren)") and fish_text.contains("Fisk i stakken: 3/20"), fish_text)
 	assert("\n".join(view.fishery_lines({"fish_richness": 0.6, "fish_sea": true, "fish_stack": 0, "fish_capacity": 20})).contains("Fiskevann: 60 % (hav)"))
+	# M35: hestene i «Bygda»
+	assert(view.horse_text({"horse_bonus": 0.3}) == "Hester: såing og skurd går 30 % raskere")
+	assert(view.horse_text({}).begins_with("Hester: ingen"))
 	# M34: naustet viser banken, skreien og fangsten per tur
 	var bl34 := "\n".join(view.fishery_lines({"boat": true, "fish_richness": 0.6, "fish_sea": true, "fish_stack": 0, "fish_capacity": 30},
 		{"bank_found": true, "bank_quality": 0.48, "skrei_quality": 0.5, "skrei_season": false, "boat_catch": 2}))

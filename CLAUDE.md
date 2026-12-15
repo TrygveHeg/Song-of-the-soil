@@ -129,6 +129,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M32 (fullt gensystem): ferdig – dominans, flere gener, regionale frekvenser, mutasjoner.
 - M33 (prospektering): ferdig – halvparten av forekomstene er skjult; utforskeren ser spor, et skjerp finner dem.
 - M34 (båter og havfiske): ferdig – naust ved sjøen, båtene finner fiskebanken, skreisesong om vinteren.
+- M35 (flere husdyr): ferdig – geit, gris og hest, høstslakt, skinn fra slakt og jakt, klær av skinn.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -334,6 +335,15 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `boat_trips_`/`bank_found_`/`skrei_year_` (lagres, hashes). Hendelser 33 `BankFound`, 34 `SkreiArrived`. Extension: typer har `boat`,
   bygg `boat_out`/`sea_dir`, oversikten `bank_found/bank_quality/skrei_quality/skrei_season/boat_trips/boat_catch`, dalens info
   `bank_quality/skrei_quality`. GDScript: `boat_lines(o)`, `fishery_lines(b, o)`, `_draw_boathouse`. Lagringsformat 27.
+  M35: `Good::Hide` (`skinn`, `kGoodCount` 17). `BuildingType::animal` (`Animal` Cow/Sheep/Goat/Pig/Horse; `sheep` er fortsatt satt
+  for sau) – bruk `t.animal`, aldri `t.sheep`, for «ikke kyr» (bare kyr blir løse, går til seters og beiter), og `t.stack_good()` for
+  fjøsets stakk. Typene `geitefjos`, `grisehus`, `stall` er nr. 28–30. `hay_factor(t)`, `hay_need_per_day()` (all høyberegning),
+  `animals_total(k)`, `animal_price(t)`, `horse_bonus()` (såing og skurd i `Sow`/`Harvest`), `slaughter()` på `slaughter_day`
+  (-1 = av; testenes `barn_params` og setertestene har den av), `store_direct(g, n, x, y)` (varer rett i nærmeste lager, ført som
+  produsert, resten tapt), `hunt_meat_count_` (lagres, hashes). Vevstua: `mill_alt3`/`mill_in3` (skinn). Hendelse 35 `Slaughtered`.
+  Extension: typer/bygg har `animal` ("ku"/"sau"/"geit"/"gris"/"hest", JSON `"animal"`), oversikten `goats/pigs/horses/hides/
+  horse_bonus/goat_price/pig_price/horse_price`. GDScript: `ANIMAL_ONE/MANY/NOTE`, `horse_text`, `Item.HIDE/GOAT/PIG/HORSE`
+  (atlaskolonne 17–20), `_draw_sty`. Lagringsformat 28 (22–27 lastes med 16 varer).
   Livshistorie: `PersonLog` per person (`logs_`, lagres, hashes ikke): `done[JobKind]` (telles i `finish_work`), `carried[Good]`
   (`count_carry` etter hvert tick), `build_ticks`, `walked`, `events` (`LifeKind`, legges inn med `life(id, kind, a)`). Ny
   JobKind krever et navn i `kWork` i `get_life` (static_assert). GDScript: `show_life`, `show_graves`, `life_text`. Format 25.

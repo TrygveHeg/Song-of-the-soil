@@ -18,7 +18,8 @@ import numpy as np
 
 CELL = 64
 METERS = 3.0
-COLS = ["tommer", "ved", "korn", "stein", "hoy", "ost", "fisk", "ku", "mel", "bord", "myrmalm", "jern", "kjott", "lin", "klaer", "ull", "sau"]
+COLS = ["tommer", "ved", "korn", "stein", "hoy", "ost", "fisk", "ku", "mel", "bord", "myrmalm", "jern", "kjott", "lin", "klaer", "ull", "sau",
+        "skinn", "geit", "gris", "hest"]   # M35
 ROWS = 4
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -466,9 +467,112 @@ def sheep(variant, rng):
         smooth(e, mat("saueansikt%d" % variant, face))
 
 
+def hides(level, rng):
+    """Skinn (M35): flate, brune skinn i en bunke med lysere kjøttside og mørkere hårside, 1, 2, 3 eller 5"""
+    n = [1, 2, 3, 5][level]
+    for i in range(n):
+        bpy.ops.mesh.primitive_plane_add(size=1, location=(rng.uniform(-0.12, 0.12), rng.uniform(-0.1, 0.1), 0.03 + i * 0.05))
+        o = bpy.context.active_object
+        o.scale = (1.5, 1.05, 1)
+        o.rotation_euler = (0, 0, rng.uniform(-0.5, 0.5))
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.subdivide(number_cuts=6)
+        bpy.ops.object.mode_set(mode="OBJECT")
+        for v in o.data.vertices:   # uregelmessig kant, som et skinn med bein
+            r = (v.co.x ** 2 + v.co.y ** 2) ** 0.5
+            k = 1.0 - 0.18 * abs(((v.co.x * 7.0 + v.co.y * 5.0 + i) % 2.0) - 1.0) * min(1.0, r * 2.0)
+            v.co.x *= k
+            v.co.y *= k
+            v.co.z = 0.04 * rng.uniform(-1, 1)
+        shade = [(0.36, 0.24, 0.14), (0.48, 0.34, 0.20), (0.30, 0.22, 0.16), (0.55, 0.42, 0.28), (0.25, 0.18, 0.12)][i % 5]
+        smooth(o, mat("skinn%d" % i, shade, tuple(min(1.0, c + 0.15) for c in shade), 25.0, 0.6))
+
+
+GOAT_COLORS = [((0.92, 0.90, 0.85), (0.98, 0.96, 0.92)), ((0.45, 0.32, 0.20), (0.60, 0.45, 0.30)),
+               ((0.12, 0.10, 0.09), (0.25, 0.22, 0.20)), ((0.55, 0.50, 0.45), (0.80, 0.76, 0.70))]
+
+
+def goat(variant, rng):
+    """Geit (M35) sett ovenfra, mot øst: smal kropp, hode med skjegg og bakoverbøyde horn"""
+    dark, light = GOAT_COLORS[variant]
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=0.5, location=(-0.1, 0, 0.75))
+    body = bpy.context.active_object
+    body.scale = (1.35, 0.7, 0.7)
+    smooth(body, mat("geit%d" % variant, dark, light, 20.0, 0.5))
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=8, radius=0.18, location=(0.7, 0, 0.95))
+    head = bpy.context.active_object
+    head.scale = (1.5, 0.8, 0.8)
+    smooth(head, mat("geithode%d" % variant, dark))
+    for sd in (-1, 1):
+        bpy.ops.mesh.primitive_cone_add(vertices=6, radius1=0.04, radius2=0.01, depth=0.3, location=(0.58, sd * 0.08, 1.12))
+        h = bpy.context.active_object
+        h.rotation_euler = (0, -1.0, 0)
+        h.data.materials.append(mat("geithorn", (0.35, 0.30, 0.24)))
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=8, ring_count=4, radius=0.06, location=(0.62, sd * 0.16, 0.98))
+        e = bpy.context.active_object
+        e.scale = (0.6, 1.5, 0.4)
+        smooth(e, mat("geithode%d" % variant, dark))
+
+
+PIG_COLORS = [((0.92, 0.72, 0.66), (0.98, 0.82, 0.76)), ((0.85, 0.66, 0.60), (0.95, 0.78, 0.70)),
+              ((0.30, 0.24, 0.22), (0.92, 0.72, 0.66)), ((0.62, 0.42, 0.30), (0.75, 0.55, 0.42))]
+
+
+def pig(variant, rng):
+    """Gris (M35) sett ovenfra, mot øst: rund, rosa kropp, tryne og flate ører"""
+    dark, light = PIG_COLORS[variant]
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=0.5, location=(-0.05, 0, 0.6))
+    body = bpy.context.active_object
+    body.scale = (1.4, 0.9, 0.75)
+    smooth(body, mat("gris%d" % variant, dark, light, 4.0, 0.2, 0.6))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.13, depth=0.12, location=(0.78, 0, 0.62))
+    sn = bpy.context.active_object
+    sn.rotation_euler = (0, 1.5708, 0)
+    smooth(sn, mat("tryne", (0.85, 0.55, 0.52)))
+    for sd in (-1, 1):
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=8, ring_count=4, radius=0.13, location=(0.52, sd * 0.2, 0.9))
+        e = bpy.context.active_object
+        e.scale = (1.0, 0.8, 0.25)
+        smooth(e, mat("gris%d" % variant, dark, light, 4.0, 0.2, 0.6))
+
+
+HORSE_COLORS = [((0.40, 0.24, 0.12), (0.10, 0.08, 0.06)),   # brun med mørk man
+                ((0.78, 0.66, 0.42), (0.92, 0.88, 0.80)),   # fjordhest: blakk med lys man
+                ((0.12, 0.10, 0.09), (0.05, 0.05, 0.05)),   # svart
+                ((0.62, 0.60, 0.58), (0.90, 0.90, 0.88))]   # grå
+
+
+def horse(variant, rng):
+    """Hest (M35) sett ovenfra, mot øst: lang kropp, hals og hode fram, man og hale"""
+    coat, mane = HORSE_COLORS[variant]
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=0.5, location=(-0.15, 0, 1.2))
+    body = bpy.context.active_object
+    body.scale = (2.1, 0.8, 0.8)
+    smooth(body, mat("hest%d" % variant, coat, tuple(min(1.0, c + 0.06) for c in coat), 8.0, 0.2, 0.5))
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=8, radius=0.22, location=(1.05, 0, 1.45))
+    neck = bpy.context.active_object
+    neck.scale = (1.6, 0.75, 0.9)
+    neck.rotation_euler = (0, -0.5, 0)
+    smooth(neck, mat("hest%d" % variant, coat))
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=8, radius=0.2, location=(1.45, 0, 1.55))
+    head = bpy.context.active_object
+    head.scale = (1.6, 0.7, 0.7)
+    smooth(head, mat("hest%d" % variant, coat))
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0.95, 0, 1.68))
+    m = bpy.context.active_object
+    m.scale = (0.75, 0.12, 0.1)
+    m.rotation_euler = (0, -0.45, 0)
+    m.data.materials.append(mat("man%d" % variant, mane))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.08, depth=0.7, location=(-1.3, 0, 1.05))
+    t = bpy.context.active_object
+    t.rotation_euler = (0, 1.2, 0)
+    t.data.materials.append(mat("man%d" % variant, mane))
+
+
 BUILD = {"tommer": timber, "ved": firewood, "korn": sacks, "stein": stones, "hoy": hay, "ost": cheese, "fisk": fish,
          "ku": cow, "mel": lambda level, rng: sacks(level, rng, True), "bord": planks, "myrmalm": ore, "jern": iron, "kjott": meat,
-         "lin": flax, "klaer": clothes, "ull": wool, "sau": sheep}
+         "lin": flax, "klaer": clothes, "ull": wool, "sau": sheep,
+         "skinn": hides, "geit": goat, "gris": pig, "hest": horse}   # M35
 
 
 def clear_models():

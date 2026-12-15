@@ -104,6 +104,8 @@ struct Overview {
     int meat = 0;            // M29
     int flax = 0, clothes = 0;   // M30
     int sheep = 0, wool = 0;     // M31
+    int goats = 0, pigs = 0, horses = 0, hides = 0;   // M35
+    float horse_bonus = 0;       // M35: så mye raskere såing og skurd går
     bool clothes_on = false;     // M30: klær på lager
     float clothes_per_day = 0;   // M30: slitasjen på en kald dag
     bool tools = false;      // M28: jernverktøy (jern på lager)
@@ -184,7 +186,8 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  DepositHint = 31 /* M33: spor av en skjult forekomst, a = indeks */,
                                  ProspectEmpty = 32 /* M33: skjerpet fant ingenting, a = bygg */,
                                  BankFound = 33 /* M34: båtene fant fiskebanken, a = kvalitet i % */,
-                                 SkreiArrived = 34 /* M34: skreien er kommet, a = bygg */ };
+                                 SkreiArrived = 34 /* M34: skreien er kommet, a = bygg */,
+                                 Slaughtered = 35 /* M35: høstslakt, a = dyr, b = kjøtt */ };
 struct Event { int64_t tick; EventKind kind; int a, b; };
 
 // Årstider (M5): vår dag 0–59, sommer 60–149, høst 150–209, vinter 210–364. Dag 0 = første vårdag.
@@ -247,6 +250,15 @@ struct SettlementParams {
     // M31: sauer – høy i forhold til ei ku, pris i korn, lam per mett søye, klippedag og ull per sau
     float sheep_hay_factor = 0.2f, lamb_rate = 0.8f;
     int sheep_price = 20, shear_day = 70, wool_per_sheep = 2;
+    // M35: geit, gris og hest – høy i forhold til ei ku, fødsler per dyr dag 60, pris i korn; geitemelk i forhold til ku;
+    // hester gjør såing og skurd horse_bonus raskere hver (høyst horse_bonus_max); slakt på slaughter_day ned til
+    // slaughter_keep per fjøs når høyet ikke rekker fodder_days; kjøtt per dyr; ett skinn per hide_per_meat kjøtt fra jakt
+    float goat_hay_factor = 0.4f, pig_hay_factor = 0.3f, horse_hay_factor = 1.f;
+    float kid_rate = 1.f, piglet_rate = 1.5f, foal_rate = 0.25f, goat_milk_factor = 0.5f;
+    int goat_price = 15, pig_price = 25, horse_price = 80;
+    float horse_bonus = 0.1f, horse_bonus_max = 0.5f;
+    int slaughter_day = 195, slaughter_keep = 2, fodder_days = 170, hide_per_meat = 3;
+    int meat_cow = 4, meat_pig = 3, meat_sheep = 2, meat_goat = 2;
     int tool_every = 4;
     // M11: levetid i år uten og med grunnmur, varsel under decay_warn, vedlikehold fra repair_at (til 1),
     // arbeid per stokk
@@ -577,7 +589,20 @@ public:
     int loose_cows() const { return loose_cows_; }     // kyr uten fjøs
     int cows_total() const;                            // i fjøs + løse
     int sheep_total() const;                           // M31: i sauefjøsene
-    int animal_price(const BuildingType& t) const { return t.sheep ? p_.sheep_price : p_.cow_price; }
+    int animal_price(const BuildingType& t) const {   // M31, M35
+        switch (t.animal) {
+            case Animal::Sheep: return p_.sheep_price;
+            case Animal::Goat: return p_.goat_price;
+            case Animal::Pig: return p_.pig_price;
+            case Animal::Horse: return p_.horse_price;
+            default: return p_.cow_price;
+        }
+    }
+    int animals_total(Animal k) const;                 // M35: i ferdige fjøs av arten (kyr: uten de løse)
+    float hay_factor(const BuildingType& t) const;     // M35: høy per dyr i forhold til ei ku
+    float hay_need_per_day() const;                    // M35: alle dyr (og løse kyr) om vinteren
+    float horse_bonus() const;                         // M35: såing og skurd går så mye raskere
+    void store_direct(Good g, int n, float x, float y);   // M35: varer rett til nærmeste lager (resten tapt), føres som produsert
     int calves_year() const { return calves_year_; }
     int cows_died_year() const { return cows_died_year_; }
     int alive_count() const;
@@ -704,6 +729,7 @@ private:
     bool job_from_rack(int id);                       // M10: arbeidsfolk: klart høy fra hesje → lager
     void rack_took(Building& rack, int n);            // M10: n tas fra hesja: gras brukt, høy laget
     void barn_day();                                  // innflytting, fôring, sult, kalver og melk, én gang per dag
+    void slaughter();                                 // M35: høstslakt på slaughter_day
     int rack_for(float mx, float my, int n) const;    // M10: hesje å henge n gras på (nærmest (mx, my)), -1 = ingen
     bool job_hang(int id, Building& meadow);          // M10: slåttekar: henge gras fra egen stakk
     bool start_hang(int id, Building& meadow);        // M10: HangHay fra slåttengas stakk til hesje
@@ -827,6 +853,7 @@ private:
     int grain_spoiled_year_ = 0;              // M8: nullstilles dag 0
     int loose_cows_ = 0, loose_hungry_days_ = 0;   // M9: kyr uten fjøs, og deres sultedager
     int calves_year_ = 0, cows_died_year_ = 0;     // M9: nullstilles dag 0
+    int hunt_meat_count_ = 0;                      // M35: kjøtt fra jakt i alt (hvert hide_per_meat-te gir skinn; lagres, hashes)
     // M6: egenskaper med virkning (indeks i traits.json, -1 om de mangler)
     int t_short_ = -1, t_frugal_ = -1, t_healthy_ = -1, t_strong_ = -1, t_handy_ = -1;
     int t_sickly_ = -1, t_enduring_ = -1;   // M32

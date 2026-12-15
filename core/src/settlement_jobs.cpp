@@ -649,7 +649,7 @@ bool Settlement::hay_urgent() const {
     if (hay_urgent_tick_ == tick_) return hay_urgent_;
     hay_urgent_tick_ = tick_;
     hay_urgent_ = false;
-    const float hay_per_day = (cows_total() + sheep_total() * p_.sheep_hay_factor) * p_.hay_per_cow_day;
+    const float hay_per_day = hay_need_per_day();   // M35: alle dyr
     if (hay_per_day <= 0) return false;
     const double hay = static_cast<double>(goods_in_world(Good::Hay));   // bare tørt høy, ikke gras på eng og hesje
     double food = 0;
@@ -758,7 +758,8 @@ void Settlement::arrive(int id) {
         case JobKind::Harvest: {
             a.state = AgentState::Working;
             const BuildingType& t = types_[buildings_[j.building].type];
-            j.ticks_left = j.kind == JobKind::Sow ? t.sow_ticks : t.harvest_ticks;
+            const int base = j.kind == JobKind::Sow ? t.sow_ticks : t.harvest_ticks;
+            j.ticks_left = std::max(1, static_cast<int>(std::lround(base / (1.f + horse_bonus()))));   // M35: hestene
             return;
         }
         case JobKind::HaulFromStack: {
@@ -1100,6 +1101,8 @@ void Settlement::finish_work(int id) {
         else {
             ++b.fish_stack;
             ++produced_[gi(types_[b.type].catch_good())];
+            if (types_[b.type].hunt && ++hunt_meat_count_ % p_.hide_per_meat == 0)   // M35: skinn fra jakta
+                store_direct(Good::Hide, 1, b.x + b.w * 0.5f, b.y + b.h * 0.5f);
         }
         if (types_[b.type].hunt) {   // M29: viltet jaktes ned for alle jegerbuer i nærheten
             const float cx = b.x + b.w * 0.5f, cy = b.y + b.h * 0.5f;

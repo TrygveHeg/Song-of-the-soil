@@ -105,7 +105,9 @@ bool Settlement::job_mill(int id, Building& b) {
     if (room <= 0) return false;
     // M31: tom vevstue velger på nytt – lin om det finnes på lager, ellers ull
     if (t.mill_alt && b.mill_in_stock == 0 && b.mill_in_reserved == 0 && b.grind_reserved == 0)
-        b.mill_in_good = stock_in_stores(t.mill_in) <= 0 && stock_in_stores(t.mill_in2) > 0 ? t.mill_in2 : t.mill_in;
+        b.mill_in_good = stock_in_stores(t.mill_in) > 0 ? t.mill_in
+                       : stock_in_stores(t.mill_in2) > 0 ? t.mill_in2
+                       : t.mill_alt3 && stock_in_stores(t.mill_in3) > 0 ? t.mill_in3 : t.mill_in;   // M35: skinn sist
     const Good want = b.mill_in_good;
     const int g = gi(want);
     const int s = nearest_store(a.x, a.y, want, 0, true);
