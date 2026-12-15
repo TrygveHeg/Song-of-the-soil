@@ -55,6 +55,7 @@ std::vector<MoodPart> Settlement::mood_parts(int id) const {
     const int rot = std::min(p_.rot_mood_max, p_.rot_mood * rotting_corpses());   // M23
     if (rot > 0) out.push_back({MoodReason::Corpses, -rot});
     politics_mood(id, out);   // M40: kirke og bygdelov
+    home_mood(id, out);       // M42: vinduer, røyk og fint hus
     return out;
 }
 
@@ -355,9 +356,12 @@ void Settlement::new_day() {
 void Settlement::update_needs() {
     const float tpd = static_cast<float>(ticks_per_day());
     const float c = cold();
-    std::vector<char> heated(founders_.households.size(), 0);
+    std::vector<char> heated(founders_.households.size(), 0), smoky(founders_.households.size(), 0);
     if (c > 0)
-        for (const Household& h : founders_.households) heated[h.id] = household_heated(h.id);
+        for (const Household& h : founders_.households) {
+            heated[h.id] = household_heated(h.id);
+            smoky[h.id] = heated[h.id] && house_smoky(h.id);   // M42: åpen grue
+        }
     for (size_t id = 0; id < needs_.size(); ++id) {
         if (founders_.people[id].dead) continue;
         Needs& n = needs_[id];
@@ -386,7 +390,9 @@ void Settlement::update_needs() {
                             (sickly ? p_.sickly_factor : 1.f);
         if (starving) n.health -= frail / (p_.starve_days * tpd);
         if (freezing) n.health -= frail / (p_.freeze_days * tpd);
-        if (n.hunger < 0.8f && n.warmth > 0.3f) n.health += (sickly ? p_.sickly_heal : 1.f) / (p_.heal_days * tpd);
+        if (n.hunger < 0.8f && n.warmth > 0.3f)
+            n.health += (sickly ? p_.sickly_heal : 1.f) * (smoky[founders_.people[id].household] ? p_.smoke_heal : 1.f) /
+                        (p_.heal_days * tpd);
         n.health = std::min(n.health, 1.f);
         if (n.health <= 0.f) {
             n.health = 0.f;

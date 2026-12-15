@@ -266,7 +266,7 @@ void Settlement::apply_options(Building& b, int options) const {
     b.stone_walls = (o & kOptStone) != 0;
     b.floors = (o & kOptFloors) ? 2 : 1;
     b.manure_cellar = (o & kOptManure) != 0;
-    b.planks = (o & kOptPlanks) != 0 && !b.stone_walls;   // M27: steinhus har ingen tømmervegger å kle
+    b.planks = ((o & kOptPlanks) != 0 || t.fine) && !b.stone_walls;   // M27: steinhus har ingen tømmervegger å kle; M42: våningshus
     b.foundation = t.cost_stone > 0 || b.stone_walls || (o & kOptFoundation) != 0;
 }
 
@@ -322,10 +322,15 @@ int Settlement::work_of(const Building& b) const {
     return n;
 }
 
-int Settlement::cost_planks(const Building& b) const { return b.planks ? b.w * b.h * b.floors : 0; }
+int Settlement::cost_planks(const Building& b) const {
+    int n = scaled(b, types_[b.type].cost_planks);   // M42: kirke og handelsbu
+    if (n > 0 && b.floors > 1) n = static_cast<int>(std::lround(n * p_.floors_cost));
+    return n + (b.planks ? b.w * b.h * b.floors : 0);
+}
 
 float Settlement::burn_factor(const Building& b) const {
-    return (b.floors > 1 ? p_.floors_burn : 1.f) * (b.planks ? p_.planks_burn : 1.f);
+    return (b.floors > 1 ? p_.floors_burn : 1.f) * (b.planks ? p_.planks_burn : 1.f) *
+           (b.glass > 0 && has_windows(b) ? p_.glass_burn : 1.f) * (b.stove ? p_.stove_burn : 1.f);   // M42
 }
 
 float Settlement::life_years(const Building& b) const {
@@ -732,6 +737,7 @@ void Settlement::apply_command(const Command& c) {
         case CommandKind::BuyCow: buy_cow(c.a); return;   // M21
         case CommandKind::SetTrade: set_trade(c.a, c.b, c.c); return;   // M39
         case CommandKind::SetPolicy: set_policy(c.a); return;           // M40
+        case CommandKind::SetHorseOrder: horse_order_ = std::clamp(c.a, 0, 20); return;   // M42
         case CommandKind::SetPriority:   // M24
             if (c.a >= 0 && c.a < kWorkKinds && c.b >= kPriorityOff && c.b <= kPriorityHigh)
                 work_priority_[c.a] = static_cast<uint8_t>(c.b);
@@ -868,6 +874,7 @@ uint64_t Settlement::state_hash() const {
     mix(trade_mode_.data(), sizeof trade_mode_); mix(trade_level_.data(), sizeof trade_level_);   // M39
     mix(&trade_credit_, sizeof trade_credit_); mix(&trade_relation_, sizeof trade_relation_); mix(&trade_visits_, sizeof trade_visits_);
     mix(&policy_, sizeof policy_);   // M40
+    mix(&horse_order_, sizeof horse_order_);   // M42
     mix(&boat_trips_, sizeof boat_trips_); mix(&bank_found_, sizeof bank_found_); mix(&skrei_year_, sizeof skrei_year_);   // M34
     // M10: vær
     const uint64_t wr = weather_rng_.raw_state();
@@ -934,7 +941,8 @@ uint64_t Settlement::state_hash() const {
                       b.cheese_stack_reserved, b.hungry_days, b.hay_reserved_out, b.rot_reported ? 1 : 0,     // M10
                       b.w, b.h, b.foundation ? 1 : 0, b.repairing ? 1 : 0, b.repair_reserved, b.decay_warned ? 1 : 0,   // M11
                       b.options(), b.manure, b.manure_reserved, b.fertilized, b.fertilize_reserved,   // M25
-                      b.planks_delivered, b.planks_reserved})   // M27
+                      b.planks_delivered, b.planks_reserved,   // M27
+                      b.glass, b.glass_reserved, b.stove ? 1 : 0, b.stove_reserved})   // M42
             mix(&v, sizeof v);
         mix(&b.manure_acc, sizeof b.manure_acc);
         mix(&b.dryness, sizeof b.dryness);

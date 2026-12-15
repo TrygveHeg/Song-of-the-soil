@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.66
+# Song Of The Soil – Designdokument v0.67
 
 *Sist oppdatert: 15. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -309,6 +309,14 @@ Etter MVP:
 40. **M39 – Handel med nabolandet:** Nytt bygg **handelsbu** ved sjøen. Fra dag 90 til dag 300 kommer en kjøpmann fra nabolandet hver 20. dag. Spilleren setter hver vare til *av*, *selg* (alt over et nivå) eller *kjøp* (opp til et nivå). Kjøpmannen tar høyst 120 varer hver vei per besøk. Det han kjøper, gir penger tilgode hos ham; det han selger, betales med dem. Hver vare har en verdi (jern og klær er dyre, ved og stein billige). Kjøpmannen kjøper for 40 % av verdien og selger for 160 % når **forholdet** til nabolandet er 0; forholdet vokser med verdien av handelen (opp til 100), og da får man 70 % og betaler 110 %. Diplomati er bare dette handelsforholdet – det blir ingen krig. Vinduet «Handel» viser varene, prisene, forholdet og når kjøpmannen kommer. *(Valgt av Claude i v0.64.)*
 41. **M40 – Klasser, kirke og bygdelov (lett utgave):** *Klasser:* en husstand med eget hus er **bønder**, en som bor som innerst eller ikke har hus, er **husmenn**. *Kirke:* nytt bygg (5×4, tømmer og stein). Folk som bor innen 60 ruter fra en ferdig kirke, får +8 i humør. *Bygdelov:* spilleren kan innføre én lov om gangen: **Dugnad** (bygging, reparasjon og rydding går 15 % raskere, men alle får −4), **Fattigkasse** (husmenn +8, bønder −3) eller **Kirkeplikt** (kirken gir +12 i stedet for +8, men de som bor for langt unna kirken, får −4). *Tinget* holdes dag 170 hvert år: hver husstand stemmer for loven om den tjener på den eller er fornøyd (humør minst 70). Får loven mindre enn halvparten av stemmene, oppheves den. Vinduet «Tinget» viser loven, klassene og hvor mange som ville stemt for nå. *(Valgt av Claude i v0.65.)*
 42. **M41 – Lyd:** Alle lydene lages av et skript (`tools/sound/build_sounds.py`, numpy) – ingen nedlastede filer. Bakgrunnen følger årstid og vær: vind vår og høst, svak vind og fugler om sommeren, kald vind om vinteren, og regn når det regner; den glir over i den nye. Når kameraet er nær folk som hogger eller bygger, høres øks og hammer. Hendelser har lyd: kirkeklokke ved dødsfall, gravferd og ting, rumling ved skred, varsel ved flom, stormflo og sammenfall, og skipshorn når skipet eller kjøpmannen kommer. Tasten M slår lyden av og på. *(Valgt av Claude i v0.66.)*
+43. **M42 – Bord til finere bygg, glass, ovn og penger** (ønske fra Trygve etter spilletest):
+    - **Bord i finere bygg.** Laftede bygg (tømmerhus, fjøs, buer) bygges av tømmer som før. Finere og større bygg trenger også bord fra sagbruket: kirka (30 bord), handelsbua (8 bord) og den nye byggtypen **våningshus** – et større, bordkledd hus med flere senger (4×4 til 7×6, to etasjer mulig). Våningshuset gir +4 i humør («fint hus»), og bordkledningen gjør det tettere (mindre ved) og varigere, som bordkledde tømmerhus.
+    - **Glass og vedovn kan ikke lages i bygda**; de kjøpes av kjøpmannen (varene `glass` og `ovn`, satt til «kjøp» i handelsvinduet). Ligger de på lager, bærer folk dem til husene og setter dem inn (fellesarbeidet «Bygging»). Et hus trenger én glassrute per tre ruter gulv (per etasje) og én ovn.
+    - **Uten glass** har huset glugger: mørkt og trekkfullt. Med glass i alle vinduene brenner huset 15 % mindre ved, og de som bor der får +3 i humør («lyse vinduer»).
+    - **Uten ovn** fyrer og koker de på åpen grue: røyk inne gir −4 i humør («røyk i stua») og helsen bygger seg bare opp med 60 % fart så lenge det fyres. Med vedovn brenner huset 30 % mindre ved og røyken er borte.
+    - **Penger:** salg til kjøpmannen gir penger i kassa (daler), som kan spares. For pengene kan man kjøpe varer, også **slåmaskin**, og bestille **hester**: kjøpmannen har med seg de bestilte hestene neste gang han kommer, så langt pengene rekker og det er plass i stallen.
+    - **Slåmaskin** trekkes av hest: hver slåmaskin på lager med en hest å spenne for gjør slåtten på enga dobbelt så rask (høyst to maskiner).
+    - Vannkraft er fortsatt to egne bygg: kvernhuset maler korn, sagbruket sager tømmer til bord. *(Valgt av Claude i v0.67.)*
 
 ## Regel for endringer
 
@@ -380,6 +388,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.64:** M39 handel med nabolandet: handelsbu, kjøpmann om sommeren, selg/kjøp per vare, forhold og priser.
 - **v0.65:** M40 klasser, kirke og bygdelov: bønder og husmenn, kirke med humør, tre lover og et årlig ting.
 - **v0.66:** M41 lyd: syntetiserte lyder for bakgrunn, arbeid og hendelser; M slår av og på.
+- **v0.67:** M42 bord til finere bygg (kirke, handelsbu, våningshus), glass og vedovn kjøpt av kjøpmannen, penger, hester og slåmaskin.
 
 ## Åpne spørsmål
 

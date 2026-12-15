@@ -19,7 +19,7 @@ import numpy as np
 CELL = 64
 METERS = 3.0
 COLS = ["tommer", "ved", "korn", "stein", "hoy", "ost", "fisk", "ku", "mel", "bord", "myrmalm", "jern", "kjott", "lin", "klaer", "ull", "sau",
-        "skinn", "geit", "gris", "hest"]   # M35
+        "skinn", "geit", "gris", "hest", "glass", "ovn", "slamaskin"]   # M35, M42
 ROWS = 4
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -569,10 +569,82 @@ def horse(variant, rng):
     t.data.materials.append(mat("man%d" % variant, mane))
 
 
+def glass(level, rng):
+    """Glass (M42): lyse, blågrønne glassruter i trekasser med halm, 1, 2, 3 eller 4 kasser"""
+    n = [1, 2, 3, 4][level]
+    wood = mat("kasse", (0.55, 0.42, 0.26), (0.72, 0.58, 0.38), 20.0)
+    pane = mat("glassrute", (0.62, 0.80, 0.82), None, rough=0.08)
+    straw = mat("halm", (0.80, 0.70, 0.40), (0.92, 0.84, 0.56), 30.0)
+    spots = [(-0.55, -0.45), (0.55, -0.45), (-0.55, 0.5), (0.55, 0.5)]
+    for i in range(n):
+        x, y = spots[i]
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(x, y, 0.22))
+        o = bpy.context.active_object
+        o.scale = (0.9, 0.75, 0.44)
+        o.rotation_euler = (0, 0, rng.uniform(-0.06, 0.06))
+        o.data.materials.append(wood)
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(x, y, 0.445))
+        o = bpy.context.active_object
+        o.scale = (0.78, 0.63, 0.02)
+        o.data.materials.append(straw)
+        for k in range(3):   # rutene står på høykant i kassen
+            bpy.ops.mesh.primitive_cube_add(size=1, location=(x - 0.24 + k * 0.24, y, 0.5))
+            o = bpy.context.active_object
+            o.scale = (0.03, 0.56, 0.16)
+            o.data.materials.append(pane)
+
+
+def stove(level, rng):
+    """Vedovn (M42): svart støpejernsovn med kokeplater og rør, 1, 1, 2 eller 2 ovner"""
+    n = [1, 1, 2, 2][level]
+    iron_m = mat("stopejern", (0.05, 0.05, 0.06), (0.16, 0.15, 0.15), 25.0, 0.4, 0.5)
+    plate = mat("kokeplate", (0.20, 0.19, 0.19), None, rough=0.4)
+    for i in range(n):
+        x = 0.0 if n == 1 else (-0.5 if i == 0 else 0.5)
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(x, 0, 0.4))
+        o = bpy.context.active_object
+        o.scale = (0.7, 0.55, 0.8)
+        o.data.materials.append(iron_m)
+        for dy in (-0.13, 0.13):
+            bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.11, depth=0.03, location=(x - 0.1, dy, 0.81))
+            bpy.context.active_object.data.materials.append(plate)
+        bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.07, depth=0.5, location=(x + 0.22, 0, 1.05))
+        bpy.context.active_object.data.materials.append(iron_m)
+
+
+def mower(level, rng):
+    """Slåmaskin (M42): to store jernhjul, sete, skaft fram og kniven ut til siden"""
+    iron_m = mat("maskinjern", (0.10, 0.10, 0.11), (0.25, 0.24, 0.24), 25.0, 0.4, 0.5)
+    red = mat("maskinrod", (0.55, 0.10, 0.07), (0.70, 0.16, 0.10), 15.0, 0.3, 0.6)
+    wood = mat("skaft", (0.55, 0.42, 0.26), (0.72, 0.58, 0.38), 20.0)
+    for sd in (-1, 1):
+        bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.42, depth=0.08, location=(0, sd * 0.42, 0.42))
+        w = bpy.context.active_object
+        w.rotation_euler = (math.pi / 2, 0, 0)
+        w.data.materials.append(iron_m)
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0.5))
+    o = bpy.context.active_object
+    o.scale = (0.4, 0.75, 0.18)
+    o.data.materials.append(red)
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(-0.3, 0, 0.85))   # setet
+    o = bpy.context.active_object
+    o.scale = (0.22, 0.3, 0.05)
+    o.data.materials.append(iron_m)
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0.85, 0, 0.5))    # skaftet til hesten
+    o = bpy.context.active_object
+    o.scale = (1.0, 0.06, 0.06)
+    o.data.materials.append(wood)
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0.15, -0.95, 0.08))   # kniven ut til siden
+    o = bpy.context.active_object
+    o.scale = (0.12, 1.1, 0.04)
+    o.data.materials.append(iron_m)
+
+
 BUILD = {"tommer": timber, "ved": firewood, "korn": sacks, "stein": stones, "hoy": hay, "ost": cheese, "fisk": fish,
          "ku": cow, "mel": lambda level, rng: sacks(level, rng, True), "bord": planks, "myrmalm": ore, "jern": iron, "kjott": meat,
          "lin": flax, "klaer": clothes, "ull": wool, "sau": sheep,
-         "skinn": hides, "geit": goat, "gris": pig, "hest": horse}   # M35
+         "skinn": hides, "geit": goat, "gris": pig, "hest": horse,   # M35
+         "glass": glass, "ovn": stove, "slamaskin": mower}   # M42
 
 
 def clear_models():

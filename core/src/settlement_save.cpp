@@ -9,7 +9,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 31;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
+constexpr uint32_t kSaveVersion = 32;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
                                        // M11: størrelse, grunnmur, tilstand og vedlikehold; M12: beite (seter bruker fjøsets felt); M13: bro; M14: fisk; M15: humør og sorg;
                                        // M16: flytting (generator, årstall, misfornøyde dager); M17: farenes generator;
                                        // M18: årets karakter; M21: innerster; M22: kjent-kartet; M23: lik og graver; M25: byggevalg og møkk;
@@ -111,6 +111,7 @@ void put_building(ByteWriter& w, const Building& b) {
     w.u8(b.planks ? 1 : 0); w.i32(b.planks_delivered); w.i32(b.planks_reserved);   // M27 (versjon 18)
     w.f32(b.game_base);   // M29 (versjon 20)
     w.u8(static_cast<uint8_t>(b.mill_in_good));   // M31 (versjon 22)
+    w.i32(b.glass); w.i32(b.glass_reserved); w.u8(b.stove ? 1 : 0); w.i32(b.stove_reserved);   // M42 (versjon 32)
 }
 Building get_building(ByteReader& r) {
     Building b;
@@ -344,6 +345,7 @@ std::vector<uint8_t> Settlement::save() const {
     for (int k = 0; k < kGoodCount; ++k) { w.u8(trade_mode_[k]); w.i32(trade_level_[k]); }
     w.f32(trade_credit_); w.f32(trade_relation_); w.i32(trade_visits_);
     w.u8(static_cast<uint8_t>(policy_));   // M40 (versjon 31)
+    w.i32(horse_order_);   // M42 (versjon 32)
     return w.take();
 }
 
@@ -359,7 +361,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     ByteReader r(bytes + 4, n - 4);
     const uint32_t version = r.u32();
     if (version != kSaveVersion && (version < 12 || version > kSaveVersion)) return fail("annen versjon (" + std::to_string(version) + ")");
-    g_file_goods = version >= 28 ? kGoodCount : version >= 22 ? 16 : version >= 21 ? 15 : version >= 20 ? 13 : version >= 19 ? 12 : version >= 18 ? 10 : version >= 17 ? 9 : 8;   // M29: kjøtt i 20   // M26 mel 17, M27 bord 18, M28 malm/jern 19
+    g_file_goods = version >= 32 ? kGoodCount : version >= 28 ? 17 : version >= 22 ? 16 : version >= 21 ? 15 : version >= 20 ? 13 : version >= 19 ? 12 : version >= 18 ? 10 : version >= 17 ? 9 : 8;   // M29: kjøtt i 20   // M26 mel 17, M27 bord 18, M28 malm/jern 19
     const int w = r.i32(), h = r.i32();
     const uint64_t ntypes = r.u64();
     if (!r.ok()) return fail("filen er ødelagt");
@@ -435,6 +437,10 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
             const int g = br.u8();
             if (g >= kGoodCount) br.fail();
             else b.mill_in_good = static_cast<Good>(g);
+        }
+        if (version >= 32) {   // M42
+            b.glass = br.i32(); b.glass_reserved = br.i32(); b.stove = br.u8() != 0; b.stove_reserved = br.i32();
+            if (b.glass < 0 || b.glass_reserved < 0 || b.stove_reserved < 0) br.fail();
         }
         return b;
     }, 64);
@@ -560,6 +566,10 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
         const int pol = r.u8();
         if (pol > static_cast<int>(Policy::ChurchDuty)) return fail("filen er ødelagt");
         s->policy_ = static_cast<Policy>(pol);
+    }
+    if (version >= 32) {   // M42
+        s->horse_order_ = r.i32();
+        if (s->horse_order_ < 0 || s->horse_order_ > 20) return fail("filen er ødelagt");
     }
     if (version < 22)   // M31: eldre lagringer har typens vare inne
         for (Building& b : s->buildings_)

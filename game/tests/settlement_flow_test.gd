@@ -385,12 +385,18 @@ func _initialize() -> void:
 	assert(view.hazard_text({"surge": 0.5, "rock": 0.2}) == "Stormflofare 50 %, steinskredfare 20 %")   # M36
 	# M39: handelsvinduet – sett korn til «selg over 300», gjelder fra neste tick
 	view.show_trade(true)
-	assert(view.trade_panel.visible and view._trade_rows.size() == 16)
+	assert(view.trade_panel.visible and view._trade_rows.size() == 19)   # M42: glass, ovn, slåmaskin
+	view.set_horse_order(2)   # M42: bestill hester
 	view.set_trade(2, 1, 300)
 	view.settlement.step(1)
 	var tr: Dictionary = view.settlement.get_trade()
 	assert(int(tr["goods"][2]["mode"]) == 1 and int(tr["goods"][2]["level"]) == 300 and tr["goods"][2]["id"] == "korn")
 	assert(view.trade_head_text(tr, 0).begins_with("Bygg en handelsbu"))
+	assert(int(tr["horse_order"]) == 2 and view.horse_order_text(tr).contains("bygg en stall først"))
+	var home_l: Array[String] = view.home_lines({"glass": 1, "glass_need": 3, "windows": false, "stove": false})
+	assert(home_l[0].contains("glugger") and home_l[0].contains("1/3") and home_l[1].contains("åpen grue"))
+	assert(view.home_text({"houses_done": 2, "houses_windows": 1, "houses_stove": 0}) == "Hus med glass: 1 av 2, med vedovn: 0")
+	view.set_horse_order(0)
 	assert(view.trade_head_text({"post": 3, "next_day": 109, "capacity": 120, "relation": 12.0, "credit": 4.0, "visits": 1}, 100)
 		.begins_with("Kjøpmannen kommer dag 110 (om 9 dager)"))
 	view.show_trade(false)

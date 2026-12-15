@@ -15,6 +15,7 @@ extends Node2D
 
 const WALL := Color(0.42, 0.29, 0.18)
 const WALL_DARK := Color(0.30, 0.20, 0.12)
+const PAINTED := Color(0.86, 0.84, 0.78)   # M42: hvitmalt våningshus
 const TURF := Color(0.36, 0.46, 0.22)
 const RIDGE := Color(0.24, 0.32, 0.14)
 const SHINGLE := Color(0.33, 0.27, 0.22)
@@ -72,7 +73,8 @@ const ROOF_SHADOW := Color(0, 0, 0, 0.28)
 ## (for kua fargevariant). Åker og eng (tools/blender/build_fields.py): 256 px = 4×4 ruter, sømløse.
 const ITEMS := preload("res://assets/items_atlas.png")
 enum Item { TIMBER, FIREWOOD, GRAIN, STONE, HAY, CHEESE, FISH, COW, FLOUR, PLANKS, ORE, IRON, MEAT, FLAX, CLOTHES, WOOL, SHEEP,
-	HIDE, GOAT, PIG, HORSE }   # M35: skinn og tre nye dyr (kolonne 17–20)
+	HIDE, GOAT, PIG, HORSE,   # M35: skinn og tre nye dyr (kolonne 17–20)
+	GLASS, STOVE, MOWER }      # M42: kjøpte varer (kolonne 21–23)
 # Grafikk 5: lange bygg som sømløse striper (tools/blender/build_structures.py), 64 px per rute, 4 ruter langs lengden.
 # <navn>_ns: (bredde + 1) ruter bred, stripa til venstre; <navn>_ew: (bredde + 1) ruter høy, stripa øverst.
 const STRUCT_DIR := "res://assets/structures/"
@@ -149,8 +151,11 @@ func _draw_building(b: Dictionary) -> void:
 		match b["type"]:
 			"lager":
 				_draw_store(b, r)
-			"tommerhus":
-				_draw_house(r, TURF, RIDGE)
+			"tommerhus", "vaningshus":   # M42: våningshuset har spontak og malte bordvegger
+				if b["type"] == "vaningshus":
+					_draw_house(r, SHINGLE, RIDGE, PAINTED)
+				else:
+					_draw_house(r, TURF, RIDGE)
 				if b.get("burning", false):   # røyk bare når det fyres (kaldt og ved i huset)
 					_draw_smoke(r)
 			"aker", "linaker":   # M30: linåkeren tegnes som åkeren
@@ -270,7 +275,7 @@ func _draw_store(b: Dictionary, r: Rect2) -> void:
 	for g in [["korn", Item.GRAIN, 100], ["stein", Item.STONE, 10], ["hoy", Item.HAY, 40], ["ost", Item.CHEESE, 20],
 			["fisk", Item.FISH, 20], ["mel", Item.FLOUR, 100], ["bord", Item.PLANKS, 40], ["myrmalm", Item.ORE, 10],
 			["jern", Item.IRON, 20], ["kjott", Item.MEAT, 20], ["lin", Item.FLAX, 50], ["klaer", Item.CLOTHES, 20], ["ull", Item.WOOL, 30],
-			["skinn", Item.HIDE, 30]]:
+			["skinn", Item.HIDE, 30], ["glass", Item.GLASS, 20], ["ovn", Item.STOVE, 2], ["slamaskin", Item.MOWER, 1]]:
 		var n: int = st.get(g[0], 0)
 		var full: int = g[2]
 		for i in ceili(n / float(full)):

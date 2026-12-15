@@ -87,6 +87,7 @@ void Settlement::merchant_visit() {
     trade_relation_ = std::min(100.f, trade_relation_ + value * p_.trade_relation_gain);
     ++trade_visits_;
     events_.push_back({tick_, EventKind::MerchantCame, sold, bought});
+    deliver_horses();   // M42
 }
 
 void Settlement::command_set_trade(int good, int mode, int level) {

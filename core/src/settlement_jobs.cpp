@@ -126,6 +126,12 @@ void Settlement::release_job(Agent& a) {
         case JobKind::Fish:   // M14
             --buildings_[j.building].fish_reserved;
             break;
+        case JobKind::Install: {   // M42
+            if (j.stage == 0) buildings_[j.building].stock_reserved_out[gi(j.good)] -= j.amount;
+            Building& h = buildings_[j.dest_building];
+            (j.good == Good::Glass ? h.glass_reserved : h.stove_reserved) -= j.amount;
+            break;
+        }
         case JobKind::Restock:   // bare før hentingen; etterpå er det en vanlig levering
             buildings_[j.building].stock_reserved_out[gi(j.good)] -= j.amount;
             buildings_[j.dest_building].stock_reserved_in -= j.amount * goods_[gi(j.good)].weight;
@@ -259,6 +265,7 @@ void Settlement::job_failed(int id) {
         case JobKind::FetchManure:   // M25
         case JobKind::FetchToMill:    // M26
         case JobKind::Restock:
+        case JobKind::Install:        // M42
             mark_unreachable(j.stage == 0 ? j.building : j.dest_building);
             break;
         default:
@@ -635,7 +642,7 @@ bool Settlement::try_work(int id, WorkKind w) {
         case WorkKind::Field: return job_from_field(id);
         case WorkKind::Hay: return season != Season::Winter && job_from_rack(id);
         case WorkKind::Supply: return job_supply(id);
-        case WorkKind::Build: return job_build(id);
+        case WorkKind::Build: return job_build(id) || job_install(id);   // M42: glass og ovn
         case WorkKind::Repair: return job_repair(id);
         case WorkKind::Clear: return job_clear(id);
         case WorkKind::Haul: return job_haul(id);
@@ -688,6 +695,28 @@ void Settlement::arrive(int id) {
             if (--g->second <= 0) ground_.erase(g);
             j = Job{};
             if (!job_deliver(id)) end_job(id);
+            return;
+        }
+        case JobKind::Install: {   // M42: ved lageret ta glasset eller ovnen, ved huset sette det inn
+            Building& h = buildings_[j.dest_building];
+            if (j.stage == 0) {
+                Building& st = buildings_[j.building];
+                st.stock_reserved_out[gi(j.good)] -= j.amount;
+                st.stock[gi(j.good)] -= j.amount;
+                a.carry = j.amount;
+                a.carry_good = j.good;
+                j.stage = 1;
+                const int tile = access_tile(h, a.x, a.y);
+                if (tile < 0) { release_job(a); end_job(id); return; }
+                j.target = tile;
+                request_path(id, tile);
+                return;
+            }
+            if (j.good == Good::Glass) { h.glass_reserved -= j.amount; h.glass += a.carry; }
+            else { h.stove_reserved -= j.amount; h.stove = true; }
+            consumed_[gi(j.good)] += a.carry;
+            a.carry = 0;
+            end_job(id);
             return;
         }
         case JobKind::Restock: {   // ved lageret: ta kornet og bær det til kornlåven eller stabburet
@@ -761,7 +790,9 @@ void Settlement::arrive(int id) {
             a.state = AgentState::Working;
             const BuildingType& t = types_[buildings_[j.building].type];
             const int base = j.kind == JobKind::Sow ? t.sow_ticks : t.harvest_ticks;
-            j.ticks_left = std::max(1, static_cast<int>(std::lround(base / (1.f + horse_bonus()))));   // M35: hestene
+            float speed = 1.f + horse_bonus();   // M35: hestene
+            if (j.kind == JobKind::Harvest && t.meadow) speed += p_.mower_bonus * static_cast<float>(mowers_in_use());   // M42
+            j.ticks_left = std::max(1, static_cast<int>(std::lround(base / speed)));
             return;
         }
         case JobKind::HaulFromStack: {

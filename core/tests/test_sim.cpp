@@ -3735,10 +3735,10 @@ static void test_weather_streaks() {
 // ---- M10: gras og hesjer ----------------------------------------------------------------
 static void test_rack_type() {
     const auto& g = default_goods();
-    CHECK(g.size() == 17 && kGoodCount == 17);   // M14: fisk, M26: mel, M27: bord, M28: myrmalm og jern, M29: kjøtt, M30: lin og klær sist
+    CHECK(g.size() == 20 && kGoodCount == 20);   // M14: fisk, M26: mel, M27: bord, M28: myrmalm og jern, M29: kjøtt, M30: lin og klær sist
     CHECK(g[gi(Good::Grass)].id == "gras" && g[6].name == "Gras" && g[6].weight == 2 && g[6].carry == 4);
     const auto& t = default_building_types();
-    CHECK(t.size() == 33);   // M29: jegerbu, M30: linåker og vevstue sist; M12: seter etter hesja, M13: bro etter setra, M14: fiskebu, M19: voller, M26: kvernhus, M27: sagbruk, M28: malmgrop og blesterovn sist
+    CHECK(t.size() == 34);   // M29: jegerbu, M30: linåker og vevstue sist; M12: seter etter hesja, M13: bro etter setra, M14: fiskebu, M19: voller, M26: kvernhus, M27: sagbruk, M28: malmgrop og blesterovn sist
     const BuildingType& h = t[10];
     CHECK(h.id == "hesje" && h.name == "Hesje" && h.w == 1 && h.h == 4 && h.cost_timber == 2 && h.work == 40);
     CHECK(h.hay_rack && h.hay_capacity == 40 && !h.walkable && h.slots == 0 && h.cows_capacity == 0);
@@ -4833,7 +4833,7 @@ static void test_grief() {
 // ---- M14 oppgave 1: varen fisk som mat ----------------------------------------------------
 static void test_fish_good() {
     const auto& g = default_goods();
-    CHECK(g.size() == 17 && g[gi(Good::Fish)].id == "fisk" && g[7].name == "Fisk" && g[7].weight == 1 && g[7].carry == 4);
+    CHECK(g.size() == 20 && g[gi(Good::Fish)].id == "fisk" && g[7].name == "Fisk" && g[7].weight == 1 && g[7].carry == 4);
 }
 
 // Bare fisk i bygda: ingen sulter i hjel, fisken spises
@@ -4867,7 +4867,7 @@ static void test_eat_fish_order() {
 // ---- M14 oppgave 2: byggtypen fiskebu og plassering ---------------------------------------
 static void test_fishery_type() {
     const auto& types = default_building_types();
-    CHECK(types.size() == 33 && types[13].id == "fiskebu");
+    CHECK(types.size() == 34 && types[13].id == "fiskebu");
     const BuildingType& t = types[13];
     CHECK(t.fishery && t.w == 2 && t.h == 2 && t.cost_timber == 6 && t.work == 150 && t.slots == 2);
     CHECK(t.fish_ticks == 60 && t.stack_capacity == 20 && !t.walkable && t.foundation_ok() && !t.size_ok(3, 2));
@@ -5148,7 +5148,7 @@ static void test_mill_save() {
 static void test_sawmill_type() {
     const auto& types = default_building_types();
     const BuildingType& t = types[19];
-    CHECK(types.size() == 33 && t.id == "sagbruk" && t.mill && t.w == 3 && t.h == 2 && t.cost_timber == 10 && t.slots == 2);
+    CHECK(types.size() == 34 && t.id == "sagbruk" && t.mill && t.w == 3 && t.h == 2 && t.cost_timber == 10 && t.slots == 2);
     CHECK(t.mill_in == Good::Timber && t.mill_out == Good::Planks && t.mill_batch == 1 && t.mill_yield == 4);
     CHECK(types[18].mill_in == Good::Grain && types[18].mill_out == Good::Flour);
     const auto& g = default_goods();
@@ -5266,7 +5266,7 @@ static void test_plank_site() {
 // ---- M28: myrmalm, blesterovn og jernverktøy ----------------------------------------------
 static void test_ore_types() {
     const auto& types = default_building_types();
-    CHECK(types.size() == 33 && types[20].id == "malmgrop" && types[21].id == "blesterovn");
+    CHECK(types.size() == 34 && types[20].id == "malmgrop" && types[21].id == "blesterovn");
     const BuildingType& m = types[20];
     const BuildingType& o = types[21];
     CHECK(m.quarry && m.quarry_good == Good::Ore && m.w == 2 && m.h == 2 && m.slots == 3);
@@ -5408,7 +5408,7 @@ static void test_tools_wear() {
 static void test_hunt_type() {
     const auto& types = default_building_types();
     const BuildingType& j = types[22];
-    CHECK(types.size() == 33 && j.id == "jegerbu" && j.fishery && j.hunt && j.catch_good() == Good::Meat);
+    CHECK(types.size() == 34 && j.id == "jegerbu" && j.fishery && j.hunt && j.catch_good() == Good::Meat);
     CHECK(j.fish_ticks == 100 && j.stack_capacity == 20 && j.slots == 2);
     CHECK(types[13].catch_good() == Good::Fish);
     const auto& g = default_goods();
@@ -5495,7 +5495,7 @@ static void test_eat_meat() {
 // ---- M30: lin og klær ------------------------------------------------------------------------
 static void test_flax_types() {
     const auto& types = default_building_types();
-    CHECK(types.size() == 33 && types[23].id == "linaker" && types[24].id == "vevstue");
+    CHECK(types.size() == 34 && types[23].id == "linaker" && types[24].id == "vevstue");
     const BuildingType& f = types[23];
     const BuildingType& v = types[24];
     CHECK(f.field && !f.meadow && f.field_crop == Good::Flax && f.crop_good() == Good::Flax && f.yield_per_tile == 6);
@@ -5548,7 +5548,7 @@ static void test_weaving() {
 static void test_sheep_types() {
     const auto& t = default_building_types();
     const auto& g = default_goods();
-    CHECK(t.size() == 33 && t[25].id == "sauefjos" && t[25].sheep && t[25].cows_capacity == 12 && t[25].hay_capacity == 40);
+    CHECK(t.size() == 34 && t[25].id == "sauefjos" && t[25].sheep && t[25].cows_capacity == 12 && t[25].hay_capacity == 40);
     CHECK(g[gi(Good::Wool)].id == "ull" && g[gi(Good::Wool)].name == "Ull");
     CHECK(t[24].id == "vevstue" && t[24].mill_alt && t[24].mill_in2 == Good::Wool && t[24].mill_in == Good::Flax);
 }
@@ -7337,6 +7337,71 @@ static int mood_part(const Settlement& s, int id, MoodReason r) {
     return v;
 }
 
+// ---- M42: bord til finere bygg, glass, ovn, slåmaskin og hester for penger ------------------------
+static void test_home() {
+    PeopleData d = test_people_data();
+    const auto vp = share(fish_valley());
+    SettlementParams p = calm_params(10);
+    p.start_goods = {60, 40, 900};
+    Settlement s(vp, d, default_building_types(), 7, p);
+    CHECK(s.start(80, 80));
+    CHECK(s.goods().size() == 20 && s.goods()[gi(Good::Stove)].id == "ovn" && s.goods()[gi(Good::Mower)].value == 50.f);
+    const int k = s.type_index("vaningshus");
+    CHECK(k == 33 && s.building_types()[k].fine && s.building_types()[k].housing > 0);
+    // Bord: våningshuset er alltid bordkledd, kirka og handelsbua trenger bord
+    CHECK(s.build_cost(k, 4, 4, 0).planks == 16 && s.build_cost(k, 4, 4, kOptFloors).planks == 32);
+    CHECK(s.build_cost(s.type_index("kirke"), -1, -1, 0).planks == 30 && s.build_cost(s.type_index("kirke"), -1, -1, 0).timber == 40);
+    CHECK(s.build_cost(s.type_index("handelsbu"), -1, -1, 0).planks == 8);
+    CHECK(s.build_cost(s.type_index("tommerhus"), -1, -1, 0).planks == 0);   // laftet hus: bare tømmer
+    // Glass og ovn bæres til husene og settes inn
+    const int house = make_done(s, "tommerhus", 86, 80, 0);
+    CHECK(house >= 0);
+    if (house < 0) return;
+    const float burn0 = s.burn_factor(s.buildings()[house]);
+    CHECK(s.glass_need(s.buildings()[house]) == 3);
+    s.receive_ship(Good::Glass, 5);
+    s.receive_ship(Good::Stove, 1);
+    for (int t = 0; t < 4000 && !(s.buildings()[house].glass >= 3 && s.buildings()[house].stove); ++t) s.step();
+    const Building& h = s.buildings()[house];
+    CHECK(h.glass == 3 && h.stove && h.glass_reserved == 0 && h.stove_reserved == 0);
+    CHECK(s.stock_in_stores(Good::Glass) == 2 && s.stock_in_stores(Good::Stove) == 0 && s.books_ok());
+    CHECK(std::abs(s.burn_factor(h) - burn0 * 0.85f * 0.7f) < 1e-4f);
+    int resident = -1;
+    for (size_t i = 0; i < s.people().size(); ++i)
+        if (!s.people()[i].dead && s.house_of(s.people()[i].household) == house) resident = static_cast<int>(i);
+    CHECK(resident >= 0);
+    if (resident >= 0) {
+        CHECK(mood_part(s, resident, MoodReason::Windows) == 3 && mood_part(s, resident, MoodReason::Smoke) == 0);
+        CHECK(!s.house_smoky(s.people()[resident].household));
+    }
+    // Penger: salg gir daler, bestilte hester kommer med kjøpmannen når pengene rekker
+    CHECK(make_done(s, "handelsbu", 6, 50, 0) >= 0);
+    const int stall = make_done(s, "stall", 86, 92, 0);
+    CHECK(stall >= 0);
+    s.command_set_trade(gi(Good::Grain), kTradeSell, 0);
+    s.command_set_horse_order(2);
+    s.step();
+    CHECK(s.horse_order() == 2 && std::abs(s.horse_buy_price() - 80.f) < 1e-3f);
+    s.merchant_visit();   // 48 daler: for lite
+    CHECK(s.animals_total(Animal::Horse) == 0 && s.horse_order() == 2);
+    s.merchant_visit();   // 96 daler: én hest
+    CHECK(s.animals_total(Animal::Horse) == 1 && s.horse_order() == 1 && s.trade_credit() < 80.f);
+    bool came = false;
+    for (const Event& e : s.take_events()) came = came || (e.kind == EventKind::HorsesCame && e.a == 1);
+    CHECK(came && s.books_ok());
+    // Slåmaskin: én hest, to maskiner → én i bruk
+    CHECK(s.mowers_in_use() == 0);
+    s.receive_ship(Good::Mower, 2);
+    CHECK(s.mowers_in_use() == 1);
+    std::printf("hjem: glass %d, ovn %d, ved ×%.2f, hester %d, daler %.1f\n", h.glass, h.stove ? 1 : 0,
+                s.burn_factor(h) / burn0, s.animals_total(Animal::Horse), s.trade_credit());
+    const auto bytes = s.save();
+    std::string err;
+    auto l = Settlement::load(vp, d, default_building_types(), p, bytes.data(), bytes.size(), &err);
+    CHECK(l != nullptr);
+    if (l) CHECK(l->state_hash() == s.state_hash() && l->horse_order() == 1 && l->buildings()[house].stove);
+}
+
 static void test_politics() {
     PeopleData d = test_people_data();
     const auto vp = share(make_test_valley(200, 200));
@@ -7858,7 +7923,7 @@ static void test_save_m25_roundtrip() {
 
 static void test_guard_types() {
     const auto& t = default_building_types();
-    CHECK(t.size() == 33 && t[14].id == "flomvoll" && t[15].id == "skredvoll");
+    CHECK(t.size() == 34 && t[14].id == "flomvoll" && t[15].id == "skredvoll");
     CHECK(t[14].guard == 1 && t[14].guard_reach == 6 && t[14].cost_timber == 0 && t[14].cost_stone == 4);
     CHECK(t[15].guard == 2 && t[15].guard_reach == 8 && t[15].cost_stone == 6 && !t[14].foundation_ok());
     PeopleData d = test_people_data();
@@ -7973,6 +8038,7 @@ int main() {
     test_daughter();
     test_trade();
     test_politics();
+    test_home();
     test_dugnad_speed();
     test_inherit_genome();
     test_birth();

@@ -13,6 +13,7 @@ std::vector<BuildingType> with_sizes(std::vector<BuildingType> v) {
         {"lager", 4, 10, 4, 10}, {"tommerhus", 3, 6, 3, 5}, {"aker", 4, 12, 4, 12}, {"linaker", 4, 12, 4, 12}, {"vedskjul", 2, 3, 2, 3},
         {"kornlave", 4, 8, 3, 6}, {"stabbur", 2, 3, 2, 3}, {"slatteng", 4, 12, 4, 12}, {"fjos", 3, 6, 3, 5},
         {"hesje", 1, 1, 2, 8}, {"seter", 3, 5, 3, 4}, {"bro", 1, 2, 2, 16},
+        {"vaningshus", 4, 7, 4, 6},   // M42
     };
     for (BuildingType& t : v) {
         t.min_w = t.max_w = t.w;
@@ -30,6 +31,7 @@ std::vector<BuildingType> with_sizes(std::vector<BuildingType> v) {
             {"vevstue", kOptFoundation | kOptStone}, {"naust", kOptFoundation | kOptStone},
             {"geitefjos", kOptFoundation | kOptStone}, {"grisehus", kOptFoundation | kOptStone}, {"stall", kOptFoundation | kOptStone},
             {"handelsbu", kOptFoundation | kOptStone}, {"kirke", kOptFoundation | kOptStone},
+            {"vaningshus", kOptFoundation | kOptFloors},   // M42: alltid bordkledd
         };
         for (const Opt& o : opts)
             if (t.id == o.id) t.options = o.options;
@@ -285,15 +287,24 @@ const std::vector<BuildingType>& default_building_types() {
             return f;
         }(),
         [] {   // M39: handelsbu – kjøpmannen fra nabolandet kommer hit om sommeren
-            BuildingType t{"handelsbu", "Handelsbu", 3, 2, 16, 300, 0, false, 0, 0, 0};
+            BuildingType t{"handelsbu", "Handelsbu", 3, 2, 10, 300, 0, false, 0, 0, 0};
             t.trade = true;
+            t.cost_planks = 8;   // M42
             return t;
         }(),
         [] {   // M40: kirke – humør til dem som bor innen church_reach
-            BuildingType t{"kirke", "Kirke", 5, 4, 60, 1500, 0, false, 0, 0, 0};
+            BuildingType t{"kirke", "Kirke", 5, 4, 40, 1500, 0, false, 0, 0, 0};
             t.cost_stone = 20;
             t.church = true;
+            t.cost_planks = 30;   // M42
             return t;
+        }(),
+        [] {   // M42: våningshus – større, bordkledd hus med flere senger
+            BuildingType h{"vaningshus", "Våningshus", 4, 4, 24, 900, 0, false, 0, 0, 1};
+            h.firewood_capacity = 24;
+            h.beds = 12;
+            h.fine = true;
+            return h;
         }(),
     });
     return t;
@@ -318,6 +329,9 @@ const std::vector<GoodType>& default_goods() {
         {"klaer", "Klær", 1, 4, 10.0f},
         {"ull", "Ull", 1, 5, 3.0f},   // M31
         {"skinn", "Skinn", 1, 4, 4.0f},   // M35
+        {"glass", "Glass", 1, 4, 4.0f},   // M42: kjøpes
+        {"ovn", "Vedovn", 8, 1, 40.0f},
+        {"slamaskin", "Slåmaskin", 8, 1, 50.0f},
     };
     return g;
 }

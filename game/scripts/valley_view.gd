@@ -178,6 +178,8 @@ const POLICY_HELP := [
 ]
 var _trade_grid: GridContainer
 var _trade_head: Label
+var _horse_label: Label   # M42
+var _horse_spin: SpinBox
 var _trade_rows := {}                # vareindeks → {mode: [Av, Selg, Kjøp], level: SpinBox, stock: Label, price: Label}
 const TRADE_MODES := ["Av", "Selg", "Kjøp"]
 var _log_text: Label
@@ -704,6 +706,7 @@ func overview_text() -> String:
 		"Sauer: %d, ull: %d" % [o.get("sheep", 0), o.get("wool", 0)],
 		"Geiter: %d, griser: %d, hester: %d, skinn: %d" % [o.get("goats", 0), o.get("pigs", 0), o.get("horses", 0), o.get("hides", 0)],
 		horse_text(o),
+		home_text(o),
 		clothes_text(o),
 		"Utforsket: %.0f %% av dalen, %d av %d nabodaler" % [float(o["explored_share"]) * 100.0,
 			int(o.get("neighbours_explored", 0)), int(o.get("neighbours", 0))],
@@ -786,6 +789,27 @@ static func horse_text(o: Dictionary) -> String:
 	return "Hester: såing og skurd går %d %% raskere" % roundi(bonus * 100.0)
 
 
+## M42: vinduer og ildsted i huset
+static func home_lines(b: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	if b.get("windows", false):
+		out.append("Vinduer: glass (lyst, 15 % mindre ved)")
+	else:
+		out.append("Vinduer: glugger – glass %d/%d (kjøpes av kjøpmannen)" % [int(b.get("glass", 0)), int(b.get("glass_need", 0))])
+	out.append("Ildsted: vedovn (30 % mindre ved, ingen røyk)" if b.get("stove", false)
+		else "Ildsted: åpen grue – røyk i stua (vedovn kjøpes av kjøpmannen)")
+	return out
+
+
+## M42: glass, ovn og slåmaskin i «Bygda»
+static func home_text(o: Dictionary) -> String:
+	var s := "Hus med glass: %d av %d, med vedovn: %d" % [int(o.get("houses_windows", 0)), int(o.get("houses_done", 0)),
+		int(o.get("houses_stove", 0))]
+	if int(o.get("mowers", 0)) > 0:
+		s += " – slåmaskiner i bruk: %d" % int(o["mowers"])
+	return s
+
+
 ## M28: «Jernverktøy: ja …» / «nei …» i «Bygda»
 static func tools_text(o: Dictionary) -> String:
 	if o.get("tools", false):
@@ -800,7 +824,7 @@ static func clothes_text(o: Dictionary) -> String:
 	return "Klær: nei (klær på lager gjør at folk fryser 30 % saktere)"
 
 
-const GOOD_NAMES := {"korn": "Korn", "mel": "Mel", "tommer": "Tømmer", "bord": "Bord", "myrmalm": "Myrmalm", "jern": "Jern", "lin": "Lin", "klaer": "Klær", "ull": "Ull", "skinn": "Skinn"}
+const GOOD_NAMES := {"korn": "Korn", "mel": "Mel", "tommer": "Tømmer", "bord": "Bord", "myrmalm": "Myrmalm", "jern": "Jern", "lin": "Lin", "klaer": "Klær", "ull": "Ull", "skinn": "Skinn", "glass": "Glass", "ovn": "Vedovn", "slamaskin": "Slåmaskin"}
 
 ## Kvernhus (M26), sagbruk (M27) og blesterovn (M28) i byggpanelet: kraften og farten, varen inne og det ferdige i stakken
 static func mill_lines(b: Dictionary) -> Array[String]:
@@ -899,14 +923,15 @@ func _on_demolish() -> void:
 ## Én knapp per byggtype, i to kolonner (M22: 17 typer). Størrelsen vises når bygget plasseres.
 ## Byggelinja nederst til venstre: kategorier øverst, faste knapper (navn og kostnad) under
 const BUILD_CATEGORIES := [
-	["Bolig og lager", ["lager", "tommerhus", "vedskjul", "kornlave", "stabbur", "kirke"]],
+	["Bolig og lager", ["lager", "tommerhus", "vaningshus", "vedskjul", "kornlave", "stabbur", "kirke"]],
 	["Mat og dyr", ["aker", "linaker", "slatteng", "hesje", "fjos", "sauefjos", "geitefjos", "grisehus", "stall", "seter", "fiskebu", "naust", "jegerbu", "kvernhus"]],
 	["Råvarer", ["tommerhogst", "steinbrudd", "sagbruk", "malmgrop", "blesterovn", "vevstue", "utforskerbu", "skjerp"]],
 	["Ferdsel og vern", ["bro", "flomvoll", "skredvoll", "handelsbu"]],
 ]
 const BUILD_HELP := {
 	"lager": "Lagrer tømmer, ved, korn, stein og mat.",
-	"tommerhus": "Hus for en husholdning (og innerster). Trenger ved om vinteren.",
+	"tommerhus": "Laftet hus for en husholdning (og innerster), bare av tømmer. Trenger ved om vinteren. Glass og vedovn fra kjøpmannen gjør det lysere og varmere.",
+	"vaningshus": "Større, bordkledd hus med flere senger. Trenger bord fra sagbruket. Fint hus: +4 i humør, og det holder bedre på varmen.",
 	"vedskjul": "Hugger ved av tømmer.",
 	"kornlave": "Lager for korn, mel og høy, med lite svinn. Trenger stein.",
 	"stabbur": "Lager for korn og mel på steinstolper, uten svinn. Trenger stein.",
@@ -922,8 +947,8 @@ const BUILD_HELP := {
 	"stall": "Hester kjøpes for korn og eter som ei ku. Hver hest gjør såing og skurd 10 % raskere.",
 	"seter": "Sommerbeite i utmarka, mer melk.",
 	"fiskebu": "Fiske ved hav, innsjø eller elv. Ferskvann fryser om vinteren.",
-	"kirke": "Folk som bor innen 60 ruter, blir gladere (+8). Med bygdeloven kirkeplikt gir den +12.",
-	"handelsbu": "Ved sjøen. Om sommeren kommer kjøpmannen fra nabolandet hit; vinduet «Handel» sier hva han skal kjøpe og selge.",
+	"kirke": "Folk som bor innen 60 ruter, blir gladere (+8). Med bygdeloven kirkeplikt gir den +12. Trenger bord fra sagbruket.",
+	"handelsbu": "Ved sjøen. Om sommeren kommer kjøpmannen fra nabolandet hit; vinduet «Handel» sier hva han skal kjøpe og selge. Trenger litt bord.",
 	"naust": "Båter ved sjøen. Etter noen turer finner båtene fiskebanken utenfor kysten og får mer fisk; om vinteren kommer skreien.",
 	"jegerbu": "Jakter elg og rein i utforsket skog og fjell og gir kjøtt, som ikke råtner. Viltet tar slutt der det jaktes hardt.",
 	"kvernhus": "Maler 5 korn til 6 mel ved en bekk med fall (se overlegget Vannkraft). Mel råtner ikke. Står om vinteren.",
@@ -948,7 +973,26 @@ static func _cost_text(t: Dictionary) -> String:
 		cost.append("%d tømmer" % t["cost_timber"])
 	if t.get("cost_stone", 0) > 0:
 		cost.append("%d stein" % t["cost_stone"])
+	var planks: int = int(t.get("cost_planks", 0))   # M42: bord – våningshuset er bordkledd (én per rute)
+	if t.get("fine", false):
+		planks += int(t["w"]) * int(t["h"])
+	if planks > 0:
+		cost.append("%d bord" % planks)
 	return ", ".join(cost) if not cost.is_empty() else "gratis"
+
+
+## Kostnaden på byggeknappen: tømmer og stein på én linje, bord på neste (M42), så ingenting kuttes
+static func _button_cost_text(t: Dictionary) -> String:
+	var parts := _cost_text(t).split(", ")
+	var first: Array[String] = []
+	var rest: Array[String] = []
+	for x in parts:
+		(rest if x.ends_with(" bord") else first).append(x)
+	var lines: Array[String] = []
+	if not first.is_empty():
+		lines.append(", ".join(first))
+	lines.append_array(rest)
+	return "\n".join(lines)
 
 
 static func _category_of(type_id: String) -> int:
@@ -984,7 +1028,8 @@ func _build_menu() -> void:
 		if t.get("auto", false):   # M23: gravplassen legges ut av bygda selv
 			continue
 		var b := Button.new()
-		b.text = "%s\n%s" % [t["name"], _cost_text(t)]
+		b.text = "%s\n%s" % [t["name"], _button_cost_text(t)]
+		b.add_theme_font_size_override("font_size", 13)
 		b.custom_minimum_size = Vector2(158, 52)
 		b.focus_mode = Control.FOCUS_NONE
 		b.clip_text = true
@@ -1145,6 +1190,8 @@ func placement_status(reason := "") -> String:
 	var parts: Array[String] = ["%d tømmer" % c["timber"]]
 	if c["stone"] > 0:
 		parts.append("%d stein" % c["stone"])
+	if int(c.get("planks", 0)) > 0:   # M42
+		parts.append("%d bord" % c["planks"])
 	var drag := int(t["min_w"]) != int(t["max_w"]) or int(t["min_h"]) != int(t["max_h"])
 	var text := "%s %d×%d: %s – %s tomta, R snur" % [t["name"], sz.x, sz.y, ", ".join(parts),
 		"dra for å merke" if drag else "klikk for å merke"]
@@ -1762,6 +1809,18 @@ func _make_trade_panel() -> void:
 	_trade_grid.columns = 7
 	_trade_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_trade_grid)
+	var horse_row := HBoxContainer.new()   # M42: bestill hester
+	box.add_child(horse_row)
+	_horse_label = Label.new()
+	_horse_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_horse_label.add_theme_font_size_override("font_size", 13)
+	horse_row.add_child(_horse_label)
+	_horse_spin = SpinBox.new()
+	_horse_spin.min_value = 0
+	_horse_spin.max_value = 20
+	_horse_spin.custom_minimum_size = Vector2(90, 0)
+	_horse_spin.value_changed.connect(func(v): set_horse_order(int(v)))
+	horse_row.add_child(_horse_spin)
 	var close := Button.new()
 	close.text = "Lukk"
 	close.focus_mode = Control.FOCUS_NONE
@@ -1879,10 +1938,18 @@ static func trade_head_text(t: Dictionary, today: int) -> String:
 		var next := int(t["next_day"])
 		lines.append("Kjøpmannen kommer dag %d (om %d dager) og handler inntil %d varer hver vei." % [
 			next + 1, posmod(next - today, 365), int(t["capacity"])])
-	lines.append("Forhold til nabolandet: %d av 100 – tilgode hos kjøpmannen: %.1f – besøk: %d" % [
+	lines.append("Forhold til nabolandet: %d av 100 – penger: %.1f daler – besøk: %d" % [
 		roundi(float(t["relation"])), float(t["credit"]), int(t["visits"])])
-	lines.append("Selg: alt over nivået. Kjøp: opp til nivået, så langt pengene rekker.")
+	lines.append("Selg: alt over nivået. Kjøp: opp til nivået, så langt pengene rekker. Glass, ovn og slåmaskin lages ikke i bygda.")
 	return "\n".join(lines)
+
+
+## M42: «Hester bestilt: …»
+static func horse_order_text(t: Dictionary) -> String:
+	var s := "Hester bestilt: %d (%.0f daler stykket, kommer med kjøpmannen)" % [int(t.get("horse_order", 0)), float(t.get("horse_price", 0.0))]
+	if not t.get("has_stall", false):
+		s += " – bygg en stall først"
+	return s
 
 
 func show_trade(on: bool) -> void:
@@ -1927,6 +1994,9 @@ func show_trade(on: bool) -> void:
 			_trade_grid.add_child(price)
 			_trade_rows[k] = {"mode": modes, "level": level, "stock": stock, "price": price}
 	_trade_head.text = trade_head_text(t, int(settlement.get_calendar()["day"]))
+	_horse_label.text = horse_order_text(t)
+	if not _horse_spin.get_line_edit().has_focus():
+		_horse_spin.set_value_no_signal(int(t.get("horse_order", 0)))
 	for g in t["goods"]:
 		var row: Dictionary = _trade_rows[int(g["index"])]
 		row["stock"].text = str(g["stock"])
@@ -1941,6 +2011,12 @@ func _show_trade_mode(k: int, mode: int) -> void:
 	for m in 3:
 		row[m].set_pressed_no_signal(m == mode)
 		row[m].modulate = Color(1, 1, 1) if m == mode else Color(1, 1, 1, 0.45)
+
+
+## M42: hester kjøpmannen skal ha med neste gang (kommando)
+func set_horse_order(n: int) -> void:
+	if settlement != null:
+		settlement.set_horse_order(n)
 
 
 ## M39: setter handelen for varen (mode -1 / level -1 = som før); kommando, gjelder fra neste tick
@@ -2112,8 +2188,10 @@ func _update_building_panel() -> void:
 		lines.append("Tømmer inn: %d/%d" % [b["timber_in"], b["timber_capacity"]])
 	if b["firewood_capacity"] > 0 and b["state"] == "ferdig":
 		lines.append("Ved: %d/%d" % [b["firewood"], b["firewood_capacity"]])
-		if b["type"] == "tommerhus" and b["household"] >= 0:
+		if b["type"] in ["tommerhus", "vaningshus"] and b["household"] >= 0:
 			lines.append("Oppvarmet: %s" % ("ja" if b["heated"] else "nei"))
+		if int(b.get("glass_need", 0)) > 0:   # M42
+			lines.append_array(home_lines(b))
 	var hhs: Array = b.get("households", [])   # M21: hovedhusstanden og innerstene
 	if not hhs.is_empty():
 		var by_hh := {}

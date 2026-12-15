@@ -15,5 +15,8 @@
 	{"id": "lin", "name": "Lin", "weight": 1, "carry": 5, "value": 1.5},
 	{"id": "klaer", "name": "Klær", "weight": 1, "carry": 4, "value": 10},
 	{"id": "ull", "name": "Ull", "weight": 1, "carry": 5, "value": 3},
-	{"id": "skinn", "name": "Skinn", "weight": 1, "carry": 4, "value": 4}
+	{"id": "skinn", "name": "Skinn", "weight": 1, "carry": 4, "value": 4},
+	{"id": "glass", "name": "Glass", "weight": 1, "carry": 4, "value": 4},
+	{"id": "ovn", "name": "Vedovn", "weight": 8, "carry": 1, "value": 40},
+	{"id": "slamaskin", "name": "Slåmaskin", "weight": 8, "carry": 1, "value": 50}
 ]

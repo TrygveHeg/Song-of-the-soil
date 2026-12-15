@@ -61,6 +61,8 @@ struct BuildingType {
     bool boat = false;                // M34: naust – en fiskebu ved sjøen med båt: fiskebank og skrei
     bool trade = false;               // M39: handelsbu ved sjøen – kjøpmannen fra nabolandet kommer hit
     bool church = false;              // M40: kirke – humør til dem som bor nær
+    int cost_planks = 0;              // M42: bord fra sagbruket (skalert med arealet som tømmeret)
+    bool fine = false;                // M42: finere hus (våningshus): alltid bordkledd, humør «fint hus»
     // M26: vannkraft ved bekk med fall – mill_batch av mill_in blir mill_yield av mill_out på mill_ticks ved full kraft;
     // mill_in_capacity inne, stakken tar stack_capacity. Kvernhus: korn → mel; M27 sagbruk: tømmer → bord
     bool mill = false;
@@ -182,6 +184,9 @@ struct Building {
     bool stone_walls = false, manure_cellar = false;
     bool planks = false;                                    // M27: bordkledd (ikke sammen med steinvegger)
     int planks_delivered = 0, planks_reserved = 0;          // M27: byggetomt
+    int glass = 0, glass_reserved = 0;                      // M42: glassruter satt inn (og på vei)
+    bool stove = false;                                     // M42: vedovn satt inn
+    int stove_reserved = 0;
     int floors = 1;
     int manure = 0, manure_reserved = 0;
     float manure_acc = 0;

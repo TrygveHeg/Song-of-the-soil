@@ -31,7 +31,8 @@ core/          Ren C++17, ingen Godot-avhengighet. All simulering og kartgenerer
                  hazards.cpp (farekart i dalen, M17), settlement_hazards.cpp (flom og snøskred, M17),
                  settlement_year.cpp (uår, M18), settlement_explore.cpp (utforsker, M22),
                  settlement_burial.cpp (lik og gravplass, M23), settlement_mill.cpp (kvernhus og sagbruk, M26–M27),
-                 settlement_daughter.cpp (M38), settlement_trade.cpp (M39), settlement_politics.cpp (M40)
+                 settlement_daughter.cpp (M38), settlement_trade.cpp (M39), settlement_politics.cpp (M40),
+                 settlement_home.cpp (glass, ovn, hester, M42)
   tools/         mapgen_cli.cpp – genererer kart fra kommandolinjen og skriver PPM-bilder
   tests/         test_core.cpp (kart) og test_sim.cpp (M3–M18) – enkle tester uten rammeverk (ctest)
 extension/     GDExtension: tynt lag mellom core og Godot
@@ -138,6 +139,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M39 (handel med nabolandet): ferdig – handelsbu, kjøpmann om sommeren, selg/kjøp per vare, forhold og priser.
 - M40 (klasser, kirke og bygdelov): ferdig – bønder og husmenn, kirke med humør, tre lover og et årlig ting.
 - M41 (lyd): ferdig – syntetisert bakgrunn etter årstid og vær, arbeidslyder nær folk, lyd for hendelser; M slår av og på.
+- M42 (bord, glass, ovn og penger): ferdig – kirke/handelsbu/våningshus trenger bord, glass og vedovn kjøpes og settes inn, hester og slåmaskin for penger.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -390,6 +392,16 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   nye filer krever `--import`). `scripts/sound_player.gd` (lages i `valley_view._ready` som `view.sound`): bakgrunnslydene går i løkke
   og glir etter årstid/vær, arbeidslyder (JobKind fra `get_job_kinds()`) når zoom ≥ 3, `EVENT_SOUNDS` (hendelsesslag → lyd) via
   `sound.on_event` i `_collect_events`; `static var muted`, `toggle_mute()` (tasten M).
+  M42: `Good::Glass`/`Stove`/`Mower` (`glass`/`ovn`/`slamaskin`, `kGoodCount` 20; lages ikke, bare kjøpes). Typer har `cost_planks`
+  (skalert som tømmeret, i `cost_planks(b)` sammen med bordkledning) og `fine` (våningshus nr. 33: alltid bordkledd, `MoodReason::FineHouse`).
+  Hus har `glass`/`glass_reserved`, `stove`/`stove_reserved`; `glass_need(b)` (én per `glass_tiles` gulvruter per etasje), `has_windows(b)`,
+  `house_smoky(h)`; `burn_factor` ganges med `glass_burn`/`stove_burn`. `JobKind::Install` (sist; fra `job_install` under `WorkKind::Build`),
+  `home_mood` (Windows 9, Smoke 10, FineHouse 11), røyk ganger helingen med `smoke_heal`. Penger = `trade_credit_`; `horse_order_` (lagres,
+  hashes, `command_set_horse_order`, `CommandKind::SetHorseOrder`) leveres i `deliver_horses()` fra `merchant_visit` (hendelse 47).
+  `mowers_in_use()` (slåmaskiner med hest, høyst `mower_max`) gjør `Harvest` på slåtteng raskere. Extension: `set_horse_order`, `get_trade`
+  har `horse_order/horse_price/horses/has_stall`, bygg `glass/glass_need/windows/stove/fine`, typer `cost_planks/fine`, oversikten
+  `houses_done/houses_windows/houses_stove/mowers/money`. GDScript: `home_lines`, `home_text`, `horse_order_text`, `set_horse_order`,
+  `Item.GLASS/STOVE/MOWER` (atlaskolonne 21–23). Lagringsformat 32 (28–31 lastes med 17 varer).
   Livshistorie: `PersonLog` per person (`logs_`, lagres, hashes ikke): `done[JobKind]` (telles i `finish_work`), `carried[Good]`
   (`count_carry` etter hvert tick), `build_ticks`, `walked`, `events` (`LifeKind`, legges inn med `life(id, kind, a)`). Ny
   JobKind krever et navn i `kWork` i `get_life` (static_assert). GDScript: `show_life`, `show_graves`, `life_text`. Format 25.

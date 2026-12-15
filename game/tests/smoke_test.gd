@@ -68,9 +68,13 @@ func _init() -> void:
 	assert(s.get_building_types()[11]["id"] == "seter" and s.get_building_types()[11]["seter"])
 	assert(s.get_building_types()[12]["id"] == "bro" and s.get_building_types()[12]["bridge"])   # M13
 	assert(not s.get_building_types()[11]["bridge"])
-	assert(s.get_building_types().size() == 33)   # M40: 33, M39: 32, M14: 14, M19: 16, M22: 17, M23: 18, M26: 19, M27: 20, M28: 22, M29: 23, M30: 25, M31: 26, M33: 27, M34: 28, M35: 31
+	assert(s.get_building_types().size() == 34)   # M42: 34, M40: 33, M39: 32, M14: 14, M19: 16, M22: 17, M23: 18, M26: 19, M27: 20, M28: 22, M29: 23, M30: 25, M31: 26, M33: 27, M34: 28, M35: 31
 	assert(s.get_building_types()[28]["animal"] == "geit" and s.get_building_types()[29]["animal"] == "gris" and s.get_building_types()[30]["animal"] == "hest")   # M35
 	assert(s.get_stock_totals().has("skinn") and s.get_overview().has("horses") and s.get_overview()["horse_price"] == 80)
+	var m42: Dictionary = s.get_building_types()[33]   # M42: våningshus, bord til kirka, kjøpte varer
+	assert(m42["id"] == "vaningshus" and m42["fine"] and s.get_building_types()[32]["cost_planks"] == 30)
+	assert(s.get_stock_totals().has("glass") and s.get_stock_totals().has("slamaskin") and s.get_overview().has("houses_stove"))
+	assert(int(s.get_build_cost("vaningshus", 4, 4, 0)["planks"]) == 16)
 	assert(s.get_building_types()[27]["id"] == "naust" and s.get_building_types()[27]["boat"])   # M34
 	assert(s.get_overview().has("bank_found") and s.get_overview().has("boat_catch"))
 	assert(s.get_building_types()[26]["id"] == "skjerp" and s.get_building_types()[26]["prospect"] == 12)   # M33

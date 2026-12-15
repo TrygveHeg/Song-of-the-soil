@@ -20,7 +20,7 @@ const char* kSeasonEvents[] = {"Våren er kommet", "Sommeren er kommet", "Høste
 // M37: nabodalenes retninger (som kNeighbourDx/Dy)
 const char* kDirNames[] = {"nord", "nordøst", "øst", "sørøst", "sør", "sørvest", "vest", "nordvest"};
 const char* kDeathCauses[] = {"", "sult", "kulde", "sult og kulde", "alderdom", "flyttet", "snøskred", "jordskred", "steinskred"};   // M36   // M16: flyttet, M17: snøskred
-const char* kGoodKeys[] = {"tommer", "ved", "korn", "stein", "hoy", "ost", "gras", "fisk", "mel", "bord", "myrmalm", "jern", "kjott", "lin", "klaer", "ull", "skinn"};
+const char* kGoodKeys[] = {"tommer", "ved", "korn", "stein", "hoy", "ost", "gras", "fisk", "mel", "bord", "myrmalm", "jern", "kjott", "lin", "klaer", "ull", "skinn", "glass", "ovn", "slamaskin"};
 // M35: dyreartene (sots::Animal): nøkkel, entall, flertall, unge (entall/flertall), bygg
 const char* kAnimalKeys[] = {"ku", "sau", "geit", "gris", "hest"};
 const char* kAnimalOne[] = {"en ku", "en sau", "ei geit", "en gris", "en hest"};
@@ -105,6 +105,8 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_politics"), &SotsSettlement::get_politics);   // M40
     ClassDB::bind_method(D_METHOD("set_policy", "policy"), &SotsSettlement::set_policy);
     ClassDB::bind_method(D_METHOD("set_trade", "good", "mode", "level"), &SotsSettlement::set_trade);
+    ClassDB::bind_method(D_METHOD("set_horse_order", "n"), &SotsSettlement::set_horse_order);
+    ClassDB::bind_method(D_METHOD("debug_add_goods", "good", "n"), &SotsSettlement::debug_add_goods);
     ClassDB::bind_method(D_METHOD("set_work_priority", "kind", "priority"), &SotsSettlement::set_work_priority);
     ClassDB::bind_method(D_METHOD("get_loose_cows"), &SotsSettlement::get_loose_cows);
     ClassDB::bind_method(D_METHOD("get_weather"), &SotsSettlement::get_weather);
@@ -228,6 +230,16 @@ Dictionary SotsSettlement::get_trade() const {
     d["visits"] = sim_->trade_visits();
     d["post"] = sim_->trade_post();
     d["next_day"] = sim_->next_merchant_day();
+    d["horse_order"] = sim_->horse_order();          // M42
+    d["horse_price"] = sim_->horse_buy_price();
+    d["horses"] = sim_->animals_total(sots::Animal::Horse);
+    {
+        bool stall = false;
+        for (const sots::Building& b : sim_->buildings())
+            stall = stall || (b.state == sots::BuildingState::Done &&
+                              sim_->building_types()[b.type].animal == sots::Animal::Horse);
+        d["has_stall"] = stall;
+    }
     d["capacity"] = sim_->params().trade_capacity;
     Array goods;
     for (int k = 0; k < sots::kGoodCount; ++k) {
@@ -279,6 +291,14 @@ void SotsSettlement::set_policy(int policy) {   // M40: kommando, gjelder fra ne
 
 void SotsSettlement::set_trade(int good, int mode, int level) {   // M39: kommando, gjelder fra neste tick
     if (ready()) sim_->command_set_trade(good, mode, level);
+}
+
+void SotsSettlement::set_horse_order(int n) {   // M42: kommando
+    if (ready()) sim_->command_set_horse_order(n);
+}
+
+void SotsSettlement::debug_add_goods(int good, int n) {   // M42: bare tester og skjermbilder (som et skip)
+    if (ready() && good >= 0 && good < sots::kGoodCount) sim_->receive_ship(static_cast<sots::Good>(good), n);
 }
 
 void SotsSettlement::set_work_priority(int kind, int priority) {
@@ -398,6 +418,20 @@ Dictionary SotsSettlement::get_overview() const {
     {   // M39: handel
         d["trade_relation"] = sim_->trade_relation();
         d["trade_post"] = sim_->trade_post() >= 0;
+    }
+    {   // M42: glass og ovn i husene, slåmaskiner, penger
+        int houses = 0, windows = 0, stoves = 0;
+        for (const sots::Building& b : sim_->buildings()) {
+            if (b.state != sots::BuildingState::Done || sim_->building_types()[b.type].housing <= 0) continue;
+            ++houses;
+            windows += sim_->has_windows(b);
+            stoves += b.stove;
+        }
+        d["houses_done"] = houses;
+        d["houses_windows"] = windows;
+        d["houses_stove"] = stoves;
+        d["mowers"] = sim_->mowers_in_use();
+        d["money"] = sim_->trade_credit();
     }
     d["unburied"] = o.unburied;   // M23
     d["rotting"] = o.rotting;
@@ -573,6 +607,8 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
         t.boat = b.get("boat", false);           // M34
         t.trade = b.get("trade", false);         // M39
         t.church = b.get("church", false);       // M40
+        t.cost_planks = read_int(b, "cost_planks", 0);   // M42
+        t.fine = b.get("fine", false);
         t.mill = b.get("mill", false);           // M26
         t.mill_ticks = read_int(b, "mill_ticks", 0);
         t.mill_batch = read_int(b, "mill_batch", 0);
@@ -724,7 +760,7 @@ Dictionary SotsSettlement::get_life(int id) const {
         "Ganger brutt stein eller malm", "Bører høy til fjøset", "Ganger melket og ystet", "Bører gras hengt på hesja",
         "Reparasjoner", "Fangstturer (fiske og jakt)", "Områder utforsket", "Graver gravd", "Begravelser fulgt",
         "Bører møkk til åkeren", "Bører til kvern, sag og vevstue", "Ganger malt, saget, smidd eller vevd",
-        "Bører korn flyttet til kornlåven"};
+        "Bører korn flyttet til kornlåven", "Glassruter og ovner satt inn"};
     static_assert(sizeof(kWork) / sizeof(kWork[0]) == sots::kJobKindCount, "ett navn per JobKind");
     Array work;
     for (int k = 1; k < sots::kJobKindCount; ++k) {
@@ -905,6 +941,9 @@ PackedStringArray SotsSettlement::get_mood_reasons(int id) const {
             case sots::MoodReason::Church:   // M40
                 reasons.push_back(String::utf8(m.value > 0 ? "kirke i nærheten" : "lang kirkevei (kirkeplikt)"));
                 break;
+            case sots::MoodReason::Windows: reasons.push_back(String::utf8("lyse vinduer")); break;   // M42
+            case sots::MoodReason::Smoke: reasons.push_back(String::utf8("røyk i stua (åpen grue)")); break;
+            case sots::MoodReason::FineHouse: reasons.push_back(String::utf8("fint hus")); break;
             case sots::MoodReason::Policy:
                 reasons.push_back(String::utf8("bygdeloven: ") + String::utf8(sots::policy_name(sim_->policy())) +
                                   String::utf8(m.value > 0 ? " (tjener på den)" : " (taper på den)"));
@@ -1015,6 +1054,11 @@ String SotsSettlement::task_text(int id) const {
             return j.stage == 0 ? String::utf8("henter ") + g + " til " + building_label(j.dest_building)
                                 : String::utf8("bærer ") + g + " til " + building_label(j.dest_building);
         }
+        case sots::JobKind::Install:   // M42
+            return j.stage == 0 ? String::utf8("henter ") + good_name(static_cast<int>(j.good)).to_lower() + " til " +
+                                      building_label(j.dest_building)
+                                : String::utf8(j.good == sots::Good::Glass ? "setter inn glass i " : "setter inn ovn i ") +
+                                      building_label(j.dest_building);
         case sots::JobKind::Restock:   // spilletest: korn til kornlåven
             return String::utf8("henter ") + good_name(static_cast<int>(j.good)).to_lower() + " til " +
                    building_label(j.dest_building);
@@ -1100,6 +1144,8 @@ Array SotsSettlement::get_building_types() const {
         d["boat"] = t.boat;                       // M34
         d["trade"] = t.trade;                     // M39
         d["church"] = t.church;                   // M40
+        d["cost_planks"] = t.cost_planks;         // M42
+        d["fine"] = t.fine;
         d["graveyard"] = t.graveyard;             // M23
         d["auto"] = t.auto_place;                 // M23: legges ut av bygda selv
         d["guard"] = t.guard == 1 ? "flom" : t.guard == 2 ? "ras" : "";   // M19
@@ -1263,6 +1309,11 @@ Array SotsSettlement::get_buildings() const {
         d["boat"] = t.boat;           // M34
         d["trade"] = t.trade;         // M39
         d["church"] = t.church;       // M40
+        d["fine"] = t.fine;           // M42
+        d["glass"] = b.glass;
+        d["glass_need"] = sim_->glass_need(b);
+        d["windows"] = t.housing > 0 && sim_->has_windows(b);
+        d["stove"] = b.stove;
         if (t.boat) {   // båten: ute når en fisker er i arbeid; retning mot sjøen fra naustet (bare visning)
             bool out = false;
             for (const sots::Agent& a : sim_->agents())
@@ -1596,6 +1647,11 @@ Array SotsSettlement::take_events() {
             case sots::EventKind::PolicyRepealed:
                 text = String::utf8("Tinget opphevet loven om ") + String::utf8(sots::policy_name(static_cast<sots::Policy>(e.a))) +
                        String::utf8(" (bare ") + String::num_int64(e.b) + String::utf8(" % for)");
+                break;
+            case sots::EventKind::HorsesCame:   // M42
+                text = String::utf8("Kjøpmannen hadde med ") + String::num_int64(e.a) +
+                       String::utf8(e.a == 1 ? " hest" : " hester") + String::utf8(" (") + String::num_int64(e.b) +
+                       String::utf8(" daler)");
                 break;
             case sots::EventKind::MerchantCame:   // M39
                 text = String::utf8("Kjøpmannen fra nabolandet var her: kjøpte ") + String::num_int64(e.a) +
