@@ -42,7 +42,13 @@ func _init() -> void:
 	s.step(1000)
 	assert(s.get_positions().size() == 50)
 	var p0: Dictionary = s.get_person(0)
-	assert(p0["name"] != "" and p0["traits"].size() >= 2)
+	assert(p0["name"] != "" and p0.has("traits"))
+	# M32: egenskapene følger genene; hårfarge og øyefarge vises som utseende
+	var looks := 0
+	for g in p0["genes"]:
+		if str(g["phenotype"]) != "":
+			looks += 1
+	assert(p0["genes"].size() >= 10 and looks == 2)
 	print("Bosetting: tick ", s.get_tick(), "  ", s.get_calendar(), "  første nybygger: ", p0["name"], " (", p0["age"], " år, ", p0["state"], ")")
 	# M4: bygg og varer
 	assert(s.get_stock_total() == 30)
@@ -116,7 +122,7 @@ func _init() -> void:
 	# M6: gener, graviditet, søsken og slektstre
 	var p6: Dictionary = s.get_person(0)
 	assert(p6.has("genes") and p6.has("pregnant") and p6.has("siblings"))
-	assert(p6["genes"].size() == 5 and String(p6["genes"][0]["alleles"]).length() == 2)
+	assert(p6["genes"].size() == 10 and String(p6["genes"][0]["alleles"]).length() == 2)   # M32: 10 gener
 	var tree: Dictionary = s.get_family_tree(0)
 	assert(tree.has("children") and tree.has("parents") and tree.has("grandparents") and tree["self"].size() == 1)
 	# M7: oversikt, riving og lagring
