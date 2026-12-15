@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.70
+# Song Of The Soil – Designdokument v0.71
 
 *Sist oppdatert: 15. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -333,6 +333,17 @@ Etter MVP:
     - Rives bygget før påbygget er ferdig, blir påbygget et eget bygg. *(Valgt av Claude i v0.69.)*
     - **Sammenbygd gård:** et hus og et fjøs (eller stall, sauefjøs, geitefjøs, grisehus) som deler vegg, er sammenbygd, slik det er vanlig med bolig og løe. De er fortsatt to bygg, men tegnes med felles takdal, og står det dyr i fjøset, holder varmen fra dyra huset lunt: huset bruker 15 % mindre ved. Fjøstomta kan lukkes mot husveggen med vegger. *(Ønske fra Trygve, v0.70; varmen er valgt av Claude.)*
 
+46. **M45 – Flere byggevalg og nye bygg** (ønske fra Trygve, v0.71: alle forslagene fra idérunden). Valgene velges i planvinduet før byggestart, koster ekstra og gir en klar fordel. *(Tallene er valgt av Claude.)*
+    - **Bolig:** *jordkjeller* (stein og arbeid: et lite matlager i huset der kornet råtner halvparten så fort, og familien spiser hjemme), *svalgang* (bord: +2 i humør), *peis* (stein: halv røykstraff uten vedovn), *kove* (tømmer: to senger til), *utedo* (litt tømmer: +1 i humør).
+    - **Tak** for tømmerbygg: man kan velge det andre taket enn typens vanlige. *Torvtak* er lunt (10 % mindre ved) men varer kortere (× 0,8) og koster torvskjæring (arbeid); *spontak* varer lenger (× 1,25) men er kaldere (10 % mer ved) og koster litt tømmer.
+    - **Åker, slåtteng og linåker:** *steingjerde* (stein etter omkretsen: 10 % mer avling, og kyrne beiter ikke enga), *grøfting* (arbeid: myr og leire får bedre jord, og regnflom tar ikke avlingen), *steinrydding* (arbeid: steinen havner på lager, 5 % mer avling), *kornhesje* (åker med korn: kornet i stakken råtner bare 30 % så fort).
+    - **Fjøs og dyrebygg:** *høyloft* (gras fra slåtten kan bæres rett inn og blir høy, 80 % av det som henger på en hesje), *låvebro* (fjøs og kornlåve: med hest i bygda bærer folk dobbelt så mye inn), *kalvingsbinge* (30 % flere kalver og lam, halvparten så mange dør av sult), *gjødselkum* (med møkkakjeller: dobbelt så mye møkk).
+    - **Kornlåve:** *treskelåve* (om vinteren treskes kornet inne: 0,2 % mer korn per dag), *tørkeloft* (korn kan skjæres når det er 90 % modent, så færre ruter blir tatt av frosten).
+    - **Én oppgradering per bygg** (valget «oppgradering», med eget navn): fjøs og geitefjøs *ysteri* (30 % mer ost), stabbur *loftsbod* (50 % mer plass), lager *tak over* (kornet råtner 40 % saktere), vedskjul *sagkrakk* (én ved mer per tømmer), vevstue *vevstol nr. 2* (dobbel fart), kvernhus *dobbel kvern* (60 % raskere), sagbruk *oppgangssag* (dobbelt så mange bord), naust *to båter* (dobbelt så mange arbeidsplasser), kirke *tårn og klokke* (kirka når 50 % lenger, +1 i humør). Kirke i stein finnes allerede (steinvegger).
+    - **For alle bygg:** *rask byggemåte* (halv arbeidstid, men halv levetid) og *pynt og rosemaling* (bord og arbeid: +1 i humør for husstander innen 12 ruter, høyst +3).
+    - **Nye bygg:** *potetåker* (ny vare poteter, mat som modner fort og tåler uår bedre), *smie* (jernverktøyet slites halvparten så fort), *skolestue* (barn som bor innen rekkevidde i minst et halvt år, får egenskapen nevenyttig når de blir voksne, om de ikke har den), *tingstue* (lovene får 15 prosentpoeng mer oppslutning på tinget).
+    - **Gjenbruk:** et bygg med grunnmur gir tre firedeler av materialene tilbake når det rives (ellers halvparten).
+
 ## Regel for endringer
 
 Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før** de kodes, sammen med en kort begrunnelse. Nye ideer går til listen over parkerte ting, ikke rett inn i koden.
@@ -404,6 +415,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.65:** M40 klasser, kirke og bygdelov: bønder og husmenn, kirke med humør, tre lover og et årlig ting.
 - **v0.66:** M41 lyd: syntetiserte lyder for bakgrunn, arbeid og hendelser; M slår av og på.
 - **v0.67:** M42 bord til finere bygg (kirke, handelsbu, våningshus), glass og vedovn kjøpt av kjøpmannen, penger, hester og slåmaskin.
+- **v0.71:** M45 flere byggevalg (bolig, tak, åker, fjøs, kornlåve, oppgradering per bygg, rask byggemåte, pynt), nye bygg (potetåker, smie, skolestue, tingstue) og gjenbruk.
 - **v0.70:** Sammenbygd gård: hus og fjøs som deler vegg, felles takdal, varme fra dyra sparer ved.
 - **v0.69:** M44 påbygg (ønske fra Trygve): en ny tomt inntil et bygg av samme type blir en del av det når den er ferdig.
 - **v0.68:** M43 tomt med vegger (ønske fra Trygve): åker og eng i fri form, hus som rektangel, L eller T.

@@ -303,14 +303,14 @@ void Settlement::spoil_day() {
         int* stock;
         int avail;
         float factor;
-        if (t.capacity_per_tile > 0 && t.takes(Good::Grain)) {
+        if (is_store(b) && store_takes(b, Good::Grain)) {   // M45: også jordkjeller
             stock = &b.stock[g];
             avail = b.stock[g] - b.stock_reserved_out[g];   // det noen er på vei for å hente, røres ikke
-            factor = t.spoil_factor;
+            factor = spoil_of(b);
         } else if (t.field && t.crop_good() == Good::Grain) {   // slåttengas høy svinner ikke
             stock = &b.grain_stack;
             avail = b.grain_stack - b.stack_reserved;
-            factor = 1.f;
+            factor = b.opt(kOptGrainRack) ? p_.grain_rack_spoil : 1.f;   // M45: kornhesje
         } else {
             continue;
         }

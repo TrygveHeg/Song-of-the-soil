@@ -23,6 +23,12 @@ const LOG := Color(0.58, 0.40, 0.21)
 const LOG_END := Color(0.78, 0.62, 0.40)
 const PLANK := Color(0.86, 0.72, 0.48)   # M27: bord
 const FENCE := Color(0.50, 0.40, 0.27)
+const STONE_FENCE := Color(0.55, 0.55, 0.52)   # M45: steingjerde
+const OPT_ROOF := 64           # M45: valgbitene (som i SotsSettlement)
+const OPT_FENCE := 128
+const OPT_GALLERY := 8192
+const OPT_DECOR := 1 << 23
+const OPT_UPGRADE := 1 << 17
 const YARD := Color(0.47, 0.42, 0.30, 0.55)
 const SITE := Color(0.95, 0.88, 0.60, 0.95)
 const WORK := Color(0.85, 0.85, 0.85)
@@ -89,6 +95,7 @@ const FIELD_TEX := {
 
 var selected := -1
 var _stone := false   # M25: bygget som tegnes, har steinvegger (skifertak, grå vegger)
+var _swap_roof := false   # M45: det andre taket enn typens vanlige (torv ↔ spon)
 var _parts: Array = []   # v0.68: takdelene (Rect2) for hus i L- og T-form; tom = hele bygget
 var _mask_b: Dictionary = {}   # v0.68: bygget som tegnes, når tomta ikke er et rektangel
 var _buildings: Array = []
@@ -151,6 +158,7 @@ func _draw_weather(ci: CanvasItem) -> void:
 func _draw_building(b: Dictionary) -> void:
 	var r := Rect2(b["x"], b["y"], b["w"], b["h"])
 	_stone = b.get("stone_walls", false)
+	_swap_roof = (int(b.get("options", 0)) & OPT_ROOF) != 0
 	_parts = []
 	_mask_b = {}
 	var mask: PackedByteArray = b.get("mask", PackedByteArray())
@@ -256,7 +264,7 @@ func _draw_worn(r: Rect2, condition: float) -> void:
 ## Hus sett ovenfra: skygge mot sørøst, en smal veggkant og taket med mønet langs den lengste siden.
 ## roof = TURF gir torvtak, ellers spon; bygg med steinvegger får skifer og grå vegger.
 func _draw_house(r: Rect2, roof: Color, _ridge: Color, wall := WALL) -> void:
-	var kind := "torv" if roof == TURF else "spon"
+	var kind := "torv" if (roof == TURF) != _swap_roof else "spon"
 	if _stone:
 		kind = "skifer"
 		wall = STONE_DARK
@@ -383,7 +391,7 @@ func _draw_field(b: Dictionary, r: Rect2) -> void:
 				_draw_flax_bloom(x, y, smoothstep(0.45, 0.85, growth[k]))
 		else:
 			_draw_field_tile(FIELD_TEX["moden" if field[k] == 2 else "brakk"], x, y)
-	_draw_outline(b, r, FENCE, 0.12)
+	_draw_outline(b, r, STONE_FENCE if int(b.get("options", 0)) & OPT_FENCE else FENCE, 0.2 if int(b.get("options", 0)) & OPT_FENCE else 0.12)
 	draw_item(Item.FLAX if flax else Item.GRAIN, _stack_corner(b, r), int(b["grain_stack"]), int(b["stack_capacity"]))
 
 
@@ -415,7 +423,7 @@ func _draw_meadow(b: Dictionary, r: Rect2) -> void:
 		elif b["state"] == "ferdig" and b["day"] >= b["sow_start"] + b["crop_days"]:   # slått (ikke voksende) gras
 			tex = "eng_slatt"
 		_draw_field_tile(FIELD_TEX[tex], x, y)
-	_draw_outline(b, r, FENCE, 0.12)
+	_draw_outline(b, r, STONE_FENCE if int(b.get("options", 0)) & OPT_FENCE else FENCE, 0.2 if int(b.get("options", 0)) & OPT_FENCE else 0.12)
 	draw_item(Item.HAY, _stack_corner(b, r), int(b["grain_stack"]), int(b["stack_capacity"]))
 
 

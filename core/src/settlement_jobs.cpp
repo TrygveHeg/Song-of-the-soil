@@ -46,7 +46,8 @@ int Settlement::nearest_store(float x, float y, Good g, int need_space, bool nee
     float best_d = 0;
     for (const Building& b : buildings_) {
         const BuildingType& t = types_[b.type];
-        if (b.state != BuildingState::Done || t.capacity_per_tile <= 0 || !t.takes(g)) continue;
+        (void)t;
+        if (b.state != BuildingState::Done || !is_store(b) || !store_takes(b, g)) continue;   // M45: også jordkjeller
         if (b.unreachable_until > tick_) continue;
         if (need_space > 0 && store_free(b) < need_space) continue;
         if (need_stock && b.stock[gi(g)] - b.stock_reserved_out[gi(g)] <= 0) continue;
@@ -156,7 +157,8 @@ void Settlement::release_job(Agent& a) {
             break;
         case JobKind::HangHay:
             if (j.stage == 0 && j.building >= 0) buildings_[j.building].stack_reserved -= j.amount;
-            if (types_[buildings_[j.dest_building].type].hay_rack) buildings_[j.dest_building].hay_reserved_in -= j.amount;
+            if (types_[buildings_[j.dest_building].type].hay_rack || buildings_[j.dest_building].opt(kOptHayloft))   // M45
+                buildings_[j.dest_building].hay_reserved_in -= j.amount;
             break;
         case JobKind::FetchTimber:
             if (j.stage == 0) --buildings_[j.building].stock_reserved_out[gi(Good::Timber)];
@@ -605,14 +607,13 @@ bool Settlement::job_restock(int id) {
     const Good good = Good::Grain;
     const int g = gi(good), weight = goods_[g].weight, carry = goods_[g].carry;
     auto usable = [&](const Building& b) {
-        const BuildingType& t = types_[b.type];
-        return b.state == BuildingState::Done && t.capacity_per_tile > 0 && t.takes(good) && b.unreachable_until <= tick_;
+        return b.state == BuildingState::Done && is_store(b) && store_takes(b, good) && b.unreachable_until <= tick_;
     };
     int dest = -1;
     float dest_f = 0, dest_d = 0;
     for (const Building& b : buildings_) {
         if (!usable(b) || store_free(b) < weight) continue;
-        const float f = types_[b.type].spoil_factor;
+        const float f = spoil_of(b);
         const float d = dist2(a.x, a.y, b.y * cost_.w + b.x, cost_.w);
         if (dest < 0 || f < dest_f || (f == dest_f && d < dest_d)) { dest = b.id; dest_f = f; dest_d = d; }
     }
@@ -620,7 +621,7 @@ bool Settlement::job_restock(int id) {
     int src = -1;
     float src_d = 0;
     for (const Building& b : buildings_) {
-        if (!usable(b) || types_[b.type].spoil_factor <= dest_f) continue;
+        if (!usable(b) || spoil_of(b) <= dest_f) continue;
         if (b.stock[g] - b.stock_reserved_out[g] <= 0) continue;
         const float d = dist2(a.x, a.y, b.y * cost_.w + b.x, cost_.w);
         if (src < 0 || d < src_d) { src = b.id; src_d = d; }
@@ -904,6 +905,12 @@ void Settlement::arrive(int id) {
                 d.hay_reserved_in -= j.amount;
                 d.dryness = d.dryness * d.hay / static_cast<float>(d.hay + a.carry);
                 d.hay += a.carry;
+            } else if (d.opt(kOptHayloft) && !types_[d.type].meadow) {   // M45: høyloftet – graset blir høy inne
+                d.hay_reserved_in -= j.amount;
+                const int hay = static_cast<int>(std::floor(a.carry * p_.hayloft_share));
+                consumed_[gi(Good::Grass)] += a.carry;
+                produced_[gi(Good::Hay)] += hay;
+                d.hay += hay;
             } else {
                 d.grain_stack += a.carry;    // tilbake i slåttengas stakk
             }
@@ -1100,7 +1107,8 @@ void Settlement::finish_work(int id) {
             b.sow_day[k] = static_cast<int16_t>(day_of_year());
         } else if (j.kind == JobKind::Harvest && b.field[k] == FieldTile::Ripe) {
             // M12: på slåttenga er det kyrne har beitet, borte; ruta kan være helt nedbeitet
-            const float base = t.yield_per_tile * v_->fertility[j.target] * year_yield() * manure_factor(b);   // M18, M25
+            const float base = t.yield_per_tile * field_fertility(b, j.target) * year_yield() * manure_factor(b) *   // M18, M25
+                               (b.opt(kOptFence) ? p_.fence_bonus : 1.f) * (b.opt(kOptClear) ? p_.clear_bonus : 1.f);   // M45
             const int n = t.meadow ? static_cast<int>(std::lround(base * (1.f - b.grazed)))
                                    : std::max(1, static_cast<int>(std::lround(base)));
             b.field[k] = FieldTile::Fallow;

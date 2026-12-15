@@ -136,7 +136,8 @@ void Settlement::flood(float strength, bool spring, int kind) {
             if (!b.covers(x, y) || !wet(x, y)) continue;
             ++n;
             // Åker og slåtteng: avlingen på ruta er tapt (som ved frost)
-            if (t.field && k < static_cast<int>(b.field.size()) && (b.field[k] == FieldTile::Sown || b.field[k] == FieldTile::Ripe)) {
+            if (t.field && !(kind != 3 && b.opt(kOptDrain)) && k < static_cast<int>(b.field.size()) &&   // M45: grøftet
+                (b.field[k] == FieldTile::Sown || b.field[k] == FieldTile::Ripe)) {
                 b.field[k] = FieldTile::Fallow;
                 ++crop;
             }

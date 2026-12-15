@@ -181,9 +181,13 @@ bool Settlement::job_from_stack(int id, bool stone_only) {
     Building& b = buildings_[best];
     const StackRef st = stack_of(b);
     const int carry = goods_[gi(st.good)].carry, weight = goods_[gi(st.good)].weight;
-    const int n = std::min(carry, *st.stack - *st.reserved);
+    int n = std::min(carry, *st.stack - *st.reserved);
     const int s = nearest_store(a.x, a.y, st.good, n * weight, false);
     if (s < 0) return false;
+    {   // M45: låvebro – med hest bæres (kjøres) dobbelt så mye inn
+        const int more = std::min(bridge_carry(buildings_[s], carry), *st.stack - *st.reserved);
+        if (more > n && store_free(buildings_[s]) >= more * weight) n = more;
+    }
     const int tile = access_tile(b, a.x, a.y);
     if (tile < 0) return false;
     *st.reserved += n;

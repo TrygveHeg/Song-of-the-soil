@@ -13,8 +13,18 @@ struct Valley;
 
 // M25: byggevalg i planvinduet (bitsett); grunnmur = 1, så det gamle flagget «grunnmur» gjelder fortsatt
 // M27: bordkledning (bord fra sagbruket) = 16
-enum BuildOption : int { kOptFoundation = 1, kOptStone = 2, kOptFloors = 4, kOptManure = 8, kOptPlanks = 16 };
-constexpr int kOptAll = kOptFoundation | kOptStone | kOptFloors | kOptManure | kOptPlanks;
+// M45: flere valg (bit 5–23); kOptUpgrade er typens egen oppgradering (navnet står i typen)
+enum BuildOption : int {
+    kOptFoundation = 1, kOptStone = 2, kOptFloors = 4, kOptManure = 8, kOptPlanks = 16,
+    kOptCellar = 1 << 5, kOptRoof = 1 << 6, kOptFence = 1 << 7, kOptDrain = 1 << 8, kOptClear = 1 << 9,
+    kOptHayloft = 1 << 10, kOptBarnBridge = 1 << 11, kOptQuick = 1 << 12, kOptGallery = 1 << 13,
+    kOptFireplace = 1 << 14, kOptLoft = 1 << 15, kOptPrivy = 1 << 16, kOptUpgrade = 1 << 17, kOptCalving = 1 << 18,
+    kOptManurePit = 1 << 19, kOptThreshing = 1 << 20, kOptDryingLoft = 1 << 21, kOptGrainRack = 1 << 22,
+    kOptDecor = 1 << 23
+};
+constexpr int kOptAll = (1 << 24) - 1;
+constexpr int kOptBasic = kOptFoundation | kOptStone | kOptFloors | kOptManure | kOptPlanks;
+constexpr int kOptExtra = kOptAll & ~kOptBasic;   // lagres i Building::extra
 
 // Fra game/data/buildings.json (sendt inn fra Godot); default_building_types() har samme verdier
 // M35: dyrearten i et fjøs (kyr er de eneste som kan bli løse og gå til seters)
@@ -104,12 +114,25 @@ struct BuildingType {
     // M11: grunnmur kan velges for tømmerbygg uten stein (ikke hesje eller åker); steinbygg har den alltid
     bool foundation_ok() const { return cost_timber > 0 && cost_stone == 0 && !hay_rack && !field; }
     // M25: valgene typen tilbyr (grunnmur bare for tømmerbygg uten stein, steinvegger bare for bygg med tømmer)
+    // M45: bygg med tak av tømmer (tak, pynt), og «rask byggemåte» for alt som krever arbeid
+    bool roofed() const { return cost_timber > 0 && !walkable && !field && !bridge && guard == 0 && !hay_rack; }
     int allowed_options() const {
         int o = options < 0 ? kOptFoundation : options & kOptAll;
         if (!foundation_ok()) o &= ~kOptFoundation;
         if (cost_timber <= 0) o &= ~(kOptStone | kOptPlanks);
+        if (housing <= 0) o &= ~(kOptCellar | kOptGallery | kOptFireplace | kOptLoft | kOptPrivy);
+        if (!field) o &= ~(kOptFence | kOptDrain | kOptClear | kOptGrainRack);
+        if (meadow || field_crop != Good::Grain) o &= ~kOptGrainRack;
+        if (upgrade.empty()) o &= ~kOptUpgrade;
+        if (!(o & kOptManure)) o &= ~kOptManurePit;
+        if (roofed()) o |= kOptRoof | kOptDecor;
+        else o &= ~(kOptRoof | kOptDecor);
+        if (work > 0) o |= kOptQuick;
         return o;
     }
+    bool turf_roof = false;     // M45: typens vanlige tak er torv (ellers spon); valget kOptRoof gir det andre
+    std::string upgrade;        // M45: navnet på typens oppgradering (tom = ingen), f.eks. «Ysteri»
+    int upgrade_timber = 0, upgrade_stone = 0, upgrade_planks = 0, upgrade_work = 0;   // og hva den koster
 
     Good field_crop = Good::Grain;   // M30: linåkeren gir lin
     Good crop_good() const { return meadow ? Good::Grass : field_crop; }   // M10: slått gras er gras
@@ -216,6 +239,8 @@ struct Building {
     float manure_acc = 0;
     int fertilized = 0, fertilize_reserved = 0;
     TileMask mask;                                          // v0.68: tomtas form (tom = hele rektangelet)
+    int extra = 0;                                          // M45: de nye valgene (bitsett, kOptExtra)
+    bool opt(int o) const { return (extra & o) != 0; }
     int extends = -1;                                       // v0.69: påbygg til dette bygget (slås sammen når ferdig)
     bool merged = false;                                    // v0.69: påbygget er slått sammen (state Removed)
     bool covers(int xx, int yy) const {
@@ -224,7 +249,7 @@ struct Building {
     int area() const { return mask_area(w, h, mask); }
     int options() const {
         return (foundation ? kOptFoundation : 0) | (stone_walls ? kOptStone : 0) | (floors > 1 ? kOptFloors : 0) |
-               (manure_cellar ? kOptManure : 0) | (planks ? kOptPlanks : 0);
+               (manure_cellar ? kOptManure : 0) | (planks ? kOptPlanks : 0) | extra;
     }
 };
 

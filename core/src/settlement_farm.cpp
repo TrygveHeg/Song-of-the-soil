@@ -249,7 +249,7 @@ bool Settlement::job_firewood_house(int id) {
         const BuildingType& t = types_[b.type];
         if (b.state != BuildingState::Done || b.unreachable_until > tick_) continue;
         int avail = t.firewood_per_timber > 0 ? b.firewood - b.firewood_reserved_out
-                    : t.capacity_per_tile > 0 ? b.stock[gi(Good::Firewood)] - b.stock_reserved_out[gi(Good::Firewood)] : 0;
+                    : is_store(b) ? b.stock[gi(Good::Firewood)] - b.stock_reserved_out[gi(Good::Firewood)] : 0;
         if (avail <= 0) continue;
         float dx = b.x + b.w * 0.5f - a.x, dy = b.y + b.h * 0.5f - a.y, d = dx * dx + dy * dy;
         if (src < 0 || d < src_d) { src = b.id; src_d = d; }
@@ -304,6 +304,8 @@ void Settlement::complete(Building& b) {
     }
     b.state = BuildingState::Done;
     b.condition = 1.f;   // M11
+    if (b.opt(kOptClear))   // M45: steinen fra ryddingen havner på lager
+        store_direct(Good::Stone, std::max(1, b.area() / 4), b.x + b.w * 0.5f, b.y + b.h * 0.5f);
     if (types_[b.type].bridge) {
         // M13: ferdig bro er vei – flat mark (aldri billigere enn A*-heuristikken antar)
         const float c = std::max(p_.cost.base, min_cost_);

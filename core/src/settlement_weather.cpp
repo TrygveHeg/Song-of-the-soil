@@ -180,9 +180,13 @@ bool Settlement::job_from_rack(int id) {
     }
     if (best < 0) return false;
     Building& b = buildings_[best];
-    const int n = std::min(carry, b.hay - b.hay_reserved_out);
+    int n = std::min(carry, b.hay - b.hay_reserved_out);
     const int s = nearest_store(a.x, a.y, Good::Hay, n * weight, false);
     if (s < 0) return false;
+    {   // M45: låvebro
+        const int more = std::min(bridge_carry(buildings_[s], carry), b.hay - b.hay_reserved_out);
+        if (more > n && store_free(buildings_[s]) >= more * weight) n = more;
+    }
     const int tile = access_tile(b, a.x, a.y);
     if (tile < 0) return false;
     b.hay_reserved_out += n;
@@ -205,15 +209,30 @@ int Settlement::rack_for(float mx, float my, int n) const {
     return best;
 }
 
+// M45: fjøs med høyloft tar gras rett inn (det blir høy, hayloft_share av det)
+int Settlement::loft_for(float mx, float my, int n) const {
+    int best = -1;
+    float best_d = 0;
+    for (const Building& b : buildings_) {
+        if (!b.opt(kOptHayloft) || b.state != BuildingState::Done || b.unreachable_until > tick_) continue;
+        if (b.hay + b.hay_reserved_in + n > hay_capacity_of(b)) continue;
+        float dx = b.x + b.w * 0.5f - mx, dy = b.y + b.h * 0.5f - my, d = dx * dx + dy * dy;
+        if (best < 0 || d < best_d) { best = b.id; best_d = d; }
+    }
+    return best;
+}
+
 bool Settlement::start_hang(int id, Building& m) {
     Agent& a = agents_[id];
     const int avail = m.grain_stack - m.stack_reserved;
     if (avail <= 0) return false;
-    const int r = rack_for(m.x + m.w * 0.5f, m.y + m.h * 0.5f, 1);   // nærmest slåttenga: én hesje fylles først
+    int r = rack_for(m.x + m.w * 0.5f, m.y + m.h * 0.5f, 1);   // nærmest slåttenga: én hesje fylles først
+    if (r < 0) r = loft_for(m.x + m.w * 0.5f, m.y + m.h * 0.5f, std::min(avail, goods_[gi(Good::Grass)].carry));   // M45
     if (r < 0) return false;
     Building& rack = buildings_[r];
     const int space = hay_capacity_of(rack) - rack.hay - rack.hay_reserved_in;
     const int n = std::min({goods_[gi(Good::Grass)].carry, avail, space});
+    if (!types_[rack.type].hay_rack && n < std::min(avail, goods_[gi(Good::Grass)].carry)) return false;
     const int tile = store_tile(m, a.x, a.y);
     if (n <= 0 || tile < 0 || access_tile(rack, a.x, a.y) < 0) return false;
     m.stack_reserved += n;
@@ -230,9 +249,10 @@ bool Settlement::job_hang(int id, Building& m) {
 
 bool Settlement::deliver_grass(int id) {
     Agent& a = agents_[id];
-    if (season() != Season::Winter) {
-        // 1. Nærmeste hesje med plass til alt hun bærer
-        const int r = rack_for(a.x, a.y, a.carry);
+    if (season() != Season::Winter || loft_for(a.x, a.y, a.carry) >= 0) {   // M45: høyloftet tar gras også om vinteren
+        // 1. Nærmeste hesje med plass til alt hun bærer (eller et høyloft)
+        int r = season() != Season::Winter ? rack_for(a.x, a.y, a.carry) : -1;
+        if (r < 0) r = loft_for(a.x, a.y, a.carry);
         const int tile = r >= 0 ? access_tile(buildings_[r], a.x, a.y) : -1;
         if (tile >= 0) {
             buildings_[r].hay_reserved_in += a.carry;

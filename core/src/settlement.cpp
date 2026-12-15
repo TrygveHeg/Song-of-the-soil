@@ -295,6 +295,62 @@ void Settlement::apply_options(Building& b, int options) const {
     b.manure_cellar = (o & kOptManure) != 0;
     b.planks = ((o & kOptPlanks) != 0 || t.fine) && !b.stone_walls;   // M27: steinhus har ingen tømmervegger å kle; M42: våningshus
     b.foundation = t.cost_stone > 0 || b.stone_walls || (o & kOptFoundation) != 0;
+    b.extra = o & kOptExtra;   // M45
+}
+
+bool Settlement::is_store(const Building& b) const {
+    const BuildingType& t = types_[b.type];
+    return t.capacity_per_tile > 0 || (t.housing > 0 && b.opt(kOptCellar));
+}
+
+bool Settlement::store_takes(const Building& b, Good g) const {
+    const BuildingType& t = types_[b.type];
+    if (t.capacity_per_tile > 0) return t.takes(g);
+    if (!is_store(b)) return false;
+    for (Good f : kFoodGoods)
+        if (f == g) return true;   // jordkjelleren tar bare mat
+    return false;
+}
+
+float Settlement::spoil_of(const Building& b) const {
+    const BuildingType& t = types_[b.type];
+    if (t.capacity_per_tile <= 0) return p_.cellar_spoil;
+    float f = t.spoil_factor;
+    if (b.opt(kOptUpgrade) && t.walkable) f *= p_.shed_spoil;   // lager med tak over
+    return f;
+}
+
+BuildCost Settlement::upgrade_cost(const Building& b) const {
+    const BuildingType& t = types_[b.type];
+    BuildCost c;
+    c.timber = t.upgrade_timber;
+    c.stone = t.upgrade_stone;
+    c.planks = t.upgrade_planks;
+    c.work = t.upgrade_work;
+    return c;
+}
+
+bool Settlement::turf(const Building& b) const { return types_[b.type].turf_roof != b.opt(kOptRoof); }
+
+int Settlement::perimeter(const Building& b) const {
+    int n = 0;
+    for (int yy = b.y; yy < b.y + b.h; ++yy)
+        for (int xx = b.x; xx < b.x + b.w; ++xx) {
+            if (!b.covers(xx, yy)) continue;
+            n += !b.covers(xx - 1, yy) + !b.covers(xx + 1, yy) + !b.covers(xx, yy - 1) + !b.covers(xx, yy + 1);
+        }
+    return n;
+}
+
+float Settlement::field_fertility(const Building& b, int tile) const {
+    float f = v_->fertility[tile];
+    const uint8_t g = v_->ground[tile];
+    if (b.opt(kOptDrain) && (g == kGBog || g == kGClay)) f = std::min(1.f, f + p_.drain_fertility);
+    return f;
+}
+
+int Settlement::bridge_carry(const Building& dest, int carry) const {
+    return dest.opt(kOptBarnBridge) && animals_total(Animal::Horse) > 0 ? carry * 2 : carry;
 }
 
 Building Settlement::plan_building(int type, int w, int h, int options, const TileMask& mask) const {
@@ -325,7 +381,19 @@ static int base_timber(const Settlement& s, const Building& b, float floors_cost
 
 int Settlement::cost_timber(const Building& b) const {
     const int t = base_timber(*this, b, p_.floors_cost);
-    return b.stone_walls ? times(t, p_.stone_timber) : t;
+    int n = b.stone_walls ? times(t, p_.stone_timber) : t;
+    // M45
+    if (b.opt(kOptRoof) && !turf(b)) n += std::max(1, b.area() / 3);   // spon
+    if (b.opt(kOptHayloft)) n += std::max(2, b.area() / 3);
+    if (b.opt(kOptBarnBridge)) n += 6;
+    if (b.opt(kOptLoft)) n += 4;
+    if (b.opt(kOptPrivy)) n += 2;
+    if (b.opt(kOptCalving)) n += 4;
+    if (b.opt(kOptThreshing)) n += 6;
+    if (b.opt(kOptDryingLoft)) n += 8;
+    if (b.opt(kOptGrainRack)) n += std::max(2, b.area() / 8);
+    if (b.opt(kOptUpgrade)) n += upgrade_cost(b).timber;
+    return n;
 }
 
 int Settlement::cost_stone(const Building& b) const {
@@ -335,6 +403,13 @@ int Settlement::cost_stone(const Building& b) const {
     if (b.stone_walls) s += times(base_timber(*this, b, p_.floors_cost), p_.stone_from_timber);
     if (b.foundation && t.foundation_ok()) s += (b.area() + 1) / 2;
     if (b.manure_cellar) s += (b.area() + 1) / 2;
+    // M45
+    if (b.opt(kOptCellar)) s += std::max(2, b.area() / 3);
+    if (b.opt(kOptFence)) s += (perimeter(b) + 1) / 2;
+    if (b.opt(kOptBarnBridge)) s += 4;
+    if (b.opt(kOptFireplace)) s += 6;
+    if (b.opt(kOptManurePit)) s += 6;
+    if (b.opt(kOptUpgrade)) s += upgrade_cost(b).stone;
     return s;
 }
 
@@ -347,19 +422,34 @@ int Settlement::work_of(const Building& b) const {
     if (b.foundation && t.foundation_ok()) n += 5 * b.area();
     if (b.manure_cellar) n += 5 * b.area();
     if (b.planks) n += 2 * b.area();   // M27
+    // M45
+    if (b.opt(kOptCellar)) n += 4 * b.area();
+    if (b.opt(kOptRoof) && turf(b)) n += 3 * b.area();   // torvskjæring
+    if (b.opt(kOptDrain)) n += 6 * b.area();
+    if (b.opt(kOptClear)) n += 5 * b.area();
+    if (b.opt(kOptGallery)) n += 2 * b.area();
+    if (b.opt(kOptDecor)) n += 100;
+    if (b.opt(kOptUpgrade)) n += upgrade_cost(b).work;
+    if (b.opt(kOptQuick)) n = static_cast<int>(std::lround(n * p_.quick_work));
     return n;
 }
 
 int Settlement::cost_planks(const Building& b) const {
     int n = scaled(b, types_[b.type].cost_planks);   // M42: kirke og handelsbu
     if (n > 0 && b.floors > 1) n = static_cast<int>(std::lround(n * p_.floors_cost));
-    return n + (b.planks ? b.area() * b.floors : 0);
+    n += b.planks ? b.area() * b.floors : 0;
+    // M45
+    if (b.opt(kOptGallery)) n += std::max(2, b.area() / 2);
+    if (b.opt(kOptDecor)) n += 4;
+    if (b.opt(kOptUpgrade)) n += upgrade_cost(b).planks;
+    return n;
 }
 
 float Settlement::burn_factor(const Building& b) const {
     return (b.floors > 1 ? p_.floors_burn : 1.f) * (b.planks ? p_.planks_burn : 1.f) *
            (b.glass > 0 && has_windows(b) ? p_.glass_burn : 1.f) * (b.stove ? p_.stove_burn : 1.f) *   // M42
-           (b.id >= 0 && warm_from_animals(b) ? p_.joined_burn : 1.f);   // v0.70
+           (b.id >= 0 && warm_from_animals(b) ? p_.joined_burn : 1.f) *   // v0.70
+           (b.opt(kOptRoof) ? (turf(b) ? p_.turf_burn : p_.shingle_burn) : 1.f);   // M45: byttet tak
 }
 
 // v0.70: bolig og fjøs (eller stall, sauefjøs …) som deler vegg, er sammenbygd
@@ -396,6 +486,12 @@ bool Settlement::warm_from_animals(const Building& house) const {
 }
 
 float Settlement::life_years(const Building& b) const {
+    float f = b.opt(kOptQuick) ? p_.quick_life : 1.f;   // M45: rask byggemåte og byttet tak
+    if (b.opt(kOptRoof)) f *= turf(b) ? p_.turf_life : p_.shingle_life;
+    return f * life_years_base(b);
+}
+
+float Settlement::life_years_base(const Building& b) const {
     if (b.stone_walls) return p_.life_founded_years * p_.stone_life;
     return (b.foundation ? p_.life_founded_years : p_.life_bare_years) * (b.planks ? p_.planks_life : 1.f);   // M27
 }
@@ -412,7 +508,9 @@ int Settlement::scaled(const Building& b, int base) const {
 }
 
 int Settlement::slots_of(const Building& b) const { return scaled(b, types_[b.type].slots); }
-int Settlement::beds_of(const Building& b) const { return scaled(b, types_[b.type].beds) * b.floors; }   // M25: etasjer
+int Settlement::beds_of(const Building& b) const {
+    return scaled(b, types_[b.type].beds) * b.floors + (b.opt(kOptLoft) ? p_.loft_beds : 0);   // M45: kove
+}   // M25: etasjer
 int Settlement::cows_capacity_of(const Building& b) const { return scaled(b, types_[b.type].cows_capacity); }
 int Settlement::hay_capacity_of(const Building& b) const { return scaled(b, types_[b.type].hay_capacity) * b.floors; }
 int Settlement::stack_capacity_of(const Building& b) const {
@@ -441,6 +539,9 @@ Goods Settlement::stock_totals() const {
 
 int Settlement::store_capacity(const Building& b) const {
     const BuildingType& t = types_[b.type];
+    if (t.capacity_per_tile <= 0) return b.opt(kOptCellar) ? p_.cellar_capacity : 0;   // M45: jordkjeller
+    if (b.opt(kOptUpgrade) && !t.walkable && t.spoil_factor <= 0.f)   // M45: stabburets loftsbod
+        return static_cast<int>(std::lround(b.area() * t.capacity_per_tile * b.floors * p_.loft_store));
     return b.area() * t.capacity_per_tile * b.floors;   // M25: to etasjer gir dobbel plass
 }
 
@@ -1085,6 +1186,7 @@ uint64_t Settlement::state_hash() const {
             mix(b.field.data(), b.field.size() * sizeof(FieldTile));
         if (!b.mask.empty()) mix(b.mask.data(), b.mask.size());   // v0.68
         mix(&b.extends, sizeof b.extends);   // v0.69
+        mix(&b.extra, sizeof b.extra);       // M45
         const uint8_t merged = b.merged ? 1 : 0;
         mix(&merged, sizeof merged);
             mix(b.sow_day.data(), b.sow_day.size() * sizeof(int16_t));

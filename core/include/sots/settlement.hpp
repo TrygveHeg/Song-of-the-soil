@@ -274,7 +274,18 @@ struct SettlementParams {
     int dugnad_every = 7;                   // M40: under dugnad teller hver så mange tick dobbelt i bygging, reparasjon og rydding
     int glass_tiles = 3;                    // M42: én glassrute per så mange ruter gulv (per etasje)
     float glass_burn = 0.85f, stove_burn = 0.7f;   // M42: ved med glass i vinduene og med vedovn
-    float joined_burn = 0.85f;   // v0.70: hus sammenbygd med et fjøs med dyr – varmen fra dyra sparer ved
+    float joined_burn = 0.85f;
+    // M45: byggevalg
+    int cellar_capacity = 40;                 // jordkjeller: vektenheter mat
+    float cellar_spoil = 0.5f;                // kornsvinn i kjelleren
+    float turf_burn = 0.9f, turf_life = 0.8f, shingle_burn = 1.1f, shingle_life = 1.25f;   // byttet tak
+    float fence_bonus = 1.1f, clear_bonus = 1.05f, drain_fertility = 0.25f;
+    float hayloft_share = 0.8f;               // gras rett inn på høyloftet blir så mye høy
+    float quick_work = 0.5f, quick_life = 0.5f;
+    float shed_spoil = 0.6f;                  // lager med tak over
+    float grain_rack_spoil = 0.3f;            // kornhesje: kornet i åkerstakken
+    int loft_beds = 2;                        // kove
+    float loft_store = 1.5f;                  // stabbur med loftsbod   // v0.70: hus sammenbygd med et fjøs med dyr – varmen fra dyra sparer ved
     int mood_windows = 3, mood_smoke = -4, mood_fine = 4;   // M42: lyse vinduer, røyk i stua, fint hus
     float smoke_heal = 0.6f;                // M42: helsen bygges opp så mye saktere i røyk
     float mower_bonus = 1.0f;               // M42: slåmaskin med hest: slåtten går så mye raskere per maskin
@@ -625,6 +636,15 @@ public:
     Goods stock_totals() const;                       // sum i ferdige lagre
     int stock_total() const { return stock_totals()[gi(Good::Timber)]; }
     int store_capacity(const Building& b) const;      // vektenheter
+    // M45: lager er lagertyper og hus med jordkjeller (bare mat); svinnet etter typen og valgene
+    bool is_store(const Building& b) const;
+    bool store_takes(const Building& b, Good g) const;
+    float spoil_of(const Building& b) const;
+    bool turf(const Building& b) const;               // torvtak (typens tak, eller byttet)
+    int perimeter(const Building& b) const;           // kanter rundt tomta (steingjerdet)
+    int bridge_carry(const Building& dest, int carry) const;   // M45: låvebro med hest dobler børa
+    int loft_for(float mx, float my, int n) const;
+    float field_fertility(const Building& b, int tile) const;   // M45: grøftet myr og leire får bedre jord    // M45: fjøs med høyloft og plass til n gras (-1 = ingen)
     // M11: byggets størrelse mot typens standard; det som er «per bygg», skaleres med arealet
     float area_factor(const Building& b) const;
     int scaled(const Building& b, int base) const;    // base > 0 ? max(1, lround(base · f)) : 0
@@ -632,7 +652,9 @@ public:
     // M25: options er bitsett BuildOption (true = grunnmur som før); valg typen ikke har, ses bort fra
     BuildCost build_cost(int type, int w, int h, int options, const TileMask& mask = {}) const;
     Building plan_building(int type, int w, int h, int options, const TileMask& mask = {}) const;   // M25: tenkt bygg (kostnad og kapasitet)
-    float life_years(const Building& b) const;        // M25: år fra nytt til falt sammen uten vedlikehold
+    float life_years(const Building& b) const;
+    float life_years_base(const Building& b) const;   // M45: uten rask byggemåte og byttet tak
+    BuildCost upgrade_cost(const Building& b) const;  // M45: typens oppgradering
     int manure_need(const Building& field) const;     // M25: møkk for full gjødsling
     float manure_factor(const Building& field) const; // M25: 1 + bonus × gjødslet andel
     int cost_timber(const Building& b) const;

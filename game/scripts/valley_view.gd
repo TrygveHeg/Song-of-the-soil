@@ -858,6 +858,8 @@ static func home_lines(b: Dictionary) -> Array[String]:
 		out.append("Vinduer: glugger – glass %d/%d (kjøpes av kjøpmannen)" % [int(b.get("glass", 0)), int(b.get("glass_need", 0))])
 	out.append("Ildsted: vedovn (30 % mindre ved, ingen røyk)" if b.get("stove", false)
 		else "Ildsted: åpen grue – røyk i stua (vedovn kjøpes av kjøpmannen)")
+	if b.get("store_food", false):   # M45: jordkjeller
+		out.append("Jordkjeller: %d av %d (mat, halvt kornsvinn)" % [int(b.get("used", 0)), int(b.get("capacity", 0))])
 	if b.get("warm_animals", false):   # v0.70
 		out.append("Sammenbygd med fjøset: varmen fra dyra sparer 15 % ved")
 	elif not b.get("joined", []).is_empty():
@@ -1301,13 +1303,64 @@ const OPT_STONE := 2
 const OPT_FLOORS := 4
 const OPT_MANURE := 8
 const OPT_PLANKS := 16   # M27
+# M45: flere valg (samme bit som i SotsSettlement)
+const OPT_CELLAR := 1 << 5
+const OPT_ROOF := 1 << 6
+const OPT_FENCE := 1 << 7
+const OPT_DRAIN := 1 << 8
+const OPT_CLEAR := 1 << 9
+const OPT_HAYLOFT := 1 << 10
+const OPT_BRIDGE := 1 << 11
+const OPT_QUICK := 1 << 12
+const OPT_GALLERY := 1 << 13
+const OPT_FIREPLACE := 1 << 14
+const OPT_LOFT := 1 << 15
+const OPT_PRIVY := 1 << 16
+const OPT_UPGRADE := 1 << 17
+const OPT_CALVING := 1 << 18
+const OPT_MANURE_PIT := 1 << 19
+const OPT_THRESHING := 1 << 20
+const OPT_DRYING := 1 << 21
+const OPT_GRAIN_RACK := 1 << 22
+const OPT_DECOR := 1 << 23
 const PLAN_OPTIONS := [
 	[OPT_FOUNDATION, "Grunnmur", "Bygget står på stein: holder dobbelt så lenge, og flom gjør halv skade."],
 	[OPT_STONE, "Steinvegger", "Vegger av stein i stedet for tømmer: lite tømmer, mye stein og mer arbeid. Grunnmur følger med, og bygget holder tre ganger så lenge."],
 	[OPT_FLOORS, "To etasjer", "Dobbelt så mange senger eller dobbel lagerplass (høyloft i fjøset), for 1,7 × materialer og 1,8 × arbeid. Et hus bruker mer ved."],
 	[OPT_PLANKS, "Bordkledning", "Bord fra sagbruket utenpå tømmerveggene: huset holder 1,5 × så lenge og bruker 30 % mindre ved. Ikke for steinhus."],
 	[OPT_MANURE, "Møkkakjeller", "Kyrne gir møkk om vinteren. Om våren bærer åkerfolket den ut, og gjødslet åker og slåtteng gir 30 % mer."],
+	[OPT_MANURE_PIT, "Gjødselkum", "Dobbelt så mye plass til møkk i kjelleren (6 stein)."],
+	[OPT_CELLAR, "Jordkjeller", "Et lite matlager i huset (40): kornet råtner halvparten så fort, og familien spiser hjemme. Koster stein og arbeid."],
+	[OPT_GALLERY, "Svalgang", "Svalgang langs huset: +2 i humør for dem som bor der. Koster bord."],
+	[OPT_FIREPLACE, "Peis", "Peis av stein i stua: halv røykstraff så lenge huset ikke har vedovn (6 stein)."],
+	[OPT_LOFT, "Kove", "Et lite loftsrom: to senger til (4 tømmer)."],
+	[OPT_PRIVY, "Utedo", "+1 i humør for dem som bor der (2 tømmer)."],
+	[OPT_ROOF, "Bytt tak", ""],
+	[OPT_FENCE, "Steingjerde", "Gjerde av stein rundt (stein etter omkretsen): 10 % mer avling, og kyrne beiter ikke enga."],
+	[OPT_DRAIN, "Grøfting", "Myr og leire får bedre jord (+25 % fruktbarhet), og regnflom tar ikke avlingen. Mye arbeid."],
+	[OPT_CLEAR, "Steinrydding", "Steinen ryddes bort: den havner på lager (én stein per fire ruter), og avlingen blir 5 % større."],
+	[OPT_GRAIN_RACK, "Kornhesje", "Kornet tørker på hesjer: kornet i åkerstakken råtner bare 30 % så fort."],
+	[OPT_HAYLOFT, "Høyloft", "Gras fra slåtten kan bæres rett inn og blir høy (80 % av det som henger på en hesje), også om vinteren."],
+	[OPT_BRIDGE, "Låvebro", "Kjørebro opp til låven: med hest i bygda bærer folk dobbelt så mye inn hit."],
+	[OPT_CALVING, "Kalvingsbinge", "30 % flere kalver og lam, og halvparten så mange dyr dør av sult (4 tømmer)."],
+	[OPT_THRESHING, "Treskelåve", "Om vinteren treskes kornet inne: 0,2 % mer korn per dag (6 tømmer)."],
+	[OPT_DRYING, "Tørkeloft", "Kornet kan skjæres når det er 90 % modent og tørke inne, så frosten tar mindre (8 tømmer)."],
+	[OPT_UPGRADE, "Oppgradering", ""],
+	[OPT_DECOR, "Pynt og rosemaling", "+1 i humør for husstander innen 12 ruter (høyst +3 i alt). Koster bord og arbeid."],
+	[OPT_QUICK, "Rask byggemåte", "Halv arbeidstid, men bygget holder bare halvparten så lenge."],
 ]
+## M45: oppgraderingene (navnet står i byggtypen)
+const UPGRADE_TIPS := {
+	"Ysteri": "30 % mer ost av melka.",
+	"Loftsbod": "50 % mer plass i stabburet.",
+	"Tak over": "Tak over lagerplassen: kornet råtner 40 % saktere.",
+	"Sagkrakk": "Én ved mer per tømmer.",
+	"Vevstol nr. 2": "Vevstua vever dobbelt så fort.",
+	"Dobbel kvern": "Kvernhuset maler 60 % raskere.",
+	"Oppgangssag": "Dobbelt så mange bord per stokk.",
+	"To båter": "Dobbelt så mange arbeidsplasser i naustet.",
+	"Tårn og klokke": "Kirka når 50 % lenger, og gir +1 i humør til.",
+}
 
 
 ## «steinvegger, to etasjer» for valgene i bitsettet
@@ -1477,6 +1530,15 @@ func _update_plan_panel() -> void:
 		c.disabled = (allowed & bit) == 0 or forced or blocked or _plan_extends >= 0   # v0.69: som bygget
 		c.set_pressed_no_signal(((o & bit) != 0 or forced) and not blocked)
 		var tip: String = PLAN_OPTIONS.filter(func(x): return int(x[0]) == bit)[0][2]
+		c.visible = (allowed & bit) != 0 or bit in [OPT_FOUNDATION, OPT_STONE, OPT_FLOORS, OPT_PLANKS, OPT_MANURE]
+		if bit == OPT_ROOF:   # M45: det andre taket
+			var turf: bool = t.get("turf_roof", false)
+			c.text = "Spontak" if turf else "Torvtak"
+			tip = ("Spon i stedet for torv: varer 25 % lenger, men huset bruker 10 % mer ved. Koster litt tømmer." if turf
+				else "Torv i stedet for spon: lunt (10 % mindre ved), men varer bare 80 % så lenge. Torvskjæring er arbeid.")
+		elif bit == OPT_UPGRADE:
+			c.text = String(t.get("upgrade", "Oppgradering"))
+			tip = UPGRADE_TIPS.get(c.text, "")
 		c.tooltip_text = tip if (allowed & bit) != 0 else "Ikke for %s." % String(t["name"]).to_lower()
 	plan_title.text = "Planlegg %s" % t["name"]
 	if _plan_extends >= 0:   # v0.69

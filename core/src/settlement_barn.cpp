@@ -255,7 +255,7 @@ void Settlement::graze_day(int d) {
     if (cows <= 0) return;
     auto standing = [&](const Building& b) {
         const BuildingType& t = types_[b.type];
-        if (b.state != BuildingState::Done || !t.meadow || d >= frost_day_of(b)) return 0;
+        if (b.state != BuildingState::Done || !t.meadow || d >= frost_day_of(b) || b.opt(kOptFence)) return 0;   // M45: gjerdet
         const bool growing = d < sow_start_day() + t.crop_days;   // M18: årets vår
         int n = 0;
         for (FieldTile f : b.field) n += f == FieldTile::Ripe || (growing && f == FieldTile::Fallow);
@@ -279,7 +279,7 @@ bool Settlement::job_barn(int id, Building& b) {
     if (barn_tile < 0) return false;
     // 1. Hente høy når fjøset har plass til en full bør: nærmeste lager med høy eller hesje med klart høy
     //    (M10: aldri rått gras fra slåttenga)
-    const int carry = goods_[gi(Good::Hay)].carry;
+    const int carry = bridge_carry(b, goods_[gi(Good::Hay)].carry);   // M45: låvebro
     if (b.hay + b.hay_reserved_in + carry <= hay_capacity_of(b)) {
         int src = -1;
         float src_d = 0;
@@ -287,7 +287,7 @@ bool Settlement::job_barn(int id, Building& b) {
             const BuildingType& ot = types_[o.type];
             if (o.state != BuildingState::Done || o.unreachable_until > tick_) continue;
             const int avail = ot.hay_rack ? (hay_ready(o) ? o.hay - o.hay_reserved_out : 0)
-                              : ot.capacity_per_tile > 0 ? o.stock[gi(Good::Hay)] - o.stock_reserved_out[gi(Good::Hay)] : 0;
+                              : is_store(o) ? o.stock[gi(Good::Hay)] - o.stock_reserved_out[gi(Good::Hay)] : 0;
             if (avail <= 0) continue;
             float dx = o.x + o.w * 0.5f - a.x, dy = o.y + o.h * 0.5f - a.y, dd = dx * dx + dy * dy;
             if (src < 0 || dd < src_d) { src = o.id; src_d = dd; }

@@ -7925,11 +7925,12 @@ static void test_build_options_cost() {
     CHECK(same(s.build_cost(barn, 4, 3, kOptManure), 20, 6, 560));
     CHECK(same(s.build_cost(grain, 5, 4, kOptStone), 6, 30, 1200));                   // har grunnmur fra før
     const auto& t = s.building_types();
-    CHECK(t[house].allowed_options() == (kOptFoundation | kOptStone | kOptFloors | kOptPlanks));
-    CHECK(t[barn].allowed_options() == (kOptAll & ~kOptPlanks));
-    CHECK(t[grain].allowed_options() == (kOptStone | kOptFloors));
-    CHECK(t[s.type_index("lager")].allowed_options() == 0 && t[s.type_index("aker")].allowed_options() == 0);
-    CHECK(t[s.type_index("tommerhogst")].allowed_options() == kOptFoundation);
+    const int auto_opts = kOptRoof | kOptDecor | kOptQuick;   // M45: tak, pynt og rask byggemåte for alle tømmerbygg
+    CHECK(t[house].allowed_options() == (kOptFoundation | kOptStone | kOptFloors | kOptPlanks | auto_opts));
+    CHECK(t[barn].allowed_options() == (kOptFoundation | kOptStone | kOptFloors | kOptManure | auto_opts));
+    CHECK(t[grain].allowed_options() == (kOptStone | kOptFloors | auto_opts));
+    CHECK((t[s.type_index("lager")].allowed_options() & ~kOptQuick) == 0 && (t[s.type_index("aker")].allowed_options() & ~kOptQuick) == 0);
+    CHECK(t[s.type_index("tommerhogst")].allowed_options() == (kOptFoundation | auto_opts));
     // Tenkt bygg: senger, lagerplass og levetid
     const Building h2 = s.plan_building(house, 3, 3, kOptFloors), h1 = s.plan_building(house, 3, 3, 0);
     CHECK(s.beds_of(h2) == 2 * s.beds_of(h1) && h2.floors == 2 && !h2.foundation);
@@ -8289,6 +8290,76 @@ static void test_joined_farm() {
     CHECK(!s.warm_from_animals(s.buildings()[barn]));   // bare huset får varmen
 }
 
+// M45: byggevalg (bolk 1) – jordkjeller, tak, steingjerde, grøfting, steinrydding, høyloft, låvebro, rask byggemåte
+static std::vector<BuildingType> m45_types() {
+    std::vector<BuildingType> v = default_building_types();
+    for (BuildingType& t : v) {
+        if (t.id == "tommerhus") t.options |= kOptCellar | kOptGallery | kOptFireplace | kOptLoft | kOptPrivy;
+        if (t.id == "aker" || t.id == "slatteng") t.options = kOptFence | kOptDrain | kOptClear | kOptGrainRack;
+        if (t.id == "fjos") t.options |= kOptHayloft | kOptBarnBridge | kOptCalving | kOptManurePit | kOptUpgrade;
+        if (t.id == "fjos") { t.upgrade = "Ysteri"; t.upgrade_timber = 6; t.upgrade_planks = 4; t.upgrade_work = 150; }
+        if (t.id == "kornlave") t.options |= kOptBarnBridge | kOptThreshing | kOptDryingLoft;
+        if (t.id == "tommerhus") t.turf_roof = true;
+    }
+    return v;
+}
+
+static void test_m45_options_basic() {
+    PeopleData d = test_people_data();
+    auto v = mild_valley();
+    const auto types = m45_types();
+    Settlement s(v, d, types, 5, calm_params(10));
+    CHECK(s.start(80, 80));
+    const int house = s.type_index("tommerhus"), field = s.type_index("aker"), barn = s.type_index("fjos");
+    const auto& t = s.building_types();
+    CHECK((t[house].allowed_options() & kOptCellar) && !(t[barn].allowed_options() & kOptCellar));
+    CHECK((t[field].allowed_options() & kOptFence) && !(t[field].allowed_options() & kOptRoof));
+    CHECK((t[barn].allowed_options() & kOptUpgrade) && !(t[house].allowed_options() & kOptUpgrade));
+    // Kostnader og hva valgene gir
+    const BuildCost h0 = s.build_cost(house, 3, 3, 0), hc = s.build_cost(house, 3, 3, kOptCellar);
+    CHECK(hc.stone > h0.stone && hc.work > h0.work);
+    CHECK(s.build_cost(house, 3, 3, kOptQuick).work * 2 <= h0.work + 1);
+    CHECK(s.life_years(s.plan_building(house, 3, 3, kOptQuick)) < s.life_years(s.plan_building(house, 3, 3, 0)));
+    const Building spon = s.plan_building(house, 3, 3, kOptRoof), torv = s.plan_building(house, 3, 3, 0);
+    CHECK(s.turf(torv) && !s.turf(spon) && s.life_years(spon) > s.life_years(torv));
+    CHECK(s.cost_timber(spon) > s.cost_timber(torv) && s.burn_factor(spon) > s.burn_factor(torv));
+    CHECK(s.build_cost(field, 4, 4, kOptFence).stone == 8);   // omkrets 16 / 2
+    CHECK(s.store_capacity(s.plan_building(house, 3, 3, kOptCellar)) == s.params().cellar_capacity);
+    CHECK(s.is_store(s.plan_building(house, 3, 3, kOptCellar)) && !s.is_store(torv));
+    CHECK(s.store_takes(s.plan_building(house, 3, 3, kOptCellar), Good::Grain) &&
+          !s.store_takes(s.plan_building(house, 3, 3, kOptCellar), Good::Timber));
+    CHECK(s.beds_of(s.plan_building(house, 3, 3, kOptLoft)) == s.beds_of(torv) + s.params().loft_beds);
+    CHECK(s.build_cost(barn, 4, 3, kOptUpgrade).planks == 4);
+    // Hus med jordkjeller: korn bæres dit og råtner halvparten så fort
+    const int hb = make_sized(s, "tommerhus", s.origin_x() + 12, s.origin_y(), 3, 3, 0, kOptCellar);
+    CHECK(hb >= 0);
+    if (hb < 0) return;
+    CHECK(s.buildings()[hb].opt(kOptCellar) && s.spoil_of(s.buildings()[hb]) == s.params().cellar_spoil);
+    CHECK(s.nearest_store(s.buildings()[hb].x + 1.5f, s.buildings()[hb].y + 1.5f, Good::Grain, 1, false) == hb);
+    CHECK(s.demolish_block_reason(hb).empty());
+    // Lagring: valgene er med
+    const std::vector<uint8_t> bytes = s.save();
+    std::string err;
+    auto l2 = Settlement::load(v, d, types, calm_params(10), bytes.data(), bytes.size(), &err);
+    CHECK(l2 && l2->buildings()[hb].extra == s.buildings()[hb].extra && l2->state_hash() == s.state_hash());
+}
+
+// Steinrydding legger stein på lager når åkeren er ferdig; steingjerde gir mer avling og stenger kyrne ute
+static void test_m45_field_options() {
+    PeopleData d = test_people_data();
+    const auto types = m45_types();
+    Settlement s(mild_valley(), d, types, 5, calm_params(10));
+    CHECK(s.start(80, 80));
+    const int stone0 = s.stock_totals()[gi(Good::Stone)];
+    const int f = make_sized(s, "aker", s.origin_x() + 15, s.origin_y(), 8, 8, 0, kOptClear | kOptFence | kOptDrain);
+    CHECK(f >= 0);
+    if (f < 0) return;
+    const Building& b = s.buildings()[f];
+    CHECK(b.opt(kOptClear) && b.opt(kOptFence) && b.opt(kOptDrain));
+    CHECK(s.stock_totals()[gi(Good::Stone)] >= stone0 + 16);   // 64 ruter / 4
+    CHECK(s.books_ok());
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -8458,6 +8529,8 @@ int main() {
     test_tile_masks();
     test_extensions();
     test_joined_farm();
+    test_m45_options_basic();
+    test_m45_field_options();
     test_manure_from_barn();
     test_manure_on_field();
     test_save_m25_roundtrip();

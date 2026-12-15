@@ -11,6 +11,18 @@
 namespace godot {
 
 namespace {
+// M25/M45: navnene på byggevalgene i buildings.json
+int option_bit(const String& n) {
+    static const char* names[] = {"grunnmur", "stein", "etasjer", "mokkakjeller", "bord", "kjeller", "tak", "steingjerde",
+                                  "grofting", "steinrydding", "hoyloft", "lavebro", "rask", "svalgang", "peis", "kove",
+                                  "utedo", "oppgradering", "kalving", "gjodselkum", "treske", "torkeloft", "kornhesje", "pynt"};
+    for (int k = 0; k < 24; ++k)
+        if (n == names[k]) return 1 << k;
+    return 0;
+}
+}  // namespace
+
+namespace {
 std::string utf8(const String& s) { return s.utf8().get_data(); }
 String gstr(const std::string& s) { return String::utf8(s.c_str()); }
 const char* kStateNames[] = {"ledig", "venter på vei", "går", "arbeider", "død"};
@@ -642,9 +654,18 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
             t.options = 0;
             for (int k = 0; k < o.size(); ++k) {
                 const String n = o[k];
-                t.options |= n == "grunnmur" ? sots::kOptFoundation : n == "stein" ? sots::kOptStone
-                           : n == "etasjer" ? sots::kOptFloors : n == "mokkakjeller" ? sots::kOptManure
-                           : n == "bord" ? sots::kOptPlanks : 0;
+                t.options |= option_bit(n);
+            }
+        }
+        t.turf_roof = String(b.get("roof", "spon")) == "torv";   // M45
+        t.upgrade = utf8(String(b.get("upgrade", "")));
+        if (b.has("upgrade_cost")) {   // [tømmer, stein, bord, arbeid]
+            const Array u = b["upgrade_cost"];
+            if (u.size() >= 4) {
+                t.upgrade_timber = u[0];
+                t.upgrade_stone = u[1];
+                t.upgrade_planks = u[2];
+                t.upgrade_work = u[3];
             }
         }
         {   // M19: voll
@@ -1155,6 +1176,8 @@ Array SotsSettlement::get_building_types() const {
         d["church"] = t.church;                   // M40
         d["cost_planks"] = t.cost_planks;         // M42
         d["fine"] = t.fine;
+        d["turf_roof"] = t.turf_roof;   // M45
+        d["upgrade"] = String::utf8(t.upgrade.c_str());
         d["graveyard"] = t.graveyard;             // M23
         d["auto"] = t.auto_place;                 // M23: legges ut av bygda selv
         d["guard"] = t.guard == 1 ? "flom" : t.guard == 2 ? "ras" : "";   // M19
@@ -1272,7 +1295,7 @@ Dictionary SotsSettlement::get_build_cost(const String& type_id, int w, int h, i
     const sots::SettlementParams& p = sim_->params();
     d["options"] = b.options();
     d["beds"] = sim_->beds_of(b);
-    d["store"] = bt.capacity_per_tile > 0 ? sim_->store_capacity(b) : 0;
+    d["store"] = sim_->is_store(b) ? sim_->store_capacity(b) : 0;
     d["hay_capacity"] = bt.hay_rack ? 0 : sim_->hay_capacity_of(b);
     d["cows_capacity"] = sim_->cows_capacity_of(b);
     d["slots"] = sim_->slots_of(b);
@@ -1355,6 +1378,8 @@ Array SotsSettlement::get_buildings() const {
         d["trade"] = t.trade;         // M39
         d["church"] = t.church;       // M40
         d["fine"] = t.fine;           // M42
+        d["turf"] = sim_->turf(b);    // M45: torvtak
+        d["store_food"] = !t.capacity_per_tile && sim_->is_store(b);   // jordkjeller
         d["glass"] = b.glass;
         d["glass_need"] = sim_->glass_need(b);
         d["windows"] = t.housing > 0 && sim_->has_windows(b);
@@ -1458,7 +1483,7 @@ Array SotsSettlement::get_buildings() const {
         for (int g = 0; g < sots::kGoodCount; ++g) stock[kGoodKeys[g]] = b.stock[g];
         d["stock"] = stock;
         d["capacity"] = sim_->store_capacity(b);
-        d["used"] = t.capacity_per_tile > 0 ? sim_->store_capacity(b) - sim_->store_free(b) - b.stock_reserved_in : 0;
+        d["used"] = sim_->is_store(b) ? sim_->store_capacity(b) - sim_->store_free(b) - b.stock_reserved_in : 0;
         d["household"] = b.household;
         {   // M21: hovedhusstanden først, så innerstene
             Array hh;
