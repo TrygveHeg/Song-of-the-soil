@@ -2,7 +2,7 @@
 // én byte per rute, type << 4 | størrelse (core/include/sots/objects.hpp). 1 teksel = 1 rute.
 // detail = 1: sprites fra atlaset (én atlascelle dekker 3×3 ruter, så store kroner når inn i naborutene).
 // Atlaset (tools/blender/build_trees.py): kolonne = slag × 4 + variant, rad = størrelse; varianten følger ruta.
-// detail = 0: flat farge per type når man har zoomet langt ut.
+// detail = 0: flat farge per type når man har zoomet langt ut, snittet over skjermpikselen.
 shader_type canvas_item;
 
 uniform sampler2D atlas : filter_linear_mipmap;
@@ -26,9 +26,25 @@ void fragment() {
 	vec2 gx = dFdx(p) / 3.0 / vec2(16.0, 4.0);
 	vec2 gy = dFdy(p) / 3.0 / vec2(16.0, 4.0);
 	if (detail < 0.5) {
-		int o = object_at(tile, size);
-		int kind = o >> 4;
-		COLOR = kind > 0 ? vec4(FLAT[kind].rgb, 0.35 + 0.4 * float(o & 15) / 15.0) : vec4(0.0);
+		// Snittet av rutene skjermpikselen dekker (opptil 5 × 5 prøver), så skogen får en jevn tone etter tettheten
+		// i stedet for å flimre når en tilfeldig rute per piksel treffes ved panorering
+		float f = max(length(dFdx(p)), length(dFdy(p)));
+		int n = clamp(int(ceil(f)), 1, 5);
+		vec4 acc = vec4(0.0);
+		for (int j = 0; j < 5; j++) {
+			if (j >= n) break;
+			for (int i = 0; i < 5; i++) {
+				if (i >= n) break;
+				vec2 q = p + (vec2(float(i), float(j)) + 0.5) / float(n) * f - 0.5 * f;
+				int o = object_at(ivec2(floor(q)), size);
+				int kind = o >> 4;
+				if (kind == 0) continue;
+				float a = 0.35 + 0.4 * float(o & 15) / 15.0;
+				acc += vec4(FLAT[kind].rgb * a, a);
+			}
+		}
+		acc /= float(n * n);
+		COLOR = acc.a > 0.0 ? vec4(acc.rgb / acc.a, acc.a) : vec4(0.0);
 	} else {
 		// Nord før sør, vest før øst: sørlige kroner legges over nordlige
 		vec4 col = vec4(0.0);

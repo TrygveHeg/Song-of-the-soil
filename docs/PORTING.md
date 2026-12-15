@@ -27,7 +27,8 @@ Referanse for kartformlene: `prototype/mapgen.py`.
    vann; nå krever startstedene vann høyst to kontinentruter unna, og alle 24 består. Dalens infopanel viser
    «Rundt midten: jord, skog og vann» eller hva som mangler, før bosetting.)*
 6. [ ] Visuelt: bratte fjordlier får litt stripete bekkemønster; strandsonen kan bli finere.
-7. [ ] Utzoomet trelag: tone etter tetthet med mipmaps i stedet for én rute per piksel (kan flimre ved panorering).
+7. [x] **Utzoomet trelag.** *(Gjort: `objects.gdshader` tar snittet av opptil 5 × 5 ruter under hver skjermpiksel når
+   `detail` = 0, så skogen får en jevn tone og flimrer ikke ved panorering.)*
 
 ### Folk og veier
 8. [x] **Glattere bevegelse på 1×.** *(Gjort: `valley_view.smooth_positions` tegner folk og det de bærer mellom forrige
