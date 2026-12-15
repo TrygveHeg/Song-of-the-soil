@@ -785,7 +785,7 @@ func _on_demolish() -> void:
 const BUILD_CATEGORIES := [
 	["Bolig og lager", ["lager", "tommerhus", "vedskjul", "kornlave", "stabbur"]],
 	["Mat og dyr", ["aker", "linaker", "slatteng", "hesje", "fjos", "sauefjos", "seter", "fiskebu", "jegerbu", "kvernhus"]],
-	["Råvarer", ["tommerhogst", "steinbrudd", "sagbruk", "malmgrop", "blesterovn", "vevstue", "utforskerbu"]],
+	["Råvarer", ["tommerhogst", "steinbrudd", "sagbruk", "malmgrop", "blesterovn", "vevstue", "utforskerbu", "skjerp"]],
 	["Ferdsel og vern", ["bro", "flomvoll", "skredvoll"]],
 ]
 const BUILD_HELP := {
@@ -806,11 +806,12 @@ const BUILD_HELP := {
 	"jegerbu": "Jakter elg og rein i utforsket skog og fjell og gir kjøtt, som ikke råtner. Viltet tar slutt der det jaktes hardt.",
 	"kvernhus": "Maler 5 korn til 6 mel ved en bekk med fall (se overlegget Vannkraft). Mel råtner ikke. Står om vinteren.",
 	"tommerhogst": "Feller trær i nærheten og gir tømmer.",
-	"malmgrop": "Graver myrmalm i myr. En funnet myrmalmforekomst (utforskeren) gir mye mer.",
+	"malmgrop": "Graver myrmalm i myr. En funnet myrmalmforekomst (utforskeren eller et skjerp) gir mye mer.",
 	"blesterovn": "Blester 2 myrmalm til 1 jern. Jern på lager gir jernverktøy: alt arbeid går 25 % raskere, og verktøyet slites.",
 	"sagbruk": "Sager 1 tømmer til 4 bord ved en bekk med fall (se overlegget Vannkraft). Bord trengs til bordkledde hus. Står om vinteren.",
 	"steinbrudd": "Bryter stein der det er steingrunn.",
-	"utforskerbu": "Utforskere leter etter ressurser i ukjent land.",
+	"utforskerbu": "Utforskere leter etter ressurser i ukjent land. Noen forekomster ligger under jorda og gir bare spor (?).",
+	"skjerp": "En grop som graves der utforskeren så spor (?). Ferdig skjerp finner skjulte forekomster innen 12 ruter.",
 	"bro": "Tømmerbro over vann.",
 	"flomvoll": "Steinvoll som demper flomfaren rundt seg.",
 	"skredvoll": "Steinvoll som demper rasfaren rundt seg.",
@@ -2094,6 +2095,17 @@ func known_deposits() -> Array:
 	return out
 
 
+## M33: skjulte forekomster med spor (før bosetting: ingen)
+func deposit_hints() -> Array:
+	var out := []
+	if settlement == null:
+		return out
+	var all := valley.get_deposits()
+	for i in settlement.get_deposit_hints():
+		out.append(all[i])
+	return out
+
+
 ## M22: tile er utforsket (før bosetting: nei)
 func tile_explored(x: int, y: int) -> bool:
 	return settlement != null and settlement.is_explored(x, y)
@@ -2104,6 +2116,8 @@ func _update_info() -> void:
 	var dep_text := ""
 	for d in known_deposits():
 		dep_text += "\n  %s (rikhet %.0f %%)" % [d["type"], d["richness"] * 100.0]
+	for d in deposit_hints():   # M33
+		dep_text += "\n  spor av %s (grav et skjerp)" % String(d["type"]).to_lower()
 	info.text = "Kontinentrute (%d, %d), %s\n%d × %d ruter à %.0f m\nKjente forekomster:%s" % [
 		i["cx"], i["cy"], i["region"], i["width"], i["height"], i["tile_m"],
 		dep_text if dep_text != "" else " ingen"]
@@ -2111,7 +2125,8 @@ func _update_info() -> void:
 
 ## M22: når bygda har utforsket mer, tegnes overlegg, forekomster og infopanel på nytt
 func _check_explored() -> void:
-	var share: float = settlement.get_overview()["explored_share"]
+	# M33: et skjerp kan finne en forekomst uten at noe nytt blir utforsket
+	var share: float = settlement.get_overview()["explored_share"] + settlement.get_known_deposits().size() * 10.0
 	if share == _explored_share:
 		return
 	_explored_share = share
@@ -2127,6 +2142,14 @@ func _draw_markers() -> void:
 		var p := Vector2(d["x"] + 0.5, d["y"] + 0.5)
 		markers.draw_arc(p, d["radius"], 0, TAU, 32, Color(1, 0.6, 0.2, 0.9), 2.0)
 		markers.draw_string(font, p + Vector2(d["radius"] + 3, 4), d["type"], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 0.75, 0.4))
+	for d in deposit_hints():   # M33: spor – stiplet ring med spørsmålstegn, ikke den nøyaktige forekomsten
+		# Ringen er litt forskjøvet og større enn forekomsten: sporene viser bare omtrent hvor den er
+		var p := Vector2(d["x"] + 0.5 + (int(d["x"]) % 7 - 3) * 1.5, d["y"] + 0.5 + (int(d["y"]) % 7 - 3) * 1.5)
+		var r: float = d["radius"] + 9.0
+		for k in 16:
+			markers.draw_arc(p, r, TAU * k / 16.0, TAU * (k + 0.5) / 16.0, 4, Color(1, 0.85, 0.4, 0.8), 1.5)
+		markers.draw_string(font, p + Vector2(-4, 6), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 0.85, 0.4))
+		markers.draw_string(font, p + Vector2(r + 3, 4), "spor av " + String(d["type"]).to_lower(), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 0.85, 0.5))
 	for e in valley.get_river_entries():
 		var p := Vector2(e["x"] + 0.5, e["y"] + 0.5)
 		markers.draw_circle(p, 6, Color(0.3, 0.6, 1.0))

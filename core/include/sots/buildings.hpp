@@ -52,6 +52,7 @@ struct BuildingType {
     bool hunt = false;     // M29: jegerbu – en fiskebu som jakter vilt på land (elg og rein) og gir kjøtt
     Good catch_good() const { return hunt ? Good::Meat : Good::Fish; }
     bool explorer = false;            // M22: utforskerbu – arbeiderne leter etter ressurser
+    int prospect = 0;                 // M33: skjerp – ferdig skjerp finner skjulte forekomster innen så mange ruter
     // M26: vannkraft ved bekk med fall – mill_batch av mill_in blir mill_yield av mill_out på mill_ticks ved full kraft;
     // mill_in_capacity inne, stakken tar stack_capacity. Kvernhus: korn → mel; M27 sagbruk: tømmer → bord
     bool mill = false;

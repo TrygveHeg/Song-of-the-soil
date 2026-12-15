@@ -477,6 +477,14 @@ Valley generate_valley(const World& w, int cx, int cy, const ValleyParams& p) {
             ++placed;
         }
     }
+    // M33: omtrent halvparten av forekomstene ligger skjult (fast for dalen, ingen tilfeldighet trekkes)
+    for (size_t k = 0; k < v.deposits.size(); ++k) {
+        uint64_t h = v.seed ^ (0x9E3779B97F4A7C15ull * (k + 1));
+        h = (h ^ (h >> 30)) * 0xBF58476D1CE4E5B9ull;
+        h = (h ^ (h >> 27)) * 0x94D049BB133111EBull;
+        h ^= h >> 31;
+        v.deposits[k].hidden = (h >> 33) & 1;
+    }
     generate_objects(v);  // egen RNG: endrer ikke lagene over
     compute_hazards(v);   // M17: flom- og rasfare (uten tilfeldighet)
     return v;

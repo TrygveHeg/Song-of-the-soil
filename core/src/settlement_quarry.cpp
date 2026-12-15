@@ -12,7 +12,7 @@ float Settlement::ore_at(int x, int y) const {
     if (x < 0 || y < 0 || x >= v_->w || y >= v_->h) return 0.f;
     const size_t i = static_cast<size_t>(y) * v_->w + x;
     float r = v_->ground.size() > i && v_->ground[i] == kGBog ? p_.bog_ore : 0.f;
-    if (v_->deposit.size() > i && v_->deposit_richness.size() > i && v_->deposit[i] == kDIron && explored(x, y)) r = std::max(r, v_->deposit_richness[i]);
+    if (v_->deposit.size() > i && v_->deposit_richness.size() > i && v_->deposit[i] == kDIron && deposit_known(deposit_at(x, y))) r = std::max(r, v_->deposit_richness[i]);   // M33
     return r;
 }
 

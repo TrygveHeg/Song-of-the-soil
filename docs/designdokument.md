@@ -1,6 +1,6 @@
-# Song Of The Soil – Designdokument v0.57
+# Song Of The Soil – Designdokument v0.58
 
-*Sist oppdatert: 10. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
+*Sist oppdatert: 15. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
 ## Visjon
 
@@ -35,7 +35,7 @@ Alle nye ideer måles opp mot disse seks. Passer en idé ikke inn i minst én av
 ## Ute av MVP (parkert, ikke glemt)
 
 - Fullt gensystem med mange gener, dominans og mutasjoner. Datamodellen bygges for det allerede i MVP.
-- Prospektering: leting etter skjulte ressurser (malm, fiskeplasser)
+- Prospektering: leting etter skjulte ressurser (malm, fiskeplasser) – malm kom i M33; fiskeplasser kommer med fiskebankene
 - Fiske og båter: båter, fiskebanker og skreifiske (fiskebu fra land kom i M14)
 - Flere husdyr enn kyr (geit, sau, gris, hest), slakt og ull; skinn og pels fra jakt (jakt kom i M29, sau og ull i M31)
 - Naturfarer: stormflo, jord- og steinskred (flom og snøskred kom i M17, uår i M18)
@@ -169,7 +169,7 @@ Dalkartet er der spillet foregår. Spilleren kan bosette seg på **hvilken som h
 | **Grunntype** | hav, innsjø, elv, berg, tynt jordlag, morene, leire, elveslette, myr, strand, isbre |
 | **Jorddybde og fruktbarhet** | Elveslette og leire best, morene middels, tynt jordlag og myr dårlig. Fruktbarhet tar med vekstsesong og helning |
 | **Vegetasjon** | løvskog, barskog, bjørkeskog, eng, lynghei, myrvegetasjon, isbre, med skogtetthet (tømmer) |
-| **Forekomster** | myrmalm (i myr), kobber, kleberstein, skifer, kalk som avgrensede forekomster med rikhet. Antallet styres av kontinentets malmverdier |
+| **Forekomster** | myrmalm (i myr), kobber, kleberstein, skifer, kalk som avgrensede forekomster med rikhet. Antallet styres av kontinentets malmverdier. Omtrent halvparten ligger skjult under jorda (M33) |
 | **Stein og torv** | Brytbar stein på berg og tynt jordlag, torv i myr |
 | **Fisk og vilt** | Fisk i hav (fra kontinentet), innsjøer og større elver (laks). Rein og elg fra kontinentet |
 
@@ -300,6 +300,7 @@ Etter MVP:
 31. **M30 – Lin og klær:** Linåker gir lin, vevstua gjør 3 lin til 1 klær. Klær på lager gjør at folk fryser 30 % saktere; klærne slites på kalde dager. *(Valgt av Claude i v0.54: kulda tok flest liv i prøvespillingen.)*
 32. **M31 – Sau og ull:** Sauefjøs med sauer som kjøpes for korn, eter lite høy, lammer om sommeren og klippes for ull. Vevstua vever klær av ull som av lin. *(Valgt av Claude i v0.55 etter Trygves spørsmål om flere husdyr.)*
 33. **M32 – Fullt gensystem:** Dominans per gen, flere gener (utholdenhet, nøysomhet, arvelig svakhet, hårfarge, øyefarge), regionale allelfrekvenser og mutasjoner; innavl gir mer arvelig svakhet. *(Valgt av Claude i v0.57 fra parkert-lista etter Trygves ønske om å ta hele lista.)*
+34. **M33 – Prospektering:** Omtrent halvparten av forekomstene i dalen ligger skjult. Valget er fast for dalen (fra dalens seed og forekomstens nummer, ingen tilfeldighet i spillet). Utforskeren ser ikke en skjult forekomst, bare *spor* av den (hendelse og et spørsmålstegn på kartet). Spilleren graver et **skjerp** (1×1 rute, 2 tømmer, kort arbeid, ingen arbeidsplasser) der sporene er. Når skjerpet er ferdig, blir alle skjulte forekomster det når (innen 12 ruter fra forekomstens kant) funnet og kan brukes; ellers kommer meldingen «ingenting funnet». Skjerpet blir stående som en grop og kan rives. Fiskeplasser til havs hører til fiskebankene (neste milepæl). *(Valgt av Claude i v0.58.)*
 
 ## Regel for endringer
 
@@ -362,6 +363,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.55:** M31 sau og ull: sauefjøs, kjøp av sau, lamming, klipping, ull i vevstua. Design: `docs/superpowers/specs/2027-01-10-m31-sau-og-ull-design.md`.
 - **v0.56:** Fra spilletest: daglig temperatur, snø når det er kuldegrader, snødekke som ligger til det smelter på plussgrader, og ingen såing i snø.
 - **v0.57:** Trygve ba om at hele parkert-lista tas. Krig tas ikke med (visjonen: naturen er motstanderen, ikke fiender); diplomati bare som forholdet til nabolandet i handelen. M32 fullt gensystem.
+- **v0.58:** M33 prospektering: skjulte forekomster, spor fra utforskeren, skjerp som finner dem.
 
 ## Åpne spørsmål
 

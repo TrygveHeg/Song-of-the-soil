@@ -180,7 +180,9 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  GraveyardMade = 25 /* M23: a = gravplassen */,
                                  ToolsOn = 26 /* M28: bygda har jernverktøy */, ToolsOff = 27 /* M28: jernet er brukt opp */,
                                  ClothesOn = 28 /* M30: bygda har klær */, ClothesOff = 29 /* M30: klærne er slitt ut */,
-                                 Sheared = 30 /* M31: sauene er klippet, b = ull */ };
+                                 Sheared = 30 /* M31: sauene er klippet, b = ull */,
+                                 DepositHint = 31 /* M33: spor av en skjult forekomst, a = indeks */,
+                                 ProspectEmpty = 32 /* M33: skjerpet fant ingenting, a = bygg */ };
 struct Event { int64_t tick; EventKind kind; int a, b; };
 
 // Årstider (M5): vår dag 0–59, sommer 60–149, høst 150–209, vinter 210–364. Dag 0 = første vårdag.
@@ -372,6 +374,9 @@ public:
     const Grid<uint8_t>& explored_cells() const { return explored_; }
     float explored_share() const;
     std::vector<int> known_deposits() const;          // indekser i Valley::deposits
+    std::vector<int> deposit_hints() const;           // M33: skjulte forekomster med spor (kjent celle, ikke funnet)
+    bool deposit_known(int i) const;                  // M33: kjent celle og (ikke skjult eller funnet med skjerp)
+    int deposit_at(int x, int y) const;               // M33: forekomsten ruta ligger i (-1 = ingen)
     int house_beds_free(const Building& b) const;     // M21: senger − levende − gravide, alle husstander i huset
     int living_members(int household) const;
     std::string demolish_block_reason(int building) const;
@@ -740,6 +745,7 @@ private:
     void init_hazards();
     void init_explored();                             // M22: nærområdet kjent, resten ukjent
     void explore_cells(int cx, int cy, int r);        // M22: gjør cellene kjent; funn gir hendelser
+    void prospect(const Building& b);                  // M33: ferdig skjerp leter etter skjulte forekomster
     bool job_explore(int id, Building& wp);
     int explore_tile(int cell, int region) const;     // framkommelig rute i cellen (nærmest midten), ellers -1
     void add_corpse(int person);                      // M23: fra kill
@@ -760,6 +766,7 @@ private:
     std::deque<Weather> forced_weather_;   // bare for tester, lagres ikke
     Grid<uint8_t> objects_;
     Grid<uint8_t> explored_;         // M22: 1 = kjent celle
+    std::vector<uint8_t> deposit_found_;   // M33: 1 = skjult forekomst funnet med skjerp (lagres, hashes)
     std::vector<Corpse> corpses_;
     std::array<uint8_t, kWorkKinds> work_priority_{3, 2, 2, 2, 2, 2, 2, 2, 2};   // M24
     mutable int64_t hay_urgent_tick_ = -1;   // avledet: hay_urgent() regnes én gang per tick

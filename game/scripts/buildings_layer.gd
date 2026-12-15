@@ -187,6 +187,8 @@ func _draw_building(b: Dictionary) -> void:
 				_draw_quarry(b, r)
 			"malmgrop":   # M28
 				_draw_ore_pit(b, r)
+			"skjerp":   # M33: liten grop med jordhaug og en spade
+				_draw_prospect(r)
 			"blesterovn":
 				_draw_bloomery(b, r)
 			"kornlave":
@@ -281,6 +283,15 @@ func _draw_ore_pit(b: Dictionary, r: Rect2) -> void:
 	for p in [Vector2(0.6, 0.7), Vector2(1.4, 0.6), Vector2(1.0, 1.4)]:
 		draw_circle(r.position + p, 0.22, RUST)
 	draw_item(Item.ORE, Vector2(r.end.x + 0.05, r.end.y - 1.0), int(b["stone_stack"]), maxi(1, int(b.get("quarry_capacity", 20))))
+
+
+## M33: skjerp – en grop med jordhaugen ved siden av
+func _draw_prospect(r: Rect2) -> void:
+	var c := r.get_center()
+	draw_circle(c + Vector2(0.25, 0.2), 0.42, Color(0.55, 0.42, 0.28))
+	draw_circle(c + Vector2(-0.1, -0.05), 0.36, Color(0.22, 0.17, 0.12))
+	draw_circle(c + Vector2(-0.12, -0.08), 0.22, Color(0.12, 0.09, 0.07))
+	draw_line(c + Vector2(0.35, -0.45), c + Vector2(0.05, 0.15), RACK_POLE, 0.07)
 
 
 ## M28: blesterovn – lite hus med en rund steinovn ved siden av, røyk når det er malm i ovnen, jern i stakken

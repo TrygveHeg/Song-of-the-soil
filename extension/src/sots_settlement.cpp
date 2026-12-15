@@ -57,6 +57,7 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_explore_cell"), &SotsSettlement::get_explore_cell);
     ClassDB::bind_method(D_METHOD("is_explored", "x", "y"), &SotsSettlement::is_explored);
     ClassDB::bind_method(D_METHOD("get_known_deposits"), &SotsSettlement::get_known_deposits);
+    ClassDB::bind_method(D_METHOD("get_deposit_hints"), &SotsSettlement::get_deposit_hints);   // M33
     ClassDB::bind_method(D_METHOD("get_year"), &SotsSettlement::get_year);
     ClassDB::bind_method(D_METHOD("set_workers", "building_id", "n"), &SotsSettlement::set_workers);
     ClassDB::bind_method(D_METHOD("get_buildings"), &SotsSettlement::get_buildings);
@@ -389,6 +390,7 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
         t.sheep = b.get("sheep", false);         // M31
         t.fish_ticks = read_int(b, "fish_ticks", 0);
         t.explorer = b.get("explorer", false);   // M22
+        t.prospect = b.get("prospect", 0);       // M33
         t.mill = b.get("mill", false);           // M26
         t.mill_ticks = read_int(b, "mill_ticks", 0);
         t.mill_batch = read_int(b, "mill_batch", 0);
@@ -891,6 +893,7 @@ Array SotsSettlement::get_building_types() const {
         d["mill_water"] = t.mill_water;           // M28
         d["quarry_good"] = kGoodKeys[static_cast<int>(t.quarry_good)];
         d["explorer"] = t.explorer;               // M22
+        d["prospect"] = t.prospect;               // M33
         d["graveyard"] = t.graveyard;             // M23
         d["auto"] = t.auto_place;                 // M23: legges ut av bygda selv
         d["guard"] = t.guard == 1 ? "flom" : t.guard == 2 ? "ras" : "";   // M19
@@ -943,6 +946,13 @@ PackedInt32Array SotsSettlement::get_known_deposits() const {
     PackedInt32Array out;
     if (!ready()) return out;
     for (int i : sim_->known_deposits()) out.push_back(i);
+    return out;
+}
+
+PackedInt32Array SotsSettlement::get_deposit_hints() const {
+    PackedInt32Array out;
+    if (!ready()) return out;
+    for (int i : sim_->deposit_hints()) out.push_back(i);
     return out;
 }
 
@@ -1037,6 +1047,7 @@ Array SotsSettlement::get_buildings() const {
         d["bridge"] = t.bridge;   // M13
         d["fishery"] = t.fishery;   // M14
         d["explorer"] = t.explorer;   // M22
+        d["prospect"] = t.prospect;   // M33
         d["graveyard"] = t.graveyard;   // M23
         if (t.graveyard) {   // de gravlagte, eldste grav først
             Array graves;
@@ -1293,7 +1304,8 @@ Array SotsSettlement::take_events() {
                 const auto& deps = sim_->valley().deposits;
                 if (e.a >= 0 && e.a < static_cast<int>(deps.size())) {
                     const sots::DepositSite& dp = deps[e.a];
-                    text = String::utf8("Utforskeren fant ") + String::utf8(sots::deposit_names()[dp.type].c_str()).to_lower() +
+                    text = String::utf8(dp.hidden ? "Skjerpet fant " : "Utforskeren fant ") +   // M33
+                           String::utf8(sots::deposit_names()[dp.type].c_str()).to_lower() +
                            String::utf8(" (rikhet ") + String::num_int64(std::lround(dp.richness * 100)) + String::utf8(" %)");
                 } else {
                     text = String::utf8("Utforskeren fant en forekomst");
@@ -1329,6 +1341,18 @@ Array SotsSettlement::take_events() {
                 break;
             case sots::EventKind::ClothesOff:
                 text = String::utf8("Klærne er slitt ut – vev mer av lin eller ull");
+                break;
+            case sots::EventKind::DepositHint: {   // M33
+                const auto& deps = sim_->valley().deposits;
+                text = String::utf8("Utforskeren så spor av ") +
+                       (e.a >= 0 && e.a < static_cast<int>(deps.size())
+                            ? String::utf8(sots::deposit_names()[deps[e.a].type].c_str()).to_lower()
+                            : String::utf8("noe")) +
+                       String::utf8(" under jorda – grav et skjerp der for å finne det");
+                break;
+            }
+            case sots::EventKind::ProspectEmpty:   // M33
+                text = String::utf8("Skjerpet fant ingenting");
                 break;
             case sots::EventKind::Sheared:   // M31
                 text = String::utf8("Sauene i ") + building_label(e.a) + String::utf8(" er klippet: ") + String::num_int64(e.b) + " ull";

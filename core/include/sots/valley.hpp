@@ -34,7 +34,7 @@ enum Deposit : uint8_t {
     kDNone = 0, kDIron, kDCopper, kDSoapstone, kDSlate, kDLime, kDepositCount
 };
 
-struct DepositSite { uint8_t type; int x, y; float radius, richness; };
+struct DepositSite { uint8_t type; int x, y; float radius, richness; bool hidden = false; };   // M33: hidden = under jorda
 struct RiverEntry { int x, y; float flow; };  // der en elv kommer inn fra utsiden
 
 struct Valley {

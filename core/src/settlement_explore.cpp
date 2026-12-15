@@ -11,6 +11,7 @@ namespace sots {
 void Settlement::init_explored() {
     const int c = p_.explore_cell, cw = (cost_.w + c - 1) / c, ch = (cost_.h + c - 1) / c;
     explored_ = Grid<uint8_t>(cw, ch, 0);
+    deposit_found_.assign(v_->deposits.size(), 0);   // M33
     explore_blocked_.assign(static_cast<size_t>(cw) * ch, 0);
     const float r2 = p_.explore_known_radius * p_.explore_known_radius;
     for (int y = 0; y < ch; ++y)
@@ -34,11 +35,57 @@ float Settlement::explored_share() const {
     return static_cast<float>(n) / static_cast<float>(explored_.size());
 }
 
+bool Settlement::deposit_known(int i) const {
+    if (i < 0 || i >= static_cast<int>(v_->deposits.size())) return false;
+    const DepositSite& d = v_->deposits[i];
+    if (!explored(d.x, d.y)) return false;
+    return !d.hidden || (static_cast<size_t>(i) < deposit_found_.size() && deposit_found_[i]);
+}
+
+int Settlement::deposit_at(int x, int y) const {
+    for (size_t i = 0; i < v_->deposits.size(); ++i) {
+        const DepositSite& d = v_->deposits[i];
+        const float dx = static_cast<float>(x - d.x), dy = static_cast<float>(y - d.y);
+        if (dx * dx + dy * dy <= (d.radius + 0.5f) * (d.radius + 0.5f)) return static_cast<int>(i);
+    }
+    return -1;
+}
+
 std::vector<int> Settlement::known_deposits() const {
     std::vector<int> out;
     for (size_t i = 0; i < v_->deposits.size(); ++i)
-        if (explored(v_->deposits[i].x, v_->deposits[i].y)) out.push_back(static_cast<int>(i));
+        if (deposit_known(static_cast<int>(i))) out.push_back(static_cast<int>(i));
     return out;
+}
+
+std::vector<int> Settlement::deposit_hints() const {
+    std::vector<int> out;
+    for (size_t i = 0; i < v_->deposits.size(); ++i) {
+        const DepositSite& d = v_->deposits[i];
+        if (d.hidden && explored(d.x, d.y) && !deposit_known(static_cast<int>(i))) out.push_back(static_cast<int>(i));
+    }
+    return out;
+}
+
+// M33: et ferdig skjerp finner de skjulte forekomstene det når (fra forekomstens kant), ellers «ingenting funnet»
+void Settlement::prospect(const Building& b) {
+    const int r = types_[b.type].prospect;
+    const float bx = b.x + b.w * 0.5f, by = b.y + b.h * 0.5f;
+    bool any = false;
+    for (size_t i = 0; i < v_->deposits.size(); ++i) {
+        const DepositSite& d = v_->deposits[i];
+        if (!d.hidden || deposit_found_[i]) continue;
+        const float dist = std::hypot(d.x + 0.5f - bx, d.y + 0.5f - by);
+        if (dist > d.radius + r) continue;
+        deposit_found_[i] = 1;
+        any = true;
+        if (!explored(d.x, d.y)) {   // skjerpet gjør også cella med forekomsten kjent
+            const int c = p_.explore_cell;
+            explored_(d.x / c, d.y / c) = 1;
+        }
+        events_.push_back({tick_, EventKind::Discovery, static_cast<int>(i), 0});
+    }
+    if (!any) events_.push_back({tick_, EventKind::ProspectEmpty, b.id, 0});
 }
 
 void Settlement::explore_cells(int cx, int cy, int r) {
@@ -49,7 +96,9 @@ void Settlement::explore_cells(int cx, int cy, int r) {
             explored_(x, y) = 1;
             for (size_t i = 0; i < v_->deposits.size(); ++i) {
                 const DepositSite& d = v_->deposits[i];
-                if (d.x / c == x && d.y / c == y) events_.push_back({tick_, EventKind::Discovery, static_cast<int>(i), 0});
+                if (d.x / c != x || d.y / c != y) continue;
+                const bool hint = d.hidden && !deposit_found_[i];   // M33: skjult – bare spor
+                events_.push_back({tick_, hint ? EventKind::DepositHint : EventKind::Discovery, static_cast<int>(i), 0});
             }
         }
 }

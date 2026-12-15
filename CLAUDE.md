@@ -126,6 +126,8 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M29 (jakt): ferdig – jegerbu gir kjøtt fra elg og rein i utforsket land; viltet jaktes ned og vokser tilbake.
 - M30 (lin og klær): ferdig – linåker gir lin, vevstue vever klær, klær på lager gjør at folk fryser saktere.
 - M31 (sau og ull): ferdig – sauefjøs, sauer kjøpes for korn, lammer og klippes; vevstua vever også ull.
+- M32 (fullt gensystem): ferdig – dominans, flere gener, regionale frekvenser, mutasjoner.
+- M33 (prospektering): ferdig – halvparten av forekomstene er skjult; utforskeren ser spor, et skjerp finner dem.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -319,6 +321,12 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   (uten frekvens: samme trekk som før); `mutate_genome` med `gene_rng_` (lagres, hashes). Egenskapene `sykelig` og `utholdende`
   har virkning (`t_sickly_`, `t_enduring_`). `people_data.gd` sender nå `trait` (før ga genene ingen egenskaper i spillet).
   Extension: genet har `phenotype`. Lagringsformat 24.
+  M33: `DepositSite::hidden` (satt i `generate_valley` fra seed og indeks, uten RNG; syntetiske testdaler = ikke skjult).
+  Bruk alltid `deposit_known(i)` (kjent celle og ikke skjult eller funnet) – aldri `explored` alene – for forekomster;
+  `deposit_at(x, y)`, `deposit_hints()`, `deposit_found_` (lagres, hashes). Typen `skjerp` er nr. 26 (0-basert, `prospect` = 12):
+  `complete()` kaller `prospect(b)` → `Discovery` eller hendelse 32 `ProspectEmpty`; utforskeren gir hendelse 31 `DepositHint`.
+  Extension: `get_deposit_hints()`, typer har `prospect`. GDScript: `deposit_hints()`, stiplet «?»-ring i `_draw_markers`.
+  Lagringsformat 26 (eldre: det som var kjent, regnes som funnet).
   Livshistorie: `PersonLog` per person (`logs_`, lagres, hashes ikke): `done[JobKind]` (telles i `finish_work`), `carried[Good]`
   (`count_carry` etter hvert tick), `build_ticks`, `walked`, `events` (`LifeKind`, legges inn med `life(id, kind, a)`). Ny
   JobKind krever et navn i `kWork` i `get_life` (static_assert). GDScript: `show_life`, `show_graves`, `life_text`. Format 25.

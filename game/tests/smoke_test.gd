@@ -67,11 +67,13 @@ func _init() -> void:
 	assert(s.get_building_types()[11]["id"] == "seter" and s.get_building_types()[11]["seter"])
 	assert(s.get_building_types()[12]["id"] == "bro" and s.get_building_types()[12]["bridge"])   # M13
 	assert(not s.get_building_types()[11]["bridge"])
-	assert(s.get_building_types().size() == 26)   # M14: 14, M19: 16, M22: 17, M23: 18, M26: 19, M27: 20, M28: 22, M29: 23, M30: 25, M31: 26
+	assert(s.get_building_types().size() == 27)   # M14: 14, M19: 16, M22: 17, M23: 18, M26: 19, M27: 20, M28: 22, M29: 23, M30: 25, M31: 26, M33: 27
+	assert(s.get_building_types()[26]["id"] == "skjerp" and s.get_building_types()[26]["prospect"] == 12)   # M33
+	assert(s.get_deposit_hints() is PackedInt32Array)
 	assert(s.get_building_types()[22]["id"] == "jegerbu" and s.get_building_types()[22]["hunt"])   # M29
 	assert(s.get_stock_totals().has("kjott") and s.get_overview().has("meat"))
 	var m30: Array = s.get_building_types()   # M30: linåker og vevstue
-	assert(m30.size() == 26 and m30[23]["id"] == "linaker" and m30[23]["field_crop"] == "lin" and m30[24]["id"] == "vevstue", str(m30.size()))
+	assert(m30.size() >= 26 and m30[23]["id"] == "linaker" and m30[23]["field_crop"] == "lin" and m30[24]["id"] == "vevstue", str(m30.size()))
 	assert(m30[24]["mill"] and not m30[24]["mill_water"])
 	assert(s.get_stock_totals().has("lin") and s.get_stock_totals().has("klaer") and s.get_overview().has("clothes_on"))
 	assert(m30[25]["id"] == "sauefjos" and m30[25]["sheep"] and m30[25]["cows_capacity"] == 12)   # M31

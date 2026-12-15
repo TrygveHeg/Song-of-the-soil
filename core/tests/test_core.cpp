@@ -157,9 +157,15 @@ static void test_valley() {
     // Vann renner inn fra utsiden og fortsetter gjennom dalen (vannføringen tapes ikke)
     for (auto& e : a.river_entries) CHECK(a.flow(e.x, e.y) >= e.flow * 0.99f);
     // De fleste startstedsdaler skal ha minst én forekomst (myrmalm, kobber osv.)
-    int with_dep = 0;
-    for (auto& st : w.starts) with_dep += !generate_valley(w, st.x, st.y).deposits.empty();
+    int with_dep = 0, deps = 0, hidden = 0;
+    for (auto& st : w.starts) {
+        const Valley sv = generate_valley(w, st.x, st.y);
+        with_dep += !sv.deposits.empty();
+        for (const DepositSite& d : sv.deposits) { ++deps; hidden += d.hidden; }   // M33: omtrent halvparten skjult
+    }
     CHECK(with_dep * 2 >= static_cast<int>(w.starts.size()));
+    std::printf("forekomster i startdalene: %d, skjult %d\n", deps, hidden);
+    CHECK(deps == 0 || (hidden > 0 && hidden < deps));
     // Ulike ruter gir ulike daler
     Valley c = generate_valley(w, w.starts[1].x, w.starts[1].y);
     CHECK(c.height_m.d != a.height_m.d);

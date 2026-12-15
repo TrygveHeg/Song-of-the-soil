@@ -243,6 +243,11 @@ const std::vector<BuildingType>& default_building_types() {
             f.stack_capacity = 30;
             return f;
         }(),
+        [] {   // M33: skjerp – en grop som graves for å finne skjulte forekomster
+            BuildingType s{"skjerp", "Skjerp", 1, 1, 2, 120, 0, false, 0, 0, 0};
+            s.prospect = 12;
+            return s;
+        }(),
     });
     return t;
 }

@@ -64,6 +64,7 @@ public:
     int get_explore_cell() const;
     bool is_explored(int x, int y) const;
     PackedInt32Array get_known_deposits() const;   // indekser i SotsValley.get_deposits()
+    PackedInt32Array get_deposit_hints() const;    // M33: skjulte forekomster med spor (indekser)
     Dictionary get_year() const;   // M18: {kind, sow_start, frost_shift, yield}   // M17: {flood, avalanche} – største fare i fotavtrykket
     void set_workers(int building_id, int n);
     Array get_buildings() const;

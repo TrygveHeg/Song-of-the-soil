@@ -9,7 +9,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 25;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
+constexpr uint32_t kSaveVersion = 26;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
                                        // M11: størrelse, grunnmur, tilstand og vedlikehold; M12: beite (seter bruker fjøsets felt); M13: bro; M14: fisk; M15: humør og sorg;
                                        // M16: flytting (generator, årstall, misfornøyde dager); M17: farenes generator;
                                        // M18: årets karakter; M21: innerster; M22: kjent-kartet; M23: lik og graver; M25: byggevalg og møkk;
@@ -335,6 +335,8 @@ std::vector<uint8_t> Settlement::save() const {
         w.u32(static_cast<uint32_t>(lg.events.size()));
         for (const LifeEvent& e : lg.events) { w.i64(e.tick); w.u8(static_cast<uint8_t>(e.kind)); w.i32(e.a); }
     }
+    w.u32(static_cast<uint32_t>(deposit_found_.size()));   // M33 (versjon 26)
+    for (uint8_t f : deposit_found_) w.u8(f);
     return w.take();
 }
 
@@ -519,6 +521,15 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
                 e.a = r.i32();
             }
         }
+    }
+    s->deposit_found_.assign(s->v_->deposits.size(), 0);
+    if (version >= 26) {   // M33: funne skjulte forekomster
+        const uint32_t n = r.u32();
+        if (n != s->deposit_found_.size()) return fail("filen er ødelagt");
+        for (uint8_t& f : s->deposit_found_) f = r.u8();
+    } else {   // eldre lagringer: det som alt var kjent, er funnet
+        for (size_t i = 0; i < s->deposit_found_.size(); ++i)
+            s->deposit_found_[i] = s->explored(s->v_->deposits[i].x, s->v_->deposits[i].y) ? 1 : 0;
     }
     if (version < 22)   // M31: eldre lagringer har typens vare inne
         for (Building& b : s->buildings_)

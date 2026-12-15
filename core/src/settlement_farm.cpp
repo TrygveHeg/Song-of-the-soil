@@ -306,6 +306,7 @@ void Settlement::complete(Building& b) {
         relabel_regions();
     }
     if (types_[b.type].housing > 0 && b.household < 0) assign_house(b);
+    if (types_[b.type].prospect > 0) prospect(b);   // M33
 }
 
 // M21: et ferdig hus tar husløse husstander (først som hovedhusstand, så innerster)
