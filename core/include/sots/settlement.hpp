@@ -41,7 +41,8 @@ enum class JobKind : uint8_t { None, Deliver, PickupGround, Fell, HaulToSite, Bu
                                Mourn /* M23: building = gravplass, dest_building = lik */,
                                FetchManure /* M25: building = fjøs, dest_building = åker eller slåtteng */,
                                FetchToMill /* M26: building = lager, dest_building = kvernhus/sagbruk; good = varen */,
-                               Grind /* M26: building = kvernhus */ };
+                               Grind /* M26: building = kvernhus */,
+                               Restock /* spilletest: building = lager, dest_building = kornlåve/stabbur; good = varen */ };
 struct Job {
     JobKind kind = JobKind::None;
     int target = -1, building = -1, dest_building = -1;
@@ -632,6 +633,7 @@ private:
     bool job_farmer(int id, Building& b);             // høste → så → gjødsle; false om ingenting å gjøre
     bool job_manure(int id, Building& field);         // M25: hente møkk fra et fjøs til eget jordstykke
     void apply_options(Building& b, int options) const;   // M25
+    bool job_restock(int id);                         // spilletest: korn fra lager som råtner mer → kornlåve/stabbur
     bool hay_urgent() const;                          // høyet rekker kortere enn maten: hesjer og eng først
     bool job_from_field(int id);                      // arbeidsfolk: korn fra åkerstakk → lager
     // Ved (settlement_farm.cpp)

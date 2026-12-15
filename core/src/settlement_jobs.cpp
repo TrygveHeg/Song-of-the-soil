@@ -126,6 +126,10 @@ void Settlement::release_job(Agent& a) {
         case JobKind::Fish:   // M14
             --buildings_[j.building].fish_reserved;
             break;
+        case JobKind::Restock:   // bare før hentingen; etterpå er det en vanlig levering
+            buildings_[j.building].stock_reserved_out[gi(j.good)] -= j.amount;
+            buildings_[j.dest_building].stock_reserved_in -= j.amount * goods_[gi(j.good)].weight;
+            break;
         case JobKind::FetchToMill:   // M26
             if (j.stage == 0) buildings_[j.building].stock_reserved_out[gi(j.good)] -= j.amount;
             buildings_[j.dest_building].mill_in_reserved -= j.amount;
@@ -252,6 +256,7 @@ void Settlement::job_failed(int id) {
         case JobKind::Repair:
         case JobKind::FetchManure:   // M25
         case JobKind::FetchToMill:    // M26
+        case JobKind::Restock:
             mark_unreachable(j.stage == 0 ? j.building : j.dest_building);
             break;
         default:
@@ -575,7 +580,47 @@ bool Settlement::job_haul(int id) {
             return true;
         }
     }
-    return false;
+    return job_restock(id);
+}
+
+// Spilletest: kornlåven ble aldri fylt fordi kornet ble levert til nærmeste lager. Korn flyttes fra et lager der
+// det råtner mer (spoil_factor) til kornlåven eller stabburet med minst svinn og plass – nærmeste ved likt svinn.
+bool Settlement::job_restock(int id) {
+    Agent& a = agents_[id];
+    const Good good = Good::Grain;
+    const int g = gi(good), weight = goods_[g].weight, carry = goods_[g].carry;
+    auto usable = [&](const Building& b) {
+        const BuildingType& t = types_[b.type];
+        return b.state == BuildingState::Done && t.capacity_per_tile > 0 && t.takes(good) && b.unreachable_until <= tick_;
+    };
+    int dest = -1;
+    float dest_f = 0, dest_d = 0;
+    for (const Building& b : buildings_) {
+        if (!usable(b) || store_free(b) < weight) continue;
+        const float f = types_[b.type].spoil_factor;
+        const float d = dist2(a.x, a.y, b.y * cost_.w + b.x, cost_.w);
+        if (dest < 0 || f < dest_f || (f == dest_f && d < dest_d)) { dest = b.id; dest_f = f; dest_d = d; }
+    }
+    if (dest < 0) return false;
+    int src = -1;
+    float src_d = 0;
+    for (const Building& b : buildings_) {
+        if (!usable(b) || types_[b.type].spoil_factor <= dest_f) continue;
+        if (b.stock[g] - b.stock_reserved_out[g] <= 0) continue;
+        const float d = dist2(a.x, a.y, b.y * cost_.w + b.x, cost_.w);
+        if (src < 0 || d < src_d) { src = b.id; src_d = d; }
+    }
+    if (src < 0) return false;
+    Building& s = buildings_[src];
+    Building& t = buildings_[dest];
+    const int n = std::min({carry, s.stock[g] - s.stock_reserved_out[g], store_free(t) / weight});
+    const int tile = n > 0 ? store_tile(s, a.x, a.y) : -1;
+    if (tile < 0 || store_tile(t, a.x, a.y) < 0) return false;
+    s.stock_reserved_out[g] += n;
+    t.stock_reserved_in += n * weight;
+    a.job = Job{JobKind::Restock, tile, src, dest, 0, 0, n, good};
+    request_path(id, tile);
+    return true;
 }
 
 // M24: ett slag fellesarbeid
@@ -640,6 +685,24 @@ void Settlement::arrive(int id) {
             if (--g->second <= 0) ground_.erase(g);
             j = Job{};
             if (!job_deliver(id)) end_job(id);
+            return;
+        }
+        case JobKind::Restock: {   // ved lageret: ta kornet og bær det til kornlåven eller stabburet
+            Building& st = buildings_[j.building];
+            const int g = gi(j.good), units = j.amount * goods_[g].weight, dest = j.dest_building;
+            st.stock_reserved_out[g] -= j.amount;
+            st.stock[g] -= j.amount;
+            a.carry = j.amount;
+            a.carry_good = j.good;
+            const int tile = store_tile(buildings_[dest], a.x, a.y);
+            if (tile < 0) {   // plassen holdes ikke lenger: lever til nærmeste lager
+                buildings_[dest].stock_reserved_in -= units;
+                j = Job{};
+                if (!job_deliver(id)) end_job(id);
+                return;
+            }
+            j = Job{JobKind::Deliver, tile, -1, dest, 0, 1, units};   // plassen er alt reservert
+            request_path(id, tile);
             return;
         }
         case JobKind::Deliver: {

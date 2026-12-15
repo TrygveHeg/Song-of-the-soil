@@ -3083,6 +3083,30 @@ static void test_store_accepts() {
         CHECK(closed && tile >= 0 && outside && s.passable(tx, ty));
     }
 }
+// Spilletest: korn flyttes fra lagerplassen til kornlåven, der det råtner mindre
+static void test_restock_granary() {
+    PeopleData d = test_people_data();
+    SettlementParams p = calm_params(10);
+    p.start_goods = {30, 40, 400, 0};
+    Settlement s(mild_valley(), d, default_building_types(), 7, p);
+    CHECK(s.start(80, 80));
+    const int barn = make_done(s, "kornlave", s.origin_x() - 14, s.origin_y(), 0);
+    CHECK(barn >= 0);
+    if (barn < 0) return;
+    const int g = gi(Good::Grain);
+    bool books = true;
+    for (int t = 0; t < 3000; ++t) {
+        s.step();
+        if (t % 100 == 0) books = books && s.books_ok();
+    }
+    int in_stores = 0;
+    for (const Building& b : s.buildings())
+        if (b.id != barn && b.state == BuildingState::Done) in_stores += b.stock[g];
+    const int in_barn = s.buildings()[barn].stock[g];
+    std::printf("kornlåve: %d korn i låven, %d igjen på andre lager\n", in_barn, in_stores);
+    CHECK(books && in_barn > 250 && in_barn > 4 * in_stores);
+}
+
 // M8: bygg som koster stein. Plasserer type ved (x0, y0) (nærmeste lovlige plass) og gir id-en.
 static int place_site(Settlement& s, const char* id, int x0, int y0) {
     const int type = s.type_index(id);
@@ -3449,6 +3473,7 @@ static void test_spoil_storehouses() {
     CHECK(barn >= 0 && bur >= 0);
     s.debug_move_stock(0, barn, Good::Grain, 600);
     s.debug_move_stock(0, bur, Good::Grain, 200);
+    s.command_set_priority(WorkKind::Haul, kPriorityOff);   // kornet skal ligge der det er (ingen flytting til låven)
     run_days(s, 100);
     const int in_store = s.buildings()[0].stock[gi(Good::Grain)], in_barn = s.buildings()[barn].stock[gi(Good::Grain)];
     const int in_bur = s.buildings()[bur].stock[gi(Good::Grain)];
@@ -7355,6 +7380,7 @@ int main() {
     test_overview_m9();
     test_meadow_feeds();
     test_store_accepts();
+    test_restock_granary();
     test_build_with_stone();
     test_build_waits_for_stone();
     test_demolish_stone_site();

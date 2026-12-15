@@ -304,6 +304,10 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   gjenbrukes for sau. `animal_price(t)` (ku 60, sau 20). Mill-bygg har `mill_in_good` (lagres, hashes): bruk det, aldri typens `mill_in`, for
   varen som er inne; `mill_alt`/`mill_in2` (vevstua: lin først, så ull). Extension: typer/bygg har `sheep`, oversikten `sheep/wool/sheep_price`.
   GDScript: `Item.WOOL`/`SHEEP` (atlaskolonne 15–16), `draw_sheep`. Lagringsformat 22 (21 lastes med 15 varer).
+  Spilletest (des. 2026, `docs/TODO.md`, `docs/BUGS.md`): `hay_urgent()` (avledet, mellomlagret per tick) setter Hay foran
+  Field og enga foran åkeren når tørt høy rekker færre dager enn maten. Kornlåve og stabbur er ikke gåbare; `store_tile` gir da
+  en rute langs veggen (`access_tile`), og `block_footprints()` stenger dem i eldre lagringer. `JobKind::Restock` (sist i lista,
+  fra `job_restock` i `job_haul`) flytter korn til lageret med minst `spoil_factor`; deretter er det en vanlig `Deliver`.
   Vinduer (v0.45): bruk variablene i `valley_view` (`building_text`, `building_title`, `person_text`, `person_title`,
   `build_menu`, `build_bar`, `demolish_button`, `workers_row`, `windows_row`), ikke nodestier, i skript og tester.
   Byggvinduet: `UI/Building/VBox/{Header,Body/Inset/Text,Actions}`; knappene i `Actions` har fast plass. Byggeknapper

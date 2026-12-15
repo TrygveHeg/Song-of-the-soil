@@ -714,6 +714,9 @@ String SotsSettlement::task_text(int id) const {
             return j.stage == 0 ? String::utf8("henter ") + g + " til " + building_label(j.dest_building)
                                 : String::utf8("bærer ") + g + " til " + building_label(j.dest_building);
         }
+        case sots::JobKind::Restock:   // spilletest: korn til kornlåven
+            return String::utf8("henter ") + good_name(static_cast<int>(j.good)).to_lower() + " til " +
+                   building_label(j.dest_building);
         case sots::JobKind::Milk: return "yster";
         case sots::JobKind::HangHay:   // M10
             return j.stage == 0 ? String::utf8("henter gras på ") + building_label(j.building)
