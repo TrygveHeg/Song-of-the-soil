@@ -26,7 +26,9 @@ Referanse for kartformlene: `prototype/mapgen.py`.
    vann innen 1,2 km fra midten. Testen lager dalene for alle startstedene til seed 42, 7 og 1234: før var 7 av 24 uten
    vann; nå krever startstedene vann høyst to kontinentruter unna, og alle 24 består. Dalens infopanel viser
    «Rundt midten: jord, skog og vann» eller hva som mangler, før bosetting.)*
-6. [ ] Visuelt: bratte fjordlier får litt stripete bekkemønster; strandsonen kan bli finere.
+6. [x] **Striper i liene og strandsonen.** *(Gjort: grunntype, jorddybde og fruktbarhet bruker helningen jevnet over
+   5 × 5 ruter, så smale bekkefar ikke lenger gir tynne striper av bart berg; de to nærmeste rutene mot havet er strand
+   (slakt) eller svaberg (bratt). Dalene endres, så eldre bygder legges om ved lasting (`rebase_valley`).)*
 7. [x] **Utzoomet trelag.** *(Gjort: `objects.gdshader` tar snittet av opptil 5 × 5 ruter under hver skjermpiksel når
    `detail` = 0, så skogen får en jevn tone og flimrer ikke ved panorering.)*
 

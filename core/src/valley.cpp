@@ -331,6 +331,9 @@ Valley generate_valley(const World& w, int cx, int cy, const ValleyParams& p) {
         for (size_t i = 0; i < m.size(); ++i) m[i] = !v.ocean[i];
         return m;
     }());
+    // Helningen jevnet over 5 × 5 ruter til jord og berg: smale bekkefar (én til to ruter) gir ellers tynne, skrå
+    // striper av bart berg nedover liene; store stup og bratte lier er fortsatt berg
+    const GridF slope_soft = box_blur(v.slope, 5);
     v.ground = Grid<uint8_t>(N, N, kGMoraine);
     v.soil_depth = GridF(N, N, 0.f);
     v.fertility = GridF(N, N, 0.f);
@@ -339,7 +342,7 @@ Valley generate_valley(const World& w, int cx, int cy, const ValleyParams& p) {
         if (v.lake[i]) { v.ground[i] = kGLake; return; }
         if (v.river[i]) { v.ground[i] = kGRiver; return; }
         double fx = x, fy = y;
-        float s = v.slope[i];
+        float s = slope_soft[i];
         // Jorddybde: arv fra kontinentet, tynnere i bratt terreng og på knausene, flekkvis variasjon
         float sd_cont = sample_lin(w.soil_depth, U(x), V(y));
         float sd = clampf(0.30f + 0.6f * sd_cont - 2.0f * s - 0.9f * (knolls[i] - 0.55f)
@@ -349,6 +352,8 @@ Valley generate_valley(const World& w, int cx, int cy, const ValleyParams& p) {
         uint8_t g;
         if (v.t_summer[i] < 5.5f && precip[i] > 0.5f) g = kGIce;
         else if (dist_ocean[i] < 4 && h[i] < 4.f && s < 0.15f) g = kGBeach;
+        // Strandsonen: de nærmeste rutene mot havet er alltid strand (slakt) eller svaberg (bratt), ikke eng
+        else if (dist_ocean[i] < 2.5f && h[i] < 12.f) g = s < 0.3f ? kGBeach : kGRock;
         else if (sd < 0.15f || s > 0.75f) g = kGRock;
         else if (dist_bigwater[i] < 8.f + 25.f * smoothstep(40.f, 1500.f, cflow[i]) &&
                  s < 0.08f && h[i] < hc[i] + 40.f)
