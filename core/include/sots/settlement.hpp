@@ -687,6 +687,11 @@ public:
     int manure_capacity_of(const Building& b) const; // M45: gjødselkum
     int crop_days_of(const BuildingType& t) const;   // M45: tørkeloft i bygda
     bool has_drying_loft() const;
+    // v0.72: kan bygda skaffe varen (på lager, eller et ferdig bygg lager den)? Byggtyper og valg som trenger
+    // stein eller bord bygda ikke kan skaffe, vises ikke i byggemenyen
+    bool good_obtainable(Good g) const;
+    bool type_available(int type) const;
+    int unavailable_options(int type) const;   // valgene typen tilbyr som krever en vare bygda ikke kan skaffe
     bool has_done(bool BuildingType::*flag) const;   // M45: et ferdig bygg av typen med flagget finnes
     void school_day();                               // M45
     int beds_of(const Building& b) const;

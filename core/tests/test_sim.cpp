@@ -8316,6 +8316,7 @@ static std::vector<BuildingType> m45_types() {
     };
     add("smie", &BuildingType::smithy);
     add("skolestue", &BuildingType::school);
+    v.back().cost_planks = 6;
     add("tingstue", &BuildingType::thing_hall);
     for (const BuildingType& o : default_building_types())
         if (o.id == "aker") {
@@ -8379,6 +8380,21 @@ static void test_m45_more() {
     CHECK(smie >= 0 && s.has_done(&BuildingType::smithy));
     const int school = make_sized(s, "skolestue", ox + 8, oy + 8, 2, 2, 0);
     CHECK(school >= 0 && s.has_done(&BuildingType::school));
+    // v0.72: bord kan ikke skaffes før det er et sagbruk eller bord på lager – da vises ikke skolestua og
+    // bordkledning; stein finnes på lager fra start
+    {
+        const int sk = s.type_index("skolestue"), hus = s.type_index("tommerhus"), korn = s.type_index("kornlave");
+        const bool planks = s.stock_totals()[gi(Good::Planks)] > 0;
+        CHECK(s.good_obtainable(Good::Timber) && s.type_available(hus));
+        CHECK(s.type_available(sk) == planks);
+        CHECK(s.type_available(s.type_index("vaningshus")) == planks);   // bordkledd uten at det står i kostnaden
+        CHECK(((s.unavailable_options(hus) & kOptGallery) != 0) == !planks);
+        CHECK(s.type_available(korn) == s.good_obtainable(Good::Stone));
+        const int saw = make_sized(s, "sagbruk", ox - 20, oy - 10, 3, 2, 0);
+        if (saw >= 0) {   // sagbruket trenger bekk; i testdalen kan det mangle
+            CHECK(s.good_obtainable(Good::Planks) && s.type_available(sk) && s.unavailable_options(hus) == 0);
+        }
+    }
     // Poteter er mat
     bool food = false;
     for (Good g : kFoodGoods) food |= g == Good::Potato;

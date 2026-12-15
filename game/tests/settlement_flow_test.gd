@@ -521,6 +521,11 @@ func _initialize() -> void:
 	assert(wet_text.contains("Kan tas inn: nei") and wet_text.contains("Tørrhet: 60 %") and wet_text.contains("1 av 3"), wet_text)
 	assert(view.overview_text().contains("tørker"), view.overview_text())
 
+	# v0.72: uten stein på lager (og uten steinbrudd) vises ikke grunnmur; med stein gjør den det
+	var stone_now: int = view.settlement.get_stock_totals()["stein"]
+	assert(((int(view.settlement.get_unavailable_options("tommerhus")) & 1) != 0) == (stone_now == 0 and not view.settlement.is_type_available("kornlave")))
+	view.settlement.debug_add_goods(3, 20)
+	assert((int(view.settlement.get_unavailable_options("tommerhus")) & 1) == 0 and view.settlement.is_type_available("kornlave"))
 	# M11: størrelse og grunnmur i plasseringsmodus (E/C/Z bredde og dybde, R snu, F grunnmur)
 	view.begin_placement("tommerhus")
 	assert(view.placement_size() == Vector2i(3, 3) and not view.placement_foundation())
@@ -605,6 +610,17 @@ func _initialize() -> void:
 	view.set_plan_option(view.OPT_FLOORS, true)
 	assert(view.plan_text.text.contains("16 senger") and view.plan_text.text.contains("Ved: 1,5"), view.plan_text.text)
 	view.set_plan_option(view.OPT_FLOORS, false)
+	# v0.72: uten sagbruk eller bord på lager vises ikke bordkledning; med bord på lager gjør den det
+	if int(s.get_stock_totals()["bord"]) == 0:
+		assert(not view.plan_checks[view.OPT_PLANKS].visible and not s.is_type_available("skolestue"))
+		var extra_store := _find_place(s, "lager", o + Vector2i(30, -30))   # lageret er fullt: et nytt tar imot bordene
+		s.place_building("lager", extra_store.x, extra_store.y, 4, 4, 0)
+		s.step(1)
+		s.debug_finish_building(s.get_building_at(extra_store.x, extra_store.y))
+		s.debug_add_goods(9, 20)
+		view.set_plan_option(view.OPT_FLOORS, false)
+	assert(view.plan_checks[view.OPT_PLANKS].visible and s.is_type_available("skolestue"),
+		"bord %d, skolestue %s, mangler %d" % [s.get_stock_totals()["bord"], s.is_type_available("skolestue"), s.get_unavailable_options("tommerhus")])
 	# M27: bordkledning koster bord og sparer ved; steinvegger utelukker den
 	assert(not view.plan_checks[view.OPT_PLANKS].disabled)
 	view.set_plan_option(view.OPT_PLANKS, true)

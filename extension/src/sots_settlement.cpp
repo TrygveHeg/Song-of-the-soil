@@ -77,6 +77,8 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_build_cost", "type_id", "w", "h", "options", "mask"), &SotsSettlement::get_build_cost,
                          DEFVAL(PackedByteArray()));
     ClassDB::bind_method(D_METHOD("get_roof_parts", "w", "h", "mask"), &SotsSettlement::get_roof_parts);
+    ClassDB::bind_method(D_METHOD("is_type_available", "type_id"), &SotsSettlement::is_type_available);
+    ClassDB::bind_method(D_METHOD("get_unavailable_options", "type_id"), &SotsSettlement::get_unavailable_options);
     ClassDB::bind_method(D_METHOD("get_extension_target", "type_id", "x", "y", "w", "h", "mask"), &SotsSettlement::get_extension_target,
                          DEFVAL(PackedByteArray()));
     ClassDB::bind_method(D_METHOD("get_hazard", "x", "y", "w", "h"), &SotsSettlement::get_hazard);
@@ -1223,6 +1225,14 @@ void SotsSettlement::place_building(const String& type_id, int x, int y, int w, 
     int t = sim_->type_index(utf8(type_id));
     ERR_FAIL_COND_MSG(t < 0, "SotsSettlement: ukjent byggtype");
     sim_->command_place(t, x, y, w, h, options, to_mask(mask));
+}
+
+bool SotsSettlement::is_type_available(const String& type_id) const {
+    return ready() && sim_->type_available(sim_->type_index(utf8(type_id)));
+}
+
+int SotsSettlement::get_unavailable_options(const String& type_id) const {
+    return ready() ? sim_->unavailable_options(sim_->type_index(utf8(type_id))) : 0;
 }
 
 int SotsSettlement::get_extension_target(const String& type_id, int x, int y, int w, int h, const PackedByteArray& mask) const {

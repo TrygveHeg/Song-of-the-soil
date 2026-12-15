@@ -1124,8 +1124,16 @@ func show_build_category(k: int) -> void:
 		var tab := build_tabs.get_child(i)
 		if tab is Button:
 			tab.set_pressed_no_signal(i == k)
+	refresh_build_availability()
+
+
+## v0.72: bygg som krever stein eller bord bygda ikke kan skaffe ennå, vises ikke i byggemenyen
+func refresh_build_availability() -> void:
+	if settlement == null:
+		return
 	for b in build_menu.get_children():
-		b.visible = int(b.get_meta("category", 0)) == k
+		b.visible = int(b.get_meta("category", 0)) == _build_category and \
+			settlement.is_type_available(String(b.get_meta("type_id", "")))
 
 
 func begin_placement(type_id: String) -> void:
@@ -1400,7 +1408,10 @@ func plan_options() -> int:
 		return 0
 	if _plan_active and _plan_extends >= 0 and settlement != null:   # v0.69: påbygget bygges som bygget
 		return int(settlement.get_buildings()[_plan_extends].get("options", 0))
-	return int(_plan_options.get(_placing, 0)) & int(_types[_placing].get("options", 0))
+	var o := int(_plan_options.get(_placing, 0)) & int(_types[_placing].get("options", 0))
+	if settlement != null:   # v0.72: valg bygda ikke kan skaffe materialene til
+		o &= ~int(settlement.get_unavailable_options(_placing))
+	return o
 
 
 func set_plan_option(bit: int, on: bool) -> void:
@@ -1529,6 +1540,7 @@ func _update_plan_panel() -> void:
 	var t: Dictionary = _types[_placing]
 	var allowed := int(t.get("options", 0))
 	var o := plan_options()
+	var missing := int(settlement.get_unavailable_options(_placing))   # v0.72
 	for bit in plan_checks:
 		var c: CheckBox = plan_checks[bit]
 		var forced: bool = bit == OPT_FOUNDATION and ((o & OPT_STONE) != 0 or int(t["cost_stone"]) > 0)
@@ -1536,7 +1548,8 @@ func _update_plan_panel() -> void:
 		c.disabled = (allowed & bit) == 0 or forced or blocked or _plan_extends >= 0   # v0.69: som bygget
 		c.set_pressed_no_signal(((o & bit) != 0 or forced) and not blocked)
 		var tip: String = PLAN_OPTIONS.filter(func(x): return int(x[0]) == bit)[0][2]
-		c.visible = (allowed & bit) != 0 or bit in [OPT_FOUNDATION, OPT_STONE, OPT_FLOORS, OPT_PLANKS, OPT_MANURE]
+		c.visible = ((allowed & bit) != 0 or bit in [OPT_FOUNDATION, OPT_STONE, OPT_FLOORS, OPT_PLANKS, OPT_MANURE]) and \
+			(missing & bit) == 0
 		if bit == OPT_ROOF:   # M45: det andre taket
 			var turf: bool = t.get("turf_roof", false)
 			c.text = "Spontak" if turf else "Torvtak"
@@ -1841,6 +1854,8 @@ func refresh_buildings() -> void:
 		return
 	buildings_layer.refresh(settlement)
 	_refresh_animals()
+	if build_bar.visible:
+		refresh_build_availability()   # v0.72: et ferdig sagbruk eller steinbrudd låser opp bygg
 	resources.text = resources_text()
 	_fit_resources()
 	if overview_panel.visible:

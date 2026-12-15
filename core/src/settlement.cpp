@@ -530,6 +530,40 @@ bool Settlement::has_done(bool BuildingType::*flag) const {
     return false;
 }
 
+bool Settlement::good_obtainable(Good g) const {
+    if (g == Good::Timber || stock_totals()[gi(g)] > 0) return true;
+    for (const Building& b : buildings_) {
+        if (b.state != BuildingState::Done) continue;
+        const BuildingType& t = types_[b.type];
+        if ((t.quarry && t.quarry_good == g) || (t.mill && t.mill_out == g)) return true;
+    }
+    return false;
+}
+
+bool Settlement::type_available(int type) const {
+    if (type < 0 || type >= static_cast<int>(types_.size())) return false;
+    const BuildingType& t = types_[type];
+    const BuildCost c = build_cost(type, t.w, t.h, 0, TileMask{});   // med det typen alltid har (våningshuset er bordkledd)
+    return (c.stone <= 0 || good_obtainable(Good::Stone)) && (c.planks <= 0 || good_obtainable(Good::Planks));
+}
+
+int Settlement::unavailable_options(int type) const {
+    if (type < 0 || type >= static_cast<int>(types_.size())) return 0;
+    const BuildingType& t = types_[type];
+    const bool stone = good_obtainable(Good::Stone), planks = good_obtainable(Good::Planks);
+    if (stone && planks) return 0;
+    const TileMask m;
+    const BuildCost base = build_cost(type, t.w, t.h, 0, m);
+    int out = 0;
+    for (int bit = 0; bit < 24; ++bit) {
+        const int o = 1 << bit;
+        if (!(t.allowed_options() & o)) continue;
+        const BuildCost c = build_cost(type, t.w, t.h, o, m);
+        if ((!stone && c.stone > base.stone) || (!planks && c.planks > base.planks)) out |= o;
+    }
+    return out;
+}
+
 bool Settlement::has_drying_loft() const {
     for (const Building& b : buildings_)
         if (b.state == BuildingState::Done && b.opt(kOptDryingLoft)) return true;

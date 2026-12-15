@@ -429,6 +429,10 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `smithy`/`school`/`thing_hall`, `has_done(&BuildingType::flagg)`), `Good::Potato` (`poteter`, `kGoodCount` 21, i `kFoodGoods`),
   `Person::school_days` (`school_day` i `new_day`), `church_level(h)` (2 = tårn). Riving gir `reuse_foundation`/`reuse_plain` tilbake.
   Lagringsformat 37 (`b.extra`, `b.thresh_acc`, `school_days`; 32–36 lastes med 20 varer). GDScript: `_draw_extras`, `Item.POTATO` (kolonne 24).
+  v0.72: `good_obtainable(g)` (tømmer alltid; ellers på lager eller et ferdig brudd/mill som lager varen), `type_available(type)`
+  (full byggekostnad), `unavailable_options(type)`. Extension `is_type_available`, `get_unavailable_options`; GDScript
+  `refresh_build_availability()` (fra `refresh_buildings`) skjuler knapper, og `plan_options()` masker bort valg som mangler materiale.
+  Testbygdas lager er fullt: tester som gir varer med `debug_add_goods`, må ha et lager med plass.
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
   `kat:<nøkkel>` (`CATEGORY_COLORS`, navnene fra `overlay_names(o)`). `OverlayStyle.material(o, navn)` og `fill_legend(legend, o, navn)`.
   Kodelag må ha `hi` = antall kategorier − 1.

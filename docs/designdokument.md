@@ -31,6 +31,8 @@ Alle nye ideer måles opp mot disse seks. Passer en idé ikke inn i minst én av
 - **Årstider:** Vår, sommer, høst og vinter. Åkeren gir bare avling om sommeren og høsten, og vedforbruket øker om vinteren.
 - **Tap:** Alle nybyggerne dør eller flytter.
 - **Grensesnitt:** Byggemeny, ressursoversikt, kartoverlegg, et infopanel for hver nybygger og et enkelt slektstre.
+  Byggemenyen og planvinduet viser bare bygg og valg bygda kan skaffe materialene til (v0.72): stein krever et ferdig
+  steinbrudd eller stein på lager, bord et ferdig sagbruk eller bord på lager (kjøpt eller fra skip).
 
 ## Ute av MVP (parkert, ikke glemt)
 
@@ -415,6 +417,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.65:** M40 klasser, kirke og bygdelov: bønder og husmenn, kirke med humør, tre lover og et årlig ting.
 - **v0.66:** M41 lyd: syntetiserte lyder for bakgrunn, arbeid og hendelser; M slår av og på.
 - **v0.67:** M42 bord til finere bygg (kirke, handelsbu, våningshus), glass og vedovn kjøpt av kjøpmannen, penger, hester og slåmaskin.
+- **v0.72:** Fra Trygve: bygg og byggevalg som krever materialer bygda ikke kan skaffe ennå (stein uten steinbrudd, bord uten sagbruk), vises ikke i byggemenyen og planvinduet før materialet finnes.
 - **v0.71:** M45 flere byggevalg (bolig, tak, åker, fjøs, kornlåve, oppgradering per bygg, rask byggemåte, pynt), nye bygg (potetåker, smie, skolestue, tingstue) og gjenbruk.
 - **v0.70:** Sammenbygd gård: hus og fjøs som deler vegg, felles takdal, varme fra dyra sparer ved.
 - **v0.69:** M44 påbygg (ønske fra Trygve): en ny tomt inntil et bygg av samme type blir en del av det når den er ferdig.
