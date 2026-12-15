@@ -504,6 +504,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     s->t_healthy_ = trait_index(s->data_, "frisk");
     s->t_strong_ = trait_index(s->data_, "sterk");
     s->t_handy_ = trait_index(s->data_, "flink_med_hendene");
+    s->block_footprints();   // spilletest: kornlåve og stabbur var gåbare før
     s->pf_ = std::make_unique<Pathfinder>(s->cost_, s->min_cost_);
     s->active_search_ = -1;
     s->init_hazards();   // M17: farelagene hører til dalen

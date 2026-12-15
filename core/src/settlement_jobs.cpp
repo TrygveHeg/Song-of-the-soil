@@ -57,6 +57,7 @@ int Settlement::nearest_store(float x, float y, Good g, int need_space, bool nee
 }
 
 int Settlement::store_tile(const Building& b, float x, float y) const {
+    if (!types_[b.type].walkable && !types_[b.type].bridge) return access_tile(b, x, y);   // kornlåve, stabbur
     int tx = std::clamp(static_cast<int>(std::floor(x)), b.x, b.x + b.w - 1);
     int ty = std::clamp(static_cast<int>(std::floor(y)), b.y, b.y + b.h - 1);
     if (passable(tx, ty)) return ty * cost_.w + tx;

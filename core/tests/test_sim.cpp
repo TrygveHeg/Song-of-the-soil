@@ -3071,6 +3071,17 @@ static void test_store_accepts() {
         CHECK(st != barn && st != bur);
     }
     CHECK(s.nearest_store(bx, by, Good::Grain, 1, false) == barn);
+    // Spilletest: kornlåve og stabbur er hus folk går rundt; de leverer fra en rute langs veggen
+    for (int id : {barn, bur}) {
+        const Building& b = s.buildings()[id];
+        bool closed = true;
+        for (int y = b.y; y < b.y + b.h; ++y)
+            for (int x = b.x; x < b.x + b.w; ++x) closed = closed && !s.passable(x, y);
+        const int tile = s.store_tile(b, b.x - 3.f, b.y + 1.f);
+        const int tx = tile % s.valley().w, ty = tile / s.valley().w;
+        const bool outside = tx < b.x || tx >= b.x + b.w || ty < b.y || ty >= b.y + b.h;
+        CHECK(closed && tile >= 0 && outside && s.passable(tx, ty));
+    }
 }
 // M8: bygg som koster stein. Plasserer type ved (x0, y0) (nærmeste lovlige plass) og gir id-en.
 static int place_site(Settlement& s, const char* id, int x0, int y0) {

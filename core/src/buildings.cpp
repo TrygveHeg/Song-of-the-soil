@@ -72,15 +72,15 @@ const std::vector<BuildingType>& default_building_types() {
             return q;
         }(),
         [] {
-            // Gåbare som lageret: folk går inn for å levere og hente
-            BuildingType k{"kornlave", "Kornlåve", 5, 4, 24, 800, 0, true, 0, 60, 0};
+            // Spilletest: hus som folk går rundt – de leverer og henter ved veggen (som før var de gåbare)
+            BuildingType k{"kornlave", "Kornlåve", 5, 4, 24, 800, 0, false, 0, 60, 0};
             k.cost_stone = 12;
             k.accepts = {Good::Grain, Good::Hay, Good::Flour};   // M9: høyet ligger i låven; M26: mel
             k.spoil_factor = 0.2f;
             return k;
         }(),
         [] {
-            BuildingType s{"stabbur", "Stabbur", 2, 2, 10, 400, 0, true, 0, 60, 0};
+            BuildingType s{"stabbur", "Stabbur", 2, 2, 10, 400, 0, false, 0, 60, 0};
             s.cost_stone = 6;
             s.accepts = {Good::Grain, Good::Flour, Good::Meat};   // M29: kjøtt i stabburet
             s.spoil_factor = 0.f;

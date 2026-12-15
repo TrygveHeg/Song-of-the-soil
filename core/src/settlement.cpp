@@ -465,6 +465,30 @@ bool Settlement::place_building(int type, int x, int y, int w, int h, int option
     return true;
 }
 
+// Eldre lagringer: kornlåve og stabbur var gåbare. Fotavtrykket stenges, og folk og varer flyttes ut.
+void Settlement::block_footprints() {
+    for (const Building& b : buildings_) {
+        const BuildingType& t = types_[b.type];
+        if (t.walkable || t.bridge) continue;
+        bool changed = false;
+        for (int yy = b.y; yy < b.y + b.h; ++yy)
+            for (int xx = b.x; xx < b.x + b.w; ++xx) {
+                const size_t i = static_cast<size_t>(yy) * v_->w + xx;
+                if (occupied_[i] != b.id || std::isinf(cost_[i])) continue;
+                cost_[i] = kImpassable;
+                regions_[i] = -1;
+                changed = true;
+            }
+        if (!changed) continue;
+        int region = -1;
+        for (int yy = b.y - 1; yy <= b.y + b.h && region < 0; ++yy)
+            for (int xx = b.x - 1; xx <= b.x + b.w && region < 0; ++xx)
+                if (regions_.inside(xx, yy) && regions_(xx, yy) >= 0) region = regions_(xx, yy);
+        displace_agents(region);
+        displace_ground(b.x, b.y, b.w, b.h, region);
+    }
+}
+
 void Settlement::displace_agents(int region) {
     for (Agent& a : agents_) {
         int ax = static_cast<int>(std::floor(a.x)), ay = static_cast<int>(std::floor(a.y));

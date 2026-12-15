@@ -562,6 +562,7 @@ public:
     const Grid<uint8_t>& objects() const { return objects_; }
     const GridF& cost() const { return cost_; }
     bool passable(int x, int y) const;
+    int store_tile(const Building& b, float x, float y) const;   // nærmeste lagerrute (langs veggen for hus)
     int person_at(float x, float y, float radius) const;  // nærmeste innen radius, ellers -1
     uint64_t state_hash() const;
 
@@ -597,6 +598,7 @@ private:
     void remove_object(size_t i);                    // fjerner objekt, oppdaterer kost og endringsliste
     // Flytt nybyggere ut av ruter som er blitt stengt; foretrekk ruter i område region (bygget lå der)
     void displace_agents(int region);
+    void block_footprints();   // ved lasting: stenger fotavtrykk for bygg som ikke er gåbare (eldre lagringer)
     void displace_ground(int x, int y, int w, int h, int region = -1);  // flytt stokker ut av et fotavtrykk (M13: til område)
     bool place_start_store();
 
@@ -691,7 +693,6 @@ private:
     void end_job(int id);                             // jobben er fullført: ledig og klar for ny jobb straks
     // Nærmeste ferdige, nåbare lager med plass til need_space vektenheter og (need_stock) vare g å hente
 
-    int store_tile(const Building& b, float x, float y) const;   // nærmeste lagerrute
     int stand_tile(int tile) const;                   // tre-ruta om framkommelig, ellers nærmeste framkommelige nabo
     bool tile_unreachable(int tile) const;
     std::shared_ptr<const Valley> v_;

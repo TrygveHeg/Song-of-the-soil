@@ -7,7 +7,10 @@ Punkter Trygve noterte under spilletesting (desember 2026). Tas før neste milep
       *Gjort:* når «Høy fra hesjene» og «Korn fra åkrene» har samme prioritet og det tørre høyet rekker færre
       dager enn maten, tar folk høyet først, og i åkerarbeidet slår de enga før de bærer korn.
       Prioriteringene kan fortsatt styres selv med knappen «Prioriteter» (tasten P).
-- [ ] **Folk går gjennom husene.** De må gå rundt bygg (veisøket må regne bygg som hindringer).
+- [x] **Folk går gjennom husene.** De må gå rundt bygg (veisøket må regne bygg som hindringer).
+      *Gjort:* kornlåve og stabbur var satt opp som gåbare (som den åpne lagerplassen), selv om de tegnes
+      som hus. Nå går folk rundt dem og leverer og henter ved veggen. Eldre lagringer rettes ved lasting.
+      Andre hus var allerede stengt (sjekket med autolagringen: ingen inne i hus på 3000 tick).
 - [ ] **Kornlåven blir ikke fylt.** Folk må flytte korn fra lagerplassene over til kornlåven.
 - [ ] **Snø skal bli liggende på bakken.** Snøen smelter ikke før det er plussgrader, og hvor fort den
       smelter avhenger av hvor mye det har snødd (snødybde).
