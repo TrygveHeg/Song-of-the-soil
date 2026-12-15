@@ -84,7 +84,9 @@ func _ready() -> void:
 	for o in OVERLAYS:
 		overlay_pick.add_item(o[0])
 	UiDrag.make_draggable($UI/Panel)
-	overlay_pick.item_selected.connect(func(_i): _update_overlay())
+	overlay_pick.item_selected.connect(func(_i):
+		_update_overlay()
+		save_map_view())
 	legend = VBoxContainer.new()
 	legend.visible = false
 	overlay_pick.get_parent().add_child(legend)
@@ -226,6 +228,48 @@ func _show_world(ms: int) -> void:
 	markers.queue_redraw()
 	_towns.queue_redraw()
 	camera.position = Vector2(world.get_width(), world.get_height()) * TILE_PX * 0.5
+	restore_map_view()
+
+
+## Kontinentkartets visning (kamera, zoom og overlegg) huskes per kart (seed og valg) mellom øktene
+func _view_file() -> String:
+	return "user://test_kartvisning.cfg" if SaveGame.testing() else "user://kartvisning.cfg"
+
+
+func _view_key() -> String:
+	return "%d %s" % [world_seed, JSON.stringify(world_options, "", true)]
+
+
+func save_map_view() -> void:
+	if world == null or not world.is_generated():
+		return
+	var cfg := ConfigFile.new()
+	cfg.load(_view_file())
+	var k := _view_key()
+	cfg.set_value(k, "position", camera.position)
+	cfg.set_value(k, "zoom", camera.zoom.x)
+	cfg.set_value(k, "overlay", OVERLAYS[overlay_pick.selected][0])
+	cfg.save(_view_file())
+
+
+func restore_map_view() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(_view_file()) != OK or not cfg.has_section(_view_key()):
+		return
+	var k := _view_key()
+	var size := Vector2(world.get_width(), world.get_height()) * TILE_PX
+	camera.position = (cfg.get_value(k, "position", camera.position) as Vector2).clamp(Vector2.ZERO, size)
+	var z: float = clampf(float(cfg.get_value(k, "zoom", camera.zoom.x)), 0.2, 12.0)
+	camera.zoom = Vector2(z, z)
+	var name: String = cfg.get_value(k, "overlay", "Ingen")
+	for i in OVERLAYS.size():
+		if OVERLAYS[i][0] == name and i != overlay_pick.selected:
+			overlay_pick.select(i)
+			_update_overlay()
+
+
+func _exit_tree() -> void:
+	save_map_view()
 
 
 func _update_overlay() -> void:
@@ -733,6 +777,8 @@ func _close_valley() -> void:
 
 
 func _set_map_visible(on: bool) -> void:
+	if not on:
+		save_map_view()
 	terrain.visible = on
 	overlay.visible = on and overlay_pick.selected > 0
 	markers.visible = on and show_markers.button_pressed

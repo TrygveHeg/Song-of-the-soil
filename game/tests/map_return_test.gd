@@ -19,6 +19,26 @@ func _idle(map: Node) -> void:
 
 
 func _run() -> void:
+	DirAccess.remove_absolute("user://test_kartvisning.cfg")
+	# Kartvisningen huskes mellom øktene: kamera, zoom og overlegg for samme kart
+	var first := MAP_SCENE.instantiate()
+	root.add_child(first)
+	await process_frame
+	first.camera.position = Vector2(300, 700)
+	first.camera.zoom = Vector2(2.5, 2.5)
+	first.overlay_pick.select(2)   # Regioner
+	first.overlay_pick.item_selected.emit(2)
+	first.queue_free()
+	await process_frame
+	var again := MAP_SCENE.instantiate()
+	root.add_child(again)
+	await process_frame
+	assert(again.camera.position.distance_to(Vector2(300, 700)) < 0.01 and is_equal_approx(again.camera.zoom.x, 2.5))
+	assert(again.overlay_pick.selected == 2 and again.overlay.visible)
+	again.queue_free()
+	await process_frame
+	DirAccess.remove_absolute("user://test_kartvisning.cfg")
+
 	var map := MAP_SCENE.instantiate()
 	map.autosave_path = TEST_SAVE
 	root.add_child(map)

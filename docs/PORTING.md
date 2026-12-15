@@ -50,7 +50,7 @@ Referanse for kartformlene: `prototype/mapgen.py`.
 ### Lagring
 15. [x] **Lagringer med navn.** *(Gjort: navnefelt i pausemenyen (tomt = dato og tid, samme navn skriver over) og «Slett»
     i lasteslista. Testskript lagrer alltid i `user://test_saves/` (`SaveGame.dir()`/`real_path`).)*
-15b. [ ] Lagre kontinentkartets visning (kamera og overlegg).
+15b. [x] **Kontinentkartets visning huskes.** *(Gjort: kamera, zoom og overlegg per kart i `user://kartvisning.cfg`.)*
 
 ### Balanse (etter mer spilling)
 16. [ ] Flere daler og regioner (Vestlandet, Østlandet, Nord-Norge) bør spilles gjennom.
