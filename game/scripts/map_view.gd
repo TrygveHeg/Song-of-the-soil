@@ -66,7 +66,7 @@ var _ship_period := -1              # M38: skipsperioden sist (tick / tick per s
 const LEAVE_TEXT := "Bygda lagres (autolagring) og lukkes før den nye dalen åpnes."
 const SETTLE_TEXT := "Bygda lagres (autolagring) og forlates før den nye bygda grunnlegges."
 const DAUGHTER_TEXT := "Grunnlegge en datterbygd her? Hele husstander (minst 6 personer) flytter fra bygda i %s og tar med seg tømmer, ved og korn. Bygdene lever videre side om side."
-var autosave_path := SaveGame.DIR + SaveGame.AUTOSAVE   # testene bruker en egen fil
+var autosave_path := SaveGame.dir() + SaveGame.AUTOSAVE   # testene bruker en egen fil
 const MARKER_PX := 14.0            # markørens radius på skjermen; klikk innenfor 1,5 × treffer
 
 @onready var terrain: Sprite2D = $Terrain

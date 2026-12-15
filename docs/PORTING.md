@@ -39,7 +39,7 @@ Referanse for kartformlene: `prototype/mapgen.py`.
 
 ### Bygg
 11. [ ] Flytte bygg (riving og avbrutte tomter finnes).
-12. [ ] Steinbrudd tømmes ikke; steinverdien er fast.
+12. [x] **Steinbrudd tømmes ikke.** *(Avgjort: beholdes slik, som i Songs of Syx der brudd og gruver ikke går tomme.)*
 
 ### Folk og familier
 13. [x] **Innavlsrisiko.** *(Gjort: søskenbarn kan gifte seg og innavlen følger av genene (M32); nærmere slekt, nå også
@@ -48,7 +48,9 @@ Referanse for kartformlene: `prototype/mapgen.py`.
     trekk, for grunnleggere og nykommere.)*
 
 ### Lagring
-15. [ ] Flere lagringer med navn; lagre kontinentkartets visning.
+15. [x] **Lagringer med navn.** *(Gjort: navnefelt i pausemenyen (tomt = dato og tid, samme navn skriver over) og «Slett»
+    i lasteslista. Testskript lagrer alltid i `user://test_saves/` (`SaveGame.dir()`/`real_path`).)*
+15b. [ ] Lagre kontinentkartets visning (kamera og overlegg).
 
 ### Balanse (etter mer spilling)
 16. [ ] Flere daler og regioner (Vestlandet, Østlandet, Nord-Norge) bør spilles gjennom.

@@ -4,7 +4,7 @@ extends SceneTree
 ## Kjør: godot --headless --path game --script res://tests/neighbour_test.gd
 
 const MAP_SCENE := preload("res://scenes/map_view.tscn")
-const TEST_SAVE := "user://saves/nabotest.sots"
+const TEST_SAVE := "user://test_saves/nabotest.sots"
 const EAST := Vector2i(1, 0)
 const WEST := Vector2i(-1, 0)
 

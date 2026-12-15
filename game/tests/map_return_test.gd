@@ -4,7 +4,7 @@ extends SceneTree
 ## Kjør: godot --headless --path game --script res://tests/map_return_test.gd
 
 const MAP_SCENE := preload("res://scenes/map_view.tscn")
-const TEST_SAVE := "user://saves/karttest.sots"
+const TEST_SAVE := "user://test_saves/karttest.sots"
 
 
 func _initialize() -> void:
@@ -71,7 +71,7 @@ func _run() -> void:
 	map._valley_view.leave_to_map()   # ny dal uten bygd: lukkes
 	assert(map._valley_view == null and map._home_view == view)
 	# En annen lagring: spør først, så lagres bygda og lukkes
-	map._ask_or_do(Vector2i(-1, -1), {"path": "user://saves/finnes_ikke.sots"})
+	map._ask_or_do(Vector2i(-1, -1), {"path": "user://test_saves/finnes_ikke.sots"})
 	assert(map._leave_dialog.visible)
 	map._leave_dialog.hide()
 	map._pending_saved = {}

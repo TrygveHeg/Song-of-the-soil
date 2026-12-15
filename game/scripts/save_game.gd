@@ -4,13 +4,34 @@ class_name SaveGame
 ## bosettingens bytes fra C++.
 
 const DIR := "user://saves/"
+## Testskript (godot --script) lagrer aldri i spillerens mappe: der går alt til TEST_DIR, også stier som peker på DIR
+const TEST_DIR := "user://test_saves/"
 const AUTOSAVE := "autolagring.sots"
 const VERSION := 1
 
 
+## Kjører vi som testskript? (spillet har en SceneTree uten skript som hovedløkke)
+static func testing() -> bool:
+	var ml := Engine.get_main_loop()
+	return ml != null and ml.get_script() != null
+
+
+## Mappen lagringene ligger i (testskript: TEST_DIR)
+static func dir() -> String:
+	return TEST_DIR if testing() else DIR
+
+
+## Stien som faktisk brukes: i testskript flyttes stier i spillerens mappe til testmappa
+static func real_path(path: String) -> String:
+	if testing() and path.begins_with(DIR):
+		return TEST_DIR + path.substr(DIR.length())
+	return path
+
+
 ## info: {seed, options, valley_x, valley_y, tick, settlement: PackedByteArray}
 static func save(path: String, info: Dictionary) -> Error:
-	DirAccess.make_dir_recursive_absolute(DIR)
+	path = real_path(path)
+	DirAccess.make_dir_recursive_absolute(dir())
 	var f := FileAccess.open_compressed(path, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
 	if f == null:
 		return FileAccess.get_open_error()
@@ -42,6 +63,7 @@ static func _read_head(f: FileAccess) -> Dictionary:
 
 ## Hodet og bosettingens bytes; {} ved feil
 static func read(path: String) -> Dictionary:
+	path = real_path(path)
 	var f := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 	var head := _read_head(f)
 	if head.is_empty():
@@ -61,10 +83,10 @@ static func read(path: String) -> Dictionary:
 ## Alle lagringer, nyeste først: {path, name, saved_at, tick, …}
 static func list() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	for file in DirAccess.get_files_at(DIR):
+	for file in DirAccess.get_files_at(dir()):
 		if not file.ends_with(".sots"):
 			continue
-		var path := DIR + file
+		var path := dir() + file
 		var head := _read_head(FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD))
 		if head.is_empty():
 			continue
@@ -81,9 +103,25 @@ static func latest() -> Dictionary:
 	return all[0] if not all.is_empty() else {}
 
 
-## Filnavn for en manuell lagring: «2026-12-09 14.03.22.sots»
-static func new_path() -> String:
-	return DIR + Time.get_datetime_string_from_system(false, true).replace(":", ".") + ".sots"
+## Filnavn for en manuell lagring: navnet spilleren ga (tegn som ikke kan stå i filnavn fjernes), ellers dato og tid
+## («2026-12-09 14.03.22.sots»). Samme navn igjen skriver over lagringen.
+static func new_path(name := "") -> String:
+	var clean := ""
+	for ch in name.strip_edges():
+		if not ch in "/\\:*?\"<>|":
+			clean += ch
+	clean = clean.strip_edges().left(60)
+	if clean == "" or clean + ".sots" == AUTOSAVE:
+		clean = Time.get_datetime_string_from_system(false, true).replace(":", ".")
+	return dir() + clean + ".sots"
+
+
+## Sletter en lagring (ikke autolagringen)
+static func remove(path: String) -> bool:
+	path = real_path(path)
+	if path.get_file() == AUTOSAVE or not path.begins_with(dir()):
+		return false
+	return DirAccess.remove_absolute(path) == OK
 
 
 ## «Vår, dag 3 – år 2» fra tick (samme kalender som simuleringen: 24 000 tick per år, 365 dager)

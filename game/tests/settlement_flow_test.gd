@@ -75,6 +75,29 @@ func _initialize() -> void:
 		view.advance(1.0 / 60.0)
 	var t: int = view.settlement.get_tick()
 	assert(t > 0)
+	# Lagring med navn fra pausemenyen, og sletting fra lista
+	# Testene lagrer aldri i spillerens mappe (en test skrev en gang over den ekte autolagringen)
+	assert(SaveGame.testing() and SaveGame.dir() == SaveGame.TEST_DIR)
+	assert(SaveGame.real_path(SaveGame.DIR + SaveGame.AUTOSAVE) == SaveGame.TEST_DIR + SaveGame.AUTOSAVE)
+	assert(SaveGame.new_path(" Gård: på \"vestsida\"? ") == SaveGame.dir() + "Gård på vestsida.sots")
+	assert(SaveGame.new_path("autolagring") != SaveGame.dir() + SaveGame.AUTOSAVE)
+	view.show_pause_menu(true)
+	view.save_name.text = "_flyttest navn"
+	view.get_node("UI/Pause/VBox/Save").pressed.emit()
+	var named := SaveGame.dir() + "_flyttest navn.sots"
+	assert(FileAccess.file_exists(named) and view.pause_note.text.contains("_flyttest navn"))
+	view._show_load_list()
+	var del_btn: Button = null
+	for row in view.load_list.get_children():
+		if (row.get_child(0) as Button).text.begins_with("_flyttest navn") and row.get_child_count() == 2:
+			del_btn = row.get_child(1)
+	assert(del_btn != null)
+	del_btn.pressed.emit()
+	assert(FileAccess.file_exists(named))   # første klikk spør bare
+	del_btn.pressed.emit()
+	assert(not FileAccess.file_exists(named))
+	view.show_pause_menu(false)
+
 	# Jevn gange: på 1× tegnes folk mellom forrige og siste tick
 	view.set_speed(1)
 	var moved := false
@@ -617,7 +640,7 @@ func _initialize() -> void:
 	view.select_person(-1)
 	view.select_building(-1)
 	view.world_meta = {"seed": 42, "options": {}}
-	var path: String = view.save_now(SaveGame.DIR + "flyttest.sots")
+	var path: String = view.save_now(SaveGame.dir() + "flyttest.sots")
 	assert(FileAccess.file_exists(path))
 	var saved := SaveGame.read(path)
 	assert(saved.has("settlement") and saved["settlement"].size() > 0 and saved["tick"] == s.get_tick())
@@ -636,11 +659,11 @@ func _initialize() -> void:
 	assert(not loaded.load_settlement(PackedByteArray([1, 2, 3])))
 	assert(loaded.settlement.get_tick() == s.get_tick(), "en mislykket lasting byttet bygda")
 	loaded.queue_free()
-	var bad := FileAccess.open(SaveGame.DIR + "odelagt.sots", FileAccess.WRITE)
+	var bad := FileAccess.open(SaveGame.dir() + "odelagt.sots", FileAccess.WRITE)
 	bad.store_string("tull")
 	bad.close()
-	assert(SaveGame.read(SaveGame.DIR + "odelagt.sots").is_empty())
-	DirAccess.remove_absolute(SaveGame.DIR + "odelagt.sots")
+	assert(SaveGame.read(SaveGame.dir() + "odelagt.sots").is_empty())
+	DirAccess.remove_absolute(SaveGame.dir() + "odelagt.sots")
 	# Hovedmenyen ser lagringen; kartvisningen åpner den med samme kontinent og dal
 	var menu: Control = load("res://scenes/main_menu.tscn").instantiate()
 	root.add_child(menu)

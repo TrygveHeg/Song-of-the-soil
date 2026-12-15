@@ -405,6 +405,9 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
   `kat:<nøkkel>` (`CATEGORY_COLORS`, navnene fra `overlay_names(o)`). `OverlayStyle.material(o, navn)` og `fill_legend(legend, o, navn)`.
   Kodelag må ha `hi` = antall kategorier − 1.
+  Lagring: bruk alltid `SaveGame.dir()` (ikke `DIR`) for mappa. Testskript (`--script`, `SaveGame.testing()`) lagrer i
+  `user://test_saves/`, og `real_path` flytter stier i `user://saves/` dit – en test skrev en gang over spillerens
+  autolagring. `SaveGame.new_path(navn)`, `SaveGame.remove(path)`; `valley_view.save_name` (navnefeltet i pausemenyen).
   Spillbarhet: `check_valley(v, x, y)` (`ValleyCheck`/`ValleyCheckParams`, valley.hpp) – testen `test_start_valleys` lager
   alle startdalene for tre seeds (ca. 1 min). Extension `SotsValley.get_check()`; GDScript `valley_view.check_text`.
   Grunnformer: `GenParams::shape_defs`/`feature_defs` (null = innebygde), `shape_problem(def)`; extension leser

@@ -235,6 +235,7 @@ var sound: Node = null   # M41: lydene i dalen
 @onready var pause_panel: PanelContainer = $UI/Pause
 @onready var pause_note: Label = $UI/Pause/VBox/Note
 @onready var load_list: VBoxContainer = $UI/Pause/VBox/LoadList
+var save_name: LineEdit   # navnet på neste lagring (tomt = dato og tid)
 @onready var confirm: ConfirmationDialog = $UI/Confirm
 @onready var overview_panel: PanelContainer = $UI/Overview
 @onready var demolish_button: Button = $UI/Building/VBox/Actions/Demolish
@@ -299,8 +300,15 @@ func _ready() -> void:
 	$UI/Panel/VBox/Windows/OverviewButton.pressed.connect(func(): show_overview(not overview_panel.visible))
 	$UI/Overview/VBox/Header/Close.pressed.connect(func(): show_overview(false))
 	$UI/Pause/VBox/Resume.pressed.connect(func(): show_pause_menu(false))
+	save_name = LineEdit.new()
+	save_name.placeholder_text = "Navn på lagringen (tomt = dato og tid)"
+	save_name.select_all_on_focus = true
+	$UI/Pause/VBox.add_child(save_name)
+	$UI/Pause/VBox.move_child(save_name, $UI/Pause/VBox/Save.get_index())
+	save_name.text_submitted.connect(func(_t): $UI/Pause/VBox/Save.pressed.emit())
 	$UI/Pause/VBox/Save.pressed.connect(func():
-		var path := save_now()
+		var path := save_now(SaveGame.new_path(save_name.text))
+		save_name.release_focus()
 		pause_note.text = "Lagret som «%s»." % path.get_file().get_basename() if path != "" else "Lagring mislyktes.")
 	$UI/Pause/VBox/Load.pressed.connect(_show_load_list)
 	$UI/Pause/VBox/Continent.pressed.connect(func():
@@ -591,11 +599,26 @@ func _show_load_list() -> void:
 	var saves := SaveGame.list()
 	pause_note.text = "Ingen lagringer ennå." if saves.is_empty() else ""
 	for e in saves:
+		var row := HBoxContainer.new()
 		var b := Button.new()
 		b.text = SaveGame.describe(e)
 		b.focus_mode = Control.FOCUS_NONE
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(func(): confirm_leave(func(): load_requested.emit(e)))
-		load_list.add_child(b)
+		row.add_child(b)
+		if e["name"] != "Autolagring":   # slett: første klikk spør, andre sletter
+			var del := Button.new()
+			del.text = "Slett"
+			del.focus_mode = Control.FOCUS_NONE
+			del.pressed.connect(func():
+				if del.text == "Slett":
+					del.text = "Sikker?"
+					return
+				SaveGame.remove(e["path"])
+				_show_load_list()
+				pause_note.text = "«%s» er slettet." % e["name"])
+			row.add_child(del)
+		load_list.add_child(row)
 	load_list.visible = not saves.is_empty()
 
 
@@ -2826,7 +2849,7 @@ func _autosave() -> void:
 	if cal["year"] < 1 or cal["day"] != 0 or cal["year"] == _autosaved_year or settlement.is_game_over():
 		return
 	_autosaved_year = cal["year"]
-	if save_now(SaveGame.DIR + SaveGame.AUTOSAVE) != "":
+	if save_now(SaveGame.dir() + SaveGame.AUTOSAVE) != "":
 		_events.append({"text": "Autolagret", "left": 4.0})
 
 
