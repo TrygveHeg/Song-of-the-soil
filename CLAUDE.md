@@ -141,6 +141,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M41 (lyd): ferdig – syntetisert bakgrunn etter årstid og vær, arbeidslyder nær folk, lyd for hendelser; M slår av og på.
 - M42 (bord, glass, ovn og penger): ferdig – kirke/handelsbu/våningshus trenger bord, glass og vedovn kjøpes og settes inn, hester og slåmaskin for penger.
 - M43 (tomt med vegger): ferdig – vegg for vegg som i SoS; åker og eng i fri form, hus som rektangel, L eller T.
+- M44 (påbygg): ferdig – en tomt inntil et ferdig bygg av samme type blir en del av det når den er ferdig.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -411,6 +412,11 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   Extension: `can_place`/`place_building`/`get_build_cost`/`get_place_reason` har `mask` (PackedByteArray) sist, `get_roof_parts`,
   typer har `shape`, bygg `mask`/`roof_parts`, kostnaden `area`. GDScript: `walls`, `wall_mode()`, `add_wall(a, b)` (hjørnepunkter),
   `undo_wall`, `enclosed_lot()`, `open_plan(tile, sz, mask)`, `_begin_mark(p, rect)`; `buildings_layer.mask_outline`, `_parts` (takdeler).
+  M44: `extension_target(type, x, y, w, h, mask)` (ferdig bygg av samme type inntil, og lov samlet form via `union_footprint`);
+  `place_building` setter `Building::extends` og byggets valg; `complete` → `merge_extension` (fotavtrykk, åkerruter og `occupied_`
+  over til bygget, jobber mot påbygget slippes, påbygget `Removed` + `merged`, hendelse 48 `Extended`). Lagringsformat 35.
+  Extension: `get_extension_target`, bygg har `extends`/`merged`. GDScript: `_plan_extends` (planvinduet «Bygg på …», valgene låst);
+  `enclosed_lot` regner bygg som vegger.
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
   `kat:<nøkkel>` (`CATEGORY_COLORS`, navnene fra `overlay_names(o)`). `OverlayStyle.material(o, navn)` og `fill_legend(legend, o, navn)`.
   Kodelag må ha `hi` = antall kategorier − 1.

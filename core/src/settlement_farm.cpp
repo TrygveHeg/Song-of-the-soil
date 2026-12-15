@@ -298,6 +298,10 @@ bool Settlement::job_from_shed(int id) {
 
 // ---- Hus ------------------------------------------------------------------------------
 void Settlement::complete(Building& b) {
+    if (b.extends >= 0) {   // v0.69: påbygget blir en del av bygget
+        merge_extension(b);
+        if (b.merged) return;
+    }
     b.state = BuildingState::Done;
     b.condition = 1.f;   // M11
     if (types_[b.type].bridge) {
@@ -314,6 +318,67 @@ void Settlement::complete(Building& b) {
 
 // M21: et ferdig hus tar husløse husstander (først som hovedhusstand, så innerster)
 void Settlement::assign_house(Building&) { house_homeless(); }
+
+// v0.69: fotavtrykket blir ett; åkerrutene flyttes til det nye rektangelet, og alt som var mot påbygget, slippes.
+// Er bygget det skulle bygge på, borte (eller ikke ferdig), blir påbygget et eget bygg.
+void Settlement::merge_extension(Building& piece) {
+    const int pid = piece.id;
+    Building& t = buildings_[piece.extends];
+    if (t.state != BuildingState::Done || t.type != piece.type) {
+        piece.extends = -1;
+        return;
+    }
+    int ux, uy, uw, uh;
+    TileMask um;
+    const TileMask* pm = piece.mask.empty() ? nullptr : &piece.mask;
+    union_footprint(t, piece.x, piece.y, piece.w, piece.h, pm, ux, uy, uw, uh, um);
+    if (types_[t.type].field) {
+        std::vector<FieldTile> field(static_cast<size_t>(uw) * uh, FieldTile::None);
+        std::vector<int16_t> sow(field.size(), 0);
+        std::vector<uint8_t> res(field.size(), 0);
+        for (int yy = uy; yy < uy + uh; ++yy)
+            for (int xx = ux; xx < ux + uw; ++xx) {
+                const size_t k = static_cast<size_t>(yy - uy) * uw + xx - ux;
+                const Building* from = t.covers(xx, yy) ? &t : piece.covers(xx, yy) ? &piece : nullptr;
+                if (!from) continue;
+                const size_t j = static_cast<size_t>(yy - from->y) * from->w + xx - from->x;
+                if (j < from->field.size()) {
+                    field[k] = from->field[j];
+                    sow[k] = from->sow_day[j];
+                    res[k] = from->reserved_tile[j];
+                } else {
+                    field[k] = FieldTile::Fallow;
+                }
+            }
+        t.field = std::move(field);
+        t.sow_day = std::move(sow);
+        t.reserved_tile = std::move(res);
+    }
+    for (int yy = piece.y; yy < piece.y + piece.h; ++yy)
+        for (int xx = piece.x; xx < piece.x + piece.w; ++xx)
+            if (occupied_(xx, yy) == pid) occupied_(xx, yy) = t.id;
+    t.x = ux;
+    t.y = uy;
+    t.w = uw;
+    t.h = uh;
+    t.mask = normalize_mask(uw, uh, um);
+    // Jobber mot påbygget slippes (det som bæres, beholdes), og arbeiderne der mister plassen
+    for (size_t k = 0; k < agents_.size(); ++k) {
+        Agent& a = agents_[k];
+        if (a.state == AgentState::Dead || (a.job.building != pid && a.job.dest_building != pid)) continue;
+        if (active_search_ == static_cast<int>(k)) active_search_ = -1;
+        release_job(a);
+        set_idle(a);
+        a.wait = 0;
+    }
+    for (int w : piece.workers) workplace_[w] = -1;
+    piece.workers.clear();
+    piece.workers_wanted = 0;
+    piece.state = BuildingState::Removed;
+    piece.merged = true;
+    events_.push_back({tick_, EventKind::Extended, t.id, pid});
+    if (types_[t.type].housing > 0) house_homeless();   // flere senger
+}
 
 int Settlement::living_members(int household) const {
     int n = 0;

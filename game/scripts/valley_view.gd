@@ -141,6 +141,7 @@ var _wall_from := Vector2i.ZERO
 var _wall_to := Vector2i.ZERO
 var _rect_mark := false            # Shift (eller typer uten form): tomta merkes som rektangel
 var _plan_mask := PackedByteArray()   # tomtas form i planen (tom = hele rektangelet)
+var _plan_extends := -1            # v0.69: planen er et påbygg til dette bygget (-1 = eget bygg)
 const WALL_MAX := 40               # lengste vegg i ruter
 var plan_checks := {}              # valg-bit → CheckBox
 var _events: Array = []            # [{text, left}] siste hendelser, nyeste sist
@@ -1334,6 +1335,8 @@ func _make_plan_panel() -> void:
 func plan_options() -> int:
 	if _placing == "" or not _types.has(_placing):
 		return 0
+	if _plan_active and _plan_extends >= 0 and settlement != null:   # v0.69: påbygget bygges som bygget
+		return int(settlement.get_buildings()[_plan_extends].get("options", 0))
 	return int(_plan_options.get(_placing, 0)) & int(_types[_placing].get("options", 0))
 
 
@@ -1417,6 +1420,7 @@ func open_plan(tile: Vector2i, sz: Vector2i, mask := PackedByteArray()) -> bool:
 	_plan_tile = tile
 	_plan_size = sz
 	_plan_mask = mask
+	_plan_extends = settlement.get_extension_target(_placing, tile.x, tile.y, sz.x, sz.y, mask)
 	select_person(-1)
 	select_building(-1)
 	plan_panel.visible = true
@@ -1448,6 +1452,7 @@ func discard_plan() -> void:
 		return
 	_plan_active = false
 	_plan_mask = PackedByteArray()
+	_plan_extends = -1
 	plan_panel.visible = false
 	if _placing != "":
 		_refresh_placement()
@@ -1465,11 +1470,13 @@ func _update_plan_panel() -> void:
 		var c: CheckBox = plan_checks[bit]
 		var forced: bool = bit == OPT_FOUNDATION and ((o & OPT_STONE) != 0 or int(t["cost_stone"]) > 0)
 		var blocked: bool = bit == OPT_PLANKS and (o & OPT_STONE) != 0   # M27: steinhus kles ikke
-		c.disabled = (allowed & bit) == 0 or forced or blocked
+		c.disabled = (allowed & bit) == 0 or forced or blocked or _plan_extends >= 0   # v0.69: som bygget
 		c.set_pressed_no_signal(((o & bit) != 0 or forced) and not blocked)
 		var tip: String = PLAN_OPTIONS.filter(func(x): return int(x[0]) == bit)[0][2]
 		c.tooltip_text = tip if (allowed & bit) != 0 else "Ikke for %s." % String(t["name"]).to_lower()
 	plan_title.text = "Planlegg %s" % t["name"]
+	if _plan_extends >= 0:   # v0.69
+		plan_title.text = "Bygg på %s" % String(t["name"]).to_lower()
 	plan_text.text = "\n".join(plan_lines())
 
 
@@ -1479,6 +1486,10 @@ func plan_lines() -> Array[String]:
 	var lines: Array[String] = ["%s %d×%d" % [t["name"], _plan_size.x, _plan_size.y]]
 	if not _plan_mask.is_empty():   # v0.68: tomt med vegger
 		lines[0] += " (%d ruter, %s)" % [int(c.get("area", 0)), shape_name(_plan_size, _plan_mask)]
+	if _plan_extends >= 0:   # v0.69
+		var eb: Dictionary = settlement.get_buildings()[_plan_extends]
+		lines.insert(0, "Påbygg til %s (%d×%d nå). Bygges med samme valg; blir en del av bygget når det er ferdig." % [
+			eb["name"], eb["w"], eb["h"]])
 	var cost: Array[String] = []
 	if int(c["timber"]) > 0:
 		cost.append("%d tømmer" % c["timber"])
@@ -1502,7 +1513,7 @@ func plan_lines() -> Array[String]:
 	if int(c["slots"]) > 0:
 		gives.append("%d arbeidsplasser" % c["slots"])
 	if not gives.is_empty():
-		lines.append("Gir: " + ", ".join(gives))
+		lines.append(("Gir i tillegg: " if _plan_extends >= 0 else "Gir: ") + ", ".join(gives))
 	if float(c["life_years"]) > 0.0:
 		lines.append("Holder: om lag %d år uten vedlikehold" % roundi(float(c["life_years"])))
 	if float(c["burn"]) > 0.0 and absf(float(c["burn"]) - 1.0) > 0.01:
@@ -1593,10 +1604,16 @@ func enclosed_lot() -> Dictionary:
 	var label := PackedInt32Array()
 	label.resize(bw * bh)
 	label.fill(-1)
+	# v0.69: bygg er vegger også – en tomt kan lukkes mot siden av et hus eller kanten av en åker (påbygg)
+	const BUILT := -2
+	if settlement != null:
+		for i in bw * bh:
+			if settlement.get_building_at(x0 + i % bw, y0 + i / bw) >= 0:
+				label[i] = BUILT
 	var sizes: Array[int] = []
 	var comp := 0
 	for start in bw * bh:
-		if label[start] >= 0:
+		if label[start] != -1:
 			continue
 		var stack: Array[int] = [start]
 		label[start] = comp
@@ -1614,13 +1631,13 @@ func enclosed_lot() -> Dictionary:
 				if st[2] or st[0] < 0 or st[1] < 0 or st[0] >= bw or st[1] >= bh:
 					continue
 				var j: int = st[1] * bw + st[0]
-				if label[j] < 0:
+				if label[j] == -1:
 					label[j] = comp
 					stack.append(j)
 		sizes.append(n)
 		comp += 1
 	# Området som når kanten av boksen er utsiden; det største av resten er tomta
-	var outside := {}
+	var outside := {BUILT: true, -1: true}
 	for tx in bw:
 		outside[label[tx]] = true
 		outside[label[(bh - 1) * bw + tx]] = true

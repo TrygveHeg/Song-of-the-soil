@@ -60,7 +60,9 @@ public:
                         int options = 0, const PackedByteArray& mask = PackedByteArray());  // kommando, utføres neste tick
     // M11: {timber, stone, work}; M25: også det bygget gir (beds, store, hay_capacity, cows_capacity, life_years …)
     Dictionary get_build_cost(const String& type_id, int w, int h, int options, const PackedByteArray& mask = PackedByteArray()) const;
-    Array get_roof_parts(int w, int h, const PackedByteArray& mask) const;   // v0.68: [Rect2i] (tom = ingen takform)
+    Array get_roof_parts(int w, int h, const PackedByteArray& mask) const;
+    // v0.69: bygget en ny tomt blir påbygg til (-1 = eget bygg)
+    int get_extension_target(const String& type_id, int x, int y, int w, int h, const PackedByteArray& mask = PackedByteArray()) const;   // v0.68: [Rect2i] (tom = ingen takform)
     Dictionary get_hazard(int x, int y, int w, int h) const;
     // M22: kjent-kartet. Bilde med én piksel per celle (255 = kjent), cellestørrelse i ruter, kjente forekomster
     Ref<Image> get_explored_image() const;

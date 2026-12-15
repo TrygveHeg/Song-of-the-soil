@@ -209,7 +209,8 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  PolicySet = 44 /* M40: ny bygdelov, a = Policy */,
                                  TingHeld = 45 /* M40: tinget beholdt loven, a = Policy, b = oppslutning i % */,
                                  PolicyRepealed = 46 /* M40: tinget opphevet loven, a = Policy, b = oppslutning i % */,
-                                 HorsesCame = 47 /* M42: kjøpmannen hadde med bestilte hester, a = antall, b = pris i alt */ };
+                                 HorsesCame = 47 /* M42: kjøpmannen hadde med bestilte hester, a = antall, b = pris i alt */,
+                                 Extended = 48 /* v0.69: påbygget er ferdig, a = bygget, b = påbygget */ };
 
 // M39: handel per vare
 inline constexpr int kTradeOff = 0, kTradeSell = 1, kTradeBuy = 2;
@@ -595,6 +596,8 @@ public:
     const GridI& regions() const { return regions_; }
     const std::vector<BuildingType>& building_types() const { return types_; }
     bool can_place(int type, int x, int y, int w = -1, int h = -1, const TileMask* mask = nullptr) const;
+    // v0.69: et ferdig bygg av samme type som tomta ligger inntil, og der de to sammen har en lov form (-1 = ingen)
+    int extension_target(int type, int x, int y, int w, int h, const TileMask* mask = nullptr) const;
     bool field_ok(int type, int x, int y, int w = -1, int h = -1, const TileMask* mask = nullptr) const;      // åker: snitt grow_days ≥ crop_days + margin (andre: true)
     int field_frost_day(int type, int x, int y, int w = -1, int h = -1) const;
     bool sow_allowed(const Building& b) const;        // innenfor frostfri periode, og rekker å modnes
@@ -865,6 +868,7 @@ private:
     bool job_barn(int id, Building& b);               // hente høy → yste; false om ingenting å gjøre
     bool job_from_barn(int id);                       // arbeidsfolk: ost fra fjøsets stakk → lager
     void complete(Building& b);                       // tomt → ferdig; hus får husholdning
+    void merge_extension(Building& piece);            // v0.69: ferdig påbygg blir en del av bygget det bygger på
     void assign_house(Building& b);                   // husholdningen med lavest id som lever og mangler hus
     void vacate_if_empty(int household);              // alle døde: huset blir ledig (første innerst tar over)
     void house_homeless();                            // M21: husløse inn i tomme hus, ellers som innerster

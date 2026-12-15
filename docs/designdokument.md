@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.68
+# Song Of The Soil – Designdokument v0.69
 
 *Sist oppdatert: 15. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -326,6 +326,11 @@ Etter MVP:
     - Andre bygg (lager, bro, voller, hesjer og bygg med fast størrelse) merkes som før.
     - Shift + dra merker et rektangel som før, og et klikk legger en tomt i valgt størrelse. Høyreklikk eller Backspace angrer siste vegg.
     - Hele formen må ligge innenfor typens største størrelse (for åker 12×12). *(Valgt av Claude i v0.68.)*
+45. **M44 – Påbygg:** En ny tomt av samme type som ligger inntil et ferdig bygg (hus, fjøs, åker, eng …), blir et påbygg når bygget og tomta sammen har en lov form: rektangel, L eller T for bygg med tak, hvilken som helst sammenhengende form for åker og eng, innenfor typens største størrelse. Slik kan man bygge ut huset når familien vokser, eller når det er tømmer og tid. *(Ønske fra Trygve, v0.69.)*
+    - Påbygget bygges som en vanlig byggetomt, med samme valg som bygget (grunnmur, etasjer, steinvegger, bordkledning), og koster etter sitt eget areal. Bygget er i bruk hele tiden; når påbygget er ferdig, blir det en del av bygget, og senger, plass og kapasitet vokser med arealet.
+    - Påbygget trenger ikke typens minste størrelse alene (en fløy på 2×2 er nok), men bygget og påbygget sammen må holde formreglene. Gir de ikke en lov form, blir tomta et eget bygg.
+    - Veggene kan lukkes mot siden av et bygg: tre vegger fra husveggen er nok. Åker og eng uten kostnad slås sammen straks.
+    - Rives bygget før påbygget er ferdig, blir påbygget et eget bygg. *(Valgt av Claude i v0.69.)*
 
 ## Regel for endringer
 
@@ -398,6 +403,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.65:** M40 klasser, kirke og bygdelov: bønder og husmenn, kirke med humør, tre lover og et årlig ting.
 - **v0.66:** M41 lyd: syntetiserte lyder for bakgrunn, arbeid og hendelser; M slår av og på.
 - **v0.67:** M42 bord til finere bygg (kirke, handelsbu, våningshus), glass og vedovn kjøpt av kjøpmannen, penger, hester og slåmaskin.
+- **v0.69:** M44 påbygg (ønske fra Trygve): en ny tomt inntil et bygg av samme type blir en del av det når den er ferdig.
 - **v0.68:** M43 tomt med vegger (ønske fra Trygve): åker og eng i fri form, hus som rektangel, L eller T.
 
 ## Åpne spørsmål

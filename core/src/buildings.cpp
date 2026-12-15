@@ -435,6 +435,22 @@ int shape_problem(const BuildingType& t, int w, int h, const TileMask& mask) {
     }
 }
 
+// v0.69: fotavtrykket til bygget b sammen med en ny tomt (x, y, w, h, mask)
+void union_footprint(const Building& b, int x, int y, int w, int h, const TileMask* mask, int& ux, int& uy,
+                            int& uw, int& uh, TileMask& um) {
+    ux = std::min(b.x, x);
+    uy = std::min(b.y, y);
+    uw = std::max(b.x + b.w, x + w) - ux;
+    uh = std::max(b.y + b.h, y + h) - uy;
+    um.assign(static_cast<size_t>(uw) * uh, 0);
+    for (int yy = uy; yy < uy + uh; ++yy)
+        for (int xx = ux; xx < ux + uw; ++xx) {
+            const bool in_new = xx >= x && yy >= y && xx < x + w && yy < y + h &&
+                                (!mask || mask_has(w, h, *mask, xx - x, yy - y));
+            um[static_cast<size_t>(yy - uy) * uw + xx - ux] = in_new || b.covers(xx, yy) ? 1 : 0;
+        }
+}
+
 bool placement_ok(const Valley& v, const Grid<uint8_t>& objects, const GridI& occupied, const GridI& regions,
                   const std::vector<int>& region_sizes, int min_region, float max_slope,
                   const BuildingType& t, int x, int y, int w, int h, int home_region, const TileMask* mask) {

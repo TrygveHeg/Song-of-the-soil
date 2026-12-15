@@ -65,6 +65,8 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_build_cost", "type_id", "w", "h", "options", "mask"), &SotsSettlement::get_build_cost,
                          DEFVAL(PackedByteArray()));
     ClassDB::bind_method(D_METHOD("get_roof_parts", "w", "h", "mask"), &SotsSettlement::get_roof_parts);
+    ClassDB::bind_method(D_METHOD("get_extension_target", "type_id", "x", "y", "w", "h", "mask"), &SotsSettlement::get_extension_target,
+                         DEFVAL(PackedByteArray()));
     ClassDB::bind_method(D_METHOD("get_hazard", "x", "y", "w", "h"), &SotsSettlement::get_hazard);
     ClassDB::bind_method(D_METHOD("get_explored_image"), &SotsSettlement::get_explored_image);
     ClassDB::bind_method(D_METHOD("get_explore_cell"), &SotsSettlement::get_explore_cell);
@@ -1185,6 +1187,13 @@ void SotsSettlement::place_building(const String& type_id, int x, int y, int w, 
     sim_->command_place(t, x, y, w, h, options, to_mask(mask));
 }
 
+int SotsSettlement::get_extension_target(const String& type_id, int x, int y, int w, int h, const PackedByteArray& mask) const {
+    if (!ready()) return -1;
+    const int t = sim_->type_index(utf8(type_id));
+    const sots::TileMask m = to_mask(mask);
+    return t < 0 ? -1 : sim_->extension_target(t, x, y, w, h, m.empty() ? nullptr : &m);
+}
+
 Array SotsSettlement::get_roof_parts(int w, int h, const PackedByteArray& mask) const {
     Array out;
     for (const sots::TileRect& r : sots::roof_parts(w, h, to_mask(mask))) out.push_back(Rect2i(r.x, r.y, r.w, r.h));
@@ -1300,6 +1309,8 @@ Array SotsSettlement::get_buildings() const {
             if (!b.mask.empty())
                 for (const sots::TileRect& r : sots::roof_parts(b.w, b.h, b.mask)) parts.push_back(Rect2i(r.x, r.y, r.w, r.h));
             d["roof_parts"] = parts;
+            d["extends"] = b.extends;   // v0.69: påbygg til dette bygget
+            d["merged"] = b.merged;
         }
         d["state"] = b.state == sots::BuildingState::Done ? "ferdig" : b.state == sots::BuildingState::Removed ? "revet" : "tomt";
         d["timber_delivered"] = b.timber_delivered;
@@ -1681,6 +1692,9 @@ Array SotsSettlement::take_events() {
             case sots::EventKind::PolicyRepealed:
                 text = String::utf8("Tinget opphevet loven om ") + String::utf8(sots::policy_name(static_cast<sots::Policy>(e.a))) +
                        String::utf8(" (bare ") + String::num_int64(e.b) + String::utf8(" % for)");
+                break;
+            case sots::EventKind::Extended:   // v0.69
+                text = String::utf8("Påbygget er ferdig: ") + building_label(e.a) + String::utf8(" er større nå");
                 break;
             case sots::EventKind::HorsesCame:   // M42
                 text = String::utf8("Kjøpmannen hadde med ") + String::num_int64(e.a) +

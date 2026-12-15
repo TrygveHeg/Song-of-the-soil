@@ -9,7 +9,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 34;  // v0.68: tomtas form (maske)
+constexpr uint32_t kSaveVersion = 35;  // v0.68: tomtas form (maske); v0.69: påbygg
                                        // 33:  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
                                        // M11: størrelse, grunnmur, tilstand og vedlikehold; M12: beite (seter bruker fjøsets felt); M13: bro; M14: fisk; M15: humør og sorg;
                                        // M16: flytting (generator, årstall, misfornøyde dager); M17: farenes generator;
@@ -114,6 +114,7 @@ void put_building(ByteWriter& w, const Building& b) {
     w.u8(static_cast<uint8_t>(b.mill_in_good));   // M31 (versjon 22)
     w.i32(b.glass); w.i32(b.glass_reserved); w.u8(b.stove ? 1 : 0); w.i32(b.stove_reserved);   // M42 (versjon 32)
     w.pod_vec(b.mask);   // v0.68 (versjon 34)
+    w.i32(b.extends); w.u8(b.merged ? 1 : 0);   // v0.69 (versjon 35)
 }
 Building get_building(ByteReader& r) {
     Building b;
@@ -448,6 +449,10 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
         if (version >= 34) {   // v0.68
             b.mask = br.pod_vec<uint8_t>();
             if (!b.mask.empty() && b.mask.size() != static_cast<size_t>(b.w) * b.h) br.fail();
+        }
+        if (version >= 35) {   // v0.69
+            b.extends = br.i32();
+            b.merged = br.u8() != 0;
         }
         return b;
     }, 64);

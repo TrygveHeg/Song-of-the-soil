@@ -8177,6 +8177,89 @@ static void test_tile_masks() {
     CHECK(s.building_at(fx, fy) == -1);
 }
 
+// v0.69: påbygg – en ny tomt inntil et ferdig bygg av samme type blir en del av det når den er ferdig
+static void test_extensions() {
+    PeopleData d = test_people_data();
+    auto v = mild_valley();
+    Settlement s(v, d, default_building_types(), 9, calm_params(10));
+    CHECK(s.start(80, 80));
+    const int hi = s.type_index("tommerhus"), fi = s.type_index("aker");
+    // Et sted der et hus på 6×5 og en åker på 12×8 får plass
+    auto [hx, hy] = find_place_sized(s, hi, 95, 80, 6, 5);
+    CHECK(hx >= 0);
+    if (hx < 0) return;
+    s.command_place(hi, hx, hy, 3, 3, 0);
+    s.step();
+    const int house = s.building_at(hx, hy);
+    CHECK(house >= 0);
+    if (house < 0) return;
+    s.debug_finish_building(house);
+    const int beds0 = s.beds_of(s.buildings()[house]);
+    // Like stort hus inntil til høyre: påbygg (huset blir 6×3)
+    CHECK(s.extension_target(hi, hx + 3, hy, 3, 3) == house);
+    CHECK(s.extension_target(hi, hx + 4, hy, 3, 3) == -1);   // ikke inntil
+    s.command_place(hi, hx + 3, hy, 3, 3, 0);
+    s.step();
+    const int piece = s.building_at(hx + 3, hy);
+    CHECK(piece >= 0 && piece != house && s.buildings()[piece].extends == house);
+    if (piece < 0) return;
+    s.debug_finish_building(piece);
+    {
+        const Building& h = s.buildings()[house];
+        const Building& p = s.buildings()[piece];
+        CHECK(h.w == 6 && h.h == 3 && h.mask.empty() && p.merged && p.state == BuildingState::Removed);
+        CHECK(s.building_at(hx + 5, hy + 2) == house);
+        CHECK(s.beds_of(h) == 2 * beds0);
+    }
+    // En fløy på 2×2 under venstre ende er for liten alene, men gir et L-hus på 6×5
+    CHECK(!s.building_types()[hi].size_ok(2, 2));
+    CHECK(s.can_place(hi, hx, hy + 3, 2, 2));
+    CHECK(!s.can_place(hi, hx + 2, hy + 3, 1, 2));   // fløyen må være minst 2 bred
+    s.command_place(hi, hx, hy + 3, 2, 2, 0);
+    s.step();
+    const int wing = s.building_at(hx, hy + 3);
+    CHECK(wing >= 0);
+    if (wing < 0) return;
+    s.debug_finish_building(wing);
+    {
+        const Building& h = s.buildings()[house];
+        CHECK(h.w == 6 && h.h == 5 && h.area() == 22 && roof_parts(h.w, h.h, h.mask).size() == 2);
+    }
+    // Huset er fullt (6×5): enda et hus inntil blir et eget bygg
+    auto [ox, oy] = find_place_sized(s, hi, hx + 6, hy, 3, 3);
+    if (ox == hx + 6 && oy == hy) CHECK(s.extension_target(hi, ox, oy, 3, 3) == -1);
+    // Åker: et stykke på 4×4 inntil gir en åker i L-form, ferdig straks (ingen kostnad)
+    auto [ax, ay] = find_place_sized(s, fi, hx, hy + 20, 12, 8);
+    CHECK(ax >= 0);
+    if (ax < 0) return;
+    s.command_place(fi, ax, ay, 8, 8, 0);
+    s.step();
+    const int field = s.building_at(ax, ay);
+    CHECK(field >= 0);
+    if (field < 0) return;
+    s.debug_finish_building(field);
+    s.command_place(fi, ax + 8, ay, 4, 4, 0);
+    s.step();
+    {
+        const int f2 = s.building_at(ax + 8, ay);
+        const Building& f = s.buildings()[field];
+        CHECK(f2 == field || (f2 >= 0 && s.buildings()[f2].extends == field));
+        if (f2 != field && f2 >= 0) s.debug_finish_building(f2);
+        CHECK(f.w == 12 && f.h == 8 && f.area() == 80 && f.field.size() == 96);
+        CHECK(count_tiles(f, FieldTile::None) == 16 && count_tiles(f, FieldTile::Fallow) == 80);
+        CHECK(s.building_at(ax + 9, ay + 6) == -1 && s.building_at(ax + 11, ay + 3) == field);
+    }
+    for (int k = 0; k < 50; ++k) s.step();
+    CHECK(s.books_ok());
+    const std::vector<uint8_t> bytes = s.save();
+    std::string err;
+    auto l2 = Settlement::load(v, d, default_building_types(), calm_params(10), bytes.data(), bytes.size(), &err);
+    CHECK(l2 != nullptr);
+    if (!l2) return;
+    CHECK(l2->buildings()[piece].merged && l2->buildings()[house].w == 6);
+    CHECK(l2->save() == bytes && l2->state_hash() == s.state_hash());
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -8344,6 +8427,7 @@ int main() {
     test_foundation_cost();
     test_build_options_cost();
     test_tile_masks();
+    test_extensions();
     test_manure_from_barn();
     test_manure_on_field();
     test_save_m25_roundtrip();

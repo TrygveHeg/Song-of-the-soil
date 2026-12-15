@@ -128,12 +128,40 @@ int Settlement::type_index(const std::string& id) const {
     return -1;
 }
 
+int Settlement::extension_target(int type, int x, int y, int w, int h, const TileMask* mask) const {
+    if (type < 0 || type >= static_cast<int>(types_.size()) || occupied_.size() == 0) return -1;
+    const BuildingType& t = types_[type];
+    if (t.shape() == BuildingType::kShapeRect || w <= 0 || h <= 0) return -1;
+    if (mask && !mask->empty() && mask->size() != static_cast<size_t>(w) * h) return -1;
+    if (x < 0 || y < 0 || x + w > occupied_.w || y + h > occupied_.h) return -1;
+    int best = -1;
+    for (int yy = y; yy < y + h; ++yy)
+        for (int xx = x; xx < x + w; ++xx) {
+            if (mask && !mask_has(w, h, *mask, xx - x, yy - y)) continue;
+            const int nx[4] = {xx - 1, xx + 1, xx, xx}, ny[4] = {yy, yy, yy - 1, yy + 1};
+            for (int k = 0; k < 4; ++k) {
+                if (!occupied_.inside(nx[k], ny[k])) continue;
+                const int id = occupied_(nx[k], ny[k]);
+                if (id < 0 || (best >= 0 && id >= best)) continue;
+                const Building& b = buildings_[id];
+                if (b.type != type || b.state != BuildingState::Done || b.extends >= 0) continue;
+                int ux, uy, uw, uh;
+                TileMask um;
+                union_footprint(b, x, y, w, h, mask, ux, uy, uw, uh, um);
+                if (!t.size_ok(uw, uh) || shape_problem(t, uw, uh, um) != 0) continue;
+                best = id;
+            }
+        }
+    return best;
+}
+
 bool Settlement::can_place(int type, int x, int y, int w, int h, const TileMask* mask) const {
     if (type < 0 || type >= static_cast<int>(types_.size()) || occupied_.size() == 0) return false;
     const BuildingType& t = types_[type];
     if (w < 0) w = t.w;
     if (h < 0) h = t.h;
-    if (!t.size_ok(w, h)) return false;
+    // v0.69: et påbygg trenger ikke typens minste størrelse alene – bygget og påbygget sammen må holde reglene
+    if (!t.size_ok(w, h) && extension_target(type, x, y, w, h, mask) < 0) return false;
     if (t.bridge) return bridge_ok(type, x, y, w, h);   // M13: egen regel for bro
     return placement_ok(*v_, objects_, occupied_, regions_, region_sizes_, p_.min_region, p_.max_build_slope,
                         t, x, y, w, h, home_region_, mask) &&
@@ -490,7 +518,8 @@ bool Settlement::place_building(int type, int x, int y, int w, int h, int option
     b.w = w < 0 ? t.w : w;
     b.h = h < 0 ? t.h : h;
     if (mask) b.mask = normalize_mask(b.w, b.h, *mask);   // v0.68
-    apply_options(b, options);   // M25
+    b.extends = extension_target(type, x, y, b.w, b.h, mask);   // v0.69: påbygg får byggets valg
+    apply_options(b, b.extends >= 0 ? buildings_[b.extends].options() : options);   // M25
     bool trees = false;
     // Hele fotavtrykket ligger i ett område (plasseringsregelen); steinblokker (steinbrudd) har ingen region
     int region = -1;
@@ -531,6 +560,7 @@ bool Settlement::place_building(int type, int x, int y, int w, int h, int option
         displace_agents(region);
         displace_ground(x, y, b.w, b.h);
     }
+    if (buildings_.back().extends >= 0 && buildings_.back().state == BuildingState::Done) merge_extension(buildings_.back());
     return true;
 }
 
@@ -1020,6 +1050,9 @@ uint64_t Settlement::state_hash() const {
         if (!b.field.empty()) {
             mix(b.field.data(), b.field.size() * sizeof(FieldTile));
         if (!b.mask.empty()) mix(b.mask.data(), b.mask.size());   // v0.68
+        mix(&b.extends, sizeof b.extends);   // v0.69
+        const uint8_t merged = b.merged ? 1 : 0;
+        mix(&merged, sizeof merged);
             mix(b.sow_day.data(), b.sow_day.size() * sizeof(int16_t));
             mix(b.reserved_tile.data(), b.reserved_tile.size());
         }

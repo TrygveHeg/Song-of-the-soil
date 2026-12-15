@@ -216,6 +216,8 @@ struct Building {
     float manure_acc = 0;
     int fertilized = 0, fertilize_reserved = 0;
     TileMask mask;                                          // v0.68: tomtas form (tom = hele rektangelet)
+    int extends = -1;                                       // v0.69: påbygg til dette bygget (slås sammen når ferdig)
+    bool merged = false;                                    // v0.69: påbygget er slått sammen (state Removed)
     bool covers(int xx, int yy) const {
         return xx >= x && yy >= y && xx < x + w && yy < y + h && mask_has(w, h, mask, xx - x, yy - y);
     }
@@ -225,6 +227,11 @@ struct Building {
                (manure_cellar ? kOptManure : 0) | (planks ? kOptPlanks : 0);
     }
 };
+
+struct Building;
+// v0.69: fotavtrykket til bygget b sammen med en ny tomt (x, y, w, h, mask) → (ux, uy, uw, uh, um)
+void union_footprint(const Building& b, int x, int y, int w, int h, const TileMask* mask, int& ux, int& uy,
+                     int& uw, int& uh, TileMask& um);
 
 // Plasseringsregel: innenfor kartet, framkommelig, ikke vann/elv, ingen steinblokk, helning <= max_slope,
 // ingen overlapp (occupied: bygg-id per rute eller -1), hele fotavtrykket i ett område >= min_region.
