@@ -402,6 +402,10 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   har `horse_order/horse_price/horses/has_stall`, bygg `glass/glass_need/windows/stove/fine`, typer `cost_planks/fine`, oversikten
   `houses_done/houses_windows/houses_stove/mowers/money`. GDScript: `home_lines`, `home_text`, `horse_order_text`, `set_horse_order`,
   `Item.GLASS/STOVE/MOWER` (atlaskolonne 21–23). Lagringsformat 32 (28–31 lastes med 17 varer).
+  Bakgrunn: `scripts/bg_task.gd` (`BG_TASK.run(host, callable, tekst)` → await, tråd + ventevindu). `map_view` har
+  `_valley_cache`/`_valley(x, y)`/`prepare_valleys(cells)` og `open_cell_bg`/`open_saved_bg`/`open_neighbour_bg` (UI-veiene;
+  `busy` stenger klikk); de synkrone `open_cell`/`open_saved`/`open_neighbour` brukes av testene. Hovedmenyen: `make_preview_bg`.
+  Tester som trykker på knapper eller klikker på kartet, må vente (`_idle(map)`: til `busy` er false).
   Gammel dal (feilliste): lagringen har `objects_`/`cost_`, men dalen lages på nytt. Format 33 lagrer `valley_fingerprint(v)`;
   avviker den (eller, i eldre lagringer, står trær i vann), kjører `load` `rebase_valley()` (trær og veikart på nytt fra dalen,
   ryddet under bygg). Extension `was_rebased()`. Endrer du dalgeneratoren, blir eldre bygder lagt om slik ved lasting.

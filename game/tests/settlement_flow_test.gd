@@ -652,6 +652,9 @@ func _initialize() -> void:
 	var made: SotsWorld = menu3._world
 	menu3.make_preview()   # samme valg: samme kart, ikke laget på nytt
 	assert(menu3._world == made)
+	menu3.seed_box.value = 8   # kartet lages i bakgrunnen, så settes forhåndsvisningen
+	await menu3.make_preview_bg()
+	assert(menu3._world != made and int(menu3._world.get_info()["seed"]) == 8 and not menu3._busy)
 	var map3: Node = load("res://scenes/map_view.tscn").instantiate()
 	map3.given_world = made
 	map3.world_seed = 7

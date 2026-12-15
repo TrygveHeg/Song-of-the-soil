@@ -36,6 +36,7 @@ const OVERLAYS := [
 
 const VALLEY_SCENE := preload("res://scenes/valley_view.tscn")
 const UiDrag := preload("res://scripts/ui_drag.gd")
+const BG_TASK := preload("res://scripts/bg_task.gd")
 const MAIN_MENU := "res://scenes/main_menu.tscn"
 
 var world: SotsWorld
@@ -124,8 +125,75 @@ func _ready() -> void:
 
 
 ## Lager kontinentet (bare ved start og når en lagring fra et annet kart lastes)
+## Dalkart som er laget i bakgrunnen (kontinentrute → SotsValley); brukes av _valley og tømmes med nytt kart
+var _valley_cache := {}
+var busy := false   # noe lages i bakgrunnen: klikk på kartet og kantknapper venter
+
+
+## Dalen for kontinentruta: fra bakgrunnen om den er laget der, ellers nå (testene og lasting)
+func _valley(x: int, y: int) -> SotsValley:
+	var c := Vector2i(x, y)
+	if _valley_cache.has(c):
+		var v: SotsValley = _valley_cache[c]
+		_valley_cache.erase(c)
+		return v
+	return world.generate_valley(x, y)
+
+
+## Lager dalkartene for rutene i bakgrunnen (med ventevindu), så _valley finner dem ferdige
+func prepare_valleys(cells: Array) -> void:
+	var missing: Array[Vector2i] = []
+	for c in cells:
+		if not _valley_cache.has(c) and not missing.has(c):
+			missing.append(c)
+	if missing.is_empty():
+		return
+	busy = true
+	var w := world
+	var made: Dictionary = await BG_TASK.run(self, func():
+		var out := {}
+		for c in missing:
+			out[c] = w.generate_valley(c.x, c.y)
+		return out, "Lager dalkart" if missing.size() == 1 else "Lager %d dalkart" % missing.size())
+	if w == world:
+		_valley_cache.merge(made)
+	busy = false
+
+
+## Som open_cell, men dalen lages i bakgrunnen først
+func open_cell_bg(cell: Vector2i) -> void:
+	if busy:
+		return
+	await prepare_valleys([cell])
+	open_cell(cell)
+
+
+## Som open_saved, men dalene lages i bakgrunnen først (når lagringen hører til dette kartet)
+func open_saved_bg(info: Dictionary) -> void:
+	if busy:
+		return
+	var data := SaveGame.read(info.get("path", "")) if info.has("path") and not info.has("settlement") else info
+	if world.is_generated() and not data.is_empty() and int(data.get("seed", -1)) == world_seed and data.get("options", {}) == world_options:
+		var cells: Array = [Vector2i(int(data["valley_x"]), int(data["valley_y"]))]
+		for e in data.get("villages", []):
+			cells.append(Vector2i(int(e["valley_x"]), int(e["valley_y"])))
+		await prepare_valleys(cells)
+	open_saved(data if not data.is_empty() else info)
+
+
+## Som open_neighbour, men nabodalen lages i bakgrunnen først
+func open_neighbour_bg(dir: Vector2i, cam: Vector2) -> void:
+	if busy or _valley_view == null:
+		return
+	var cell: Vector2i = _valley_view.cell() + dir * 3
+	if neighbour_ok(cell) and village_at(cell) == null:
+		await prepare_valleys([cell])
+	open_neighbour(dir, cam)
+
+
 func generate_world(seed: int, opts: Dictionary) -> void:
 	var t0 := Time.get_ticks_msec()
+	_valley_cache.clear()
 	world_seed = seed
 	world_options = opts
 	world.generate(world_seed, opts)
@@ -398,7 +466,7 @@ func open_saved(info: Dictionary) -> bool:
 	if not world.is_generated() or world_seed != int(data["seed"]) or world_options != data["options"]:
 		generate_world(int(data["seed"]), data["options"])
 		regenerated = true
-	var view := _make_valley_view(world.generate_valley(data["valley_x"], data["valley_y"]))
+	var view := _make_valley_view(_valley(int(data["valley_x"]), int(data["valley_y"])))
 	add_child(view)
 	if not view.load_settlement(data["settlement"]):
 		var err: String = view.last_load_error
@@ -426,7 +494,7 @@ func open_saved(info: Dictionary) -> bool:
 	_valley_view = view
 	view.set_home_dir("")   # bygda som ventet, er lukket
 	for e in data.get("villages", []):   # M38: de andre bygdene, parkert
-		var w := _make_valley_view(world.generate_valley(int(e["valley_x"]), int(e["valley_y"])))
+		var w := _make_valley_view(_valley(int(e["valley_x"]), int(e["valley_y"])))
 		add_child(w)
 		if w.load_settlement(e["settlement"]):
 			w.set_active(false)
@@ -471,11 +539,13 @@ func click_map(world_pos: Vector2) -> void:
 
 ## Åpner en ny dal (cell) eller en lagring (saved); venter en bygd, spørres det først
 func _ask_or_do(cell: Vector2i, saved: Dictionary) -> void:
+	if busy:
+		return
 	_pending_cell = cell
 	_pending_saved = saved
 	_pending_action = Callable()
 	if saved.is_empty() and cell.x >= 0:   # M38: en ny dal – bygdene venter (sjøveien til en datterbygd)
-		open_cell(cell)
+		open_cell_bg(cell)
 		return
 	if _home_view != null:
 		_leave_dialog.dialog_text = LEAVE_TEXT
@@ -496,9 +566,9 @@ func _on_leave_confirmed() -> void:
 	_pending_cell = Vector2i(-1, -1)
 	_pending_saved = {}
 	if not saved.is_empty():
-		open_saved(saved)
+		open_saved_bg(saved)
 	elif cell.x >= 0:
-		open_cell(cell)
+		open_cell_bg(cell)
 
 
 ## Bygda som venter, lagres (autolagring) og lukkes
@@ -562,7 +632,7 @@ func open_neighbour(dir: Vector2i, cam: Vector2) -> void:
 		_valley_view.camera.position = start
 		_valley_view.camera.zoom = zoom
 		return
-	var view := _make_valley_view(world.generate_valley(cell.x, cell.y))
+	var view := _make_valley_view(_valley(cell.x, cell.y))
 	view.start_camera = start
 	view.start_zoom = zoom
 	view.neighbour_known = neighbour_explored(cell)   # M37
@@ -603,7 +673,7 @@ func open_cell(cell: Vector2i) -> void:
 	var y := cell.y
 	hover.text = "Lager dalkart for (%d, %d) …" % [x, y]
 	var t0 := Time.get_ticks_msec()
-	var v: SotsValley = world.generate_valley(x, y)
+	var v: SotsValley = _valley(x, y)
 	print("Dalkart (%d, %d) laget på %d ms" % [x, y, Time.get_ticks_msec() - t0])
 	_show_valley(v)
 
@@ -621,13 +691,13 @@ func _make_valley_view(v: SotsValley) -> Node:
 	view.closed.connect(_close_valley)
 	view.to_map.connect(_park_valley)
 	view.to_main_menu.connect(func(): get_tree().change_scene_to_file(MAIN_MENU))
-	view.load_requested.connect(func(info): open_saved.call_deferred(info))
+	view.load_requested.connect(func(info): open_saved_bg.call_deferred(info))
 	var c: Vector2i = Vector2i(v.get_info()["cx"], v.get_info()["cy"])   # M20: nabodaler og veien hjem
 	for d in [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]:
 		if neighbour_ok(c + d * 3):
 			view.neighbours.append(d)
 	view.home_dir = dir_text(c, home_cell()) if _home_view != null else ""
-	view.to_neighbour.connect(open_neighbour)
+	view.to_neighbour.connect(open_neighbour_bg)
 	view.home_requested.connect(_visit_home)
 	view.settle_requested.connect(_ask_settle)
 	view.settled.connect(_register_village.bind(view))   # M38

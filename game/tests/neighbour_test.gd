@@ -13,6 +13,13 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
+## Venter til kartvisningen er ferdig med det som lages i bakgrunnen
+func _idle(map: Node) -> void:
+	await process_frame
+	while map.busy:
+		await process_frame
+
+
 func _run() -> void:
 	var map := MAP_SCENE.instantiate()
 	map.autosave_path = TEST_SAVE
@@ -54,6 +61,8 @@ func _run() -> void:
 	var tick: int = home.settlement.get_tick()
 	# Til nabodalen i øst: bygda venter, kameraet fortsetter i vestkanten
 	home.edge_buttons[EAST].pressed.emit()
+	await _idle(map)   # dalen lages i bakgrunnen (bygda går så lenge)
+	tick = home.settlement.get_tick()
 	var east: Node = map._valley_view
 	assert(east != null and east != home and east.cell() == cell + EAST * 3)
 	assert(east.neighbour_known and east.tile_explored(5, 5))   # M37
@@ -86,12 +95,14 @@ func _run() -> void:
 	assert(home.settlement.get_tick() >= tick)   # hjemme går klokka igjen
 	# Knappen «Tilbake til bygda» fra en nabodal
 	home.edge_buttons[EAST].pressed.emit()
+	await _idle(map)   # dalen lages i bakgrunnen
 	east = map._valley_view
 	east.home_button.pressed.emit()
 	await process_frame
 	assert(map._valley_view == home and home.visible and not is_instance_valid(east))
 	# Fra nabodalen til kartet: bygda venter fortsatt og kan hentes med kartknappen
 	home.edge_buttons[EAST].pressed.emit()
+	await _idle(map)   # dalen lages i bakgrunnen
 	east = map._valley_view
 	east.leave_to_map()
 	await process_frame
@@ -101,6 +112,7 @@ func _run() -> void:
 	# M38: «Bosett» i den utforskede nabodalen: datterbygd med nybyggere fra bygda; bygdene lever side om side
 	var before: int = home.settlement.get_alive_count()
 	home.edge_buttons[EAST].pressed.emit()
+	await _idle(map)   # dalen lages i bakgrunnen
 	east = map._valley_view
 	east._settle_mode = true
 	east._left_click(Vector2(500, 500))
@@ -127,6 +139,7 @@ func _run() -> void:
 	east.home_button.pressed.emit()
 	assert(map._valley_view == home and map._home_view == east and is_instance_valid(east) and not east.visible)
 	home.edge_buttons[EAST].pressed.emit()
+	await _idle(map)   # dalen lages i bakgrunnen
 	assert(map._valley_view == east and map._home_view == home)
 	# Lasting gir begge bygdene tilbake
 	assert(map.open_saved(both))
@@ -146,12 +159,14 @@ func _run() -> void:
 	assert(other_dir != EAST)
 	var tick2: int = home.settlement.get_tick()
 	home.edge_buttons[other_dir].pressed.emit()
+	await _idle(map)   # dalen lages i bakgrunnen
 	var far: Node = map._valley_view
 	far._settle_mode = true
 	far._left_click(Vector2(500, 500))
 	assert(map._leave_dialog.visible and far.settlement == null and map._home_view == home)
 	map._leave_dialog.hide()
 	map._on_leave_confirmed()
+	await _idle(map)   # dalen lages i bakgrunnen
 	await process_frame
 	assert(map._home_view == null and not is_instance_valid(home) and not is_instance_valid(east))
 	assert(far.settlement != null and not far.home_button.visible and map._valley_view == far)

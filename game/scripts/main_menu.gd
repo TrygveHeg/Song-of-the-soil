@@ -4,6 +4,7 @@ extends Control
 ## sender det ferdige kartet til kontinentkartet (der kan kartet ikke endres).
 
 const MAP_SCENE := preload("res://scenes/map_view.tscn")
+const BG_TASK := preload("res://scripts/bg_task.gd")
 
 @onready var continue_button: Button = $Center/VBox/Continue
 @onready var load_button: Button = $Center/VBox/Load
@@ -17,6 +18,7 @@ var preview: TextureRect
 var preview_info: Label
 var _world: SotsWorld = null        # kartet i forhåndsvisningen
 var _world_key := ""                # seed og valg kartet ble laget med
+var _busy := false                  # kartet lages i bakgrunnen
 
 
 func _ready() -> void:
@@ -67,7 +69,7 @@ func _make_new_page() -> void:
 	random.text = "Tilfeldig"
 	random.pressed.connect(func():
 		seed_box.value = randi() % 1000000
-		make_preview())
+		make_preview_bg())
 	seed_row.add_child(random)
 	var names := SotsWorld.new().get_shape_names()
 	shape_pick = OptionButton.new()
@@ -82,7 +84,7 @@ func _make_new_page() -> void:
 	left.add_child(lofoten_pick)
 	var make := Button.new()
 	make.text = "Lag kart (forhåndsvisning)"
-	make.pressed.connect(make_preview)
+	make.pressed.connect(make_preview_bg)
 	left.add_child(make)
 	preview_info = Label.new()
 	preview_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -91,7 +93,11 @@ func _make_new_page() -> void:
 	var start := Button.new()
 	start.name = "Start"
 	start.text = "Start spillet"
-	start.pressed.connect(start_new)
+	start.pressed.connect(func():
+		if _busy:
+			return
+		await make_preview_bg()
+		start_new())
 	left.add_child(start)
 	var back := Button.new()
 	back.text = "Tilbake"
@@ -120,8 +126,28 @@ func make_preview() -> void:
 	var key := str(c)
 	if _world != null and key == _world_key:
 		return
-	_world = SotsWorld.new()
-	_world.generate(c["seed"], c["options"])
+	var w := SotsWorld.new()
+	w.generate(c["seed"], c["options"])
+	_show_preview(w, key)
+
+
+## Som make_preview, men kartet lages i en egen tråd mens et vindu viser at det lages (spillet fryser ikke)
+func make_preview_bg() -> void:
+	var c := chosen()
+	var key := str(c)
+	if _busy or (_world != null and key == _world_key):
+		return
+	_busy = true
+	var w: SotsWorld = await BG_TASK.run(self, func():
+		var nw := SotsWorld.new()
+		nw.generate(c["seed"], c["options"])
+		return nw, "Lager kontinentkartet")
+	_busy = false
+	_show_preview(w, key)
+
+
+func _show_preview(w: SotsWorld, key: String) -> void:
+	_world = w
 	_world_key = key
 	preview.texture = ImageTexture.create_from_image(_world.get_terrain_image())
 	var i := _world.get_info()
