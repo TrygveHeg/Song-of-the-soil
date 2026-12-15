@@ -41,6 +41,9 @@ const OVERLAYS := [
 	["Elg", "elk", 0.0, 1.0],
 	["Flomfare", "flood_risk", 0.0, 1.0],      # M17
 	["Rasfare", "avalanche_risk", 0.0, 1.0],
+	["Stormflofare", "surge_risk", 0.0, 1.0],   # M36
+	["Jordskredfare", "slide_risk", 0.0, 1.0],
+	["Steinskredfare", "rock_risk", 0.0, 1.0],
 	["Vannkraft", "waterpower", 0.0, 0.5],     # M26: fall × vannføring i bekker og elver
 ]
 ## M22: lag som bare vises der bygda har utforsket (ukjent land skyggelegges)
@@ -645,7 +648,8 @@ func overview_text() -> String:
 		"Slitte bygg: %d (under 50 %%)" % o["worn"],
 		"Humør: %d %% i snitt, %d i sorg" % [roundi(float(o["mood_avg"]) * 100.0), o["grieving"]],
 		"Misfornøyde husstander: %d" % o["unhappy_households"],
-		"I fareområder: %d bygg (flom), %d (ras)" % [o["flood_exposed"], o["avalanche_exposed"]],
+		"I fareområder: %d bygg (flom), %d (ras), %d (stormflo), %d (jordskred), %d (steinskred)" % [o["flood_exposed"],
+			o["avalanche_exposed"], o.get("surge_exposed", 0), o.get("slide_exposed", 0), o.get("rock_exposed", 0)],
 		year_text(settlement.get_year()),
 		"I år: %d fødsler, %d dødsfall, %d innflyttet, %d utflyttet" % [o["births_year"], o["deaths_year"],
 			o["moved_in_year"], o["moved_out_year"]],
@@ -861,8 +865,8 @@ const BUILD_HELP := {
 	"utforskerbu": "Utforskere leter etter ressurser i ukjent land. Noen forekomster ligger under jorda og gir bare spor (?).",
 	"skjerp": "En grop som graves der utforskeren så spor (?). Ferdig skjerp finner skjulte forekomster innen 12 ruter.",
 	"bro": "Tømmerbro over vann.",
-	"flomvoll": "Steinvoll som demper flomfaren rundt seg.",
-	"skredvoll": "Steinvoll som demper rasfaren rundt seg.",
+	"flomvoll": "Steinvoll som demper flom- og stormflofaren rundt seg.",
+	"skredvoll": "Steinvoll som demper faren for snøskred, jordskred og steinskred rundt seg.",
 }
 var _build_category := 0
 var _build_tab_group := ButtonGroup.new()
@@ -1050,6 +1054,9 @@ static func hazard_text(hz: Dictionary) -> String:
 		parts.append("flomfare %d %%" % roundi(float(hz["flood"]) * 100.0))
 	if float(hz.get("avalanche", 0.0)) > 0.05:
 		parts.append("rasfare %d %%" % roundi(float(hz["avalanche"]) * 100.0))
+	for pair in [["surge", "stormflofare"], ["slide", "jordskredfare"], ["rock", "steinskredfare"]]:   # M36
+		if float(hz.get(pair[0], 0.0)) > 0.05:
+			parts.append("%s %d %%" % [pair[1], roundi(float(hz[pair[0]]) * 100.0)])
 	if parts.is_empty():
 		return ""
 	var s := ", ".join(parts)

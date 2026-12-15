@@ -281,6 +281,9 @@ Overview Settlement::overview() const {
         if (b.state != BuildingState::Done || types_[b.type].guard != 0) continue;   // M19: vollene teller ikke
         const Hazard hz = hazard_at(b.x, b.y, b.w, b.h);
         o.flood_exposed += hz.flood > 0.1f;
+        o.surge_exposed += hz.surge > 0.1f;   // M36
+        o.slide_exposed += hz.slide > 0.1f;
+        o.rock_exposed += hz.rock > 0.1f;
         o.avalanche_exposed += hz.avalanche > 0.1f;
     }
     o.hay_per_day = hay_need_per_day();   // M31, M35: alle dyr etter hvor mye de eter

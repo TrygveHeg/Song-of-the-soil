@@ -14,7 +14,7 @@ const char* kLayers[] = {"height_m", "slope", "flow", "ocean", "lake", "river", 
                          "grow_days", "precip", "snow", "ground", "soil_depth", "fertility", "vegetation",
                          "tree_density", "geology", "deposit", "deposit_richness", "stone", "peat", "fish",
                          "reindeer", "elk", "objects", "flood_risk", "avalanche_risk" /* M17 */,
-                         "waterpower" /* M26 */};
+                         "waterpower" /* M26 */, "surge_risk", "slide_risk", "rock_risk" /* M36 */};
 
 PackedStringArray to_psa(const std::vector<std::string>& v) {
     PackedStringArray a;
@@ -135,6 +135,9 @@ bool SotsValley::layer_as_float(const String& n, sots::GridF& out) const {
     if (n == "elk") { out = v.elk; return true; }
     if (n == "flood_risk") { out = v.flood_risk; return true; }          // M17
     if (n == "avalanche_risk") { out = v.avalanche_risk; return true; }
+    if (n == "surge_risk") { out = v.surge_risk; return true; }          // M36
+    if (n == "slide_risk") { out = v.slide_risk; return true; }
+    if (n == "rock_risk") { out = v.rock_risk; return true; }
     if (n == "waterpower") {   // M26: vannkraft = vannføring × helning i elveruter
         out = sots::GridF(v.w, v.h, 0.f);
         for (size_t i = 0; i < out.size(); ++i) out[i] = v.river[i] ? v.flow[i] * v.slope[i] : 0.f;

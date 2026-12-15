@@ -20,6 +20,19 @@ void Settlement::init_hazards() {
     const size_t n = static_cast<size_t>(cost_.w) * cost_.h;
     has_flood_ = v_->flood_risk.size() == n && n > 0 && any_risk(v_->flood_risk);
     has_avalanche_ = v_->avalanche_risk.size() == n && n > 0 && any_risk(v_->avalanche_risk);
+    has_surge_ = v_->surge_risk.size() == n && n > 0 && any_risk(v_->surge_risk);   // M36
+    has_slide_ = v_->slide_risk.size() == n && n > 0 && any_risk(v_->slide_risk);
+    has_rock_ = v_->rock_risk.size() == n && n > 0 && any_risk(v_->rock_risk);
+}
+
+const GridF& Settlement::risk_grid(int kind) const {
+    switch (kind) {
+        case 1: return v_->flood_risk;
+        case 3: return v_->surge_risk;
+        case 4: return v_->slide_risk;
+        case 5: return v_->rock_risk;
+        default: return v_->avalanche_risk;
+    }
 }
 
 bool Settlement::guarded(int x, int y, int kind) const {
@@ -35,11 +48,11 @@ bool Settlement::guarded(int x, int y, int kind) const {
 }
 
 float Settlement::risk_at(int x, int y, int kind) const {
-    const GridF& g = kind == 1 ? v_->flood_risk : v_->avalanche_risk;
+    const GridF& g = risk_grid(kind);
     if (g.size() != static_cast<size_t>(cost_.w) * cost_.h || !g.inside(x, y)) return 0.f;
     const float r = g(x, y);
     if (r <= 0.f) return 0.f;
-    return guarded(x, y, kind) ? r * p_.guard_factor : r;
+    return guarded(x, y, guard_kind(kind)) ? r * p_.guard_factor : r;
 }
 
 bool Settlement::guard_ok(int type, int x, int y, int w, int h) const {
@@ -47,11 +60,14 @@ bool Settlement::guard_ok(int type, int x, int y, int w, int h) const {
     const BuildingType& t = types_[type];
     if (w < 0) w = t.w;
     if (h < 0) h = t.h;
-    const GridF& g = t.guard == 1 ? v_->flood_risk : v_->avalanche_risk;
-    if (g.size() != static_cast<size_t>(cost_.w) * cost_.h) return false;
-    for (int yy = y; yy < y + h; ++yy)
-        for (int xx = x; xx < x + w; ++xx)
-            if (g.inside(xx, yy) && g(xx, yy) > 0.05f) return true;
+    for (int kind = 1; kind <= 5; ++kind) {   // M36: flomvoll mot flom og stormflo, skredvoll mot alle skred
+        if (guard_kind(kind) != t.guard) continue;
+        const GridF& g = risk_grid(kind);
+        if (g.size() != static_cast<size_t>(cost_.w) * cost_.h) continue;
+        for (int yy = y; yy < y + h; ++yy)
+            for (int xx = x; xx < x + w; ++xx)
+                if (g.inside(xx, yy) && g(xx, yy) > 0.05f) return true;
+    }
     return false;
 }
 
@@ -62,6 +78,9 @@ Settlement::Hazard Settlement::hazard_at(int x, int y, int w, int h) const {
             if (!cost_.inside(xx, yy)) continue;
             hz.flood = std::max(hz.flood, risk_at(xx, yy, 1));
             hz.avalanche = std::max(hz.avalanche, risk_at(xx, yy, 2));
+            hz.surge = std::max(hz.surge, risk_at(xx, yy, 3));   // M36
+            hz.slide = std::max(hz.slide, risk_at(xx, yy, 4));
+            hz.rock = std::max(hz.rock, risk_at(xx, yy, 5));
         }
     return hz;
 }
@@ -84,13 +103,26 @@ void Settlement::hazard_day() {
     if (has_avalanche_ && season() == Season::Winter && weather_ == Weather::Snow &&
         wet_streak_ >= p_.avalanche_streak && hazard_rng_.uniform() < p_.avalanche_per_day)
         avalanche();
+    // M36: stormflo i høst- og vinterstormer, jordskred etter lange regnperioder, steinskred i teleløsningen
+    const Season se = season();
+    if (has_surge_ && (se == Season::Autumn || se == Season::Winter) && weather_ == Weather::Rain &&
+        wet_streak_ >= p_.surge_streak && hazard_rng_.uniform() < p_.surge_per_day) {
+        const float s = p_.flood_min_strength + (1.f - p_.flood_min_strength) * static_cast<float>(hazard_rng_.uniform());
+        flood(s, false, 3);
+    }
+    if (has_slide_ && se != Season::Winter && weather_ == Weather::Rain && wet_streak_ >= p_.slide_streak &&
+        hazard_rng_.uniform() < p_.slide_per_day)
+        avalanche(4);
+    if (has_rock_ && se == Season::Spring && temperature(0) > 0.f && temperature(-1) <= 0.f &&
+        hazard_rng_.uniform() < p_.rock_per_day)
+        avalanche(5);
 }
 
-void Settlement::flood(float strength, bool spring) {
-    if (v_->flood_risk.size() != static_cast<size_t>(cost_.w) * cost_.h) return;
+void Settlement::flood(float strength, bool spring, int kind) {
+    if (risk_grid(kind).size() != static_cast<size_t>(cost_.w) * cost_.h) return;
     const float thr = 1.f - strength;
     auto wet = [&](int x, int y) {   // M19: vernet av flomvoll – faren × guard_factor
-        const float r = risk_at(x, y, 1);
+        const float r = risk_at(x, y, kind);   // M36: stormflo har sitt eget lag
         return r > 0.f && r >= thr;
     };
     int hit = 0, crop = 0;
@@ -142,29 +174,32 @@ void Settlement::flood(float strength, bool spring) {
             it = ground_.erase(it);
         }
     }
-    events_.push_back({tick_, spring ? EventKind::SpringFlood : EventKind::RainFlood, hit, crop});
+    events_.push_back({tick_, kind == 3 ? EventKind::StormSurge : spring ? EventKind::SpringFlood : EventKind::RainFlood, hit, crop});
 }
 
-void Settlement::avalanche() {
-    if (v_->avalanche_risk.size() != static_cast<size_t>(cost_.w) * cost_.h) return;
+void Settlement::avalanche(int kind) {
+    if (risk_grid(kind).size() != static_cast<size_t>(cost_.w) * cost_.h) return;
+    const float hit_chance = kind == 4 ? p_.slide_hit : kind == 5 ? p_.rock_hit : p_.avalanche_hit;   // M36
     int taken = 0, dead = 0;
     for (size_t id = 0; id < buildings_.size(); ++id) {
         const Building& b = buildings_[id];
         if (b.state != BuildingState::Done || types_[b.type].guard == 2 || types_[b.type].graveyard) continue;   // M19, M23
-        const float r = hazard_at(b.x, b.y, b.w, b.h).avalanche;
-        if (r <= 0.f || hazard_rng_.uniform() >= r * p_.avalanche_hit) continue;
+        const Hazard hz = hazard_at(b.x, b.y, b.w, b.h);
+        const float r = kind == 4 ? hz.slide : kind == 5 ? hz.rock : hz.avalanche;
+        if (r <= 0.f || hazard_rng_.uniform() >= r * hit_chance) continue;
         collapse(static_cast<int>(id));
         ++taken;
     }
     for (size_t id = 0; id < agents_.size(); ++id) {
         if (founders_.people[id].dead) continue;
         const int x = static_cast<int>(std::floor(agents_[id].x)), y = static_cast<int>(std::floor(agents_[id].y));
-        const float r = risk_at(x, y, 2);
-        if (r <= 0.f || hazard_rng_.uniform() >= r * p_.avalanche_hit) continue;
-        kill(static_cast<int>(id), DeathCause::Avalanche);
+        const float r = risk_at(x, y, kind);
+        if (r <= 0.f || hazard_rng_.uniform() >= r * hit_chance) continue;
+        kill(static_cast<int>(id), kind == 4 ? DeathCause::Landslide : kind == 5 ? DeathCause::Rockfall : DeathCause::Avalanche);
         ++dead;
     }
-    if (taken > 0 || dead > 0) events_.push_back({tick_, EventKind::Avalanche, taken, dead});
+    const EventKind ek = kind == 4 ? EventKind::Landslide : kind == 5 ? EventKind::Rockfall : EventKind::Avalanche;
+    if (taken > 0 || dead > 0 || kind != 2) events_.push_back({tick_, ek, taken, dead});   // M36: jord- og steinskred meldes alltid
 }
 
 }  // namespace sots

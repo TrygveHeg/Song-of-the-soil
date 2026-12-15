@@ -28,6 +28,7 @@ func _init() -> void:
 	for n in v.get_layer_names():
 		assert(v.get_layer_image(n) != null)
 	assert(v.get_layer_names().has("flood_risk") and v.get_layer_names().has("avalanche_risk"))   # M17
+	assert(v.get_layer_names().has("surge_risk") and v.get_layer_names().has("slide_risk") and v.get_layer_names().has("rock_risk"))   # M36
 	# M3: objekter og bosetting
 	assert(v.get_object_image().get_format() == Image.FORMAT_R8)
 	var s := SotsSettlement.new()

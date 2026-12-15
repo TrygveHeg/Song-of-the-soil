@@ -130,6 +130,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M33 (prospektering): ferdig – halvparten av forekomstene er skjult; utforskeren ser spor, et skjerp finner dem.
 - M34 (båter og havfiske): ferdig – naust ved sjøen, båtene finner fiskebanken, skreisesong om vinteren.
 - M35 (flere husdyr): ferdig – geit, gris og hest, høstslakt, skinn fra slakt og jakt, klær av skinn.
+- M36 (flere naturfarer): ferdig – stormflo, jordskred og steinskred som dallag og hendelser; vollene verner også mot dem.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -344,6 +345,11 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   Extension: typer/bygg har `animal` ("ku"/"sau"/"geit"/"gris"/"hest", JSON `"animal"`), oversikten `goats/pigs/horses/hides/
   horse_bonus/goat_price/pig_price/horse_price`. GDScript: `ANIMAL_ONE/MANY/NOTE`, `horse_text`, `Item.HIDE/GOAT/PIG/HORSE`
   (atlaskolonne 17–20), `_draw_sty`. Lagringsformat 28 (22–27 lastes med 16 varer).
+  M36: `Valley::surge_risk`/`slide_risk`/`rock_risk` (fra `compute_hazards`, `HazardParams`, uten RNG). Faresorter 1 flom, 2 snøskred,
+  3 stormflo, 4 jordskred, 5 steinskred: `risk_grid(kind)`, `risk_at(x, y, kind)`, `guard_kind(kind)` (flomvoll 1+3, skredvoll 2+4+5).
+  `flood(styrke, vår, kind)`, `avalanche(kind)`; `hazard_day` trekker fortsatt bare fra `hazard_rng_`. Hendelser 36–38, `DeathCause`
+  7 jordskred, 8 steinskred. Extension: lagene i `SotsValley`, `get_hazard` har `surge/slide/rock`, oversikten `surge_exposed/
+  slide_exposed/rock_exposed`. Lagringsformatet er uendret.
   Livshistorie: `PersonLog` per person (`logs_`, lagres, hashes ikke): `done[JobKind]` (telles i `finish_work`), `carried[Good]`
   (`count_carry` etter hvert tick), `build_ticks`, `walked`, `events` (`LifeKind`, legges inn med `life(id, kind, a)`). Ny
   JobKind krever et navn i `kWork` i `get_life` (static_assert). GDScript: `show_life`, `show_graves`, `life_text`. Format 25.

@@ -7268,6 +7268,102 @@ static void test_hides_to_clothes() {
     CHECK(s.produced(Good::Clothes) >= 3 && s.consumed(Good::Hide) == s.produced(Good::Clothes) * 3 && s.books_ok());
 }
 
+// M36: farelagene for stormflo, jordskred og steinskred i syntetiske daler
+static void test_new_hazard_maps() {
+    {   // Hav i x < 10 (0 moh), landet stiger 0,4 m per rute: stormflo de første 7 rutene
+        Valley v = make_test_valley(120, 120);
+        for (int y = 0; y < 120; ++y)
+            for (int x = 0; x < 120; ++x) {
+                const bool sea = x < 10;
+                v.height_m(x, y) = sea ? 0.f : 0.4f * (x - 9);
+                if (sea) { v.ocean(x, y) = 1; v.ground(x, y) = kGOcean; }
+            }
+        compute_hazards(v);
+        CHECK(v.surge_risk(10, 50) > 0.8f && v.surge_risk(14, 50) > 0.f && v.surge_risk(18, 50) == 0.f);
+        CHECK(v.surge_risk(5, 50) == 0.f);   // havet selv
+        float sl = 0, rk = 0;
+        for (size_t i = 0; i < v.slide_risk.size(); ++i) { sl += v.slide_risk[i]; rk += v.rock_risk[i]; }
+        CHECK(sl == 0.f && rk == 0.f);   // slakt: ingen skred
+    }
+    for (int rock = 0; rock < 2; ++rock) {   // Bratt li i nord (y < 30): morene (jordskred) eller berg (steinskred)
+        Valley v = make_test_valley(120, 120);
+        for (int y = 0; y < 120; ++y)
+            for (int x = 0; x < 120; ++x) {
+                const bool steep = y < 30;
+                v.height_m(x, y) = steep ? 400.f - (rock ? 4.f : 1.8f) * y : (rock ? 280.f : 346.f) - 0.3f * (y - 30);
+                v.slope(x, y) = steep ? (rock ? 1.3f : 0.6f) : 0.1f;
+                v.ground(x, y) = steep ? (rock ? kGRock : kGMoraine) : kGMoraine;
+            }
+        compute_hazards(v);
+        const GridF& g = rock ? v.rock_risk : v.slide_risk;
+        const GridF& other = rock ? v.slide_risk : v.rock_risk;
+        float below = 0, far = 0, oth = 0;
+        for (int x = 0; x < 120; ++x) { below = std::max(below, g(x, 32)); far = std::max(far, g(x, 80)); }
+        for (size_t i = 0; i < other.size(); ++i) oth += other[i];
+        std::printf("%s: %.2f rett nedenfor lia\n", rock ? "steinskredfare" : "jordskredfare", below);
+        CHECK(below > 0.3f && far == 0.f && oth == 0.f);
+    }
+    // Ekte dal: lagene finnes
+    const Valley& r = valley42();
+    CHECK(r.surge_risk.size() == r.height_m.size() && r.slide_risk.size() == r.height_m.size() && r.rock_risk.size() == r.height_m.size());
+}
+
+// M36: stormflo skader som flom (eget lag, flomvollen verner), jord- og steinskred tar bygg og meldes
+static void test_new_hazards() {
+    PeopleData d = test_people_data();
+    Valley v = make_test_valley(160, 160);
+    v.t_winter = GridF(160, 160, 2.f);
+    v.surge_risk = GridF(160, 160, 0.f);
+    v.slide_risk = GridF(160, 160, 0.f);
+    v.rock_risk = GridF(160, 160, 0.f);
+    for (int y = 0; y < 160; ++y)
+        for (int x = 95; x < 115; ++x) { v.surge_risk(x, y) = 0.9f; v.slide_risk(x, y) = 0.9f; v.rock_risk(x, y) = 0.9f; }
+    Settlement s(share(std::move(v)), d, default_building_types(), 21, SettlementParams{});
+    CHECK(s.start(80, 80));
+    const int type = s.type_index("tommerhus");
+    const int house = make_done(s, "tommerhus", 100, 70, 0);
+    CHECK(house >= 0);
+    if (house < 0) return;
+    const auto& bh = s.buildings()[house];
+    const Settlement::Hazard hz = s.hazard_at(bh.x, bh.y, bh.w, bh.h);
+    CHECK(hz.surge > 0.89f && hz.slide > 0.89f && hz.rock > 0.89f && hz.flood == 0.f);
+    CHECK(s.overview().surge_exposed == 1 && s.overview().slide_exposed == 1 && s.overview().rock_exposed == 1);
+    CHECK(s.guard_ok(s.type_index("flomvoll"), 100, 90) && s.guard_ok(s.type_index("skredvoll"), 100, 90));
+    s.take_events();
+    s.flood(1.f, false, 3);
+    bool surge = false;
+    for (const Event& e : s.take_events()) surge = surge || (e.kind == EventKind::StormSurge && e.a == 1);
+    CHECK(surge && std::abs(s.buildings()[house].condition - 0.6f) < 1e-4f);
+    // Skred: med treffsjanse 1 tas huset, og hendelsen kommer
+    SettlementParams p;
+    p.slide_hit = 2.f;
+    p.rock_hit = 2.f;
+    Settlement s2(share([] {
+        Valley w = make_test_valley(160, 160);
+        w.t_winter = GridF(160, 160, 2.f);
+        w.slide_risk = GridF(160, 160, 0.f);
+        w.rock_risk = GridF(160, 160, 0.f);
+        for (int y = 0; y < 160; ++y)
+            for (int x = 95; x < 115; ++x) { w.slide_risk(x, y) = 0.9f; w.rock_risk(x, y) = 0.9f; }
+        return w;
+    }()), d, default_building_types(), 21, p);
+    CHECK(s2.start(80, 80));
+    const int h2 = make_done(s2, "tommerhus", 100, 70, 0);
+    const int h3 = make_done(s2, "tommerhus", 100, 100, 0);
+    s2.take_events();
+    s2.avalanche(4);
+    s2.avalanche(5);
+    int slides = 0, rocks = 0;
+    for (const Event& e : s2.take_events()) {
+        slides += e.kind == EventKind::Landslide;
+        rocks += e.kind == EventKind::Rockfall;
+    }
+    CHECK(slides == 1 && rocks == 1);
+    CHECK(s2.buildings()[h2].state == BuildingState::Removed && s2.buildings()[h3].state == BuildingState::Removed);
+    CHECK(s2.books_ok());
+    (void)type;
+}
+
 static void test_life_log() {
     PeopleData d = test_people_data();
     SettlementParams p = calm_params(12);
@@ -7605,6 +7701,8 @@ int main() {
     test_boats();
     test_more_animals();
     test_hides_to_clothes();
+    test_new_hazard_maps();
+    test_new_hazards();
     test_inherit_genome();
     test_birth();
     test_no_birth_without_bed();

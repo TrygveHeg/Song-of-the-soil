@@ -71,6 +71,9 @@ struct Valley {
     Grid<uint8_t> objects;       // trær og steinblokker (sots/objects.hpp)
     GridF flood_risk;            // M17: flomfare 0..1 (tom = ingen)
     GridF avalanche_risk;        // M17: rasfare 0..1 (tom = ingen)
+    GridF surge_risk;            // M36: stormflofare 0..1 (lav mark ved havet)
+    GridF slide_risk;            // M36: jordskredfare 0..1 (bratte løsmasser og løpet ned)
+    GridF rock_risk;             // M36: steinskredfare 0..1 (under bratt berg)
 
     std::vector<DepositSite> deposits;
     std::vector<RiverEntry> river_entries;
@@ -86,6 +89,15 @@ struct HazardParams {
     float release_slope = 0.6f, release_max_slope = 1.2f, release_snow = 0.25f, release_max_trees = 0.3f, full_snow = 0.6f;
     float runout_slope = 0.25f, load_scale = 0.05f, spread = 0.6f;
     int runout_tiles = 10, max_run = 300;
+    // M36: stormflo – lav mark inntil surge_rise m over havet innen surge_reach ruter
+    float surge_rise = 3.f;
+    int surge_reach = 10;
+    // M36: jordskred – løsmasser med helning slide_slope..slide_max_slope og skog under slide_max_trees, løpet ned
+    float slide_slope = 0.22f, slide_max_slope = 1.0f, slide_max_trees = 0.4f, slide_load_scale = 0.08f;
+    int slide_run = 80;
+    // M36: steinskred – berg brattere enn rock_slope; steinene ruller høyst rock_run ruter ned
+    float rock_slope = 0.6f, rock_load_scale = 0.15f;
+    int rock_run = 12;
 };
 void compute_hazards(Valley& v, const HazardParams& p = HazardParams());
 

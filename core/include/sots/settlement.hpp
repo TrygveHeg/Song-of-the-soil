@@ -119,6 +119,7 @@ struct Overview {
     int moved_in_year = 0, moved_out_year = 0;   // M16: personer i år
     int unhappy_households = 0;          // M16: husholdninger med unhappy_days > 0
     int flood_exposed = 0, avalanche_exposed = 0;   // M17: ferdige bygg med fare over 0,1
+    int surge_exposed = 0, slide_exposed = 0, rock_exposed = 0;   // M36
     int year_kind = 1;                   // M18: YearKind
     float explored_share = 0;            // M22: kjent andel av dalens celler
     int unburied = 0, rotting = 0, buried = 0;   // M23: lik som ligger ute, av dem som råtner, og gravlagte
@@ -187,7 +188,9 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  ProspectEmpty = 32 /* M33: skjerpet fant ingenting, a = bygg */,
                                  BankFound = 33 /* M34: båtene fant fiskebanken, a = kvalitet i % */,
                                  SkreiArrived = 34 /* M34: skreien er kommet, a = bygg */,
-                                 Slaughtered = 35 /* M35: høstslakt, a = dyr, b = kjøtt */ };
+                                 Slaughtered = 35 /* M35: høstslakt, a = dyr, b = kjøtt */,
+                                 StormSurge = 36 /* M36: stormflo, som 16 */, Landslide = 37 /* M36: som 18 */,
+                                 Rockfall = 38 /* M36: som 18 */ };
 struct Event { int64_t tick; EventKind kind; int a, b; };
 
 // Årstider (M5): vår dag 0–59, sommer 60–149, høst 150–209, vinter 210–364. Dag 0 = første vårdag.
@@ -279,6 +282,10 @@ struct SettlementParams {
     int flood_spring_first = 30, flood_spring_last = 59, flood_rain_streak = 5, avalanche_streak = 2;
     float flood_spring_per_day = 0.012f, flood_rain_per_day = 0.05f, flood_min_strength = 0.4f, flood_damage = 0.4f;
     float avalanche_per_day = 0.06f, avalanche_hit = 0.3f;
+    // M36: stormflo (høst/vinter, regn minst surge_streak dager), jordskred (ikke vinter, regn minst slide_streak dager),
+    // steinskred (vår, første dag med plussgrader etter frost); sjanse per dag og treffsjanse × fare
+    float surge_per_day = 0.04f, slide_per_day = 0.05f, rock_per_day = 0.3f, slide_hit = 0.3f, rock_hit = 0.15f;
+    int surge_streak = 2, slide_streak = 4;
     float guard_factor = 0.25f;   // M19: andel av faren som er igjen innenfor en volls rekkevidde
     // M18: uår – sjanser per år (fra år 1), vårforsinkelse og frostforskyvning i dager, avlingsfaktor
     float good_year_chance = 0.2f, bad_year_chance = 0.2f, good_yield = 1.2f, bad_yield = 0.7f;
@@ -441,16 +448,19 @@ public:
     int immigrate(int house);                         // ny husholdning i huset; gir husholdningens id
     int moved_in_year() const { return moved_in_year_; }
     // M17: naturfarer (settlement_hazards.cpp). hazard_at: største flom- og rasfare i fotavtrykket (0 uten farelag)
-    struct Hazard { float flood = 0, avalanche = 0; };
+    struct Hazard { float flood = 0, avalanche = 0, surge = 0, slide = 0, rock = 0; };   // M36: stormflo, jord- og steinskred
     Hazard hazard_at(int x, int y, int w, int h) const;   // M19: med vern fra voller
-    // M19: voller. kind 1 = flom, 2 = ras. guarded: innenfor rekkevidden til en ferdig voll av slaget;
+    // M19: voller. kind 1 = flom, 2 = ras (M36: 3 stormflo, 4 jordskred, 5 steinskred; flomvollen verner mot 1 og 3,
+    // skredvollen mot 2, 4 og 5). guarded: innenfor rekkevidden til en ferdig voll av slaget;
     // risk_at: dalens fare (× guard_factor om vernet); guard_ok: vollens fotavtrykk har faren (sann for andre typer)
     bool guarded(int x, int y, int kind) const;
     float risk_at(int x, int y, int kind) const;
     bool guard_ok(int type, int x, int y, int w = -1, int h = -1) const;
     void hazard_day();
-    void flood(float strength, bool spring);
-    void avalanche();
+    void flood(float strength, bool spring, int kind = 1);   // M36: kind 3 = stormflo
+    void avalanche(int kind = 2);                            // M36: kind 4 = jordskred, 5 = steinskred
+    static int guard_kind(int kind) { return kind == 1 || kind == 3 ? 1 : 2; }   // M36: vollen som verner
+    const GridF& risk_grid(int kind) const;                  // M36
     // M18: årets karakter (settlement_year.cpp). sow_start_day: årets såstart; frost_day_of: årets frostdag for
     // åker/slåtteng; year_yield: avlingsfaktor
     YearKind year_kind() const { return year_kind_; }
@@ -775,6 +785,7 @@ private:
     Pcg32 migrate_rng_;              // M16: egen generator for innflytting
     Pcg32 hazard_rng_;               // M17: egen generator for flom og skred
     bool has_flood_ = false, has_avalanche_ = false;   // M17: dalen har farelag med fare (regnes fra dalen)
+    bool has_surge_ = false, has_slide_ = false, has_rock_ = false;   // M36
     Pcg32 year_rng_;                 // M18: egen generator for årets karakter
     Pcg32 gene_rng_;                 // M32: mutasjoner (lagres, hashes)
     YearKind year_kind_ = YearKind::Normal;

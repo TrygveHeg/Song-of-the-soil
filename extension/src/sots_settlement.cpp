@@ -17,7 +17,7 @@ const char* kStateNames[] = {"ledig", "venter på vei", "går", "arbeider", "dø
 const char* kSeasonNames[] = {"vår", "sommer", "høst", "vinter"};
 const int kSeasonStart[] = {0, 60, 150, 210};
 const char* kSeasonEvents[] = {"Våren er kommet", "Sommeren er kommet", "Høsten er kommet", "Vinteren er kommet"};
-const char* kDeathCauses[] = {"", "sult", "kulde", "sult og kulde", "alderdom", "flyttet", "snøskred"};   // M16: flyttet, M17: snøskred
+const char* kDeathCauses[] = {"", "sult", "kulde", "sult og kulde", "alderdom", "flyttet", "snøskred", "jordskred", "steinskred"};   // M36   // M16: flyttet, M17: snøskred
 const char* kGoodKeys[] = {"tommer", "ved", "korn", "stein", "hoy", "ost", "gras", "fisk", "mel", "bord", "myrmalm", "jern", "kjott", "lin", "klaer", "ull", "skinn"};
 // M35: dyreartene (sots::Animal): nøkkel, entall, flertall, unge (entall/flertall), bygg
 const char* kAnimalKeys[] = {"ku", "sau", "geit", "gris", "hest"};
@@ -277,6 +277,9 @@ Dictionary SotsSettlement::get_overview() const {
     d["horse_price"] = sim_->params().horse_price;
     d["flood_exposed"] = o.flood_exposed;           // M17
     d["avalanche_exposed"] = o.avalanche_exposed;
+    d["surge_exposed"] = o.surge_exposed;           // M36
+    d["slide_exposed"] = o.slide_exposed;
+    d["rock_exposed"] = o.rock_exposed;
     return d;
 }
 
@@ -996,6 +999,9 @@ Dictionary SotsSettlement::get_hazard(int x, int y, int w, int h) const {
     const sots::Settlement::Hazard hz = ready() ? sim_->hazard_at(x, y, w, h) : sots::Settlement::Hazard{};
     d["flood"] = hz.flood;
     d["avalanche"] = hz.avalanche;
+    d["surge"] = hz.surge;   // M36
+    d["slide"] = hz.slide;
+    d["rock"] = hz.rock;
     return d;
 }
 
@@ -1342,8 +1348,10 @@ Array SotsSettlement::take_events() {
                 break;
             }
             case sots::EventKind::SpringFlood:   // M17
-            case sots::EventKind::RainFlood: {
-                text = String::utf8(e.kind == sots::EventKind::SpringFlood ? "Vårflom" : "Flom etter regnet");
+            case sots::EventKind::RainFlood:
+            case sots::EventKind::StormSurge: {   // M36
+                text = String::utf8(e.kind == sots::EventKind::SpringFlood ? "Vårflom"
+                                    : e.kind == sots::EventKind::StormSurge ? "Stormflo" : "Flom etter regnet");
                 if (e.a == 0 && e.b == 0) text += String::utf8(" – ingen skade i bygda");
                 else text += String::utf8(": ") + String::num_int64(e.a) + String::utf8(" bygg skadet, ") +
                              String::num_int64(e.b) + String::utf8(" åkerruter tapt");
@@ -1429,8 +1437,11 @@ Array SotsSettlement::take_events() {
                                              : "Våren kommer sent – det ser ut til å bli et uår");
                 break;
             case sots::EventKind::Avalanche:
-                text = String::utf8("Snøskred: ") + String::num_int64(e.a) + String::utf8(" bygg tatt, ") +
-                       String::num_int64(e.b) + String::utf8(" omkom");
+            case sots::EventKind::Landslide:   // M36
+            case sots::EventKind::Rockfall:
+                text = String::utf8(e.kind == sots::EventKind::Landslide ? "Jordskred" : e.kind == sots::EventKind::Rockfall ? "Steinskred" : "Snøskred");
+                if (e.a == 0 && e.b == 0) text += String::utf8(" – ingen skade i bygda");
+                else text += String::utf8(": ") + String::num_int64(e.a) + String::utf8(" bygg tatt, ") + String::num_int64(e.b) + String::utf8(" omkom");
                 break;
         }
         Dictionary d;
@@ -1468,7 +1479,7 @@ String SotsSettlement::get_place_reason(const String& type_id, int x, int y, int
     }
     if (!sim_->field_ok(t, x, y, w, h)) return String::utf8("for kort vekstsesong");
     if (!sim_->guard_ok(t, x, y, w, h))   // M19
-        return String::utf8(bt.guard == 1 ? "ingen flomfare her" : "ingen rasfare her");
+        return String::utf8(bt.guard == 1 ? "ingen flom- eller stormflofare her" : "ingen rasfare her");
     if (!sim_->fishery_ok(t, x, y, w, h))   // M14
         return String::utf8(bt.hunt ? "for lite vilt her (%d %%) – elg og rein i utforsket land" : "for lite fiskevann her (%d %%)") %
                Array::make(static_cast<int>(std::lround(sim_->fishing_water(t, x, y, w, h).richness * 100)));

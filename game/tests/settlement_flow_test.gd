@@ -382,6 +382,7 @@ func _initialize() -> void:
 	assert(view.hazard_text({"flood": 0.6, "avalanche": 0.3}) == "Flomfare 60 %, rasfare 30 %")
 	assert(view.hazard_text({"flood": 0.0, "avalanche": 0.2}) == "Rasfare 20 %")
 	assert(view.hazard_text({"flood": 0.01, "avalanche": 0.0}) == "")
+	assert(view.hazard_text({"surge": 0.5, "rock": 0.2}) == "Stormflofare 50 %, steinskredfare 20 %")   # M36
 	assert(view.overview_text().contains("I fareområder"))
 	# M19: voller i byggpanelet
 	assert(view.guard_lines({"guard": "flom", "guard_reach": 6}) == ["Verner mot flom innen 6 ruter"])
