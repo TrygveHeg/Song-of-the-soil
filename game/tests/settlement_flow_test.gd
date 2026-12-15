@@ -47,6 +47,23 @@ func _initialize() -> void:
 	var view := _make_view(w)
 	await process_frame
 
+	# Overlegg i farger med tegnforklaring: kodelag gir en farge per kategori, ressurslag skyggelegger ukjent land
+	view.overlay_pick.select(1)   # Grunntype
+	view._update_overlay()
+	var ng: int = view.valley.get_ground_names().size()
+	assert(view.overlay.visible and view.legend.visible)
+	assert(view.overlay.material.get_shader_parameter("categories") == ng)
+	assert(view.legend.get_child(0).get_child_count() == 2 * ng)
+	for i in view.OVERLAYS.size():
+		if view.OVERLAYS[i][1] == "stone":
+			view.overlay_pick.select(i)
+	view._update_overlay()
+	assert(view.overlay.material.get_shader_parameter("use_mask") == true)
+	assert(view.legend.get_child_count() == 2)   # fargestripe + lo/hi
+	view.overlay_pick.select(0)
+	view._update_overlay()
+	assert(not view.overlay.visible and not view.legend.visible)
+
 	assert(view.settle_at(Vector2i(500, 500)))
 	view.set_speed(10)
 	for i in 600:

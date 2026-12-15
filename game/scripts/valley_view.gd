@@ -25,32 +25,36 @@ signal settle_requested(tile: Vector2i)            # M20: «Bosett» mens bygda 
 signal settled                                     # M38: dalen har fått en bygd (grunnlagt eller lastet)
 signal ticked(n: int)                              # M38: klokka gikk n tick (de andre bygdene går i takt)
 
+## Overlegg: [visningsnavn, lag, lo, hi, stil] – stilen er en fargeskala eller «kat:…» for kodelag (overlay_style.gd)
 const OVERLAYS := [
-	["Ingen", "", 0.0, 1.0],
-	["Høyde (moh)", "height_m", 0.0, 1500.0],
-	["Helning", "slope", 0.0, 1.0],
-	["Fruktbarhet", "fertility", 0.0, 1.0],
-	["Jorddybde", "soil_depth", 0.0, 1.0],
-	["Skogtetthet", "tree_density", 0.0, 1.0],
-	["Vekstsesong (dager)", "grow_days", 0.0, 200.0],
-	["Snømengde", "snow", 0.0, 1.0],
-	["Vannføring", "flow", 0.0, 50.0],
-	["Stein", "stone", 0.0, 1.0],
-	["Torv", "peat", 0.0, 1.0],
-	["Forekomster (rikhet)", "deposit_richness", 0.0, 1.0],
-	["Fisk", "fish", 0.0, 1.0],
-	["Rein", "reindeer", 0.0, 1.0],
-	["Elg", "elk", 0.0, 1.0],
-	["Flomfare", "flood_risk", 0.0, 1.0],      # M17
-	["Rasfare", "avalanche_risk", 0.0, 1.0],
-	["Stormflofare", "surge_risk", 0.0, 1.0],   # M36
-	["Jordskredfare", "slide_risk", 0.0, 1.0],
-	["Steinskredfare", "rock_risk", 0.0, 1.0],
-	["Vannkraft", "waterpower", 0.0, 0.5],     # M26: fall × vannføring i bekker og elver
+	["Ingen", "", 0.0, 1.0, ""],
+	["Grunntype", "ground", 0.0, 10.0, "kat:ground"],
+	["Vegetasjon", "vegetation", 0.0, 7.0, "kat:vegetation"],
+	["Høyde (moh)", "height_m", 0.0, 1500.0, "hoyde"],
+	["Helning", "slope", 0.0, 1.0, "helning"],
+	["Fruktbarhet", "fertility", 0.0, 1.0, "gronn"],
+	["Jorddybde", "soil_depth", 0.0, 1.0, "mengde"],
+	["Skogtetthet", "tree_density", 0.0, 1.0, "gronn"],
+	["Vekstsesong (dager)", "grow_days", 0.0, 200.0, "gronn"],
+	["Snømengde", "snow", 0.0, 1.0, "vann"],
+	["Vannføring", "flow", 0.0, 50.0, "vann"],
+	["Stein", "stone", 0.0, 1.0, "mengde"],
+	["Torv", "peat", 0.0, 1.0, "mengde"],
+	["Forekomster (rikhet)", "deposit_richness", 0.0, 1.0, "mengde"],
+	["Fisk", "fish", 0.0, 1.0, "mengde"],
+	["Rein", "reindeer", 0.0, 1.0, "mengde"],
+	["Elg", "elk", 0.0, 1.0, "mengde"],
+	["Flomfare", "flood_risk", 0.0, 1.0, "fare"],      # M17
+	["Rasfare", "avalanche_risk", 0.0, 1.0, "fare"],
+	["Stormflofare", "surge_risk", 0.0, 1.0, "fare"],   # M36
+	["Jordskredfare", "slide_risk", 0.0, 1.0, "fare"],
+	["Steinskredfare", "rock_risk", 0.0, 1.0, "fare"],
+	["Vannkraft", "waterpower", 0.0, 0.5, "mengde"],     # M26: fall × vannføring i bekker og elver
 ]
 ## M22: lag som bare vises der bygda har utforsket (ukjent land skyggelegges)
 const RESOURCE_LAYERS := ["stone", "peat", "deposit_richness", "fish", "reindeer", "elk"]
-const MASK_SHADER := preload("res://shaders/explored_mask.gdshader")
+const OverlayStyle := preload("res://scripts/overlay_style.gd")
+var legend: VBoxContainer   # tegnforklaringen under overleggsvalget
 var _explored_share := -1.0   # M22: sist viste utforskede andel (endring → tegn overlegg og forekomster på nytt)
 
 const TICKS_PER_SECOND := 20      # samme som sots::kTicksPerSecond
@@ -266,6 +270,10 @@ func _ready() -> void:
 	for o in OVERLAYS:
 		overlay_pick.add_item(o[0])
 	overlay_pick.item_selected.connect(func(_i): _update_overlay())
+	legend = VBoxContainer.new()
+	legend.visible = false
+	overlay_pick.get_parent().add_child(legend)
+	overlay_pick.get_parent().move_child(legend, overlay_pick.get_index() + 1)
 	$UI/Panel/VBox/Back.pressed.connect(leave_to_map)
 	markers.draw.connect(_draw_markers)
 	settle_button.pressed.connect(func():
@@ -2493,16 +2501,29 @@ func _rebuild_family_buttons() -> void:
 
 func _update_overlay() -> void:
 	var o: Array = OVERLAYS[overlay_pick.selected]
+	var names := overlay_names(o)
+	OverlayStyle.fill_legend(legend, o, names)
 	if o[1] == "":
 		overlay.visible = false
 		return
 	overlay.texture = ImageTexture.create_from_image(valley.get_layer_preview(o[1], o[2], o[3]))
-	overlay.material = _explored_material() if o[1] in RESOURCE_LAYERS else null
+	var m := OverlayStyle.material(o, names)
+	if o[1] in RESOURCE_LAYERS:
+		_add_explored_mask(m)
+	overlay.material = m
 	overlay.visible = true
 
 
+## Navnene på kategoriene i et kodelag (tom for fargeskalaer)
+func overlay_names(o: Array) -> PackedStringArray:
+	match o[4]:
+		"kat:ground": return valley.get_ground_names()
+		"kat:vegetation": return valley.get_vegetation_names()
+	return PackedStringArray()
+
+
 ## M22: masken for ressurslagene – kjent-kartet til bygda, eller helt ukjent før bosetting
-func _explored_material() -> ShaderMaterial:
+func _add_explored_mask(m: ShaderMaterial) -> void:
 	var cell := 10
 	var img: Image = null
 	if settlement != null:
@@ -2512,12 +2533,10 @@ func _explored_material() -> ShaderMaterial:
 		img = Image.create(1, 1, false, Image.FORMAT_L8)
 		img.fill(Color.WHITE if neighbour_known else Color.BLACK)   # M37: utforsket nabodal
 		cell = maxi(valley.get_width(), valley.get_height())
-	var m := ShaderMaterial.new()
-	m.shader = MASK_SHADER
+	m.set_shader_parameter("use_mask", true)
 	m.set_shader_parameter("explored", ImageTexture.create_from_image(img))
 	m.set_shader_parameter("cells_uv", Vector2(float(valley.get_width()) / (img.get_width() * cell),
 		float(valley.get_height()) / (img.get_height() * cell)))
-	return m
 
 
 ## M37: bitsettet av nabodaler som finnes (retning i NEIGHBOUR_DIRS)
@@ -2586,7 +2605,7 @@ func _check_explored() -> void:
 	_explored_share = share
 	_update_info()
 	markers.queue_redraw()
-	if overlay.visible and overlay.material != null:
+	if overlay.visible and OVERLAYS[overlay_pick.selected][1] in RESOURCE_LAYERS:
 		_update_overlay()
 
 

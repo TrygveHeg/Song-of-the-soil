@@ -12,27 +12,30 @@ extends Node2D
 
 const TILE_PX := 4  # skjermpiksler per rute ved zoom 1
 
-# Overlegg: [visningsnavn, lag, lo, hi]
+# Overlegg: [visningsnavn, lag, lo, hi, stil] – stilen er en fargeskala eller «kat:…» for kodelag (overlay_style.gd)
 const OVERLAYS := [
-	["Ingen", "", 0.0, 1.0],
-	["Høyde (moh)", "elev_m", 0.0, 2000.0],
-	["Helning", "slope", 0.0, 0.8],
-	["Nedbør", "precip", 0.0, 1.0],
-	["Vintertemperatur", "t_winter", -20.0, 5.0],
-	["Sommertemperatur", "t_summer", 0.0, 18.0],
-	["Vekstsesong (dager)", "grow_days", 0.0, 200.0],
-	["Snømengde", "snow", 0.0, 1.0],
-	["Kystklima", "maritime", 0.0, 1.0],
-	["Vannføring", "flow", 0.0, 2000.0],
-	["Fruktbarhet", "fertility", 0.0, 1.0],
-	["Dyrkbarhet", "farmable", 0.0, 1.0],
-	["Skogtetthet", "forest_density", 0.0, 1.0],
-	["Vannkraft", "hydro", 0.0, 1.0],
-	["Regioner", "region", 0.0, 4.0],
-	["Bergart", "geology", 0.0, 5.0],
-	["Fjordgraving", "fjord_carve", 0.0, 0.5],
-	["Spillbart område", "playable", 0.0, 1.0],
+	["Ingen", "", 0.0, 1.0, ""],
+	["Biomer", "biome", 0.0, 10.0, "kat:biome"],
+	["Regioner", "region", 0.0, 4.0, "kat:region"],
+	["Bergart", "geology", 0.0, 5.0, "kat:rock"],
+	["Høyde (moh)", "elev_m", 0.0, 2000.0, "hoyde"],
+	["Helning", "slope", 0.0, 0.8, "helning"],
+	["Nedbør", "precip", 0.0, 1.0, "vann"],
+	["Vintertemperatur (°C)", "t_winter", -20.0, 5.0, "temperatur"],
+	["Sommertemperatur (°C)", "t_summer", 0.0, 18.0, "temperatur"],
+	["Vekstsesong (dager)", "grow_days", 0.0, 200.0, "gronn"],
+	["Snømengde", "snow", 0.0, 1.0, "vann"],
+	["Kystklima", "maritime", 0.0, 1.0, "mengde"],
+	["Vannføring", "flow", 0.0, 2000.0, "vann"],
+	["Fruktbarhet", "fertility", 0.0, 1.0, "gronn"],
+	["Dyrkbarhet", "farmable", 0.0, 1.0, "gronn"],
+	["Skogtetthet", "forest_density", 0.0, 1.0, "gronn"],
+	["Vannkraft", "hydro", 0.0, 1.0, "mengde"],
+	["Fjordgraving", "fjord_carve", 0.0, 0.5, "mengde"],
+	["Spillbart område", "playable", 0.0, 1.0, "ja_nei"],
 ]
+const OverlayStyle := preload("res://scripts/overlay_style.gd")
+var legend: VBoxContainer   # tegnforklaringen under overleggsvalget
 
 const VALLEY_SCENE := preload("res://scenes/valley_view.tscn")
 const UiDrag := preload("res://scripts/ui_drag.gd")
@@ -82,6 +85,10 @@ func _ready() -> void:
 		overlay_pick.add_item(o[0])
 	UiDrag.make_draggable($UI/Panel)
 	overlay_pick.item_selected.connect(func(_i): _update_overlay())
+	legend = VBoxContainer.new()
+	legend.visible = false
+	overlay_pick.get_parent().add_child(legend)
+	overlay_pick.get_parent().move_child(legend, overlay_pick.get_index() + 1)
 	show_markers.toggled.connect(func(on): markers.visible = on)
 	markers.draw.connect(_draw_markers)
 	terrain.scale = Vector2(TILE_PX, TILE_PX)
@@ -223,11 +230,23 @@ func _show_world(ms: int) -> void:
 
 func _update_overlay() -> void:
 	var o: Array = OVERLAYS[overlay_pick.selected]
+	var names := overlay_names(o)
+	OverlayStyle.fill_legend(legend, o, names)
 	if o[1] == "":
 		overlay.visible = false
 		return
 	overlay.texture = ImageTexture.create_from_image(world.get_layer_preview(o[1], o[2], o[3]))
+	overlay.material = OverlayStyle.material(o, names)
 	overlay.visible = true
+
+
+## Navnene på kategoriene i et kodelag (tom for fargeskalaer)
+func overlay_names(o: Array) -> PackedStringArray:
+	match o[4]:
+		"kat:biome": return world.get_biome_names()
+		"kat:region": return world.get_region_names()
+		"kat:rock": return world.get_rock_names()
+	return PackedStringArray()
 
 
 func _draw_markers() -> void:

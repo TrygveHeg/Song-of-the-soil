@@ -14,9 +14,12 @@ Referanse for kartformlene: `prototype/mapgen.py`.
        pausemenyen bruker den. Bygda går videre mens en nabodal lages.)* Gjenstår: lasting fra hovedmenyen og lagringer
        fra et annet kart lager fortsatt kart og dal i hovedtråden; ekte prosent ville kreve fremdrift fra core.
 2. [ ] Grunnformer og spesialformasjoner fra JSON (`game/data/shapes.json`), så de kan justeres uten kompilering.
-3. [ ] Fargeskalaer på overleggene (nå gråtoner): en shader som tar `get_layer_image()` (FORMAT_RF) og en
-       fargegradient.
-4. [ ] Tegnforklaring for biomer, regioner, grunntyper og vegetasjon.
+3. [x] **Fargeskalaer på overleggene.** *(Gjort: `shaders/overlay.gdshader` slår gråtonen opp i en fargeskala
+   (mengde, høyde, temperatur, vann, grønn, fare, helning, ja/nei) eller én farge per kode; ressurslagene skyggelegger
+   ukjent land i samme shader. Fargene står i `scripts/overlay_style.gd`.)*
+4. [x] **Tegnforklaring.** *(Gjort: under overleggsvalget vises en fargestripe med lav/høy verdi, eller fargeruter med
+   navn for biomer, regioner og bergarter på kartet og grunntyper og vegetasjon i dalen – alle fem er nye eller
+   fargelagte overlegg.)*
 5. [ ] Spillbarhetskontroll for dalen: nok dyrkbar jord, skog og vann nær midten når dalen er et foreslått startsted.
 6. [ ] Visuelt: bratte fjordlier får litt stripete bekkemønster; strandsonen kan bli finere.
 7. [ ] Utzoomet trelag: tone etter tetthet med mipmaps i stedet for én rute per piksel (kan flimre ved panorering).

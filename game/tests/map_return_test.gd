@@ -27,6 +27,14 @@ func _run() -> void:
 	var starts: Array = w.get_start_sites()
 	var cell := Vector2i(starts[0]["x"], starts[0]["y"])
 	var other := Vector2i(starts[1]["x"], starts[1]["y"])
+	# Biomer i farger med tegnforklaring
+	map.overlay_pick.select(1)
+	map._update_overlay()
+	assert(map.overlay.visible and map.legend.visible)
+	assert(map.legend.get_child(0).get_child_count() == 2 * w.get_biome_names().size())
+	map.overlay_pick.select(0)
+	map._update_overlay()
+	assert(not map.legend.visible)
 	await map.open_cell_bg(cell)   # dalen lages i bakgrunnen (ventevindu), så åpnes den
 	var view: Node = map._valley_view
 	assert(map._valley_cache.is_empty() and not map.busy)

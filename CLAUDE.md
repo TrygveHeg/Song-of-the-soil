@@ -50,7 +50,7 @@ game/          Godot-prosjektet (åpne game/project.godot)
   data/          names.json, traits.json, genes.json, buildings.json (byggtyper, M4),
                  goods.json (varer, M5)
   shaders/       objects.gdshader – trær og steinblokker, people.gdshader – folk (grafikk 1),
-                 explored_mask.gdshader – ukjent land i ressursoverleggene (M22),
+                 overlay.gdshader – overleggene i farger, ukjent land i ressursoverleggene (M22),
                  terrain.gdshader – bakketeksturer i dalen (grafikk 2)
   assets/        objects_atlas.png (trær og steinblokker, tools/blender/build_trees.py), roofs/ (tak, build_roofs.py),
                  people_atlas.png og ui/ (panel, knapper, theme.tres = prosjektets tema) fra Blender
@@ -252,7 +252,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   (gir hendelse 21 `Discovery`, a = indeks i `Valley::deposits`), `job_explore` (`Job::dest_building` = celleindeks),
   `explore_blocked_` (avledet). Typen `utforskerbu` er nr. 17 (`explorer`). Extension: `get_explored_image()` (L8, én
   piksel per celle), `get_explore_cell()`, `is_explored`, `get_known_deposits()`, oversikten `explored_share`.
-  GDScript: `RESOURCE_LAYERS` maskeres med `shaders/explored_mask.gdshader`; `known_deposits()`, `tile_explored()`.
+  GDScript: `RESOURCE_LAYERS` maskeres med `use_mask` i `shaders/overlay.gdshader` (`_add_explored_mask`); `known_deposits()`, `tile_explored()`.
   Lagringsformat 14 (eldre lagringer med færre byggtyper lastes). Byggemenyen er en `GridContainer` med to kolonner.
   Kartet lages i hovedmenyen («Nytt spill»: seed, grunnform, øygruppe, forhåndsvisning); `main_menu.start_new` gir
   kartvisningen `given_world`, `world_seed`, `world_options`. Kartvisningen har ingen kartkontroller; `generate_world`
@@ -402,6 +402,9 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   har `horse_order/horse_price/horses/has_stall`, bygg `glass/glass_need/windows/stove/fine`, typer `cost_planks/fine`, oversikten
   `houses_done/houses_windows/houses_stove/mowers/money`. GDScript: `home_lines`, `home_text`, `horse_order_text`, `set_horse_order`,
   `Item.GLASS/STOVE/MOWER` (atlaskolonne 21–23). Lagringsformat 32 (28–31 lastes med 17 varer).
+  Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
+  `kat:<nøkkel>` (`CATEGORY_COLORS`, navnene fra `overlay_names(o)`). `OverlayStyle.material(o, navn)` og `fill_legend(legend, o, navn)`.
+  Kodelag må ha `hi` = antall kategorier − 1.
   Bakgrunn: `scripts/bg_task.gd` (`BG_TASK.run(host, callable, tekst)` → await, tråd + ventevindu). `map_view` har
   `_valley_cache`/`_valley(x, y)`/`prepare_valleys(cells)` og `open_cell_bg`/`open_saved_bg`/`open_neighbour_bg` (UI-veiene;
   `busy` stenger klikk); de synkrone `open_cell`/`open_saved`/`open_neighbour` brukes av testene. Hovedmenyen: `make_preview_bg`.
