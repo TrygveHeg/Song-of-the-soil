@@ -42,8 +42,10 @@ Referanse for kartformlene: `prototype/mapgen.py`.
 12. [ ] Steinbrudd tømmes ikke; steinverdien er fast.
 
 ### Folk og familier
-13. [ ] Innavlsrisiko (søskenbarn og nærmere).
-14. [ ] Grunnleggersøsken kan få samme fornavn.
+13. [x] **Innavlsrisiko.** *(Gjort: søskenbarn kan gifte seg og innavlen følger av genene (M32); nærmere slekt, nå også
+    onkel/tante og nevø/niese, gifter seg ikke – `sots::close_kin` i people.cpp.)*
+14. [x] **Like fornavn i en husstand.** *(Gjort: `unique_names` gir den siste av to like neste navn i lista, uten nye
+    trekk, for grunnleggere og nykommere.)*
 
 ### Lagring
 15. [ ] Flere lagringer med navn; lagre kontinentkartets visning.

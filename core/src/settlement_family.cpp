@@ -123,18 +123,7 @@ void Settlement::give_birth(int mother) {
 }
 
 // ---- Partnere --------------------------------------------------------------------------
-bool Settlement::close_kin(int a, int b) const {
-    if (a == b) return true;
-    const Person& x = founders_.people[a];
-    const Person& y = founders_.people[b];
-    auto parent_of = [](const Person& child, int p) { return p >= 0 && (child.mother == p || child.father == p); };
-    if (parent_of(x, b) || parent_of(y, a)) return true;
-    for (int g : {x.mother, x.father})  // besteforelder
-        if (g >= 0 && parent_of(founders_.people[g], b)) return true;
-    for (int g : {y.mother, y.father})
-        if (g >= 0 && parent_of(founders_.people[g], a)) return true;
-    return (x.mother >= 0 && x.mother == y.mother) || (x.father >= 0 && x.father == y.father);
-}
+bool Settlement::close_kin(int a, int b) const { return sots::close_kin(founders_.people, a, b); }
 
 bool Settlement::unmarried(int id) const {
     const Person& p = founders_.people[id];

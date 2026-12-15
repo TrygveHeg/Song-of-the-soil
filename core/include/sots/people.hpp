@@ -96,4 +96,8 @@ std::vector<Person> generate_newcomers(const PeopleData& data, int64_t now_tick,
 // Grunnleggerne av en bosetting: count personer i 10–14 husholdninger
 Founders generate_founders(const PeopleData& data, int count, int64_t now_tick, Pcg32& rng);
 
+// For nær slekt til å gifte seg: forelder/barn, besteforelder/barnebarn, søsken (felles forelder) og
+// onkel/tante–nevø/niese. Søskenbarn kan gifte seg (designdokumentet); innavlen følger da av genene (M32).
+bool close_kin(const std::vector<Person>& people, int a, int b);
+
 }  // namespace sots

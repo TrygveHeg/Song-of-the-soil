@@ -759,7 +759,7 @@ public:
     std::vector<int> siblings(int id) const;          // felles forelder, id-rekkefølge
     int beds_free(int household) const;               // -1 uten hus; ellers husets house_beds_free (M21: med innerster)
     void debug_set_age(int id, double life_years);    // bare for tester
-    bool close_kin(int a, int b) const;               // forelder/barn, besteforelder/barnebarn, felles forelder
+    bool close_kin(int a, int b) const;               // sots::close_kin (people.hpp): også onkel/tante, ikke søskenbarn
     bool unmarried(int id) const;                     // lever og har ingen levende partner
     bool has_trait(int id, int trait) const;
     // M7: oversikt (settlement_needs.cpp)

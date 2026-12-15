@@ -212,6 +212,7 @@ Et **kompakt, oppdiktet kontinent** inspirert av norske landskap, ikke en kopi a
   og blir seinere frisk), hårfarge og øyefarge. Grunnleggerne og innflytterne trekker anleggene etter frekvenser som
   varierer med regionen (Nordkysten mørkere, Fjordlandet flere rødhårede). Ved hver fødsel kan et anlegg mutere (sjelden).
   Søskenbarn kan gifte seg; i en liten bygd blir arvelig svakhet da vanligere – innavlsrisikoen følger av genene selv.
+  Nærmere slekt (søsken, foreldre, besteforeldre, onkel/tante og nevø/niese) gifter seg ikke.
 
 ## Vær, høyonn og byggeskikk
 

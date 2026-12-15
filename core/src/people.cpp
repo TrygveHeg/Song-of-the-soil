@@ -92,6 +92,28 @@ namespace {
 
 enum class HouseType { Family, Single, Elders };
 
+// Ingen i samme husstand får samme fornavn: den siste av to like får neste navn i lista (uten trekk, så resten
+// av grunnleggerne blir som før). Foreldrene står først i husstanden, så det er barnet som får nytt navn.
+void unique_names(std::vector<Person>& people, const std::vector<int>& members, const PeopleData& d) {
+    for (size_t a = 0; a < members.size(); ++a) {
+        Person& p = people[members[a]];
+        auto taken = [&](const std::string& n) {
+            for (size_t b = 0; b < a; ++b)
+                if (people[members[b]].first_name == n) return true;
+            return false;
+        };
+        if (!taken(p.first_name)) continue;
+        const int n = static_cast<int>(p.sex == Sex::Male ? d.male.size() : d.female.size());
+        int at = 0;
+        for (int i = 0; i < n; ++i)
+            if ((p.sex == Sex::Male ? d.male[i].name : d.female[i]) == p.first_name) at = i;
+        for (int k = 1; k < n; ++k) {
+            const std::string& cand = p.sex == Sex::Male ? d.male[(at + k) % n].name : d.female[(at + k) % n];
+            if (!taken(cand)) { p.first_name = cand; break; }
+        }
+    }
+}
+
 struct Builder {
     const PeopleData& d;
     int64_t now;
@@ -181,6 +203,9 @@ std::vector<Person> generate_newcomers(const PeopleData& data, int64_t now_tick,
         out[fa].children.push_back(c);
         out[mo].children.push_back(c);
     }
+    std::vector<int> all(out.size());
+    for (size_t i = 0; i < out.size(); ++i) all[i] = static_cast<int>(i);
+    unique_names(out, all, data);
     return out;
 }
 
@@ -251,7 +276,28 @@ Founders generate_founders(const PeopleData& data, int count, int64_t now_tick, 
             b.f.people[mo].children.push_back(c);
         }
     }
+    for (auto& hh : b.f.households) unique_names(b.f.people, hh.members, data);
     return b.f;
+}
+
+bool close_kin(const std::vector<Person>& people, int a, int b) {
+    if (a == b) return true;
+    const Person& x = people[a];
+    const Person& y = people[b];
+    auto parent_of = [](const Person& child, int p) { return p >= 0 && (child.mother == p || child.father == p); };
+    auto share_parent = [](const Person& u, const Person& v) {
+        return (u.mother >= 0 && u.mother == v.mother) || (u.father >= 0 && u.father == v.father);
+    };
+    if (parent_of(x, b) || parent_of(y, a) || share_parent(x, y)) return true;
+    for (int g : {x.mother, x.father}) {   // y er besteforelder til x, eller søsken av en forelder (onkel/tante)
+        if (g < 0) continue;
+        if (parent_of(people[g], b) || (g != b && share_parent(people[g], y))) return true;
+    }
+    for (int g : {y.mother, y.father}) {
+        if (g < 0) continue;
+        if (parent_of(people[g], a) || (g != a && share_parent(people[g], x))) return true;
+    }
+    return false;
 }
 
 }  // namespace sots

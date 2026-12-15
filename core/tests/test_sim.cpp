@@ -254,6 +254,26 @@ static PeopleData test_people_data() {
 
 static double age_years(const Person& p, int64_t now) { return static_cast<double>(now - p.birth_tick) / kTicksPerLifeYear; }
 
+// Ingen i samme husstand har samme fornavn (grunnleggere og nykommere), for mange seeds
+static void test_unique_names() {
+    PeopleData d = test_people_data();
+    int households = 0;
+    for (uint64_t seed = 1; seed <= 200; ++seed) {
+        Pcg32 rng(seed, 3);
+        Founders f = generate_founders(d, 50, 0, rng);
+        for (auto& h : f.households) {
+            ++households;
+            for (size_t a = 0; a < h.members.size(); ++a)
+                for (size_t b = a + 1; b < h.members.size(); ++b)
+                    CHECK(f.people[h.members[a]].first_name != f.people[h.members[b]].first_name);
+        }
+        std::vector<Person> nc = generate_newcomers(d, 0, rng);
+        for (size_t a = 0; a < nc.size(); ++a)
+            for (size_t b = a + 1; b < nc.size(); ++b) CHECK(nc[a].first_name != nc[b].first_name);
+    }
+    std::printf("navn: ingen like fornavn i %d husstander\n", households);
+}
+
 static void test_people() {
     CHECK(patronym({"Olav", ""}, Sex::Male) == "Olavsson");
     CHECK(patronym({"Olav", ""}, Sex::Female) == "Olavsdotter");
@@ -2019,6 +2039,24 @@ static void test_marriage_vacant_house() {
     CHECK(nh == h2 || nh == h3);
     for (int h : {h1, h2, h3})
         if (h != nh) CHECK(s.buildings()[h].household == -1 && s.buildings()[h].lodgers.empty());
+}
+
+// Slektsregelen på et lite tre: besteforeldre 0+1, barna 2 og 3 (søsken), 2+4 får 6, 3+5 får 7 (søskenbarn)
+static void test_kin_rules() {
+    std::vector<Person> ps(8);
+    for (int i = 0; i < 8; ++i) ps[i].id = i;
+    auto child = [&](int c, int f, int m) { ps[c].father = f; ps[c].mother = m; };
+    child(2, 0, 1);
+    child(3, 0, 1);
+    child(6, 2, 4);
+    child(7, 3, 5);
+    CHECK(close_kin(ps, 2, 3));                       // søsken
+    CHECK(close_kin(ps, 0, 2) && close_kin(ps, 2, 0)); // forelder
+    CHECK(close_kin(ps, 0, 6) && close_kin(ps, 6, 1)); // besteforelder
+    CHECK(close_kin(ps, 3, 6) && close_kin(ps, 6, 3)); // onkel/tante og nevø/niese
+    CHECK(close_kin(ps, 2, 7) && close_kin(ps, 7, 2));
+    CHECK(!close_kin(ps, 6, 7));                      // søskenbarn kan gifte seg
+    CHECK(!close_kin(ps, 4, 5) && !close_kin(ps, 4, 3)); // inngiftede er ikke slekt
 }
 
 static void test_no_close_kin() {
@@ -8016,6 +8054,7 @@ int main() {
     test_cost();
     test_astar();
     test_people();
+    test_unique_names();
     test_settlement_basic();
     test_settlement_origin();
     test_settlement_determinism();
@@ -8083,6 +8122,7 @@ int main() {
     test_marriage();
     test_marriage_vacant_house();
     test_no_close_kin();
+    test_kin_rules();
     test_children_follow_mother();
     test_old_age();
     test_short_lived();
