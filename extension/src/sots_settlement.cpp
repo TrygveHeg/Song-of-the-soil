@@ -17,6 +17,8 @@ const char* kStateNames[] = {"ledig", "venter på vei", "går", "arbeider", "dø
 const char* kSeasonNames[] = {"vår", "sommer", "høst", "vinter"};
 const int kSeasonStart[] = {0, 60, 150, 210};
 const char* kSeasonEvents[] = {"Våren er kommet", "Sommeren er kommet", "Høsten er kommet", "Vinteren er kommet"};
+// M37: nabodalenes retninger (som kNeighbourDx/Dy)
+const char* kDirNames[] = {"nord", "nordøst", "øst", "sørøst", "sør", "sørvest", "vest", "nordvest"};
 const char* kDeathCauses[] = {"", "sult", "kulde", "sult og kulde", "alderdom", "flyttet", "snøskred", "jordskred", "steinskred"};   // M36   // M16: flyttet, M17: snøskred
 const char* kGoodKeys[] = {"tommer", "ved", "korn", "stein", "hoy", "ost", "gras", "fisk", "mel", "bord", "myrmalm", "jern", "kjott", "lin", "klaer", "ull", "skinn"};
 // M35: dyreartene (sots::Animal): nøkkel, entall, flertall, unge (entall/flertall), bygg
@@ -62,6 +64,9 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_hazard", "x", "y", "w", "h"), &SotsSettlement::get_hazard);
     ClassDB::bind_method(D_METHOD("get_explored_image"), &SotsSettlement::get_explored_image);
     ClassDB::bind_method(D_METHOD("get_explore_cell"), &SotsSettlement::get_explore_cell);
+    ClassDB::bind_method(D_METHOD("set_neighbour_dirs", "mask"), &SotsSettlement::set_neighbour_dirs);   // M37
+    ClassDB::bind_method(D_METHOD("get_neighbour_dirs"), &SotsSettlement::get_neighbour_dirs);
+    ClassDB::bind_method(D_METHOD("get_neighbours_explored"), &SotsSettlement::get_neighbours_explored);
     ClassDB::bind_method(D_METHOD("is_explored", "x", "y"), &SotsSettlement::is_explored);
     ClassDB::bind_method(D_METHOD("get_known_deposits"), &SotsSettlement::get_known_deposits);
     ClassDB::bind_method(D_METHOD("get_deposit_hints"), &SotsSettlement::get_deposit_hints);   // M33
@@ -88,6 +93,7 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_corpses"), &SotsSettlement::get_corpses);   // M23
     ClassDB::bind_method(D_METHOD("debug_kill", "id"), &SotsSettlement::debug_kill);
     ClassDB::bind_method(D_METHOD("debug_finish_building", "id"), &SotsSettlement::debug_finish_building);
+    ClassDB::bind_method(D_METHOD("debug_set_neighbours_explored", "mask"), &SotsSettlement::debug_set_neighbours_explored);   // M37
     ClassDB::bind_method(D_METHOD("get_work_priorities"), &SotsSettlement::get_work_priorities);   // M24
     ClassDB::bind_method(D_METHOD("set_work_priority", "kind", "priority"), &SotsSettlement::set_work_priority);
     ClassDB::bind_method(D_METHOD("get_loose_cows"), &SotsSettlement::get_loose_cows);
@@ -155,6 +161,10 @@ Array SotsSettlement::get_work_priorities() const {
 
 void SotsSettlement::set_work_priority(int kind, int priority) {
     if (ready() && kind >= 0 && kind < sots::kWorkKinds) sim_->command_set_priority(static_cast<sots::WorkKind>(kind), priority);
+}
+
+void SotsSettlement::debug_set_neighbours_explored(int mask) {   // M37
+    if (ready()) sim_->debug_set_neighbours_explored(static_cast<uint8_t>(mask & 0xff));
 }
 
 // Bare for tester og skjermbilder: byggetomt → ferdig
@@ -254,6 +264,15 @@ Dictionary SotsSettlement::get_overview() const {
     d["tools"] = o.tools;
     d["iron_per_day"] = o.iron_per_day;
     d["explored_share"] = o.explored_share;   // M22
+    {   // M37: nabodaler (finnes / utforsket)
+        int n = 0, e = 0;
+        for (int k = 0; k < 8; ++k) {
+            n += (sim_->neighbour_dirs() >> k) & 1;
+            e += (sim_->neighbours_explored() >> k) & 1;
+        }
+        d["neighbours"] = n;
+        d["neighbours_explored"] = e;
+    }
     d["unburied"] = o.unburied;   // M23
     d["rotting"] = o.rotting;
     d["buried"] = o.buried;
@@ -814,6 +833,8 @@ String SotsSettlement::task_text(int id) const {
     const sots::Agent& a = sim_->agents()[id];
     const sots::Job& j = a.job;
     if (a.state == sots::AgentState::Dead) return String::utf8("død");
+    if (const int dir = sim_->expedition_dir(id); dir >= 0)   // M37
+        return String::utf8(sim_->away(id) ? "på langtur i nabodalen mot " : "drar på langtur mot ") + String::utf8(kDirNames[dir]);
     switch (j.kind) {
         case sots::JobKind::Deliver: return String::utf8("bærer ") + good_name(static_cast<int>(a.carry_good)) + " til lager";
         case sots::JobKind::Eat: return "spiser";
@@ -977,6 +998,9 @@ Ref<Image> SotsSettlement::get_explored_image() const {
 }
 
 int SotsSettlement::get_explore_cell() const { return ready() ? sim_->params().explore_cell : 10; }
+void SotsSettlement::set_neighbour_dirs(int mask) { if (ready()) sim_->set_neighbour_dirs(static_cast<uint8_t>(mask & 0xff)); }   // M37
+int SotsSettlement::get_neighbour_dirs() const { return ready() ? sim_->neighbour_dirs() : 0; }
+int SotsSettlement::get_neighbours_explored() const { return ready() ? sim_->neighbours_explored() : 0; }
 
 bool SotsSettlement::is_explored(int x, int y) const { return ready() && sim_->explored(x, y); }
 
@@ -1272,6 +1296,7 @@ PackedByteArray SotsSettlement::get_needs() const {
         const sots::Needs& n = sim_->needs()[k];
         uint8_t bits = 0;
         if (sim_->people()[k].dead) bits |= 4;
+        else if (sim_->away(static_cast<int>(k))) bits |= 8;   // M37: på langtur – vises ikke
         else {
             if (n.hunger >= kHungryAt) bits |= 1;
             if (n.warmth <= kFreezingAt) bits |= 2;
@@ -1412,6 +1437,12 @@ Array SotsSettlement::take_events() {
                 text = String::utf8("Høstslakt: ") + String::num_int64(e.a) + String::utf8(e.a == 1 ? " dyr ga " : " dyr ga ") +
                        String::num_int64(e.b) + String::utf8(" kjøtt");
                 break;
+            case sots::EventKind::NeighbourExplored: {   // M37
+                const sots::Person& p = sim_->people()[e.b];
+                text = gstr(p.first_name + " " + p.patronym) + String::utf8(" er tilbake fra nabodalen i ") +
+                       String::utf8(kDirNames[e.a & 7]) + String::utf8(" – den dalen er nå utforsket");
+                break;
+            }
             case sots::EventKind::BankFound:   // M34
                 text = String::utf8("Båtene fant en fiskebank utenfor kysten (kvalitet ") + String::num_int64(e.a) +
                        String::utf8(" %) – mer fisk per tur");

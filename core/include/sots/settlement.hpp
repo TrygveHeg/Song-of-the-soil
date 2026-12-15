@@ -190,7 +190,15 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  SkreiArrived = 34 /* M34: skreien er kommet, a = bygg */,
                                  Slaughtered = 35 /* M35: høstslakt, a = dyr, b = kjøtt */,
                                  StormSurge = 36 /* M36: stormflo, som 16 */, Landslide = 37 /* M36: som 18 */,
-                                 Rockfall = 38 /* M36: som 18 */ };
+                                 Rockfall = 38 /* M36: som 18 */,
+                                 NeighbourExplored = 39 /* M37: utforskeren er tilbake fra nabodalen, a = retning */,
+                                 SettlersLeft = 40 /* M38: nybyggere dro for å grunnlegge en datterbygd, a = antall */,
+                                 ShipArrived = 41 /* M38: skipet kom med varer, a = vare, b = antall */,
+                                 ShipSent = 42 /* M38: skipet tok varer til en annen bygd, a = vare, b = antall */ };
+
+// M37: nabodalenes retninger (0 nord, 1 nordøst, 2 øst … 7 nordvest; y peker sørover)
+inline constexpr int kNeighbourDx[8] = {0, 1, 1, 1, 0, -1, -1, -1};
+inline constexpr int kNeighbourDy[8] = {-1, -1, 0, 1, 1, 1, 0, -1};
 struct Event { int64_t tick; EventKind kind; int a, b; };
 
 // Årstider (M5): vår dag 0–59, sommer 60–149, høst 150–209, vinter 210–364. Dag 0 = første vårdag.
@@ -222,6 +230,13 @@ struct SettlementParams {
     float explore_known_radius = 50;        // M22: kjent ved start (ruter fra opphavet til cellens sentrum)
     int explore_ticks = 150;                // M22: undersøkelse på stedet
     int explore_reach = 2;                  // M22: celler som blir kjent rundt målet (2 → 5×5)
+    int expedition_days = 30;               // M37: langtur til en nabodal
+    int daughter_min_mother = 16;           // M38: innbyggere som trengs for å grunnlegge en datterbygd
+    int daughter_settlers = 6;              // M38: minst så mange flytter (hele husstander)
+    int daughter_keep = 10;                 // M38: minst så mange blir igjen
+    int ship_capacity = 60;                 // M38: varer per skipstur (hver vei)
+    int ship_min = 5;                       // M38: mindre enn dette av en vare sendes ikke
+    int ship_every_days = 10;               // M38: skipet går mellom bygdene så ofte
     // M23: lik og gravferd
     int graveyard_r_min = 8, graveyard_r_max = 60;   // gravplassens avstand fra opphavet (ruter)
     float graveyard_max_risk = 0.2f;        // helst ikke der flom- eller rasfaren er større
@@ -401,6 +416,23 @@ public:
     std::vector<int> known_deposits() const;          // indekser i Valley::deposits
     std::vector<int> deposit_hints() const;           // M33: skjulte forekomster med spor (kjent celle, ikke funnet)
     bool bank_found() const { return bank_found_; }   // M34
+    // M37: nabodalene som finnes (settes av visningen, lagres) og de utforskeren har vært i
+    void set_neighbour_dirs(uint8_t mask) { neighbour_dirs_ = mask; }
+    uint8_t neighbour_dirs() const { return neighbour_dirs_; }
+    uint8_t neighbours_explored() const { return neighbours_explored_; }
+    void debug_set_neighbours_explored(uint8_t m) { neighbours_explored_ = m; }   // bare for tester og skjermbilder
+    bool away(int id) const;                          // M37: på langtur (vises ikke, sulter og fryser ikke)
+    // M38: datterbygd og skipsfart (settlement_daughter.cpp); kalles mellom to tick
+    int daughter_problem(bool known_by_land, bool by_sea) const;   // 0 lov, 1 for få folk, 2 ukjent dal, 3 ikke naust
+    Founders send_settlers(int min_people, int keep);   // hele husstander flytter ut (hendelse 40); tom = for få
+    void set_start_founders(Founders f);              // før start(): disse i stedet for nye nybyggere
+    void set_start_goods(const Goods& g) { p_.start_goods = g; }
+    void set_start_cows(int n) { p_.start_cows = n; }
+    int take_from_stores(Good g, int n);              // fra lagrene (føres som brukt); gir antallet
+    bool has_harbour() const;                         // ferdig naust
+    void receive_ship(Good g, int n);                 // til lageret nærmest naustet (hendelse 41)
+    void note_ship_sent(Good g, int n);               // hendelse 42
+    int expedition_dir(int id) const;                 // M37: retningen til langturen personen er på vei til (-1 = ingen)
     int boat_trips() const { return boat_trips_; }
     bool skrei_season() const;                        // M34: skreisesong og dalen har skreifelt
     int boat_catch() const;                           // M34: fisk per båttur nå
@@ -796,6 +828,8 @@ private:
     void prospect(const Building& b);                  // M33: ferdig skjerp leter etter skjulte forekomster
     bool job_explore(int id, Building& wp);
     int explore_tile(int cell, int region) const;     // framkommelig rute i cellen (nærmest midten), ellers -1
+    int expedition_tile(int dir, int region) const;   // M37: rute ved dalkanten mot nabodalen, ellers -1
+    bool job_expedition(int id, Building& wp);        // M37: langtur når dalen er utforsket
     void add_corpse(int person);                      // M23: fra kill
     void corpse_day();
     void graveyard_tick();                            // M23: legger ut gravplass når et lik venter og ingen har plass                                // M23: råte, jord, gravplass
@@ -815,6 +849,9 @@ private:
     Grid<uint8_t> objects_;
     Grid<uint8_t> explored_;         // M22: 1 = kjent celle
     std::vector<uint8_t> deposit_found_;   // M33: 1 = skjult forekomst funnet med skjerp (lagres, hashes)
+    uint8_t neighbour_dirs_ = 0, neighbours_explored_ = 0;   // M37: bitsett per retning (lagres, hashes)
+    uint8_t expedition_blocked_ = 0;   // M37: retninger uten vei til kanten (avledet, tømmes ved ny merking)
+    std::unique_ptr<Founders> given_founders_;   // M38: nybyggerne til en datterbygd (bare før start)
     int boat_trips_ = 0;          // M34: båtturer i alt (lagres, hashes)
     bool bank_found_ = false;     // M34: båtene har funnet fiskebanken
     int skrei_year_ = -1;         // M34: året skreien sist ble meldt
@@ -869,5 +906,10 @@ private:
     int t_short_ = -1, t_frugal_ = -1, t_healthy_ = -1, t_strong_ = -1, t_handy_ = -1;
     int t_sickly_ = -1, t_enduring_ = -1;   // M32
 };
+
+// M38: skipsfart mellom to bygder med naust. ship_plan: varene som bør gå fra a til b (mat først, halve forskjellen
+// i lager per innbygger); ship_between flytter dem og gir antallet.
+std::vector<std::pair<Good, int>> ship_plan(const Settlement& a, const Settlement& b, int capacity, int min_amount);
+int ship_between(Settlement& from, Settlement& to, int capacity, int min_amount);
 
 }  // namespace sots

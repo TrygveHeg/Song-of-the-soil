@@ -9,7 +9,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 28;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
+constexpr uint32_t kSaveVersion = 29;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
                                        // M11: størrelse, grunnmur, tilstand og vedlikehold; M12: beite (seter bruker fjøsets felt); M13: bro; M14: fisk; M15: humør og sorg;
                                        // M16: flytting (generator, årstall, misfornøyde dager); M17: farenes generator;
                                        // M18: årets karakter; M21: innerster; M22: kjent-kartet; M23: lik og graver; M25: byggevalg og møkk;
@@ -339,6 +339,7 @@ std::vector<uint8_t> Settlement::save() const {
     for (uint8_t f : deposit_found_) w.u8(f);
     w.i32(boat_trips_); w.u8(bank_found_ ? 1 : 0); w.i32(skrei_year_);   // M34 (versjon 27)
     w.i32(hunt_meat_count_);   // M35 (versjon 28)
+    w.u8(neighbour_dirs_); w.u8(neighbours_explored_);   // M37 (versjon 29)
     return w.take();
 }
 
@@ -539,6 +540,10 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
         s->skrei_year_ = r.i32();
     }
     if (version >= 28) s->hunt_meat_count_ = r.i32();   // M35
+    if (version >= 29) {   // M37: nabodalene
+        s->neighbour_dirs_ = r.u8();
+        s->neighbours_explored_ = r.u8();
+    }
     if (version < 22)   // M31: eldre lagringer har typens vare inne
         for (Building& b : s->buildings_)
             if (b.type >= 0 && b.type < static_cast<int>(s->types_.size())) b.mill_in_good = s->types_[b.type].mill_in;

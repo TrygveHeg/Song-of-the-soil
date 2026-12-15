@@ -131,6 +131,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M34 (båter og havfiske): ferdig – naust ved sjøen, båtene finner fiskebanken, skreisesong om vinteren.
 - M35 (flere husdyr): ferdig – geit, gris og hest, høstslakt, skinn fra slakt og jakt, klær av skinn.
 - M36 (flere naturfarer): ferdig – stormflo, jordskred og steinskred som dallag og hendelser; vollene verner også mot dem.
+- M37 (utforsking i nabodalene): ferdig – utforskeren drar på langtur når dalen er kjent; utforskede nabodaler viser ressursene.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -350,6 +351,13 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `flood(styrke, vår, kind)`, `avalanche(kind)`; `hazard_day` trekker fortsatt bare fra `hazard_rng_`. Hendelser 36–38, `DeathCause`
   7 jordskred, 8 steinskred. Extension: lagene i `SotsValley`, `get_hazard` har `surge/slide/rock`, oversikten `surge_exposed/
   slide_exposed/rock_exposed`. Lagringsformatet er uendret.
+  M37: langtur til nabodalene. `neighbour_dirs_` (settes fra `valley_view.neighbour_mask()` i `_begin`) og `neighbours_explored_`
+  (bitsett, retning 0 nord … 7 nordvest = `kNeighbourDx/Dy`, lagres, hashes). Langtur = `JobKind::Explore` med `dest_building` ≥ antall
+  celler (resten er retningen): `job_expedition` (når dalen er utforsket), `expedition_tile`, `expedition_dir(id)`, `away(id)` (på stedet:
+  ingen sult/kulde, vises ikke – `get_needs` bit 8). `expedition_days` 30, hendelse 39 `NeighbourExplored` (a = retning, b = person).
+  Extension: `set/get_neighbour_dirs`, `get_neighbours_explored`, `debug_set_neighbours_explored`, forekomster har `hidden`, oversikten
+  `neighbours/neighbours_explored`. GDScript: `valley_view.neighbour_known` (hele dalen kjent uten bygd), `map_view.neighbour_explored(cell)`.
+  Lagringsformat 29.
   Livshistorie: `PersonLog` per person (`logs_`, lagres, hashes ikke): `done[JobKind]` (telles i `finish_work`), `carried[Good]`
   (`count_carry` etter hvert tick), `build_ticks`, `walked`, `events` (`LifeKind`, legges inn med `life(id, kind, a)`). Ny
   JobKind krever et navn i `kWork` i `get_life` (static_assert). GDScript: `show_life`, `show_graves`, `life_text`. Format 25.

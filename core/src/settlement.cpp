@@ -78,7 +78,11 @@ bool Settlement::start(int origin_x, int origin_y) {
 
     min_cost_ = min_cost;
     pf_ = std::make_unique<Pathfinder>(cost_, min_cost);
-    founders_ = generate_founders(data_, p_.settler_count, 0, rng_);
+    if (given_founders_) {   // M38: datterbygd – nybyggerne kommer fra morbygda
+        founders_ = std::move(*given_founders_);
+        given_founders_.reset();
+    } else
+        founders_ = generate_founders(data_, p_.settler_count, 0, rng_);
     t_short_ = trait_index(data_, "kortlivet");
     t_frugal_ = trait_index(data_, "noysom");
     t_healthy_ = trait_index(data_, "frisk");
@@ -156,6 +160,7 @@ void Settlement::relabel_regions() {
     const GridI old = regions_;
     const int old_home = home_region_;
     std::fill(explore_blocked_.begin(), explore_blocked_.end(), 0);   // M22: nye veier (bro)
+    expedition_blocked_ = 0;   // M37
     regions_ = label_regions(cost_);
     region_sizes_ = region_sizes(regions_);
     // Bygdas område: det nye området som har flest ruter fra det gamle (laveste id ved likt); ekte størrelser
@@ -851,6 +856,7 @@ uint64_t Settlement::state_hash() const {
     if (explored_.size()) mix(&explored_[0], explored_.size());   // M22: kjent-kartet
     if (!deposit_found_.empty()) mix(deposit_found_.data(), deposit_found_.size());   // M33
     mix(&hunt_meat_count_, sizeof hunt_meat_count_);   // M35
+    mix(&neighbour_dirs_, sizeof neighbour_dirs_); mix(&neighbours_explored_, sizeof neighbours_explored_);   // M37
     mix(&boat_trips_, sizeof boat_trips_); mix(&bank_found_, sizeof bank_found_); mix(&skrei_year_, sizeof skrei_year_);   // M34
     // M10: vær
     const uint64_t wr = weather_rng_.raw_state();

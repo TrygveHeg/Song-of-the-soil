@@ -78,6 +78,7 @@ Array SotsValley::get_deposits() const {
         d["y"] = dp.y;
         d["radius"] = dp.radius;
         d["richness"] = dp.richness;
+        d["hidden"] = dp.hidden;   // M37: nabodalene viser bare de som ikke er skjulte
         a.push_back(d);
     }
     return a;

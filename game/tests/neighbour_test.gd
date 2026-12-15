@@ -48,11 +48,18 @@ func _run() -> void:
 	assert(EAST in home.edges_in_view() and home.edge_buttons[EAST].visible)
 	assert(home.settle_at(Vector2i(500, 500)))
 	home.settlement.step(100)
+	# M37: utforskeren kan dra til nabodalene som finnes; en utforsket nabodal er kjent
+	assert(home.settlement.get_neighbour_dirs() == home.neighbour_mask() and home.neighbour_mask() & (1 << 2))
+	home.settlement.debug_set_neighbours_explored(1 << 2)
 	var tick: int = home.settlement.get_tick()
 	# Til nabodalen i øst: bygda venter, kameraet fortsetter i vestkanten
 	home.edge_buttons[EAST].pressed.emit()
 	var east: Node = map._valley_view
 	assert(east != null and east != home and east.cell() == cell + EAST * 3)
+	assert(east.neighbour_known and east.tile_explored(5, 5))   # M37
+	assert(map.neighbour_explored(cell + EAST * 3) and not map.neighbour_explored(cell + WEST * 3))
+	for d in east.known_deposits():
+		assert(not d["hidden"])
 	assert(map._home_view == home and not home.visible and home.process_mode == Node.PROCESS_MODE_DISABLED)
 	assert(east.camera.position.distance_to(Vector2(0.0, 400.0)) < 11.0, str(east.camera.position))
 	assert(east.camera.zoom == Vector2(4, 4))

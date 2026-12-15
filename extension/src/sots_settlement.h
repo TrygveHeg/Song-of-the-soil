@@ -62,6 +62,9 @@ public:
     // M22: kjent-kartet. Bilde med én piksel per celle (255 = kjent), cellestørrelse i ruter, kjente forekomster
     Ref<Image> get_explored_image() const;
     int get_explore_cell() const;
+    void set_neighbour_dirs(int mask);      // M37: bit per retning (0 nord … 7 nordvest)
+    int get_neighbour_dirs() const;
+    int get_neighbours_explored() const;
     bool is_explored(int x, int y) const;
     PackedInt32Array get_known_deposits() const;   // indekser i SotsValley.get_deposits()
     PackedInt32Array get_deposit_hints() const;    // M33: skjulte forekomster med spor (indekser)
@@ -95,6 +98,7 @@ public:
     Array get_work_priorities() const;                      // M24: [{id, name, priority}] i fast rekkefølge
     void set_work_priority(int kind, int priority);         // M24: kommando (0 av, 1 lav, 2 vanlig, 3 høy)
     void debug_finish_building(int id);   // bare for tester og skjermbilder
+    void debug_set_neighbours_explored(int mask);   // M37: bare for tester og skjermbilder
     void debug_kill(int id);                                // M23: bare for tester og skjermbilder                              // M23: lik som ligger ute eller bæres
     int get_loose_cows() const;                            // M9: kyr uten fjøs                       // nøklene fra sots::Overview
 

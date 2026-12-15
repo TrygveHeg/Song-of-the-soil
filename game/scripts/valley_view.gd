@@ -132,6 +132,10 @@ const NEIGHBOUR_TEXT := {
 	Vector2i(-1, 0): "◀ Nabodalen i vest", Vector2i(1, 0): "▶ Nabodalen i øst",
 }
 var neighbours: Array[Vector2i] = []        # M20: retninger med nabodal (settes av kartvisningen før _ready)
+var neighbour_known := false                # M37: nabodal som bygda har utforsket (hele dalen er kjent)
+## M37: retningene i kjernen (0 nord, 1 nordøst … 7 nordvest; y peker sørover)
+const NEIGHBOUR_DIRS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, -1), Vector2i(1, 0), Vector2i(1, 1),
+	Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 0), Vector2i(-1, -1)]
 var home_dir := ""                          # M20: retning til bygda som venter ("" = ingen bygd venter)
 var start_camera := Vector2(-1, -1)         # M20: kameraets start (fortsetter fra dalen man kom fra)
 var start_zoom := Vector2(0.8, 0.8)
@@ -518,6 +522,7 @@ func _show_load_list() -> void:
 ## Felles for ny og lastet bosetting: tegning, byggemeny og paneler
 func _begin(s: SotsSettlement) -> void:
 	settlement = s
+	settlement.set_neighbour_dirs(neighbour_mask())   # M37: utforskeren kan dra dit
 	_explored_share = -1.0
 	_settle_mode = false
 	settle_button.visible = false
@@ -640,7 +645,8 @@ func overview_text() -> String:
 		"Geiter: %d, griser: %d, hester: %d, skinn: %d" % [o.get("goats", 0), o.get("pigs", 0), o.get("horses", 0), o.get("hides", 0)],
 		horse_text(o),
 		clothes_text(o),
-		"Utforsket: %.0f %% av dalen" % (float(o["explored_share"]) * 100.0),
+		"Utforsket: %.0f %% av dalen, %d av %d nabodaler" % [float(o["explored_share"]) * 100.0,
+			int(o.get("neighbours_explored", 0)), int(o.get("neighbours", 0))],
 		"Gravlagte: %d, ubegravde: %d%s" % [o["buried"], o["unburied"],
 			" (%d råtner)" % o["rotting"] if int(o["rotting"]) > 0 else ""],
 		"Kalver i år: %d, døde kyr i år: %d" % [o["calves_year"], o["cows_died_year"]],
@@ -1991,7 +1997,7 @@ func _update_settlers() -> void:
 			_walked[i] = 0.0
 	_anim_time += get_process_delta_time()
 	for i in pos.size():
-		if needs[i] & 4:  # død: vises ikke
+		if needs[i] & 12:  # død (4) eller på langtur (8, M37): vises ikke
 			mm.set_instance_transform_2d(i, Transform2D(Vector2.ZERO, Vector2.ZERO, pos[i]))
 			continue
 		var moved: Vector2 = pos[i] - _prev_pos[i]
@@ -2130,7 +2136,7 @@ func _explored_material() -> ShaderMaterial:
 		img = settlement.get_explored_image()
 	if img == null:
 		img = Image.create(1, 1, false, Image.FORMAT_L8)
-		img.fill(Color.BLACK)
+		img.fill(Color.WHITE if neighbour_known else Color.BLACK)   # M37: utforsket nabodal
 		cell = maxi(valley.get_width(), valley.get_height())
 	var m := ShaderMaterial.new()
 	m.shader = MASK_SHADER
@@ -2140,10 +2146,24 @@ func _explored_material() -> ShaderMaterial:
 	return m
 
 
-## M22: forekomster bygda kjenner (før bosetting: ingen)
+## M37: bitsettet av nabodaler som finnes (retning i NEIGHBOUR_DIRS)
+func neighbour_mask() -> int:
+	var m := 0
+	for d in neighbours:
+		var k := NEIGHBOUR_DIRS.find(d)
+		if k >= 0:
+			m |= 1 << k
+	return m
+
+
+## M22: forekomster bygda kjenner (før bosetting: ingen; M37: i en utforsket nabodal de som ikke er skjulte)
 func known_deposits() -> Array:
 	var out := []
 	if settlement == null:
+		if neighbour_known:
+			for d in valley.get_deposits():
+				if not d.get("hidden", false):
+					out.append(d)
 		return out
 	var all := valley.get_deposits()
 	for i in settlement.get_known_deposits():
@@ -2164,7 +2184,9 @@ func deposit_hints() -> Array:
 
 ## M22: tile er utforsket (før bosetting: nei)
 func tile_explored(x: int, y: int) -> bool:
-	return settlement != null and settlement.is_explored(x, y)
+	if settlement == null:
+		return neighbour_known   # M37
+	return settlement.is_explored(x, y)
 
 
 func _update_info() -> void:
@@ -2177,6 +2199,8 @@ func _update_info() -> void:
 	info.text = "Kontinentrute (%d, %d), %s\n%d × %d ruter à %.0f m\nKjente forekomster:%s" % [
 		i["cx"], i["cy"], i["region"], i["width"], i["height"], i["tile_m"],
 		dep_text if dep_text != "" else " ingen"]
+	if neighbour_known and settlement == null:   # M37
+		info.text += "\nUtforsket av utforskeren fra bygda"
 
 
 ## M22: når bygda har utforsket mer, tegnes overlegg, forekomster og infopanel på nytt

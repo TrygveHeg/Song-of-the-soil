@@ -144,6 +144,59 @@ bool Settlement::job_explore(int id, Building& wp) {
                 request_path(id, tile);
                 return true;
             }
+    return job_expedition(id, wp);
+}
+
+// M37: Explore-jobber med dest_building ≥ antall celler er langturer; retningen er resten
+int Settlement::expedition_dir(int id) const {
+    const Job& j = agents_[id].job;
+    const int cells = static_cast<int>(explored_.size());
+    if (j.kind != JobKind::Explore || cells == 0 || j.dest_building < cells) return -1;
+    return j.dest_building - cells;
+}
+
+bool Settlement::away(int id) const {
+    return expedition_dir(id) >= 0 && agents_[id].state == AgentState::Working;
+}
+
+// Framkommelig rute i området langs den eller de kantene som vender mot retningen, nærmest kantens midte
+// (på skrå: nærmest hjørnet)
+int Settlement::expedition_tile(int dir, int region) const {
+    const int w = cost_.w, h = cost_.h, dx = kNeighbourDx[dir], dy = kNeighbourDy[dir];
+    const float tx = dx < 0 ? 0.f : dx > 0 ? w - 1.f : w * 0.5f;
+    const float ty = dy < 0 ? 0.f : dy > 0 ? h - 1.f : h * 0.5f;
+    int best = -1;
+    float best_d = 0;
+    auto consider = [&](int x, int y) {
+        if (!passable(x, y) || regions_(x, y) != region) return;
+        const float d = (x - tx) * (x - tx) + (y - ty) * (y - ty);
+        if (best < 0 || d < best_d) { best = y * w + x; best_d = d; }
+    };
+    if (dy != 0) for (int x = 0; x < w; ++x) consider(x, dy < 0 ? 0 : h - 1);
+    if (dx != 0) for (int y = 0; y < h; ++y) consider(dx < 0 ? 0 : w - 1, y);
+    return best;
+}
+
+bool Settlement::job_expedition(int id, Building& wp) {
+    const uint8_t open = neighbour_dirs_ & ~neighbours_explored_ & ~expedition_blocked_;
+    if (open == 0) return false;
+    Agent& a = agents_[id];
+    const int region = region_at(a.x, a.y);
+    if (region < 0) return false;
+    uint8_t taken = 0;
+    for (size_t k = 0; k < agents_.size(); ++k) {
+        const int d = expedition_dir(static_cast<int>(k));
+        if (d >= 0) taken |= static_cast<uint8_t>(1u << d);
+    }
+    static constexpr int kOrder[8] = {0, 2, 4, 6, 1, 3, 5, 7};   // rett fram før på skrå
+    for (int dir : kOrder) {
+        if (!(open & (1u << dir)) || (taken & (1u << dir))) continue;
+        const int tile = expedition_tile(dir, region);
+        if (tile < 0) { expedition_blocked_ |= static_cast<uint8_t>(1u << dir); continue; }
+        a.job = Job{JobKind::Explore, tile, wp.id, static_cast<int>(explored_.size()) + dir, 0, 0};
+        request_path(id, tile);
+        return true;
+    }
     return false;
 }
 

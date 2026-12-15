@@ -30,6 +30,7 @@ add_library(sots_core STATIC
   src/settlement_build.cpp
   src/settlement_quarry.cpp
   src/settlement_mill.cpp
+  src/settlement_daughter.cpp
   src/settlement_barn.cpp
   src/settlement_weather.cpp
   src/settlement_decay.cpp

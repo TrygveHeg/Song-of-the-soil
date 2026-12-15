@@ -198,6 +198,17 @@ func home_cell() -> Vector2i:
 	return _home_view.cell() if _home_view != null else Vector2i(-1, -1)
 
 
+## M37: dalen ved siden av bygda som utforskeren har vært i
+func neighbour_explored(cell: Vector2i) -> bool:
+	if _home_view == null or _home_view.settlement == null:
+		return false
+	var d: Vector2i = cell - _home_view.cell()
+	if d.x % 3 != 0 or d.y % 3 != 0:
+		return false
+	var k: int = _home_view.NEIGHBOUR_DIRS.find(d / 3)
+	return k >= 0 and (int(_home_view.settlement.get_neighbours_explored()) >> k) & 1 == 1
+
+
 ## Treffer verdenspunktet en markør? Radius 1,5 × markøren på skjermen, men minst ruta selv.
 func _near(world_pos: Vector2, cell: Vector2i) -> bool:
 	var r := maxf(MARKER_PX * 1.5 / camera.zoom.x, TILE_PX * 0.75)
@@ -429,6 +440,7 @@ func open_neighbour(dir: Vector2i, cam: Vector2) -> void:
 	var view := _make_valley_view(world.generate_valley(cell.x, cell.y))
 	view.start_camera = start
 	view.start_zoom = zoom
+	view.neighbour_known = neighbour_explored(cell)   # M37
 	_valley_view = view
 	add_child(view)
 

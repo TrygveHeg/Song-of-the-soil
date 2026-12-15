@@ -360,6 +360,7 @@ void Settlement::update_needs() {
         Needs& n = needs_[id];
         Agent& a = agents_[id];
         if (a.need_cooldown > 0) --a.need_cooldown;
+        if (away(static_cast<int>(id))) continue;   // M37: på langtur lever han av det han finner
         const bool child = life_age(static_cast<int>(id)) < p_.work_age_min;
         n.hunger = std::min(1.f, n.hunger + hunger_rate(static_cast<int>(id)));
         if (child && n.hunger >= 0.9f) {  // sult i oppveksten: sterk og frisk kommer ikke til uttrykk

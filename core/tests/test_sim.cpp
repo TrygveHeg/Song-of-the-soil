@@ -7120,6 +7120,57 @@ static void test_work_priority() {
 
 // Livshistorie: tellere for arbeid, båret og gått, hendelser, og at alt følger med lagringen
 // M33: skjult forekomst gir bare spor; et skjerp nær den finner den, et skjerp langt unna finner ingenting
+// ---- M37: langtur til nabodalene -----------------------------------------------------------
+static void test_expedition() {
+    PeopleData d = test_people_data();
+    SettlementParams p = calm_params(10);
+    p.start_goods = {60, 40, 600};
+    p.expedition_days = 3;
+    const auto vp = share(make_test_valley(120, 120));
+    Settlement s(vp, d, default_building_types(), 7, p);
+    CHECK(s.start(60, 60));
+    // Kanten mot øst: framkommelig rute på østkanten, nærmest midten
+    s.set_neighbour_dirs((1u << 2) | (1u << 1));   // øst og nordøst finnes, resten ikke
+    CHECK(s.neighbour_dirs() == 6 && s.neighbours_explored() == 0);
+    const int hut = make_done(s, "utforskerbu", 66, 60, 1);
+    CHECK(hut >= 0);
+    if (hut < 0) return;
+    std::vector<int> order;
+    bool seen_away = false, hunger_same = true;
+    std::vector<float> hunger_at;
+    for (int i = 0; i < 60000 && s.neighbours_explored() != 6; ++i) {
+        std::vector<float> before;
+        for (const Needs& n : s.needs()) before.push_back(n.hunger);
+        s.step();
+        for (size_t k = 0; k < s.agents().size(); ++k)
+            if (s.away(static_cast<int>(k))) {
+                seen_away = true;
+                if (k < before.size() && s.needs()[k].hunger != before[k]) hunger_same = false;
+                // Står ved kanten mot retningen
+                const int dir = s.expedition_dir(static_cast<int>(k));
+                const auto& a = s.agents()[k];
+                if (dir == 2) CHECK(static_cast<int>(a.x) == 119);
+                if (dir == 1) CHECK(static_cast<int>(a.y) == 0 || static_cast<int>(a.x) == 119);
+            }
+        for (const Event& e : s.take_events())
+            if (e.kind == EventKind::NeighbourExplored) order.push_back(e.a);
+    }
+    CHECK(s.explored_share() > 0.99f);   // dalen først
+    CHECK(seen_away && hunger_same);
+    CHECK((order == std::vector<int>{2, 1}));   // rett fram før på skrå
+    CHECK(s.neighbours_explored() == 6);
+    std::printf("langtur: nabodaler %d, rekkefølge %zu\n", s.neighbours_explored(), order.size());
+    // Ingen flere langturer når alle er utforsket
+    for (int i = 0; i < 2000; ++i) s.step();
+    for (size_t k = 0; k < s.agents().size(); ++k) CHECK(s.expedition_dir(static_cast<int>(k)) < 0);
+    // Lagring tar med nabodalene
+    const auto bytes = s.save();
+    std::string err;
+    auto l = Settlement::load(vp, d, default_building_types(), p, bytes.data(), bytes.size(), &err);
+    CHECK(l != nullptr);
+    if (l) CHECK(l->neighbours_explored() == 6 && l->neighbour_dirs() == 6 && l->state_hash() == s.state_hash());
+}
+
 static void test_prospecting() {
     PeopleData d = test_people_data();
     SettlementParams p = calm_params(10);
@@ -7161,6 +7212,73 @@ static void test_prospecting() {
 }
 
 // M34: naust ved sjøen – båtene finner banken etter noen turer og får mer fisk; skreien om vinteren
+// ---- M38: datterbygd og skipsfart -----------------------------------------------------------
+static void test_daughter() {
+    PeopleData d = test_people_data();
+    const auto vp = share(fish_valley());
+    SettlementParams p = calm_params(20);
+    p.start_goods = {60, 40, 900};
+    Settlement mother(vp, d, default_building_types(), 5, p);
+    CHECK(mother.start(80, 80));
+    for (int i = 0; i < 50; ++i) mother.step();
+    CHECK(mother.alive_count() == 20);
+    CHECK(mother.daughter_problem(true, false) == 0);
+    CHECK(mother.daughter_problem(false, false) == 2);
+    CHECK(mother.daughter_problem(false, true) == 3);   // ikke naust
+    const int64_t grain0 = mother.stock_in_stores(Good::Grain);
+    Founders f = mother.send_settlers(p.daughter_settlers, p.daughter_keep);
+    const int sent = static_cast<int>(f.people.size());
+    CHECK(sent >= p.daughter_settlers && mother.alive_count() == 20 - sent && mother.alive_count() >= p.daughter_keep);
+    bool left_event = false;
+    for (const Event& e : mother.take_events()) left_event = left_event || (e.kind == EventKind::SettlersLeft && e.a == sent);
+    CHECK(left_event);
+    // Familiene henger sammen i den nye bygda
+    for (const Person& q : f.people) {
+        CHECK(q.id >= 0 && q.id < sent && !q.dead && q.household >= 0 && q.household < static_cast<int>(f.households.size()));
+        if (q.partner >= 0) CHECK(f.people[q.partner].partner == q.id);
+        for (int c : q.children) CHECK(f.people[c].mother == q.id || f.people[c].father == q.id);
+    }
+    // Morbygda betaler startlageret
+    Goods goods{};
+    goods[gi(Good::Grain)] = mother.take_from_stores(Good::Grain, 100);
+    CHECK(goods[gi(Good::Grain)] == 100 && mother.stock_in_stores(Good::Grain) == grain0 - 100);
+    CHECK(mother.books_ok());
+    Settlement daughter(vp, d, default_building_types(), 9, p);
+    daughter.set_start_founders(f);
+    daughter.set_start_goods(goods);
+    daughter.set_start_cows(0);
+    CHECK(daughter.start(30, 60));
+    CHECK(daughter.alive_count() == sent && daughter.stock_in_stores(Good::Grain) == 100);
+    for (int i = 0; i < 200; ++i) { daughter.step(); mother.step(); }
+    CHECK(daughter.books_ok() && mother.books_ok());
+    // Skipet: bare mellom bygder med naust
+    CHECK(ship_plan(mother, daughter, 60, 5).empty());
+    const int nm = make_done(mother, "naust", 6, 50, 0), nd = make_done(daughter, "naust", 6, 70, 0);
+    CHECK(nm >= 0 && nd >= 0);
+    CHECK(mother.has_harbour() && daughter.has_harbour());
+    CHECK(mother.daughter_problem(false, true) == 1);   // nå for få igjen til enda en datterbygd
+    const auto plan = ship_plan(mother, daughter, 60, 5);
+    CHECK(!plan.empty() && plan[0].first == Good::Grain);   // mor har mer korn per innbygger
+    int planned = 0;
+    for (auto& pr : plan) planned += pr.second;
+    CHECK(planned <= 60);
+    const int64_t dg = daughter.stock_in_stores(Good::Grain);
+    const int moved = ship_between(mother, daughter, 60, 5);
+    CHECK(moved == planned && daughter.stock_in_stores(Good::Grain) > dg);
+    bool sent_ev = false, arrived_ev = false;
+    for (const Event& e : mother.take_events()) sent_ev = sent_ev || e.kind == EventKind::ShipSent;
+    for (const Event& e : daughter.take_events()) arrived_ev = arrived_ev || e.kind == EventKind::ShipArrived;
+    CHECK(sent_ev && arrived_ev && mother.books_ok() && daughter.books_ok());
+    CHECK(ship_plan(daughter, mother, 60, 5).empty() || ship_plan(daughter, mother, 60, 5)[0].first != Good::Grain);
+    std::printf("datterbygd: %d flyttet, skipet tok %d varer\n", sent, moved);
+    // Lagring av datterbygda
+    const auto bytes = daughter.save();
+    std::string err;
+    auto l = Settlement::load(vp, d, default_building_types(), p, bytes.data(), bytes.size(), &err);
+    CHECK(l != nullptr);
+    if (l) CHECK(l->state_hash() == daughter.state_hash());
+}
+
 static void test_boats() {
     PeopleData d = test_people_data();
     Valley v = fish_valley();
@@ -7703,6 +7821,8 @@ int main() {
     test_hides_to_clothes();
     test_new_hazard_maps();
     test_new_hazards();
+    test_expedition();
+    test_daughter();
     test_inherit_genome();
     test_birth();
     test_no_birth_without_bed();

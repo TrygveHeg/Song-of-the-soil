@@ -248,6 +248,8 @@ void Settlement::job_failed(int id) {
         case JobKind::Explore:   // M22: målet kan ikke nås – velg et annet neste gang
             if (j.dest_building >= 0 && j.dest_building < static_cast<int>(explore_blocked_.size()))
                 explore_blocked_[j.dest_building] = 1;
+            else if (j.dest_building >= static_cast<int>(explore_blocked_.size()))   // M37: langtur
+                expedition_blocked_ |= static_cast<uint8_t>(1u << ((j.dest_building - explore_blocked_.size()) & 7));
             break;
         case JobKind::FetchHay:
         case JobKind::FetchTimber:
@@ -895,7 +897,9 @@ void Settlement::arrive(int id) {
         }
         case JobKind::Explore:   // M22: undersøk stedet
             a.state = AgentState::Working;
-            j.ticks_left = p_.explore_ticks;
+            j.ticks_left = j.dest_building >= static_cast<int>(explored_.size())   // M37: langtur
+                               ? static_cast<int>(std::lround(p_.expedition_days * ticks_per_day()))
+                               : p_.explore_ticks;
             return;
         case JobKind::Bury: {   // M23
             Corpse& c = corpses_[j.dest_building];
@@ -1084,8 +1088,13 @@ void Settlement::finish_work(int id) {
     } else if (j.kind == JobKind::Mourn) {   // M23: gravferden ble ikke noe av mens hun ventet
         needs_[id].mourn_for = -1;
     } else if (j.kind == JobKind::Explore) {   // M22
-        const int cw = explored_.w;
-        explore_cells(j.dest_building % cw, j.dest_building / cw, p_.explore_reach);
+        const int cw = explored_.w, cells = static_cast<int>(explored_.size());
+        if (j.dest_building >= cells) {   // M37: tilbake fra nabodalen
+            const int dir = (j.dest_building - cells) & 7;
+            neighbours_explored_ |= static_cast<uint8_t>(1u << dir);
+            events_.push_back({tick_, EventKind::NeighbourExplored, dir, id});
+        } else
+            explore_cells(j.dest_building % cw, j.dest_building / cw, p_.explore_reach);
     } else if (j.kind == JobKind::Grind) {   // M26
         Building& b = buildings_[j.building];
         const BuildingType& t = types_[b.type];
