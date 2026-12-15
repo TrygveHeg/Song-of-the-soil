@@ -18,5 +18,6 @@
 	{"id": "skinn", "name": "Skinn", "weight": 1, "carry": 4, "value": 4},
 	{"id": "glass", "name": "Glass", "weight": 1, "carry": 4, "value": 4},
 	{"id": "ovn", "name": "Vedovn", "weight": 8, "carry": 1, "value": 40},
-	{"id": "slamaskin", "name": "Slåmaskin", "weight": 8, "carry": 1, "value": 50}
+	{"id": "slamaskin", "name": "Slåmaskin", "weight": 8, "carry": 1, "value": 50},
+	{"id": "poteter", "name": "Poteter", "weight": 1, "carry": 5, "value": 0.8}
 ]

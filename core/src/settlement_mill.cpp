@@ -77,7 +77,7 @@ void Settlement::tools_day() {
         int adults = 0;
         for (const Person& p : founders_.people)
             if (!p.dead && life_age(p.id) >= p_.work_age_min) ++adults;
-        tool_wear_acc_ += adults * p_.tool_wear;
+        tool_wear_acc_ += adults * p_.tool_wear * (has_done(&BuildingType::smithy) ? p_.smithy_wear : 1.f);   // M45: smie
         wear_out(buildings_, Good::Iron, tool_wear_acc_, consumed_);
     }
     const bool on = stock_in_stores(Good::Iron) > 0;
@@ -91,7 +91,7 @@ bool Settlement::job_mill(int id, Building& b) {
     if (b.state != BuildingState::Done || mill_stopped(b)) return false;
     // 1. Male/sage: nok inne som ikke er under arbeid, og plass i stakken
     if (b.mill_in_stock - b.grind_reserved * t.mill_batch >= t.mill_batch &&
-        b.mill_stack + (b.grind_reserved + 1) * t.mill_yield <= t.stack_capacity) {
+        b.mill_stack + (b.grind_reserved + 1) * mill_yield_of(b) <= t.stack_capacity) {
         const int tile = access_tile(b, a.x, a.y);
         if (tile >= 0) {
             ++b.grind_reserved;

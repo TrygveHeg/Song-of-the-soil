@@ -16,6 +16,9 @@ extends Node2D
 const WALL := Color(0.42, 0.29, 0.18)
 const WALL_DARK := Color(0.30, 0.20, 0.12)
 const PAINTED := Color(0.86, 0.84, 0.78)   # M42: hvitmalt våningshus
+const GALLERY := Color(0.55, 0.40, 0.24)   # M45: svalgang av bord
+const TOWER_ROOF := Color(0.30, 0.30, 0.33)   # M45: kirketårnets tak
+const ROSE := [Color(0.75, 0.18, 0.14), Color(0.20, 0.35, 0.65), Color(0.90, 0.75, 0.25)]   # M45: rosemaling
 const TURF := Color(0.36, 0.46, 0.22)
 const RIDGE := Color(0.24, 0.32, 0.14)
 const SHINGLE := Color(0.33, 0.27, 0.22)
@@ -80,7 +83,8 @@ const ROOF_SHADOW := Color(0, 0, 0, 0.28)
 const ITEMS := preload("res://assets/items_atlas.png")
 enum Item { TIMBER, FIREWOOD, GRAIN, STONE, HAY, CHEESE, FISH, COW, FLOUR, PLANKS, ORE, IRON, MEAT, FLAX, CLOTHES, WOOL, SHEEP,
 	HIDE, GOAT, PIG, HORSE,   # M35: skinn og tre nye dyr (kolonne 17–20)
-	GLASS, STOVE, MOWER }      # M42: kjøpte varer (kolonne 21–23)
+	GLASS, STOVE, MOWER,       # M42: kjøpte varer (kolonne 21–23)
+	POTATO }                   # M45: poteter (kolonne 24)
 # Grafikk 5: lange bygg som sømløse striper (tools/blender/build_structures.py), 64 px per rute, 4 ruter langs lengden.
 # <navn>_ns: (bredde + 1) ruter bred, stripa til venstre; <navn>_ew: (bredde + 1) ruter høy, stripa øverst.
 const STRUCT_DIR := "res://assets/structures/"
@@ -183,8 +187,13 @@ func _draw_building(b: Dictionary) -> void:
 					_draw_house(r, TURF, RIDGE)
 				if b.get("burning", false):   # røyk bare når det fyres (kaldt og ved i huset)
 					_draw_smoke(r)
-			"aker", "linaker":   # M30: linåkeren tegnes som åkeren
+			"aker", "linaker", "potetaker":   # M30: linåkeren tegnes som åkeren; M45 potetåkeren
 				_draw_field(b, r)
+			"smie":   # M45: lav smie med torvtak og røyk fra essa
+				_draw_house(r, TURF, RIDGE, STONE_DARK)
+				_draw_smoke(r)
+			"skolestue", "tingstue":   # M45: hvitmalte fellesbygg
+				_draw_house(r, SHINGLE, RIDGE, PAINTED)
 			"slatteng":
 				_draw_meadow(b, r)
 			"fjos":
@@ -242,6 +251,7 @@ func _draw_building(b: Dictionary) -> void:
 				_draw_house(r.grow(-0.2), SHINGLE, WALL_DARK)
 			_:
 				_draw_house(r, SHINGLE, WALL_DARK)
+		_draw_extras(b, r)
 	if b["state"] == "ferdig" and b.get("condition", 1.0) < 0.5:
 		_draw_worn(r, float(b["condition"]))
 	if b["unreachable"]:
@@ -317,7 +327,8 @@ func _draw_store(b: Dictionary, r: Rect2) -> void:
 	for g in [["korn", Item.GRAIN, 100], ["stein", Item.STONE, 10], ["hoy", Item.HAY, 40], ["ost", Item.CHEESE, 20],
 			["fisk", Item.FISH, 20], ["mel", Item.FLOUR, 100], ["bord", Item.PLANKS, 40], ["myrmalm", Item.ORE, 10],
 			["jern", Item.IRON, 20], ["kjott", Item.MEAT, 20], ["lin", Item.FLAX, 50], ["klaer", Item.CLOTHES, 20], ["ull", Item.WOOL, 30],
-			["skinn", Item.HIDE, 30], ["glass", Item.GLASS, 20], ["ovn", Item.STOVE, 2], ["slamaskin", Item.MOWER, 1]]:
+			["skinn", Item.HIDE, 30], ["glass", Item.GLASS, 20], ["ovn", Item.STOVE, 2], ["slamaskin", Item.MOWER, 1],
+			["poteter", Item.POTATO, 50]]:
 		var n: int = st.get(g[0], 0)
 		var full: int = g[2]
 		for i in ceili(n / float(full)):
@@ -379,6 +390,7 @@ func _draw_field(b: Dictionary, r: Rect2) -> void:
 	var growth: PackedFloat32Array = b["growth"]
 	var w: int = b["w"]
 	var flax: bool = b.get("field_crop", "korn") == "lin"
+	var potato: bool = b.get("field_crop", "korn") == "poteter"   # M45: grønt riskapp, ikke gult korn"
 	for k in field.size():
 		var x: int = b["x"] + k % w
 		var y: int = b["y"] + k / w
@@ -389,10 +401,13 @@ func _draw_field(b: Dictionary, r: Rect2) -> void:
 			_draw_field_tile(FIELD_TEX["gronn"], x, y, clampf(growth[k], 0.0, 1.0))
 			if flax:   # M30: linen blomstrer blått før den modnes
 				_draw_flax_bloom(x, y, smoothstep(0.45, 0.85, growth[k]))
+		elif field[k] == 2 and potato:
+			_draw_field_tile(FIELD_TEX["sadd"], x, y)
+			_draw_field_tile(FIELD_TEX["gronn"], x, y)
 		else:
 			_draw_field_tile(FIELD_TEX["moden" if field[k] == 2 else "brakk"], x, y)
 	_draw_outline(b, r, STONE_FENCE if int(b.get("options", 0)) & OPT_FENCE else FENCE, 0.2 if int(b.get("options", 0)) & OPT_FENCE else 0.12)
-	draw_item(Item.FLAX if flax else Item.GRAIN, _stack_corner(b, r), int(b["grain_stack"]), int(b["stack_capacity"]))
+	draw_item(Item.FLAX if flax else Item.POTATO if potato else Item.GRAIN, _stack_corner(b, r), int(b["grain_stack"]), int(b["stack_capacity"]))
 
 
 ## Linblomster (M30): små blå prikker spredt i ruta, faste for ruta (ikke tilfeldige hver tegning)
@@ -744,6 +759,30 @@ func _draw_woodpile(p: Vector2, n: int) -> void:
 func _draw_field_tile(tex: Texture2D, x: int, y: int, a := 1.0) -> void:
 	draw_texture_rect_region(tex, Rect2(x, y, 1, 1), Rect2(posmod(x, 4) * 64, posmod(y, 4) * 64, 64, 64),
 		Color(1, 1, 1, a))
+
+
+## M45: synlige byggevalg – svalgang langs sørveggen, rosemaling (fargeprikker langs veggene),
+## kirketårn med kors i vestenden
+func _draw_extras(b: Dictionary, r: Rect2) -> void:
+	var o := int(b.get("options", 0))
+	if o & OPT_GALLERY:
+		draw_rect(Rect2(r.position.x + 0.2, r.end.y - 0.02, r.size.x - 0.4, 0.3), GALLERY)
+		for i in int(r.size.x) + 1:
+			draw_line(Vector2(r.position.x + 0.2 + i * (r.size.x - 0.4) / maxf(1.0, r.size.x), r.end.y),
+				Vector2(r.position.x + 0.2 + i * (r.size.x - 0.4) / maxf(1.0, r.size.x), r.end.y + 0.28), WALL_DARK, 0.04)
+	if o & OPT_DECOR:
+		var n := int(r.size.x * 2)
+		for i in n:
+			var x := r.position.x + (i + 0.5) * r.size.x / n
+			draw_circle(Vector2(x, r.end.y - 0.12), 0.06, ROSE[i % ROSE.size()])
+			draw_circle(Vector2(x, r.position.y + 0.12), 0.06, ROSE[(i + 1) % ROSE.size()])
+	if (o & OPT_UPGRADE) and b["type"] == "kirke":
+		var t := Rect2(r.position.x - 0.6, r.get_center().y - 0.7, 1.4, 1.4)
+		draw_rect(Rect2(t.position + Vector2(0.25, 0.25), t.size), ROOF_SHADOW)
+		draw_rect(t, PAINTED)
+		draw_rect(t.grow(-0.2), TOWER_ROOF)
+		draw_line(t.get_center() - Vector2(0.3, 0), t.get_center() + Vector2(0.3, 0), WALL_DARK, 0.08)
+		draw_line(t.get_center() - Vector2(0, 0.4), t.get_center() + Vector2(0, 0.3), WALL_DARK, 0.08)
 
 
 ## Røyk fra pipa: tre grå prikker som stiger

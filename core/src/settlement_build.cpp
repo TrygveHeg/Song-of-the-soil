@@ -118,11 +118,12 @@ void Settlement::remove_building(int id, bool collapsed) {
         relabel_regions();
         displace_ground(b.x, b.y, b.w, b.h, home_region_);   // tømmer på broa havner på land, ikke i vannet
     }
-    // 5. Tømmer på bakken midt i fotavtrykket
+    // 5. Tømmer på bakken midt i fotavtrykket. M45: gjenbruk – med grunnmur kommer tre firedeler tilbake
+    const double reuse = b.foundation ? p_.reuse_foundation : p_.reuse_plain;
     // M11: ferdig bygg: halve kostnaden × tilstanden (et råttent bygg gir lite); sammenfall: ingenting
     const int back = b.state == BuildingState::Site ? b.timber_delivered
                      : collapsed                     ? 0
-                                                     : static_cast<int>(std::floor(cost_timber(b) * 0.5 * b.condition));
+                                                     : static_cast<int>(std::floor(cost_timber(b) * reuse * b.condition));
     lost_[gi(Good::Timber)] += b.timber_delivered - back;
     b.timber_delivered = 0;
     b.timber_reserved = 0;
@@ -130,7 +131,7 @@ void Settlement::remove_building(int id, bool collapsed) {
     // målt fra byggets midte; det som ikke får plass, og resten, er tapt. Steinen flyttes, den lages ikke.
     const int stone_back = b.state == BuildingState::Site ? b.stone_delivered
                            : collapsed                     ? 0
-                                                           : std::min(b.stone_delivered, cost_stone(b) / 2);
+                                                           : std::min(b.stone_delivered, static_cast<int>(cost_stone(b) * reuse));
     int stone_lost = b.stone_delivered - stone_back;
     if (stone_back > 0) {
         const int w = goods_[gi(Good::Stone)].weight;

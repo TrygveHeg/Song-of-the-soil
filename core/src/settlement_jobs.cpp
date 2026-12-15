@@ -1023,7 +1023,8 @@ void Settlement::arrive(int id) {
             if (b.state != BuildingState::Done) { release_job(a); end_job(id); return; }
             a.state = AgentState::Working;
             const float speed = std::clamp(b.mill_power / p_.mill_power_ref, p_.mill_slowest, 1.f);
-            j.ticks_left = static_cast<int>(std::lround(types_[b.type].mill_ticks / speed));
+            j.ticks_left = static_cast<int>(std::lround(types_[b.type].mill_ticks / speed /
+                                                        upgraded(b, types_[b.type].upgrade_speed)));   // M45
             return;
         }
         case JobKind::Fish: {   // M14: «sterk» gjelder ikke fiske
@@ -1107,7 +1108,8 @@ void Settlement::finish_work(int id) {
             b.sow_day[k] = static_cast<int16_t>(day_of_year());
         } else if (j.kind == JobKind::Harvest && b.field[k] == FieldTile::Ripe) {
             // M12: på slåttenga er det kyrne har beitet, borte; ruta kan være helt nedbeitet
-            const float base = t.yield_per_tile * field_fertility(b, j.target) * year_yield() * manure_factor(b) *   // M18, M25
+            const float yy = t.crop_good() == Good::Potato ? 1.f + (year_yield() - 1.f) * p_.potato_year : year_yield();   // M45
+            const float base = t.yield_per_tile * field_fertility(b, j.target) * yy * manure_factor(b) *   // M18, M25
                                (b.opt(kOptFence) ? p_.fence_bonus : 1.f) * (b.opt(kOptClear) ? p_.clear_bonus : 1.f);   // M45
             const int n = t.meadow ? static_cast<int>(std::lround(base * (1.f - b.grazed)))
                                    : std::max(1, static_cast<int>(std::lround(base)));
@@ -1144,9 +1146,10 @@ void Settlement::finish_work(int id) {
         const BuildingType& t = types_[b.type];
         --b.grind_reserved;
         b.mill_in_stock -= t.mill_batch;
-        b.mill_stack += t.mill_yield;
+        const int yield = mill_yield_of(b);   // M45: oppgangssag
+        b.mill_stack += yield;
         consumed_[gi(b.mill_in_good)] += t.mill_batch;   // M31
-        produced_[gi(t.mill_out)] += t.mill_yield;
+        produced_[gi(t.mill_out)] += yield;
     } else if (j.kind == JobKind::Fish) {   // M14
         Building& b = buildings_[j.building];
         --b.fish_reserved;
@@ -1174,12 +1177,12 @@ void Settlement::finish_work(int id) {
         ++produced_[gi(Good::Cheese)];
     } else if (j.kind == JobKind::Chop) {
         Building& b = buildings_[j.building];
-        const BuildingType& t = types_[b.type];
         --b.chop_reserved;
         --b.timber_in;
-        b.firewood += t.firewood_per_timber;
+        const int wood = firewood_yield(b);   // M45: sagkrakk
+        b.firewood += wood;
         ++consumed_[gi(Good::Timber)];
-        produced_[gi(Good::Firewood)] += t.firewood_per_timber;
+        produced_[gi(Good::Firewood)] += wood;
     } else if (j.kind == JobKind::Repair) {   // M11: stokken er brukt
         Building& b = buildings_[j.dest_building];
         --b.repair_reserved;

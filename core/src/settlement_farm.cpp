@@ -43,7 +43,7 @@ int Settlement::field_frost_day(int type, int x, int y, int w, int h) const {
 
 bool Settlement::sow_allowed(const Building& b) const {
     const int d = day_of_year();
-    return d >= sow_start_day() && d + types_[b.type].crop_days < frost_day_of(b) &&   // M18: årets vår og frost
+    return d >= sow_start_day() && d + crop_days_of(types_[b.type]) < frost_day_of(b) &&   // M18: årets vår og frost
            snow_cm_ <= 0;                                                                 // v0.56: ikke i snø
 }
 
@@ -71,8 +71,9 @@ void Settlement::field_day_tick() {
                     if (f == FieldTile::Fallow) f = FieldTile::Ripe;
             continue;
         }
+        const int cd = crop_days_of(t);   // M45: tørkeloft
         for (size_t k = 0; k < b.field.size(); ++k)
-            if (b.field[k] == FieldTile::Sown && d >= b.sow_day[k] + t.crop_days) b.field[k] = FieldTile::Ripe;
+            if (b.field[k] == FieldTile::Sown && d >= b.sow_day[k] + cd) b.field[k] = FieldTile::Ripe;
     }
 }
 
@@ -193,10 +194,9 @@ bool Settlement::household_heated(int household) const {
 
 bool Settlement::job_chopper(int id, Building& b) {
     Agent& a = agents_[id];
-    const BuildingType& t = types_[b.type];
     if (b.state != BuildingState::Done) return false;
     // 1. Hugge: tømmer i skjulet og plass til veden
-    if (b.timber_in - b.chop_reserved > 0 && b.firewood + t.firewood_per_timber * (b.chop_reserved + 1) <= firewood_capacity_of(b)) {
+    if (b.timber_in - b.chop_reserved > 0 && b.firewood + firewood_yield(b) * (b.chop_reserved + 1) <= firewood_capacity_of(b)) {
         int tile = access_tile(b, a.x, a.y);
         if (tile >= 0) {
             ++b.chop_reserved;

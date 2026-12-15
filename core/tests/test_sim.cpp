@@ -3256,8 +3256,8 @@ static void test_demolish_stabbur() {
     s.command_demolish(bur);
     s.step();
     CHECK(s.buildings()[bur].state == BuildingState::Removed);
-    CHECK(s.stock_totals()[gi(Good::Stone)] == 17);           // halve steinkostnaden tilbake i lageret
-    CHECK(s.goods_in_world(Good::Timber) == timber - 10 + 5); // halve tømmerkostnaden på bakken
+    CHECK(s.stock_totals()[gi(Good::Stone)] == 18);           // M45: stabburet har grunnmur – tre firedeler av steinen
+    CHECK(s.goods_in_world(Good::Timber) == timber - 10 + 7); // og av tømmeret (avrundet ned)
     CHECK(s.books_ok() && books);
 }
 // M8: steinbrudd. Alle lovlige steinbruddplasser innen 60 ruter fra opphavet (hvert 3. punkt).
@@ -3799,7 +3799,7 @@ static void test_weather_streaks() {
 // ---- M10: gras og hesjer ----------------------------------------------------------------
 static void test_rack_type() {
     const auto& g = default_goods();
-    CHECK(g.size() == 20 && kGoodCount == 20);   // M14: fisk, M26: mel, M27: bord, M28: myrmalm og jern, M29: kjøtt, M30: lin og klær sist
+    CHECK(g.size() == 21 && kGoodCount == 21);   // M14: fisk, M26: mel, M27: bord, M28: myrmalm og jern, M29: kjøtt, M30: lin og klær sist
     CHECK(g[gi(Good::Grass)].id == "gras" && g[6].name == "Gras" && g[6].weight == 2 && g[6].carry == 4);
     const auto& t = default_building_types();
     CHECK(t.size() == 34);   // M29: jegerbu, M30: linåker og vevstue sist; M12: seter etter hesja, M13: bro etter setra, M14: fiskebu, M19: voller, M26: kvernhus, M27: sagbruk, M28: malmgrop og blesterovn sist
@@ -4483,7 +4483,7 @@ static void test_demolish_refund_scaled() {
         s.command_demolish(h);
         s.step();
         std::printf("grunnmur: stein i lager %d → %d\n", stone, s.stock_totals()[gi(Good::Stone)]);
-        CHECK(s.stock_totals()[gi(Good::Stone)] == stone + 4 && s.books_ok());
+        CHECK(s.stock_totals()[gi(Good::Stone)] == stone + 6 && s.books_ok());   // M45: gjenbruk – 3/4 med grunnmur
     }
 }
 
@@ -4897,7 +4897,7 @@ static void test_grief() {
 // ---- M14 oppgave 1: varen fisk som mat ----------------------------------------------------
 static void test_fish_good() {
     const auto& g = default_goods();
-    CHECK(g.size() == 20 && g[gi(Good::Fish)].id == "fisk" && g[7].name == "Fisk" && g[7].weight == 1 && g[7].carry == 4);
+    CHECK(g.size() == 21 && g[gi(Good::Fish)].id == "fisk" && g[7].name == "Fisk" && g[7].weight == 1 && g[7].carry == 4);
 }
 
 // Bare fisk i bygda: ingen sulter i hjel, fisken spises
@@ -5478,7 +5478,7 @@ static void test_hunt_type() {
     const auto& g = default_goods();
     CHECK(g[gi(Good::Meat)].id == "kjott" && g[gi(Good::Meat)].name == "Kjøtt" && g[gi(Good::Meat)].carry == 4);
     CHECK(types[7].takes(Good::Meat) && !types[6].takes(Good::Meat));   // stabbur, ikke kornlåve
-    CHECK(std::size(kFoodGoods) == 5 && kFoodGoods[4] == Good::Meat);
+    CHECK(std::size(kFoodGoods) == 6 && kFoodGoods[4] == Good::Meat && kFoodGoods[5] == Good::Potato);
 }
 
 // Dal 160×160: elgskog (0,8) i øst (x 95..135), ellers ikke vilt; ukjent land langt i sør
@@ -7443,7 +7443,7 @@ static void test_home() {
     p.start_goods = {60, 40, 900};
     Settlement s(vp, d, default_building_types(), 7, p);
     CHECK(s.start(80, 80));
-    CHECK(s.goods().size() == 20 && s.goods()[gi(Good::Stove)].id == "ovn" && s.goods()[gi(Good::Mower)].value == 50.f);
+    CHECK(s.goods().size() == 21 && s.goods()[gi(Good::Stove)].id == "ovn" && s.goods()[gi(Good::Mower)].value == 50.f);
     const int k = s.type_index("vaningshus");
     CHECK(k == 33 && s.building_types()[k].fine && s.building_types()[k].housing > 0);
     // Bord: våningshuset er alltid bordkledd, kirka og handelsbua trenger bord
@@ -8300,8 +8300,123 @@ static std::vector<BuildingType> m45_types() {
         if (t.id == "fjos") { t.upgrade = "Ysteri"; t.upgrade_timber = 6; t.upgrade_planks = 4; t.upgrade_work = 150; }
         if (t.id == "kornlave") t.options |= kOptBarnBridge | kOptThreshing | kOptDryingLoft;
         if (t.id == "tommerhus") t.turf_roof = true;
+        if (t.id == "tommerhus") t.options |= kOptDecor;
+        if (t.id == "vedskjul") { t.upgrade = "Sagkrakk"; t.upgrade_firewood = 1; t.options |= kOptUpgrade; }
+        if (t.id == "kvernhus") { t.upgrade = "Dobbel kvern"; t.upgrade_speed = 1.6f; t.options |= kOptUpgrade; }
+        if (t.id == "sagbruk") { t.upgrade = "Oppgangssag"; t.upgrade_yield = 2; t.options |= kOptUpgrade; }
+        if (t.id == "fjos") t.upgrade_milk = 1.3f;
     }
+    // M45: nye bygg (sist, så de andre typene beholder indeksen)
+    auto add = [&](const char* id, bool BuildingType::*flag) {
+        BuildingType t = v[0];
+        for (const BuildingType& o : v) if (o.id == "utforskerbu") t = o;
+        t.id = id; t.name = id; t.explorer = false; t.slots = 0; t.upgrade.clear();
+        t.*flag = true;
+        v.push_back(t);
+    };
+    add("smie", &BuildingType::smithy);
+    add("skolestue", &BuildingType::school);
+    add("tingstue", &BuildingType::thing_hall);
+    for (const BuildingType& o : default_building_types())
+        if (o.id == "aker") {
+            BuildingType p = o;
+            p.id = "potetaker"; p.field_crop = Good::Potato; p.crop_days = 50; p.yield_per_tile = 20; p.options = 0;
+            v.push_back(p);
+        }
     return v;
+}
+
+// M45: boligvalg (humør, peis), oppgraderinger, gjødselkum, tørkeloft, nye bygg og gjenbruk
+static void test_m45_more() {
+    PeopleData d = test_people_data();
+    auto v = mild_valley();
+    const auto types = m45_types();
+    Settlement s(v, d, types, 5, calm_params(10));
+    CHECK(s.start(80, 80));
+    const int ox = s.origin_x(), oy = s.origin_y();
+    const int hb = make_sized(s, "tommerhus", ox + 12, oy, 3, 3, 0, kOptGallery | kOptPrivy | kOptDecor | kOptFireplace);
+    CHECK(hb >= 0);
+    if (hb < 0) return;
+    s.step();
+    const int hh = s.buildings()[hb].household;
+    CHECK(hh >= 0);
+    int person = -1;
+    for (const Person& p : s.people())
+        if (!p.dead && p.household == hh) person = p.id;
+    CHECK(person >= 0);
+    if (person >= 0) {
+        bool gallery = false, privy = false, decor = false;
+        for (const MoodPart& m : s.mood_parts(person)) {
+            gallery |= m.reason == MoodReason::Gallery && m.value == s.params().mood_gallery;
+            privy |= m.reason == MoodReason::Privy && m.value == s.params().mood_privy;
+            decor |= m.reason == MoodReason::Decor && m.value == 1;   // huset selv er pyntet
+        }
+        CHECK(gallery && privy && decor);
+    }
+    // Oppgraderinger
+    const int shed = make_sized(s, "vedskjul", ox - 12, oy, 2, 2, 0, kOptUpgrade);
+    CHECK(shed >= 0 && s.firewood_yield(s.buildings()[shed]) == 5);
+    const Building saw = s.plan_building(s.type_index("sagbruk"), 3, 2, kOptUpgrade);
+    CHECK(s.mill_yield_of(saw) == 8 && s.mill_yield_of(s.plan_building(s.type_index("sagbruk"), 3, 2, 0)) == 4);
+    // Låvebro: uten hest i bygda bærer folk som før; høyloft: et ferdig fjøs med høyloft tar imot gras
+    const int barn = s.type_index("fjos");
+    const Building bridge = s.plan_building(barn, 4, 3, kOptBarnBridge);
+    CHECK(s.bridge_carry(bridge, 4) == (s.animals_total(Animal::Horse) > 0 ? 8 : 4));
+    CHECK(s.bridge_carry(s.plan_building(barn, 4, 3, 0), 4) == 4);
+    const int loft = make_sized(s, "fjos", ox + 4, oy - 14, 4, 3, 0, kOptHayloft);
+    CHECK(loft >= 0 && s.loft_for(static_cast<float>(ox), static_cast<float>(oy), 1) == loft);
+    // Gjødselkum dobler plassen i møkkakjelleren
+    CHECK(s.manure_capacity_of(s.plan_building(barn, 4, 3, kOptManure | kOptManurePit)) == 2 * s.params().manure_capacity);
+    CHECK(s.manure_capacity_of(s.plan_building(barn, 4, 3, kOptManure)) == s.params().manure_capacity);
+    // Tørkeloft i bygda: kornet modner etter 90 % av tida, linen ikke
+    const BuildingType& aker = s.building_types()[s.type_index("aker")];
+    CHECK(s.crop_days_of(aker) == aker.crop_days);
+    const int lave = make_sized(s, "kornlave", ox, oy + 14, 5, 4, 0, kOptDryingLoft | kOptThreshing);
+    CHECK(lave >= 0 && s.crop_days_of(aker) == 72);
+    // Smie, tingstue og skolestue
+    CHECK(!s.has_done(&BuildingType::smithy));
+    const int smie = make_sized(s, "smie", ox - 12, oy + 10, 2, 2, 0);
+    CHECK(smie >= 0 && s.has_done(&BuildingType::smithy));
+    const int school = make_sized(s, "skolestue", ox + 8, oy + 8, 2, 2, 0);
+    CHECK(school >= 0 && s.has_done(&BuildingType::school));
+    // Poteter er mat
+    bool food = false;
+    for (Good g : kFoodGoods) food |= g == Good::Potato;
+    CHECK(food && s.goods()[gi(Good::Potato)].id == "poteter");
+    // Gjenbruk: tømmerhus uten grunnmur gir halve tømmeret, med grunnmur tre firedeler
+    const int plain = make_sized(s, "tommerhus", ox + 20, oy + 12, 3, 3, 0, 0);
+    const int stone = make_sized(s, "tommerhus", ox + 26, oy + 12, 3, 3, 0, kOptFoundation);
+    CHECK(plain >= 0 && stone >= 0);
+    if (plain >= 0 && stone >= 0) {
+        const int64_t t0 = s.goods_in_world(Good::Timber);
+        const int c = s.cost_timber(s.buildings()[plain]);
+        s.command_demolish(plain);
+        s.step();
+        const int64_t t1 = s.goods_in_world(Good::Timber);
+        CHECK(t1 - t0 == c / 2);   // tømmeret i et ferdig hus er brukt; det som kommer tilbake, ligger på bakken
+        const int c2 = s.cost_timber(s.buildings()[stone]);
+        s.command_demolish(stone);
+        s.step();
+        CHECK(s.goods_in_world(Good::Timber) - t1 == static_cast<int>(c2 * 0.75));
+    }
+    // Et barn nær skolestua i et halvt år blir flink med hendene som voksen
+    const int handy = trait_index(d, "flink_med_hendene");
+    if (person >= 0) {
+        s.debug_set_traits(person, {});
+        s.debug_set_age(person, 5);
+        const int days = static_cast<int>(s.params().school_years * 365) + 2;
+        for (int i = 0; i < static_cast<int>(days * s.ticks_per_day()); ++i) s.step();
+        std::printf("M45: skoledager %d\n", s.people()[person].school_days);
+        CHECK(s.people()[person].school_days >= days - 3 && !s.has_trait(person, handy));
+        s.debug_set_age(person, 20);
+        for (int i = 0; i < static_cast<int>(2 * s.ticks_per_day()); ++i) s.step();
+        CHECK(s.has_trait(person, handy));
+    }
+    CHECK(s.books_ok());
+    const std::vector<uint8_t> bytes = s.save();
+    std::string err;
+    auto l2 = Settlement::load(v, d, types, calm_params(10), bytes.data(), bytes.size(), &err);
+    CHECK(l2 && l2->state_hash() == s.state_hash());
 }
 
 static void test_m45_options_basic() {
@@ -8531,6 +8646,7 @@ int main() {
     test_joined_farm();
     test_m45_options_basic();
     test_m45_field_options();
+    test_m45_more();
     test_manure_from_barn();
     test_manure_on_field();
     test_save_m25_roundtrip();

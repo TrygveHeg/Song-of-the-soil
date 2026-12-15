@@ -142,6 +142,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M42 (bord, glass, ovn og penger): ferdig – kirke/handelsbu/våningshus trenger bord, glass og vedovn kjøpes og settes inn, hester og slåmaskin for penger.
 - M43 (tomt med vegger): ferdig – vegg for vegg som i SoS; åker og eng i fri form, hus som rektangel, L eller T.
 - M44 (påbygg): ferdig – en tomt inntil et ferdig bygg av samme type blir en del av det når den er ferdig.
+- M45 (flere byggevalg og nye bygg): ferdig – bolig, tak, åker, fjøs, kornlåve, én oppgradering per bygg, rask byggemåte, pynt, potetåker, smie, skolestue, tingstue og gjenbruk.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -419,6 +420,15 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `enclosed_lot` regner bygg som vegger.
   v0.70 sammenbygd gård: `joined_with(b)` (ferdige hus ↔ fjøs/stall som deler vegg), `warm_from_animals(house)` → `burn_factor`
   × `joined_burn`. Extension: bygg har `joined`/`warm_animals`. GDScript: `buildings_layer._draw_joins` (takdal), linje i `home_lines`.
+  M45: valgbitene 1<<5 … 1<<23 (`kOptCellar` … `kOptDecor`, `kOptExtra`) ligger i `Building::extra` (`b.opt(o)`, `options()`
+  tar med begge); `allowed_options()` legger selv til tak/pynt for `roofed()` og rask byggemåte når `work > 0`. Lager: bruk alltid
+  `is_store(b)`/`store_takes(b, g)`/`spoil_of(b)` (jordkjeller i hus). Oppgraderingen (`kOptUpgrade`) har navn og kostnad per type
+  (`upgrade`, `upgrade_cost`) og virkning i `upgrade_speed/yield/slots/milk/reach/firewood` (JSON); bruk `upgraded(b, faktor)`,
+  `firewood_yield(b)`, `mill_yield_of(b)`, `manure_capacity_of(b)`, `crop_days_of(t)` (tørkeloft), `field_fertility`, `bridge_carry`.
+  Humør: `MoodReason` 12 svalgang, 13 utedo, 14 pynt. Nye typer nr. 34–37 (`potetaker`, `smie`, `skolestue`, `tingstue`; flaggene
+  `smithy`/`school`/`thing_hall`, `has_done(&BuildingType::flagg)`), `Good::Potato` (`poteter`, `kGoodCount` 21, i `kFoodGoods`),
+  `Person::school_days` (`school_day` i `new_day`), `church_level(h)` (2 = tårn). Riving gir `reuse_foundation`/`reuse_plain` tilbake.
+  Lagringsformat 37 (`b.extra`, `b.thresh_acc`, `school_days`; 32–36 lastes med 20 varer). GDScript: `_draw_extras`, `Item.POTATO` (kolonne 24).
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
   `kat:<nøkkel>` (`CATEGORY_COLORS`, navnene fra `overlay_names(o)`). `OverlayStyle.material(o, navn)` og `fill_legend(legend, o, navn)`.
   Kodelag må ha `hi` = antall kategorier − 1.

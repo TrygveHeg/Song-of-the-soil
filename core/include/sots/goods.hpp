@@ -10,10 +10,11 @@ namespace sots {
 enum class Good : uint8_t { Timber = 0, Firewood = 1, Grain = 2, Stone = 3, Hay = 4, Cheese = 5, Grass = 6, Fish = 7, Flour = 8, Planks = 9,
                           Ore = 10, Iron = 11, Meat = 12,
                           Flax = 13, Clothes = 14, Wool = 15, Hide = 16,
-                          Glass = 17, Stove = 18, Mower = 19 /* M42: kjøpes av kjøpmannen, lages ikke i bygda */ };
-inline constexpr int kGoodCount = 20;
+                          Glass = 17, Stove = 18, Mower = 19 /* M42: kjøpes av kjøpmannen, lages ikke i bygda */,
+                          Potato = 20 /* M45: poteter fra potetåkeren */ };
+inline constexpr int kGoodCount = 21;
 // All mat, i rekkefølgen folk velger ved lik avstand (M29: én liste i stedet for mange)
-inline constexpr Good kFoodGoods[] = {Good::Grain, Good::Flour, Good::Cheese, Good::Fish, Good::Meat};
+inline constexpr Good kFoodGoods[] = {Good::Grain, Good::Flour, Good::Cheese, Good::Fish, Good::Meat, Good::Potato};
 using Goods = std::array<int, kGoodCount>;   // antall per vare, indeksert med Good
 
 inline constexpr int gi(Good g) { return static_cast<int>(g); }

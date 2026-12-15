@@ -689,6 +689,8 @@ func resources_text() -> String:
 		st["tommer"], st["ved"], _days(ov["firewood_days"]), st["stein"], st["bord"], st["korn"], _days(ov["food_days"]), st["mel"],
 		st["hoy"], st["ost"], st["fisk"], st["kjott"], ov["cows"], settlement.get_alive_count()]
 	# M28: malm og jern, M30: lin og klær – først når bygda har noe (linja er lang)
+	if int(st.get("poteter", 0)) > 0:   # M45
+		text += "   Poteter: %d" % st["poteter"]
 	if int(ov.get("ore", 0)) > 0 or int(ov.get("iron", 0)) > 0:
 		text += "   Malm: %d   Jern: %d" % [st["myrmalm"], st["jern"]]
 	if int(ov.get("flax", 0)) > 0 or int(ov.get("clothes", 0)) > 0:
@@ -890,7 +892,7 @@ static func clothes_text(o: Dictionary) -> String:
 	return "Klær: nei (klær på lager gjør at folk fryser 30 % saktere)"
 
 
-const GOOD_NAMES := {"korn": "Korn", "mel": "Mel", "tommer": "Tømmer", "bord": "Bord", "myrmalm": "Myrmalm", "jern": "Jern", "lin": "Lin", "klaer": "Klær", "ull": "Ull", "skinn": "Skinn", "glass": "Glass", "ovn": "Vedovn", "slamaskin": "Slåmaskin"}
+const GOOD_NAMES := {"korn": "Korn", "mel": "Mel", "tommer": "Tømmer", "bord": "Bord", "myrmalm": "Myrmalm", "jern": "Jern", "lin": "Lin", "klaer": "Klær", "ull": "Ull", "skinn": "Skinn", "glass": "Glass", "ovn": "Vedovn", "slamaskin": "Slåmaskin", "poteter": "Poteter"}
 
 ## Kvernhus (M26), sagbruk (M27) og blesterovn (M28) i byggpanelet: kraften og farten, varen inne og det ferdige i stakken
 static func mill_lines(b: Dictionary) -> Array[String]:
@@ -989,9 +991,9 @@ func _on_demolish() -> void:
 ## Én knapp per byggtype, i to kolonner (M22: 17 typer). Størrelsen vises når bygget plasseres.
 ## Byggelinja nederst til venstre: kategorier øverst, faste knapper (navn og kostnad) under
 const BUILD_CATEGORIES := [
-	["Bolig og lager", ["lager", "tommerhus", "vaningshus", "vedskjul", "kornlave", "stabbur", "kirke"]],
-	["Mat og dyr", ["aker", "linaker", "slatteng", "hesje", "fjos", "sauefjos", "geitefjos", "grisehus", "stall", "seter", "fiskebu", "naust", "jegerbu", "kvernhus"]],
-	["Råvarer", ["tommerhogst", "steinbrudd", "sagbruk", "malmgrop", "blesterovn", "vevstue", "utforskerbu", "skjerp"]],
+	["Bolig og lager", ["lager", "tommerhus", "vaningshus", "vedskjul", "kornlave", "stabbur", "kirke", "skolestue", "tingstue"]],
+	["Mat og dyr", ["aker", "potetaker", "linaker", "slatteng", "hesje", "fjos", "sauefjos", "geitefjos", "grisehus", "stall", "seter", "fiskebu", "naust", "jegerbu", "kvernhus"]],
+	["Råvarer", ["tommerhogst", "steinbrudd", "sagbruk", "malmgrop", "blesterovn", "smie", "vevstue", "utforskerbu", "skjerp"]],
 	["Ferdsel og vern", ["bro", "flomvoll", "skredvoll", "handelsbu"]],
 ]
 const BUILD_HELP := {
@@ -1002,6 +1004,10 @@ const BUILD_HELP := {
 	"kornlave": "Lager for korn, mel og høy, med lite svinn. Trenger stein.",
 	"stabbur": "Lager for korn og mel på steinstolper, uten svinn. Trenger stein.",
 	"aker": "Korn: såes om våren, høstes før frosten.",
+	"potetaker": "Poteter: modner fortere enn korn (55 dager) og gir 20 per rute. Godt år og uår slår bare halvt inn.",
+	"smie": "Smeden steller jernverktøyet, så det slites halvparten så fort. Trenger stein.",
+	"skolestue": "Barn som bor innen 40 ruter i et halvt år, blir flinke med hendene når de blir voksne. Trenger bord.",
+	"tingstue": "Tinget holdes inne: lovene får 15 prosentpoeng mer oppslutning. Trenger bord.",
 	"linaker": "Lin: såes og høstes som korn, men gir lin til vevstua (6 per rute mot 16 korn).",
 	"vevstue": "Vever 3 lin (eller ull, eller skinn) til 1 klær. Klær på lager gjør at folk fryser 30 % saktere; klærne slites om vinteren.",
 	"slatteng": "Gras til høy: slås om sommeren og henges på hesjer.",
@@ -1949,10 +1955,10 @@ const PRIORITY_NAMES := ["Av", "Lav", "Vanlig", "Høy"]
 
 ## Livshistorie: omtrentlig vekt per enhet (kg), for «tonn båret»
 const GOOD_KG := {"tommer": 150, "ved": 20, "korn": 25, "stein": 60, "hoy": 30, "ost": 5, "gras": 25, "fisk": 4,
-	"mel": 25, "bord": 15, "myrmalm": 40, "jern": 10, "kjott": 10, "lin": 8, "klaer": 3, "ull": 5, "skinn": 5}
+	"mel": 25, "bord": 15, "myrmalm": 40, "jern": 10, "kjott": 10, "lin": 8, "klaer": 3, "ull": 5, "skinn": 5, "poteter": 25}
 const GOOD_TITLES := {"tommer": "stokker tømmer", "ved": "favner ved", "korn": "sekker korn", "stein": "stein",
 	"hoy": "bører høy", "ost": "oster", "gras": "bører gras", "fisk": "fisk", "mel": "sekker mel", "bord": "bord",
-	"myrmalm": "kurver myrmalm", "jern": "jern", "kjott": "kjøtt", "lin": "lin", "klaer": "klær", "ull": "ull", "skinn": "skinn"}
+	"myrmalm": "kurver myrmalm", "jern": "jern", "kjott": "kjøtt", "lin": "lin", "klaer": "klær", "ull": "ull", "skinn": "skinn", "poteter": "sekker poteter"}
 
 
 ## Livshistorien (bygges i kode): overskrift, rullbart innhold og «Lukk»

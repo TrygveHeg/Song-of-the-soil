@@ -19,7 +19,7 @@ import numpy as np
 CELL = 64
 METERS = 3.0
 COLS = ["tommer", "ved", "korn", "stein", "hoy", "ost", "fisk", "ku", "mel", "bord", "myrmalm", "jern", "kjott", "lin", "klaer", "ull", "sau",
-        "skinn", "geit", "gris", "hest", "glass", "ovn", "slamaskin"]   # M35, M42
+        "skinn", "geit", "gris", "hest", "glass", "ovn", "slamaskin", "poteter"]   # M35, M42, M45
 ROWS = 4
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -640,11 +640,34 @@ def mower(level, rng):
     o.data.materials.append(iron_m)
 
 
+def potatoes(level, rng):
+    """M45: poteter i en lav trekasse – flere og høyere haug med mengden"""
+    wood = mat("kasse", (0.36, 0.25, 0.15), (0.52, 0.38, 0.23), 7.0, 0.5)
+    skin = mat("potet", (0.50, 0.38, 0.22), (0.70, 0.56, 0.36), 14.0, 0.7)
+    for (x, y, sx, sy) in [(0, 0.95, 1.0, 0.06), (0, -0.95, 1.0, 0.06), (0.95, 0, 0.06, 1.0), (-0.95, 0, 0.06, 1.0)]:
+        bpy.ops.mesh.primitive_cube_add(size=2, location=(x, y, 0.15))
+        o = bpy.context.active_object
+        o.scale = (sx, sy, 0.15)
+        o.data.materials.append(wood)
+    n = [10, 22, 36, 52][level]
+    for i in range(n):
+        a = rng.uniform(0, math.tau)
+        d = 0.8 * math.sqrt(rng.random())
+        z = 0.12 + (1.0 - d / 0.8) * 0.12 * level + rng.uniform(0, 0.08)
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=10, ring_count=6, radius=0.13,
+                                             location=(d * math.cos(a), d * math.sin(a), z))
+        o = bpy.context.active_object
+        o.scale = (rng.uniform(1.0, 1.4), rng.uniform(0.8, 1.0), 0.8)
+        o.rotation_euler = (0, 0, rng.uniform(0, math.tau))
+        smooth(o, skin)
+
+
 BUILD = {"tommer": timber, "ved": firewood, "korn": sacks, "stein": stones, "hoy": hay, "ost": cheese, "fisk": fish,
          "ku": cow, "mel": lambda level, rng: sacks(level, rng, True), "bord": planks, "myrmalm": ore, "jern": iron, "kjott": meat,
          "lin": flax, "klaer": clothes, "ull": wool, "sau": sheep,
          "skinn": hides, "geit": goat, "gris": pig, "hest": horse,   # M35
-         "glass": glass, "ovn": stove, "slamaskin": mower}   # M42
+         "glass": glass, "ovn": stove, "slamaskin": mower,   # M42
+         "poteter": potatoes}   # M45
 
 
 def clear_models():

@@ -348,6 +348,7 @@ void Settlement::new_day() {
     clothes_day(); // M30
     trade_day();   // M39
     ting_day();    // M40
+    school_day();  // M45
     const int d = day_of_year();
     if (d == 0 || d == 60 || d == 150 || d == 210)
         events_.push_back({tick_, EventKind::NewSeason, static_cast<int>(season()), 0});
@@ -360,7 +361,10 @@ void Settlement::update_needs() {
     if (c > 0)
         for (const Household& h : founders_.households) {
             heated[h.id] = household_heated(h.id);
-            smoky[h.id] = heated[h.id] && house_smoky(h.id);   // M42: åpen grue
+            if (heated[h.id] && house_smoky(h.id)) {   // M42: åpen grue (M45: 2 = med peis)
+                const int hb = house_of(h.id);
+                smoky[h.id] = hb >= 0 && buildings_[hb].opt(kOptFireplace) ? 2 : 1;
+            }
         }
     for (size_t id = 0; id < needs_.size(); ++id) {
         if (founders_.people[id].dead) continue;
@@ -391,7 +395,9 @@ void Settlement::update_needs() {
         if (starving) n.health -= frail / (p_.starve_days * tpd);
         if (freezing) n.health -= frail / (p_.freeze_days * tpd);
         if (n.hunger < 0.8f && n.warmth > 0.3f)
-            n.health += (sickly ? p_.sickly_heal : 1.f) * (smoky[founders_.people[id].household] ? p_.smoke_heal : 1.f) /
+            n.health += (sickly ? p_.sickly_heal : 1.f) * (smoky[founders_.people[id].household] == 1   ? p_.smoke_heal
+                                    : smoky[founders_.people[id].household] == 2 ? 1.f - (1.f - p_.smoke_heal) * p_.fireplace_smoke
+                                                                                 : 1.f) /
                         (p_.heal_days * tpd);
         n.health = std::min(n.health, 1.f);
         if (n.health <= 0.f) {

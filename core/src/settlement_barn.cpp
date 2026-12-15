@@ -129,21 +129,35 @@ void Settlement::barn_day() {
         b.hay -= eat;
         consumed_[gi(Good::Hay)] += eat;
         if (b.manure_cellar) {   // M25: møkka fra kyrne som står inne, samles i kjelleren
-            b.manure_acc += b.cows * p_.manure_per_cow_day;
+            b.manure_acc += b.cows * p_.manure_per_cow_day * (b.opt(kOptManurePit) ? p_.manure_pit : 1);   // M45
             const int m = static_cast<int>(b.manure_acc);
             b.manure_acc -= m;
-            b.manure = std::min(p_.manure_capacity, b.manure + m);
+            b.manure = std::min(manure_capacity_of(b), b.manure + m);
         }
         const bool hungry = eat < due || (b.hay == 0 && b.hay_acc > 0);
         if (!hungry) {
             b.hungry_days = 0;
-        } else if (++b.hungry_days >= p_.cow_starve_days) {
+        } else if (++b.hungry_days >= p_.cow_starve_days * (b.opt(kOptCalving) ? p_.calving_starve : 1)) {   // M45
             --b.cows;
             if (t.animal == Animal::Cow) ++cows_died_year_;
             b.hungry_days = 0;
             events_.push_back({tick_, EventKind::CowDied, b.id, 0});
         }
     }
+    // M45: treskelåve – om vinteren treskes kornet i låven inne, og det blir litt mer
+    if (winter)
+        for (Building& b : buildings_) {
+            if (b.state != BuildingState::Done || !b.opt(kOptThreshing)) continue;
+            const int grain = b.stock[gi(Good::Grain)];
+            if (grain <= 0) continue;
+            b.thresh_acc += grain * p_.thresh_per_day;
+            int n = static_cast<int>(b.thresh_acc);
+            n = std::min(n, std::max(0, store_free(b) / std::max(1, goods_[gi(Good::Grain)].weight)));
+            if (n <= 0) continue;
+            b.thresh_acc -= n;
+            b.stock[gi(Good::Grain)] += n;
+            produced_[gi(Good::Grain)] += n;
+        }
     // Løse kyr har ikke høy: de sulter hver vinterdag
     if (!winter || loose_cows_ <= 0) {
         loose_hungry_days_ = 0;
@@ -163,13 +177,14 @@ void Settlement::barn_day() {
                 const float rate = t.animal == Animal::Sheep ? p_.lamb_rate : t.animal == Animal::Goat ? p_.kid_rate
                                  : t.animal == Animal::Pig ? p_.piglet_rate : p_.foal_rate;
                 if ((t.animal == Animal::Pig || t.animal == Animal::Horse) && b.cows < 2) continue;   // trenger et par
-                const int lambs = std::min(static_cast<int>(b.cows * rate), cows_capacity_of(b) - b.cows);
+                const float calving = b.opt(kOptCalving) ? p_.calving_factor : 1.f;   // M45: kalvingsbinge
+                const int lambs = std::min(static_cast<int>(b.cows * rate * calving), cows_capacity_of(b) - b.cows);
                 if (lambs <= 0) continue;
                 b.cows += lambs;
                 events_.push_back({tick_, EventKind::Calves, b.id, lambs});
                 continue;
             }
-            const int n = b.cows / 2;
+            const int n = b.opt(kOptCalving) ? static_cast<int>(b.cows * 0.5f * p_.calving_factor) : b.cows / 2;   // M45
             if (n <= 0) continue;
             const int fit = std::min(n, cows_capacity_of(b) - b.cows);
             b.cows += fit;
@@ -198,7 +213,7 @@ void Settlement::barn_day() {
         if (b.state != BuildingState::Done || t.cows_capacity <= 0 || b.hungry_days > 0) continue;
         if (t.animal != Animal::Cow && t.animal != Animal::Goat) continue;   // M35: bare kyr og geiter melkes
         b.milk_acc += b.cows * p_.cheese_per_cow_day * (t.seter ? p_.seter_milk_factor : 1.f) *
-                      (t.animal == Animal::Goat ? p_.goat_milk_factor : 1.f);
+                      (t.animal == Animal::Goat ? p_.goat_milk_factor : 1.f) * upgraded(b, t.upgrade_milk);   // M45: ysteri
         const int whole = static_cast<int>(b.milk_acc);
         b.milk_acc -= whole;
         b.milk_ready = std::min(b.milk_ready + whole, std::max(b.milk_reserved, stack_capacity_of(b) - b.cheese_stack));

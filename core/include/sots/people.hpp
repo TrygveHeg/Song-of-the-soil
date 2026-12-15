@@ -60,6 +60,7 @@ struct Person {
     int pregnancy_father = -1;
     int64_t childhood_hunger_ticks = 0;   // tick med sterk sult før 15 år (samlet)
     bool stunted = false;                 // sultet i oppveksten: sterk og frisk kommer ikke til uttrykk
+    int school_days = 0;                  // M45: dager som barn nær en skolestue
 };
 
 struct Household {

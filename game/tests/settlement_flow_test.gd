@@ -448,7 +448,7 @@ func _initialize() -> void:
 	assert(view.hazard_text({"surge": 0.5, "rock": 0.2}) == "Stormflofare 50 %, steinskredfare 20 %")   # M36
 	# M39: handelsvinduet – sett korn til «selg over 300», gjelder fra neste tick
 	view.show_trade(true)
-	assert(view.trade_panel.visible and view._trade_rows.size() == 19)   # M42: glass, ovn, slåmaskin
+	assert(view.trade_panel.visible and view._trade_rows.size() == 20)   # M42: glass, ovn, slåmaskin; M45: poteter
 	view.set_horse_order(2)   # M42: bestill hester
 	view.set_trade(2, 1, 300)
 	view.settlement.step(1)

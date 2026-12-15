@@ -32,7 +32,7 @@ const char* kSeasonEvents[] = {"Våren er kommet", "Sommeren er kommet", "Høste
 // M37: nabodalenes retninger (som kNeighbourDx/Dy)
 const char* kDirNames[] = {"nord", "nordøst", "øst", "sørøst", "sør", "sørvest", "vest", "nordvest"};
 const char* kDeathCauses[] = {"", "sult", "kulde", "sult og kulde", "alderdom", "flyttet", "snøskred", "jordskred", "steinskred"};   // M36   // M16: flyttet, M17: snøskred
-const char* kGoodKeys[] = {"tommer", "ved", "korn", "stein", "hoy", "ost", "gras", "fisk", "mel", "bord", "myrmalm", "jern", "kjott", "lin", "klaer", "ull", "skinn", "glass", "ovn", "slamaskin"};
+const char* kGoodKeys[] = {"tommer", "ved", "korn", "stein", "hoy", "ost", "gras", "fisk", "mel", "bord", "myrmalm", "jern", "kjott", "lin", "klaer", "ull", "skinn", "glass", "ovn", "slamaskin", "poteter"};
 // M35: dyreartene (sots::Animal): nøkkel, entall, flertall, unge (entall/flertall), bygg
 const char* kAnimalKeys[] = {"ku", "sau", "geit", "gris", "hest"};
 const char* kAnimalOne[] = {"en ku", "en sau", "ei geit", "en gris", "en hest"};
@@ -628,6 +628,9 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
         t.boat = b.get("boat", false);           // M34
         t.trade = b.get("trade", false);         // M39
         t.church = b.get("church", false);       // M40
+        t.smithy = b.get("smithy", false);       // M45
+        t.school = b.get("school", false);
+        t.thing_hall = b.get("thing_hall", false);
         t.cost_planks = read_int(b, "cost_planks", 0);   // M42
         t.fine = b.get("fine", false);
         t.mill = b.get("mill", false);           // M26
@@ -659,6 +662,12 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
         }
         t.turf_roof = String(b.get("roof", "spon")) == "torv";   // M45
         t.upgrade = utf8(String(b.get("upgrade", "")));
+        t.upgrade_speed = b.get("upgrade_speed", 1.0);   // M45: hva oppgraderingen gir
+        t.upgrade_yield = b.get("upgrade_yield", 1.0);
+        t.upgrade_slots = b.get("upgrade_slots", 1.0);
+        t.upgrade_milk = b.get("upgrade_milk", 1.0);
+        t.upgrade_reach = b.get("upgrade_reach", 1.0);
+        t.upgrade_firewood = b.get("upgrade_firewood", 0);
         if (b.has("upgrade_cost")) {   // [tømmer, stein, bord, arbeid]
             const Array u = b["upgrade_cost"];
             if (u.size() >= 4) {
@@ -974,6 +983,9 @@ PackedStringArray SotsSettlement::get_mood_reasons(int id) const {
             case sots::MoodReason::Windows: reasons.push_back(String::utf8("lyse vinduer")); break;   // M42
             case sots::MoodReason::Smoke: reasons.push_back(String::utf8("røyk i stua (åpen grue)")); break;
             case sots::MoodReason::FineHouse: reasons.push_back(String::utf8("fint hus")); break;
+            case sots::MoodReason::Gallery: reasons.push_back(String::utf8("svalgang")); break;   // M45
+            case sots::MoodReason::Privy: reasons.push_back(String::utf8("utedo")); break;
+            case sots::MoodReason::Decor: reasons.push_back(String::utf8("pynt og rosemaling i grenda")); break;
             case sots::MoodReason::Policy:
                 reasons.push_back(String::utf8("bygdeloven: ") + String::utf8(sots::policy_name(sim_->policy())) +
                                   String::utf8(m.value > 0 ? " (tjener på den)" : " (taper på den)"));
@@ -1174,6 +1186,9 @@ Array SotsSettlement::get_building_types() const {
         d["boat"] = t.boat;                       // M34
         d["trade"] = t.trade;                     // M39
         d["church"] = t.church;                   // M40
+        d["smithy"] = t.smithy;                   // M45
+        d["school"] = t.school;
+        d["thing_hall"] = t.thing_hall;
         d["cost_planks"] = t.cost_planks;         // M42
         d["fine"] = t.fine;
         d["turf_roof"] = t.turf_roof;   // M45
@@ -1301,7 +1316,7 @@ Dictionary SotsSettlement::get_build_cost(const String& type_id, int w, int h, i
     d["slots"] = sim_->slots_of(b);
     d["life_years"] = bt.cost_timber > 0 ? sim_->life_years(b) : 0.f;
     d["burn"] = bt.housing > 0 ? sim_->burn_factor(b) : 0.f;   // M25 etasjer, M27 bordkledning
-    d["manure_capacity"] = b.manure_cellar ? p.manure_capacity : 0;
+    d["manure_capacity"] = sim_->manure_capacity_of(b);
     d["manure_bonus"] = p.manure_bonus;
     return d;
 }
@@ -1364,7 +1379,7 @@ Array SotsSettlement::get_buildings() const {
         d["floors"] = b.floors;
         d["manure_cellar"] = b.manure_cellar;
         d["manure"] = b.manure;
-        d["manure_capacity"] = b.manure_cellar ? sim_->params().manure_capacity : 0;
+        d["manure_capacity"] = sim_->manure_capacity_of(b);
         d["fertilized"] = b.fertilized;
         d["manure_need"] = t.field ? sim_->manure_need(b) : 0;
         d["condition"] = b.condition;
@@ -1377,6 +1392,9 @@ Array SotsSettlement::get_buildings() const {
         d["boat"] = t.boat;           // M34
         d["trade"] = t.trade;         // M39
         d["church"] = t.church;       // M40
+        d["smithy"] = t.smithy;       // M45
+        d["school"] = t.school;
+        d["thing_hall"] = t.thing_hall;
         d["fine"] = t.fine;           // M42
         d["turf"] = sim_->turf(b);    // M45: torvtak
         d["store_food"] = !t.capacity_per_tile && sim_->is_store(b);   // jordkjeller

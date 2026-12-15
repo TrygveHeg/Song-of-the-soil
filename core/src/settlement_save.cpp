@@ -9,14 +9,15 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 36;  // v0.68: tomtas form (maske); v0.69: påbygg; M45: byggevalg
+constexpr uint32_t kSaveVersion = 37;  // v0.68: tomtas form (maske); v0.69: påbygg; M45: byggevalg
                                        // 33:  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
                                        // M11: størrelse, grunnmur, tilstand og vedlikehold; M12: beite (seter bruker fjøsets felt); M13: bro; M14: fisk; M15: humør og sorg;
                                        // M16: flytting (generator, årstall, misfornøyde dager); M17: farenes generator;
                                        // M18: årets karakter; M21: innerster; M22: kjent-kartet; M23: lik og graver; M25: byggevalg og møkk;
                                        // M26: mel og kvernhus; M27: bord, sagbruk og bordkledning (versjon 12–17 kan fortsatt lastes, med 8–9 varer)
 
-int g_file_goods = kGoodCount;   // M26: antall varer i fila som lastes (8 før versjon 17, 9 i versjon 17)
+int g_file_goods = kGoodCount;
+uint32_t g_file_version = 0;     // M45: versjonen som lastes (personfelt)   // M26: antall varer i fila som lastes (8 før versjon 17, 9 i versjon 17)
 
 void put_goods(ByteWriter& w, const Goods& g) {
     for (int v : g) w.i32(v);
@@ -116,6 +117,7 @@ void put_building(ByteWriter& w, const Building& b) {
     w.pod_vec(b.mask);   // v0.68 (versjon 34)
     w.i32(b.extends); w.u8(b.merged ? 1 : 0);   // v0.69 (versjon 35)
     w.i32(b.extra);   // M45 (versjon 36)
+    w.f32(b.thresh_acc);   // M45 (versjon 37)
 }
 Building get_building(ByteReader& r) {
     Building b;
@@ -175,6 +177,7 @@ void put_person(ByteWriter& w, const Person& p) {
     w.i32(p.pregnancy_father);
     w.i64(p.childhood_hunger_ticks);
     w.u8(p.stunted);
+    w.i32(p.school_days);   // M45 (versjon 37)
 }
 Person get_person(ByteReader& r) {
     Person p;
@@ -197,6 +200,7 @@ Person get_person(ByteReader& r) {
     p.pregnancy_father = r.i32();
     p.childhood_hunger_ticks = r.i64();
     p.stunted = r.u8() != 0;
+    if (g_file_version >= 37) p.school_days = r.i32();
     return p;
 }
 
@@ -366,7 +370,8 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     ByteReader r(bytes + 4, n - 4);
     const uint32_t version = r.u32();
     if (version != kSaveVersion && (version < 12 || version > kSaveVersion)) return fail("annen versjon (" + std::to_string(version) + ")");
-    g_file_goods = version >= 32 ? kGoodCount : version >= 28 ? 17 : version >= 22 ? 16 : version >= 21 ? 15 : version >= 20 ? 13 : version >= 19 ? 12 : version >= 18 ? 10 : version >= 17 ? 9 : 8;   // M29: kjøtt i 20   // M26 mel 17, M27 bord 18, M28 malm/jern 19
+    g_file_version = version;
+    g_file_goods = version >= 37 ? kGoodCount : version >= 32 ? 20 : version >= 28 ? 17 : version >= 22 ? 16 : version >= 21 ? 15 : version >= 20 ? 13 : version >= 19 ? 12 : version >= 18 ? 10 : version >= 17 ? 9 : 8;   // M29: kjøtt i 20   // M26 mel 17, M27 bord 18, M28 malm/jern 19
     const int w = r.i32(), h = r.i32();
     const uint64_t ntypes = r.u64();
     if (!r.ok()) return fail("filen er ødelagt");
@@ -456,6 +461,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
             b.merged = br.u8() != 0;
         }
         if (version >= 36) b.extra = br.i32() & kOptExtra;   // M45
+        if (version >= 37) b.thresh_acc = br.f32();
         return b;
     }, 64);
     s->ground_ = get_map<int, int>(r);

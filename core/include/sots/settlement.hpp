@@ -161,7 +161,9 @@ enum class MoodReason : uint8_t { House = 0, NoHouse = 1, Hungry = 2, Cold = 3, 
                                   Church = 7 /* M40: kirke i nærheten (negativ: lang kirkevei under kirkeplikt) */,
                                   Policy = 8 /* M40: bygdeloven */,
                                   Windows = 9 /* M42: glass i vinduene */, Smoke = 10 /* M42: åpen grue uten ovn */,
-                                  FineHouse = 11 /* M42: våningshus */ };
+                                  FineHouse = 11 /* M42: våningshus */,
+                                  Gallery = 12 /* M45: svalgang */, Privy = 13 /* M45: utedo */,
+                                  Decor = 14 /* M45: pyntede bygg i nærheten */ };
 // M40: bygdeloven og husstandens klasse (avledet av boligen)
 enum class Policy : uint8_t { None = 0, Dugnad = 1, PoorRelief = 2, ChurchDuty = 3 };
 enum class HouseholdClass : uint8_t { Farmer = 0 /* bonde: eget hus */, Cottar = 1 /* husmann: innerst eller uten hus */ };
@@ -288,6 +290,21 @@ struct SettlementParams {
     float loft_store = 1.5f;                  // stabbur med loftsbod   // v0.70: hus sammenbygd med et fjøs med dyr – varmen fra dyra sparer ved
     int mood_windows = 3, mood_smoke = -4, mood_fine = 4;   // M42: lyse vinduer, røyk i stua, fint hus
     float smoke_heal = 0.6f;                // M42: helsen bygges opp så mye saktere i røyk
+    int mood_gallery = 2, mood_privy = 1;   // M45: svalgang, utedo
+    float calving_factor = 1.3f;            // M45: kalvingsbinge – så mange flere kalver og lam
+    int calving_starve = 2;                 // M45: og sultedagene før et dyr dør ganges med dette
+    int manure_pit = 2;                     // M45: gjødselkum – møkk og plass ganges med dette
+    float thresh_per_day = 0.002f;          // M45: treskelåve – mer korn per vinterdag (av kornet i låven)
+    float drying_loft = 0.9f;               // M45: tørkeloft i bygda – kornet kan skjæres etter så stor del av veksttida
+    int mood_tower = 1;                     // M45: kirke med tårn og klokke – mer humør
+    float smithy_wear = 0.5f;               // M45: smie – verktøyslitasjen ganges med dette
+    int school_reach = 40;                  // M45: skolestue – barn som bor så nær
+    float school_years = 0.5f;              // M45: … i så mange kalenderår blir flinke med hendene som voksne
+    int thing_hall_support = 15;            // M45: tingstue – prosentpoeng mer oppslutning
+    float potato_year = 0.5f;               // M45: poteter – årets avling (godt år/uår) slår bare så mye inn
+    float reuse_foundation = 0.75f, reuse_plain = 0.5f;   // M45: gjenbruk ved riving (med/uten grunnmur)
+    int decor_reach = 12, decor_max = 3;    // M45: pyntede bygg innen så mange ruter, høyst så mye humør
+    float fireplace_smoke = 0.5f;           // M45: peis: røykstraffen (humør og heling) ganges med dette
     float mower_bonus = 1.0f;               // M42: slåmaskin med hest: slåtten går så mye raskere per maskin
     int mower_max = 2;                      // M42: høyst så mange slåmaskiner i bruk
     float horse_money = 50.f;               // M42: hestens verdi hos kjøpmannen (ganges som varene)
@@ -513,7 +530,8 @@ public:
     void command_set_horse_order(int n);
     // M40: klasser, kirke og bygdelov (settlement_politics.cpp)
     HouseholdClass household_class(int household) const;
-    bool near_church(int household) const;
+    bool near_church(int household) const { return church_level(household) > 0; }
+    int church_level(int household) const;   // M45: 0 ingen kirke nær, 1 kirke, 2 kirke med tårn
     bool has_church() const;
     Policy policy() const { return policy_; }
     void command_set_policy(int policy);
@@ -663,6 +681,14 @@ public:
     float burn_factor(const Building& b) const;       // M27: etasjer og bordkledning (1 = ett hus i én etasje)
     int work_of(const Building& b) const;
     int slots_of(const Building& b) const;
+    float upgraded(const Building& b, float factor) const { return b.opt(kOptUpgrade) ? factor : 1.f; }   // M45
+    int firewood_yield(const Building& b) const;     // M45: ved per tømmer (sagkrakk +1)
+    int mill_yield_of(const Building& b) const;      // M45: oppgangssag
+    int manure_capacity_of(const Building& b) const; // M45: gjødselkum
+    int crop_days_of(const BuildingType& t) const;   // M45: tørkeloft i bygda
+    bool has_drying_loft() const;
+    bool has_done(bool BuildingType::*flag) const;   // M45: et ferdig bygg av typen med flagget finnes
+    void school_day();                               // M45
     int beds_of(const Building& b) const;
     int cows_capacity_of(const Building& b) const;
     int hay_capacity_of(const Building& b) const;

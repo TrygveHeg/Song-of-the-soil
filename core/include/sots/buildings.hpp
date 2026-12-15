@@ -71,6 +71,9 @@ struct BuildingType {
     bool boat = false;                // M34: naust – en fiskebu ved sjøen med båt: fiskebank og skrei
     bool trade = false;               // M39: handelsbu ved sjøen – kjøpmannen fra nabolandet kommer hit
     bool church = false;              // M40: kirke – humør til dem som bor nær
+    bool smithy = false;              // M45: smie – jernverktøyet slites halvparten så fort
+    bool school = false;              // M45: skolestue – barn i nærheten blir flinke med hendene
+    bool thing_hall = false;          // M45: tingstue – lovene får mer oppslutning
     int cost_planks = 0;              // M42: bord fra sagbruket (skalert med arealet som tømmeret)
     bool fine = false;                // M42: finere hus (våningshus): alltid bordkledd, humør «fint hus»
     // M26: vannkraft ved bekk med fall – mill_batch av mill_in blir mill_yield av mill_out på mill_ticks ved full kraft;
@@ -133,6 +136,10 @@ struct BuildingType {
     bool turf_roof = false;     // M45: typens vanlige tak er torv (ellers spon); valget kOptRoof gir det andre
     std::string upgrade;        // M45: navnet på typens oppgradering (tom = ingen), f.eks. «Ysteri»
     int upgrade_timber = 0, upgrade_stone = 0, upgrade_planks = 0, upgrade_work = 0;   // og hva den koster
+    // M45: hva oppgraderingen gir (1 = ingenting): fart (mill), utbytte (mill), arbeidsplasser, melk, kirkas rekkevidde,
+    // ved per tømmer i tillegg
+    float upgrade_speed = 1, upgrade_yield = 1, upgrade_slots = 1, upgrade_milk = 1, upgrade_reach = 1;
+    int upgrade_firewood = 0;
 
     Good field_crop = Good::Grain;   // M30: linåkeren gir lin
     Good crop_good() const { return meadow ? Good::Grass : field_crop; }   // M10: slått gras er gras
@@ -213,6 +220,7 @@ struct Building {
     // ysting), ost i stakken (og reservert for bæring), dager i strekk kyrne har sultet
     int cows = 0, hay = 0, hay_reserved_in = 0;
     float hay_acc = 0, milk_acc = 0;
+    float thresh_acc = 0;   // M45: treskelåve – brøkdelen av kornet som er tresket om vinteren
     int milk_ready = 0, milk_reserved = 0, cheese_stack = 0, cheese_stack_reserved = 0, hungry_days = 0;
     // M10: hesje – gras på hesja er hay (og hay_reserved_in på vei), hay_reserved_out reservert for å bæres inn,
     // tørrhet 0–1, påbegynt råte, og om råten i denne regnperioden er meldt

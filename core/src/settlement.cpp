@@ -507,7 +507,39 @@ int Settlement::scaled(const Building& b, int base) const {
     return std::max(1, static_cast<int>(std::lround(static_cast<double>(base) * b.area() / (types_[b.type].w * types_[b.type].h))));
 }
 
-int Settlement::slots_of(const Building& b) const { return scaled(b, types_[b.type].slots); }
+int Settlement::slots_of(const Building& b) const {
+    const int n = scaled(b, types_[b.type].slots);
+    return static_cast<int>(std::lround(n * upgraded(b, types_[b.type].upgrade_slots)));   // M45: to båter
+}
+
+int Settlement::firewood_yield(const Building& b) const {
+    return types_[b.type].firewood_per_timber + (b.opt(kOptUpgrade) ? types_[b.type].upgrade_firewood : 0);
+}
+
+int Settlement::mill_yield_of(const Building& b) const {
+    return static_cast<int>(std::lround(types_[b.type].mill_yield * upgraded(b, types_[b.type].upgrade_yield)));
+}
+
+int Settlement::manure_capacity_of(const Building& b) const {
+    return b.manure_cellar ? p_.manure_capacity * (b.opt(kOptManurePit) ? p_.manure_pit : 1) : 0;
+}
+
+bool Settlement::has_done(bool BuildingType::*flag) const {
+    for (const Building& b : buildings_)
+        if (b.state == BuildingState::Done && types_[b.type].*flag) return true;
+    return false;
+}
+
+bool Settlement::has_drying_loft() const {
+    for (const Building& b : buildings_)
+        if (b.state == BuildingState::Done && b.opt(kOptDryingLoft)) return true;
+    return false;
+}
+
+int Settlement::crop_days_of(const BuildingType& t) const {
+    if (t.meadow || t.field_crop != Good::Grain || !has_drying_loft()) return t.crop_days;
+    return static_cast<int>(std::lround(t.crop_days * p_.drying_loft));
+}
 int Settlement::beds_of(const Building& b) const {
     return scaled(b, types_[b.type].beds) * b.floors + (b.opt(kOptLoft) ? p_.loft_beds : 0);   // M45: kove
 }   // M25: etasjer
@@ -1128,6 +1160,7 @@ uint64_t Settlement::state_hash() const {
         mix(&p.household, sizeof p.household);
         mix(&p.childhood_hunger_ticks, sizeof p.childhood_hunger_ticks);
         mix(&p.stunted, sizeof p.stunted);
+        mix(&p.school_days, sizeof p.school_days);   // M45
         for (int t : p.traits) mix(&t, sizeof t);
     }
     for (int w : workplace_) mix(&w, sizeof w);
@@ -1187,6 +1220,7 @@ uint64_t Settlement::state_hash() const {
         if (!b.mask.empty()) mix(b.mask.data(), b.mask.size());   // v0.68
         mix(&b.extends, sizeof b.extends);   // v0.69
         mix(&b.extra, sizeof b.extra);       // M45
+        mix(&b.thresh_acc, sizeof b.thresh_acc);
         const uint8_t merged = b.merged ? 1 : 0;
         mix(&merged, sizeof merged);
             mix(b.sow_day.data(), b.sow_day.size() * sizeof(int16_t));

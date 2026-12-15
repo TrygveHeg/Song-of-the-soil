@@ -24,9 +24,22 @@ void Settlement::home_mood(int id, std::vector<MoodPart>& out) const {
     if (h < 0) return;
     const Building& b = buildings_[h];
     if (has_windows(b)) out.push_back({MoodReason::Windows, p_.mood_windows});
-    if (!b.stove && cold() > 0 && household_heated(founders_.people[id].household))
-        out.push_back({MoodReason::Smoke, p_.mood_smoke});
+    if (!b.stove && cold() > 0 && household_heated(founders_.people[id].household)) {
+        const int v = b.opt(kOptFireplace) ? static_cast<int>(p_.mood_smoke * p_.fireplace_smoke) : p_.mood_smoke;
+        if (v != 0) out.push_back({MoodReason::Smoke, v});
+    }
     if (types_[b.type].fine) out.push_back({MoodReason::FineHouse, p_.mood_fine});
+    if (b.opt(kOptGallery)) out.push_back({MoodReason::Gallery, p_.mood_gallery});
+    if (b.opt(kOptPrivy)) out.push_back({MoodReason::Privy, p_.mood_privy});
+    // Pynt og rosemaling: ferdige pyntede bygg innen rekkevidde fra hjemmet
+    int decor = 0;
+    const int cx = b.x + b.w / 2, cy = b.y + b.h / 2, r = p_.decor_reach;
+    for (const Building& o : buildings_) {
+        if (o.state != BuildingState::Done || !o.opt(kOptDecor)) continue;
+        const int dx = std::abs(o.x + o.w / 2 - cx), dy = std::abs(o.y + o.h / 2 - cy);
+        if (dx <= r && dy <= r && ++decor >= p_.decor_max) break;
+    }
+    if (decor > 0) out.push_back({MoodReason::Decor, decor});
 }
 
 int Settlement::mowers_in_use() const {
