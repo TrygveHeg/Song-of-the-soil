@@ -91,6 +91,16 @@ struct BuildingType {
         return fits(bw, bh) || fits(bh, bw);
     }
 
+    // Tomt med vegger (v0.68): åker, eng og linåker kan ha hvilken som helst sammenhengende form; bygg med tak
+    // og valgfri størrelse kan være rektangel, L eller T; resten bare rektangel
+    enum Shape : int { kShapeRect = 0, kShapeRoof = 1, kShapeFree = 2 };
+    int shape() const {
+        if (field) return kShapeFree;
+        const bool sized = lo_w() != hi_w() || lo_h() != hi_h();
+        if (sized && !walkable && !bridge && !hay_rack && guard == 0 && !auto_place) return kShapeRoof;
+        return kShapeRect;
+    }
+
     // M11: grunnmur kan velges for tømmerbygg uten stein (ikke hesje eller åker); steinbygg har den alltid
     bool foundation_ok() const { return cost_timber > 0 && cost_stone == 0 && !hay_rack && !field; }
     // M25: valgene typen tilbyr (grunnmur bare for tømmerbygg uten stein, steinvegger bare for bygg med tømmer)
@@ -116,7 +126,21 @@ struct BuildingType {
 // lager, tommerhogst, tommerhus, aker, vedskjul, steinbrudd, kornlave, stabbur, slatteng, fjos, hesje
 const std::vector<BuildingType>& default_building_types();
 
-enum class FieldTile : uint8_t { Fallow = 0, Sown = 1, Ripe = 2 };   // M5: brakk, sådd, moden
+enum class FieldTile : uint8_t { Fallow = 0, Sown = 1, Ripe = 2, None = 3 };   // M5: brakk, sådd, moden; utenfor tomta
+
+// v0.68: rutene i fotavtrykket som hører til tomta, rad for rad (1 = med); tom = hele rektangelet
+using TileMask = std::vector<uint8_t>;
+struct TileRect { int x = 0, y = 0, w = 0, h = 0; };   // relativt til fotavtrykkets hjørne
+
+int mask_area(int w, int h, const TileMask& mask);
+bool mask_has(int w, int h, const TileMask& mask, int dx, int dy);   // ruta (dx, dy) i fotavtrykket er med
+TileMask normalize_mask(int w, int h, const TileMask& mask);           // helt rektangel → tom
+// Takdelene til et bygg: én (rektangel) eller to (L eller T: en fløy som ligger inntil og innenfor siden på
+// hoveddelen, minst 2×2); tom liste = formen kan ikke ha tak
+std::vector<TileRect> roof_parts(int w, int h, const TileMask& mask);
+// 0 = lov; 1 = masken har feil størrelse, 2 = en kant av fotavtrykket er tom, 3 = ikke sammenhengende,
+// 4 = bare rektangel for denne typen, 5 = bare rektangel, L eller T (taket)
+int shape_problem(const BuildingType& t, int w, int h, const TileMask& mask);
 
 enum class BuildingState : uint8_t { Site = 0, Done = 1, Removed = 2 };  // M7: revet (id beholdes)
 
@@ -191,6 +215,11 @@ struct Building {
     int manure = 0, manure_reserved = 0;
     float manure_acc = 0;
     int fertilized = 0, fertilize_reserved = 0;
+    TileMask mask;                                          // v0.68: tomtas form (tom = hele rektangelet)
+    bool covers(int xx, int yy) const {
+        return xx >= x && yy >= y && xx < x + w && yy < y + h && mask_has(w, h, mask, xx - x, yy - y);
+    }
+    int area() const { return mask_area(w, h, mask); }
     int options() const {
         return (foundation ? kOptFoundation : 0) | (stone_walls ? kOptStone : 0) | (floors > 1 ? kOptFloors : 0) |
                (manure_cellar ? kOptManure : 0) | (planks ? kOptPlanks : 0);
@@ -202,6 +231,7 @@ struct Building {
 // Trær er lov (de ryddes før bygging).
 bool placement_ok(const Valley& v, const Grid<uint8_t>& objects, const GridI& occupied, const GridI& regions,
                   const std::vector<int>& region_sizes, int min_region, float max_slope,
-                  const BuildingType& t, int x, int y, int w, int h, int home_region = -1);
+                  const BuildingType& t, int x, int y, int w, int h, int home_region = -1,
+                  const TileMask* mask = nullptr);
 
 }  // namespace sots

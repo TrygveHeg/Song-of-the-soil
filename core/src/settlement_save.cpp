@@ -9,7 +9,8 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 33;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
+constexpr uint32_t kSaveVersion = 34;  // v0.68: tomtas form (maske)
+                                       // 33:  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
                                        // M11: størrelse, grunnmur, tilstand og vedlikehold; M12: beite (seter bruker fjøsets felt); M13: bro; M14: fisk; M15: humør og sorg;
                                        // M16: flytting (generator, årstall, misfornøyde dager); M17: farenes generator;
                                        // M18: årets karakter; M21: innerster; M22: kjent-kartet; M23: lik og graver; M25: byggevalg og møkk;
@@ -112,6 +113,7 @@ void put_building(ByteWriter& w, const Building& b) {
     w.f32(b.game_base);   // M29 (versjon 20)
     w.u8(static_cast<uint8_t>(b.mill_in_good));   // M31 (versjon 22)
     w.i32(b.glass); w.i32(b.glass_reserved); w.u8(b.stove ? 1 : 0); w.i32(b.stove_reserved);   // M42 (versjon 32)
+    w.pod_vec(b.mask);   // v0.68 (versjon 34)
 }
 Building get_building(ByteReader& r) {
     Building b;
@@ -442,6 +444,10 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
         if (version >= 32) {   // M42
             b.glass = br.i32(); b.glass_reserved = br.i32(); b.stove = br.u8() != 0; b.stove_reserved = br.i32();
             if (b.glass < 0 || b.glass_reserved < 0 || b.stove_reserved < 0) br.fail();
+        }
+        if (version >= 34) {   // v0.68
+            b.mask = br.pod_vec<uint8_t>();
+            if (!b.mask.empty() && b.mask.size() != static_cast<size_t>(b.w) * b.h) br.fail();
         }
         return b;
     }, 64);

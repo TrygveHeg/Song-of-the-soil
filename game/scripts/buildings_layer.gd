@@ -89,6 +89,8 @@ const FIELD_TEX := {
 
 var selected := -1
 var _stone := false   # M25: bygget som tegnes, har steinvegger (skifertak, grå vegger)
+var _parts: Array = []   # v0.68: takdelene (Rect2) for hus i L- og T-form; tom = hele bygget
+var _mask_b: Dictionary = {}   # v0.68: bygget som tegnes, når tomta ikke er et rektangel
 var _buildings: Array = []
 var _ground: Array = []
 var _loose_cows := 0
@@ -148,11 +150,20 @@ func _draw_weather(ci: CanvasItem) -> void:
 func _draw_building(b: Dictionary) -> void:
 	var r := Rect2(b["x"], b["y"], b["w"], b["h"])
 	_stone = b.get("stone_walls", false)
+	_parts = []
+	_mask_b = {}
+	var mask: PackedByteArray = b.get("mask", PackedByteArray())
+	if not mask.is_empty():   # v0.68
+		_mask_b = b
+		for p in b.get("roof_parts", []):
+			var pr: Rect2i = p
+			_parts.append(Rect2(r.position + Vector2(pr.position), Vector2(pr.size)))
 	if b["state"] == "tomt":
 		_draw_site(b, r)
 	else:
 		if b.get("foundation", false) and b["timber_cost"] > 0:
-			draw_rect(r.grow(0.12), FOUNDATION)
+			for p in (_parts if not _parts.is_empty() else [r]):
+				draw_rect(p.grow(0.12), FOUNDATION)
 		match b["type"]:
 			"lager":
 				_draw_store(b, r)
@@ -248,13 +259,30 @@ func _draw_house(r: Rect2, roof: Color, _ridge: Color, wall := WALL) -> void:
 	if _stone:
 		kind = "skifer"
 		wall = STONE_DARK
-	draw_rect(Rect2(r.position + Vector2(0.3, 0.3), r.size).grow(-0.05), ROOF_SHADOW)
-	draw_rect(r.grow(-0.05), wall)
-	var inner := r.grow(-0.16)
-	var ew := inner.size.x >= inner.size.y
-	var tex: Texture2D = ROOFS[kind][0 if ew else 1]
-	var src := Rect2(0, 0, inner.size.x * 64.0, 256.0) if ew else Rect2(0, 0, 256.0, inner.size.y * 64.0)
-	draw_texture_rect_region(tex, inner, src)
+	# v0.68: et hus i L- eller T-form er to deler; fløyen (del 2) går inn under hovedtaket
+	var rects: Array = _parts if _parts.size() > 1 else [r]
+	var grow := [0.0, 0.0, 0.0, 0.0]   # fløyens side mot hoveddelen: venstre, topp, høyre, bunn
+	if rects.size() > 1:
+		var m: Rect2 = rects[0]
+		var w: Rect2 = rects[1]
+		if is_equal_approx(w.position.y, m.end.y): grow[1] = 0.32
+		elif is_equal_approx(w.end.y, m.position.y): grow[3] = 0.32
+		elif is_equal_approx(w.position.x, m.end.x): grow[0] = 0.32
+		elif is_equal_approx(w.end.x, m.position.x): grow[2] = 0.32
+	for p in rects:
+		draw_rect(Rect2(p.position + Vector2(0.3, 0.3), p.size).grow(-0.05), ROOF_SHADOW)
+	for i in rects.size():
+		var p: Rect2 = rects[i]
+		var g: Array = grow if i == 1 else [0.0, 0.0, 0.0, 0.0]
+		draw_rect(p.grow(-0.05).grow_individual(g[0], g[1], g[2], g[3]), wall)
+	for i in range(rects.size() - 1, -1, -1):   # fløyen først, hovedtaket over
+		var p: Rect2 = rects[i]
+		var g: Array = grow if i == 1 else [0.0, 0.0, 0.0, 0.0]
+		var inner := p.grow(-0.16).grow_individual(g[0], g[1], g[2], g[3])
+		var ew := inner.size.x >= inner.size.y
+		var tex: Texture2D = ROOFS[kind][0 if ew else 1]
+		var src := Rect2(0, 0, inner.size.x * 64.0, 256.0) if ew else Rect2(0, 0, 256.0, inner.size.y * 64.0)
+		draw_texture_rect_region(tex, inner, src)
 
 
 ## Lager: gjerdet plass; ruter fylles i rekkefølge med tømmerstabler (10 per rute), ved (20 per rute)
@@ -345,6 +373,8 @@ func _draw_field(b: Dictionary, r: Rect2) -> void:
 	for k in field.size():
 		var x: int = b["x"] + k % w
 		var y: int = b["y"] + k / w
+		if field[k] == 3:   # v0.68: utenfor tomta
+			continue
 		if field[k] == 1:   # sådd: fra spirer til grønne rader etter veksten
 			_draw_field_tile(FIELD_TEX["sadd"], x, y)
 			_draw_field_tile(FIELD_TEX["gronn"], x, y, clampf(growth[k], 0.0, 1.0))
@@ -352,8 +382,8 @@ func _draw_field(b: Dictionary, r: Rect2) -> void:
 				_draw_flax_bloom(x, y, smoothstep(0.45, 0.85, growth[k]))
 		else:
 			_draw_field_tile(FIELD_TEX["moden" if field[k] == 2 else "brakk"], x, y)
-	draw_rect(r, FENCE, false, 0.12)
-	draw_item(Item.FLAX if flax else Item.GRAIN, r.end - Vector2(1.0, 1.0), int(b["grain_stack"]), int(b["stack_capacity"]))
+	_draw_outline(b, r, FENCE, 0.12)
+	draw_item(Item.FLAX if flax else Item.GRAIN, _stack_corner(b, r), int(b["grain_stack"]), int(b["stack_capacity"]))
 
 
 ## Linblomster (M30): små blå prikker spredt i ruta, faste for ruta (ikke tilfeldige hver tegning)
@@ -376,14 +406,46 @@ func _draw_meadow(b: Dictionary, r: Rect2) -> void:
 	for k in field.size():
 		var x: int = b["x"] + k % w
 		var y: int = b["y"] + k / w
+		if field[k] == 3:   # v0.68: utenfor tomta
+			continue
 		var tex := "eng"
 		if field[k] == 2:
 			tex = "eng_moden"
 		elif b["state"] == "ferdig" and b["day"] >= b["sow_start"] + b["crop_days"]:   # slått (ikke voksende) gras
 			tex = "eng_slatt"
 		_draw_field_tile(FIELD_TEX[tex], x, y)
-	draw_rect(r, FENCE, false, 0.12)
-	draw_item(Item.HAY, r.end - Vector2(1.0, 1.0), int(b["grain_stack"]), int(b["stack_capacity"]))
+	_draw_outline(b, r, FENCE, 0.12)
+	draw_item(Item.HAY, _stack_corner(b, r), int(b["grain_stack"]), int(b["stack_capacity"]))
+
+
+## v0.68: gjerdet langs tomta (rektangelet når tomta ikke har egen form)
+func _draw_outline(b: Dictionary, r: Rect2, col: Color, width: float, dashed := false) -> void:
+	var mask: PackedByteArray = b.get("mask", PackedByteArray())
+	if mask.is_empty():
+		if dashed:
+			var c := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
+			for i in 4:
+				draw_dashed_line(c[i], c[(i + 1) % 4], col, width, 0.4)
+		else:
+			draw_rect(r, col, false, width)
+		return
+	for seg in mask_outline(Vector2i(b["x"], b["y"]), Vector2i(b["w"], b["h"]), mask):
+		if dashed:
+			draw_dashed_line(seg[0], seg[1], col, width, 0.4)
+		else:
+			draw_line(seg[0], seg[1], col, width)
+
+
+## v0.68: stakken står i den siste ruta av tomta (nederst til høyre i et rektangel)
+func _stack_corner(b: Dictionary, r: Rect2) -> Vector2:
+	var mask: PackedByteArray = b.get("mask", PackedByteArray())
+	if mask.is_empty():
+		return r.end - Vector2(1.0, 1.0)
+	var w := int(b["w"])
+	for k in range(mask.size() - 1, -1, -1):
+		if mask[k] != 0:
+			return r.position + Vector2(k % w, k / w)
+	return r.end - Vector2(1.0, 1.0)
 
 
 ## Fjøs (M9): rødt hus, høy i en stakk ved gavlen, ost ved døra og kyrne som brune prikker på tunet
@@ -658,9 +720,7 @@ func _draw_stack(p: Vector2, n: int) -> void:
 
 ## Byggetomt: stiplet omriss, levert tømmer som stabel, stolper for tømmer og arbeid
 func _draw_site(b: Dictionary, r: Rect2) -> void:
-	var c := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
-	for i in 4:
-		draw_dashed_line(c[i], c[(i + 1) % 4], SITE, 0.12, 0.4)
+	_draw_outline(b, r, SITE, 0.12, true)   # v0.68: tomtas form
 	if b["timber_delivered"] > 0:
 		_draw_stack(r.position, mini(10, int(b["timber_delivered"]) / 2))
 	if b.get("stone_delivered", 0) > 0:
@@ -689,3 +749,24 @@ func _draw_bar(p: Vector2, w: float, f: float, col: Color) -> void:
 ## Stokker på bakken: én kort strek per stokk (høyst tre)
 func _draw_logs(p: Vector2, n: int) -> void:
 	draw_item(Item.TIMBER, p, mini(n, 3), 10)
+
+
+## Omrisset av en tomt: kantene mellom en rute som er med og en som ikke er det ([Vector2, Vector2])
+static func mask_outline(at: Vector2i, sz: Vector2i, mask: PackedByteArray) -> Array:
+	var out := []
+	var has := func(x: int, y: int) -> bool:
+		return x >= 0 and y >= 0 and x < sz.x and y < sz.y and (mask.is_empty() or mask[y * sz.x + x] != 0)
+	for y in sz.y:
+		for x in sz.x:
+			if not has.call(x, y):
+				continue
+			var p := Vector2(at + Vector2i(x, y))
+			if not has.call(x, y - 1):
+				out.append([p, p + Vector2(1, 0)])
+			if not has.call(x, y + 1):
+				out.append([p + Vector2(0, 1), p + Vector2(1, 1)])
+			if not has.call(x - 1, y):
+				out.append([p, p + Vector2(0, 1)])
+			if not has.call(x + 1, y):
+				out.append([p + Vector2(1, 0), p + Vector2(1, 1)])
+	return out

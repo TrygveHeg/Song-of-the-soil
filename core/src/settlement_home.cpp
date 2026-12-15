@@ -11,7 +11,7 @@ namespace sots {
 int Settlement::glass_need(const Building& b) const {
     if (types_[b.type].housing <= 0) return 0;
     const int g = std::max(1, p_.glass_tiles);
-    return std::max(1, (b.w * b.h * b.floors + g - 1) / g);
+    return std::max(1, (b.area() * b.floors + g - 1) / g);
 }
 
 bool Settlement::house_smoky(int household) const {

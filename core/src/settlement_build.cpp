@@ -100,12 +100,13 @@ void Settlement::remove_building(int id, bool collapsed) {
     int region = -1;
     for (int yy = b.y - 1; yy <= b.y + b.h && region < 0; ++yy)
         for (int xx = b.x - 1; xx <= b.x + b.w; ++xx) {
-            const bool inside = xx >= b.x && xx < b.x + b.w && yy >= b.y && yy < b.y + b.h;
+            const bool inside = b.covers(xx, yy);
             if (!inside && regions_.inside(xx, yy) && regions_(xx, yy) >= 0) { region = regions_(xx, yy); break; }
         }
     for (int yy = b.y; yy < b.y + b.h; ++yy)
         for (int xx = b.x; xx < b.x + b.w; ++xx) {
             const size_t i = static_cast<size_t>(yy) * v_->w + xx;
+            if (occupied_[i] != b.id) continue;   // v0.68: ruter utenfor tomta
             occupied_[i] = -1;
             if (!t.walkable) {
                 cost_[i] = tile_cost(*v_, objects_, i, p_.cost);

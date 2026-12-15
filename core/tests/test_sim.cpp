@@ -8076,6 +8076,107 @@ static void test_avalanche_guard() {
     CHECK(s.buildings()[voll].state == BuildingState::Done);
 }
 
+// v0.68: tomter med vegger – åker i fri form, hus som rektangel, L eller T, og masken i lagringen
+static TileMask mask_from(const char* rows[], int h) {
+    TileMask m;
+    for (int y = 0; y < h; ++y)
+        for (const char* c = rows[y]; *c; ++c) m.push_back(*c == '#' ? 1 : 0);
+    return m;
+}
+
+static void test_tile_masks() {
+    const auto& types = default_building_types();
+    auto type = [&](const char* id) -> const BuildingType& {
+        for (const BuildingType& t : types)
+            if (t.id == id) return t;
+        return types[0];
+    };
+    const BuildingType &house = type("tommerhus"), &field = type("aker"), &store = type("lager"), &barn = type("fjos");
+    CHECK(field.shape() == BuildingType::kShapeFree && house.shape() == BuildingType::kShapeRoof &&
+          store.shape() == BuildingType::kShapeRect && type("hesje").shape() == BuildingType::kShapeRect &&
+          type("bro").shape() == BuildingType::kShapeRect && barn.shape() == BuildingType::kShapeRoof);
+    const char* l_rows[] = {"####", "####", "##..", "##.."};
+    const char* t_rows[] = {"######", "######", "..##..", "..##.."};
+    const char* u_rows[] = {"##.##", "##.##", "#####", "#####"};
+    const char* z_rows[] = {"###...", "###...", "..####", "..####"};
+    const char* split_rows[] = {"##..", "##..", "...#", "..##"};
+    const char* edge_rows[] = {"####", "####", "####", "...."};
+    const char* odd_rows[] = {"####", "##..", "##..", "####"};
+    const TileMask l = mask_from(l_rows, 4), t = mask_from(t_rows, 4), u = mask_from(u_rows, 4), z = mask_from(z_rows, 4),
+                   split = mask_from(split_rows, 4), edge = mask_from(edge_rows, 4), odd = mask_from(odd_rows, 4);
+    CHECK(shape_problem(house, 4, 4, l) == 0 && roof_parts(4, 4, l).size() == 2);
+    CHECK(shape_problem(house, 6, 4, t) == 0 && roof_parts(6, 4, t).size() == 2);
+    CHECK(shape_problem(house, 5, 4, u) == 5 && roof_parts(5, 4, u).empty());
+    CHECK(shape_problem(house, 6, 4, z) == 5);
+    CHECK(shape_problem(house, 4, 4, odd) == 5);   // C-form: to fløyer
+    CHECK(shape_problem(field, 5, 4, u) == 0 && shape_problem(field, 6, 4, z) == 0 && shape_problem(field, 4, 4, odd) == 0);
+    CHECK(shape_problem(field, 4, 4, split) == 3);
+    CHECK(shape_problem(field, 4, 4, edge) == 2);
+    CHECK(shape_problem(store, 4, 4, l) == 4 && shape_problem(store, 4, 4, TileMask{}) == 0);
+    CHECK(shape_problem(field, 4, 4, TileMask(5, 1)) == 1);
+    CHECK(mask_area(4, 4, l) == 12 && normalize_mask(2, 2, TileMask(4, 1)).empty());
+    {   // Hovedfløyen er den største: L på 4×4 = 4×2 + 2×2
+        const auto parts = roof_parts(4, 4, l);
+        CHECK(parts.size() == 2 && parts[0].w * parts[0].h == 8 && parts[1].w * parts[1].h == 4);
+    }
+
+    // I bygda: en L-formet åker på 8×8 med et hull på 4×4 nede til høyre, og et hus i hullet
+    PeopleData d = test_people_data();
+    auto v = mild_valley();
+    Settlement s(v, d, default_building_types(), 7, calm_params(10));
+    CHECK(s.start(80, 80));
+    TileMask m(64, 1);
+    for (int y = 4; y < 8; ++y)
+        for (int x = 4; x < 8; ++x) m[static_cast<size_t>(y) * 8 + x] = 0;
+    const int fi = s.type_index("aker");
+    int fx = -1, fy = -1;
+    for (int r = 0; r <= 40 && fx < 0; ++r)
+        for (int y = 80 - r; y <= 80 + r && fx < 0; ++y)
+            for (int x = 95 - r; x <= 95 + r && fx < 0; ++x)
+                if (std::max(std::abs(x - 95), std::abs(y - 80)) == r && s.can_place(fi, x, y, 8, 8, &m) &&
+                    s.can_place(fi, x, y, 8, 8)) { fx = x; fy = y; }
+    CHECK(fx >= 0);
+    if (fx < 0) return;
+    const BuildCost full = s.build_cost(fi, 8, 8, 0), part = s.build_cost(fi, 8, 8, 0, m);
+    CHECK(part.work <= full.work);
+    s.command_place(fi, fx, fy, 8, 8, 0, m);
+    s.step();
+    const int fid = s.building_at(fx, fy);
+    CHECK(fid >= 0);
+    if (fid < 0) return;
+    {
+        const Building& f = s.buildings()[fid];
+        CHECK(f.area() == 48 && !f.mask.empty() && f.covers(fx, fy) && !f.covers(fx + 5, fy + 5));
+        CHECK(s.building_at(fx + 5, fy + 5) == -1 && s.building_at(fx + 3, fy + 7) == fid);
+        CHECK(count_tiles(f, FieldTile::None) == 16 && count_tiles(f, FieldTile::Fallow) == 48);
+    }
+    const int hi = s.type_index("tommerhus");
+    CHECK(s.can_place(hi, fx + 4, fy + 4, 3, 3));        // huset passer i hullet
+    CHECK(!s.can_place(hi, fx + 3, fy + 4, 3, 3));       // men ikke over åkeren
+    s.debug_finish_building(fid);
+    s.command_set_workers(fid, 2);
+    bool none_kept = true, books = true;
+    while (s.day_of_year() < 60) {
+        s.step();
+        books = books && s.books_ok();
+        none_kept = none_kept && count_tiles(s.buildings()[fid], FieldTile::None) == 16;
+    }
+    CHECK(none_kept && books);
+    CHECK(count_tiles(s.buildings()[fid], FieldTile::Sown) > 0);
+    // Lagring: masken er med, og alt er likt etter lasting
+    const std::vector<uint8_t> bytes = s.save();
+    std::string err;
+    auto l2 = Settlement::load(v, d, default_building_types(), calm_params(10), bytes.data(), bytes.size(), &err);
+    CHECK(l2 != nullptr);
+    if (!l2) return;
+    CHECK(l2->buildings()[fid].mask == s.buildings()[fid].mask);
+    CHECK(l2->save() == bytes && l2->state_hash() == s.state_hash());
+    // Riving gir bare tomtas ruter fri
+    s.command_demolish(fid);
+    s.step();
+    CHECK(s.building_at(fx, fy) == -1);
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -8242,6 +8343,7 @@ int main() {
     test_workers_clamped();
     test_foundation_cost();
     test_build_options_cost();
+    test_tile_masks();
     test_manure_from_barn();
     test_manure_on_field();
     test_save_m25_roundtrip();

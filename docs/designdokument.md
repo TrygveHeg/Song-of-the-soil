@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.67
+# Song Of The Soil – Designdokument v0.68
 
 *Sist oppdatert: 15. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -320,6 +320,12 @@ Etter MVP:
     - **Penger:** salg til kjøpmannen gir penger i kassa (daler), som kan spares. For pengene kan man kjøpe varer, også **slåmaskin**, og bestille **hester**: kjøpmannen har med seg de bestilte hestene neste gang han kommer, så langt pengene rekker og det er plass i stallen.
     - **Slåmaskin** trekkes av hest: hver slåmaskin på lager med en hest å spenne for gjør slåtten på enga dobbelt så rask (høyst to maskiner).
     - Vannkraft er fortsatt to egne bygg: kvernhuset maler korn, sagbruket sager tømmer til bord. *(Valgt av Claude i v0.67.)*
+44. **M43 – Tomt med vegger:** Tomta merkes som i Songs of Syx: man drar opp én vegg om gangen langs rutekantene, og når veggene lukker et område, blir det tomta og planvinduet åpnes. *(Ønske fra Trygve, v0.68.)*
+    - **Åker, slåtteng og linåker** kan få hvilken som helst sammenhengende form, så man kan ta med all god jord der det er lite av den. Avling, arbeid og gjødsel regnes etter rutene som er med.
+    - **Hus og andre bygg med tak** og valgfri størrelse (tømmerhus, våningshus, fjøs, sauefjøs, kornlåve, stabbur, vedskjul, seter) kan være rektangel, L eller T: én hoveddel og én fløy som ligger inntil og innenfor siden av hoveddelen, minst 2×2 ruter. U, Z og andre former avvises fordi taket ikke går. Kostnad, senger og plass regnes etter arealet.
+    - Andre bygg (lager, bro, voller, hesjer og bygg med fast størrelse) merkes som før.
+    - Shift + dra merker et rektangel som før, og et klikk legger en tomt i valgt størrelse. Høyreklikk eller Backspace angrer siste vegg.
+    - Hele formen må ligge innenfor typens største størrelse (for åker 12×12). *(Valgt av Claude i v0.68.)*
 
 ## Regel for endringer
 
@@ -392,6 +398,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.65:** M40 klasser, kirke og bygdelov: bønder og husmenn, kirke med humør, tre lover og et årlig ting.
 - **v0.66:** M41 lyd: syntetiserte lyder for bakgrunn, arbeid og hendelser; M slår av og på.
 - **v0.67:** M42 bord til finere bygg (kirke, handelsbu, våningshus), glass og vedovn kjøpt av kjøpmannen, penger, hester og slåmaskin.
+- **v0.68:** M43 tomt med vegger (ønske fra Trygve): åker og eng i fri form, hus som rektangel, L eller T.
 
 ## Åpne spørsmål
 

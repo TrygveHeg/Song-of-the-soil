@@ -1,5 +1,7 @@
 #include "sots/buildings.hpp"
 
+#include <algorithm>
+
 #include "sots/objects.hpp"
 #include "sots/valley.hpp"
 
@@ -336,13 +338,112 @@ const std::vector<GoodType>& default_goods() {
     return g;
 }
 
+int mask_area(int w, int h, const TileMask& mask) {
+    if (mask.empty()) return w * h;
+    int n = 0;
+    for (uint8_t m : mask) n += m != 0;
+    return n;
+}
+
+bool mask_has(int w, int h, const TileMask& mask, int dx, int dy) {
+    if (dx < 0 || dy < 0 || dx >= w || dy >= h) return false;
+    return mask.empty() || mask[static_cast<size_t>(dy) * w + dx] != 0;
+}
+
+TileMask normalize_mask(int w, int h, const TileMask& mask) {
+    if (mask.size() != static_cast<size_t>(w) * h) return mask;
+    for (uint8_t m : mask)
+        if (!m) return mask;
+    return {};
+}
+
+std::vector<TileRect> roof_parts(int w, int h, const TileMask& mask) {
+    if (mask.empty() || mask_area(w, h, mask) == w * h) return {{0, 0, w, h}};
+    if (mask.size() != static_cast<size_t>(w) * h) return {};
+    auto full = [&](const TileRect& r) {
+        for (int y = r.y; y < r.y + r.h; ++y)
+            for (int x = r.x; x < r.x + r.w; ++x)
+                if (!mask_has(w, h, mask, x, y)) return false;
+        return true;
+    };
+    const int area = mask_area(w, h, mask);
+    std::vector<TileRect> best;
+    int best_main = 0;
+    // Hoveddelen R prøves i alle størrelser; resten må være én fløy W som ligger inntil R og innenfor R sin side
+    for (int ry = 0; ry < h; ++ry)
+        for (int rx = 0; rx < w; ++rx)
+            for (int rh = 2; ry + rh <= h; ++rh)
+                for (int rw = 2; rx + rw <= w; ++rw) {
+                    const TileRect r{rx, ry, rw, rh};
+                    if (rw * rh <= best_main || rw * rh >= area || !full(r)) continue;
+                    // Resten: omsluttende rektangel
+                    int x0 = w, y0 = h, x1 = -1, y1 = -1;
+                    for (int y = 0; y < h; ++y)
+                        for (int x = 0; x < w; ++x) {
+                            if (!mask_has(w, h, mask, x, y)) continue;
+                            if (x >= rx && x < rx + rw && y >= ry && y < ry + rh) continue;
+                            x0 = std::min(x0, x); y0 = std::min(y0, y);
+                            x1 = std::max(x1, x); y1 = std::max(y1, y);
+                        }
+                    const TileRect wing{x0, y0, x1 - x0 + 1, y1 - y0 + 1};
+                    if (wing.w < 2 || wing.h < 2 || wing.w * wing.h + rw * rh != area || !full(wing)) continue;
+                    const bool below = wing.y == ry + rh, above = wing.y + wing.h == ry;
+                    const bool right = wing.x == rx + rw, left = wing.x + wing.w == rx;
+                    const bool along_x = wing.x >= rx && wing.x + wing.w <= rx + rw;
+                    const bool along_y = wing.y >= ry && wing.y + wing.h <= ry + rh;
+                    if (!(((below || above) && along_x) || ((right || left) && along_y))) continue;
+                    best = {r, wing};
+                    best_main = rw * rh;
+                }
+    return best;
+}
+
+int shape_problem(const BuildingType& t, int w, int h, const TileMask& mask) {
+    if (mask.empty()) return 0;
+    if (w <= 0 || h <= 0 || mask.size() != static_cast<size_t>(w) * h) return 1;
+    if (mask_area(w, h, mask) == w * h) return 0;
+    // Fotavtrykket er det minste rektangelet rundt tomta
+    bool top = false, bottom = false, left = false, right = false;
+    for (int k = 0; k < w; ++k) { top = top || mask[k]; bottom = bottom || mask[static_cast<size_t>(h - 1) * w + k]; }
+    for (int k = 0; k < h; ++k) { left = left || mask[static_cast<size_t>(k) * w]; right = right || mask[static_cast<size_t>(k) * w + w - 1]; }
+    if (!(top && bottom && left && right)) return 2;
+    // Sammenhengende (fire naboer)
+    std::vector<int> stack;
+    std::vector<uint8_t> seen(mask.size(), 0);
+    for (size_t i = 0; i < mask.size() && stack.empty(); ++i)
+        if (mask[i]) { stack.push_back(static_cast<int>(i)); seen[i] = 1; }
+    int reached = 0;
+    while (!stack.empty()) {
+        const int i = stack.back();
+        stack.pop_back();
+        ++reached;
+        const int x = i % w, y = i / w;
+        const int nx[4] = {x - 1, x + 1, x, x}, ny[4] = {y, y, y - 1, y + 1};
+        for (int k = 0; k < 4; ++k) {
+            if (!mask_has(w, h, mask, nx[k], ny[k])) continue;
+            const size_t j = static_cast<size_t>(ny[k]) * w + nx[k];
+            if (seen[j]) continue;
+            seen[j] = 1;
+            stack.push_back(static_cast<int>(j));
+        }
+    }
+    if (reached != mask_area(w, h, mask)) return 3;
+    switch (t.shape()) {
+        case BuildingType::kShapeFree: return 0;
+        case BuildingType::kShapeRoof: return roof_parts(w, h, mask).empty() ? 5 : 0;
+        default: return 4;
+    }
+}
+
 bool placement_ok(const Valley& v, const Grid<uint8_t>& objects, const GridI& occupied, const GridI& regions,
                   const std::vector<int>& region_sizes, int min_region, float max_slope,
-                  const BuildingType& t, int x, int y, int w, int h, int home_region) {
+                  const BuildingType& t, int x, int y, int w, int h, int home_region, const TileMask* mask) {
     if (x < 0 || y < 0 || x + w > v.w || y + h > v.h) return false;
+    if (mask && shape_problem(t, w, h, *mask) != 0) return false;
     int region = -2;
     for (int yy = y; yy < y + h; ++yy)
         for (int xx = x; xx < x + w; ++xx) {
+            if (mask && !mask_has(w, h, *mask, xx - x, yy - y)) continue;
             size_t i = static_cast<size_t>(yy) * v.w + xx;
             if (v.ocean[i] || v.lake[i] || v.river[i]) return false;
             uint8_t g = v.ground[i];

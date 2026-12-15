@@ -17,7 +17,7 @@ int Settlement::graveyard_type() const {
 }
 
 int Settlement::graves_free(const Building& b) const {
-    return b.w * b.h - static_cast<int>(b.graves.size()) - b.graves_reserved;
+    return b.area() - static_cast<int>(b.graves.size()) - b.graves_reserved;
 }
 
 int Settlement::rotting_corpses() const {

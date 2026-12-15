@@ -128,7 +128,7 @@ int Settlement::type_index(const std::string& id) const {
     return -1;
 }
 
-bool Settlement::can_place(int type, int x, int y, int w, int h) const {
+bool Settlement::can_place(int type, int x, int y, int w, int h, const TileMask* mask) const {
     if (type < 0 || type >= static_cast<int>(types_.size()) || occupied_.size() == 0) return false;
     const BuildingType& t = types_[type];
     if (w < 0) w = t.w;
@@ -136,8 +136,8 @@ bool Settlement::can_place(int type, int x, int y, int w, int h) const {
     if (!t.size_ok(w, h)) return false;
     if (t.bridge) return bridge_ok(type, x, y, w, h);   // M13: egen regel for bro
     return placement_ok(*v_, objects_, occupied_, regions_, region_sizes_, p_.min_region, p_.max_build_slope,
-                        t, x, y, w, h, home_region_) &&
-           field_ok(type, x, y, w, h) && quarry_ok(type, x, y) && seter_ok(type, x, y, w, h) &&
+                        t, x, y, w, h, home_region_, mask) &&
+           field_ok(type, x, y, w, h, mask) && quarry_ok(type, x, y) && seter_ok(type, x, y, w, h) &&
            fishery_ok(type, x, y, w, h) && guard_ok(type, x, y, w, h) && mill_ok(type, x, y, w, h) &&
            trade_ok(type, x, y, w, h);
 }
@@ -255,7 +255,7 @@ int Settlement::bridge_problem(int type, int x, int y, int w, int h) const {
 
 float Settlement::area_factor(const Building& b) const {
     const BuildingType& t = types_[b.type];
-    return static_cast<float>(b.w * b.h) / static_cast<float>(t.w * t.h);
+    return static_cast<float>(b.area()) / static_cast<float>(t.w * t.h);
 }
 
 // M25: valgene typen ikke har, ses bort fra; steinvegger har alltid grunnmur, og steinbygg har den fra før
@@ -269,18 +269,19 @@ void Settlement::apply_options(Building& b, int options) const {
     b.foundation = t.cost_stone > 0 || b.stone_walls || (o & kOptFoundation) != 0;
 }
 
-Building Settlement::plan_building(int type, int w, int h, int options) const {
+Building Settlement::plan_building(int type, int w, int h, int options, const TileMask& mask) const {
     const BuildingType& t = types_[type];
     Building b;
     b.type = type;
     b.w = w < 0 ? t.w : w;
     b.h = h < 0 ? t.h : h;
+    if (mask.size() == static_cast<size_t>(b.w) * b.h) b.mask = normalize_mask(b.w, b.h, mask);
     apply_options(b, options);
     return b;
 }
 
-BuildCost Settlement::build_cost(int type, int w, int h, int options) const {
-    const Building b = plan_building(type, w, h, options);
+BuildCost Settlement::build_cost(int type, int w, int h, int options, const TileMask& mask) const {
+    const Building b = plan_building(type, w, h, options, mask);
     return {cost_timber(b), cost_stone(b), work_of(b), cost_planks(b)};
 }
 
@@ -304,8 +305,8 @@ int Settlement::cost_stone(const Building& b) const {
     int s = scaled(b, t.cost_stone);
     if (b.floors > 1) s = times(s, p_.floors_cost);
     if (b.stone_walls) s += times(base_timber(*this, b, p_.floors_cost), p_.stone_from_timber);
-    if (b.foundation && t.foundation_ok()) s += (b.w * b.h + 1) / 2;
-    if (b.manure_cellar) s += (b.w * b.h + 1) / 2;
+    if (b.foundation && t.foundation_ok()) s += (b.area() + 1) / 2;
+    if (b.manure_cellar) s += (b.area() + 1) / 2;
     return s;
 }
 
@@ -315,16 +316,16 @@ int Settlement::work_of(const Building& b) const {
     if (b.floors > 1) w *= p_.floors_work;
     if (b.stone_walls) w *= p_.stone_work;
     int n = w > 0 ? std::max(1, static_cast<int>(std::lround(w))) : 0;
-    if (b.foundation && t.foundation_ok()) n += 5 * b.w * b.h;
-    if (b.manure_cellar) n += 5 * b.w * b.h;
-    if (b.planks) n += 2 * b.w * b.h;   // M27
+    if (b.foundation && t.foundation_ok()) n += 5 * b.area();
+    if (b.manure_cellar) n += 5 * b.area();
+    if (b.planks) n += 2 * b.area();   // M27
     return n;
 }
 
 int Settlement::cost_planks(const Building& b) const {
     int n = scaled(b, types_[b.type].cost_planks);   // M42: kirke og handelsbu
     if (n > 0 && b.floors > 1) n = static_cast<int>(std::lround(n * p_.floors_cost));
-    return n + (b.planks ? b.w * b.h * b.floors : 0);
+    return n + (b.planks ? b.area() * b.floors : 0);
 }
 
 float Settlement::burn_factor(const Building& b) const {
@@ -337,7 +338,7 @@ float Settlement::life_years(const Building& b) const {
     return (b.foundation ? p_.life_founded_years : p_.life_bare_years) * (b.planks ? p_.planks_life : 1.f);   // M27
 }
 
-int Settlement::manure_need(const Building& f) const { return std::max(1, (f.w * f.h + p_.manure_tiles - 1) / p_.manure_tiles); }
+int Settlement::manure_need(const Building& f) const { return std::max(1, (f.area() + p_.manure_tiles - 1) / p_.manure_tiles); }
 
 float Settlement::manure_factor(const Building& f) const {
     return 1.f + p_.manure_bonus * std::min(1.f, static_cast<float>(f.fertilized) / static_cast<float>(manure_need(f)));
@@ -345,7 +346,7 @@ float Settlement::manure_factor(const Building& f) const {
 
 int Settlement::scaled(const Building& b, int base) const {
     if (base <= 0) return 0;
-    return std::max(1, static_cast<int>(std::lround(static_cast<double>(base) * b.w * b.h / (types_[b.type].w * types_[b.type].h))));
+    return std::max(1, static_cast<int>(std::lround(static_cast<double>(base) * b.area() / (types_[b.type].w * types_[b.type].h))));
 }
 
 int Settlement::slots_of(const Building& b) const { return scaled(b, types_[b.type].slots); }
@@ -378,7 +379,7 @@ Goods Settlement::stock_totals() const {
 
 int Settlement::store_capacity(const Building& b) const {
     const BuildingType& t = types_[b.type];
-    return b.w * b.h * t.capacity_per_tile * b.floors;   // M25: to etasjer gir dobbel plass
+    return b.area() * t.capacity_per_tile * b.floors;   // M25: to etasjer gir dobbel plass
 }
 
 int Settlement::store_free(const Building& b) const {
@@ -444,7 +445,8 @@ void Settlement::rebase_valley() {
         if (b.state == BuildingState::Removed) continue;
         if (b.state == BuildingState::Done)
             for (int yy = b.y; yy < b.y + b.h; ++yy)
-                for (int xx = b.x; xx < b.x + b.w; ++xx) objects_(xx, yy) = 0;
+                for (int xx = b.x; xx < b.x + b.w; ++xx)
+                    if (b.covers(xx, yy)) objects_(xx, yy) = 0;
     }
     cost_ = sots::build_cost(v, objects_, p_.cost);
     float min_cost = kImpassable;
@@ -476,8 +478,9 @@ void Settlement::remove_object(size_t i) {
     if (occupied_[i] < 0 || types_[buildings_[occupied_[i]].type].walkable) cost_[i] = tile_cost(*v_, objects_, i, p_.cost);
 }
 
-bool Settlement::place_building(int type, int x, int y, int w, int h, int options) {
-    if (!can_place(type, x, y, w, h)) return false;
+bool Settlement::place_building(int type, int x, int y, int w, int h, int options, const TileMask* mask) {
+    if (mask && mask->empty()) mask = nullptr;
+    if (!can_place(type, x, y, w, h, mask)) return false;
     const BuildingType& t = types_[type];
     Building b;
     b.id = static_cast<int>(buildings_.size());
@@ -486,14 +489,17 @@ bool Settlement::place_building(int type, int x, int y, int w, int h, int option
     b.y = y;
     b.w = w < 0 ? t.w : w;
     b.h = h < 0 ? t.h : h;
+    if (mask) b.mask = normalize_mask(b.w, b.h, *mask);   // v0.68
     apply_options(b, options);   // M25
     bool trees = false;
     // Hele fotavtrykket ligger i ett område (plasseringsregelen); steinblokker (steinbrudd) har ingen region
     int region = -1;
     for (int yy = y; yy < y + b.h && region < 0; ++yy)
-        for (int xx = x; xx < x + b.w && region < 0; ++xx) region = regions_(xx, yy);
+        for (int xx = x; xx < x + b.w && region < 0; ++xx)
+            if (b.covers(xx, yy)) region = regions_(xx, yy);
     for (int yy = y; yy < y + b.h; ++yy)
         for (int xx = x; xx < x + b.w; ++xx) {
+            if (!b.covers(xx, yy)) continue;
             size_t i = static_cast<size_t>(yy) * v_->w + xx;
             occupied_[i] = b.id;
             trees = trees || is_tree(objects_[i]) || object_kind(objects_[i]) == kOBoulder;
@@ -505,6 +511,8 @@ bool Settlement::place_building(int type, int x, int y, int w, int h, int option
     if (cost_timber(b) == 0 && work_of(b) == 0 && !trees) b.state = BuildingState::Done;
     if (t.field) {
         b.field.assign(static_cast<size_t>(b.w) * b.h, FieldTile::Fallow);
+        for (size_t k = 0; k < b.field.size(); ++k)
+            if (!b.covers(b.x + static_cast<int>(k) % b.w, b.y + static_cast<int>(k) / b.w)) b.field[k] = FieldTile::None;
         b.sow_day.assign(b.field.size(), 0);
         b.reserved_tile.assign(b.field.size(), 0);
         b.frost_day = field_frost_day(type, x, y, b.w, b.h);
@@ -624,8 +632,8 @@ bool Settlement::place_start_store() {
 }
 
 void Settlement::command_all_go(int x, int y) { commands_.push_back({CommandKind::AllGo, x, y, 0}); }
-void Settlement::command_place(int type, int x, int y, int w, int h, int options) {
-    commands_.push_back({CommandKind::Place, type, x, y, w, h, options});
+void Settlement::command_place(int type, int x, int y, int w, int h, int options, TileMask mask) {
+    commands_.push_back({CommandKind::Place, type, x, y, w, h, options, std::move(mask)});
 }
 void Settlement::command_set_workers(int building, int n) { commands_.push_back({CommandKind::SetWorkers, building, n, 0}); }
 
@@ -774,7 +782,7 @@ void Settlement::apply_command(const Command& c) {
     switch (c.kind) {
         case CommandKind::Place:   // M23: gravplassen legges ut av bygda selv
             if (c.a >= 0 && c.a < static_cast<int>(types_.size()) && !types_[c.a].auto_place)
-                place_building(c.a, c.b, c.c, c.d, c.e, c.f);
+                place_building(c.a, c.b, c.c, c.d, c.e, c.f, c.mask.empty() ? nullptr : &c.mask);
             return;
         case CommandKind::Demolish: demolish(c.a); return;
         case CommandKind::BuyCow: buy_cow(c.a); return;   // M21
@@ -1011,6 +1019,7 @@ uint64_t Settlement::state_hash() const {
         mix(&b.unreachable_until, sizeof b.unreachable_until);
         if (!b.field.empty()) {
             mix(b.field.data(), b.field.size() * sizeof(FieldTile));
+        if (!b.mask.empty()) mix(b.mask.data(), b.mask.size());   // v0.68
             mix(b.sow_day.data(), b.sow_day.size() * sizeof(int16_t));
             mix(b.reserved_tile.data(), b.reserved_tile.size());
         }

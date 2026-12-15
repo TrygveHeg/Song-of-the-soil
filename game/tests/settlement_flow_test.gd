@@ -563,7 +563,7 @@ func _initialize() -> void:
 	view.begin_placement("fjos")
 	var fj := _find_place(s, "fjos", o + Vector2i(-30, 20), 5, 4)
 	assert(fj.x >= 0)
-	view._begin_mark(Vector2(fj) + Vector2(0.5, 0.5))
+	view._begin_mark(Vector2(fj) + Vector2(0.5, 0.5), true)   # rektangel (som med Shift)
 	view._mark_to = fj + Vector2i(4, 3)
 	assert(view._mark_rect() == Rect2i(fj, Vector2i(5, 4)), str(view._mark_rect()))
 	view._mark_to = fj + Vector2i(20, 1)   # for langt: holdes innenfor typens grenser (snudd om det passer bedre)
@@ -616,6 +616,60 @@ func _initialize() -> void:
 	view.set_plan_option(view.OPT_PLANKS, false)
 	view.cancel_placement()
 	assert(not view.plan_panel.visible)
+
+	# v0.68: tomt med vegger. Åker i L-form: seks vegger, den siste lukker tomta og åpner planen
+	view.begin_placement("aker")
+	assert(view.wall_mode())
+	var ak := _find_place(s, "aker", o + Vector2i(25, 25), 8, 8)
+	assert(ak.x >= 0)
+	var l_corners: Array[Vector2i] = [ak, ak + Vector2i(8, 0), ak + Vector2i(8, 4), ak + Vector2i(4, 4), ak + Vector2i(4, 8),
+		ak + Vector2i(0, 8), ak]
+	# Første vegg dras med musa (trykk, dra skrått – veggen holder seg vannrett – slipp)
+	view._begin_mark(Vector2(ak) + Vector2(0.1, 0.1))
+	assert(not view._rect_mark)
+	view._end_mark(Vector2(ak + Vector2i(8, 1)) + Vector2(0.2, 0.1))
+	assert(view.walls.size() == 1 and view.walls[0][1] == ak + Vector2i(8, 0), str(view.walls))
+	assert(view.status.text.contains("1 vegg"), view.status.text)
+	view.add_wall(l_corners[1], l_corners[2])
+	view.undo_wall()   # høyreklikk/Backspace angrer siste vegg
+	assert(view.walls.size() == 1)
+	for i in range(1, 5):
+		assert(not view.add_wall(l_corners[i], l_corners[i + 1]), "tomta lukket for tidlig")
+	assert(view.add_wall(l_corners[5], l_corners[6]), view.status.text)
+	assert(view.is_planning() and view.walls.is_empty())
+	assert(view.plan_text.text.contains("Åker 8×8 (48 ruter, L-form)"), view.plan_text.text)
+	await _press(KEY_ENTER)
+	view.cancel_placement()
+	s.step(1)
+	var ak_id := s.get_building_at(ak.x, ak.y)
+	assert(ak_id >= 0 and s.get_building_at(ak.x + 6, ak.y + 6) == -1)
+	var ak_b: Dictionary = s.get_buildings()[ak_id]
+	assert(ak_b["mask"].size() == 64 and ak_b["mask"].count(0) == 16, str(ak_b["mask"]))
+	view.refresh_buildings()
+	# Hus i T-form (6×5: 6×3 med en fløy på 2×2 midt under) og U-form (avvist: taket)
+	view.begin_placement("tommerhus")
+	var th := _find_place(s, "tommerhus", o + Vector2i(-25, 25), 6, 5)
+	assert(th.x >= 0)
+	var t_pts: Array[Vector2i] = [th, th + Vector2i(6, 0), th + Vector2i(6, 3), th + Vector2i(4, 3), th + Vector2i(4, 5),
+		th + Vector2i(2, 5), th + Vector2i(2, 3), th + Vector2i(0, 3), th]
+	for i in t_pts.size() - 1:
+		view.add_wall(t_pts[i], t_pts[i + 1])
+	assert(view.is_planning(), view.status.text)
+	assert(view.plan_text.text.contains("T-form"), view.plan_text.text)
+	await _press(KEY_ENTER)
+	view.cancel_placement()
+	s.step(1)
+	var th_id := s.get_building_at(th.x, th.y)
+	assert(th_id >= 0 and s.get_buildings()[th_id]["roof_parts"].size() == 2)
+	view.begin_placement("tommerhus")
+	var uh := _find_place(s, "tommerhus", o + Vector2i(-25, -30), 5, 4)
+	var u_pts: Array[Vector2i] = [uh, uh + Vector2i(2, 0), uh + Vector2i(2, 2), uh + Vector2i(3, 2), uh + Vector2i(3, 0),
+		uh + Vector2i(5, 0), uh + Vector2i(5, 4), uh + Vector2i(0, 4), uh]
+	for i in u_pts.size() - 1:
+		assert(not view.add_wall(u_pts[i], u_pts[i + 1]))
+	assert(not view.is_planning() and view.status.text.contains("rektangel, L eller T"), view.status.text)
+	view.cancel_placement()
+	assert(view.walls.is_empty())
 
 	# M7: rive. Lageret med korn kan ikke rives (knappen er av, grunnen i verktøytipset); en ny tomt kan.
 	view.select_building(0)

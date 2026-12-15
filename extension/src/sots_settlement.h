@@ -53,12 +53,14 @@ public:
 
     // M4: bygg og varer
     Array get_building_types() const;                      // {id, name, w, h, cost_timber}
-    bool can_place(const String& type_id, int x, int y, int w = -1, int h = -1) const;
+    // v0.68: mask = tomtas form rad for rad i fotavtrykket (1 = med); tom = hele rektangelet
+    bool can_place(const String& type_id, int x, int y, int w = -1, int h = -1, const PackedByteArray& mask = PackedByteArray()) const;
     // M25: options = bitsett (1 grunnmur, 2 steinvegger, 4 to etasjer, 8 møkkakjeller); true = grunnmur som før
     void place_building(const String& type_id, int x, int y, int w = -1, int h = -1,
-                        int options = 0);  // kommando, utføres neste tick
+                        int options = 0, const PackedByteArray& mask = PackedByteArray());  // kommando, utføres neste tick
     // M11: {timber, stone, work}; M25: også det bygget gir (beds, store, hay_capacity, cows_capacity, life_years …)
-    Dictionary get_build_cost(const String& type_id, int w, int h, int options) const;
+    Dictionary get_build_cost(const String& type_id, int w, int h, int options, const PackedByteArray& mask = PackedByteArray()) const;
+    Array get_roof_parts(int w, int h, const PackedByteArray& mask) const;   // v0.68: [Rect2i] (tom = ingen takform)
     Dictionary get_hazard(int x, int y, int w, int h) const;
     // M22: kjent-kartet. Bilde med én piksel per celle (255 = kjent), cellestørrelse i ruter, kjente forekomster
     Ref<Image> get_explored_image() const;
@@ -92,7 +94,8 @@ public:
     int get_alive_count() const;
     bool is_game_over() const;
     Array take_events();                                   // {tick, text} ferdig formulert
-    String get_place_reason(const String& type_id, int x, int y, int w = -1, int h = -1) const;  // "" om det går
+    String get_place_reason(const String& type_id, int x, int y, int w = -1, int h = -1,
+                            const PackedByteArray& mask = PackedByteArray()) const;  // "" om det går
 
     // M7: riving og oversikt
     void demolish(int building_id);                        // kommando, utføres neste tick

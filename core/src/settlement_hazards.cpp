@@ -133,16 +133,16 @@ void Settlement::flood(float strength, bool spring, int kind) {
         int n = 0;
         for (int k = 0; k < b.w * b.h; ++k) {
             const int x = b.x + k % b.w, y = b.y + k / b.w;
-            if (!wet(x, y)) continue;
+            if (!b.covers(x, y) || !wet(x, y)) continue;
             ++n;
             // Åker og slåtteng: avlingen på ruta er tapt (som ved frost)
-            if (t.field && k < static_cast<int>(b.field.size()) && b.field[k] != FieldTile::Fallow) {
+            if (t.field && k < static_cast<int>(b.field.size()) && (b.field[k] == FieldTile::Sown || b.field[k] == FieldTile::Ripe)) {
                 b.field[k] = FieldTile::Fallow;
                 ++crop;
             }
         }
         if (n == 0) continue;
-        const float share = static_cast<float>(n) / static_cast<float>(b.w * b.h);
+        const float share = static_cast<float>(n) / static_cast<float>(b.area());
         // Hesje: graset under vann er tapt (det noen er på vei for å hente, blir igjen)
         if (t.hay_rack && b.hay > 0) {
             const int free = std::max(0, b.hay - b.hay_reserved_out);

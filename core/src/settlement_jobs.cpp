@@ -60,12 +60,12 @@ int Settlement::store_tile(const Building& b, float x, float y) const {
     if (!types_[b.type].walkable && !types_[b.type].bridge) return access_tile(b, x, y);   // kornlåve, stabbur
     int tx = std::clamp(static_cast<int>(std::floor(x)), b.x, b.x + b.w - 1);
     int ty = std::clamp(static_cast<int>(std::floor(y)), b.y, b.y + b.h - 1);
-    if (passable(tx, ty)) return ty * cost_.w + tx;
+    if (b.covers(tx, ty) && passable(tx, ty)) return ty * cost_.w + tx;
     int best = -1;
     float best_d = 0;
     for (int yy = b.y; yy < b.y + b.h; ++yy)
         for (int xx = b.x; xx < b.x + b.w; ++xx) {
-            if (!passable(xx, yy)) continue;
+            if (!b.covers(xx, yy) || !passable(xx, yy)) continue;
             int i = yy * cost_.w + xx;
             float d = dist2(x, y, i, cost_.w);
             if (best < 0 || d < best_d) { best = i; best_d = d; }
@@ -420,7 +420,7 @@ bool Settlement::site_has_trees(const Building& b) const {
     const BuildingType& t = types_[b.type];
     for (int y = b.y; y < b.y + b.h; ++y)
         for (int x = b.x; x < b.x + b.w; ++x)
-            if (clearable(objects_(x, y), t)) return true;
+            if (b.covers(x, y) && clearable(objects_(x, y), t)) return true;
     return false;
 }
 
@@ -432,7 +432,11 @@ int Settlement::access_tile(const Building& b, float x, float y, int region) con
     float best_d = 0;
     for (int yy = b.y - 1; yy <= b.y + b.h; ++yy)
         for (int xx = b.x - 1; xx <= b.x + b.w; ++xx) {
-            if (yy >= b.y && yy < b.y + b.h && xx >= b.x && xx < b.x + b.w) continue;  // fotavtrykket
+            if (b.covers(xx, yy)) continue;  // fotavtrykket
+            // v0.68: en rute i et innhakk må ligge inntil tomta
+            if (!b.mask.empty() && !b.covers(xx - 1, yy) && !b.covers(xx + 1, yy) && !b.covers(xx, yy - 1) &&
+                !b.covers(xx, yy + 1))
+                continue;
             if (!passable(xx, yy) || (region >= 0 && regions_(xx, yy) != region)) continue;
             int i = yy * cost_.w + xx;
             float d = dist2(x, y, i, cost_.w);
@@ -542,6 +546,7 @@ bool Settlement::job_clear(int id) {
             for (int y = b.y; y < b.y + b.h; ++y)
                 for (int x = b.x; x < b.x + b.w; ++x) {
                     int i = y * cost_.w + x;
+                    if (!b.covers(x, y)) continue;
                     if (!clearable(objects_[i], t) || tree_reserved_.count(i) || tile_unreachable(i)) continue;
                     float d = dist2(a.x, a.y, i, cost_.w);
                     if (best >= 0 && d >= best_d) continue;

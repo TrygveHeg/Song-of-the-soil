@@ -140,6 +140,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M40 (klasser, kirke og bygdelov): ferdig – bønder og husmenn, kirke med humør, tre lover og et årlig ting.
 - M41 (lyd): ferdig – syntetisert bakgrunn etter årstid og vær, arbeidslyder nær folk, lyd for hendelser; M slår av og på.
 - M42 (bord, glass, ovn og penger): ferdig – kirke/handelsbu/våningshus trenger bord, glass og vedovn kjøpes og settes inn, hester og slåmaskin for penger.
+- M43 (tomt med vegger): ferdig – vegg for vegg som i SoS; åker og eng i fri form, hus som rektangel, L eller T.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -402,6 +403,14 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   har `horse_order/horse_price/horses/has_stall`, bygg `glass/glass_need/windows/stove/fine`, typer `cost_planks/fine`, oversikten
   `houses_done/houses_windows/houses_stove/mowers/money`. GDScript: `home_lines`, `home_text`, `horse_order_text`, `set_horse_order`,
   `Item.GLASS/STOVE/MOWER` (atlaskolonne 21–23). Lagringsformat 32 (28–31 lastes med 17 varer).
+  M43: `Building::mask` (`TileMask`, rad for rad i fotavtrykket, tom = hele rektangelet). Bruk alltid `b.covers(x, y)` og
+  `b.area()` – aldri `b.w * b.h` eller hele rektangelet – for rutene og arealet; `occupied_` har bare tomtas ruter. Åkerruter
+  utenfor tomta er `FieldTile::None` (3): løkker som nullstiller ruter må bare røre `Sown`/`Ripe`. `BuildingType::shape()`
+  (`kShapeRect`/`kShapeRoof`/`kShapeFree`), `shape_problem`, `roof_parts` (hoveddel + fløy), `normalize_mask` (buildings.hpp).
+  `can_place`/`place_building`/`command_place`/`build_cost`/`plan_building`/`field_ok` tar masken (`Command::mask`). Lagringsformat 34.
+  Extension: `can_place`/`place_building`/`get_build_cost`/`get_place_reason` har `mask` (PackedByteArray) sist, `get_roof_parts`,
+  typer har `shape`, bygg `mask`/`roof_parts`, kostnaden `area`. GDScript: `walls`, `wall_mode()`, `add_wall(a, b)` (hjørnepunkter),
+  `undo_wall`, `enclosed_lot()`, `open_plan(tile, sz, mask)`, `_begin_mark(p, rect)`; `buildings_layer.mask_outline`, `_parts` (takdeler).
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
   `kat:<nøkkel>` (`CATEGORY_COLORS`, navnene fra `overlay_names(o)`). `OverlayStyle.material(o, navn)` og `fill_legend(legend, o, navn)`.
   Kodelag må ha `hi` = antall kategorier − 1.

@@ -443,7 +443,7 @@ public:
 
     void command_all_go(int x, int y);  // feilsøking; utføres ved starten av neste step()
     // utføres neste tick og sjekkes på nytt; M11: størrelse (-1 = typens) og grunnmur
-    void command_place(int type, int x, int y, int w = -1, int h = -1, int options = 0);   // M25: options = BuildOption
+    void command_place(int type, int x, int y, int w = -1, int h = -1, int options = 0, TileMask mask = {});   // M25: options = BuildOption
     void command_set_workers(int building, int n);
     // M7: rive (settlement_build.cpp). Grunnen er tom når bygget kan rives.
     void command_demolish(int building);
@@ -594,8 +594,8 @@ public:
     void rescue_agents();   // M13: levende utenfor bygdas område flyttes til nærmeste rute i det, jobben slippes
     const GridI& regions() const { return regions_; }
     const std::vector<BuildingType>& building_types() const { return types_; }
-    bool can_place(int type, int x, int y, int w = -1, int h = -1) const;
-    bool field_ok(int type, int x, int y, int w = -1, int h = -1) const;      // åker: snitt grow_days ≥ crop_days + margin (andre: true)
+    bool can_place(int type, int x, int y, int w = -1, int h = -1, const TileMask* mask = nullptr) const;
+    bool field_ok(int type, int x, int y, int w = -1, int h = -1, const TileMask* mask = nullptr) const;      // åker: snitt grow_days ≥ crop_days + margin (andre: true)
     int field_frost_day(int type, int x, int y, int w = -1, int h = -1) const;
     bool sow_allowed(const Building& b) const;        // innenfor frostfri periode, og rekker å modnes
     const std::vector<Building>& buildings() const { return buildings_; }
@@ -623,8 +623,8 @@ public:
     int scaled(const Building& b, int base) const;    // base > 0 ? max(1, lround(base · f)) : 0
     // M11: kostnad for type i størrelse w×h, med eller uten grunnmur (stein ⌈w·h/2⌉, arbeid + 5·w·h)
     // M25: options er bitsett BuildOption (true = grunnmur som før); valg typen ikke har, ses bort fra
-    BuildCost build_cost(int type, int w, int h, int options) const;
-    Building plan_building(int type, int w, int h, int options) const;   // M25: tenkt bygg (kostnad og kapasitet)
+    BuildCost build_cost(int type, int w, int h, int options, const TileMask& mask = {}) const;
+    Building plan_building(int type, int w, int h, int options, const TileMask& mask = {}) const;   // M25: tenkt bygg (kostnad og kapasitet)
     float life_years(const Building& b) const;        // M25: år fra nytt til falt sammen uten vedlikehold
     int manure_need(const Building& field) const;     // M25: møkk for full gjødsling
     float manure_factor(const Building& field) const; // M25: 1 + bonus × gjødslet andel
@@ -783,7 +783,7 @@ private:
     void trade_day();                                 // M39
     bool trade_season(int day) const;
     void set_trade(int good, int mode, int level);
-    struct Command { CommandKind kind; int a, b, c, d = -1, e = -1, f = 0; };   // M11: Place: d, e = størrelse, f = valg (M25)
+    struct Command { CommandKind kind; int a, b, c, d = -1, e = -1, f = 0; TileMask mask{}; };   // v0.68: tomtas form   // M11: Place: d, e = størrelse, f = valg (M25)
 
     int region_at(float x, float y) const;
     void update_idle(int id);
@@ -791,7 +791,7 @@ private:
     void process_paths();
     void set_idle(Agent& a);
     void apply_command(const Command& c);
-    bool place_building(int type, int x, int y, int w = -1, int h = -1, int options = 0);   // uten kø; false om
+    bool place_building(int type, int x, int y, int w = -1, int h = -1, int options = 0, const TileMask* mask = nullptr);   // uten kø; false om
                                                                                                     // regelen ikke holder
     void remove_object(size_t i);                    // fjerner objekt, oppdaterer kost og endringsliste
     // Flytt nybyggere ut av ruter som er blitt stengt; foretrekk ruter i område region (bygget lå der)

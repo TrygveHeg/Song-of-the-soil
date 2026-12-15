@@ -58,10 +58,13 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_object_image"), &SotsSettlement::get_object_image);
     ClassDB::bind_method(D_METHOD("command_all_go", "x", "y"), &SotsSettlement::command_all_go);
     ClassDB::bind_method(D_METHOD("get_building_types"), &SotsSettlement::get_building_types);
-    ClassDB::bind_method(D_METHOD("can_place", "type_id", "x", "y", "w", "h"), &SotsSettlement::can_place, DEFVAL(-1), DEFVAL(-1));
-    ClassDB::bind_method(D_METHOD("place_building", "type_id", "x", "y", "w", "h", "options"), &SotsSettlement::place_building,
-                         DEFVAL(-1), DEFVAL(-1), DEFVAL(0));
-    ClassDB::bind_method(D_METHOD("get_build_cost", "type_id", "w", "h", "options"), &SotsSettlement::get_build_cost);
+    ClassDB::bind_method(D_METHOD("can_place", "type_id", "x", "y", "w", "h", "mask"), &SotsSettlement::can_place, DEFVAL(-1), DEFVAL(-1),
+                         DEFVAL(PackedByteArray()));
+    ClassDB::bind_method(D_METHOD("place_building", "type_id", "x", "y", "w", "h", "options", "mask"), &SotsSettlement::place_building,
+                         DEFVAL(-1), DEFVAL(-1), DEFVAL(0), DEFVAL(PackedByteArray()));
+    ClassDB::bind_method(D_METHOD("get_build_cost", "type_id", "w", "h", "options", "mask"), &SotsSettlement::get_build_cost,
+                         DEFVAL(PackedByteArray()));
+    ClassDB::bind_method(D_METHOD("get_roof_parts", "w", "h", "mask"), &SotsSettlement::get_roof_parts);
     ClassDB::bind_method(D_METHOD("get_hazard", "x", "y", "w", "h"), &SotsSettlement::get_hazard);
     ClassDB::bind_method(D_METHOD("get_explored_image"), &SotsSettlement::get_explored_image);
     ClassDB::bind_method(D_METHOD("get_explore_cell"), &SotsSettlement::get_explore_cell);
@@ -90,7 +93,8 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_alive_count"), &SotsSettlement::get_alive_count);
     ClassDB::bind_method(D_METHOD("is_game_over"), &SotsSettlement::is_game_over);
     ClassDB::bind_method(D_METHOD("take_events"), &SotsSettlement::take_events);
-    ClassDB::bind_method(D_METHOD("get_place_reason", "type_id", "x", "y", "w", "h"), &SotsSettlement::get_place_reason, DEFVAL(-1), DEFVAL(-1));
+    ClassDB::bind_method(D_METHOD("get_place_reason", "type_id", "x", "y", "w", "h", "mask"), &SotsSettlement::get_place_reason, DEFVAL(-1),
+                         DEFVAL(-1), DEFVAL(PackedByteArray()));
     ClassDB::bind_method(D_METHOD("demolish", "building_id"), &SotsSettlement::demolish);
     ClassDB::bind_method(D_METHOD("get_demolish_reason", "building_id"), &SotsSettlement::get_demolish_reason);
     ClassDB::bind_method(D_METHOD("buy_cow", "building_id"), &SotsSettlement::buy_cow);   // M21
@@ -1153,22 +1157,38 @@ Array SotsSettlement::get_building_types() const {
         d["auto"] = t.auto_place;                 // M23: legges ut av bygda selv
         d["guard"] = t.guard == 1 ? "flom" : t.guard == 2 ? "ras" : "";   // M19
         d["guard_reach"] = t.guard_reach;
+        d["shape"] = t.shape();   // v0.68: 0 rektangel, 1 rektangel/L/T (tak), 2 fri form
         out.push_back(d);
     }
     return out;
 }
 
-bool SotsSettlement::can_place(const String& type_id, int x, int y, int w, int h) const {
+namespace {
+sots::TileMask to_mask(const PackedByteArray& a) {
+    sots::TileMask m(static_cast<size_t>(a.size()));
+    for (int64_t i = 0; i < a.size(); ++i) m[static_cast<size_t>(i)] = a[i] != 0 ? 1 : 0;
+    return m;
+}
+}  // namespace
+
+bool SotsSettlement::can_place(const String& type_id, int x, int y, int w, int h, const PackedByteArray& mask) const {
     if (!ready()) return false;
     int t = sim_->type_index(utf8(type_id));
-    return t >= 0 && sim_->can_place(t, x, y, w, h);
+    const sots::TileMask m = to_mask(mask);
+    return t >= 0 && sim_->can_place(t, x, y, w, h, m.empty() ? nullptr : &m);
 }
 
-void SotsSettlement::place_building(const String& type_id, int x, int y, int w, int h, int options) {
+void SotsSettlement::place_building(const String& type_id, int x, int y, int w, int h, int options, const PackedByteArray& mask) {
     ERR_FAIL_COND_MSG(!ready(), "SotsSettlement: kall start() først");
     int t = sim_->type_index(utf8(type_id));
     ERR_FAIL_COND_MSG(t < 0, "SotsSettlement: ukjent byggtype");
-    sim_->command_place(t, x, y, w, h, options);
+    sim_->command_place(t, x, y, w, h, options, to_mask(mask));
+}
+
+Array SotsSettlement::get_roof_parts(int w, int h, const PackedByteArray& mask) const {
+    Array out;
+    for (const sots::TileRect& r : sots::roof_parts(w, h, to_mask(mask))) out.push_back(Rect2i(r.x, r.y, r.w, r.h));
+    return out;
 }
 
 Dictionary SotsSettlement::get_year() const {
@@ -1225,18 +1245,20 @@ Dictionary SotsSettlement::get_hazard(int x, int y, int w, int h) const {
     return d;
 }
 
-Dictionary SotsSettlement::get_build_cost(const String& type_id, int w, int h, int options) const {
+Dictionary SotsSettlement::get_build_cost(const String& type_id, int w, int h, int options, const PackedByteArray& mask) const {
     Dictionary d;
     if (!ready()) return d;
     const int t = sim_->type_index(utf8(type_id));
     if (t < 0) return d;
-    const sots::BuildCost c = sim_->build_cost(t, w, h, options);
+    const sots::TileMask m = to_mask(mask);
+    const sots::BuildCost c = sim_->build_cost(t, w, h, options, m);
     d["timber"] = c.timber;
     d["stone"] = c.stone;
     d["planks"] = c.planks;   // M27
     d["work"] = c.work;
     // M25: det bygget gir med disse valgene (planvinduet)
-    const sots::Building b = sim_->plan_building(t, w, h, options);
+    const sots::Building b = sim_->plan_building(t, w, h, options, m);
+    d["area"] = b.area();   // v0.68
     const sots::BuildingType& bt = sim_->building_types()[t];
     const sots::SettlementParams& p = sim_->params();
     d["options"] = b.options();
@@ -1270,6 +1292,15 @@ Array SotsSettlement::get_buildings() const {
         d["y"] = b.y;
         d["w"] = b.w;   // M11: byggets egen størrelse
         d["h"] = b.h;
+        {   // v0.68: tomtas form (tom = hele rektangelet) og takdelene
+            PackedByteArray mask;
+            for (uint8_t m : b.mask) mask.push_back(m);
+            d["mask"] = mask;
+            Array parts;
+            if (!b.mask.empty())
+                for (const sots::TileRect& r : sots::roof_parts(b.w, b.h, b.mask)) parts.push_back(Rect2i(r.x, r.y, r.w, r.h));
+            d["roof_parts"] = parts;
+        }
         d["state"] = b.state == sots::BuildingState::Done ? "ferdig" : b.state == sots::BuildingState::Removed ? "revet" : "tomt";
         d["timber_delivered"] = b.timber_delivered;
         d["timber_cost"] = sim_->cost_timber(b);   // M11: byggets egen kostnad
@@ -1717,14 +1748,22 @@ Array SotsSettlement::take_events() {
     return out;
 }
 
-String SotsSettlement::get_place_reason(const String& type_id, int x, int y, int w, int h) const {
+String SotsSettlement::get_place_reason(const String& type_id, int x, int y, int w, int h, const PackedByteArray& mask) const {
     if (!ready()) return "ingen bosetting";
     int t = sim_->type_index(utf8(type_id));
     if (t < 0) return String::utf8("ukjent byggtype");
-    if (sim_->can_place(t, x, y, w, h)) return String();
+    const sots::TileMask m = to_mask(mask);
+    if (sim_->can_place(t, x, y, w, h, m.empty() ? nullptr : &m)) return String();
     const sots::BuildingType& bt = sim_->building_types()[t];
     if (w < 0) w = bt.w;
     if (h < 0) h = bt.h;
+    switch (sots::shape_problem(bt, w, h, m)) {   // v0.68
+        case 1: case 2: return String::utf8("ugyldig tomt");
+        case 3: return String::utf8("tomta må henge sammen");
+        case 4: return String::utf8("må være et rektangel");
+        case 5: return String::utf8("taket krever rektangel, L eller T (fløyen minst 2 ruter bred)");
+        default: break;
+    }
     if (!bt.size_ok(w, h)) return String::utf8("ugyldig størrelse");
     if (x < 0 || y < 0 || x + w > sim_->cost().w || y + h > sim_->cost().h) return String::utf8("utenfor kartet");
     switch (sim_->bridge_problem(t, x, y, w, h)) {   // M13
@@ -1741,7 +1780,7 @@ String SotsSettlement::get_place_reason(const String& type_id, int x, int y, int
             return String::utf8("for nær bygda (setra må stå minst %d ruter unna)") % Array::make(sim_->params().seter_min_dist);
         return String::utf8("kan ikke nås fra bygda");
     }
-    if (!sim_->field_ok(t, x, y, w, h)) return String::utf8("for kort vekstsesong");
+    if (!sim_->field_ok(t, x, y, w, h, m.empty() ? nullptr : &m)) return String::utf8("for kort vekstsesong");
     if (!sim_->guard_ok(t, x, y, w, h))   // M19
         return String::utf8(bt.guard == 1 ? "ingen flom- eller stormflofare her" : "ingen rasfare her");
     if (!sim_->fishery_ok(t, x, y, w, h))   // M14

@@ -13,29 +13,31 @@ float dist2(float ax, float ay, int tile, int w) {
     return dx * dx + dy * dy;
 }
 
-float mean_grow_days(const Valley& v, int x, int y, int w, int h) {
+float mean_grow_days(const Valley& v, int x, int y, int w, int h, const TileMask* mask) {
     double sum = 0;
+    int n = 0;
     for (int yy = y; yy < y + h; ++yy)
-        for (int xx = x; xx < x + w; ++xx) sum += v.grow_days(xx, yy);
-    return static_cast<float>(sum / (w * h));
+        for (int xx = x; xx < x + w; ++xx)
+            if (!mask || mask_has(w, h, *mask, xx - x, yy - y)) { sum += v.grow_days(xx, yy); ++n; }
+    return n > 0 ? static_cast<float>(sum / n) : 0.f;
 }
 }  // namespace
 
-bool Settlement::field_ok(int type, int x, int y, int w, int h) const {
+bool Settlement::field_ok(int type, int x, int y, int w, int h, const TileMask* mask) const {
     if (type < 0 || type >= static_cast<int>(types_.size())) return false;
     const BuildingType& t = types_[type];
     if (!t.field) return true;
     if (w < 0) w = t.w;
     if (h < 0) h = t.h;
     if (x < 0 || y < 0 || x + w > v_->w || y + h > v_->h) return false;
-    return mean_grow_days(*v_, x, y, w, h) >= t.crop_days + p_.field_margin_days;
+    return mean_grow_days(*v_, x, y, w, h, mask) >= t.crop_days + p_.field_margin_days;
 }
 
 int Settlement::field_frost_day(int type, int x, int y, int w, int h) const {
     const BuildingType& t = types_[type];
     if (w < 0) w = t.w;
     if (h < 0) h = t.h;
-    float gd = std::min(mean_grow_days(*v_, x, y, w, h), static_cast<float>(p_.field_max_grow));
+    float gd = std::min(mean_grow_days(*v_, x, y, w, h, nullptr), static_cast<float>(p_.field_max_grow));
     return p_.field_start_day + static_cast<int>(gd);
 }
 
@@ -55,7 +57,7 @@ void Settlement::field_day_tick() {
             // Frosten tar alt som står; den som sår eller høster en rute, får ingenting når hun er ferdig
             int lost = 0;
             for (FieldTile& f : b.field)
-                if (f != FieldTile::Fallow) {
+                if (f == FieldTile::Sown || f == FieldTile::Ripe) {
                     f = FieldTile::Fallow;
                     ++lost;
                 }
@@ -302,7 +304,8 @@ void Settlement::complete(Building& b) {
         // M13: ferdig bro er vei – flat mark (aldri billigere enn A*-heuristikken antar)
         const float c = std::max(p_.cost.base, min_cost_);
         for (int yy = b.y; yy < b.y + b.h; ++yy)
-            for (int xx = b.x; xx < b.x + b.w; ++xx) cost_(xx, yy) = c;
+            for (int xx = b.x; xx < b.x + b.w; ++xx)
+                if (b.covers(xx, yy)) cost_(xx, yy) = c;
         relabel_regions();
     }
     if (types_[b.type].housing > 0 && b.household < 0) assign_house(b);
