@@ -62,6 +62,9 @@ Referanse for kartformlene: `prototype/mapgen.py`.
     startkyrne halvparten av maten og seks kyr tre firedeler, nå ≈ en firedel og en tredjedel. En åker på 8 × 8 gir
     ≈ 500 korn i året og er igjen hovedkilden.)*
 18. [ ] Priser og verdier i handelen (glass, ovn, slåmaskin, hester) og røykstraffen uten ovn (M42).
+    *Regnet over (des. 2026): korn selges for 0,4–0,7 daler; et 4 × 4-hus trenger 6 glass (≈ 38 daler) og en ovn
+    (≈ 64 daler i starten, 44 ved best forhold), altså ≈ 250 solgte korn per hus – omtrent en halv åkers årsavling.
+    Seks hus blir et mål over flere år, mens røyken gir −4 i humør hver vinter. Beholdes til det er spilt.*
 19. [x] **Beite over flere år.** *(Avgjort: avbeitingen nullstilles hvert år, som før – ingen langsiktig slitasje, som i Songs of Syx.)*
 
 ## Kjente forskjeller fra prototypen
