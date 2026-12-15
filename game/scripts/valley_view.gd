@@ -163,6 +163,8 @@ var _log_text: Label
 @onready var person_title: Label = $UI/Person/VBox/Header/Title
 @onready var family_box: VBoxContainer = $UI/Person/VBox/Body/Inset/Content/Family
 @onready var buildings_layer: Node2D = $Buildings
+var animals_layer: Node2D   # spilletest: kyr og sauer som rusler (lages i _ready, over byggene)
+const ANIMALS_LAYER := preload("res://scripts/animals_layer.gd")
 @onready var carry_layer: Node2D = $Carry
 @onready var preview: Node2D = $Preview
 @onready var build_menu: GridContainer = $UI/BuildBar/VBox/BuildMenu
@@ -267,6 +269,9 @@ func _ready() -> void:
 	set_object_image(valley.get_object_image())
 	camera.position = Vector2(valley.get_width(), valley.get_height()) * 0.5
 	buildings_layer.map_size = Vector2(valley.get_width(), valley.get_height())   # M10: værsløret
+	animals_layer = ANIMALS_LAYER.new()
+	add_child(animals_layer)
+	move_child(animals_layer, buildings_layer.get_index() + 1)
 	camera.zoom = start_zoom
 	if start_camera.x >= 0.0:
 		camera.position = start_camera
@@ -1270,10 +1275,32 @@ func _fit_resources() -> void:
 		resources.add_theme_font_size_override("font_size", fit)
 
 
+## Dyrene går ikke gjennom hus: ruter med bygg som ikke er gåbare (setra er beite for sine egne kyr)
+func _refresh_animals() -> void:
+	if animals_layer == null:
+		return
+	var walk := {}
+	for t in settlement.get_building_types():
+		walk[t["id"]] = bool(t["walkable"]) or t["id"] == "seter"
+	var blocked := {}
+	var list: Array = buildings_layer._buildings
+	for b in list:
+		if b["state"] == "revet" or walk.get(b["type"], false):
+			continue
+		for y in range(int(b["y"]), int(b["y"]) + int(b["h"])):
+			for x in range(int(b["x"]), int(b["x"]) + int(b["w"])):
+				blocked[Vector2i(x, y)] = true
+	var water := func(x: int, y: int) -> bool:
+		return blocked.has(Vector2i(x, y)) or valley.get_value("ground", x, y) <= 2.0   # hav, innsjø, elv
+	animals_layer.speed = speed
+	animals_layer.refresh(list, int(buildings_layer._loose_cows), water)
+
+
 func refresh_buildings() -> void:
 	if settlement == null:
 		return
 	buildings_layer.refresh(settlement)
+	_refresh_animals()
 	resources.text = resources_text()
 	_fit_resources()
 	if overview_panel.visible:
@@ -1813,6 +1840,8 @@ func _update_clock() -> void:
 	clock.text = "%s, dag %d – år %d%s   (%s)   %s" % [season.capitalize(), cal["season_day"] + 1, cal["year"] + 1,
 		"" if yk == "vanlig år" else ", " + yk, fart, weather_text(wx)]
 	_update_snow(float(wx.get("snow_cm", 0.0)))
+	if animals_layer != null:
+		animals_layer.speed = speed
 
 
 ## v0.56: snødekket i bakkeshaderen (høyden ved opphavet er grunnlaget for mer snø i høyden)

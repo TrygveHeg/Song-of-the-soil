@@ -312,6 +312,8 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `weather_day` gir snø når temperaturen ≤ `snow_temp`, og `snow_cm_` (lagres, hashes) vokser og smelter bare på plussgrader.
   `debug_set_weather` tvinger nå også været sitt slag (snø/regn). `sow_allowed` krever bar mark. Extension: `get_weather()` har
   `temperature`, `snow_cm`; `terrain.gdshader` har `snow_cm`/`snow_base_h` (`valley_view._update_snow`). Lagringsformat 23.
+  Dyr: `animals_layer.gd` (lages i `valley_view._ready`, oppdateres i `_refresh_animals`) tegner kyr og sauer som rusler; bare
+  visning. `buildings_layer` tegner ikke lenger dyrene.
   Vinduer (v0.45): bruk variablene i `valley_view` (`building_text`, `building_title`, `person_text`, `person_title`,
   `build_menu`, `build_bar`, `demolish_button`, `workers_row`, `windows_row`), ikke nodestier, i skript og tester.
   Byggvinduet: `UI/Building/VBox/{Header,Body/Inset/Text,Actions}`; knappene i `Actions` har fast plass. Byggeknapper

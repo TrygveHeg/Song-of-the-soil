@@ -20,4 +20,7 @@ Punkter Trygve noterte under spilletesting (desember 2026). Tas før neste milep
       regn ellers. Snødekket vokser på snødager og smelter bare på plussgrader (mer når det er varmt eller
       regner), så mye snø ligger lenger. Snøen vises på kartet (mer i høyden), værlinja viser °C og snødybde,
       og åkrene sås ikke før snøen er borte. I ekte daler: rundt 1 m snø på det meste, bar mark midt i april.
-- [ ] **Dyrene må bevege seg.** Nå står de bare ved lageret.
+- [x] **Dyrene må bevege seg.** Nå står de bare ved lageret.
+      *Gjort:* kyr og sauer rusler sakte rundt på tunet ved fjøset, på setervollen eller rundt lageret (kyr uten
+      fjøs), og går ikke gjennom hus eller ut i vann. Bare visning (`game/scripts/animals_layer.gd`); de står
+      stille når spillet er på pause.

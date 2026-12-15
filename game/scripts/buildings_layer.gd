@@ -116,10 +116,7 @@ func _draw() -> void:
 			_draw_building(b)
 	for g in _ground:
 		_draw_logs(Vector2(g["x"], g["y"]), int(g["count"]))
-	# M9: kyr uten fjøs står ved startlageret
-	if _loose_cows > 0 and not _buildings.is_empty():
-		var st: Dictionary = _buildings[0]
-		draw_cows(Vector2(st["x"] + st["w"] + 0.3, st["y"]), _loose_cows)
+	# Kyr og sauer tegnes av animals_layer.gd (de rusler rundt)
 	for c in _corpses:
 		_draw_corpse(c)
 	_draw_weather()
@@ -360,7 +357,6 @@ func _draw_byre(b: Dictionary, r: Rect2) -> void:
 	_draw_house(r, SHINGLE, WALL_DARK, BYRE_WALL)   # rødmalt fjøs
 	draw_item(Item.HAY, Vector2(r.end.x + 0.05, r.position.y + 0.1), int(b["hay"]), int(b["hay_capacity"]))
 	draw_item(Item.CHEESE, Vector2(r.position.x + 0.1, r.end.y + 0.05), int(b["cheese_stack"]), int(b["cheese_capacity"]))
-	draw_cows(Vector2(r.position.x + 1.1, r.end.y + 0.4), int(b["cows"]))
 
 
 
@@ -369,7 +365,6 @@ func _draw_fold(b: Dictionary, r: Rect2) -> void:
 	_draw_house(r, TURF, RIDGE)
 	draw_item(Item.HAY, Vector2(r.end.x + 0.05, r.position.y + 0.1), int(b["hay"]), int(b["hay_capacity"]))
 	draw_item(Item.WOOL, Vector2(r.position.x + 0.1, r.end.y + 0.05), int(b["cheese_stack"]), int(b["cheese_capacity"]))
-	draw_sheep(Vector2(r.position.x + 1.1, r.end.y + 0.3), int(b["cows"]))
 
 
 ## Sauer: små figurer i fire farger (fast per plass), fire på rad
@@ -552,7 +547,6 @@ func _draw_seter(b: Dictionary, r: Rect2) -> void:
 	var hut := Rect2(r.position + Vector2(0.25, 0.25), Vector2(1.6, 1.4))
 	_draw_house(hut, TURF, RIDGE)
 	draw_item(Item.CHEESE, Vector2(hut.position.x, hut.end.y + 0.05), int(b["cheese_stack"]), int(b["cheese_capacity"]))
-	draw_cows(Vector2(r.position.x + 1.7, r.position.y + 0.1), mini(int(b["cows"]), 9))
 
 
 func draw_cows(p: Vector2, n: int) -> void:
