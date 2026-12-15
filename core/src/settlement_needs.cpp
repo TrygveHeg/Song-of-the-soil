@@ -54,6 +54,7 @@ std::vector<MoodPart> Settlement::mood_parts(int id) const {
     if (n.grief > 0.f) out.push_back({MoodReason::Grief, -hundredths(n.grief)});
     const int rot = std::min(p_.rot_mood_max, p_.rot_mood * rotting_corpses());   // M23
     if (rot > 0) out.push_back({MoodReason::Corpses, -rot});
+    politics_mood(id, out);   // M40: kirke og bygdelov
     return out;
 }
 
@@ -344,6 +345,8 @@ void Settlement::new_day() {
     tools_day();   // M28
     hunt_day();    // M29
     clothes_day(); // M30
+    trade_day();   // M39
+    ting_day();    // M40
     const int d = day_of_year();
     if (d == 0 || d == 60 || d == 150 || d == 210)
         events_.push_back({tick_, EventKind::NewSeason, static_cast<int>(season()), 0});

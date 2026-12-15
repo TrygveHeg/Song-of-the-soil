@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.63
+# Song Of The Soil – Designdokument v0.66
 
 *Sist oppdatert: 15. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -41,9 +41,9 @@ Alle nye ideer måles opp mot disse seks. Passer en idé ikke inn i minst én av
 - Naturfarer: stormflo, jord- og steinskred (flom og snøskred kom i M17, uår i M18) – kom i M36
 - Utforsking i nabodalene (utforskeren i dalen kom i M22) – kom i M37
 - Bosetting i flere regioner, skipstrafikk mellom dem – kom i M38
-- Handel med nabolandet over riksgrensen
+- Handel med nabolandet over riksgrensen – kom i M39
 - Handel, diplomati og krig
-- Sosiale klasser, religion og politikk
+- Sosiale klasser, religion og politikk – en lett utgave kom i M40
 
 ## Tid og kamera
 
@@ -260,7 +260,7 @@ Et **kompakt, oppdiktet kontinent** inspirert av norske landskap, ikke en kopi a
 - **Tredje runde (v0.47):** trær og steinblokker fra Blender i fire varianter, og tak (torv, spon, skifer) på byggene. Design: `docs/superpowers/specs/2027-01-02-grafikk-3-trær-og-tak-design.md`. ✅
 - **Fjerde runde (v0.48):** åker og eng med teksturer, varer på lagrene og kyr fra Blender. Design: `docs/superpowers/specs/2027-01-03-grafikk-4-jorder-varer-og-kyr-design.md`. ✅
 - **Femte runde (v0.49):** hesjer, bro, flom- og skredvoller og gravplassen fra Blender (sømløse striper og gravatlas). Design: `docs/superpowers/specs/2027-01-04-grafikk-5-hesjer-bro-voller-graver-design.md`. ✅
-- **Lyd:** Gratis lyd med CC0-lisens (f.eks. Freesound) og eventuelle egne opptak.
+- **Lyd:** Syntetisert med numpy i `tools/sound/build_sounds.py` (M41); kan suppleres med CC0-lyd (f.eks. Freesound) senere.
 
 ## Milepæler
 
@@ -306,6 +306,9 @@ Etter MVP:
 37. **M36 – Stormflo, jordskred og steinskred:** Tre nye farelag i dalen, regnet uten tilfeldighet som flom- og rasfaren. *Stormflo:* lav mark (inntil 3 m over havet) innen 10 ruter fra havet. Om høsten og vinteren kan en regnstorm (minst to regndager på rad) gi stormflo som flommen: skader bygg, tar avlingen og skyller bort tømmer. *Jordskred:* bratte skråninger med løsmasser (morene, leire, tynt jordlag) og lite skog løsner etter lange regnperioder (minst fire regndager på rad, ikke om vinteren); skredet går nedover som et snøskred og kan ta bygg og folk. *Steinskred:* bratt berg slipper stein i teleløsningen om våren (dager med plussgrader etter frost); steinene ruller et kort stykke ned. Flomvollen verner mot stormflo, skredvollen mot jord- og steinskred. Nye overlegg og nye dødsårsaker. *(Valgt av Claude i v0.61.)*
 38. **M37 – Utforsking i nabodalene:** Når utforskeren har vært overalt i dalen han kan nå, drar han på **langtur** til en av nabodalene (nord, øst, sør og vest – de samme som kantknappene åpner). Han går til den kanten av dalen som vender dit, er borte i 30 dager (lever av det han finner, så han verken sulter eller fryser) og kommer tilbake. Da er nabodalen **utforsket**: åpner man den fra kanten, viser ressursoverleggene hele dalen og forekomstene som ikke er skjulte. Bygdeoversikten viser hvor mange nabodaler som er utforsket. Dette forbereder bosetting i flere daler. *(Valgt av Claude i v0.62.)*
 39. **M38 – Datterbygder og skipsfart:** Når bygda har minst 16 innbyggere, kan den grunnlegge en **datterbygd**: over land i en nabodal utforskeren har vært i, eller sjøveien i en dal ved havet når bygda har et naust (da også i en annen region). Hele husstander (nyeste først, minst 6 personer) flytter, og minst 10 blir igjen. De tar med seg inntil 30 tømmer, 40 ved og 300 korn fra lagrene; kyr følger ikke med. **Alle bygdene lever samtidig:** den du ser på, går med valgt fart, de andre går i takt i bakgrunnen; mens kontinentkartet vises, står alle stille. Man bytter bygd med kantknappene, «Tilbake til bygda» og bygdemarkørene på kartet. **Skipsfart:** hver tiende dag seiler et skip mellom hvert par bygder som begge har naust. Det jevner ut lagrene – mat først, så ved, tømmer, bord, stein, jern og klær – med inntil 60 varer hver vei. En lagring tar med alle bygdene. *(Valgt av Claude i v0.63.)*
+40. **M39 – Handel med nabolandet:** Nytt bygg **handelsbu** ved sjøen. Fra dag 90 til dag 300 kommer en kjøpmann fra nabolandet hver 20. dag. Spilleren setter hver vare til *av*, *selg* (alt over et nivå) eller *kjøp* (opp til et nivå). Kjøpmannen tar høyst 120 varer hver vei per besøk. Det han kjøper, gir penger tilgode hos ham; det han selger, betales med dem. Hver vare har en verdi (jern og klær er dyre, ved og stein billige). Kjøpmannen kjøper for 40 % av verdien og selger for 160 % når **forholdet** til nabolandet er 0; forholdet vokser med verdien av handelen (opp til 100), og da får man 70 % og betaler 110 %. Diplomati er bare dette handelsforholdet – det blir ingen krig. Vinduet «Handel» viser varene, prisene, forholdet og når kjøpmannen kommer. *(Valgt av Claude i v0.64.)*
+41. **M40 – Klasser, kirke og bygdelov (lett utgave):** *Klasser:* en husstand med eget hus er **bønder**, en som bor som innerst eller ikke har hus, er **husmenn**. *Kirke:* nytt bygg (5×4, tømmer og stein). Folk som bor innen 60 ruter fra en ferdig kirke, får +8 i humør. *Bygdelov:* spilleren kan innføre én lov om gangen: **Dugnad** (bygging, reparasjon og rydding går 15 % raskere, men alle får −4), **Fattigkasse** (husmenn +8, bønder −3) eller **Kirkeplikt** (kirken gir +12 i stedet for +8, men de som bor for langt unna kirken, får −4). *Tinget* holdes dag 170 hvert år: hver husstand stemmer for loven om den tjener på den eller er fornøyd (humør minst 70). Får loven mindre enn halvparten av stemmene, oppheves den. Vinduet «Tinget» viser loven, klassene og hvor mange som ville stemt for nå. *(Valgt av Claude i v0.65.)*
+42. **M41 – Lyd:** Alle lydene lages av et skript (`tools/sound/build_sounds.py`, numpy) – ingen nedlastede filer. Bakgrunnen følger årstid og vær: vind vår og høst, svak vind og fugler om sommeren, kald vind om vinteren, og regn når det regner; den glir over i den nye. Når kameraet er nær folk som hogger eller bygger, høres øks og hammer. Hendelser har lyd: kirkeklokke ved dødsfall, gravferd og ting, rumling ved skred, varsel ved flom, stormflo og sammenfall, og skipshorn når skipet eller kjøpmannen kommer. Tasten M slår lyden av og på. *(Valgt av Claude i v0.66.)*
 
 ## Regel for endringer
 
@@ -374,6 +377,9 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.61:** M36 naturfarer: stormflo, jordskred og steinskred med farelag, vern og overlegg.
 - **v0.62:** M37 utforsking i nabodalene: utforskerens langtur gjør nabodalens ressurser kjent.
 - **v0.63:** M38 datterbygder og skipsfart: flere bygder samtidig, nybyggere fra morbygda, skip mellom naustene.
+- **v0.64:** M39 handel med nabolandet: handelsbu, kjøpmann om sommeren, selg/kjøp per vare, forhold og priser.
+- **v0.65:** M40 klasser, kirke og bygdelov: bønder og husmenn, kirke med humør, tre lover og et årlig ting.
+- **v0.66:** M41 lyd: syntetiserte lyder for bakgrunn, arbeid og hendelser; M slår av og på.
 
 ## Åpne spørsmål
 

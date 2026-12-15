@@ -33,6 +33,8 @@ sources = Glob("src/*.cpp") + [
     "../core/src/settlement_quarry.cpp",
     "../core/src/settlement_mill.cpp",
     "../core/src/settlement_daughter.cpp",
+    "../core/src/settlement_trade.cpp",
+    "../core/src/settlement_politics.cpp",
     "../core/src/settlement_barn.cpp",
     "../core/src/settlement_weather.cpp",
     "../core/src/settlement_decay.cpp",

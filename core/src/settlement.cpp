@@ -78,6 +78,7 @@ bool Settlement::start(int origin_x, int origin_y) {
 
     min_cost_ = min_cost;
     pf_ = std::make_unique<Pathfinder>(cost_, min_cost);
+    trade_relation_ = p_.trade_relation_start;   // M39
     if (given_founders_) {   // M38: datterbygd – nybyggerne kommer fra morbygda
         founders_ = std::move(*given_founders_);
         given_founders_.reset();
@@ -138,7 +139,8 @@ bool Settlement::can_place(int type, int x, int y, int w, int h) const {
     return placement_ok(*v_, objects_, occupied_, regions_, region_sizes_, p_.min_region, p_.max_build_slope,
                         t, x, y, w, h, home_region_) &&
            field_ok(type, x, y, w, h) && quarry_ok(type, x, y) && seter_ok(type, x, y, w, h) &&
-           fishery_ok(type, x, y, w, h) && guard_ok(type, x, y, w, h) && mill_ok(type, x, y, w, h);
+           fishery_ok(type, x, y, w, h) && guard_ok(type, x, y, w, h) && mill_ok(type, x, y, w, h) &&
+           trade_ok(type, x, y, w, h);
 }
 
 bool Settlement::seter_ok(int type, int x, int y, int w, int h) const {
@@ -728,6 +730,8 @@ void Settlement::apply_command(const Command& c) {
             return;
         case CommandKind::Demolish: demolish(c.a); return;
         case CommandKind::BuyCow: buy_cow(c.a); return;   // M21
+        case CommandKind::SetTrade: set_trade(c.a, c.b, c.c); return;   // M39
+        case CommandKind::SetPolicy: set_policy(c.a); return;           // M40
         case CommandKind::SetPriority:   // M24
             if (c.a >= 0 && c.a < kWorkKinds && c.b >= kPriorityOff && c.b <= kPriorityHigh)
                 work_priority_[c.a] = static_cast<uint8_t>(c.b);
@@ -787,18 +791,22 @@ void Settlement::step() {
             const float mood = needs_[id].mood;
             const bool sad_skip = paced && mood < p_.mood_sad - 0.005f && (tick_ + i + 2) % p_.mood_sad_every == 0;
             const bool happy_extra = paced && mood >= p_.mood_happy - 0.005f && (tick_ + i + 1) % p_.mood_happy_every == 0;
+            // M40: dugnad – bygging, reparasjon og rydding går raskere (eget mønster)
+            const bool dugnad_extra = policy_ == Policy::Dugnad && (tick_ + i + 5) % p_.dugnad_every == 0 &&
+                                      (a.job.kind == JobKind::Build || a.job.kind == JobKind::Repair || a.job.kind == JobKind::Clear);
             if (sad_skip) {
                 // hun står og henger med hodet
             } else if (a.job.kind == JobKind::Build) {
                 build_tick(i);
                 if (happy_extra && a.state == AgentState::Working && a.job.kind == JobKind::Build) build_tick(i);
                 if (tool_extra && a.state == AgentState::Working && a.job.kind == JobKind::Build) build_tick(i);
+                if (dugnad_extra && a.state == AgentState::Working && a.job.kind == JobKind::Build) build_tick(i);
             } else if (a.job.kind == JobKind::WarmUp) {
                 if (needs_[id].warmth >= p_.warm_up_done || cold() <= 0 ||
                     !household_heated(founders_.people[id].household))
                     end_job(i);
             } else {
-                a.job.ticks_left -= 1 + (happy_extra ? 1 : 0) + (tool_extra ? 1 : 0);   // aldri dobbelt finish_work
+                a.job.ticks_left -= 1 + (happy_extra ? 1 : 0) + (tool_extra ? 1 : 0) + (dugnad_extra ? 1 : 0);   // aldri dobbelt finish_work
                 if (a.job.ticks_left <= 0) finish_work(i);
             }
         }
@@ -857,6 +865,9 @@ uint64_t Settlement::state_hash() const {
     if (!deposit_found_.empty()) mix(deposit_found_.data(), deposit_found_.size());   // M33
     mix(&hunt_meat_count_, sizeof hunt_meat_count_);   // M35
     mix(&neighbour_dirs_, sizeof neighbour_dirs_); mix(&neighbours_explored_, sizeof neighbours_explored_);   // M37
+    mix(trade_mode_.data(), sizeof trade_mode_); mix(trade_level_.data(), sizeof trade_level_);   // M39
+    mix(&trade_credit_, sizeof trade_credit_); mix(&trade_relation_, sizeof trade_relation_); mix(&trade_visits_, sizeof trade_visits_);
+    mix(&policy_, sizeof policy_);   // M40
     mix(&boat_trips_, sizeof boat_trips_); mix(&bank_found_, sizeof bank_found_); mix(&skrei_year_, sizeof skrei_year_);   // M34
     // M10: vær
     const uint64_t wr = weather_rng_.raw_state();

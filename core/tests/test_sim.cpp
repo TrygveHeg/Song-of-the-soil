@@ -3738,7 +3738,7 @@ static void test_rack_type() {
     CHECK(g.size() == 17 && kGoodCount == 17);   // M14: fisk, M26: mel, M27: bord, M28: myrmalm og jern, M29: kjøtt, M30: lin og klær sist
     CHECK(g[gi(Good::Grass)].id == "gras" && g[6].name == "Gras" && g[6].weight == 2 && g[6].carry == 4);
     const auto& t = default_building_types();
-    CHECK(t.size() == 31);   // M29: jegerbu, M30: linåker og vevstue sist; M12: seter etter hesja, M13: bro etter setra, M14: fiskebu, M19: voller, M26: kvernhus, M27: sagbruk, M28: malmgrop og blesterovn sist
+    CHECK(t.size() == 33);   // M29: jegerbu, M30: linåker og vevstue sist; M12: seter etter hesja, M13: bro etter setra, M14: fiskebu, M19: voller, M26: kvernhus, M27: sagbruk, M28: malmgrop og blesterovn sist
     const BuildingType& h = t[10];
     CHECK(h.id == "hesje" && h.name == "Hesje" && h.w == 1 && h.h == 4 && h.cost_timber == 2 && h.work == 40);
     CHECK(h.hay_rack && h.hay_capacity == 40 && !h.walkable && h.slots == 0 && h.cows_capacity == 0);
@@ -4867,7 +4867,7 @@ static void test_eat_fish_order() {
 // ---- M14 oppgave 2: byggtypen fiskebu og plassering ---------------------------------------
 static void test_fishery_type() {
     const auto& types = default_building_types();
-    CHECK(types.size() == 31 && types[13].id == "fiskebu");
+    CHECK(types.size() == 33 && types[13].id == "fiskebu");
     const BuildingType& t = types[13];
     CHECK(t.fishery && t.w == 2 && t.h == 2 && t.cost_timber == 6 && t.work == 150 && t.slots == 2);
     CHECK(t.fish_ticks == 60 && t.stack_capacity == 20 && !t.walkable && t.foundation_ok() && !t.size_ok(3, 2));
@@ -5148,7 +5148,7 @@ static void test_mill_save() {
 static void test_sawmill_type() {
     const auto& types = default_building_types();
     const BuildingType& t = types[19];
-    CHECK(types.size() == 31 && t.id == "sagbruk" && t.mill && t.w == 3 && t.h == 2 && t.cost_timber == 10 && t.slots == 2);
+    CHECK(types.size() == 33 && t.id == "sagbruk" && t.mill && t.w == 3 && t.h == 2 && t.cost_timber == 10 && t.slots == 2);
     CHECK(t.mill_in == Good::Timber && t.mill_out == Good::Planks && t.mill_batch == 1 && t.mill_yield == 4);
     CHECK(types[18].mill_in == Good::Grain && types[18].mill_out == Good::Flour);
     const auto& g = default_goods();
@@ -5266,7 +5266,7 @@ static void test_plank_site() {
 // ---- M28: myrmalm, blesterovn og jernverktøy ----------------------------------------------
 static void test_ore_types() {
     const auto& types = default_building_types();
-    CHECK(types.size() == 31 && types[20].id == "malmgrop" && types[21].id == "blesterovn");
+    CHECK(types.size() == 33 && types[20].id == "malmgrop" && types[21].id == "blesterovn");
     const BuildingType& m = types[20];
     const BuildingType& o = types[21];
     CHECK(m.quarry && m.quarry_good == Good::Ore && m.w == 2 && m.h == 2 && m.slots == 3);
@@ -5408,7 +5408,7 @@ static void test_tools_wear() {
 static void test_hunt_type() {
     const auto& types = default_building_types();
     const BuildingType& j = types[22];
-    CHECK(types.size() == 31 && j.id == "jegerbu" && j.fishery && j.hunt && j.catch_good() == Good::Meat);
+    CHECK(types.size() == 33 && j.id == "jegerbu" && j.fishery && j.hunt && j.catch_good() == Good::Meat);
     CHECK(j.fish_ticks == 100 && j.stack_capacity == 20 && j.slots == 2);
     CHECK(types[13].catch_good() == Good::Fish);
     const auto& g = default_goods();
@@ -5495,7 +5495,7 @@ static void test_eat_meat() {
 // ---- M30: lin og klær ------------------------------------------------------------------------
 static void test_flax_types() {
     const auto& types = default_building_types();
-    CHECK(types.size() == 31 && types[23].id == "linaker" && types[24].id == "vevstue");
+    CHECK(types.size() == 33 && types[23].id == "linaker" && types[24].id == "vevstue");
     const BuildingType& f = types[23];
     const BuildingType& v = types[24];
     CHECK(f.field && !f.meadow && f.field_crop == Good::Flax && f.crop_good() == Good::Flax && f.yield_per_tile == 6);
@@ -5548,7 +5548,7 @@ static void test_weaving() {
 static void test_sheep_types() {
     const auto& t = default_building_types();
     const auto& g = default_goods();
-    CHECK(t.size() == 31 && t[25].id == "sauefjos" && t[25].sheep && t[25].cows_capacity == 12 && t[25].hay_capacity == 40);
+    CHECK(t.size() == 33 && t[25].id == "sauefjos" && t[25].sheep && t[25].cows_capacity == 12 && t[25].hay_capacity == 40);
     CHECK(g[gi(Good::Wool)].id == "ull" && g[gi(Good::Wool)].name == "Ull");
     CHECK(t[24].id == "vevstue" && t[24].mill_alt && t[24].mill_in2 == Good::Wool && t[24].mill_in == Good::Flax);
 }
@@ -7279,6 +7279,154 @@ static void test_daughter() {
     if (l) CHECK(l->state_hash() == daughter.state_hash());
 }
 
+// ---- M39: handel med nabolandet --------------------------------------------------------------
+static void test_trade() {
+    PeopleData d = test_people_data();
+    const auto vp = share(fish_valley());
+    SettlementParams p = calm_params(10);
+    p.start_goods = {60, 40, 900};
+    Settlement s(vp, d, default_building_types(), 5, p);
+    CHECK(s.start(80, 80));
+    const int k = s.type_index("handelsbu");
+    CHECK(k == 31 && s.building_types()[k].trade);
+    CHECK(!s.trade_ok(k, 80, 80) && s.trade_ok(k, 5, 50) && !s.trade_ok(k, 7, 50));   // bare ved sjøen
+    CHECK(s.goods()[gi(Good::Iron)].value == 8.f && s.goods()[gi(Good::Grain)].value == 1.f);
+    // Prisene etter forholdet
+    CHECK(std::abs(s.trade_sell_price(Good::Grain) - 0.4f) < 1e-4f && std::abs(s.trade_buy_price(Good::Iron) - 12.8f) < 1e-3f);
+    // Ingen handelsbu: kjøpmannen kommer ikke
+    s.command_set_trade(gi(Good::Grain), kTradeSell, 400);
+    s.command_set_trade(gi(Good::Iron), kTradeBuy, 10);
+    s.command_set_trade(gi(Good::Grass), kTradeSell, 0);   // gras kan ikke handles
+    s.step();
+    CHECK(s.trade_mode(Good::Grain) == kTradeSell && s.trade_level(Good::Iron) == 10 && s.trade_mode(Good::Grass) == kTradeOff);
+    const int post = make_done(s, "handelsbu", 6, 50, 0);
+    CHECK(post >= 0 && s.trade_post() == post);
+    const int64_t grain0 = s.stock_in_stores(Good::Grain);
+    s.merchant_visit();
+    // 120 korn solgt for 0,4 = 48 tilgode; jern koster 12,8 → 3 jern
+    CHECK(s.stock_in_stores(Good::Grain) == grain0 - 120);
+    CHECK(s.stock_in_stores(Good::Iron) == 3);
+    CHECK(std::abs(s.trade_credit() - (48.f - 3 * 12.8f)) < 1e-3f);
+    CHECK(s.trade_relation() > 0.f && s.trade_visits() == 1 && s.books_ok());
+    bool ev = false;
+    for (const Event& e : s.take_events()) ev = ev || (e.kind == EventKind::MerchantCame && e.a == 120 && e.b == 3);
+    CHECK(ev);
+    // Kjøpmannen kommer av seg selv i sesongen (hver 20. dag fra dag 90)
+    CHECK(s.next_merchant_day() == 90);
+    int visits = 0;
+    for (int64_t t = 0; t < kTicksPerYear; ++t) {
+        s.step();
+        for (const Event& e : s.take_events()) visits += e.kind == EventKind::MerchantCame;
+    }
+    CHECK(visits == 11);   // dag 90, 110, …, 290
+    CHECK(s.trade_relation() > 5.f && s.books_ok());
+    std::printf("handel: %d besøk, forhold %.1f, tilgode %.1f, jern %lld\n", s.trade_visits(), s.trade_relation(),
+                s.trade_credit(), static_cast<long long>(s.stock_in_stores(Good::Iron)));
+    // Lagring
+    const auto bytes = s.save();
+    std::string err;
+    auto l = Settlement::load(vp, d, default_building_types(), p, bytes.data(), bytes.size(), &err);
+    CHECK(l != nullptr);
+    if (l) CHECK(l->state_hash() == s.state_hash() && l->trade_mode(Good::Grain) == kTradeSell && l->trade_visits() == s.trade_visits());
+}
+
+// ---- M40: klasser, kirke og bygdelov ---------------------------------------------------------
+static int mood_part(const Settlement& s, int id, MoodReason r) {
+    int v = 0;
+    for (const MoodPart& m : s.mood_parts(id)) if (m.reason == r) v += m.value;
+    return v;
+}
+
+static void test_politics() {
+    PeopleData d = test_people_data();
+    const auto vp = share(make_test_valley(200, 200));
+    SettlementParams p = calm_params(12);
+    p.start_goods = {200, 40, 900, 60};
+    Settlement s(vp, d, default_building_types(), 5, p);
+    CHECK(s.start(100, 100));
+    const int k = s.type_index("kirke");
+    CHECK(k == 32 && s.building_types()[k].church && s.building_types()[k].cost_stone == 20);
+    // Uten hus er alle husmenn; med eget hus bonde
+    CHECK(s.household_class(0) == HouseholdClass::Cottar);
+    const int house = make_done(s, "tommerhus", 106, 100, 0);
+    CHECK(house >= 0);
+    for (int i = 0; i < 5; ++i) s.step();
+    int farmers = 0;
+    for (size_t h = 0; h < s.households().size(); ++h) farmers += s.household_class(static_cast<int>(h)) == HouseholdClass::Farmer;
+    CHECK(farmers >= 1);
+    // Kirken: +8 for dem som bor nær
+    CHECK(!s.has_church() && mood_part(s, 0, MoodReason::Church) == 0);
+    const int church = make_done(s, "kirke", 96, 92, 0);
+    CHECK(church >= 0 && s.has_church());
+    CHECK(s.near_church(0) && mood_part(s, 0, MoodReason::Church) == 8);
+    // Fattigkasse: husmenn +8, bønder −3
+    s.command_set_policy(static_cast<int>(Policy::PoorRelief));
+    s.step();
+    CHECK(s.policy() == Policy::PoorRelief);
+    int farmer = -1, cottar = -1;
+    for (const Person& q : s.people()) {
+        if (q.dead) continue;
+        if (s.household_class(q.household) == HouseholdClass::Farmer) farmer = q.id; else cottar = q.id;
+    }
+    CHECK(farmer >= 0 && cottar >= 0);
+    CHECK(mood_part(s, farmer, MoodReason::Policy) == -3 && mood_part(s, cottar, MoodReason::Policy) == 8);
+    // Kirkeplikt: +12 nær kirken
+    s.command_set_policy(static_cast<int>(Policy::ChurchDuty));
+    s.step();
+    CHECK(mood_part(s, 0, MoodReason::Church) == 12);
+    // Dugnad: −4 for alle, og bygging går raskere
+    s.command_set_policy(static_cast<int>(Policy::Dugnad));
+    s.step();
+    CHECK(mood_part(s, farmer, MoodReason::Policy) == -4 && mood_part(s, cottar, MoodReason::Policy) == -4);
+    bool set_ev = false;
+    for (const Event& e : s.take_events()) set_ev = set_ev || (e.kind == EventKind::PolicySet && e.a == 1);
+    CHECK(set_ev);
+    // Tinget dag 170: under dugnad stemmer bare de fornøyde for
+    const int support = s.policy_support();
+    CHECK(support >= 0 && support <= 100);
+    int held = 0, repealed = 0;
+    for (int64_t t = 0; t < kTicksPerYear && (held + repealed) == 0; ++t) {
+        s.step();
+        for (const Event& e : s.take_events()) {
+            held += e.kind == EventKind::TingHeld;
+            repealed += e.kind == EventKind::PolicyRepealed;
+        }
+    }
+    CHECK(held + repealed == 1);
+    CHECK(repealed == 0 || s.policy() == Policy::None);
+    std::printf("tinget: oppslutning %d %%, %s\n", support, repealed ? "opphevet" : "beholdt");
+    // Lagring
+    s.command_set_policy(static_cast<int>(Policy::PoorRelief));
+    s.step();
+    const auto bytes = s.save();
+    std::string err;
+    auto l = Settlement::load(vp, d, default_building_types(), p, bytes.data(), bytes.size(), &err);
+    CHECK(l != nullptr);
+    if (l) CHECK(l->policy() == Policy::PoorRelief && l->state_hash() == s.state_hash());
+}
+
+// Dugnad gjør byggingen raskere: samme bygg, med og uten
+static void test_dugnad_speed() {
+    PeopleData d = test_people_data();
+    const auto vp = share(make_test_valley(160, 160));
+    int64_t done_tick[2] = {-1, -1};
+    for (int run = 0; run < 2; ++run) {
+        SettlementParams p = calm_params(10);
+        p.start_goods = {200, 40, 900, 60};
+        Settlement s(vp, d, default_building_types(), 5, p);
+        CHECK(s.start(80, 80));
+        if (run == 1) s.command_set_policy(static_cast<int>(Policy::Dugnad));
+        s.command_place(s.type_index("vedskjul"), 90, 80);
+        for (int t = 0; t < 20000 && done_tick[run] < 0; ++t) {
+            s.step();
+            const int b = s.building_at(90, 80);
+            if (b >= 0 && s.buildings()[b].state == BuildingState::Done) done_tick[run] = s.tick();
+        }
+    }
+    std::printf("dugnad: ferdig %lld uten, %lld med\n", static_cast<long long>(done_tick[0]), static_cast<long long>(done_tick[1]));
+    CHECK(done_tick[0] > 0 && done_tick[1] > 0 && done_tick[1] < done_tick[0]);
+}
+
 static void test_boats() {
     PeopleData d = test_people_data();
     Valley v = fish_valley();
@@ -7710,7 +7858,7 @@ static void test_save_m25_roundtrip() {
 
 static void test_guard_types() {
     const auto& t = default_building_types();
-    CHECK(t.size() == 31 && t[14].id == "flomvoll" && t[15].id == "skredvoll");
+    CHECK(t.size() == 33 && t[14].id == "flomvoll" && t[15].id == "skredvoll");
     CHECK(t[14].guard == 1 && t[14].guard_reach == 6 && t[14].cost_timber == 0 && t[14].cost_stone == 4);
     CHECK(t[15].guard == 2 && t[15].guard_reach == 8 && t[15].cost_stone == 6 && !t[14].foundation_ok());
     PeopleData d = test_people_data();
@@ -7823,6 +7971,9 @@ int main() {
     test_new_hazards();
     test_expedition();
     test_daughter();
+    test_trade();
+    test_politics();
+    test_dugnad_speed();
     test_inherit_genome();
     test_birth();
     test_no_birth_without_bed();

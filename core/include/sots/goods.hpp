@@ -21,6 +21,7 @@ inline constexpr int gi(Good g) { return static_cast<int>(g); }
 struct GoodType {
     std::string id, name;
     int weight = 1, carry = 1;
+    float value = 1.f;   // M39: verdi i handel (korn = 1)
 };
 
 const std::vector<GoodType>& default_goods();  // tommer, ved, korn, stein, hoy, ost, gras, fisk, mel, bord, myrmalm, jern, kjott, lin, klaer (i Good-rekkefølge)

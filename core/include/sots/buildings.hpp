@@ -59,6 +59,8 @@ struct BuildingType {
     bool explorer = false;            // M22: utforskerbu – arbeiderne leter etter ressurser
     int prospect = 0;                 // M33: skjerp – ferdig skjerp finner skjulte forekomster innen så mange ruter
     bool boat = false;                // M34: naust – en fiskebu ved sjøen med båt: fiskebank og skrei
+    bool trade = false;               // M39: handelsbu ved sjøen – kjøpmannen fra nabolandet kommer hit
+    bool church = false;              // M40: kirke – humør til dem som bor nær
     // M26: vannkraft ved bekk med fall – mill_batch av mill_in blir mill_yield av mill_out på mill_ticks ved full kraft;
     // mill_in_capacity inne, stakken tar stack_capacity. Kvernhus: korn → mel; M27 sagbruk: tømmer → bord
     bool mill = false;

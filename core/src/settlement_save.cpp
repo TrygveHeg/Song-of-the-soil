@@ -9,7 +9,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 29;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
+constexpr uint32_t kSaveVersion = 31;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
                                        // M11: størrelse, grunnmur, tilstand og vedlikehold; M12: beite (seter bruker fjøsets felt); M13: bro; M14: fisk; M15: humør og sorg;
                                        // M16: flytting (generator, årstall, misfornøyde dager); M17: farenes generator;
                                        // M18: årets karakter; M21: innerster; M22: kjent-kartet; M23: lik og graver; M25: byggevalg og møkk;
@@ -340,6 +340,10 @@ std::vector<uint8_t> Settlement::save() const {
     w.i32(boat_trips_); w.u8(bank_found_ ? 1 : 0); w.i32(skrei_year_);   // M34 (versjon 27)
     w.i32(hunt_meat_count_);   // M35 (versjon 28)
     w.u8(neighbour_dirs_); w.u8(neighbours_explored_);   // M37 (versjon 29)
+    w.u8(static_cast<uint8_t>(kGoodCount));   // M39 (versjon 30): handel
+    for (int k = 0; k < kGoodCount; ++k) { w.u8(trade_mode_[k]); w.i32(trade_level_[k]); }
+    w.f32(trade_credit_); w.f32(trade_relation_); w.i32(trade_visits_);
+    w.u8(static_cast<uint8_t>(policy_));   // M40 (versjon 31)
     return w.take();
 }
 
@@ -543,6 +547,19 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     if (version >= 29) {   // M37: nabodalene
         s->neighbour_dirs_ = r.u8();
         s->neighbours_explored_ = r.u8();
+    }
+    if (version >= 30) {   // M39: handel
+        const int n = r.u8();
+        if (n > kGoodCount) return fail("filen er ødelagt");
+        for (int k = 0; k < n; ++k) { s->trade_mode_[k] = r.u8(); s->trade_level_[k] = r.i32(); }
+        s->trade_credit_ = r.f32();
+        s->trade_relation_ = r.f32();
+        s->trade_visits_ = r.i32();
+    }
+    if (version >= 31) {   // M40: bygdeloven
+        const int pol = r.u8();
+        if (pol > static_cast<int>(Policy::ChurchDuty)) return fail("filen er ødelagt");
+        s->policy_ = static_cast<Policy>(pol);
     }
     if (version < 22)   // M31: eldre lagringer har typens vare inne
         for (Building& b : s->buildings_)

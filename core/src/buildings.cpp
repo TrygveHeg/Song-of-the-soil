@@ -29,6 +29,7 @@ std::vector<BuildingType> with_sizes(std::vector<BuildingType> v) {
             {"kvernhus", kOptFoundation | kOptStone}, {"sagbruk", kOptFoundation | kOptStone}, {"jegerbu", kOptFoundation | kOptStone},
             {"vevstue", kOptFoundation | kOptStone}, {"naust", kOptFoundation | kOptStone},
             {"geitefjos", kOptFoundation | kOptStone}, {"grisehus", kOptFoundation | kOptStone}, {"stall", kOptFoundation | kOptStone},
+            {"handelsbu", kOptFoundation | kOptStone}, {"kirke", kOptFoundation | kOptStone},
         };
         for (const Opt& o : opts)
             if (t.id == o.id) t.options = o.options;
@@ -283,29 +284,40 @@ const std::vector<BuildingType>& default_building_types() {
             f.hay_capacity = 40;
             return f;
         }(),
+        [] {   // M39: handelsbu – kjøpmannen fra nabolandet kommer hit om sommeren
+            BuildingType t{"handelsbu", "Handelsbu", 3, 2, 16, 300, 0, false, 0, 0, 0};
+            t.trade = true;
+            return t;
+        }(),
+        [] {   // M40: kirke – humør til dem som bor innen church_reach
+            BuildingType t{"kirke", "Kirke", 5, 4, 60, 1500, 0, false, 0, 0, 0};
+            t.cost_stone = 20;
+            t.church = true;
+            return t;
+        }(),
     });
     return t;
 }
 
 const std::vector<GoodType>& default_goods() {
     static const std::vector<GoodType> g = {
-        {"tommer", "Tømmer", 4, 1},
-        {"ved", "Ved", 2, 4},
-        {"korn", "Korn", 1, 5},
-        {"stein", "Stein", 3, 2},
-        {"hoy", "Høy", 2, 4},
-        {"ost", "Ost", 1, 4},
-        {"gras", "Gras", 2, 4},
-        {"fisk", "Fisk", 1, 4},   // M14
-        {"mel", "Mel", 1, 5},     // M26
-        {"bord", "Bord", 1, 6},   // M27
-        {"myrmalm", "Myrmalm", 3, 2},   // M28
-        {"jern", "Jern", 2, 3},
-        {"kjott", "Kjøtt", 1, 4},       // M29
-        {"lin", "Lin", 1, 5},           // M30
-        {"klaer", "Klær", 1, 4},
-        {"ull", "Ull", 1, 5},   // M31
-        {"skinn", "Skinn", 1, 4},   // M35
+        {"tommer", "Tømmer", 4, 1, 1.0f},
+        {"ved", "Ved", 2, 4, 0.5f},
+        {"korn", "Korn", 1, 5, 1.0f},
+        {"stein", "Stein", 3, 2, 0.5f},
+        {"hoy", "Høy", 2, 4, 0.5f},
+        {"ost", "Ost", 1, 4, 3.0f},
+        {"gras", "Gras", 2, 4, 0.0f},
+        {"fisk", "Fisk", 1, 4, 1.5f},   // M14
+        {"mel", "Mel", 1, 5, 1.5f},     // M26
+        {"bord", "Bord", 1, 6, 2.0f},   // M27
+        {"myrmalm", "Myrmalm", 3, 2, 1.0f},   // M28
+        {"jern", "Jern", 2, 3, 8.0f},
+        {"kjott", "Kjøtt", 1, 4, 2.0f},       // M29
+        {"lin", "Lin", 1, 5, 1.5f},           // M30
+        {"klaer", "Klær", 1, 4, 10.0f},
+        {"ull", "Ull", 1, 5, 3.0f},   // M31
+        {"skinn", "Skinn", 1, 4, 4.0f},   // M35
     };
     return g;
 }

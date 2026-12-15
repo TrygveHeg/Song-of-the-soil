@@ -30,7 +30,8 @@ core/          Ren C++17, ingen Godot-avhengighet. All simulering og kartgenerer
                  settlement_migrate.cpp (innflytting og utflytting, M16),
                  hazards.cpp (farekart i dalen, M17), settlement_hazards.cpp (flom og snøskred, M17),
                  settlement_year.cpp (uår, M18), settlement_explore.cpp (utforsker, M22),
-                 settlement_burial.cpp (lik og gravplass, M23), settlement_mill.cpp (kvernhus og sagbruk, M26–M27)
+                 settlement_burial.cpp (lik og gravplass, M23), settlement_mill.cpp (kvernhus og sagbruk, M26–M27),
+                 settlement_daughter.cpp (M38), settlement_trade.cpp (M39), settlement_politics.cpp (M40)
   tools/         mapgen_cli.cpp – genererer kart fra kommandolinjen og skriver PPM-bilder
   tests/         test_core.cpp (kart) og test_sim.cpp (M3–M18) – enkle tester uten rammeverk (ctest)
 extension/     GDExtension: tynt lag mellom core og Godot
@@ -43,7 +44,7 @@ game/          Godot-prosjektet (åpne game/project.godot)
   scenes/        main_menu.tscn – hovedmeny og hovedscene (M7), map_view.tscn – kontinentkart (M1),
                  valley_view.tscn – dalkart (M2)
   scripts/       main_menu.gd, map_view.gd, valley_view.gd, people_data.gd (leser data/*.json),
-                 save_game.gd (lagringsfiler i user://saves/, M7), ui_drag.gd (flyttbare vinduer),
+                 save_game.gd (lagringsfiler i user://saves/, M7), ui_drag.gd (flyttbare vinduer), sound_player.gd (lyd, M41),
                  buildings_layer.gd (tegner bygg, tomter, stabler, stokker, åker og ved, M4–M5)
   data/          names.json, traits.json, genes.json, buildings.json (byggtyper, M4),
                  goods.json (varer, M5)
@@ -63,6 +64,7 @@ tools/
                  build_items.py (varer og kyr), build_fields.py (åker og eng),
                  build_structures.py (hesjer, bro, voller, graver),
                  render_all.sh [folk|ui|bakke|trær|tak|varer|åker|bygg]
+  sound/         build_sounds.py (alle lydene, numpy → game/assets/sound/)
 docs/          designdokument.md, PORTING.md (arbeidsliste), STATUS.md (oppsummering)
 ```
 
@@ -133,6 +135,9 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M36 (flere naturfarer): ferdig – stormflo, jordskred og steinskred som dallag og hendelser; vollene verner også mot dem.
 - M37 (utforsking i nabodalene): ferdig – utforskeren drar på langtur når dalen er kjent; utforskede nabodaler viser ressursene.
 - M38 (datterbygder og skipsfart): ferdig – flere bygder samtidig, nybyggere fra morbygda, skip mellom naustene.
+- M39 (handel med nabolandet): ferdig – handelsbu, kjøpmann om sommeren, selg/kjøp per vare, forhold og priser.
+- M40 (klasser, kirke og bygdelov): ferdig – bønder og husmenn, kirke med humør, tre lover og et årlig ting.
+- M41 (lyd): ferdig – syntetisert bakgrunn etter årstid og vær, arbeidslyder nær folk, lyd for hendelser; M slår av og på.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -368,6 +373,23 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `_on_ticked` (de andre bygdene `background_step` i takt; `sail()` hver `ship_every_days`), `_village_saves`; `valley_view` har
   signalene `settled`/`ticked`, `save_extras`, `found_daughter_at`, `has_sea`. Lagringsfila har de andre bygdene som tredje verdi
   (`villages`). En ny dal fra kartet åpnes mens bygdene venter; bare en annen lagring (eller ny bygd uten datterbygd) lukker dem.
+  M39: handel med nabolandet (`settlement_trade.cpp`). `GoodType::value` (JSON `"value"`), typen `handelsbu` nr. 31 (`trade`,
+  `trade_ok`: hav innen `trade_sea_reach`). `trade_mode_` (`kTradeOff/Sell/Buy`), `trade_level_`, `trade_credit_`, `trade_relation_`,
+  `trade_visits_` (lagres, hashes); `command_set_trade` (`CommandKind::SetTrade`), `trade_day` i `new_day` → `merchant_visit`
+  (selg over nivået, kjøp opp til nivået for pengene tilgode; høyst `trade_capacity` hver vei; hendelse 43 `MerchantCame`).
+  Priser: `trade_sell_price`/`trade_buy_price` etter forholdet. Extension: `get_trade()`, `set_trade(good, mode, level)`, typer/bygg
+  `trade`, oversikten `trade_relation/trade_post`. GDScript: `trade_panel`, `show_trade`, `set_trade`, `trade_head_text`;
+  knapperaden `windows_row2` (Prioriteter, Handel). Lagringsformat 30.
+  M40: klasser, kirke og bygdelov (`settlement_politics.cpp`). `household_class(h)` (avledet: eget hus = `Farmer`, ellers `Cottar`),
+  typen `kirke` nr. 32 (`church`), `near_church(h)` (`church_reach`), `Policy` (None/Dugnad/PoorRelief/ChurchDuty, `policy_` lagres,
+  hashes), `command_set_policy` (`CommandKind::SetPolicy`), `politics_mood` legger `MoodReason::Church`/`Policy` til `mood_parts`;
+  dugnad gir ekstra tick (`dugnad_every`) i Build/Repair/Clear i arbeidskroken. `ting_day` (dag `ting_day`) → `policy_support()`
+  (`votes_for`: tjener på loven eller humør ≥ `ting_content`); hendelser 44–46. Extension: `get_politics()`, `set_policy`, personen
+  har `class`. GDScript: `ting_panel`, `show_ting`, `set_policy`, `ting_text`, knappen «Tinget» i `windows_row2`. Lagringsformat 31.
+  M41: lyd (bare Godot-laget). `tools/sound/build_sounds.py` (numpy, fast seed) skriver `game/assets/sound/*.wav` (22050 Hz mono;
+  nye filer krever `--import`). `scripts/sound_player.gd` (lages i `valley_view._ready` som `view.sound`): bakgrunnslydene går i løkke
+  og glir etter årstid/vær, arbeidslyder (JobKind fra `get_job_kinds()`) når zoom ≥ 3, `EVENT_SOUNDS` (hendelsesslag → lyd) via
+  `sound.on_event` i `_collect_events`; `static var muted`, `toggle_mute()` (tasten M).
   Livshistorie: `PersonLog` per person (`logs_`, lagres, hashes ikke): `done[JobKind]` (telles i `finish_work`), `carried[Good]`
   (`count_carry` etter hvert tick), `build_ticks`, `walked`, `events` (`LifeKind`, legges inn med `life(id, kind, a)`). Ny
   JobKind krever et navn i `kWork` i `get_life` (static_assert). GDScript: `show_life`, `show_graves`, `life_text`. Format 25.

@@ -156,7 +156,13 @@ struct Needs {
 
 // M15: et bidrag til humørmålet (verdi i hundredeler)
 enum class MoodReason : uint8_t { House = 0, NoHouse = 1, Hungry = 2, Cold = 3, Variety = 4, Grief = 5,
-                                  Corpses = 6 /* M23: lik som råtner i bygda */ };
+                                  Corpses = 6 /* M23: lik som råtner i bygda */,
+                                  Church = 7 /* M40: kirke i nærheten (negativ: lang kirkevei under kirkeplikt) */,
+                                  Policy = 8 /* M40: bygdeloven */ };
+// M40: bygdeloven og husstandens klasse (avledet av boligen)
+enum class Policy : uint8_t { None = 0, Dugnad = 1, PoorRelief = 2, ChurchDuty = 3 };
+enum class HouseholdClass : uint8_t { Farmer = 0 /* bonde: eget hus */, Cottar = 1 /* husmann: innerst eller uten hus */ };
+const char* policy_name(Policy p);
 struct MoodPart {
     MoodReason reason;
     int value;
@@ -194,7 +200,14 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  NeighbourExplored = 39 /* M37: utforskeren er tilbake fra nabodalen, a = retning */,
                                  SettlersLeft = 40 /* M38: nybyggere dro for å grunnlegge en datterbygd, a = antall */,
                                  ShipArrived = 41 /* M38: skipet kom med varer, a = vare, b = antall */,
-                                 ShipSent = 42 /* M38: skipet tok varer til en annen bygd, a = vare, b = antall */ };
+                                 ShipSent = 42 /* M38: skipet tok varer til en annen bygd, a = vare, b = antall */,
+                                 MerchantCame = 43 /* M39: kjøpmannen fra nabolandet, a = solgt, b = kjøpt (antall) */,
+                                 PolicySet = 44 /* M40: ny bygdelov, a = Policy */,
+                                 TingHeld = 45 /* M40: tinget beholdt loven, a = Policy, b = oppslutning i % */,
+                                 PolicyRepealed = 46 /* M40: tinget opphevet loven, a = Policy, b = oppslutning i % */ };
+
+// M39: handel per vare
+inline constexpr int kTradeOff = 0, kTradeSell = 1, kTradeBuy = 2;
 
 // M37: nabodalenes retninger (0 nord, 1 nordøst, 2 øst … 7 nordvest; y peker sørover)
 inline constexpr int kNeighbourDx[8] = {0, 1, 1, 1, 0, -1, -1, -1};
@@ -238,6 +251,21 @@ struct SettlementParams {
     int ship_capacity = 60;                 // M38: varer per skipstur (hver vei)
     int ship_min = 5;                       // M38: mindre enn dette av en vare sendes ikke
     int ship_every_days = 10;               // M38: skipet går mellom bygdene så ofte
+    int trade_every_days = 20;              // M39: kjøpmannen kommer så ofte …
+    int trade_season_start = 90, trade_season_end = 300;   // … mellom disse dagene
+    int trade_capacity = 120;               // M39: varer per besøk hver vei
+    int trade_sea_reach = 2;                // M39: handelsbua må ha hav så nær
+    float trade_sell_base = 0.4f, trade_sell_gain = 0.003f;   // M39: kjøpmannen betaler verdi × (0,4 + 0,003 × forhold)
+    float trade_buy_base = 1.6f, trade_buy_gain = 0.005f;     // M39: og tar verdi × (1,6 − 0,005 × forhold)
+    float trade_relation_start = 0.f;       // M39: forholdet til nabolandet (0–100)
+    float trade_relation_gain = 0.05f;      // M39: per verdienhet handlet
+    int church_reach = 60;                  // M40: kirken gir humør så langt fra huset
+    int mood_church = 8, mood_church_duty = 12, mood_far_church = -4;   // M40: kirke, kirkeplikt, lang kirkevei
+    int mood_dugnad = -4;                   // M40: dugnad – alle
+    int mood_relief_cottar = 8, mood_relief_farmer = -3;   // M40: fattigkasse
+    int ting_day = 170;                     // M40: tinget holdes denne dagen
+    int ting_content = 70;                  // M40: så fornøyd husstand stemmer for loven uansett
+    int dugnad_every = 7;                   // M40: under dugnad teller hver så mange tick dobbelt i bygging, reparasjon og rydding
     // M23: lik og gravferd
     int graveyard_r_min = 8, graveyard_r_max = 60;   // gravplassens avstand fra opphavet (ruter)
     float graveyard_max_risk = 0.2f;        // helst ikke der flom- eller rasfaren er større
@@ -433,6 +461,28 @@ public:
     bool has_harbour() const;                         // ferdig naust
     void receive_ship(Good g, int n);                 // til lageret nærmest naustet (hendelse 41)
     void note_ship_sent(Good g, int n);               // hendelse 42
+    // M39: handel med nabolandet (settlement_trade.cpp)
+    void command_set_trade(int good, int mode, int level);   // mode kTradeOff/Sell/Buy, level = nivå
+    int trade_mode(Good g) const { return trade_mode_[gi(g)]; }
+    int trade_level(Good g) const { return trade_level_[gi(g)]; }
+    float trade_credit() const { return trade_credit_; }
+    float trade_relation() const { return trade_relation_; }
+    int trade_visits() const { return trade_visits_; }
+    int trade_post() const;                           // ferdig handelsbu (id), ellers -1
+    float trade_sell_price(Good g) const;             // det kjøpmannen betaler per vare
+    float trade_buy_price(Good g) const;              // det han tar per vare
+    int next_merchant_day() const;                    // dagen i året han kommer neste gang
+    bool trade_ok(int type, int x, int y, int w = -1, int h = -1) const;
+    void merchant_visit();                            // public for testene
+    // M40: klasser, kirke og bygdelov (settlement_politics.cpp)
+    HouseholdClass household_class(int household) const;
+    bool near_church(int household) const;
+    bool has_church() const;
+    Policy policy() const { return policy_; }
+    void command_set_policy(int policy);
+    int policy_support() const;                       // % av husstandene som ville stemt for loven nå
+    bool votes_for(int household) const;
+    int policy_mood(HouseholdClass c) const;
     int expedition_dir(int id) const;                 // M37: retningen til langturen personen er på vei til (-1 = ingen)
     int boat_trips() const { return boat_trips_; }
     bool skrei_season() const;                        // M34: skreisesong og dalen har skreifelt
@@ -697,7 +747,14 @@ public:
     void debug_set_traits(int id, std::vector<int> traits) { founders_.people[id].traits = std::move(traits); }
 
 private:
-    enum class CommandKind : uint8_t { AllGo, Place, SetWorkers, Demolish, BuyCow /* M21 */, SetPriority /* M24 */ };
+    enum class CommandKind : uint8_t { AllGo, Place, SetWorkers, Demolish, BuyCow /* M21 */, SetPriority /* M24 */,
+                                       SetTrade /* M39: a = vare, b = mode, c = nivå */, SetPolicy /* M40: a = Policy */ };
+    void ting_day();                                  // M40
+    void set_policy(int policy);
+    void politics_mood(int id, std::vector<MoodPart>& out) const;
+    void trade_day();                                 // M39
+    bool trade_season(int day) const;
+    void set_trade(int good, int mode, int level);
     struct Command { CommandKind kind; int a, b, c, d = -1, e = -1, f = 0; };   // M11: Place: d, e = størrelse, f = valg (M25)
 
     int region_at(float x, float y) const;
@@ -853,6 +910,12 @@ private:
     uint8_t neighbour_dirs_ = 0, neighbours_explored_ = 0;   // M37: bitsett per retning (lagres, hashes)
     uint8_t expedition_blocked_ = 0;   // M37: retninger uten vei til kanten (avledet, tømmes ved ny merking)
     std::unique_ptr<Founders> given_founders_;   // M38: nybyggerne til en datterbygd (bare før start)
+    // M39: handel (lagres, hashes)
+    std::array<uint8_t, kGoodCount> trade_mode_{};
+    std::array<int32_t, kGoodCount> trade_level_ = {100, 200, 400, 50, 200, 100, 0, 100, 100, 50, 50, 20, 100, 30, 20, 30, 20};
+    float trade_credit_ = 0.f, trade_relation_ = 0.f;
+    int32_t trade_visits_ = 0;
+    Policy policy_ = Policy::None;   // M40 (lagres, hashes)
     int boat_trips_ = 0;          // M34: båtturer i alt (lagres, hashes)
     bool bank_found_ = false;     // M34: båtene har funnet fiskebanken
     int skrei_year_ = -1;         // M34: året skreien sist ble meldt

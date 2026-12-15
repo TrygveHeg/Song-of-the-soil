@@ -164,6 +164,22 @@ var log_panel: PanelContainer
 var priority_panel: PanelContainer   # M24: arbeidsprioriteter
 var _priority_buttons: Array = []    # per slag: [Av, Lav, Vanlig, Høy]
 var _priority_grid: GridContainer
+var trade_panel: PanelContainer      # M39: handel med nabolandet
+var windows_row2: HBoxContainer      # M39: andre knapperad (Prioriteter, Handel, Tinget)
+var ting_panel: PanelContainer       # M40: bygdeloven og tinget
+var _ting_text: Label
+var _policy_buttons: Array = []
+const POLICY_NAMES := ["Ingen lov", "Dugnad", "Fattigkasse", "Kirkeplikt"]
+const POLICY_HELP := [
+	"Ingen lov: ingen virkning.",
+	"Dugnad: bygging, reparasjon og rydding går 15 % raskere, men alle får −4 i humør.",
+	"Fattigkasse: husmenn får +8 i humør, bønder −3.",
+	"Kirkeplikt: kirken gir +12 i stedet for +8, men de som bor for langt unna kirken, får −4.",
+]
+var _trade_grid: GridContainer
+var _trade_head: Label
+var _trade_rows := {}                # vareindeks → {mode: [Av, Selg, Kjøp], level: SpinBox, stock: Label, price: Label}
+const TRADE_MODES := ["Av", "Selg", "Kjøp"]
 var _log_text: Label
 
 @onready var terrain: Sprite2D = $Terrain
@@ -186,6 +202,8 @@ var _log_text: Label
 @onready var buildings_layer: Node2D = $Buildings
 var animals_layer: Node2D   # spilletest: kyr og sauer som rusler (lages i _ready, over byggene)
 const ANIMALS_LAYER := preload("res://scripts/animals_layer.gd")
+const SOUND_PLAYER := preload("res://scripts/sound_player.gd")   # M41
+var sound: Node = null   # M41: lydene i dalen
 @onready var carry_layer: Node2D = $Carry
 @onready var preview: Node2D = $Preview
 @onready var build_menu: GridContainer = $UI/BuildBar/VBox/BuildMenu
@@ -292,6 +310,9 @@ func _ready() -> void:
 	buildings_layer.map_size = Vector2(valley.get_width(), valley.get_height())   # M10: værsløret
 	animals_layer = ANIMALS_LAYER.new()
 	add_child(animals_layer)
+	sound = SOUND_PLAYER.new()   # M41
+	sound.view = self
+	add_child(sound)
 	move_child(animals_layer, buildings_layer.get_index() + 1)
 	camera.zoom = start_zoom
 	if start_camera.x >= 0.0:
@@ -321,13 +342,15 @@ func _ready() -> void:
 	$UI/Person/VBox/Actions.add_child(life_button)
 	_make_log_panel()
 	_make_priority_panel()
+	_make_trade_panel()   # M39
+	_make_ting_panel()    # M40
 	_make_life_panel()
 	_make_demolish_dialog()
 	_make_plan_panel()
-	for p in [overview_panel, log_panel, priority_panel, family_tree_panel]:
+	for p in [overview_panel, log_panel, priority_panel, family_tree_panel, trade_panel, ting_panel]:
 		_dock_left(p)
 	for p in [$UI/Panel, $UI/Person, $UI/Building, $UI/GameOver, $UI/FamilyTree, $UI/Pause, $UI/Overview, log_panel,
-			priority_panel, plan_panel]:
+			priority_panel, plan_panel, trade_panel, ting_panel]:
 		UiDrag.make_draggable(p)
 	_update_info()
 	markers.queue_redraw()
@@ -585,6 +608,8 @@ func _begin(s: SotsSettlement) -> void:
 	resources.visible = true
 	warnings.visible = true
 	windows_row.visible = true
+	if windows_row2 != null:
+		windows_row2.visible = true   # M39
 	_cow_price = int(s.get_overview().get("cow_price", 60))   # M21
 	_sheep_price = int(s.get_overview().get("sheep_price", 20))
 	var ov0: Dictionary = s.get_overview()
@@ -638,7 +663,7 @@ func _dock_left(panel: Control) -> void:
 
 
 func _side_opened(panel: Control) -> void:
-	for p in [overview_panel, log_panel, priority_panel, family_tree_panel, life_panel]:
+	for p in [overview_panel, log_panel, priority_panel, family_tree_panel, life_panel, trade_panel, ting_panel]:
 		if p != panel and p != null and p.visible:
 			if p == family_tree_panel:
 				show_family_tree(-1)
@@ -874,10 +899,10 @@ func _on_demolish() -> void:
 ## Én knapp per byggtype, i to kolonner (M22: 17 typer). Størrelsen vises når bygget plasseres.
 ## Byggelinja nederst til venstre: kategorier øverst, faste knapper (navn og kostnad) under
 const BUILD_CATEGORIES := [
-	["Bolig og lager", ["lager", "tommerhus", "vedskjul", "kornlave", "stabbur"]],
+	["Bolig og lager", ["lager", "tommerhus", "vedskjul", "kornlave", "stabbur", "kirke"]],
 	["Mat og dyr", ["aker", "linaker", "slatteng", "hesje", "fjos", "sauefjos", "geitefjos", "grisehus", "stall", "seter", "fiskebu", "naust", "jegerbu", "kvernhus"]],
 	["Råvarer", ["tommerhogst", "steinbrudd", "sagbruk", "malmgrop", "blesterovn", "vevstue", "utforskerbu", "skjerp"]],
-	["Ferdsel og vern", ["bro", "flomvoll", "skredvoll"]],
+	["Ferdsel og vern", ["bro", "flomvoll", "skredvoll", "handelsbu"]],
 ]
 const BUILD_HELP := {
 	"lager": "Lagrer tømmer, ved, korn, stein og mat.",
@@ -897,6 +922,8 @@ const BUILD_HELP := {
 	"stall": "Hester kjøpes for korn og eter som ei ku. Hver hest gjør såing og skurd 10 % raskere.",
 	"seter": "Sommerbeite i utmarka, mer melk.",
 	"fiskebu": "Fiske ved hav, innsjø eller elv. Ferskvann fryser om vinteren.",
+	"kirke": "Folk som bor innen 60 ruter, blir gladere (+8). Med bygdeloven kirkeplikt gir den +12.",
+	"handelsbu": "Ved sjøen. Om sommeren kommer kjøpmannen fra nabolandet hit; vinduet «Handel» sier hva han skal kjøpe og selge.",
 	"naust": "Båter ved sjøen. Etter noen turer finner båtene fiskebanken utenfor kysten og får mer fisk; om vinteren kommer skreien.",
 	"jegerbu": "Jakter elg og rein i utforsket skog og fjell og gir kjøtt, som ikke råtner. Viltet tar slutt der det jaktes hardt.",
 	"kvernhus": "Maler 5 korn til 6 mel ved en bekk med fall (se overlegget Vannkraft). Mel råtner ikke. Står om vinteren.",
@@ -1441,6 +1468,8 @@ func _collect_events() -> void:
 	var got := false
 	for e in settlement.take_events():
 		_events.append({"text": e["text"], "left": EVENT_SECONDS})
+		if sound != null:   # M41
+			sound.on_event(int(e.get("kind", -1)))
 		if int(e.get("kind", -1)) != 3:   # EventKind::NewSeason
 			event_log.append({"date": date, "text": e["text"]})
 			got = true
@@ -1711,6 +1740,227 @@ func _show_priority(kind: int, priority: int) -> void:
 		row[p].add_theme_color_override("font_pressed_color", Color(1.0, 0.86, 0.35))
 
 
+## M39: vinduet «Handel» – én rad per vare: lager, av/selg/kjøp, nivå og pris
+func _make_trade_panel() -> void:
+	trade_panel = PanelContainer.new()
+	trade_panel.visible = false
+	trade_panel.offset_right = 640.0
+	var box := VBoxContainer.new()
+	trade_panel.add_child(box)
+	var title := Label.new()
+	title.text = "Handel med nabolandet"
+	box.add_child(title)
+	_trade_head = Label.new()
+	_trade_head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_trade_head.add_theme_font_size_override("font_size", 13)
+	box.add_child(_trade_head)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, 380)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
+	_trade_grid = GridContainer.new()
+	_trade_grid.columns = 7
+	_trade_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(_trade_grid)
+	var close := Button.new()
+	close.text = "Lukk"
+	close.focus_mode = Control.FOCUS_NONE
+	close.pressed.connect(func(): show_trade(false))
+	box.add_child(close)
+	$UI.add_child(trade_panel)
+	var open := Button.new()
+	open.name = "TradeButton"
+	open.text = "Handel"
+	open.tooltip_text = "Handel med nabolandet: hva kjøpmannen skal kjøpe og selge"
+	open.focus_mode = Control.FOCUS_NONE
+	open.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	open.pressed.connect(func(): show_trade(not trade_panel.visible))
+	windows_row2 = HBoxContainer.new()   # raden under: Prioriteter og Handel
+	windows_row2.visible = windows_row.visible
+	windows_row.get_parent().add_child(windows_row2)
+	windows_row.get_parent().move_child(windows_row2, windows_row.get_index() + 1)
+	var prio := windows_row.get_node_or_null("PriorityButton")
+	if prio != null:
+		prio.reparent(windows_row2)
+	windows_row2.add_child(open)
+
+
+## M40: vinduet «Tinget» – bygdeloven (fire knapper), klassene og oppslutningen
+func _make_ting_panel() -> void:
+	ting_panel = PanelContainer.new()
+	ting_panel.visible = false
+	ting_panel.offset_right = 520.0
+	var box := VBoxContainer.new()
+	ting_panel.add_child(box)
+	var title := Label.new()
+	title.text = "Tinget og bygdeloven"
+	box.add_child(title)
+	var row := HBoxContainer.new()
+	box.add_child(row)
+	for i in 4:
+		var b := Button.new()
+		b.text = POLICY_NAMES[i]
+		b.toggle_mode = true
+		b.focus_mode = Control.FOCUS_NONE
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.tooltip_text = POLICY_HELP[i]
+		b.pressed.connect(func(): set_policy(i))
+		row.add_child(b)
+		_policy_buttons.append(b)
+	_ting_text = Label.new()
+	_ting_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_ting_text.custom_minimum_size = Vector2(480, 0)
+	box.add_child(_ting_text)
+	var close := Button.new()
+	close.text = "Lukk"
+	close.focus_mode = Control.FOCUS_NONE
+	close.pressed.connect(func(): show_ting(false))
+	box.add_child(close)
+	$UI.add_child(ting_panel)
+	var open := Button.new()
+	open.name = "TingButton"
+	open.text = "Tinget"
+	open.tooltip_text = "Bygdeloven, klassene og tinget"
+	open.focus_mode = Control.FOCUS_NONE
+	open.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	open.pressed.connect(func(): show_ting(not ting_panel.visible))
+	windows_row2.add_child(open)
+
+
+## M40: teksten i tingvinduet
+static func ting_text(pol: Dictionary, today: int) -> String:
+	var k := int(pol.get("policy", 0))
+	var lines: Array[String] = [POLICY_HELP[k]]
+	lines.append("")
+	lines.append("Bønder (eget hus): %d personer i %d husstander" % [int(pol["farmers"]), int(pol["farmer_households"])])
+	lines.append("Husmenn (innerst eller uten hus): %d personer i %d husstander" % [int(pol["cottars"]), int(pol["cottar_households"])])
+	lines.append("Kirke: %s" % ("ja – gir humør til dem som bor innen 60 ruter" if pol["church"] else "nei"))
+	if k != 0:
+		var ting := int(pol["ting_day"])
+		lines.append("")
+		lines.append("Tinget holdes dag %d (om %d dager). Nå ville %d %% av husstandene stemt for loven; under 50 %% oppheves den." % [
+			ting + 1, posmod(ting - today, 365), int(pol["support"])])
+		lines.append("En husstand stemmer for om den tjener på loven, eller om den er fornøyd (humør minst 70).")
+	return "\n".join(lines)
+
+
+func show_ting(on: bool) -> void:
+	if ting_panel == null:
+		return
+	ting_panel.visible = on and settlement != null
+	if not ting_panel.visible:
+		return
+	_side_opened(ting_panel)
+	var pol: Dictionary = settlement.get_politics()
+	_ting_text.text = ting_text(pol, int(settlement.get_calendar()["day"]))
+	_show_policy(int(pol["policy"]))
+
+
+func _show_policy(k: int) -> void:
+	for i in _policy_buttons.size():
+		_policy_buttons[i].set_pressed_no_signal(i == k)
+		_policy_buttons[i].modulate = Color(1, 1, 1) if i == k else Color(1, 1, 1, 0.45)
+
+
+## M40: ny bygdelov (kommando, gjelder fra neste tick)
+func set_policy(k: int) -> void:
+	if settlement == null:
+		return
+	settlement.set_policy(k)
+	_show_policy(k)
+
+
+## M39: «Kjøpmannen kommer dag 110 (om 12 dager)» osv.
+static func trade_head_text(t: Dictionary, today: int) -> String:
+	var lines: Array[String] = []
+	if int(t.get("post", -1)) < 0:
+		lines.append("Bygg en handelsbu ved sjøen, så kommer kjøpmannen om sommeren (dag 90–300).")
+	else:
+		var next := int(t["next_day"])
+		lines.append("Kjøpmannen kommer dag %d (om %d dager) og handler inntil %d varer hver vei." % [
+			next + 1, posmod(next - today, 365), int(t["capacity"])])
+	lines.append("Forhold til nabolandet: %d av 100 – tilgode hos kjøpmannen: %.1f – besøk: %d" % [
+		roundi(float(t["relation"])), float(t["credit"]), int(t["visits"])])
+	lines.append("Selg: alt over nivået. Kjøp: opp til nivået, så langt pengene rekker.")
+	return "\n".join(lines)
+
+
+func show_trade(on: bool) -> void:
+	if trade_panel == null:
+		return
+	trade_panel.visible = on and settlement != null
+	if not trade_panel.visible:
+		return
+	_side_opened(trade_panel)
+	var t: Dictionary = settlement.get_trade()
+	if _trade_rows.is_empty():
+		for h in ["Vare", "Lager", "", "", "", "Nivå", "Pris (selg / kjøp)"]:
+			var l := Label.new()
+			l.text = h
+			l.add_theme_font_size_override("font_size", 13)
+			_trade_grid.add_child(l)
+		for g in t["goods"]:
+			var k: int = g["index"]
+			var name_label := Label.new()
+			name_label.text = g["name"]
+			name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			_trade_grid.add_child(name_label)
+			var stock := Label.new()
+			_trade_grid.add_child(stock)
+			var modes: Array = []
+			for m in 3:
+				var b := Button.new()
+				b.text = TRADE_MODES[m]
+				b.toggle_mode = true
+				b.focus_mode = Control.FOCUS_NONE
+				b.pressed.connect(func(): set_trade(k, m, -1))
+				_trade_grid.add_child(b)
+				modes.append(b)
+			var level := SpinBox.new()
+			level.min_value = 0
+			level.max_value = 5000
+			level.step = 10
+			level.custom_minimum_size = Vector2(90, 0)
+			level.value_changed.connect(func(v): set_trade(k, -1, int(v)))
+			_trade_grid.add_child(level)
+			var price := Label.new()
+			_trade_grid.add_child(price)
+			_trade_rows[k] = {"mode": modes, "level": level, "stock": stock, "price": price}
+	_trade_head.text = trade_head_text(t, int(settlement.get_calendar()["day"]))
+	for g in t["goods"]:
+		var row: Dictionary = _trade_rows[int(g["index"])]
+		row["stock"].text = str(g["stock"])
+		row["price"].text = "%.1f / %.1f" % [float(g["sell"]), float(g["buy"])]
+		if not row["level"].get_line_edit().has_focus():
+			row["level"].set_value_no_signal(int(g["level"]))
+		_show_trade_mode(int(g["index"]), int(g["mode"]))
+
+
+func _show_trade_mode(k: int, mode: int) -> void:
+	var row: Array = _trade_rows[k]["mode"]
+	for m in 3:
+		row[m].set_pressed_no_signal(m == mode)
+		row[m].modulate = Color(1, 1, 1) if m == mode else Color(1, 1, 1, 0.45)
+
+
+## M39: setter handelen for varen (mode -1 / level -1 = som før); kommando, gjelder fra neste tick
+func set_trade(k: int, mode: int, level: int) -> void:
+	if settlement == null:
+		return
+	var row: Dictionary = _trade_rows.get(k, {})
+	if mode < 0:
+		mode = 0
+		if not row.is_empty():
+			for m in 3:
+				if row["mode"][m].button_pressed:
+					mode = m
+	if level < 0:
+		level = int(row["level"].value) if not row.is_empty() else 0
+	settlement.set_trade(k, mode, level)
+	if not row.is_empty():
+		_show_trade_mode(k, mode)
+
+
 ## Setter prioriteten (kommando, utføres neste tick) og viser valget straks
 func set_work_priority(kind: int, priority: int) -> void:
 	if settlement == null:
@@ -1813,6 +2063,8 @@ func _update_building_panel() -> void:
 		lines.append_array(fishery_lines(b, settlement.get_overview() if b.get("boat", false) else {}))
 	if b.get("mill", false) and b["state"] == "ferdig":   # M26
 		lines.append_array(mill_lines(b))
+	if b.get("trade", false) and b["state"] == "ferdig":   # M39
+		lines.append(trade_head_text(settlement.get_trade(), int(settlement.get_calendar()["day"])))
 	if b.get("graveyard", false):   # M23
 		lines.append_array(graveyard_lines(b))
 	if b["quarry"]:
@@ -2115,9 +2367,9 @@ func _update_person_panel() -> void:
 	var p := settlement.get_person(selected)
 	p["mood_reasons"] = settlement.get_mood_reasons(selected)
 	var t: Vector2i = p["target"]
-	var text := "%s\n%s, %d år%s\nEgenskaper: %s\nGener: %s\nHusholdning %d\n" % [
+	var text := "%s\n%s, %d år%s\nEgenskaper: %s\nGener: %s\nHusholdning %d (%s)\n" % [
 		p["name"], p["sex"], p["age"], ", gravid" if p["pregnant"] else "",
-		", ".join(p["traits"]) if p["traits"].size() > 0 else "ingen", genes_text(p), p["household"]]
+		", ".join(p["traits"]) if p["traits"].size() > 0 else "ingen", genes_text(p), p["household"], p.get("class", "")]
 	if p["moved"]:
 		text += "Flyttet fra bygda"
 	elif p["dead"]:
@@ -2350,6 +2602,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				show_log(not log_panel.visible)
 			KEY_P:
 				show_priorities(not priority_panel.visible)
+			KEY_M:   # M41: lyd av/på
+				status.text = "Lyden er av." if SOUND_PLAYER.toggle_mute() else "Lyden er på." 
 			KEY_F1:
 				_debug = not _debug
 				markers.queue_redraw()
@@ -2408,6 +2662,10 @@ func _process(delta: float) -> void:
 			_info_timer = 0.0
 			refresh_buildings()
 			_check_explored()
+			if trade_panel != null and trade_panel.visible:   # M39: lager og priser endrer seg
+				show_trade(true)
+			if ting_panel != null and ting_panel.visible:   # M40
+				show_ting(true)
 			if selected >= 0:
 				_update_person_panel()
 			if _debug:

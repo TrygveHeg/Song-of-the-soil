@@ -39,6 +39,7 @@ public:
     int get_person_count() const;
     PackedVector2Array get_positions() const;
     PackedByteArray get_states() const;
+    PackedByteArray get_job_kinds() const;   // M41
     PackedByteArray get_sexes() const;
     PackedFloat32Array get_ages() const;
     Dictionary get_person(int id) const;
@@ -103,6 +104,10 @@ public:
     Dictionary get_life(int id) const;                     // livshistorie: arbeid, båret, hendelser
     Array get_corpses() const;
     Array get_work_priorities() const;                      // M24: [{id, name, priority}] i fast rekkefølge
+    Dictionary get_trade() const;                           // M39: {relation, credit, visits, post, next_day, goods: [...]}
+    void set_trade(int good, int mode, int level);          // M39: 0 av, 1 selg over nivået, 2 kjøp opp til nivået
+    Dictionary get_politics() const;                        // M40: {policy, policy_name, support, ting_day, church, farmers, cottars, …}
+    void set_policy(int policy);                            // M40: 0 ingen, 1 dugnad, 2 fattigkasse, 3 kirkeplikt
     void set_work_priority(int kind, int priority);         // M24: kommando (0 av, 1 lav, 2 vanlig, 3 høy)
     void debug_finish_building(int id);   // bare for tester og skjermbilder
     void debug_set_neighbours_explored(int mask);   // M37: bare for tester og skjermbilder
