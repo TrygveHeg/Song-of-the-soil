@@ -98,20 +98,67 @@ func _run() -> void:
 	assert(map._valley_view == null and map._home_view == home and map._home_button.visible and map.terrain.visible)
 	map.return_home()
 	assert(map._valley_view == home)
-	# «Bosett» i nabodalen: spør først; avbrutt skjer ingenting, bekreftet lagres bygda og den nye grunnlegges
-	tick = home.settlement.get_tick()
+	# M38: «Bosett» i den utforskede nabodalen: datterbygd med nybyggere fra bygda; bygdene lever side om side
+	var before: int = home.settlement.get_alive_count()
 	home.edge_buttons[EAST].pressed.emit()
 	east = map._valley_view
 	east._settle_mode = true
 	east._left_click(Vector2(500, 500))
-	assert(map._leave_dialog.visible and east.settlement == null and map._home_view == home)
+	assert(map._daughter_dialog.visible and not map._leave_dialog.visible and east.settlement == null)
+	map._daughter_dialog.hide()
+	map._daughter_action.call()
+	assert(east.settlement != null and map._valley_view == east and map._home_view == home)
+	var moved: int = east.settlement.get_alive_count()
+	assert(moved >= 6 and home.settlement.get_alive_count() == before - moved, "%d %d" % [moved, before])
+	assert(map.live_villages().size() == 2 and east.home_button.visible)
+	assert(east.home_button.text == "Til den andre bygda (vest)")
+	# Bygda hjemme går i takt i bakgrunnen
+	var t_home: int = home.settlement.get_tick()
+	var t_east: int = east.settlement.get_tick()
+	east.speed = 1
+	east.advance(0.5)
+	assert(east.settlement.get_tick() > t_east and home.settlement.get_tick() - t_home == east.settlement.get_tick() - t_east)
+	assert(map.sail() == 0)   # ingen naust: ikke noe skip
+	# Lagringen tar med begge bygdene
+	east.save_now(TEST_SAVE)
+	var both := SaveGame.read(TEST_SAVE)
+	assert(both["villages"].size() == 1 and Vector2i(both["villages"][0]["valley_x"], both["villages"][0]["valley_y"]) == cell)
+	# Bytte bygd: knappen parkerer datterbygda, kantknappen henter den igjen
+	east.home_button.pressed.emit()
+	assert(map._valley_view == home and map._home_view == east and is_instance_valid(east) and not east.visible)
+	home.edge_buttons[EAST].pressed.emit()
+	assert(map._valley_view == east and map._home_view == home)
+	# Lasting gir begge bygdene tilbake
+	assert(map.open_saved(both))
+	await process_frame
+	assert(map.live_villages().size() == 2 and map.village_at(cell) != null and map.village_at(cell + EAST * 3) != null)
+	assert(map._valley_view == map.village_at(cell + EAST * 3))
+	# «Bosett» i en ukjent nabodal: spør først; bekreftet lagres bygdene og lukkes, og den nye grunnlegges
+	home = map.village_at(cell)
+	east = map._valley_view
+	map._activate(home, east)
+	assert(map._valley_view == home and map._home_view == east)
+	home.settlement.debug_set_neighbours_explored(0)
+	var other_dir: Vector2i = EAST
+	for d in home.neighbours:
+		if d != EAST:
+			other_dir = d
+	assert(other_dir != EAST)
+	var tick2: int = home.settlement.get_tick()
+	home.edge_buttons[other_dir].pressed.emit()
+	var far: Node = map._valley_view
+	far._settle_mode = true
+	far._left_click(Vector2(500, 500))
+	assert(map._leave_dialog.visible and far.settlement == null and map._home_view == home)
 	map._leave_dialog.hide()
 	map._on_leave_confirmed()
 	await process_frame
-	assert(map._home_view == null and not is_instance_valid(home))
-	assert(east.settlement != null and not east.home_button.visible and map._valley_view == east)
+	assert(map._home_view == null and not is_instance_valid(home) and not is_instance_valid(east))
+	assert(far.settlement != null and not far.home_button.visible and map._valley_view == far)
+	assert(map.live_villages().size() == 1)
 	var saved := SaveGame.read(TEST_SAVE)
-	assert(not saved.is_empty() and Vector2i(saved["valley_x"], saved["valley_y"]) == cell and saved["tick"] == tick)
+	assert(not saved.is_empty() and Vector2i(saved["valley_x"], saved["valley_y"]) == cell and saved["tick"] == tick2)
+	assert(saved["villages"].size() == 1)
 	DirAccess.remove_absolute(TEST_SAVE)
 	print("NABOTEST OK")
 	quit()

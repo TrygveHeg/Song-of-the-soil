@@ -45,18 +45,23 @@ func _run() -> void:
 	view.leave_to_map()
 	map.return_home()
 	assert(map._valley_view == view and view.visible)
-	# En annen dal mens bygda venter: spør først, lagrer så og åpner den nye
+	# M38: en annen dal mens bygda venter: åpnes straks, bygda venter (sjøveien til en datterbygd)
 	view.leave_to_map()
 	map.click_map(map.cell_center(other))
-	assert(map._leave_dialog.visible and map._valley_view == null and map._home_view == view)
+	assert(not map._leave_dialog.visible and map._valley_view != null and map._valley_view.cell() == other)
+	assert(map._home_view == view and map._valley_view.home_dir != "")
+	map._valley_view.leave_to_map()   # ny dal uten bygd: lukkes
+	assert(map._valley_view == null and map._home_view == view)
+	# En annen lagring: spør først, så lagres bygda og lukkes
+	map._ask_or_do(Vector2i(-1, -1), {"path": "user://saves/finnes_ikke.sots"})
+	assert(map._leave_dialog.visible)
 	map._leave_dialog.hide()
+	map._pending_saved = {}
 	map._on_leave_confirmed()
-	assert(map._home_view == null and map._valley_view != null and map._valley_view.cell() == other)
+	assert(map._home_view == null and map._valley_view == null and map.live_villages().is_empty())
 	var saved := SaveGame.read(TEST_SAVE)
 	assert(not saved.is_empty() and Vector2i(saved["valley_x"], saved["valley_y"]) == cell and saved["tick"] == tick)
 	# Den lagrede bygda får markør på kartet og kan åpnes derfra
-	map._valley_view.leave_to_map()   # ny dal uten bygd: lukkes
-	assert(map._valley_view == null and map._home_view == null)
 	map._refresh_saved_sites()
 	var found := false
 	for site in map._saved_sites:

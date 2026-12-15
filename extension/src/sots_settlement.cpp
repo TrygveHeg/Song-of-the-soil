@@ -67,6 +67,11 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("set_neighbour_dirs", "mask"), &SotsSettlement::set_neighbour_dirs);   // M37
     ClassDB::bind_method(D_METHOD("get_neighbour_dirs"), &SotsSettlement::get_neighbour_dirs);
     ClassDB::bind_method(D_METHOD("get_neighbours_explored"), &SotsSettlement::get_neighbours_explored);
+    ClassDB::bind_method(D_METHOD("found_daughter", "valley", "x", "y", "data", "seed", "mother"), &SotsSettlement::found_daughter);   // M38
+    ClassDB::bind_method(D_METHOD("get_daughter_reason", "known_by_land", "by_sea"), &SotsSettlement::get_daughter_reason);
+    ClassDB::bind_method(D_METHOD("ship_to", "other"), &SotsSettlement::ship_to);
+    ClassDB::bind_method(D_METHOD("has_harbour"), &SotsSettlement::has_harbour);
+    ClassDB::bind_method(D_METHOD("get_ship_every_days"), &SotsSettlement::get_ship_every_days);
     ClassDB::bind_method(D_METHOD("is_explored", "x", "y"), &SotsSettlement::is_explored);
     ClassDB::bind_method(D_METHOD("get_known_deposits"), &SotsSettlement::get_known_deposits);
     ClassDB::bind_method(D_METHOD("get_deposit_hints"), &SotsSettlement::get_deposit_hints);   // M33
@@ -113,6 +118,56 @@ bool SotsSettlement::start(const Ref<SotsValley>& valley, int x, int y, const Di
     sim_ = std::move(sim);
     return true;
 }
+
+// M38: datterbygd – nybyggerne (hele husstander) og startlageret kommer fra morbygda. Dalen prøves først med en
+// vanlig oppstart, så ingen flytter ut om bygda ikke kan ligge der.
+bool SotsSettlement::found_daughter(const Ref<SotsValley>& valley, int x, int y, const Dictionary& data, int64_t seed,
+                                    const Ref<SotsSettlement>& mother) {
+    ERR_FAIL_COND_V_MSG(valley.is_null() || mother.is_null() || !mother->ready(), false, "SotsSettlement: mangler dal eller morbygd");
+    sots::PeopleData pd;
+    std::vector<sots::BuildingType> types;
+    std::vector<sots::GoodType> goods;
+    if (!parse_data(data, pd, types, goods)) return false;
+    {
+        sots::PeopleData pd2 = pd;
+        sots::Settlement probe(valley->get_shared(), pd2, types, static_cast<uint64_t>(seed), sots::SettlementParams(), goods);
+        if (!probe.start(x, y)) return false;
+    }
+    auto sim = std::make_unique<sots::Settlement>(valley->get_shared(), pd, std::move(types), static_cast<uint64_t>(seed),
+                                                  sots::SettlementParams(), std::move(goods));
+    sots::Settlement& m = *mother->sim_;
+    sots::Founders f = m.send_settlers(m.params().daughter_settlers, m.params().daughter_keep);
+    if (f.people.empty()) return false;
+    const sots::Goods want = m.params().daughter_goods;
+    sots::Goods got{};
+    for (sots::Good g : {sots::Good::Timber, sots::Good::Firewood, sots::Good::Grain})
+        got[sots::gi(g)] = m.take_from_stores(g, want[sots::gi(g)]);
+    sim->set_start_founders(std::move(f));
+    sim->set_start_goods(got);
+    sim->set_start_cows(0);
+    if (!sim->start(x, y)) return false;   // skjer ikke: prøvd over
+    sim_ = std::move(sim);
+    return true;
+}
+
+String SotsSettlement::get_daughter_reason(bool known_by_land, bool by_sea) const {   // M38
+    if (!ready()) return String::utf8("ingen bygd");
+    switch (sim_->daughter_problem(known_by_land, by_sea)) {
+        case 0: return "";
+        case 1: return String::utf8("bygda trenger minst ") + String::num_int64(sim_->params().daughter_min_mother) + " innbyggere";
+        case 2: return String::utf8("dalen er ukjent – send utforskeren på langtur, eller bygg naust og velg en dal ved havet");
+        default: return String::utf8("sjøveien krever et ferdig naust i bygda");
+    }
+}
+
+int SotsSettlement::ship_to(const Ref<SotsSettlement>& other) {   // M38
+    if (!ready() || other.is_null() || !other->ready()) return 0;
+    const sots::SettlementParams& p = sim_->params();
+    return sots::ship_between(*sim_, *other->sim_, p.ship_capacity, p.ship_min);
+}
+
+bool SotsSettlement::has_harbour() const { return ready() && sim_->has_harbour(); }
+int SotsSettlement::get_ship_every_days() const { return ready() ? sim_->params().ship_every_days : 10; }
 
 void SotsSettlement::demolish(int building_id) {
     ERR_FAIL_COND_MSG(!ready(), "SotsSettlement: kall start() først");
@@ -1436,6 +1491,15 @@ Array SotsSettlement::take_events() {
             case sots::EventKind::Slaughtered:   // M35
                 text = String::utf8("Høstslakt: ") + String::num_int64(e.a) + String::utf8(e.a == 1 ? " dyr ga " : " dyr ga ") +
                        String::num_int64(e.b) + String::utf8(" kjøtt");
+                break;
+            case sots::EventKind::SettlersLeft:   // M38
+                text = String::num_int64(e.a) + String::utf8(" nybyggere dro for å grunnlegge en datterbygd");
+                break;
+            case sots::EventKind::ShipArrived:
+                text = String::utf8("Skipet kom med ") + String::num_int64(e.b) + " " + good_name(e.a).to_lower();
+                break;
+            case sots::EventKind::ShipSent:
+                text = String::utf8("Skipet tok ") + String::num_int64(e.b) + " " + good_name(e.a).to_lower() + String::utf8(" til en annen bygd");
                 break;
             case sots::EventKind::NeighbourExplored: {   // M37
                 const sots::Person& p = sim_->people()[e.b];

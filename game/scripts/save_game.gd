@@ -25,6 +25,7 @@ static func save(path: String, info: Dictionary) -> Error:
 	}
 	f.store_var(head)
 	f.store_var(info.get("settlement", PackedByteArray()))
+	f.store_var(info.get("villages", []))   # M38: de andre bygdene [{valley_x, valley_y, settlement}]
 	f.close()
 	return OK
 
@@ -50,6 +51,10 @@ static func read(path: String) -> Dictionary:
 		return {}
 	head["settlement"] = bytes
 	head["path"] = path
+	if f.get_position() < f.get_length():   # M38 (eldre lagringer har bare én bygd)
+		var extra = f.get_var()
+		if extra is Array:
+			head["villages"] = extra
 	return head
 
 

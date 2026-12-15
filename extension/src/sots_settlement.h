@@ -65,6 +65,13 @@ public:
     void set_neighbour_dirs(int mask);      // M37: bit per retning (0 nord … 7 nordvest)
     int get_neighbour_dirs() const;
     int get_neighbours_explored() const;
+    // M38: datterbygd og skipsfart
+    bool found_daughter(const Ref<SotsValley>& valley, int x, int y, const Dictionary& data, int64_t seed,
+                        const Ref<SotsSettlement>& mother);
+    String get_daughter_reason(bool known_by_land, bool by_sea) const;
+    int ship_to(const Ref<SotsSettlement>& other);
+    bool has_harbour() const;
+    int get_ship_every_days() const;
     bool is_explored(int x, int y) const;
     PackedInt32Array get_known_deposits() const;   // indekser i SotsValley.get_deposits()
     PackedInt32Array get_deposit_hints() const;    // M33: skjulte forekomster med spor (indekser)

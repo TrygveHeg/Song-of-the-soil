@@ -22,6 +22,8 @@ signal to_map   # bygda holdes i live (pauset og skjult) mens kontinentkartet vi
 signal to_neighbour(dir: Vector2i, cam: Vector2)   # M20: nabodalen i retning dir; cam = kameraets posisjon her
 signal home_requested                              # M20: tilbake til bygda som venter
 signal settle_requested(tile: Vector2i)            # M20: «Bosett» mens bygda venter (kartvisningen spør først)
+signal settled                                     # M38: dalen har fått en bygd (grunnlagt eller lastet)
+signal ticked(n: int)                              # M38: klokka gikk n tick (de andre bygdene går i takt)
 
 const OVERLAYS := [
 	["Ingen", "", 0.0, 1.0],
@@ -133,6 +135,7 @@ const NEIGHBOUR_TEXT := {
 }
 var neighbours: Array[Vector2i] = []        # M20: retninger med nabodal (settes av kartvisningen før _ready)
 var neighbour_known := false                # M37: nabodal som bygda har utforsket (hele dalen er kjent)
+var save_extras := Callable()               # M38: gir de andre bygdene ved lagring (fra kartvisningen)
 ## M37: retningene i kjernen (0 nord, 1 nordøst … 7 nordvest; y peker sørover)
 const NEIGHBOUR_DIRS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, -1), Vector2i(1, 0), Vector2i(1, 1),
 	Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 0), Vector2i(-1, -1)]
@@ -353,7 +356,7 @@ func _make_edge_buttons() -> void:
 func set_home_dir(text: String) -> void:
 	home_dir = text
 	if home_button != null:
-		home_button.text = "Tilbake til bygda (%s)" % text
+		home_button.text = ("Til den andre bygda (%s)" if settlement != null else "Tilbake til bygda (%s)") % text
 		home_button.visible = text != ""
 
 
@@ -447,6 +450,35 @@ func settle_at(tile: Vector2i) -> bool:
 	return true
 
 
+## M38: datterbygd – nybyggerne og startlageret kommer fra morbygda (mother). false om det ikke går.
+func found_daughter_at(tile: Vector2i, mother: SotsSettlement) -> bool:
+	var s := SotsSettlement.new()
+	if not s.found_daughter(valley, tile.x, tile.y, PeopleData.load_all(), int(valley.get_info()["seed"]), mother):
+		status.text = "Kan ikke grunnlegge datterbygd her: for lite sammenhengende land, eller for få i morbygda."
+		return false
+	_begin(s)
+	status.text = "Datterbygda er grunnlagt ved (%d, %d)." % [s.get_origin().x, s.get_origin().y]
+	return true
+
+
+## M38: dalen har hav (grunntype 0), så skip kan nå den
+func has_sea() -> bool:
+	var img: Image = valley.get_layer_image("ground")
+	for y in range(0, img.get_height(), 8):
+		for x in range(0, img.get_width(), 8):
+			if is_zero_approx(img.get_pixel(x, y).r):
+				return true
+	return false
+
+
+## M38: klokka går i bakgrunnen mens en annen bygd vises (hendelsene havner i loggen)
+func background_step(n: int) -> void:
+	if settlement == null or settlement.is_game_over() or n <= 0:
+		return
+	settlement.step(n)
+	_collect_events()
+
+
 ## Laster en lagret bosetting i denne dalen. false (og last_load_error) om bytene ikke passer;
 ## bygda som eventuelt går, beholdes da.
 func load_settlement(bytes: PackedByteArray) -> bool:
@@ -475,6 +507,8 @@ func save_now(path := "") -> String:
 		"valley_x": i["cx"], "valley_y": i["cy"], "tick": settlement.get_tick(),
 		"settlement": settlement.save_state(),
 	}
+	if save_extras.is_valid():   # M38: de andre bygdene
+		info["villages"] = save_extras.call(self)
 	if SaveGame.save(path, info) != OK:
 		return ""
 	_saved_tick = settlement.get_tick()
@@ -523,6 +557,7 @@ func _show_load_list() -> void:
 func _begin(s: SotsSettlement) -> void:
 	settlement = s
 	settlement.set_neighbour_dirs(neighbour_mask())   # M37: utforskeren kan dra dit
+	settled.emit()   # M38
 	_explored_share = -1.0
 	_settle_mode = false
 	settle_button.visible = false
@@ -647,6 +682,8 @@ func overview_text() -> String:
 		clothes_text(o),
 		"Utforsket: %.0f %% av dalen, %d av %d nabodaler" % [float(o["explored_share"]) * 100.0,
 			int(o.get("neighbours_explored", 0)), int(o.get("neighbours", 0))],
+		("Naust: skipet seiler til de andre bygdene med naust hver %d. dag" % settlement.get_ship_every_days())
+			if settlement.has_harbour() else "Uten naust går ikke skipet mellom bygdene",
 		"Gravlagte: %d, ubegravde: %d%s" % [o["buried"], o["unburied"],
 			" (%d råtner)" % o["rotting"] if int(o["rotting"]) > 0 else ""],
 		"Kalver i år: %d, døde kyr i år: %d" % [o["calves_year"], o["cows_died_year"]],
@@ -1965,6 +2002,7 @@ func advance(delta: float) -> void:
 	if n > 0:
 		settlement.step(n)
 		_acc -= n
+		ticked.emit(n)   # M38
 
 
 func select_person(id: int) -> void:

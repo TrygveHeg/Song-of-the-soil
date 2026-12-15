@@ -132,6 +132,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M35 (flere husdyr): ferdig – geit, gris og hest, høstslakt, skinn fra slakt og jakt, klær av skinn.
 - M36 (flere naturfarer): ferdig – stormflo, jordskred og steinskred som dallag og hendelser; vollene verner også mot dem.
 - M37 (utforsking i nabodalene): ferdig – utforskeren drar på langtur når dalen er kjent; utforskede nabodaler viser ressursene.
+- M38 (datterbygder og skipsfart): ferdig – flere bygder samtidig, nybyggere fra morbygda, skip mellom naustene.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -358,6 +359,15 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   Extension: `set/get_neighbour_dirs`, `get_neighbours_explored`, `debug_set_neighbours_explored`, forekomster har `hidden`, oversikten
   `neighbours/neighbours_explored`. GDScript: `valley_view.neighbour_known` (hele dalen kjent uten bygd), `map_view.neighbour_explored(cell)`.
   Lagringsformat 29.
+  M38: datterbygder og skipsfart (`settlement_daughter.cpp`). `daughter_problem(known_by_land, by_sea)`, `send_settlers(min, keep)`
+  (hele husstander, nyeste først; id-er og `birth_tick` regnes om til den nye bygda, som starter på tick 0; hendelse 40),
+  `set_start_founders`/`set_start_goods`/`set_start_cows` før `start`, `take_from_stores`, `has_harbour`, `receive_ship` (41),
+  `note_ship_sent` (42); frie funksjoner `ship_plan`/`ship_between` (mat først, halve forskjellen per innbygger). Extension:
+  `found_daughter(valley, x, y, data, seed, mother)`, `get_daughter_reason`, `ship_to(other)`, `has_harbour`, `get_ship_every_days`.
+  GDScript: `map_view._villages`/`live_villages()`/`village_at(cell)`/`_activate(v, prev)` (en bygd parkeres, en tom dal lukkes),
+  `_on_ticked` (de andre bygdene `background_step` i takt; `sail()` hver `ship_every_days`), `_village_saves`; `valley_view` har
+  signalene `settled`/`ticked`, `save_extras`, `found_daughter_at`, `has_sea`. Lagringsfila har de andre bygdene som tredje verdi
+  (`villages`). En ny dal fra kartet åpnes mens bygdene venter; bare en annen lagring (eller ny bygd uten datterbygd) lukker dem.
   Livshistorie: `PersonLog` per person (`logs_`, lagres, hashes ikke): `done[JobKind]` (telles i `finish_work`), `carried[Good]`
   (`count_carry` etter hvert tick), `build_ticks`, `walked`, `events` (`LifeKind`, legges inn med `life(id, kind, a)`). Ny
   JobKind krever et navn i `kWork` i `get_life` (static_assert). GDScript: `show_life`, `show_graves`, `life_text`. Format 25.

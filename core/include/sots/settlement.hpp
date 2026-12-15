@@ -234,6 +234,7 @@ struct SettlementParams {
     int daughter_min_mother = 16;           // M38: innbyggere som trengs for å grunnlegge en datterbygd
     int daughter_settlers = 6;              // M38: minst så mange flytter (hele husstander)
     int daughter_keep = 10;                 // M38: minst så mange blir igjen
+    Goods daughter_goods = {30, 40, 300};   // M38: tømmer, ved og korn nybyggerne tar med (det som finnes)
     int ship_capacity = 60;                 // M38: varer per skipstur (hver vei)
     int ship_min = 5;                       // M38: mindre enn dette av en vare sendes ikke
     int ship_every_days = 10;               // M38: skipet går mellom bygdene så ofte

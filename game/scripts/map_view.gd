@@ -55,8 +55,13 @@ var _leave_dialog: ConfirmationDialog
 var _pending_cell := Vector2i(-1, -1)
 var _pending_saved := {}
 var _pending_action := Callable()   # M20: handling som venter på svar i _leave_dialog
+var _villages: Array[Node] = []     # M38: alle bygdene i live (også den som vises)
+var _daughter_dialog: ConfirmationDialog
+var _daughter_action := Callable()
+var _ship_period := -1              # M38: skipsperioden sist (tick / tick per skipstur)
 const LEAVE_TEXT := "Bygda lagres (autolagring) og lukkes før den nye dalen åpnes."
 const SETTLE_TEXT := "Bygda lagres (autolagring) og forlates før den nye bygda grunnlegges."
+const DAUGHTER_TEXT := "Grunnlegge en datterbygd her? Hele husstander (minst 6 personer) flytter fra bygda i %s og tar med seg tømmer, ved og korn. Bygdene lever videre side om side."
 var autosave_path := SaveGame.DIR + SaveGame.AUTOSAVE   # testene bruker en egen fil
 const MARKER_PX := 14.0            # markørens radius på skjermen; klikk innenfor 1,5 × treffer
 
@@ -97,6 +102,16 @@ func _ready() -> void:
 	_leave_dialog.cancel_button_text = "Avbryt"
 	_leave_dialog.confirmed.connect(_on_leave_confirmed)
 	add_child(_leave_dialog)   # ikke under $UI: spørsmålet må vises også når en dal er åpen (M20)
+	_daughter_dialog = ConfirmationDialog.new()   # M38
+	_daughter_dialog.title = "Datterbygd"
+	_daughter_dialog.ok_button_text = "Grunnlegg"
+	_daughter_dialog.cancel_button_text = "Avbryt"
+	_daughter_dialog.confirmed.connect(func():
+		var action := _daughter_action
+		_daughter_action = Callable()
+		if action.is_valid():
+			action.call())
+	add_child(_daughter_dialog)
 	if not pending_load.is_empty():
 		load_ok = open_saved(pending_load)
 		if not load_ok:
@@ -152,7 +167,7 @@ func _draw_markers() -> void:
 	var font := ThemeDB.fallback_font
 	var n := 1
 	for s in world.get_start_sites():
-		if Vector2i(s["x"], s["y"]) == home_cell():   # bygda står der: dens markør vises i stedet
+		if village_at(Vector2i(s["x"], s["y"])) != null:   # bygda står der: dens markør vises i stedet
 			n += 1
 			continue
 		var p := Vector2(s["x"] + 0.5, s["y"] + 0.5) * TILE_PX
@@ -167,19 +182,21 @@ func _draw_settlement_markers(font: Font) -> void:
 	var k := 1.0 / camera.zoom.x
 	var home := home_cell()
 	for site in _saved_sites:
-		if site["cell"] == home:
+		if village_at(site["cell"]) != null:
 			continue
 		_towns.draw_set_transform(cell_center(site["cell"]), 0.0, Vector2(k, k))
 		_towns.draw_arc(Vector2.ZERO, MARKER_PX, 0, TAU, 24, Color(0.85, 0.85, 0.85), 3.0)
 		_label(font, Vector2(MARKER_PX + 4, 5), "Lagret: %s" % site["info"]["name"], 16, Color(0.9, 0.9, 0.9))
-	if home.x >= 0:
+	for v in live_villages():   # M38: alle bygdene; den du kom fra, heter «Din bygd»
 		var r := MARKER_PX
-		_towns.draw_set_transform(cell_center(home), 0.0, Vector2(k, k))
+		_towns.draw_set_transform(cell_center(v.cell()), 0.0, Vector2(k, k))
 		_towns.draw_circle(Vector2.ZERO, r * 1.3, Color(0, 0, 0, 0.5))
 		_towns.draw_colored_polygon(PackedVector2Array([Vector2(-0.7, 0.6) * r, Vector2(0.7, 0.6) * r,
 			Vector2(0.7, -0.1) * r, Vector2(0, -0.8) * r, Vector2(-0.7, -0.1) * r]), Color(1.0, 0.55, 0.15))
 		_towns.draw_arc(Vector2.ZERO, r * 1.3, 0, TAU, 32, Color(1.0, 0.75, 0.3), 3.0)
-		_label(font, Vector2(r * 1.5, 7), "Din bygd", 20, Color(1.0, 0.8, 0.4))
+		var name := "Din bygd" if v.cell() == home else "Bygd"
+		var at := Vector2(r * 1.5, 7) if v.cell() == home else Vector2(-r, r * 1.3 + 22)   # de andre under markøren
+		_label(font, at, "%s (%d)" % [name, v.settlement.get_alive_count()], 20, Color(1.0, 0.8, 0.4))
 	_towns.draw_set_transform(Vector2.ZERO)
 
 
@@ -196,6 +213,96 @@ func cell_center(cell: Vector2i) -> Vector2:
 ## Bygda som venter, eller (-1, -1)
 func home_cell() -> Vector2i:
 	return _home_view.cell() if _home_view != null else Vector2i(-1, -1)
+
+
+## M38: dalvisning med en bygd i live
+func is_village(v: Node) -> bool:
+	return v != null and is_instance_valid(v) and v.settlement != null
+
+
+## M38: alle bygdene i live
+func live_villages() -> Array[Node]:
+	var out: Array[Node] = []
+	for v in _villages:
+		if is_village(v) and not v.is_queued_for_deletion():
+			out.append(v)
+	return out
+
+
+## M38: bygda i dalen med midtrute cell, eller null
+func village_at(cell: Vector2i) -> Node:
+	for v in live_villages():
+		if v.cell() == cell:
+			return v
+	return null
+
+
+func _register_village(v: Node) -> void:
+	if not v in _villages:
+		_villages.append(v)
+	if not v.has_meta("village"):
+		v.set_meta("village", true)
+		v.ticked.connect(_on_ticked.bind(v))
+	v.save_extras = _village_saves
+	_towns.queue_redraw()
+
+
+## M38: de andre bygdene går i takt med den som vises; skipet seiler hver ship_every_days-te dag
+func _on_ticked(n: int, src: Node) -> void:
+	for v in live_villages():
+		if v != src:
+			v.background_step(n)
+	if not is_village(src):
+		return
+	var per := maxi(1, int(src.settlement.get_ship_every_days() * 24000.0 / 365.0))
+	var period: int = src.settlement.get_tick() / per
+	if period != _ship_period:
+		if _ship_period >= 0:
+			sail()
+		_ship_period = period
+
+
+## M38: skipet går mellom hvert par bygder med naust (begge veier)
+func sail() -> int:
+	var moved := 0
+	var ports: Array[Node] = []
+	for v in live_villages():
+		if v.settlement.has_harbour() and not v.settlement.is_game_over():
+			ports.append(v)
+	for i in ports.size():
+		for j in range(i + 1, ports.size()):
+			moved += ports[i].settlement.ship_to(ports[j].settlement)
+			moved += ports[j].settlement.ship_to(ports[i].settlement)
+	return moved
+
+
+## M38: lagringen tar med de andre bygdene
+func _village_saves(except: Node) -> Array:
+	var out := []
+	for v in live_villages():
+		if v == except:
+			continue
+		var i: Dictionary = v.valley.get_info()
+		out.append({"valley_x": i["cx"], "valley_y": i["cy"], "settlement": v.settlement.save_state()})
+	return out
+
+
+## M38: viser dalvisningen v; prev (den som vistes) parkeres om den er en bygd, ellers lukkes den
+func _activate(v: Node, prev: Node = null) -> void:
+	if prev != null and prev != v:
+		if is_village(prev):
+			prev.set_active(false)
+			_home_view = prev
+		else:
+			prev.queue_free()
+	if _home_view == v:
+		_home_view = null
+	_valley_view = v
+	_home_button.visible = _home_view != null
+	_set_map_visible(false)
+	v.set_active(true)
+	v.set_home_dir(dir_text(v.cell(), _home_view.cell()) if _home_view != null else "")
+	markers.queue_redraw()
 
 
 ## M37: dalen ved siden av bygda som utforskeren har vært i
@@ -233,19 +340,14 @@ func _refresh_saved_sites() -> void:
 func return_home() -> void:
 	if _home_view == null:
 		return
-	_valley_view = _home_view
-	_home_view = null
-	_home_button.visible = false
-	_set_map_visible(false)
-	_valley_view.set_active(true)
-	markers.queue_redraw()
+	_activate(_home_view)
 
 
 ## Fra dalen til kartet med bygda i live: kartet sentreres på bygda
 func _park_valley() -> void:
 	if _valley_view == null:
 		return
-	if _home_view != null and _home_view != _valley_view:
+	if _home_view != null and _home_view != _valley_view and not is_village(_home_view):
 		_home_view.queue_free()
 	_home_view = _valley_view
 	_valley_view = null
@@ -310,14 +412,27 @@ func open_saved(info: Dictionary) -> bool:
 			camera.make_current()
 		_report_load_error(err)
 		return false
-	if _valley_view != null:
+	for v in _villages:   # M38: bygdene som gikk, lukkes
+		if v != view and is_instance_valid(v):
+			v.queue_free()
+	_villages.clear()
+	_villages.append(view)
+	if _valley_view != null and is_instance_valid(_valley_view) and _valley_view != view:
 		_valley_view.queue_free()
-	if _home_view != null:
+	if _home_view != null and is_instance_valid(_home_view):
 		_home_view.queue_free()
-		_home_view = null
-		_home_button.visible = false
+	_home_view = null
+	_home_button.visible = false
 	_valley_view = view
 	view.set_home_dir("")   # bygda som ventet, er lukket
+	for e in data.get("villages", []):   # M38: de andre bygdene, parkert
+		var w := _make_valley_view(world.generate_valley(int(e["valley_x"]), int(e["valley_y"])))
+		add_child(w)
+		if w.load_settlement(e["settlement"]):
+			w.set_active(false)
+		else:
+			w.queue_free()
+	view.camera.make_current()
 	_set_map_visible(false)
 	return true
 
@@ -337,9 +452,10 @@ func _report_load_error(err: String) -> void:
 func click_map(world_pos: Vector2) -> void:
 	if _valley_view != null or not world.is_generated():
 		return
-	if _home_view != null and _near(world_pos, home_cell()):
-		return_home()
-		return
+	for v in live_villages():   # M38: alle bygdene
+		if _near(world_pos, v.cell()):
+			_activate(v)
+			return
 	for site in _saved_sites:
 		if _near(world_pos, site["cell"]):
 			_ask_or_do(Vector2i(-1, -1), site["info"])
@@ -358,6 +474,9 @@ func _ask_or_do(cell: Vector2i, saved: Dictionary) -> void:
 	_pending_cell = cell
 	_pending_saved = saved
 	_pending_action = Callable()
+	if saved.is_empty() and cell.x >= 0:   # M38: en ny dal – bygdene venter (sjøveien til en datterbygd)
+		open_cell(cell)
+		return
 	if _home_view != null:
 		_leave_dialog.dialog_text = LEAVE_TEXT
 		_leave_dialog.popup_centered()
@@ -386,8 +505,13 @@ func _on_leave_confirmed() -> void:
 func _abandon_home() -> void:
 	if _home_view == null:
 		return
-	_home_view.save_now(autosave_path)
-	_home_view.queue_free()
+	_home_view.save_now(autosave_path)   # M38: med de andre bygdene
+	for v in live_villages():
+		if v != _valley_view:
+			v.queue_free()
+	_villages.clear()
+	if _home_view != null and is_instance_valid(_home_view):
+		_home_view.queue_free()
 	_home_view = null
 	_home_button.visible = false
 
@@ -432,8 +556,9 @@ func open_neighbour(dir: Vector2i, cam: Vector2) -> void:
 	else:
 		from.queue_free()
 	_valley_view = null
-	if _home_view != null and _home_view.cell() == cell:
-		return_home()
+	var target := village_at(cell)   # M38: bygd i dalen
+	if target != null:
+		_activate(target)
 		_valley_view.camera.position = start
 		_valley_view.camera.zoom = zoom
 		return
@@ -449,19 +574,27 @@ func open_neighbour(dir: Vector2i, cam: Vector2) -> void:
 func _visit_home() -> void:
 	if _home_view == null:
 		return
-	if _valley_view != null and _valley_view != _home_view:
-		_valley_view.queue_free()
-		_valley_view = null
-	return_home()
+	_activate(_home_view, _valley_view)   # M38: en bygd parkeres, en tom dal lukkes
 
 
 ## M20: «Bosett» i en nabodal mens bygda venter: spør, lagre og forlat bygda, og grunnlegg den nye
 func _ask_settle(tile: Vector2i) -> void:
 	var view: Node = _valley_view
+	var mother: Node = _home_view
+	var reason := ""
+	if is_village(mother):   # M38: datterbygd
+		reason = mother.settlement.get_daughter_reason(neighbour_explored(view.cell()), view.has_sea())
+		if reason == "":
+			_daughter_action = func():
+				if view.found_daughter_at(tile, mother.settlement):
+					view.set_home_dir(dir_text(view.cell(), mother.cell()))
+			_daughter_dialog.dialog_text = DAUGHTER_TEXT % dir_text(view.cell(), mother.cell())
+			_daughter_dialog.popup_centered()
+			return
 	_pending_action = func():
 		view.set_home_dir("")
 		view.settle_at(tile)
-	_leave_dialog.dialog_text = SETTLE_TEXT
+	_leave_dialog.dialog_text = SETTLE_TEXT + ("\n\nDatterbygd går ikke: %s." % reason if reason != "" else "")
 	_leave_dialog.popup_centered()
 
 
@@ -497,6 +630,7 @@ func _make_valley_view(v: SotsValley) -> Node:
 	view.to_neighbour.connect(open_neighbour)
 	view.home_requested.connect(_visit_home)
 	view.settle_requested.connect(_ask_settle)
+	view.settled.connect(_register_village.bind(view))   # M38
 	return view
 
 
