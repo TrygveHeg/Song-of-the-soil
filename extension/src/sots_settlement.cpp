@@ -106,6 +106,7 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("set_policy", "policy"), &SotsSettlement::set_policy);
     ClassDB::bind_method(D_METHOD("set_trade", "good", "mode", "level"), &SotsSettlement::set_trade);
     ClassDB::bind_method(D_METHOD("set_horse_order", "n"), &SotsSettlement::set_horse_order);
+    ClassDB::bind_method(D_METHOD("was_rebased"), &SotsSettlement::was_rebased);
     ClassDB::bind_method(D_METHOD("debug_add_goods", "good", "n"), &SotsSettlement::debug_add_goods);
     ClassDB::bind_method(D_METHOD("set_work_priority", "kind", "priority"), &SotsSettlement::set_work_priority);
     ClassDB::bind_method(D_METHOD("get_loose_cows"), &SotsSettlement::get_loose_cows);
@@ -292,6 +293,8 @@ void SotsSettlement::set_policy(int policy) {   // M40: kommando, gjelder fra ne
 void SotsSettlement::set_trade(int good, int mode, int level) {   // M39: kommando, gjelder fra neste tick
     if (ready()) sim_->command_set_trade(good, mode, level);
 }
+
+bool SotsSettlement::was_rebased() const { return ready() && sim_->rebased(); }   // feilliste: gammel dal
 
 void SotsSettlement::set_horse_order(int n) {   // M42: kommando
     if (ready()) sim_->command_set_horse_order(n);

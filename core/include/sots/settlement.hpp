@@ -166,6 +166,7 @@ enum class MoodReason : uint8_t { House = 0, NoHouse = 1, Hungry = 2, Cold = 3, 
 enum class Policy : uint8_t { None = 0, Dugnad = 1, PoorRelief = 2, ChurchDuty = 3 };
 enum class HouseholdClass : uint8_t { Farmer = 0 /* bonde: eget hus */, Cottar = 1 /* husmann: innerst eller uten hus */ };
 const char* policy_name(Policy p);
+uint64_t valley_fingerprint(const Valley& v);   // grunn og trær i dalen (lagres med bygda)
 struct MoodPart {
     MoodReason reason;
     int value;
@@ -485,6 +486,10 @@ public:
     int next_merchant_day() const;                    // dagen i året han kommer neste gang
     bool trade_ok(int type, int x, int y, int w = -1, int h = -1) const;
     void merchant_visit();                            // public for testene
+    // Feilliste: en lagring fra en eldre dalgenerator passer ikke dalen slik den lages nå (trær i vannet).
+    // Da bygges trær og veikart opp på nytt fra dalen (rebase_valley); rebased() sier om det skjedde ved lasting.
+    bool rebased() const { return rebased_; }
+    void rebase_valley();
     // M42: glass, ovn, slåmaskin og hester for penger (settlement_home.cpp)
     int glass_need(const Building& b) const;          // glassruter huset trenger
     bool has_windows(const Building& b) const { return b.glass >= glass_need(b); }
@@ -941,6 +946,7 @@ private:
     int32_t trade_visits_ = 0;
     Policy policy_ = Policy::None;   // M40 (lagres, hashes)
     int32_t horse_order_ = 0;        // M42: bestilte hester (lagres, hashes)
+    bool rebased_ = false;           // feilliste: trær og veikart laget på nytt ved lasting (lagres ikke)
     int boat_trips_ = 0;          // M34: båtturer i alt (lagres, hashes)
     bool bank_found_ = false;     // M34: båtene har funnet fiskebanken
     int skrei_year_ = -1;         // M34: året skreien sist ble meldt

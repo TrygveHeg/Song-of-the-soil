@@ -96,11 +96,16 @@ var _corpses: Array = []   # M23
 var _weather := "tørt"
 var _year := 0
 var map_size := Vector2.ZERO   # settes av dalvisningen (for værsløret)
+var _veil: Node2D
 
 
 func _ready() -> void:
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED   # taket gjentas langs mønet
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_veil = Node2D.new()   # været tegnes over alt på kartet (også trærne, som ligger over folk)
+	_veil.z_index = 1
+	add_child(_veil)
+	_veil.draw.connect(func(): _draw_weather(_veil))
 
 
 func refresh(s: SotsSettlement) -> void:
@@ -111,6 +116,7 @@ func refresh(s: SotsSettlement) -> void:
 	_weather = s.get_weather()["weather"]
 	_year = int(s.get_calendar()["year"])
 	queue_redraw()
+	_veil.queue_redraw()
 
 
 func _draw() -> void:
@@ -122,22 +128,21 @@ func _draw() -> void:
 	# Kyr og sauer tegnes av animals_layer.gd (de rusler rundt)
 	for c in _corpses:
 		_draw_corpse(c)
-	_draw_weather()
 
 
 ## M10: lett blått slør når det regner, hvite prikker (fast mønster) når det snør
-func _draw_weather() -> void:
+func _draw_weather(ci: CanvasItem) -> void:
 	if map_size == Vector2.ZERO or _weather == "tørt":
 		return
 	if _weather == "regn":
-		draw_rect(Rect2(Vector2.ZERO, map_size), RAIN_VEIL)
+		ci.draw_rect(Rect2(Vector2.ZERO, map_size), RAIN_VEIL)
 		return
-	draw_rect(Rect2(Vector2.ZERO, map_size), Color(1, 1, 1, 0.06))
+	ci.draw_rect(Rect2(Vector2.ZERO, map_size), Color(1, 1, 1, 0.06))
 	var step := 14.0
 	for y in range(0, int(map_size.y / step)):
 		for x in range(0, int(map_size.x / step)):
 			var j := float((x * 7 + y * 13) % 11) / 11.0
-			draw_circle(Vector2((x + j) * step, (y + 1.0 - j) * step), 0.35, SNOW)
+			ci.draw_circle(Vector2((x + j) * step, (y + 1.0 - j) * step), 0.35, SNOW)
 
 
 func _draw_building(b: Dictionary) -> void:

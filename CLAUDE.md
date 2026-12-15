@@ -402,6 +402,10 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   har `horse_order/horse_price/horses/has_stall`, bygg `glass/glass_need/windows/stove/fine`, typer `cost_planks/fine`, oversikten
   `houses_done/houses_windows/houses_stove/mowers/money`. GDScript: `home_lines`, `home_text`, `horse_order_text`, `set_horse_order`,
   `Item.GLASS/STOVE/MOWER` (atlaskolonne 21–23). Lagringsformat 32 (28–31 lastes med 17 varer).
+  Gammel dal (feilliste): lagringen har `objects_`/`cost_`, men dalen lages på nytt. Format 33 lagrer `valley_fingerprint(v)`;
+  avviker den (eller, i eldre lagringer, står trær i vann), kjører `load` `rebase_valley()` (trær og veikart på nytt fra dalen,
+  ryddet under bygg). Extension `was_rebased()`. Endrer du dalgeneratoren, blir eldre bygder lagt om slik ved lasting.
+  Tegnerekkefølge i dalen: terreng, bygg, dyr, folk, bæring, trær, overlegg, markører; været (`buildings_layer._veil`, z 1) øverst.
   Livshistorie: `PersonLog` per person (`logs_`, lagres, hashes ikke): `done[JobKind]` (telles i `finish_work`), `carried[Good]`
   (`count_carry` etter hvert tick), `build_ticks`, `walked`, `events` (`LifeKind`, legges inn med `life(id, kind, a)`). Ny
   JobKind krever et navn i `kWork` i `get_life` (static_assert). GDScript: `show_life`, `show_graves`, `life_text`. Format 25.

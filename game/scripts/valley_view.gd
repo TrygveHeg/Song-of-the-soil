@@ -316,6 +316,10 @@ func _ready() -> void:
 	sound.view = self
 	add_child(sound)
 	move_child(animals_layer, buildings_layer.get_index() + 1)
+	# Feilliste: folk og dyr går under trekronene – trærne tegnes over dem, men under overlegg og markører
+	move_child(objects, carry_layer.get_index())
+	move_child(overlay, objects.get_index())
+	move_child(markers, overlay.get_index())
 	camera.zoom = start_zoom
 	if start_camera.x >= 0.0:
 		camera.position = start_camera
@@ -517,6 +521,8 @@ func load_settlement(bytes: PackedByteArray) -> bool:
 	_autosaved_year = int(s.get_calendar()["year"])
 	set_speed(0)
 	status.text = "Bygda er lastet."
+	if s.was_rebased():   # lagret med en eldre dalgenerator: trær og veier er lagt på nytt etter dalen
+		status.text = "Bygda er lastet. Dalen lages nå litt annerledes enn da bygda ble lagret, så trær og veier er lagt på nytt."
 	return true
 
 

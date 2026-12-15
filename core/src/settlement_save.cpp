@@ -9,7 +9,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 32;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
+constexpr uint32_t kSaveVersion = 33;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
                                        // M11: størrelse, grunnmur, tilstand og vedlikehold; M12: beite (seter bruker fjøsets felt); M13: bro; M14: fisk; M15: humør og sorg;
                                        // M16: flytting (generator, årstall, misfornøyde dager); M17: farenes generator;
                                        // M18: årets karakter; M21: innerster; M22: kjent-kartet; M23: lik og graver; M25: byggevalg og møkk;
@@ -346,6 +346,7 @@ std::vector<uint8_t> Settlement::save() const {
     w.f32(trade_credit_); w.f32(trade_relation_); w.i32(trade_visits_);
     w.u8(static_cast<uint8_t>(policy_));   // M40 (versjon 31)
     w.i32(horse_order_);   // M42 (versjon 32)
+    w.u64(valley_fingerprint(*v_));   // feilliste (versjon 33): dalen bygda ble lagret i
     return w.take();
 }
 
@@ -571,6 +572,8 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
         s->horse_order_ = r.i32();
         if (s->horse_order_ < 0 || s->horse_order_ > 20) return fail("filen er ødelagt");
     }
+    bool stale_valley = false;   // feilliste: lagret i en dal som nå lages annerledes
+    if (version >= 33) stale_valley = r.u64() != valley_fingerprint(*v);
     if (version < 22)   // M31: eldre lagringer har typens vare inne
         for (Building& b : s->buildings_)
             if (b.type >= 0 && b.type < static_cast<int>(s->types_.size())) b.mill_in_good = s->types_[b.type].mill_in;
@@ -600,6 +603,10 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     s->t_handy_ = trait_index(s->data_, "flink_med_hendene");
     s->t_sickly_ = trait_index(s->data_, "sykelig");      // M32
     s->t_enduring_ = trait_index(s->data_, "utholdende");
+    if (version < 33)   // eldre lagringer: trær i vann viser at dalen er laget med en annen generator
+        for (size_t i = 0; i < s->objects_.size() && !stale_valley; ++i)
+            stale_valley = s->objects_[i] != 0 && (v->ocean[i] || v->lake[i] || v->river[i]);
+    if (stale_valley) s->rebase_valley();
     s->block_footprints();   // spilletest: kornlåve og stabbur var gåbare før
     s->pf_ = std::make_unique<Pathfinder>(s->cost_, s->min_cost_);
     s->active_search_ = -1;

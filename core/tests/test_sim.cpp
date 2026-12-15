@@ -7338,6 +7338,38 @@ static int mood_part(const Settlement& s, int id, MoodReason r) {
 }
 
 // ---- M42: bord til finere bygg, glass, ovn, slåmaskin og hester for penger ------------------------
+// ---- Feilliste: lagring fra en eldre dalgenerator (trær i vannet) ----------------------------------
+static void test_stale_valley() {
+    PeopleData d = test_people_data();
+    Valley v1 = make_test_valley(160, 160);
+    for (int y = 40; y < 60; ++y)
+        for (int x = 100; x < 120; ++x) v1.objects(x, y) = make_object(kOConifer, 2);   // skog
+    SettlementParams p = calm_params(8);
+    const auto vp1 = share(v1);
+    Settlement s(vp1, d, default_building_types(), 3, p);
+    CHECK(s.start(80, 80));
+    for (int t = 0; t < 200; ++t) s.step();
+    const auto bytes = s.save();
+    std::string err;
+    auto same = Settlement::load(vp1, d, default_building_types(), p, bytes.data(), bytes.size(), &err);
+    CHECK(same != nullptr && !same->rebased());
+    if (same) CHECK(same->state_hash() == s.state_hash());
+    // Dalen lages nå med en innsjø der skogen stod: trærne og veikartet bygges opp på nytt
+    Valley v2 = v1;
+    for (int y = 40; y < 60; ++y)
+        for (int x = 100; x < 120; ++x) { v2.lake(x, y) = 1; v2.ground(x, y) = kGLake; v2.objects(x, y) = 0; }
+    auto moved = Settlement::load(share(v2), d, default_building_types(), p, bytes.data(), bytes.size(), &err);
+    CHECK(moved != nullptr && moved->rebased());
+    if (!moved) return;
+    int trees_in_lake = 0;
+    for (int y = 40; y < 60; ++y)
+        for (int x = 100; x < 120; ++x) trees_in_lake += moved->objects()(x, y) != 0 || moved->passable(x, y);
+    CHECK(trees_in_lake == 0);
+    for (int t = 0; t < 200; ++t) moved->step();
+    CHECK(moved->books_ok() && moved->alive_count() > 0);
+    std::printf("gammel dal: lastet på nytt, %d trær eller veier i innsjøen\n", trees_in_lake);
+}
+
 static void test_home() {
     PeopleData d = test_people_data();
     const auto vp = share(fish_valley());
@@ -8039,6 +8071,7 @@ int main() {
     test_trade();
     test_politics();
     test_home();
+    test_stale_valley();
     test_dugnad_speed();
     test_inherit_genome();
     test_birth();

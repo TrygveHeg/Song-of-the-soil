@@ -56,7 +56,6 @@ bool Settlement::start(int origin_x, int origin_y) {
             }
         wetness_ = n > 0 ? static_cast<float>(sum / n) : 0.f;
     }
-    tree_reserved_.clear();
     ground_reserved_.clear();
     unreachable_tiles_.clear();
     float min_cost = kImpassable;
@@ -425,6 +424,50 @@ std::vector<int> Settlement::take_object_changes() {
     std::vector<int> out;
     out.swap(object_changes_);
     return out;
+}
+
+uint64_t valley_fingerprint(const Valley& v) {
+    uint64_t h = 1469598103934665603ull;
+    auto mix = [&](uint8_t b) { h = (h ^ b) * 1099511628211ull; };
+    for (int k = 0; k < 4; ++k) { mix(static_cast<uint8_t>(v.w >> (8 * k))); mix(static_cast<uint8_t>(v.h >> (8 * k))); }
+    for (size_t i = 0; i < v.ground.size(); ++i) mix(v.ground[i]);
+    for (size_t i = 0; i < v.objects.size(); ++i) mix(v.objects[i]);
+    return h;
+}
+
+// Trær og veikart på nytt fra dalen: trærne som stod der da bygda ble grunnlagt (felte trær kommer tilbake),
+// ryddet under byggene; bygg stenger, ferdige broer er vei. Folk og stokker som havner på stengte ruter, flyttes.
+void Settlement::rebase_valley() {
+    const Valley& v = *v_;
+    objects_ = v.objects.size() == static_cast<size_t>(v.w) * v.h ? v.objects : Grid<uint8_t>(v.w, v.h, 0);
+    for (const Building& b : buildings_) {
+        if (b.state == BuildingState::Removed) continue;
+        if (b.state == BuildingState::Done)
+            for (int yy = b.y; yy < b.y + b.h; ++yy)
+                for (int xx = b.x; xx < b.x + b.w; ++xx) objects_(xx, yy) = 0;
+    }
+    cost_ = sots::build_cost(v, objects_, p_.cost);
+    float min_cost = kImpassable;
+    for (size_t i = 0; i < cost_.size(); ++i) min_cost = std::min(min_cost, cost_[i]);
+    min_cost_ = min_cost;
+    for (const Building& b : buildings_) {
+        if (b.state == BuildingState::Removed) continue;
+        const BuildingType& t = types_[b.type];
+        if (t.walkable) continue;
+        for (int yy = b.y; yy < b.y + b.h; ++yy)
+            for (int xx = b.x; xx < b.x + b.w; ++xx) {
+                if (occupied_(xx, yy) != b.id) continue;
+                if (!t.bridge) cost_(xx, yy) = kImpassable;
+                else if (b.state == BuildingState::Done) cost_(xx, yy) = std::max(p_.cost.base, min_cost_);
+            }
+    }
+    relabel_regions();
+    displace_agents(home_region_);
+    for (const Building& b : buildings_)
+        if (b.state != BuildingState::Removed && !types_[b.type].walkable && !types_[b.type].bridge)
+            displace_ground(b.x, b.y, b.w, b.h, home_region_);
+    object_changes_.clear();
+    rebased_ = true;
 }
 
 void Settlement::remove_object(size_t i) {

@@ -94,7 +94,7 @@ func _process(delta: float) -> void:
 				var p := _pick(area)
 				if p.x < 0:
 					continue
-				a = {"pos": p, "target": p, "wait": _rng.randf() * 6.0, "color": _rng.randi() % 4, "left": false}
+				a = {"pos": p, "target": p, "wait": _rng.randf() * 6.0, "color": _rng.randi() % 4, "angle": _rng.randf() * TAU}
 				_animals[key] = a
 			if dt <= 0.0:
 				continue
@@ -120,7 +120,8 @@ func _process(delta: float) -> void:
 				if nt2.x >= 0:
 					a["target"] = nt2
 				continue
-			a["left"] = to.x < 0.0
+			# Snur seg mot retningen den går (bildet ser mot øst), litt etter litt
+			a["angle"] = lerp_angle(float(a["angle"]), to.angle(), minf(1.0, dt * 3.0))
 			a["pos"] = nxt
 	queue_redraw()
 
@@ -132,11 +133,7 @@ func _draw() -> void:
 			var a: Dictionary = _animals.get("%s:%d" % [h["key"], i], {})
 			if a.is_empty():
 				continue
-			var p: Vector2 = a["pos"] - Vector2(s, s) * 0.5
 			var src := Rect2(h["item"] * 64, int(a["color"]) * 64, 64, 64)
-			if a["left"]:   # snudd mot venstre
-				draw_set_transform(Vector2(p.x * 2.0 + s, 0.0), 0.0, Vector2(-1, 1))
-				draw_texture_rect_region(ITEMS, Rect2(p, Vector2(s, s)), src)
-				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-			else:
-				draw_texture_rect_region(ITEMS, Rect2(p, Vector2(s, s)), src)
+			draw_set_transform(a["pos"], float(a["angle"]), Vector2.ONE)   # dreid mot retningen den går
+			draw_texture_rect_region(ITEMS, Rect2(Vector2(-s, -s) * 0.5, Vector2(s, s)), src)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

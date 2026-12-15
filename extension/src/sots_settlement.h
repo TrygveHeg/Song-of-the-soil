@@ -107,6 +107,7 @@ public:
     Dictionary get_trade() const;                           // M39: {relation, credit, visits, post, next_day, goods: [...]}
     void set_trade(int good, int mode, int level);          // M39: 0 av, 1 selg over nivået, 2 kjøp opp til nivået
     Dictionary get_politics() const;                        // M40: {policy, policy_name, support, ting_day, church, farmers, cottars, …}
+    bool was_rebased() const;                               // lastet i en dal som lages annerledes nå
     void set_horse_order(int n);                            // M42: hester kjøpmannen skal ha med
     void debug_add_goods(int good, int n);                  // M42: varer rett i lageret (tester)
     void set_policy(int policy);                            // M40: 0 ingen, 1 dugnad, 2 fattigkasse, 3 kirkeplikt
