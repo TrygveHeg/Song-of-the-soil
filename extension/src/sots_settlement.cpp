@@ -84,6 +84,7 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("set_work_priority", "kind", "priority"), &SotsSettlement::set_work_priority);
     ClassDB::bind_method(D_METHOD("get_loose_cows"), &SotsSettlement::get_loose_cows);
     ClassDB::bind_method(D_METHOD("get_weather"), &SotsSettlement::get_weather);
+    ClassDB::bind_method(D_METHOD("get_life", "id"), &SotsSettlement::get_life);
 }
 
 bool SotsSettlement::start(const Ref<SotsValley>& valley, int x, int y, const Dictionary& data, int64_t seed) {
@@ -514,6 +515,76 @@ Variant SotsSettlement::person_ref(int id) const {
     d["name"] = gstr(p.first_name + " " + p.patronym);
     d["dead"] = p.dead;
     d["moved"] = p.death_cause == sots::DeathCause::MovedAway;   // M16
+    return d;
+}
+
+// Livshistorie: arbeid som er gjort, varer båret, byggetimer, strekning og hendelser med dato (eldste først)
+Dictionary SotsSettlement::get_life(int id) const {
+    Dictionary d;
+    if (!ready() || id < 0 || id >= get_person_count()) return d;
+    const sots::PersonLog& lg = sim_->life_log(id);
+    static const char* kWork[] = {
+        "", "Bører levert til lager", "Stokker plukket opp", "Trær felt", "Bører til byggeplasser", "Byggeøkter",
+        "Trær og steinblokker ryddet", "Bører til lager", "Måltider", "Ganger varmet seg", "Ruter sådd", "Ruter høstet",
+        "Bører fra åker og stakk", "Stokker hentet til vedskjulet", "Ganger kløyvd ved", "Bører ved til husene",
+        "Ganger brutt stein eller malm", "Bører høy til fjøset", "Ganger melket og ystet", "Bører gras hengt på hesja",
+        "Reparasjoner", "Fangstturer (fiske og jakt)", "Områder utforsket", "Graver gravd", "Begravelser fulgt",
+        "Bører møkk til åkeren", "Bører til kvern, sag og vevstue", "Ganger malt, saget, smidd eller vevd",
+        "Bører korn flyttet til kornlåven"};
+    static_assert(sizeof(kWork) / sizeof(kWork[0]) == sots::kJobKindCount, "ett navn per JobKind");
+    Array work;
+    for (int k = 1; k < sots::kJobKindCount; ++k) {
+        if (lg.done[k] <= 0) continue;
+        Dictionary w;
+        w["text"] = String::utf8(kWork[k]);
+        w["n"] = lg.done[k];
+        work.push_back(w);
+    }
+    d["work"] = work;
+    Dictionary carried;
+    for (int g = 0; g < sots::kGoodCount; ++g)
+        if (lg.carried[g] > 0) carried[kGoodKeys[g]] = lg.carried[g];
+    d["carried"] = carried;
+    d["build_hours"] = lg.build_ticks * 24.0 / sim_->ticks_per_day();
+    d["walked_tiles"] = lg.walked;
+    static const char* kSeason[] = {"vår", "sommer", "høst", "vinter"};
+    Array events;
+    for (const sots::LifeEvent& e : lg.events) {
+        Dictionary ev;
+        const int64_t in_year = e.tick % sots::kTicksPerYear;
+        const int day = static_cast<int>(in_year * 365 / sots::kTicksPerYear);
+        const int season = day < 60 ? 0 : day < 150 ? 1 : day < 210 ? 2 : 3;
+        const int season_start[] = {0, 60, 150, 210};
+        ev["tick"] = e.tick;
+        ev["date"] = String::utf8((std::string("År ") + std::to_string(e.tick / sots::kTicksPerYear + 1) + ", " +
+                                   kSeason[season] + " dag " + std::to_string(day - season_start[season] + 1)).c_str());
+        auto name = [&](int p) -> String {
+            if (p < 0 || p >= get_person_count()) return String("?");
+            const sots::Person& q = sim_->people()[p];
+            return gstr(q.first_name + " " + q.patronym);
+        };
+        String text;
+        switch (e.kind) {
+            case sots::LifeKind::Arrived: text = String::utf8("Kom til dalen som nybygger"); break;
+            case sots::LifeKind::Born: text = String::utf8("Født, barn av ") + name(e.a); break;
+            case sots::LifeKind::Married: text = String::utf8("Giftet seg med ") + name(e.a); break;
+            case sots::LifeKind::Child: text = String::utf8("Fikk barnet ") + name(e.a); break;
+            case sots::LifeKind::Workplace: text = String::utf8("Begynte å arbeide ved ") + building_label(e.a); break;
+            case sots::LifeKind::LostKin: text = String::utf8("Mistet ") + name(e.a); break;
+            case sots::LifeKind::Widowed: text = String::utf8("Ble enke/enkemann etter ") + name(e.a); break;
+            case sots::LifeKind::Died:
+                text = String::utf8("Døde av ") + String::utf8(kDeathCauses[std::clamp(e.a, 0, 6)]);
+                break;
+            case sots::LifeKind::Funeral:
+                text = String::utf8("Gravlagt, ") + String::num_int64(e.a) + String::utf8(" fulgte");
+                break;
+            case sots::LifeKind::Emigrated: text = String::utf8("Flyttet fra bygda"); break;
+            case sots::LifeKind::Immigrated: text = String::utf8("Flyttet til bygda"); break;
+        }
+        ev["text"] = text;
+        events.push_back(ev);
+    }
+    d["events"] = events;
     return d;
 }
 

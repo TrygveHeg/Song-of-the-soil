@@ -131,6 +131,16 @@ void Settlement::kill(int id, DeathCause cause) {
     if (founders_.people[id].dead) return;
     remove_person(id, cause);
     events_.push_back({tick_, EventKind::Death, id, static_cast<int>(cause)});
+    {   // livshistorie: den døde og den nærmeste familien
+        const Person& p = founders_.people[id];
+        life(id, LifeKind::Died, static_cast<int>(cause));
+        auto lost = [&](int k) { if (k >= 0 && !founders_.people[k].dead) life(k, LifeKind::LostKin, id); };
+        if (p.partner >= 0 && !founders_.people[p.partner].dead) life(p.partner, LifeKind::Widowed, id);
+        lost(p.mother);
+        lost(p.father);
+        for (int c : p.children) lost(c);
+        for (int s : siblings(id)) lost(s);
+    }
     ++deaths_year_;
     give_grief(id);   // M15
     add_corpse(id);   // M23

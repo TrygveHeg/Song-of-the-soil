@@ -9,7 +9,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 24;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
+constexpr uint32_t kSaveVersion = 25;  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
                                        // M11: størrelse, grunnmur, tilstand og vedlikehold; M12: beite (seter bruker fjøsets felt); M13: bro; M14: fisk; M15: humør og sorg;
                                        // M16: flytting (generator, årstall, misfornøyde dager); M17: farenes generator;
                                        // M18: årets karakter; M21: innerster; M22: kjent-kartet; M23: lik og graver; M25: byggevalg og møkk;
@@ -323,6 +323,18 @@ std::vector<uint8_t> Settlement::save() const {
     w.u8(clothes_on_ ? 1 : 0); w.f32(clothes_wear_acc_);   // M30 (versjon 21)
     w.f32(snow_cm_);   // v0.56 (versjon 23)
     w.u64(gene_rng_.raw_state()); w.u64(gene_rng_.raw_inc());   // M32 (versjon 24)
+    // Livshistorie (versjon 25): JobKind-tellere, varer, bygging, strekning og hendelser per person
+    w.u32(static_cast<uint32_t>(logs_.size()));
+    for (const PersonLog& lg : logs_) {
+        w.u8(static_cast<uint8_t>(kJobKindCount));
+        for (int32_t v : lg.done) w.i32(v);
+        w.u8(static_cast<uint8_t>(kGoodCount));
+        for (int32_t v : lg.carried) w.i32(v);
+        w.i32(lg.build_ticks);
+        w.f32(lg.walked);
+        w.u32(static_cast<uint32_t>(lg.events.size()));
+        for (const LifeEvent& e : lg.events) { w.i64(e.tick); w.u8(static_cast<uint8_t>(e.kind)); w.i32(e.a); }
+    }
     return w.take();
 }
 
@@ -486,6 +498,27 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     if (version >= 24) {   // M32: mutasjonenes generator (eldre lagringer beholder den fra seed)
         const uint64_t gs = r.u64(), gi2 = r.u64();
         s->gene_rng_.set_raw(gs, gi2);
+    }
+    s->logs_.assign(s->founders_.people.size(), PersonLog{});
+    if (version >= 25) {   // livshistorie (eldre lagringer: tom historie)
+        const uint32_t n = r.u32();
+        if (n != s->logs_.size()) return fail("filen er ødelagt");
+        for (PersonLog& lg : s->logs_) {
+            const int jk = r.u8();
+            for (int k = 0; k < jk; ++k) { const int32_t v = r.i32(); if (k < kJobKindCount) lg.done[k] = v; }
+            const int gk = r.u8();
+            for (int k = 0; k < gk; ++k) { const int32_t v = r.i32(); if (k < kGoodCount) lg.carried[k] = v; }
+            lg.build_ticks = r.i32();
+            lg.walked = r.f32();
+            const uint32_t ne = r.u32();
+            if (ne > 100000) return fail("filen er ødelagt");
+            lg.events.resize(ne);
+            for (LifeEvent& e : lg.events) {
+                e.tick = r.i64();
+                e.kind = static_cast<LifeKind>(r.u8());
+                e.a = r.i32();
+            }
+        }
     }
     if (version < 22)   // M31: eldre lagringer har typens vare inne
         for (Building& b : s->buildings_)

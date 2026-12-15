@@ -92,6 +92,8 @@ bool Settlement::start(int origin_x, int origin_y) {
     home_region_ = home_region;
     base_cold_ = std::max(0.f, -v.t_winter(ox_, oy_)) / 10.f;
     agents_.assign(founders_.people.size(), Agent{});
+    logs_.assign(founders_.people.size(), PersonLog{});   // livshistorie: grunnleggerne kom hit
+    for (size_t i = 0; i < logs_.size(); ++i) logs_[i].events.push_back({0, LifeKind::Arrived, -1});
     for (auto& a : agents_) {
         int px = ox_, py = oy_;
         for (int t = 0; t < 50; ++t) {
@@ -617,6 +619,7 @@ void Settlement::update_idle(int id) {
 void Settlement::move(int id) {
     Agent& a = agents_[id];
     float remaining = p_.speed * (has_trait(id, t_enduring_) ? p_.enduring_speed : 1.f);   // M32: utholdende
+    const float x0 = a.x, y0 = a.y;   // livshistorie: strekningen telles etterpå
     while (remaining > 0 && a.path_i < a.path.size()) {
         int ix = static_cast<int>(std::floor(a.x)), iy = static_cast<int>(std::floor(a.y));
         float c = cost_.inside(ix, iy) && !std::isinf(cost_(ix, iy)) ? cost_(ix, iy) : 1.f;
@@ -643,9 +646,27 @@ void Settlement::move(int id) {
             remaining = 0;
         }
     }
+    logs_[id].walked += std::sqrt((a.x - x0) * (a.x - x0) + (a.y - y0) * (a.y - y0));
     if (a.path_i >= a.path.size()) {
         if (a.job.kind != JobKind::None) arrive(id);
         else set_idle(a);
+    }
+}
+
+void Settlement::life(int id, LifeKind k, int a) {
+    if (id < 0 || id >= static_cast<int>(logs_.size())) return;
+    logs_[id].events.push_back({tick_, k, a});
+}
+
+void Settlement::count_carry() {
+    carry_prev_.resize(agents_.size(), 0);
+    carry_good_prev_.resize(agents_.size(), Good::Timber);
+    for (size_t id = 0; id < agents_.size(); ++id) {
+        const Agent& a = agents_[id];
+        const int before = a.carry_good == carry_good_prev_[id] ? carry_prev_[id] : 0;
+        if (a.carry > before) logs_[id].carried[gi(a.carry_good)] += a.carry - before;
+        carry_prev_[id] = a.carry;
+        carry_good_prev_[id] = a.carry_good;
     }
 }
 
@@ -778,6 +799,7 @@ void Settlement::step() {
         }
     }
     process_paths();
+    count_carry();   // livshistorie
     ++tick_;
 }
 

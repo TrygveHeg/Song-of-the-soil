@@ -441,6 +441,7 @@ void Settlement::build_tick(int id) {
     Agent& a = agents_[id];
     Building& b = buildings_[a.job.dest_building];
     if (b.state != BuildingState::Site) { end_job(id); return; }
+    ++logs_[id].build_ticks;   // livshistorie
     ++b.work_done;
     if (has_trait(id, t_handy_) && (tick_ + id) % p_.handy_every == 0 && b.work_done < work_of(b)) ++b.work_done;
     check_complete(b);
@@ -1032,6 +1033,7 @@ void Settlement::arrive(int id) {
 void Settlement::finish_work(int id) {
     Agent& a = agents_[id];
     Job& j = a.job;
+    ++logs_[id].done[static_cast<int>(j.kind)];   // livshistorie
     if (j.kind == JobKind::Clear && object_kind(objects_[j.target]) == kOBoulder) {
         // M8: steinblokk på et steinbrudds tomt: borte, gir ingenting
         remove_object(static_cast<size_t>(j.target));
@@ -1184,6 +1186,7 @@ void Settlement::assign_workers() {
             }
             if (best < 0) break;
             workplace_[best] = b.id;
+            life(best, LifeKind::Workplace, b.id);
             b.workers.push_back(best);
             Agent& a = agents_[best];
             if (active_search_ == best) active_search_ = -1;

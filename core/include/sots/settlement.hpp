@@ -44,6 +44,23 @@ enum class JobKind : uint8_t { None, Deliver, PickupGround, Fell, HaulToSite, Bu
                                FetchToMill /* M26: building = lager, dest_building = kvernhus/sagbruk; good = varen */,
                                Grind /* M26: building = kvernhus */,
                                Restock /* spilletest: building = lager, dest_building = kornlåve/stabbur; good = varen */ };
+inline constexpr int kJobKindCount = static_cast<int>(JobKind::Restock) + 1;
+
+// Livshistorie (spilletest, Trygves ønske): tellere og hendelser per person. Bare for visning – påvirker ikke
+// simuleringen og hashes ikke, men lagres.
+enum class LifeKind : uint8_t { Arrived = 0 /* grunnlegger */, Born = 1 /* a = mor */, Married = 2 /* a = partner */,
+                                Child = 3 /* a = barnet */, Workplace = 4 /* a = bygg */, LostKin = 5 /* a = den døde */,
+                                Died = 6 /* a = DeathCause */, Funeral = 7 /* a = følget */, Emigrated = 8,
+                                Immigrated = 9, Widowed = 10 /* a = partneren */ };
+struct LifeEvent { int64_t tick = 0; LifeKind kind = LifeKind::Arrived; int32_t a = -1; };
+struct PersonLog {
+    std::array<int32_t, kJobKindCount> done{};   // fullførte arbeidsøkter per JobKind (finish_work)
+    std::array<int32_t, kGoodCount> carried{};   // varer tatt opp for å bæres
+    int32_t build_ticks = 0;                     // tick med byggearbeid
+    float walked = 0;                            // ruter gått
+    std::vector<LifeEvent> events;
+};
+
 struct Job {
     JobKind kind = JobKind::None;
     int target = -1, building = -1, dest_building = -1;
@@ -560,6 +577,7 @@ public:
     const std::vector<Agent>& agents() const { return agents_; }
     const Valley& valley() const { return *v_; }   // M22
     const PeopleData& people_data() const { return data_; }   // M32: genenes dominans
+    const PersonLog& life_log(int id) const { return logs_[id]; }   // livshistorie
     // M24: arbeidsprioriteter
     int work_priority(WorkKind w) const { return work_priority_[static_cast<int>(w)]; }
     void command_set_priority(WorkKind w, int priority);   // utføres neste tick; ugyldig verdi avvises der
@@ -764,6 +782,11 @@ private:
     std::vector<GoodType> goods_;
     std::array<int64_t, kGoodCount> produced_{}, consumed_{}, lost_{};
     std::vector<int> workplace_;     // per person: bygg-id eller -1
+    std::vector<PersonLog> logs_;    // livshistorie per person (lagres, hashes ikke)
+    std::vector<int> carry_prev_;    // avledet: hva hun bar forrige tick (for tellingen av båret)
+    std::vector<Good> carry_good_prev_;
+    void life(int id, LifeKind k, int a = -1);   // legger en hendelse i livshistorien
+    void count_carry();                           // etter hvert tick: nye bører telles
     std::set<int> tree_reserved_;
     std::map<int, int> ground_reserved_;
     std::map<int, int64_t> unreachable_tiles_;  // rute → tick merket utløper

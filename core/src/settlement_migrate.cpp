@@ -74,7 +74,10 @@ void Settlement::migrate_day() {
         for (int m : hh.members)
             if (!founders_.people[m].dead) going.push_back(m);
         const int head = eldest(founders_.people, going);
-        for (int m : going) leave(m);
+        for (int m : going) {
+            life(m, LifeKind::Emigrated);   // livshistorie
+            leave(m);
+        }
         founders_.households[h].unhappy_days = 0;
         events_.push_back({tick_, EventKind::Emigrated, head, static_cast<int>(going.size())});
     }
@@ -114,6 +117,7 @@ int Settlement::immigrate(int house) {
         agents_[id].wait = migrate_rng_.integers(p_.idle_min, p_.idle_max);
         needs_[id].hunger = static_cast<float>(migrate_rng_.uniform()) * p_.start_hunger_max;
         needs_[id].mood = 0.6f;
+        life(id, LifeKind::Immigrated);   // livshistorie
         ids.push_back(id);
     }
     moved_in_year_ += static_cast<int>(ids.size());

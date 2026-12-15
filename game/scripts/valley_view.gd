@@ -135,6 +135,11 @@ var start_zoom := Vector2(0.8, 0.8)
 var edge_buttons := {}                      # retning → Button
 var home_button: Button
 var buy_cow_button: Button                   # M21
+var graves_button: Button                     # livshistorie: de gravlagte på gravplassen
+var life_panel: PanelContainer                # livshistorie for én person (eller lista over graver)
+var _life_title: Label
+var _life_box: VBoxContainer
+var life_person := -1                         # den som vises (-1 = lista over graver)
 var _cow_price := 60
 var _sheep_price := 20   # M31
 const LOG_MAX := 2000                       # hendelsesloggen: så mange hendelser huskes
@@ -285,8 +290,22 @@ func _ready() -> void:
 			settlement.buy_cow(_selected_building))
 	$UI/Building/VBox/Actions.add_child(buy_cow_button)
 	$UI/Building/VBox/Actions.move_child(buy_cow_button, $UI/Building/VBox/Actions/Gap.get_index())
+	graves_button = Button.new()   # livshistorie: gravplassen viser de gravlagte
+	graves_button.text = "De gravlagte …"
+	graves_button.visible = false
+	graves_button.focus_mode = Control.FOCUS_NONE
+	graves_button.pressed.connect(func(): show_graves(_selected_building))
+	$UI/Building/VBox/Actions.add_child(graves_button)
+	$UI/Building/VBox/Actions.move_child(graves_button, $UI/Building/VBox/Actions/Gap.get_index())
+	var life_button := Button.new()   # livshistorie i personvinduet
+	life_button.name = "Life"
+	life_button.text = "Livshistorie"
+	life_button.focus_mode = Control.FOCUS_NONE
+	life_button.pressed.connect(func(): show_life(selected))
+	$UI/Person/VBox/Actions.add_child(life_button)
 	_make_log_panel()
 	_make_priority_panel()
+	_make_life_panel()
 	_make_demolish_dialog()
 	_make_plan_panel()
 	for p in [overview_panel, log_panel, priority_panel, family_tree_panel]:
@@ -561,7 +580,7 @@ func _dock_left(panel: Control) -> void:
 
 
 func _side_opened(panel: Control) -> void:
-	for p in [overview_panel, log_panel, priority_panel, family_tree_panel]:
+	for p in [overview_panel, log_panel, priority_panel, family_tree_panel, life_panel]:
 		if p != panel and p != null and p.visible:
 			if p == family_tree_panel:
 				show_family_tree(-1)
@@ -1411,6 +1430,115 @@ func _make_log_panel() -> void:
 
 const PRIORITY_NAMES := ["Av", "Lav", "Vanlig", "Høy"]
 
+## Livshistorie: omtrentlig vekt per enhet (kg), for «tonn båret»
+const GOOD_KG := {"tommer": 150, "ved": 20, "korn": 25, "stein": 60, "hoy": 30, "ost": 5, "gras": 25, "fisk": 4,
+	"mel": 25, "bord": 15, "myrmalm": 40, "jern": 10, "kjott": 10, "lin": 8, "klaer": 3, "ull": 5}
+const GOOD_TITLES := {"tommer": "stokker tømmer", "ved": "favner ved", "korn": "sekker korn", "stein": "stein",
+	"hoy": "bører høy", "ost": "oster", "gras": "bører gras", "fisk": "fisk", "mel": "sekker mel", "bord": "bord",
+	"myrmalm": "kurver myrmalm", "jern": "jern", "kjott": "kjøtt", "lin": "lin", "klaer": "klær", "ull": "ull"}
+
+
+## Livshistorien (bygges i kode): overskrift, rullbart innhold og «Lukk»
+func _make_life_panel() -> void:
+	life_panel = PanelContainer.new()
+	life_panel.visible = false
+	life_panel.offset_left = 0.0
+	life_panel.offset_right = 560.0
+	life_panel.custom_minimum_size = Vector2(0, 560)
+	var box := VBoxContainer.new()
+	life_panel.add_child(box)
+	_life_title = Label.new()
+	box.add_child(_life_title)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
+	_life_box = VBoxContainer.new()
+	_life_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(_life_box)
+	var close := Button.new()
+	close.text = "Lukk"
+	close.focus_mode = Control.FOCUS_NONE
+	close.pressed.connect(func(): life_panel.visible = false)
+	box.add_child(close)
+	$UI.add_child(life_panel)
+	_dock_left(life_panel)
+	UiDrag.make_draggable(life_panel)
+
+
+func _clear_life_box() -> void:
+	for c in _life_box.get_children():
+		_life_box.remove_child(c)
+		c.queue_free()
+
+
+## Livshistorien til én person (også døde og utflyttede)
+func show_life(id: int) -> void:
+	if settlement == null or id < 0:
+		return
+	life_person = id
+	_side_opened(life_panel)
+	life_panel.visible = true
+	_clear_life_box()
+	var p := settlement.get_person(id)
+	_life_title.text = "Livshistorie – %s" % p["name"]
+	var label := Label.new()
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.text = life_text(settlement.get_life(id), float(valley.get_info()["tile_m"]))
+	_life_box.add_child(label)
+
+
+## Teksten i livshistorien: arbeid, båret (med omtrentlig vekt), bygging, strekning og hendelser
+static func life_text(life: Dictionary, tile_m: float) -> String:
+	var out: Array[String] = []
+	var work: Array = life.get("work", [])
+	out.append("Arbeid:")
+	if work.is_empty():
+		out.append("  ingenting ennå")
+	for w in work:
+		out.append("  %s: %d" % [w["text"], w["n"]])
+	var hours := float(life.get("build_hours", 0.0))
+	if hours >= 1.0:
+		out.append("  Byggearbeid: %d timer" % roundi(hours))
+	out.append("  Gått: %.1f km" % (float(life.get("walked_tiles", 0.0)) * tile_m / 1000.0))
+	var carried: Dictionary = life.get("carried", {})
+	if not carried.is_empty():
+		out.append("")
+		out.append("Båret:")
+		var kg := 0.0
+		for key in carried:
+			out.append("  %d %s" % [carried[key], GOOD_TITLES.get(key, key)])
+			kg += float(carried[key]) * float(GOOD_KG.get(key, 10))
+		out.append("  I alt omtrent %s" % ("%.1f tonn" % (kg / 1000.0) if kg >= 1000.0 else "%d kg" % roundi(kg)))
+	out.append("")
+	out.append("Hendelser:")
+	for e in life.get("events", []):
+		out.append("  %s: %s" % [e["date"], e["text"]])
+	return "\n".join(out)
+
+
+## Gravplassen: én knapp per gravlagt (nyeste først) som åpner livshistorien
+func show_graves(building_id: int) -> void:
+	if settlement == null or building_id < 0:
+		return
+	var b: Dictionary = settlement.get_buildings()[building_id]
+	life_person = -1
+	_side_opened(life_panel)
+	life_panel.visible = true
+	_clear_life_box()
+	var graves: Array = b.get("graves", [])
+	_life_title.text = "De gravlagte (%d)" % graves.size()
+	for i in range(graves.size() - 1, -1, -1):
+		var g: Dictionary = graves[i]
+		var btn := Button.new()
+		btn.text = "† %s, %d år, %s" % [g["name"], g["age"], g["cause"]]
+		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.focus_mode = Control.FOCUS_NONE
+		var pid: int = g["id"]
+		btn.pressed.connect(func(): show_life(pid))
+		_life_box.add_child(btn)
+
 
 ## M24: vinduet med arbeidsprioriteter – én rad per slag fellesarbeid, fire knapper (den valgte er trykket inn)
 func _make_priority_panel() -> void:
@@ -1554,6 +1682,7 @@ func _update_building_panel() -> void:
 	var can_buy: bool = b["state"] == "ferdig" and b["cows_capacity"] > 0 and not b.get("seter", false)   # M21
 	var fold: bool = b.get("sheep", false)   # M31: sauefjøset kjøper sauer
 	buy_cow_button.visible = can_buy
+	graves_button.visible = b.get("graveyard", false) and b.get("graves", []).size() > 0   # livshistorie
 	if can_buy:
 		var why := settlement.get_buy_cow_reason(_selected_building)
 		buy_cow_button.disabled = why != ""

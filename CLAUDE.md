@@ -319,6 +319,9 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   (uten frekvens: samme trekk som før); `mutate_genome` med `gene_rng_` (lagres, hashes). Egenskapene `sykelig` og `utholdende`
   har virkning (`t_sickly_`, `t_enduring_`). `people_data.gd` sender nå `trait` (før ga genene ingen egenskaper i spillet).
   Extension: genet har `phenotype`. Lagringsformat 24.
+  Livshistorie: `PersonLog` per person (`logs_`, lagres, hashes ikke): `done[JobKind]` (telles i `finish_work`), `carried[Good]`
+  (`count_carry` etter hvert tick), `build_ticks`, `walked`, `events` (`LifeKind`, legges inn med `life(id, kind, a)`). Ny
+  JobKind krever et navn i `kWork` i `get_life` (static_assert). GDScript: `show_life`, `show_graves`, `life_text`. Format 25.
   Vinduer (v0.45): bruk variablene i `valley_view` (`building_text`, `building_title`, `person_text`, `person_title`,
   `build_menu`, `build_bar`, `demolish_button`, `workers_row`, `windows_row`), ikke nodestier, i skript og tester.
   Byggvinduet: `UI/Building/VBox/{Header,Body/Inset/Text,Actions}`; knappene i `Actions` har fast plass. Byggeknapper

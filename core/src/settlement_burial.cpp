@@ -223,6 +223,7 @@ void Settlement::bury(int carrier, int corpse) {
         ++present;
     }
     events_.push_back({tick_, EventKind::Funeral, c.person, present});
+    life(c.person, LifeKind::Funeral, present);   // livshistorie
     end_job(carrier);
 }
 

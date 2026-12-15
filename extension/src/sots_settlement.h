@@ -89,6 +89,7 @@ public:
     String get_buy_cow_reason(int building_id) const;      // M21: "" om kua kan kjøpes
     Dictionary get_overview() const;
     Dictionary get_weather() const;                        // M10: {weather, dry_streak, rain_chance: [3]}
+    Dictionary get_life(int id) const;                     // livshistorie: arbeid, båret, hendelser
     Array get_corpses() const;
     Array get_work_priorities() const;                      // M24: [{id, name, priority}] i fast rekkefølge
     void set_work_priority(int kind, int priority);         // M24: kommando (0 av, 1 lav, 2 vanlig, 3 høy)

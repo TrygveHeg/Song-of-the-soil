@@ -38,6 +38,7 @@ int Settlement::add_person(Person p, float x, float y) {
     a.x = x;
     a.y = y;
     agents_.push_back(a);
+    logs_.emplace_back();   // livshistorie
     needs_.push_back(Needs{0.f, 1.f, 1.f});
     workplace_.push_back(-1);
     return static_cast<int>(founders_.people.size()) - 1;
@@ -115,6 +116,9 @@ void Settlement::give_birth(int mother) {
     founders_.people[mother].children.push_back(id);
     founders_.people[father].children.push_back(id);
     events_.push_back({tick_, EventKind::Birth, mother, id});
+    life(id, LifeKind::Born, mother);
+    life(mother, LifeKind::Child, id);
+    life(father, LifeKind::Child, id);
     ++births_year_;
 }
 
@@ -171,6 +175,8 @@ void Settlement::marry(int woman, int man) {
     founders_.people[woman].partner = man;
     founders_.people[man].partner = woman;
     events_.push_back({tick_, EventKind::Marriage, woman, man});
+    life(woman, LifeKind::Married, man);
+    life(man, LifeKind::Married, woman);
     const int hw = founders_.people[woman].household, hm = founders_.people[man].household;
     // Barn under arbeidsalder følger sin forelder (hennes og hans fra tidligere ekteskap)
     auto young = [&](int parent, int household) {

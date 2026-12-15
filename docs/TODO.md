@@ -25,7 +25,12 @@ Punkter Trygve noterte under spilletesting (desember 2026). Tas før neste milep
       fjøs), og går ikke gjennom hus eller ut i vann. Bare visning (`game/scripts/animals_layer.gd`); de står
       stille når spillet er på pause.
 
-- [ ] **Livshistorie for hver person.** Klikk på en person og få en utvidet liste over alt hen har gjort:
+- [x] **Livshistorie for hver person.** Klikk på en person og få en utvidet liste over alt hen har gjort:
       praktisk arbeid (hvor mange trær hen har hogget, hvor mange tonn stein hen har båret osv.) og andre
       hendelser, som familierelasjoner. Mest mulig. Det må også gå an å klikke på en død person på
       kirkegården og se det samme.
+      *Gjort:* knappen «Livshistorie» i personvinduet viser arbeid (trær felt, ruter sådd og høstet, ved kløyvd,
+      stein brutt, fangst, graver gravd, begravelser fulgt …), byggetimer, kilometer gått, alt hen har båret
+      (antall og omtrent hvor mange tonn) og hendelser med dato: ankomst, fødsel, giftermål, barn, arbeidsplasser,
+      dødsfall i familien, egen død og gravferd, flytting. Gravplassen har knappen «De gravlagte …» som åpner
+      livshistorien til hver gravlagt. Historien lagres (lagringsformat 25); eldre lagringer starter med tom historie.

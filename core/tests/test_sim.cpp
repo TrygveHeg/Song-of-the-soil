@@ -7115,6 +7115,43 @@ static void test_work_priority() {
     }
 }
 
+// Livshistorie: tellere for arbeid, båret og gått, hendelser, og at alt følger med lagringen
+static void test_life_log() {
+    PeopleData d = test_people_data();
+    SettlementParams p = calm_params(12);
+    p.start_goods = {60, 0, 900, 0};
+    const auto vp = share(forest_valley(160, 0.3, 4, 21));
+    Settlement s(vp, d, default_building_types(), 24, p);
+    CHECK(s.start(80, 80));
+    const int hut = make_done(s, "tommerhogst", 70, 80, 0);
+    s.command_set_workers(hut, 4);
+    for (int t = 0; t < 3000; ++t) s.step();
+    int felled = 0, timber = 0, arrived = 0, jobs = 0;
+    float walked = 0;
+    for (size_t i = 0; i < s.people().size(); ++i) {
+        const PersonLog& lg = s.life_log(static_cast<int>(i));
+        felled += lg.done[static_cast<int>(JobKind::Fell)];
+        timber += lg.carried[gi(Good::Timber)];
+        walked += lg.walked;
+        for (const LifeEvent& e : lg.events) {
+            arrived += e.kind == LifeKind::Arrived;
+            jobs += e.kind == LifeKind::Workplace;
+        }
+    }
+    std::printf("livshistorie: %d trær felt, %d stokker båret, %.0f ruter gått, %d ankomster, %d arbeidsplasser\n",
+                felled, timber, walked, arrived, jobs);
+    CHECK(felled > 0 && timber > 0 && walked > 100 && arrived == static_cast<int>(s.people().size()) && jobs >= 4);
+    const auto bytes = s.save();
+    std::string err;
+    auto l = Settlement::load(vp, d, default_building_types(), p, bytes.data(), bytes.size(), &err);
+    CHECK(l != nullptr);
+    if (l) {
+        CHECK(l->state_hash() == s.state_hash());
+        CHECK(l->life_log(0).done == s.life_log(0).done && l->life_log(0).carried == s.life_log(0).carried &&
+              l->life_log(0).events.size() == s.life_log(0).events.size() && l->life_log(0).walked == s.life_log(0).walked);
+    }
+}
+
 // M32: dominans, regionale frekvenser, mutasjoner, sykelig
 static void test_gene_system() {
     PeopleData d = test_people_data();
@@ -7411,6 +7448,7 @@ int main() {
     test_life_years();
     test_traits_from_genes();
     test_gene_system();
+    test_life_log();
     test_inherit_genome();
     test_birth();
     test_no_birth_without_bed();
