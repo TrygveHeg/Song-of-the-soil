@@ -32,7 +32,7 @@ func _ready() -> void:
 	continue_button.disabled = none
 	load_button.disabled = none
 	var version := str(ProjectSettings.get_setting("application/config/version", ""))
-	$Version.text = "Versjon " + version if version != "" else ""
+	$Version.text = "Version " + version if version != "" else ""
 	_fade_in()
 
 
@@ -67,7 +67,7 @@ func _make_new_page() -> void:
 	left.add_theme_constant_override("separation", 8)
 	row.add_child(left)
 	var title := Label.new()
-	title.text = "Nytt kart"
+	title.text = "New map"
 	title.add_theme_font_size_override("font_size", 28)
 	left.add_child(title)
 	var seed_row := HBoxContainer.new()
@@ -81,33 +81,33 @@ func _make_new_page() -> void:
 	seed_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	seed_row.add_child(seed_box)
 	var random := Button.new()
-	random.text = "Tilfeldig"
+	random.text = "Random"
 	random.pressed.connect(func():
 		seed_box.value = randi() % 1000000
 		make_preview_bg())
 	seed_row.add_child(random)
 	var names := SotsWorld.new().get_shape_names()
 	shape_pick = OptionButton.new()
-	shape_pick.add_item("Grunnform: fra seed")
+	shape_pick.add_item("Coastline: from seed")
 	for n in names:
 		shape_pick.add_item(n)
 	left.add_child(shape_pick)
 	lofoten_pick = OptionButton.new()
-	lofoten_pick.add_item("Øygruppe: fra seed")
-	lofoten_pick.add_item("Øygruppe: ja")
-	lofoten_pick.add_item("Øygruppe: nei")
+	lofoten_pick.add_item("Island chain: from seed")
+	lofoten_pick.add_item("Island chain: yes")
+	lofoten_pick.add_item("Island chain: no")
 	left.add_child(lofoten_pick)
 	var make := Button.new()
-	make.text = "Lag kart (forhåndsvisning)"
+	make.text = "Make map (preview)"
 	make.pressed.connect(make_preview_bg)
 	left.add_child(make)
 	preview_info = Label.new()
 	preview_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	preview_info.text = "Kartet kan ikke endres etter at spillet er startet."
+	preview_info.text = "The map cannot be changed once the game has started."
 	left.add_child(preview_info)
 	var start := Button.new()
 	start.name = "Start"
-	start.text = "Start spillet"
+	start.text = "Start game"
 	start.pressed.connect(func():
 		if _busy:
 			return
@@ -115,7 +115,7 @@ func _make_new_page() -> void:
 		start_new())
 	left.add_child(start)
 	var back := Button.new()
-	back.text = "Tilbake"
+	back.text = "Back"
 	back.pressed.connect(func(): show_new_page(false))
 	left.add_child(back)
 	preview = TextureRect.new()
@@ -156,7 +156,7 @@ func make_preview_bg() -> void:
 	var w: SotsWorld = await BG_TASK.run(self, func():
 		var nw := SotsWorld.new()
 		nw.generate(c["seed"], c["options"])
-		return nw, "Lager kontinentkartet")
+		return nw, "Making the continent map")
 	_busy = false
 	_show_preview(w, key)
 
@@ -168,10 +168,10 @@ func _show_preview(w: SotsWorld, key: String) -> void:
 	var i := _world.get_info()
 	var extra: Array = []
 	if i["lofoten"]:
-		extra.append("øygruppe")
+		extra.append("island chain")
 	extra.append_array(Array(i["features"]))
-	preview_info.text = "Grunnform: %s\nSpesialformer: %s\nStartsteder: %d\n\nKartet kan ikke endres etter at spillet er startet." % [
-		i["shape"], ", ".join(extra) if extra.size() > 0 else "ingen", _world.get_start_sites().size()]
+	preview_info.text = "Coastline: %s\nSpecial features: %s\nStarting sites: %d\n\nThe map cannot be changed once the game has started." % [
+		i["shape"], ", ".join(extra) if extra.size() > 0 else "none", _world.get_start_sites().size()]
 
 
 ## Starter spillet på kartet (lager det først om forhåndsvisningen mangler eller er utdatert)
@@ -191,7 +191,7 @@ func start_new() -> void:
 func continue_latest() -> void:
 	var latest := SaveGame.latest()
 	if latest.is_empty():
-		note.text = "Ingen lagringer ennå."
+		note.text = "No saves yet."
 		return
 	_open(latest)
 
@@ -206,7 +206,7 @@ func show_load_list() -> void:
 		b.pressed.connect(func(): _open(e))
 		load_list.add_child(b)
 	load_list.visible = load_list.get_child_count() > 0
-	note.text = "" if load_list.visible else "Ingen lagringer ennå."
+	note.text = "" if load_list.visible else "No saves yet."
 
 
 ## Kartvisningen tar over som aktiv scene og åpner lagringen i _ready; går det galt, blir menyen stående
@@ -216,7 +216,7 @@ func _open(info: Dictionary) -> void:
 	var tree := get_tree()
 	tree.root.add_child(map)
 	if not map.load_ok:
-		note.text = "Kunne ikke laste: %s." % map.load_error
+		note.text = "Could not load: %s." % map.load_error
 		tree.root.remove_child(map)
 		map.queue_free()
 		return

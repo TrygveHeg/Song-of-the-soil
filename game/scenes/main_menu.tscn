@@ -92,7 +92,7 @@ theme_override_constants/shadow_offset_x = 1
 theme_override_constants/shadow_offset_y = 2
 theme_override_fonts/font = SubResource("body_italic")
 theme_override_font_sizes/font_size = 24
-text = "En liten bygd. En lang vinter."
+text = "A small village. A long winter."
 
 [node name="Gap" type="Control" parent="Center/VBox"]
 custom_minimum_size = Vector2(0, 26)
@@ -103,25 +103,25 @@ mouse_filter = 2
 custom_minimum_size = Vector2(300, 48)
 layout_mode = 2
 size_flags_horizontal = 0
-text = "Nytt spill"
+text = "New game"
 
 [node name="Continue" type="Button" parent="Center/VBox"]
 custom_minimum_size = Vector2(300, 48)
 layout_mode = 2
 size_flags_horizontal = 0
-text = "Fortsett"
+text = "Continue"
 
 [node name="Load" type="Button" parent="Center/VBox"]
 custom_minimum_size = Vector2(300, 48)
 layout_mode = 2
 size_flags_horizontal = 0
-text = "Last inn"
+text = "Load"
 
 [node name="Quit" type="Button" parent="Center/VBox"]
 custom_minimum_size = Vector2(300, 48)
 layout_mode = 2
 size_flags_horizontal = 0
-text = "Avslutt"
+text = "Quit"
 
 [node name="Note" type="Label" parent="Center/VBox"]
 layout_mode = 2

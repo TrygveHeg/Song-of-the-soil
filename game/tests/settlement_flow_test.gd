@@ -783,7 +783,7 @@ func _initialize() -> void:
 	assert(map._valley_view == running and is_instance_valid(running) and not running.is_queued_for_deletion(),
 		"bygda som gikk ble kastet")
 	assert(running.settlement.get_tick() == s.get_tick())
-	assert(running.get_node("UI/Panel/VBox/Status").text.contains("Kunne ikke laste"))
+	assert(running.get_node("UI/Panel/VBox/Status").text.contains("Could not load"))
 	map.queue_free()
 	await process_frame
 	# … og fra hovedmenyen blir man i menyen med en melding
@@ -794,7 +794,7 @@ func _initialize() -> void:
 	await process_frame
 	assert(is_instance_valid(menu2) and menu2.is_inside_tree() and not menu2.is_queued_for_deletion(),
 		"hovedmenyen forsvant etter en mislykket lasting")
-	assert(menu2.get_node("Center/VBox/Note").text.contains("Kunne ikke laste"))
+	assert(menu2.get_node("Center/VBox/Note").text.contains("Could not load"))
 	menu2.queue_free()
 	await process_frame
 	# Nytt spill: kartet lages i hovedmenyen og følger med til kontinentkartet, som ikke kan endre det
