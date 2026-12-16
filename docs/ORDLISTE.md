@@ -1,0 +1,118 @@
+# Ordliste: engelsk spilltekst
+
+*v0.75, 16. desember 2026. All tekst spilleren ser, er på engelsk: enkel og nøytral, uten bestemt tidsepoke
+(ikke «medieval», ikke gammelmodig). Bruk ordene her, så samme ting heter likt overalt. Nøklene til venstre
+er id-ene i koden og JSON; de er norske og vises aldri.*
+
+## Norske ord som beholdes
+
+Disse er norske også i den engelske teksten. Første gang spilleren møter dem (byggehjelpen, hendelsen),
+forklares de kort.
+
+| Ord | Forklaring i spillet |
+|---|---|
+| seter | a summer farm in the outfields |
+| stabbur | a storehouse raised on posts |
+| hesje | a hay rack where the grass dries into hay |
+| skrei | spawning cod that come to the coast in winter |
+| dugnad | shared unpaid work for the settlement |
+
+Personnavn og patronymer (Olavsson, Olavsdotter) er norske.
+
+## Steder og regioner
+
+| Norsk | Engelsk |
+|---|---|
+| bygd | settlement |
+| datterbygd / morbygd | daughter settlement / mother settlement |
+| dal, nabodal | valley, neighbouring valley |
+| kontinentkart / dalkart | continent map / valley map |
+| Fjordlandet / Flatbygdene / Nordkysten | Fjordland / Lowlands / North Coast |
+| nabolandet | the neighbouring land |
+| tomt, byggetomt | plot, building site |
+| rute | tile |
+| utmark | outfields |
+
+## Bygg (`buildings.json`, id → navn)
+
+| id | Engelsk | id | Engelsk |
+|---|---|---|---|
+| lager | Stockpile | jegerbu | Hunter's hut |
+| tommerhogst | Woodcutter's camp | linaker | Flax field |
+| tommerhus | Log house | vevstue | Weaving house |
+| aker | Field | sauefjos | Sheep shed |
+| vedskjul | Woodshed | skjerp | Test pit |
+| steinbrudd | Quarry | naust | Boathouse |
+| kornlave | Granary | geitefjos | Goat shed |
+| stabbur | Stabbur | grisehus | Pigsty |
+| slatteng | Hay meadow | stall | Stable |
+| fjos | Cowshed | handelsbu | Trading post |
+| hesje | Hesje | kirke | Church |
+| seter | Seter | vaningshus | Farmhouse |
+| bro | Bridge | potetaker | Potato field |
+| fiskebu | Fishing hut | smie | Smithy |
+| flomvoll | Flood bank | skolestue | Schoolhouse |
+| skredvoll | Slide wall | tingstue | Assembly hall |
+| utforskerbu | Explorer's hut | gravplass | Graveyard |
+| kvernhus | Watermill | sagbruk | Sawmill |
+| malmgrop | Ore pit | blesterovn | Bloomery |
+
+Oppgraderinger: Roof over, Sawhorse, Loft room, Dairy, Double millstones, Frame saw, Second loom, Two boats,
+Tower and bell. Byggevalg: Foundation, Stone walls, Two storeys, Plank cladding, Manure cellar, Manure pit,
+Root cellar, Gallery, Fireplace, Loft room, Privy, Change roof (Turf roof / Shingle roof), Stone fence,
+Drainage, Stone clearing, Grain racks, Hayloft, Barn bridge, Calving pen, Threshing barn, Drying loft,
+Upgrade, Decoration and rose painting, Quick building.
+
+## Varer (`goods.json`, id → navn)
+
+tommer Timber · ved Firewood · korn Grain · stein Stone · hoy Hay · ost Cheese · gras Grass · fisk Fish ·
+mel Flour · bord Planks · myrmalm Bog ore · jern Iron · kjott Meat · lin Flax · klaer Clothes · ull Wool ·
+skinn Hides · glass Glass · ovn Stove · slamaskin Mower · poteter Potatoes. Penger: coins.
+
+## Dyr
+
+ku cow/cows · sau sheep · geit goat/goats · gris pig/pigs · hest horse/horses · kalv calf · lam lamb ·
+kje kid · smågris piglet · føll foal. Buføring/heimføring: «Up to the seter» / «Home from the seter».
+
+## Folk og samfunn
+
+| Norsk | Engelsk |
+|---|---|
+| nybygger | settler |
+| husstand / husholdning | household |
+| innerst | lodger |
+| bonde / husmann | farmer / cottar |
+| tinget, bygdelov | the assembly, settlement law |
+| fattigkasse / kirkeplikt | poor relief / church duty |
+| kjøpmannen | the merchant |
+| utforsker | explorer |
+| budeie | dairymaid |
+| humør, sorg | mood, grieving |
+| egenskaper / gener | traits / genes |
+
+Egenskaper: Strong, Enduring, Handy, Frugal, Hardy, Short-lived, Stubborn, Sickly.
+Gener: Strength, Health, Lifespan, Handiness, Temper, Endurance, Frugality, Inherited weakness, Hair colour,
+Eye colour (dark/fair/red hair, brown/blue eyes).
+
+## Tid, vær og natur
+
+| Norsk | Engelsk |
+|---|---|
+| vår / sommer / høst / vinter | spring / summer / autumn / winter |
+| godt år / vanlig år / uår | good year / normal year / bad year |
+| tørt / regn / snø | dry / rain / snow |
+| varsel | forecast |
+| vårflom / regnflom / stormflo | spring flood / flood after the rain / storm surge |
+| snøskred / jordskred / steinskred | avalanche / landslide / rockfall |
+| flomfare / rasfare | flood risk / avalanche risk |
+| vekstsesong | growing season |
+| frostfri | frost-free |
+| brakk / sådd / moden | fallow / sown / ripe |
+| fiskebank / gyteplass | fishing bank / spawning ground |
+
+Dødsårsaker: hunger, cold, hunger and cold, old age, moved away, avalanche, landslide, rockfall.
+Retninger: north, northeast, east, southeast, south, southwest, west, northwest.
+
+## Stavemåte
+
+Britisk der det er forskjell: colour, neighbour, favour, storey. Tall med punktum som desimaltegn (1.5).

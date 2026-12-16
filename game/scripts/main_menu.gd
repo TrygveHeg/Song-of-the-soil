@@ -90,7 +90,8 @@ func _make_new_page() -> void:
 	shape_pick = OptionButton.new()
 	shape_pick.add_item("Coastline: from seed")
 	for n in names:
-		shape_pick.add_item(n)
+		shape_pick.add_item(Words.shape(n))
+		shape_pick.set_item_metadata(shape_pick.item_count - 1, n)
 	left.add_child(shape_pick)
 	lofoten_pick = OptionButton.new()
 	lofoten_pick.add_item("Island chain: from seed")
@@ -129,7 +130,7 @@ func _make_new_page() -> void:
 func chosen() -> Dictionary:
 	var opts := {}
 	if shape_pick.selected > 0:
-		opts["shape"] = shape_pick.get_item_text(shape_pick.selected)
+		opts["shape"] = String(shape_pick.get_item_metadata(shape_pick.selected))
 	if lofoten_pick.selected > 0:
 		opts["lofoten"] = lofoten_pick.selected == 1
 	return {"seed": int(seed_box.value), "options": opts}
@@ -169,9 +170,9 @@ func _show_preview(w: SotsWorld, key: String) -> void:
 	var extra: Array = []
 	if i["lofoten"]:
 		extra.append("island chain")
-	extra.append_array(Array(i["features"]))
+	extra.append_array(Words.features(Array(i["features"])))
 	preview_info.text = "Coastline: %s\nSpecial features: %s\nStarting sites: %d\n\nThe map cannot be changed once the game has started." % [
-		i["shape"], ", ".join(extra) if extra.size() > 0 else "none", _world.get_start_sites().size()]
+		Words.shape(i["shape"]), ", ".join(extra) if extra.size() > 0 else "none", _world.get_start_sites().size()]
 
 
 ## Starter spillet på kartet (lager det først om forhåndsvisningen mangler eller er utdatert)

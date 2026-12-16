@@ -118,11 +118,11 @@ static func fill_legend(box: VBoxContainer, o: Array, names: PackedStringArray =
 	var lo := Label.new()
 	var hi := Label.new()
 	var unit_frac: bool = is_equal_approx(float(o[2]), 0.0) and is_equal_approx(float(o[3]), 1.0)
-	lo.text = "lite" if unit_frac else _num(float(o[2]))
-	hi.text = "mye" if unit_frac else _num(float(o[3])) + " eller mer"
+	lo.text = "little" if unit_frac else _num(float(o[2]))
+	hi.text = "much" if unit_frac else _num(float(o[3])) + " or more"
 	if style == "ja_nei":
-		lo.text = "nei"
-		hi.text = "ja"
+		lo.text = "no"
+		hi.text = "yes"
 	for l in [lo, hi]:
 		l.add_theme_font_size_override("font_size", 12)
 	lo.size_flags_horizontal = Control.SIZE_EXPAND_FILL

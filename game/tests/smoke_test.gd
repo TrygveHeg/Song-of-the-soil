@@ -37,7 +37,7 @@ func _init() -> void:
 	assert(s.start(v, 500, 500, PeopleData.load_all(), 2))   # frø uten dødsfall de første 1000 tick (testen krever ingen sorg)
 	# M5: varer, årstid, behov
 	assert(s.get_stock_totals()["korn"] == 900 and s.get_stock_totals()["ved"] == 40)
-	assert(s.get_calendar()["season"] == "vår" and s.get_calendar()["season_day"] == 0)
+	assert(s.get_calendar()["season"] == "spring" and s.get_calendar()["season_day"] == 0)
 	assert(s.get_needs().size() == 50)
 	assert(s.get_alive_count() == 50 and not s.is_game_over())
 	var p_needs: Dictionary = s.get_person(0)
@@ -65,7 +65,7 @@ func _init() -> void:
 	assert(s.get_place_reason("aker", -5, -5) != "")
 	# M11: størrelsesgrenser og bygg i valgt størrelse
 	assert(s.get_building_types()[0]["min_w"] == 4 and s.get_building_types()[0]["max_w"] == 10)
-	assert(s.get_place_reason("tommerhus", 0, 0, 9, 9) == "ugyldig størrelse")
+	assert(s.get_place_reason("tommerhus", 0, 0, 9, 9) == "invalid size")
 	# M12: setra står i utmarka
 	assert(s.get_building_types()[11]["id"] == "seter" and s.get_building_types()[11]["seter"])
 	assert(s.get_building_types()[12]["id"] == "bro" and s.get_building_types()[12]["bridge"])   # M13
@@ -110,7 +110,7 @@ func _init() -> void:
 	assert(share > 0.0 and share < 1.0)
 	assert(s.get_known_deposits().size() <= v.get_deposits().size())
 	var near: String = s.get_place_reason("seter", s.get_origin().x + 5, s.get_origin().y)
-	assert(near.begins_with("for nær bygda"), near)
+	assert(near.begins_with("too close to the settlement"), near)
 	var bc: Dictionary = s.get_build_cost("tommerhus", 4, 4, true)
 	assert(bc["timber"] == 36 and bc["stone"] == 8 and bc["work"] == 1147, str(bc))
 	assert(s.get_building_types()[2]["foundation_ok"] and not s.get_building_types()[0]["foundation_ok"])
@@ -157,7 +157,7 @@ func _init() -> void:
 	# M10: vær og hesjer
 	var wx: Dictionary = s.get_weather()
 	assert(wx.has("weather") and wx.has("dry_streak") and wx.has("rain_chance"), str(wx))
-	assert(wx["weather"] in ["tørt", "regn", "snø"])
+	assert(wx["weather"] in ["dry", "rain", "snow"])
 	var rc: Array = wx["rain_chance"]
 	assert(rc.size() == 3)
 	for c in rc:
@@ -182,7 +182,7 @@ func _init() -> void:
 		guard_types += 1 if t.get("guard", "") != "" else 0
 	assert(guard_types == 2)
 	var yr: Dictionary = s.get_year()   # M18: første året er vanlig
-	assert(yr["kind"] == "vanlig år" and yr["sow_start"] == 20 and yr["frost_shift"] == 0 and ov["year_kind"] == 1)
+	assert(yr["kind"] == "normal year" and yr["sow_start"] == 20 and yr["frost_shift"] == 0 and ov["year_kind"] == 1)
 	assert(b0.has("hay_rack") and b0.has("dryness") and b0.has("ready"))
 	assert(s.get_demolish_reason(0) != "")
 	assert(s.get_demolish_reason(99) != "")
@@ -216,7 +216,7 @@ func _init() -> void:
 	s.step(40)   # arbeidere fordeles med jevne mellomrom (assign_interval)
 	var titled := false
 	for i in s.get_person_count():
-		titled = titled or String(s.get_person(i)["job"]).begins_with("slåttekar på")
+		titled = titled or String(s.get_person(i)["job"]).begins_with("mower at ")
 	assert(titled, "ingen slåttekar")
 	w.generate(42, {})
 	assert(w.get_info()["shape"] == info["shape"])  # deterministisk

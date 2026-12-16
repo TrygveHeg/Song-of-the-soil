@@ -10,9 +10,9 @@ namespace sots {
 const char* policy_name(Policy p) {
     switch (p) {
         case Policy::Dugnad: return "dugnad";
-        case Policy::PoorRelief: return "fattigkasse";
-        case Policy::ChurchDuty: return "kirkeplikt";
-        default: return "ingen";
+        case Policy::PoorRelief: return "poor relief";
+        case Policy::ChurchDuty: return "church duty";
+        default: return "none";
     }
 }
 

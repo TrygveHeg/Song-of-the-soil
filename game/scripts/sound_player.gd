@@ -74,13 +74,13 @@ func ambience_target() -> Dictionary:
 		season = String(view.settlement.get_calendar()["season"])
 		weather = String(view.settlement.get_weather()["weather"])
 	match season:
-		"vinter":
+		"winter":
 			t["vinter"] = 1.0
-		"sommer":
+		"summer":
 			t["sommer"] = 1.0
 		_:
 			t["vind"] = 1.0
-	if weather == "regn":
+	if weather == "rain":
 		t["regn"] = 1.0
 		for k in ["vind", "vinter", "sommer"]:
 			t[k] *= 0.5

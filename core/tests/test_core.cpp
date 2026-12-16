@@ -175,7 +175,7 @@ static void test_playability() {
         int banks = 0, skrei = 0;
         for (auto& f : w.fish_features) {
             CHECK(w.ocean(f.x, f.y) && w.playable(f.x, f.y));
-            (f.type == "fiskebank" ? banks : skrei)++;
+            (f.type == "fishing bank" ? banks : skrei)++;
         }
         CHECK(banks >= 9 && banks <= 14);
         CHECK(skrei >= 1 && skrei <= 5);

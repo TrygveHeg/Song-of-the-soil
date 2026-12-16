@@ -1121,8 +1121,8 @@ int Settlement::person_at(float x, float y, float radius) const {
 }
 
 const char* work_kind_name(WorkKind w) {
-    static const char* names[] = {"Begravelse", "Ved til husene", "Korn fra åkrene", "Høy fra hesjene", "Byggevarer",
-                                  "Bygging", "Vedlikehold", "Rydding", "Varer til lager"};
+    static const char* names[] = {"Burials", "Firewood to the houses", "Grain from the fields", "Hay from the hesjes", "Building materials",
+                                  "Building", "Maintenance", "Clearing", "Goods to store"};
     static_assert(sizeof(names) / sizeof(names[0]) == kWorkKinds, "ett navn per slag");
     const int i = static_cast<int>(w);
     return i >= 0 && i < kWorkKinds ? names[i] : "";

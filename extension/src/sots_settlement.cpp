@@ -25,21 +25,21 @@ int option_bit(const String& n) {
 namespace {
 std::string utf8(const String& s) { return s.utf8().get_data(); }
 String gstr(const std::string& s) { return String::utf8(s.c_str()); }
-const char* kStateNames[] = {"ledig", "venter på vei", "går", "arbeider", "død"};
-const char* kSeasonNames[] = {"vår", "sommer", "høst", "vinter"};
+const char* kStateNames[] = {"idle", "waiting for a path", "walking", "working", "dead"};
+const char* kSeasonNames[] = {"spring", "summer", "autumn", "winter"};
 const int kSeasonStart[] = {0, 60, 150, 210};
-const char* kSeasonEvents[] = {"Våren er kommet", "Sommeren er kommet", "Høsten er kommet", "Vinteren er kommet"};
+const char* kSeasonEvents[] = {"Spring has come", "Summer has come", "Autumn has come", "Winter has come"};
 // M37: nabodalenes retninger (som kNeighbourDx/Dy)
-const char* kDirNames[] = {"nord", "nordøst", "øst", "sørøst", "sør", "sørvest", "vest", "nordvest"};
-const char* kDeathCauses[] = {"", "sult", "kulde", "sult og kulde", "alderdom", "flyttet", "snøskred", "jordskred", "steinskred"};   // M36   // M16: flyttet, M17: snøskred
+const char* kDirNames[] = {"north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"};
+const char* kDeathCauses[] = {"", "hunger", "cold", "hunger and cold", "old age", "moved away", "avalanche", "landslide", "rockfall"};   // M36   // M16: flyttet, M17: snøskred
 const char* kGoodKeys[] = {"tommer", "ved", "korn", "stein", "hoy", "ost", "gras", "fisk", "mel", "bord", "myrmalm", "jern", "kjott", "lin", "klaer", "ull", "skinn", "glass", "ovn", "slamaskin", "poteter"};
 // M35: dyreartene (sots::Animal): nøkkel, entall, flertall, unge (entall/flertall), bygg
 const char* kAnimalKeys[] = {"ku", "sau", "geit", "gris", "hest"};
-const char* kAnimalOne[] = {"en ku", "en sau", "ei geit", "en gris", "en hest"};
-const char* kAnimalMany[] = {"kyr", "sauer", "geiter", "griser", "hester"};
-const char* kYoungOne[] = {"En kalv", "Et lam", "Et kje", "En smågris", "Et føll"};
-const char* kYoungMany[] = {" kalver", " lam", " kje", " smågriser", " føll"};
-const char* kBarnNames[] = {"Fjøset", "Sauefjøset", "Geitefjøset", "Grisehuset", "Stallen"};
+const char* kAnimalOne[] = {"a cow", "a sheep", "a goat", "a pig", "a horse"};
+const char* kAnimalMany[] = {"cows", "sheep", "goats", "pigs", "horses"};
+const char* kYoungOne[] = {"A calf", "A lamb", "A kid", "A piglet", "A foal"};
+const char* kYoungMany[] = {" calves", " lambs", " kids", " piglets", " foals"};
+const char* kBarnNames[] = {"The cowshed", "The sheep shed", "The goat shed", "The pigsty", "The stable"};
 static_assert(sizeof(kGoodKeys) / sizeof(kGoodKeys[0]) == sots::kGoodCount, "én nøkkel per vare");
 // Varselgrenser for varsellinja og fargene: sulten/fryser før helsen faller
 constexpr float kHungryAt = 0.9f, kFreezingAt = 0.25f;
@@ -179,12 +179,12 @@ bool SotsSettlement::found_daughter(const Ref<SotsValley>& valley, int x, int y,
 }
 
 String SotsSettlement::get_daughter_reason(bool known_by_land, bool by_sea) const {   // M38
-    if (!ready()) return String::utf8("ingen bygd");
+    if (!ready()) return String::utf8("no settlement");
     switch (sim_->daughter_problem(known_by_land, by_sea)) {
         case 0: return "";
-        case 1: return String::utf8("bygda trenger minst ") + String::num_int64(sim_->params().daughter_min_mother) + " innbyggere";
-        case 2: return String::utf8("dalen er ukjent – send utforskeren på langtur, eller bygg naust og velg en dal ved havet");
-        default: return String::utf8("sjøveien krever et ferdig naust i bygda");
+        case 1: return String::utf8("the settlement needs at least ") + String::num_int64(sim_->params().daughter_min_mother) + " inhabitants";
+        case 2: return String::utf8("the valley is unknown – send the explorer on a long trip, or build a boathouse and choose a valley by the sea");
+        default: return String::utf8("the sea route needs a finished boathouse in the settlement");
     }
 }
 
@@ -203,7 +203,7 @@ void SotsSettlement::demolish(int building_id) {
 }
 
 String SotsSettlement::get_demolish_reason(int building_id) const {
-    if (!ready()) return String::utf8("Ingen bygd");
+    if (!ready()) return String::utf8("No settlement");
     return String::utf8(sim_->demolish_block_reason(building_id).c_str());
 }
 
@@ -213,17 +213,17 @@ void SotsSettlement::buy_cow(int building_id) {
 }
 
 String SotsSettlement::get_buy_cow_reason(int building_id) const {
-    if (!ready()) return String::utf8("Ingen bygd");
+    if (!ready()) return String::utf8("No settlement");
     const bool valid = building_id >= 0 && building_id < static_cast<int>(sim_->buildings().size());
     const sots::BuildingType* bt = valid ? &sim_->building_types()[sim_->buildings()[building_id].type] : nullptr;
     const int k = bt ? static_cast<int>(bt->animal) : 0;   // M31, M35: dyrearten
     switch (sim_->buy_cow_problem(building_id)) {
         case 0: return String();
-        case 2: return String::utf8(kBarnNames[k]) + String::utf8(" er fullt");
-        case 3: return String::utf8("For lite korn på lager (trenger ") +
+        case 2: return String::utf8(kBarnNames[k]) + String::utf8(" is full");
+        case 3: return String::utf8("Not enough grain in store (needs ") +
                        String::num_int64(bt ? sim_->animal_price(*bt) : sim_->params().cow_price) + ")";
-        case 4: return String::utf8("Ingen ") + String::utf8(kAnimalMany[k]) + String::utf8(" til salgs om vinteren");
-        default: return String::utf8("Bare et ferdig fjøs kan kjøpe kyr");
+        case 4: return String::utf8("No ") + String::utf8(kAnimalMany[k]) + String::utf8(" for sale in winter");
+        default: return String::utf8("Only a finished cowshed can buy cows");
     }
 }
 
@@ -365,7 +365,7 @@ Array SotsSettlement::get_corpses() const {
 
 Dictionary SotsSettlement::get_weather() const {
     Dictionary d;
-    static const char* kWeather[] = {"tørt", "regn", "snø"};
+    static const char* kWeather[] = {"dry", "rain", "snow"};
     const int w = ready() ? static_cast<int>(sim_->weather()) : 0;
     d["weather"] = String::utf8(kWeather[w]);
     d["dry_streak"] = ready() ? sim_->dry_streak() : 0;
@@ -497,7 +497,7 @@ PackedByteArray SotsSettlement::save_state() const {
 bool SotsSettlement::load_state(const Ref<SotsValley>& valley, const Dictionary& data, const PackedByteArray& bytes) {
     load_error_ = "";
     if (valley.is_null()) {
-        load_error_ = String::utf8("mangler dal");
+        load_error_ = String::utf8("no valley");
         return false;
     }
     // Navnene leses inn i kopier: en mislykket lasting skal ikke røre bosettingen som går
@@ -506,7 +506,7 @@ bool SotsSettlement::load_state(const Ref<SotsValley>& valley, const Dictionary&
     sots::PeopleData pd;
     std::vector<sots::BuildingType> types;
     std::vector<sots::GoodType> goods;
-    std::string error = "ugyldige data";
+    std::string error = "invalid data";
     std::unique_ptr<sots::Settlement> sim;
     if (parse_data(data, pd, types, goods))
         sim = sots::Settlement::load(valley->get_shared(), pd, std::move(types), sots::SettlementParams(), bytes.ptr(),
@@ -795,13 +795,13 @@ Dictionary SotsSettlement::get_life(int id) const {
     if (!ready() || id < 0 || id >= get_person_count()) return d;
     const sots::PersonLog& lg = sim_->life_log(id);
     static const char* kWork[] = {
-        "", "Bører levert til lager", "Stokker plukket opp", "Trær felt", "Bører til byggeplasser", "Byggeøkter",
-        "Trær og steinblokker ryddet", "Bører til lager", "Måltider", "Ganger varmet seg", "Ruter sådd", "Ruter høstet",
-        "Bører fra åker og stakk", "Stokker hentet til vedskjulet", "Ganger kløyvd ved", "Bører ved til husene",
-        "Ganger brutt stein eller malm", "Bører høy til fjøset", "Ganger melket og ystet", "Bører gras hengt på hesja",
-        "Reparasjoner", "Fangstturer (fiske og jakt)", "Områder utforsket", "Graver gravd", "Begravelser fulgt",
-        "Bører møkk til åkeren", "Bører til kvern, sag og vevstue", "Ganger malt, saget, smidd eller vevd",
-        "Bører korn flyttet til kornlåven", "Glassruter og ovner satt inn"};
+        "", "Loads delivered to store", "Logs picked up", "Trees felled", "Loads to building sites", "Building shifts",
+        "Trees and boulders cleared", "Loads to store", "Meals", "Times warmed up", "Tiles sown", "Tiles harvested",
+        "Loads from fields and stacks", "Logs fetched to the woodshed", "Times split firewood", "Loads of firewood to houses",
+        "Times broke stone or ore", "Loads of hay to the cowshed", "Times milked and made cheese", "Loads of grass hung on the hesje",
+        "Repairs", "Catching trips (fishing and hunting)", "Areas explored", "Graves dug", "Funerals attended",
+        "Loads of manure to the fields", "Loads to mill, saw and loom", "Times milled, sawed, smelted or wove",
+        "Loads of grain moved to the granary", "Window panes and stoves fitted"};
     static_assert(sizeof(kWork) / sizeof(kWork[0]) == sots::kJobKindCount, "ett navn per JobKind");
     Array work;
     for (int k = 1; k < sots::kJobKindCount; ++k) {
@@ -818,7 +818,7 @@ Dictionary SotsSettlement::get_life(int id) const {
     d["carried"] = carried;
     d["build_hours"] = lg.build_ticks * 24.0 / sim_->ticks_per_day();
     d["walked_tiles"] = lg.walked;
-    static const char* kSeason[] = {"vår", "sommer", "høst", "vinter"};
+    static const char* kSeason[] = {"spring", "summer", "autumn", "winter"};
     Array events;
     for (const sots::LifeEvent& e : lg.events) {
         Dictionary ev;
@@ -827,8 +827,8 @@ Dictionary SotsSettlement::get_life(int id) const {
         const int season = day < 60 ? 0 : day < 150 ? 1 : day < 210 ? 2 : 3;
         const int season_start[] = {0, 60, 150, 210};
         ev["tick"] = e.tick;
-        ev["date"] = String::utf8((std::string("År ") + std::to_string(e.tick / sots::kTicksPerYear + 1) + ", " +
-                                   kSeason[season] + " dag " + std::to_string(day - season_start[season] + 1)).c_str());
+        ev["date"] = String::utf8((std::string("Year ") + std::to_string(e.tick / sots::kTicksPerYear + 1) + ", " +
+                                   kSeason[season] + " day " + std::to_string(day - season_start[season] + 1)).c_str());
         auto name = [&](int p) -> String {
             if (p < 0 || p >= get_person_count()) return String("?");
             const sots::Person& q = sim_->people()[p];
@@ -836,21 +836,21 @@ Dictionary SotsSettlement::get_life(int id) const {
         };
         String text;
         switch (e.kind) {
-            case sots::LifeKind::Arrived: text = String::utf8("Kom til dalen som nybygger"); break;
-            case sots::LifeKind::Born: text = String::utf8("Født, barn av ") + name(e.a); break;
-            case sots::LifeKind::Married: text = String::utf8("Giftet seg med ") + name(e.a); break;
-            case sots::LifeKind::Child: text = String::utf8("Fikk barnet ") + name(e.a); break;
-            case sots::LifeKind::Workplace: text = String::utf8("Begynte å arbeide ved ") + building_label(e.a); break;
-            case sots::LifeKind::LostKin: text = String::utf8("Mistet ") + name(e.a); break;
-            case sots::LifeKind::Widowed: text = String::utf8("Ble enke/enkemann etter ") + name(e.a); break;
+            case sots::LifeKind::Arrived: text = String::utf8("Came to the valley as a settler"); break;
+            case sots::LifeKind::Born: text = String::utf8("Born, child of ") + name(e.a); break;
+            case sots::LifeKind::Married: text = String::utf8("Married ") + name(e.a); break;
+            case sots::LifeKind::Child: text = String::utf8("Had a child, ") + name(e.a); break;
+            case sots::LifeKind::Workplace: text = String::utf8("Started work at ") + building_label(e.a); break;
+            case sots::LifeKind::LostKin: text = String::utf8("Lost ") + name(e.a); break;
+            case sots::LifeKind::Widowed: text = String::utf8("Widowed by the death of ") + name(e.a); break;
             case sots::LifeKind::Died:
-                text = String::utf8("Døde av ") + String::utf8(kDeathCauses[std::clamp(e.a, 0, 6)]);
+                text = String::utf8("Died of ") + String::utf8(kDeathCauses[std::clamp(e.a, 0, 6)]);
                 break;
             case sots::LifeKind::Funeral:
-                text = String::utf8("Gravlagt, ") + String::num_int64(e.a) + String::utf8(" fulgte");
+                text = String::utf8("Buried, ") + String::num_int64(e.a) + String::utf8(" mourners");
                 break;
-            case sots::LifeKind::Emigrated: text = String::utf8("Flyttet fra bygda"); break;
-            case sots::LifeKind::Immigrated: text = String::utf8("Flyttet til bygda"); break;
+            case sots::LifeKind::Emigrated: text = String::utf8("Moved away from the settlement"); break;
+            case sots::LifeKind::Immigrated: text = String::utf8("Moved to the settlement"); break;
         }
         ev["text"] = text;
         events.push_back(ev);
@@ -894,7 +894,7 @@ Dictionary SotsSettlement::get_person(int id) const {
     d["name"] = gstr(p.first_name + " " + p.patronym);
     d["first_name"] = gstr(p.first_name);
     d["patronym"] = gstr(p.patronym);
-    d["sex"] = p.sex == sots::Sex::Male ? "mann" : "kvinne";
+    d["sex"] = p.sex == sots::Sex::Male ? "man" : "woman";
     d["age"] = sim_->life_age(id);
     d["pregnant"] = sim_->pregnant(id);
     d["stunted"] = p.stunted;
@@ -930,7 +930,7 @@ Dictionary SotsSettlement::get_person(int id) const {
     d["state"] = String::utf8(kStateNames[static_cast<int>(a.state)]);
     d["job"] = job_text(id);
     d["task"] = task_text(id);
-    d["class"] = String::utf8(sim_->household_class(p.household) == sots::HouseholdClass::Farmer ? "bonde" : "husmann");   // M40
+    d["class"] = String::utf8(sim_->household_class(p.household) == sots::HouseholdClass::Farmer ? "farmer" : "cottar");   // M40
     d["carrying"] = a.carry;
     d["carrying_good"] = a.carry > 0 ? good_name(static_cast<int>(a.carry_good)) : String();
     d["target"] = Vector2i(a.tx, a.ty);
@@ -970,27 +970,27 @@ PackedStringArray SotsSettlement::get_mood_reasons(int id) const {
     PackedStringArray reasons;
     for (const sots::MoodPart& m : sim_->mood_parts(id)) {
         switch (m.reason) {
-            case sots::MoodReason::House: reasons.push_back(String::utf8("har hus")); break;
-            case sots::MoodReason::NoHouse: reasons.push_back(String::utf8("uten hus")); break;
-            case sots::MoodReason::Hungry: reasons.push_back(String::utf8("sulten")); break;
-            case sots::MoodReason::Cold: reasons.push_back(String::utf8("fryser")); break;
-            case sots::MoodReason::Variety: reasons.push_back(String::utf8("variert kost")); break;
+            case sots::MoodReason::House: reasons.push_back(String::utf8("has a house")); break;
+            case sots::MoodReason::NoHouse: reasons.push_back(String::utf8("no house")); break;
+            case sots::MoodReason::Hungry: reasons.push_back(String::utf8("hungry")); break;
+            case sots::MoodReason::Cold: reasons.push_back(String::utf8("cold")); break;
+            case sots::MoodReason::Variety: reasons.push_back(String::utf8("varied food")); break;
             case sots::MoodReason::Grief:
-                reasons.push_back(grief_for.is_empty() ? String::utf8("i sorg") : String::utf8("i sorg etter ") + grief_for);
+                reasons.push_back(grief_for.is_empty() ? String::utf8("grieving") : String::utf8("grieving for ") + grief_for);
                 break;
-            case sots::MoodReason::Corpses: reasons.push_back(String::utf8("lik råtner i bygda")); break;   // M23
+            case sots::MoodReason::Corpses: reasons.push_back(String::utf8("bodies rotting in the settlement")); break;   // M23
             case sots::MoodReason::Church:   // M40
-                reasons.push_back(String::utf8(m.value > 0 ? "kirke i nærheten" : "lang kirkevei (kirkeplikt)"));
+                reasons.push_back(String::utf8(m.value > 0 ? "church nearby" : "long way to church (church duty)"));
                 break;
-            case sots::MoodReason::Windows: reasons.push_back(String::utf8("lyse vinduer")); break;   // M42
-            case sots::MoodReason::Smoke: reasons.push_back(String::utf8("røyk i stua (åpen grue)")); break;
-            case sots::MoodReason::FineHouse: reasons.push_back(String::utf8("fint hus")); break;
+            case sots::MoodReason::Windows: reasons.push_back(String::utf8("bright windows")); break;   // M42
+            case sots::MoodReason::Smoke: reasons.push_back(String::utf8("smoke in the house (open hearth)")); break;
+            case sots::MoodReason::FineHouse: reasons.push_back(String::utf8("fine house")); break;
             case sots::MoodReason::Gallery: reasons.push_back(String::utf8("svalgang")); break;   // M45
             case sots::MoodReason::Privy: reasons.push_back(String::utf8("utedo")); break;
-            case sots::MoodReason::Decor: reasons.push_back(String::utf8("pynt og rosemaling i grenda")); break;
+            case sots::MoodReason::Decor: reasons.push_back(String::utf8("decoration and rose painting nearby")); break;
             case sots::MoodReason::Policy:
-                reasons.push_back(String::utf8("bygdeloven: ") + String::utf8(sots::policy_name(sim_->policy())) +
-                                  String::utf8(m.value > 0 ? " (tjener på den)" : " (taper på den)"));
+                reasons.push_back(String::utf8("settlement law: ") + String::utf8(sots::policy_name(sim_->policy())) +
+                                  String::utf8(m.value > 0 ? " (gains from it)" : " (loses from it)"));
                 break;
         }
     }
@@ -1038,116 +1038,116 @@ String SotsSettlement::good_name(int g) const {
 }
 
 String SotsSettlement::job_text(int id) const {
-    if (sim_->people()[id].dead) return String::utf8("død");
+    if (sim_->people()[id].dead) return String::utf8("dead");
     int wp = sim_->workplace(id);
     if (wp >= 0) {
         const sots::BuildingType& t = sim_->building_types()[sim_->buildings()[wp].type];
-        if (t.meadow) return String::utf8("slåttekar på ") + building_label(wp);
-        if (t.field) return String::utf8("åkerarbeider på ") + building_label(wp);
-        if (t.firewood_per_timber > 0) return String::utf8("vedhugger ved ") + building_label(wp);
-        if (t.quarry) return String::utf8("steinhogger ved ") + building_label(wp);
-        if (t.fishery) return String::utf8("fisker ved ") + building_label(wp);   // M14
-        if (t.mill) return String::utf8("møller ved ") + building_label(wp);   // M26
-        if (t.explorer) return String::utf8("utforsker ved ") + building_label(wp);   // M22
-        if (t.seter) return String::utf8("budeie ved ") + building_label(wp);   // M12
-        if (t.cows_capacity > 0) return String::utf8("fjøsarbeider ved ") + building_label(wp);
-        return String::utf8("tømmerhogger ved ") + building_label(wp);
+        if (t.meadow) return String::utf8("mower at ") + building_label(wp);
+        if (t.field) return String::utf8("field worker at ") + building_label(wp);
+        if (t.firewood_per_timber > 0) return String::utf8("woodcutter at ") + building_label(wp);
+        if (t.quarry) return String::utf8("stonecutter at ") + building_label(wp);
+        if (t.fishery) return String::utf8("fisher at ") + building_label(wp);   // M14
+        if (t.mill) return String::utf8("miller at ") + building_label(wp);   // M26
+        if (t.explorer) return String::utf8("explorer at ") + building_label(wp);   // M22
+        if (t.seter) return String::utf8("dairymaid at ") + building_label(wp);   // M12
+        if (t.cows_capacity > 0) return String::utf8("cowhand at ") + building_label(wp);
+        return String::utf8("lumberjack at ") + building_label(wp);
     }
-    if (sim_->can_work(id)) return "arbeidsfolk";
-    return sim_->life_age(id) < 15 ? "barn" : "eldre";
+    if (sim_->can_work(id)) return "worker";
+    return sim_->life_age(id) < 15 ? "child" : "elder";
 }
 
 String SotsSettlement::task_text(int id) const {
     const sots::Agent& a = sim_->agents()[id];
     const sots::Job& j = a.job;
-    if (a.state == sots::AgentState::Dead) return String::utf8("død");
+    if (a.state == sots::AgentState::Dead) return String::utf8("dead");
     if (const int dir = sim_->expedition_dir(id); dir >= 0)   // M37
-        return String::utf8(sim_->away(id) ? "på langtur i nabodalen mot " : "drar på langtur mot ") + String::utf8(kDirNames[dir]);
+        return String::utf8(sim_->away(id) ? "on a long trip in the neighbouring valley to the " : "setting out on a long trip to the ") + String::utf8(kDirNames[dir]);
     switch (j.kind) {
-        case sots::JobKind::Deliver: return String::utf8("bærer ") + good_name(static_cast<int>(a.carry_good)) + " til lager";
-        case sots::JobKind::Eat: return "spiser";
-        case sots::JobKind::WarmUp: return "varmer seg";
-        case sots::JobKind::Sow: return String::utf8("sår på ") + building_label(j.building);
+        case sots::JobKind::Deliver: return String::utf8("carrying ") + good_name(static_cast<int>(a.carry_good)) + " to store";
+        case sots::JobKind::Eat: return "eating";
+        case sots::JobKind::WarmUp: return "warming up";
+        case sots::JobKind::Sow: return String::utf8("sowing at ") + building_label(j.building);
         case sots::JobKind::Harvest:
-            return String::utf8(sim_->building_types()[sim_->buildings()[j.building].type].meadow ? "slår gras på " : "høster på ") +
+            return String::utf8(sim_->building_types()[sim_->buildings()[j.building].type].meadow ? "mowing grass at " : "harvesting at ") +
                    building_label(j.building);
         case sots::JobKind::HaulFromStack: {
             const sots::BuildingType& st = sim_->building_types()[sim_->buildings()[j.building].type];
-            return String::utf8("henter ") + good_name(static_cast<int>(st.hay_rack ? sots::Good::Hay
+            return String::utf8("fetching ") + good_name(static_cast<int>(st.hay_rack ? sots::Good::Hay
                                                                            : st.field ? st.crop_good()
                                                                            : st.quarry ? st.quarry_good
                                                                            : st.fishery ? st.catch_good()
                                                                            : st.mill ? st.mill_out
                                                                            : st.cows_capacity > 0 ? st.stack_good()
                                                                                                   : sots::Good::Firewood)).to_lower() +
-                   " fra " + building_label(j.building);
+                   " from " + building_label(j.building);
         }
         case sots::JobKind::Quarry:   // M28: malmgropa graver myrmalm
-            return sim_->building_types()[sim_->buildings()[j.building].type].quarry_good == sots::Good::Ore ? "graver myrmalm"
-                                                                                                            : "bryter stein";
+            return sim_->building_types()[sim_->buildings()[j.building].type].quarry_good == sots::Good::Ore ? "digging bog ore"
+                                                                                                            : "breaking stone";
         case sots::JobKind::Fish:   // M14, M29
-            return sim_->building_types()[sim_->buildings()[j.building].type].hunt ? "jakter" : "fisker";
+            return sim_->building_types()[sim_->buildings()[j.building].type].hunt ? "hunting" : "fishing";
         case sots::JobKind::Grind:   // M26, M27
         {
             const sots::Good out = sim_->building_types()[sim_->buildings()[j.building].type].mill_out;
-            return String::utf8(out == sots::Good::Planks ? "sager bord" : out == sots::Good::Iron ? "blester jern"
-                                : out == sots::Good::Clothes ? "vever klær" : "maler korn");
+            return String::utf8(out == sots::Good::Planks ? "sawing planks" : out == sots::Good::Iron ? "smelting iron"
+                                : out == sots::Good::Clothes ? "weaving clothes" : "milling grain");
         }
         case sots::JobKind::FetchToMill: {
             const String g = good_name(static_cast<int>(j.good)).to_lower();
-            return j.stage == 0 ? String::utf8("henter ") + g + " til " + building_label(j.dest_building)
-                                : String::utf8("bærer ") + g + " til " + building_label(j.dest_building);
+            return j.stage == 0 ? String::utf8("fetching ") + g + " for " + building_label(j.dest_building)
+                                : String::utf8("carrying ") + g + " to " + building_label(j.dest_building);
         }
         case sots::JobKind::Install:   // M42
-            return j.stage == 0 ? String::utf8("henter ") + good_name(static_cast<int>(j.good)).to_lower() + " til " +
+            return j.stage == 0 ? String::utf8("fetching ") + good_name(static_cast<int>(j.good)).to_lower() + " for " +
                                       building_label(j.dest_building)
-                                : String::utf8(j.good == sots::Good::Glass ? "setter inn glass i " : "setter inn ovn i ") +
+                                : String::utf8(j.good == sots::Good::Glass ? "fitting glass in " : "fitting a stove in ") +
                                       building_label(j.dest_building);
         case sots::JobKind::Restock:   // spilletest: korn til kornlåven
-            return String::utf8("henter ") + good_name(static_cast<int>(j.good)).to_lower() + " til " +
+            return String::utf8("fetching ") + good_name(static_cast<int>(j.good)).to_lower() + " for " +
                    building_label(j.dest_building);
-        case sots::JobKind::Milk: return "yster";
+        case sots::JobKind::Milk: return "making cheese";
         case sots::JobKind::HangHay:   // M10
-            return j.stage == 0 ? String::utf8("henter gras på ") + building_label(j.building)
-                                : String::utf8("henger gras på ") + building_label(j.dest_building);
+            return j.stage == 0 ? String::utf8("fetching grass at ") + building_label(j.building)
+                                : String::utf8("hanging grass on ") + building_label(j.dest_building);
         case sots::JobKind::FetchHay:
-            return j.stage == 0 ? String::utf8("henter høy til ") + building_label(j.dest_building)
-                                : String::utf8("bærer høy til ") + building_label(j.dest_building);
+            return j.stage == 0 ? String::utf8("fetching hay for ") + building_label(j.dest_building)
+                                : String::utf8("carrying hay to ") + building_label(j.dest_building);
         case sots::JobKind::Repair:   // M11
-            return j.stage == 0 ? String::utf8("henter tømmer til ") + building_label(j.dest_building)
-                                : String::utf8("reparerer ") + building_label(j.dest_building);
+            return j.stage == 0 ? String::utf8("fetching timber for ") + building_label(j.dest_building)
+                                : String::utf8("repairing ") + building_label(j.dest_building);
         case sots::JobKind::FetchTimber:
-            return j.stage == 0 ? String::utf8("henter tømmer til ") + building_label(j.dest_building)
-                                : String::utf8("bærer tømmer til ") + building_label(j.dest_building);
-        case sots::JobKind::Chop: return "hugger ved";
+            return j.stage == 0 ? String::utf8("fetching timber for ") + building_label(j.dest_building)
+                                : String::utf8("carrying timber to ") + building_label(j.dest_building);
+        case sots::JobKind::Chop: return "splitting firewood";
         case sots::JobKind::HaulFirewood:
-            return j.stage == 0 ? String::utf8("henter ved til ") + building_label(j.dest_building)
-                                : String::utf8("bærer ved til ") + building_label(j.dest_building);
-        case sots::JobKind::PickupGround: return "henter stokk";
-        case sots::JobKind::Fell: return "feller tre";
-        case sots::JobKind::Clear: return String("rydder tomta til ") + building_label(j.dest_building);
+            return j.stage == 0 ? String::utf8("fetching firewood for ") + building_label(j.dest_building)
+                                : String::utf8("carrying firewood to ") + building_label(j.dest_building);
+        case sots::JobKind::PickupGround: return "fetching a log";
+        case sots::JobKind::Fell: return "felling a tree";
+        case sots::JobKind::Clear: return String("clearing the site for ") + building_label(j.dest_building);
         case sots::JobKind::HaulToSite:
-            return (j.stage == 0 ? String::utf8("henter ") : String::utf8("bærer ")) + good_name(static_cast<int>(j.good)) +
-                   " til " + building_label(j.dest_building);
-        case sots::JobKind::Build: return String("bygger ") + building_label(j.dest_building);
+            return (j.stage == 0 ? String::utf8("fetching ") : String::utf8("carrying ")) + good_name(static_cast<int>(j.good)) +
+                   " to " + building_label(j.dest_building);
+        case sots::JobKind::Build: return String("building ") + building_label(j.dest_building);
         case sots::JobKind::Bury: {   // M23
             const sots::Person& p = sim_->people()[sim_->corpses()[j.dest_building].person];
             const String who = gstr(p.first_name + " " + p.patronym);
-            return j.stage == 0 ? String::utf8("henter liket av ") + who
-                 : j.stage == 1 ? String::utf8("bærer ") + who + String::utf8(" til gravplassen")
-                                : String::utf8("graver grav for ") + who;
+            return j.stage == 0 ? String::utf8("fetching the body of ") + who
+                 : j.stage == 1 ? String::utf8("carrying ") + who + String::utf8(" to the graveyard")
+                                : String::utf8("digging a grave for ") + who;
         }
         case sots::JobKind::FetchManure:   // M25
-            return j.stage == 0 ? String::utf8("henter møkk i ") + building_label(j.building)
-                                : String::utf8("sprer møkk på ") + building_label(j.dest_building);
+            return j.stage == 0 ? String::utf8("fetching manure at ") + building_label(j.building)
+                                : String::utf8("spreading manure on ") + building_label(j.dest_building);
         case sots::JobKind::Mourn: {
             const sots::Person& p = sim_->people()[sim_->corpses()[j.dest_building].person];
-            return String::utf8("følger ") + gstr(p.first_name) + String::utf8(" til graven");
+            return String::utf8("following ") + gstr(p.first_name) + String::utf8(" to the grave");
         }
         default: break;
     }
-    if (a.carry > 0) return String::utf8("bærer ") + good_name(static_cast<int>(a.carry_good));
-    return a.state == sots::AgentState::Idle ? "ledig" : String::utf8("går");
+    if (a.carry > 0) return String::utf8("carrying ") + good_name(static_cast<int>(a.carry_good));
+    return a.state == sots::AgentState::Idle ? "idle" : String::utf8("walking");
 }
 
 Array SotsSettlement::get_building_types() const {
@@ -1249,7 +1249,7 @@ Array SotsSettlement::get_roof_parts(int w, int h, const PackedByteArray& mask) 
 }
 
 Dictionary SotsSettlement::get_year() const {
-    static const char* kKinds[] = {"godt år", "vanlig år", "uår"};
+    static const char* kKinds[] = {"good year", "normal year", "bad year"};
     Dictionary d;
     const int k = ready() ? static_cast<int>(sim_->year_kind()) : 1;
     d["kind"] = String::utf8(kKinds[k]);
@@ -1626,190 +1626,190 @@ Array SotsSettlement::take_events() {
         switch (e.kind) {
             case sots::EventKind::Death: {
                 const sots::Person& p = sim_->people()[e.a];
-                text = gstr(p.first_name + " " + p.patronym) + String::utf8(" døde av ") + String::utf8(kDeathCauses[e.b]);
+                text = gstr(p.first_name + " " + p.patronym) + String::utf8(" died of ") + String::utf8(kDeathCauses[e.b]);
                 break;
             }
             case sots::EventKind::FrostLoss:
-                text = String("Frosten tok ") + String::num_int64(e.b) + String::utf8(" ruter på ") + building_label(e.a);
+                text = String("The frost took ") + String::num_int64(e.b) + String::utf8(" tiles at ") + building_label(e.a);
                 break;
-            case sots::EventKind::NoFirewood: text = building_label(e.a) + " er tom for ved"; break;
+            case sots::EventKind::NoFirewood: text = building_label(e.a) + " is out of firewood"; break;
             case sots::EventKind::NewSeason: text = String::utf8(kSeasonEvents[e.a]); break;
             case sots::EventKind::Birth: {
                 const sots::Person& c = sim_->people()[e.b];
-                text = gstr(sim_->people()[e.a].first_name) + String::utf8(" fikk ") +
-                       (c.sex == sots::Sex::Male ? String::utf8("en sønn: ") : String("en datter: ")) + gstr(c.first_name);
+                text = gstr(sim_->people()[e.a].first_name) + String::utf8(" had ") +
+                       (c.sex == sots::Sex::Male ? String::utf8("a son: ") : String("a daughter: ")) + gstr(c.first_name);
                 break;
             }
             case sots::EventKind::Marriage:
-                text = gstr(sim_->people()[e.a].first_name) + " og " + gstr(sim_->people()[e.b].first_name) +
-                       " har giftet seg";
+                text = gstr(sim_->people()[e.a].first_name) + " and " + gstr(sim_->people()[e.b].first_name) +
+                       " have married";
                 break;
             case sots::EventKind::Calves:
-                text = e.b == 1 ? String::utf8(kYoungOne[animal_of(e.a)]) + String::utf8(" ble født i ") + building_label(e.a)
-                                : String::num_int64(e.b) + String::utf8(kYoungMany[animal_of(e.a)]) + String::utf8(" ble født i ") +
+                text = e.b == 1 ? String::utf8(kYoungOne[animal_of(e.a)]) + String::utf8(" was born in ") + building_label(e.a)
+                                : String::num_int64(e.b) + String::utf8(kYoungMany[animal_of(e.a)]) + String::utf8(" were born in ") +
                                       building_label(e.a);   // M31, M35
                 break;
             case sots::EventKind::CowDied:
-                text = e.a >= 0 ? String::utf8(kAnimalOne[animal_of(e.a)]).capitalize() + String::utf8(" døde av sult i ") + building_label(e.a)
-                                : String::utf8("En ku uten fjøs døde av sult");
+                text = e.a >= 0 ? String::utf8(kAnimalOne[animal_of(e.a)]).substr(0, 1).to_upper() + String::utf8(kAnimalOne[animal_of(e.a)]).substr(1) + String::utf8(" starved in ") + building_label(e.a)
+                                : String::utf8("A cow without a cowshed starved");
                 break;
             case sots::EventKind::HayRotted:   // M10
-                text = String::utf8("Regnet har råtnet ") + String::num_int64(e.b) + String::utf8(" høy på ") + building_label(e.a);
+                text = String::utf8("The rain has rotted ") + String::num_int64(e.b) + String::utf8(" hay on ") + building_label(e.a);
                 break;
             case sots::EventKind::HayLost:
-                text = String::num_int64(e.b) + String::utf8(" gras ble ikke tørt før vinteren") +
+                text = String::num_int64(e.b) + String::utf8(" grass did not dry before winter") +
                        (e.a >= 0 ? String::utf8(" (") + building_label(e.a) + ")" : String());
                 break;
-            case sots::EventKind::BuildingDecaying: text = building_label(e.a) + String::utf8(" forfaller"); break;   // M11
-            case sots::EventKind::BuildingCollapsed: text = building_label(e.a) + String::utf8(" har falt sammen"); break;
+            case sots::EventKind::BuildingDecaying: text = building_label(e.a) + String::utf8(" is falling into disrepair"); break;   // M11
+            case sots::EventKind::BuildingCollapsed: text = building_label(e.a) + String::utf8(" has collapsed"); break;
             case sots::EventKind::CowsToSeter:   // M12
-                text = String::utf8("Buføring: ") + String::num_int64(e.b) + String::utf8(e.b == 1 ? " ku til " : " kyr til ") + building_label(e.a);
+                text = String::utf8("Up to the seter: ") + String::num_int64(e.b) + String::utf8(e.b == 1 ? " cow to " : " cows to ") + building_label(e.a);
                 break;
             case sots::EventKind::CowsHome:
-                text = String::utf8("Heimføring: ") + String::num_int64(e.b) + String::utf8(e.b == 1 ? " ku hjem fra " : " kyr hjem fra ") + building_label(e.a);
+                text = String::utf8("Home from the seter: ") + String::num_int64(e.b) + String::utf8(e.b == 1 ? " cow home from " : " cows home from ") + building_label(e.a);
                 break;
             case sots::EventKind::Emigrated:   // M16
             case sots::EventKind::Immigrated: {
                 const sots::Person& p = sim_->people()[e.a];
                 text = gstr(p.first_name + " " + p.patronym);
-                if (e.b > 1) text += String::utf8(" og husstanden (") + String::num_int64(e.b) + ")";
-                text += String::utf8(e.kind == sots::EventKind::Emigrated ? " flyttet fra bygda" : " flyttet til bygda");
+                if (e.b > 1) text += String::utf8(" and the household (") + String::num_int64(e.b) + ")";
+                text += String::utf8(e.kind == sots::EventKind::Emigrated ? " moved away from the settlement" : " moved to the settlement");
                 break;
             }
             case sots::EventKind::SpringFlood:   // M17
             case sots::EventKind::RainFlood:
             case sots::EventKind::StormSurge: {   // M36
-                text = String::utf8(e.kind == sots::EventKind::SpringFlood ? "Vårflom"
-                                    : e.kind == sots::EventKind::StormSurge ? "Stormflo" : "Flom etter regnet");
-                if (e.a == 0 && e.b == 0) text += String::utf8(" – ingen skade i bygda");
-                else text += String::utf8(": ") + String::num_int64(e.a) + String::utf8(" bygg skadet, ") +
-                             String::num_int64(e.b) + String::utf8(" åkerruter tapt");
+                text = String::utf8(e.kind == sots::EventKind::SpringFlood ? "Spring flood"
+                                    : e.kind == sots::EventKind::StormSurge ? "Storm surge" : "Flood after the rain");
+                if (e.a == 0 && e.b == 0) text += String::utf8(" – no damage in the settlement");
+                else text += String::utf8(": ") + String::num_int64(e.a) + String::utf8(" buildings damaged, ") +
+                             String::num_int64(e.b) + String::utf8(" field tiles lost");
                 break;
             }
             case sots::EventKind::Discovery: {   // M22
                 const auto& deps = sim_->valley().deposits;
                 if (e.a >= 0 && e.a < static_cast<int>(deps.size())) {
                     const sots::DepositSite& dp = deps[e.a];
-                    text = String::utf8(dp.hidden ? "Skjerpet fant " : "Utforskeren fant ") +   // M33
+                    text = String::utf8(dp.hidden ? "The test pit found " : "The explorer found ") +   // M33
                            String::utf8(sots::deposit_names()[dp.type].c_str()).to_lower() +
-                           String::utf8(" (rikhet ") + String::num_int64(std::lround(dp.richness * 100)) + String::utf8(" %)");
+                           String::utf8(" (richness ") + String::num_int64(std::lround(dp.richness * 100)) + String::utf8(" %)");
                 } else {
-                    text = String::utf8("Utforskeren fant en forekomst");
+                    text = String::utf8("The explorer found a deposit");
                 }
                 break;
             }
             case sots::EventKind::Funeral: {   // M23
                 const sots::Person& p = sim_->people()[e.a];
-                text = gstr(p.first_name + " " + p.patronym) + String::utf8(" ble gravlagt");
-                text += e.b == 0 ? String::utf8(" uten følge") : e.b == 1 ? String::utf8(" (1 fulgte)")
-                                 : String::utf8(" (") + String::num_int64(e.b) + String::utf8(" fulgte)");
+                text = gstr(p.first_name + " " + p.patronym) + String::utf8(" was buried");
+                text += e.b == 0 ? String::utf8(" with no mourners") : e.b == 1 ? String::utf8(" (1 mourner)")
+                                 : String::utf8(" (") + String::num_int64(e.b) + String::utf8(" mourners)");
                 break;
             }
             case sots::EventKind::CorpseRotting: {
                 const sots::Person& p = sim_->people()[e.a];
-                text = String::utf8("Liket av ") + gstr(p.first_name + " " + p.patronym) +
-                       String::utf8(" ligger ubegravd og råtner");
+                text = String::utf8("The body of ") + gstr(p.first_name + " " + p.patronym) +
+                       String::utf8(" lies unburied and is rotting");
                 break;
             }
             case sots::EventKind::CorpseDust: {
                 const sots::Person& p = sim_->people()[e.a];
-                text = String::utf8("Liket av ") + gstr(p.first_name + " " + p.patronym) + String::utf8(" er blitt til jord");
+                text = String::utf8("The body of ") + gstr(p.first_name + " " + p.patronym) + String::utf8(" has returned to the earth");
                 break;
             }
             case sots::EventKind::ToolsOn:   // M28
-                text = String::utf8("Bygda har jernverktøy – arbeidet går raskere");
+                text = String::utf8("The settlement has iron tools – work goes faster");
                 break;
             case sots::EventKind::ToolsOff:
-                text = String::utf8("Jernet er brukt opp – verktøyet er slitt ut");
+                text = String::utf8("The iron is used up – the tools are worn out");
                 break;
             case sots::EventKind::ClothesOn:   // M30
-                text = String::utf8("Bygda har klær – folk fryser saktere");
+                text = String::utf8("The settlement has clothes – people get cold more slowly");
                 break;
             case sots::EventKind::ClothesOff:
-                text = String::utf8("Klærne er slitt ut – vev mer av lin eller ull");
+                text = String::utf8("The clothes are worn out – weave more from flax or wool");
                 break;
             case sots::EventKind::DepositHint: {   // M33
                 const auto& deps = sim_->valley().deposits;
-                text = String::utf8("Utforskeren så spor av ") +
+                text = String::utf8("The explorer saw signs of ") +
                        (e.a >= 0 && e.a < static_cast<int>(deps.size())
                             ? String::utf8(sots::deposit_names()[deps[e.a].type].c_str()).to_lower()
-                            : String::utf8("noe")) +
-                       String::utf8(" under jorda – grav et skjerp der for å finne det");
+                            : String::utf8("something")) +
+                       String::utf8(" underground – dig a test pit there to find it");
                 break;
             }
             case sots::EventKind::Slaughtered:   // M35
-                text = String::utf8("Høstslakt: ") + String::num_int64(e.a) + String::utf8(e.a == 1 ? " dyr ga " : " dyr ga ") +
-                       String::num_int64(e.b) + String::utf8(" kjøtt");
+                text = String::utf8("Autumn slaughter: ") + String::num_int64(e.a) + String::utf8(e.a == 1 ? " animal gave " : " animals gave ") +
+                       String::num_int64(e.b) + String::utf8(" meat");
                 break;
             case sots::EventKind::PolicySet:   // M40
-                text = String::utf8("Ny bygdelov: ") + String::utf8(sots::policy_name(static_cast<sots::Policy>(e.a)));
+                text = String::utf8("New settlement law: ") + String::utf8(sots::policy_name(static_cast<sots::Policy>(e.a)));
                 break;
             case sots::EventKind::TingHeld:
-                text = String::utf8("Tinget beholdt loven om ") + String::utf8(sots::policy_name(static_cast<sots::Policy>(e.a))) +
-                       String::utf8(" (") + String::num_int64(e.b) + String::utf8(" % for)");
+                text = String::utf8("The assembly kept the law on ") + String::utf8(sots::policy_name(static_cast<sots::Policy>(e.a))) +
+                       String::utf8(" (") + String::num_int64(e.b) + String::utf8(" % in favour)");
                 break;
             case sots::EventKind::PolicyRepealed:
-                text = String::utf8("Tinget opphevet loven om ") + String::utf8(sots::policy_name(static_cast<sots::Policy>(e.a))) +
-                       String::utf8(" (bare ") + String::num_int64(e.b) + String::utf8(" % for)");
+                text = String::utf8("The assembly repealed the law on ") + String::utf8(sots::policy_name(static_cast<sots::Policy>(e.a))) +
+                       String::utf8(" (only ") + String::num_int64(e.b) + String::utf8(" % in favour)");
                 break;
             case sots::EventKind::Extended:   // v0.69
-                text = String::utf8("Påbygget er ferdig: ") + building_label(e.a) + String::utf8(" er større nå");
+                text = String::utf8("The extension is finished: ") + building_label(e.a) + String::utf8(" is larger now");
                 break;
             case sots::EventKind::HorsesCame:   // M42
-                text = String::utf8("Kjøpmannen hadde med ") + String::num_int64(e.a) +
-                       String::utf8(e.a == 1 ? " hest" : " hester") + String::utf8(" (") + String::num_int64(e.b) +
-                       String::utf8(" daler)");
+                text = String::utf8("The merchant brought ") + String::num_int64(e.a) +
+                       String::utf8(e.a == 1 ? " horse" : " horses") + String::utf8(" (") + String::num_int64(e.b) +
+                       String::utf8(" coins)");
                 break;
             case sots::EventKind::MerchantCame:   // M39
-                text = String::utf8("Kjøpmannen fra nabolandet var her: kjøpte ") + String::num_int64(e.a) +
-                       String::utf8(" varer og solgte ") + String::num_int64(e.b) + String::utf8(" (forhold ") +
+                text = String::utf8("The merchant from the neighbouring land was here: bought ") + String::num_int64(e.a) +
+                       String::utf8(" goods and sold ") + String::num_int64(e.b) + String::utf8(" (relations ") +
                        String::num_int64(std::lround(sim_->trade_relation())) + ")";
                 break;
             case sots::EventKind::SettlersLeft:   // M38
-                text = String::num_int64(e.a) + String::utf8(" nybyggere dro for å grunnlegge en datterbygd");
+                text = String::num_int64(e.a) + String::utf8(" settlers left to found a daughter settlement");
                 break;
             case sots::EventKind::ShipArrived:
-                text = String::utf8("Skipet kom med ") + String::num_int64(e.b) + " " + good_name(e.a).to_lower();
+                text = String::utf8("The ship brought ") + String::num_int64(e.b) + " " + good_name(e.a).to_lower();
                 break;
             case sots::EventKind::ShipSent:
-                text = String::utf8("Skipet tok ") + String::num_int64(e.b) + " " + good_name(e.a).to_lower() + String::utf8(" til en annen bygd");
+                text = String::utf8("The ship took ") + String::num_int64(e.b) + " " + good_name(e.a).to_lower() + String::utf8(" to another settlement");
                 break;
             case sots::EventKind::NeighbourExplored: {   // M37
                 const sots::Person& p = sim_->people()[e.b];
-                text = gstr(p.first_name + " " + p.patronym) + String::utf8(" er tilbake fra nabodalen i ") +
-                       String::utf8(kDirNames[e.a & 7]) + String::utf8(" – den dalen er nå utforsket");
+                text = gstr(p.first_name + " " + p.patronym) + String::utf8(" is back from the neighbouring valley to the ") +
+                       String::utf8(kDirNames[e.a & 7]) + String::utf8(" – that valley is now explored");
                 break;
             }
             case sots::EventKind::BankFound:   // M34
-                text = String::utf8("Båtene fant en fiskebank utenfor kysten (kvalitet ") + String::num_int64(e.a) +
-                       String::utf8(" %) – mer fisk per tur");
+                text = String::utf8("The boats found a fishing bank off the coast (quality ") + String::num_int64(e.a) +
+                       String::utf8(" %) – more fish per trip");
                 break;
             case sots::EventKind::SkreiArrived:   // M34
-                text = String::utf8("Skreien er kommet! Båtene fra ") + building_label(e.a) + String::utf8(" får mye fisk til våren");
+                text = String::utf8("The skrei cod have come! The boats from ") + building_label(e.a) + String::utf8(" will catch plenty until spring");
                 break;
             case sots::EventKind::ProspectEmpty:   // M33
-                text = String::utf8("Skjerpet fant ingenting");
+                text = String::utf8("The test pit found nothing");
                 break;
             case sots::EventKind::Sheared:   // M31
-                text = String::utf8("Sauene i ") + building_label(e.a) + String::utf8(" er klippet: ") + String::num_int64(e.b) + " ull";
+                text = String::utf8("The sheep in ") + building_label(e.a) + String::utf8(" have been sheared: ") + String::num_int64(e.b) + " wool";
                 break;
             case sots::EventKind::GraveyardMade:
-                text = String::utf8("Bygda la ut ") + building_label(e.a).to_lower();
+                text = String::utf8("The settlement laid out ") + building_label(e.a).to_lower();
                 break;
             case sots::EventKind::CowBought:   // M21
-                text = String::utf8("Kjøpte ") + String::utf8(kAnimalOne[animal_of(e.a)]) + String::utf8(" til ") + building_label(e.a) + String::utf8(" for ") +
-                       String::num_int64(e.b) + String::utf8(" korn");
+                text = String::utf8("Bought ") + String::utf8(kAnimalOne[animal_of(e.a)]) + String::utf8(" for ") + building_label(e.a) + String::utf8(" for ") +
+                       String::num_int64(e.b) + String::utf8(" grain");
                 break;
             case sots::EventKind::YearOmen:   // M18
-                text = String::utf8(e.a == 0 ? "Tidlig vår – det ser ut til å bli et godt år"
-                                             : "Våren kommer sent – det ser ut til å bli et uår");
+                text = String::utf8(e.a == 0 ? "An early spring – it looks like a good year"
+                                             : "Spring comes late – it looks like a bad year");
                 break;
             case sots::EventKind::Avalanche:
             case sots::EventKind::Landslide:   // M36
             case sots::EventKind::Rockfall:
-                text = String::utf8(e.kind == sots::EventKind::Landslide ? "Jordskred" : e.kind == sots::EventKind::Rockfall ? "Steinskred" : "Snøskred");
-                if (e.a == 0 && e.b == 0) text += String::utf8(" – ingen skade i bygda");
-                else text += String::utf8(": ") + String::num_int64(e.a) + String::utf8(" bygg tatt, ") + String::num_int64(e.b) + String::utf8(" omkom");
+                text = String::utf8(e.kind == sots::EventKind::Landslide ? "Landslide" : e.kind == sots::EventKind::Rockfall ? "Rockfall" : "Avalanche");
+                if (e.a == 0 && e.b == 0) text += String::utf8(" – no damage in the settlement");
+                else text += String::utf8(": ") + String::num_int64(e.a) + String::utf8(" buildings taken, ") + String::num_int64(e.b) + String::utf8(" killed");
                 break;
         }
         Dictionary d;
@@ -1822,27 +1822,27 @@ Array SotsSettlement::take_events() {
 }
 
 String SotsSettlement::get_place_reason(const String& type_id, int x, int y, int w, int h, const PackedByteArray& mask) const {
-    if (!ready()) return "ingen bosetting";
+    if (!ready()) return "no settlement";
     int t = sim_->type_index(utf8(type_id));
-    if (t < 0) return String::utf8("ukjent byggtype");
+    if (t < 0) return String::utf8("unknown building type");
     const sots::TileMask m = to_mask(mask);
     if (sim_->can_place(t, x, y, w, h, m.empty() ? nullptr : &m)) return String();
     const sots::BuildingType& bt = sim_->building_types()[t];
     if (w < 0) w = bt.w;
     if (h < 0) h = bt.h;
     switch (sots::shape_problem(bt, w, h, m)) {   // v0.68
-        case 1: case 2: return String::utf8("ugyldig tomt");
-        case 3: return String::utf8("tomta må henge sammen");
-        case 4: return String::utf8("må være et rektangel");
-        case 5: return String::utf8("taket krever rektangel, L eller T (fløyen minst 2 ruter bred)");
+        case 1: case 2: return String::utf8("invalid plot");
+        case 3: return String::utf8("the plot must be connected");
+        case 4: return String::utf8("must be a rectangle");
+        case 5: return String::utf8("the roof needs a rectangle, L or T (the wing at least 2 tiles wide)");
         default: break;
     }
-    if (!bt.size_ok(w, h)) return String::utf8("ugyldig størrelse");
-    if (x < 0 || y < 0 || x + w > sim_->cost().w || y + h > sim_->cost().h) return String::utf8("utenfor kartet");
+    if (!bt.size_ok(w, h)) return String::utf8("invalid size");
+    if (x < 0 || y < 0 || x + w > sim_->cost().w || y + h > sim_->cost().h) return String::utf8("outside the map");
     switch (sim_->bridge_problem(t, x, y, w, h)) {   // M13
-        case 1: return String::utf8("en bro må stå på vann");
-        case 2: return String::utf8("begge ender må nå land");
-        case 3: return String::utf8("ingen ende når bygda");
+        case 1: return String::utf8("a bridge must stand on water");
+        case 2: return String::utf8("both ends must reach land");
+        case 3: return String::utf8("neither end reaches the settlement");
         default: break;
     }
     if (!sim_->seter_ok(t, x, y, w, h)) {   // M12
@@ -1850,26 +1850,26 @@ String SotsSettlement::get_place_reason(const String& type_id, int x, int y, int
         const int dx = ox < x ? x - ox : ox > x + w - 1 ? ox - (x + w - 1) : 0;
         const int dy = oy < y ? y - oy : oy > y + h - 1 ? oy - (y + h - 1) : 0;
         if (std::max(dx, dy) < sim_->params().seter_min_dist)
-            return String::utf8("for nær bygda (setra må stå minst %d ruter unna)") % Array::make(sim_->params().seter_min_dist);
-        return String::utf8("kan ikke nås fra bygda");
+            return String::utf8("too close to the settlement (the seter must be at least %d tiles away)") % Array::make(sim_->params().seter_min_dist);
+        return String::utf8("cannot be reached from the settlement");
     }
-    if (!sim_->field_ok(t, x, y, w, h, m.empty() ? nullptr : &m)) return String::utf8("for kort vekstsesong");
+    if (!sim_->field_ok(t, x, y, w, h, m.empty() ? nullptr : &m)) return String::utf8("growing season too short");
     if (!sim_->guard_ok(t, x, y, w, h))   // M19
-        return String::utf8(bt.guard == 1 ? "ingen flom- eller stormflofare her" : "ingen rasfare her");
+        return String::utf8(bt.guard == 1 ? "no flood or storm surge risk here" : "no slide risk here");
     if (!sim_->fishery_ok(t, x, y, w, h))   // M14
-        return String::utf8(bt.hunt ? "for lite vilt her (%d %%) – elg og rein i utforsket land" : "for lite fiskevann her (%d %%)") %
+        return String::utf8(bt.hunt ? "too little game here (%d %%) – elk and reindeer in explored land" : "too little fishing water here (%d %%)") %
                Array::make(static_cast<int>(std::lround(sim_->fishing_water(t, x, y, w, h).richness * 100)));
     if (!sim_->mill_ok(t, x, y, w, h)) {   // M26
         const float pw = sim_->mill_power(t, x, y, w, h);
-        if (pw <= 0.f) return String::utf8("må stå inntil en bekk eller elv");
-        return String::utf8("for lite fall i bekken her (%d %% av det som trengs)") %
+        if (pw <= 0.f) return String::utf8("must stand next to a stream or river");
+        return String::utf8("too little fall in the stream here (%d %% of what is needed)") %
                Array::make(static_cast<int>(std::lround(pw / sim_->params().mill_min_power * 100)));
     }
-    if (!sim_->trade_ok(t, x, y, w, h)) return String::utf8("handelsbua må stå ved sjøen");   // M39
+    if (!sim_->trade_ok(t, x, y, w, h)) return String::utf8("the trading post must stand by the sea");   // M39
     if (!sim_->quarry_ok(t, x, y))
-        return String::utf8(bt.quarry_good == sots::Good::Ore ? "for lite myrmalm her (%d %%) – grav i myr eller på en funnet forekomst"
-                                                              : "for lite stein her (%d %%)") % Array::make(static_cast<int>(std::lround(sim_->quarry_stone(t, x, y) * 100)));
-    return String::utf8("kan ikke bygges her");
+        return String::utf8(bt.quarry_good == sots::Good::Ore ? "too little bog ore here (%d %%) – dig in a bog or on a found deposit"
+                                                              : "too little stone here (%d %%)") % Array::make(static_cast<int>(std::lround(sim_->quarry_stone(t, x, y) * 100)));
+    return String::utf8("cannot be built here");
 }
 
 PackedInt32Array SotsSettlement::take_object_changes() {

@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.74
+# Song Of The Soil – Designdokument v0.75
 
 *Sist oppdatert: 16. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -245,6 +245,14 @@ Et **kompakt, oppdiktet kontinent** inspirert av norske landskap, ikke en kopi a
   grunnmur holder det i mange tiår. Bygg har en tilstand som synker over tid; arbeidsfolk kan vedlikeholde
   (koster tømmer), og et bygg som når null, faller sammen. Som i SoS slites bygg og må holdes ved like.
 
+## Språk
+
+**All tekst spilleren ser, er på engelsk** (Trygve, 16. desember 2026): knapper, vinduer, hendelser, navn på bygg, varer,
+gener og egenskaper. Tonen er enkel og nøytral, uten bestemt tidsepoke. Noen få norske ord beholdes og forklares første
+gang: *seter*, *stabbur*, *hesje*, *skrei* og *dugnad*. Personnavn er norske. Ordlista står i `docs/ORDLISTE.md`.
+Designdokumentet, spesifikasjonene og kommentarene i koden er fortsatt på norsk. Nøkler og id-er i koden og JSON
+(for eksempel `tommer`, `tommerhus`, `ferdig`) er norske og vises aldri.
+
 ## Teknisk arkitektur
 
 - **Motor:** Godot 4 (MIT, gratis).
@@ -433,6 +441,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.65:** M40 klasser, kirke og bygdelov: bønder og husmenn, kirke med humør, tre lover og et årlig ting.
 - **v0.66:** M41 lyd: syntetiserte lyder for bakgrunn, arbeid og hendelser; M slår av og på.
 - **v0.67:** M42 bord til finere bygg (kirke, handelsbu, våningshus), glass og vedovn kjøpt av kjøpmannen, penger, hester og slåmaskin.
+- **v0.75:** All spilltekst på engelsk (Trygve): nytt kapittel *Språk* og `docs/ORDLISTE.md`. Fem norske ord beholdes (seter, stabbur, hesje, skrei, dugnad). Regionene heter Fjordland, Lowlands og North Coast i spillet.
 - **v0.74:** M58 ansikter fra gener planlagt (fra Rumours, raffinert), spesifisert i `docs/SPEK-ANSIKTER.md`. Ny hovedmeny med malt tittelbilde fra Blender (`tools/blender/build_title.py`): høstmorgen i en vestlandsdal med gard, fjord og bjørk, skyer, tåke, røyk og fallende løv.
 - **v0.73:** Gjennomgang 16. desember 2026 (`docs/INNSPILL.md`): tolv nye spillelementer planlagt som M46–M57, spesifisert i `docs/SPEK-M46-M57.md`.
 - **v0.72:** Fra Trygve: bygg og byggevalg som krever materialer bygda ikke kan skaffe ennå (stein uten steinbrudd, bord uten sagbruk), vises ikke i byggemenyen og planvinduet før materialet finnes.

@@ -2567,7 +2567,7 @@ static void test_demolish_site() {
         s.step();
         if (!s.books_ok()) { CHECK(s.books_ok()); break; }
     }
-    CHECK(s.demolish_block_reason(id) == "Finnes ikke");
+    CHECK(s.demolish_block_reason(id) == "Does not exist");
 }
 
 static void test_demolish_house() {
@@ -2597,11 +2597,11 @@ static void test_demolish_blocked() {
     CHECK(s.start(80, 80));
     const int store = 0;
     CHECK(s.buildings()[store].stock[gi(Good::Grain)] == 100);
-    CHECK(s.demolish_block_reason(store) == "Tøm lageret først");
+    CHECK(s.demolish_block_reason(store) == "Empty the store first");
     s.command_demolish(store);
     s.step();
     CHECK(s.buildings()[store].state == BuildingState::Done);
-    CHECK(s.demolish_block_reason(-1) == "Finnes ikke");
+    CHECK(s.demolish_block_reason(-1) == "Does not exist");
 }
 
 static void test_demolish_busy() {
@@ -2763,16 +2763,16 @@ static void test_stone_good_and_types() {
 static void test_goods_m9() {
     const auto& g = default_goods();
     CHECK(g.size() >= 6 && kGoodCount >= 6);   // M10: gras som 7. vare
-    CHECK(g[gi(Good::Hay)].id == "hoy" && g[4].name == "Høy" && g[4].weight == 2 && g[4].carry == 4);
-    CHECK(g[gi(Good::Cheese)].id == "ost" && g[5].name == "Ost" && g[5].weight == 1 && g[5].carry == 4);
+    CHECK(g[gi(Good::Hay)].id == "hoy" && g[4].name == "Hay" && g[4].weight == 2 && g[4].carry == 4);
+    CHECK(g[gi(Good::Cheese)].id == "ost" && g[5].name == "Cheese" && g[5].weight == 1 && g[5].carry == 4);
     const auto& t = default_building_types();
     CHECK(t.size() >= 10);   // M10: hesje som 11. type
     const BuildingType& m = t[8];
-    CHECK(m.id == "slatteng" && m.name == "Slåtteng" && m.w == 8 && m.h == 8 && m.field && m.meadow && m.slots == 4);
+    CHECK(m.id == "slatteng" && m.name == "Hay meadow" && m.w == 8 && m.h == 8 && m.field && m.meadow && m.slots == 4);
     CHECK(m.crop_good() == Good::Grass && m.crop_days == 60 && m.harvest_ticks == 20 && m.yield_per_tile == 4 &&
           m.stack_capacity == 200 && m.cost_timber == 0);
     const BuildingType& f = t[9];
-    CHECK(f.id == "fjos" && f.name == "Fjøs" && f.w == 4 && f.h == 3 && f.cost_timber == 20 && f.work == 500 && f.slots == 2);
+    CHECK(f.id == "fjos" && f.name == "Cowshed" && f.w == 4 && f.h == 3 && f.cost_timber == 20 && f.work == 500 && f.slots == 2);
     CHECK(f.cows_capacity == 6 && f.hay_capacity == 60 && f.milk_ticks == 60 && f.stack_capacity == 20 && !f.walkable);
     CHECK(t[3].crop_good() == Good::Grain && !t[3].meadow);
     CHECK(t[6].takes(Good::Hay) && t[6].takes(Good::Grain) && !t[6].takes(Good::Timber));
@@ -2841,7 +2841,7 @@ static void test_meadow_hay() {
         s.step();
         sown = sown || count_tiles(s.buildings()[m], FieldTile::Sown) > 0;
         if (s.tick() % 100 == 0) books = books && s.books_ok();
-        if (s.buildings()[m].grain_stack > 0) reason = reason || s.demolish_block_reason(m) == "Slåttenga har høy i stakken";
+        if (s.buildings()[m].grain_stack > 0) reason = reason || s.demolish_block_reason(m) == "The hay meadow has hay in the stack";
     }
     std::printf("slåtteng: %d gras i stakken, %lld tapt\n", s.buildings()[m].grain_stack, static_cast<long long>(s.lost(Good::Grass)));
     CHECK(!sown && books && reason);
@@ -3021,7 +3021,7 @@ static void test_barn_demolish() {
     bool reason = false;
     while (s.day_of_year() < 30) {
         s.step();
-        if (s.buildings()[b].cheese_stack > 0) reason = reason || s.demolish_block_reason(b) == "Fjøset har ost i stakken";
+        if (s.buildings()[b].cheese_stack > 0) reason = reason || s.demolish_block_reason(b) == "The cowshed has cheese in the stack";
     }
     CHECK(reason);
     s.command_set_workers(b, 0);   // ingen ost til lageret blir fullt; oststakken bæres bort
@@ -3317,7 +3317,7 @@ static void test_quarry_produces() {
                 s.stock_totals()[gi(Good::Stone)], s.buildings()[b].stone_stack);
     CHECK(books && max_ok);
     CHECK(s.stock_totals()[gi(Good::Stone)] > 0);
-    if (s.buildings()[b].stone_stack > 0) CHECK(s.demolish_block_reason(b) == "Steinbruddet har stein i stakken");
+    if (s.buildings()[b].stone_stack > 0) CHECK(s.demolish_block_reason(b) == "The quarry has stone in the stack");
 }
 
 static void test_quarry_rate() {
@@ -3604,7 +3604,7 @@ static void test_save_quarry_roundtrip() {
     // Lagringer fra M7 (versjon 1) avvises
     std::vector<uint8_t> old = bytes;
     old[4] = 1; old[5] = old[6] = old[7] = 0;
-    CHECK(load_bytes(v, old, &err) == nullptr && err == "annen versjon (1)");
+    CHECK(load_bytes(v, old, &err) == nullptr && err == "different version (1)");
 }
 
 // M9: lagring midt i vinteren: ett fjøs sulter, ett yster (ost i stakken), slåtteng og løse kyr
@@ -3643,7 +3643,7 @@ static void test_save_barn_roundtrip() {
     // Lagringer fra M8 (versjon 2) avvises
     std::vector<uint8_t> old = bytes;
     old[4] = 2; old[5] = old[6] = old[7] = 0;
-    CHECK(load_bytes(v, old, &err) == nullptr && err == "annen versjon (2)");
+    CHECK(load_bytes(v, old, &err) == nullptr && err == "different version (2)");
 }
 
 // ---- M10: vær ---------------------------------------------------------------------------
@@ -3800,7 +3800,7 @@ static void test_weather_streaks() {
 static void test_rack_type() {
     const auto& g = default_goods();
     CHECK(g.size() == 21 && kGoodCount == 21);   // M14: fisk, M26: mel, M27: bord, M28: myrmalm og jern, M29: kjøtt, M30: lin og klær sist
-    CHECK(g[gi(Good::Grass)].id == "gras" && g[6].name == "Gras" && g[6].weight == 2 && g[6].carry == 4);
+    CHECK(g[gi(Good::Grass)].id == "gras" && g[6].name == "Grass" && g[6].weight == 2 && g[6].carry == 4);
     const auto& t = default_building_types();
     CHECK(t.size() == 34);   // M29: jegerbu, M30: linåker og vevstue sist; M12: seter etter hesja, M13: bro etter setra, M14: fiskebu, M19: voller, M26: kvernhus, M27: sagbruk, M28: malmgrop og blesterovn sist
     const BuildingType& h = t[10];
@@ -4210,7 +4210,7 @@ static void test_save_weather_roundtrip() {
     // Lagringer fra M9 (versjon 3) avvises
     std::vector<uint8_t> old = bytes;
     old[4] = 3; old[5] = old[6] = old[7] = 0;
-    CHECK(load_bytes(v, old, &err) == nullptr && err == "annen versjon (3)");
+    CHECK(load_bytes(v, old, &err) == nullptr && err == "different version (3)");
 }
 
 static void test_overview_m10() {
@@ -4739,7 +4739,7 @@ static void test_save_m11_roundtrip() {
     // Lagringer fra M10 (versjon 4) avvises
     std::vector<uint8_t> old = bytes;
     old[4] = 4; old[5] = old[6] = old[7] = 0;
-    CHECK(load_bytes(v, old, &err) == nullptr && err == "annen versjon (4)");
+    CHECK(load_bytes(v, old, &err) == nullptr && err == "different version (4)");
 }
 
 static void test_overview_m11() {
@@ -4897,7 +4897,7 @@ static void test_grief() {
 // ---- M14 oppgave 1: varen fisk som mat ----------------------------------------------------
 static void test_fish_good() {
     const auto& g = default_goods();
-    CHECK(g.size() == 21 && g[gi(Good::Fish)].id == "fisk" && g[7].name == "Fisk" && g[7].weight == 1 && g[7].carry == 4);
+    CHECK(g.size() == 21 && g[gi(Good::Fish)].id == "fisk" && g[7].name == "Fish" && g[7].weight == 1 && g[7].carry == 4);
 }
 
 // Bare fisk i bygda: ingen sulter i hjel, fisken spises
@@ -4991,7 +4991,7 @@ static void test_fishing() {
         s.step();
         if (s.buildings()[b].fish_stack > 0 && !blocked) {
             blocked = true;
-            CHECK(s.demolish_block_reason(b) == "Fiskebua har fisk i stakken");
+            CHECK(s.demolish_block_reason(b) == "The fishing hut has fish in the stack");
         }
     }
     std::printf("fiskebu ved innsjø: %lld fisk på %d dager, %d i lager\n", static_cast<long long>(s.produced(Good::Fish)),
@@ -5107,7 +5107,7 @@ static void test_milling() {
         s.step();
         if (!blocked && s.buildings()[b].mill_in_stock > 0) {
             blocked = true;
-            CHECK(s.demolish_block_reason(b) == "Kvernhuset har korn eller mel");
+            CHECK(s.demolish_block_reason(b) == "The watermill holds grain or flour");
         }
         if (t % 100 == 0) CHECK(s.books_ok());
     }
@@ -5241,7 +5241,7 @@ static void test_sawing() {
         s.step();
         if (!blocked && s.buildings()[b].mill_in_stock > 0) {
             blocked = true;
-            CHECK(s.demolish_block_reason(b) == "Sagbruket har tømmer eller bord");
+            CHECK(s.demolish_block_reason(b) == "The sawmill holds timber or planks");
         }
         if (t % 50 == 0) CHECK(s.books_ok());
     }
@@ -5395,7 +5395,7 @@ static void test_ore_and_iron() {
         s.step();
         if (!blocked && s.buildings()[oven].mill_in_stock > 0) {
             blocked = true;
-            CHECK(s.demolish_block_reason(oven) == "Blesterovnen har myrmalm eller jern");
+            CHECK(s.demolish_block_reason(oven) == "The bloomery holds bog ore or iron");
         }
         if (t % 100 == 0) CHECK(s.books_ok());
     }
@@ -5476,7 +5476,7 @@ static void test_hunt_type() {
     CHECK(j.fish_ticks == 100 && j.stack_capacity == 20 && j.slots == 2);
     CHECK(types[13].catch_good() == Good::Fish);
     const auto& g = default_goods();
-    CHECK(g[gi(Good::Meat)].id == "kjott" && g[gi(Good::Meat)].name == "Kjøtt" && g[gi(Good::Meat)].carry == 4);
+    CHECK(g[gi(Good::Meat)].id == "kjott" && g[gi(Good::Meat)].name == "Meat" && g[gi(Good::Meat)].carry == 4);
     CHECK(types[7].takes(Good::Meat) && !types[6].takes(Good::Meat));   // stabbur, ikke kornlåve
     CHECK(std::size(kFoodGoods) == 6 && kFoodGoods[4] == Good::Meat && kFoodGoods[5] == Good::Potato);
 }
@@ -5519,7 +5519,7 @@ static void test_hunting() {
         s.step();
         if (!blocked && s.buildings()[a].fish_stack > 0) {
             blocked = true;
-            CHECK(s.demolish_block_reason(a) == "Jegerbua har kjøtt i stakken");
+            CHECK(s.demolish_block_reason(a) == "The hunter's hut has meat in the stack");
         }
         if (t % 100 == 0) CHECK(s.books_ok());
     }
@@ -5566,7 +5566,7 @@ static void test_flax_types() {
     CHECK(types[2].crop_good() == Good::Grain);
     CHECK(v.mill && !v.mill_water && v.mill_in == Good::Flax && v.mill_out == Good::Clothes && v.mill_batch == 3 && v.mill_yield == 1);
     const auto& g = default_goods();
-    CHECK(g[gi(Good::Flax)].id == "lin" && g[gi(Good::Clothes)].id == "klaer" && g[gi(Good::Clothes)].name == "Klær");
+    CHECK(g[gi(Good::Flax)].id == "lin" && g[gi(Good::Clothes)].id == "klaer" && g[gi(Good::Clothes)].name == "Clothes");
 }
 
 static void test_flax_harvest() {
@@ -5598,7 +5598,7 @@ static void test_weaving() {
         s.step();
         if (!blocked && s.buildings()[v].mill_in_stock > 0) {
             blocked = true;
-            CHECK(s.demolish_block_reason(v) == "Vevstua har lin, ull eller klær");
+            CHECK(s.demolish_block_reason(v) == "The weaving house holds flax, wool or clothes");
         }
         if (t % 100 == 0) CHECK(s.books_ok());
     }
@@ -5613,7 +5613,7 @@ static void test_sheep_types() {
     const auto& t = default_building_types();
     const auto& g = default_goods();
     CHECK(t.size() == 34 && t[25].id == "sauefjos" && t[25].sheep && t[25].cows_capacity == 12 && t[25].hay_capacity == 40);
-    CHECK(g[gi(Good::Wool)].id == "ull" && g[gi(Good::Wool)].name == "Ull");
+    CHECK(g[gi(Good::Wool)].id == "ull" && g[gi(Good::Wool)].name == "Wool");
     CHECK(t[24].id == "vevstue" && t[24].mill_alt && t[24].mill_in2 == Good::Wool && t[24].mill_in == Good::Flax);
 }
 
@@ -6229,7 +6229,7 @@ static void test_save_m12_roundtrip() {
     // Lagringer fra M11 (versjon 5) avvises
     std::vector<uint8_t> old = bytes;
     old[4] = 5; old[5] = old[6] = old[7] = 0;
-    CHECK(load_bytes(v, old, &err) == nullptr && err == "annen versjon (5)");
+    CHECK(load_bytes(v, old, &err) == nullptr && err == "different version (5)");
 }
 
 // M13: lagring med ferdig bro; versjon 6 avvises
@@ -6255,7 +6255,7 @@ static void test_save_m13_roundtrip() {
     CHECK(l->state_hash() == s.state_hash());
     std::vector<uint8_t> old = bytes;
     old[4] = 6; old[5] = old[6] = old[7] = 0;
-    CHECK(load_bytes(v, old, &err) == nullptr && err == "annen versjon (6)");
+    CHECK(load_bytes(v, old, &err) == nullptr && err == "different version (6)");
 }
 
 // M14: lagring med fiskebu og fisk i stakken; versjon 7 avvises
@@ -6287,7 +6287,7 @@ static void test_save_m14_roundtrip() {
     CHECK(l->state_hash() == s.state_hash());
     std::vector<uint8_t> old = bytes;
     old[4] = 7; old[5] = old[6] = old[7] = 0;
-    CHECK(load_bytes(v, old, &err) == nullptr && err == "annen versjon (7)");
+    CHECK(load_bytes(v, old, &err) == nullptr && err == "different version (7)");
 }
 
 // M15: lagring med humør og sorg; versjon 8 avvises
@@ -6318,7 +6318,7 @@ static void test_save_m15_roundtrip() {
     CHECK(l->state_hash() == s.state_hash());
     std::vector<uint8_t> old = bytes;
     old[4] = 8; old[5] = old[6] = old[7] = 0;
-    CHECK(load_bytes(v, old, &err) == nullptr && err == "annen versjon (8)");
+    CHECK(load_bytes(v, old, &err) == nullptr && err == "different version (8)");
 }
 
 // ---- M16: innflytting og utflytting ------------------------------------------------------
@@ -6509,7 +6509,7 @@ static void test_save_m16_roundtrip() {
     CHECK(l->state_hash() == s->state_hash());
     std::vector<uint8_t> old = bytes;
     old[4] = 9; old[5] = old[6] = old[7] = 0;
-    CHECK(load_bytes(v, old, &err) == nullptr && err == "annen versjon (9)");
+    CHECK(load_bytes(v, old, &err) == nullptr && err == "different version (9)");
 }
 
 // ---- M17: naturfarer ---------------------------------------------------------------------
@@ -6736,7 +6736,7 @@ static void test_save_m17_roundtrip() {
     CHECK(l->state_hash() == s.state_hash());
     std::vector<uint8_t> old = bytes;
     old[4] = 10; old[5] = old[6] = old[7] = 0;
-    CHECK(load_bytes(v, old, &err) == nullptr && err == "annen versjon (10)");
+    CHECK(load_bytes(v, old, &err) == nullptr && err == "different version (10)");
 }
 
 // ---- M18: uår -------------------------------------------------------------------------------
@@ -6842,7 +6842,7 @@ static void test_save_m18_roundtrip() {
     CHECK(l->year_kind() == YearKind::Bad && l->save() == bytes && l->state_hash() == s.state_hash());
     std::vector<uint8_t> old = bytes;
     old[4] = 11; old[5] = old[6] = old[7] = 0;
-    CHECK(load_bytes(v, old, &err) == nullptr && err == "annen versjon (11)");
+    CHECK(load_bytes(v, old, &err) == nullptr && err == "different version (11)");
 }
 
 // ---- M21: innerster og kjøp av ku ---------------------------------------------------------
@@ -6885,7 +6885,7 @@ static void test_lodgers() {
     if (l) CHECK(l->save() == bytes && l->state_hash() == s.state_hash());
     std::vector<uint8_t> old = bytes;
     old[4] = 11; old[5] = old[6] = old[7] = 0;
-    CHECK(load_bytes(v, old, &err) == nullptr && err == "annen versjon (11)");
+    CHECK(load_bytes(v, old, &err) == nullptr && err == "different version (11)");
 }
 
 static void test_buy_cow() {
@@ -7129,7 +7129,7 @@ static void test_work_priority() {
     Settlement s(vp, d, default_building_types(), 24, p);
     CHECK(s.start(80, 80));
     CHECK(s.work_priority(WorkKind::Bury) == kPriorityHigh && s.work_priority(WorkKind::Build) == kPriorityNormal);
-    CHECK(std::string(work_kind_name(WorkKind::Hay)) == "Høy fra hesjene");
+    CHECK(std::string(work_kind_name(WorkKind::Hay)) == "Hay from the hesjes");
     // Ugyldige verdier avvises
     s.command_set_priority(WorkKind::Build, 7);
     s.step();

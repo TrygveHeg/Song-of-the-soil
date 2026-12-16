@@ -91,7 +91,7 @@ static func list() -> Array[Dictionary]:
 		if head.is_empty():
 			continue
 		head["path"] = path
-		head["name"] = "Autolagring" if file == AUTOSAVE else file.get_basename()
+		head["name"] = "Autosave" if file == AUTOSAVE else file.get_basename()
 		out.append(head)
 	out.sort_custom(func(a, b): return a["saved_at"] > b["saved_at"])
 	return out
@@ -129,4 +129,4 @@ static func describe(info: Dictionary) -> String:
 	var tick: int = info.get("tick", 0)
 	var year := tick / 24000
 	var day := int(float(tick % 24000) * 365.0 / 24000.0)
-	return "%s – år %d, dag %d (%s)" % [info.get("name", ""), year + 1, day + 1, info.get("saved_at", "")]
+	return "%s – year %d, day %d (%s)" % [info.get("name", ""), year + 1, day + 1, info.get("saved_at", "")]

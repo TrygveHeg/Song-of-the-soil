@@ -44,16 +44,16 @@ std::vector<BuildingType> with_sizes(std::vector<BuildingType> v) {
 
 const std::vector<BuildingType>& default_building_types() {
     static const std::vector<BuildingType> t = with_sizes({
-        {"lager", "Lager", 6, 6, 0, 0, 0, true, 0, 40, 0},
-        {"tommerhogst", "Tømmerhogst", 2, 2, 6, 200, 4, false, 40, 0, 0},
+        {"lager", "Stockpile", 6, 6, 0, 0, 0, true, 0, 40, 0},
+        {"tommerhogst", "Woodcutter's camp", 2, 2, 6, 200, 4, false, 40, 0, 0},
         [] {
-            BuildingType h{"tommerhus", "Tømmerhus", 3, 3, 20, 600, 0, false, 0, 0, 1};
+            BuildingType h{"tommerhus", "Log house", 3, 3, 20, 600, 0, false, 0, 0, 1};
             h.firewood_capacity = 20;
             h.beds = 8;
             return h;
         }(),
         [] {
-            BuildingType a{"aker", "Åker", 8, 8, 0, 0, 4, true, 0, 0, 0};
+            BuildingType a{"aker", "Field", 8, 8, 0, 0, 4, true, 0, 0, 0};
             a.field = true;
             a.crop_days = 80;
             a.sow_ticks = 20;
@@ -63,7 +63,7 @@ const std::vector<BuildingType>& default_building_types() {
             return a;
         }(),
         [] {
-            BuildingType v{"vedskjul", "Vedskjul", 2, 2, 4, 150, 2, false, 0, 0, 0};
+            BuildingType v{"vedskjul", "Woodshed", 2, 2, 4, 150, 2, false, 0, 0, 0};
             v.firewood_per_timber = 4;
             v.chop_ticks = 120;
             v.timber_capacity = 4;
@@ -71,7 +71,7 @@ const std::vector<BuildingType>& default_building_types() {
             return v;
         }(),
         [] {
-            BuildingType q{"steinbrudd", "Steinbrudd", 3, 3, 8, 300, 4, false, 0, 0, 0};
+            BuildingType q{"steinbrudd", "Quarry", 3, 3, 8, 300, 4, false, 0, 0, 0};
             q.quarry = true;
             q.quarry_ticks = 120;
             q.stack_capacity = 30;
@@ -79,7 +79,7 @@ const std::vector<BuildingType>& default_building_types() {
         }(),
         [] {
             // Spilletest: hus som folk går rundt – de leverer og henter ved veggen (som før var de gåbare)
-            BuildingType k{"kornlave", "Kornlåve", 5, 4, 24, 800, 0, false, 0, 60, 0};
+            BuildingType k{"kornlave", "Granary", 5, 4, 24, 800, 0, false, 0, 60, 0};
             k.cost_stone = 12;
             k.accepts = {Good::Grain, Good::Hay, Good::Flour};   // M9: høyet ligger i låven; M26: mel
             k.spoil_factor = 0.2f;
@@ -93,7 +93,7 @@ const std::vector<BuildingType>& default_building_types() {
             return s;
         }(),
         [] {
-            BuildingType m{"slatteng", "Slåtteng", 8, 8, 0, 0, 4, true, 0, 0, 0};
+            BuildingType m{"slatteng", "Hay meadow", 8, 8, 0, 0, 4, true, 0, 0, 0};
             m.field = true;
             m.meadow = true;
             m.crop_days = 60;
@@ -103,7 +103,7 @@ const std::vector<BuildingType>& default_building_types() {
             return m;
         }(),
         [] {
-            BuildingType f{"fjos", "Fjøs", 4, 3, 20, 500, 2, false, 0, 0, 0};
+            BuildingType f{"fjos", "Cowshed", 4, 3, 20, 500, 2, false, 0, 0, 0};
             f.cows_capacity = 6;
             f.hay_capacity = 60;
             f.milk_ticks = 60;
@@ -125,19 +125,19 @@ const std::vector<BuildingType>& default_building_types() {
             return s;
         }(),
         [] {
-            BuildingType b{"bro", "Bro", 1, 4, 8, 100, 2, false, 0, 0, 0};   // M13: 2 tømmer og 25 arbeid per rute
+            BuildingType b{"bro", "Bridge", 1, 4, 8, 100, 2, false, 0, 0, 0};   // M13: 2 tømmer og 25 arbeid per rute
             b.bridge = true;
             return b;
         }(),
         [] {
-            BuildingType f{"fiskebu", "Fiskebu", 2, 2, 6, 150, 2, false, 0, 0, 0};   // M14
+            BuildingType f{"fiskebu", "Fishing hut", 2, 2, 6, 150, 2, false, 0, 0, 0};   // M14
             f.fishery = true;
             f.fish_ticks = 60;
             f.stack_capacity = 20;
             return f;
         }(),
         [] {   // M19: voller av stein (ingen tømmer: forfaller ikke)
-            BuildingType v{"flomvoll", "Flomvoll", 1, 4, 0, 120, 2, false, 0, 0, 0};
+            BuildingType v{"flomvoll", "Flood bank", 1, 4, 0, 120, 2, false, 0, 0, 0};
             v.cost_stone = 4;
             v.min_w = 1; v.max_w = 2; v.min_h = 2; v.max_h = 12;
             v.guard = 1;
@@ -145,7 +145,7 @@ const std::vector<BuildingType>& default_building_types() {
             return v;
         }(),
         [] {
-            BuildingType v{"skredvoll", "Skredvoll", 1, 4, 0, 200, 2, false, 0, 0, 0};
+            BuildingType v{"skredvoll", "Slide wall", 1, 4, 0, 200, 2, false, 0, 0, 0};
             v.cost_stone = 6;
             v.min_w = 1; v.max_w = 2; v.min_h = 2; v.max_h = 10;
             v.guard = 2;
@@ -153,18 +153,18 @@ const std::vector<BuildingType>& default_building_types() {
             return v;
         }(),
         [] {   // M22: utforskerne leter etter ressurser i dalen
-            BuildingType u{"utforskerbu", "Utforskerbu", 2, 2, 8, 200, 2, false, 0, 0, 0};
+            BuildingType u{"utforskerbu", "Explorer's hut", 2, 2, 8, 200, 2, false, 0, 0, 0};
             u.explorer = true;
             return u;
         }(),
         [] {   // M23: gravplassen legges ut av bygda selv
-            BuildingType g{"gravplass", "Gravplass", 5, 5, 0, 0, 0, true, 0, 0, 0};
+            BuildingType g{"gravplass", "Graveyard", 5, 5, 0, 0, 0, true, 0, 0, 0};
             g.graveyard = true;
             g.auto_place = true;
             return g;
         }(),
         [] {   // M26: kvernhus ved en bekk med fall
-            BuildingType k{"kvernhus", "Kvernhus", 2, 2, 6, 120, 2, false, 0, 0, 0};
+            BuildingType k{"kvernhus", "Watermill", 2, 2, 6, 120, 2, false, 0, 0, 0};
             k.mill = true;
             k.mill_ticks = 120;
             k.mill_batch = 5;
@@ -174,7 +174,7 @@ const std::vector<BuildingType>& default_building_types() {
             return k;
         }(),
         [] {   // M27: sagbruk (oppgangssag) ved en bekk med fall
-            BuildingType s{"sagbruk", "Sagbruk", 3, 2, 10, 200, 2, false, 0, 0, 0};
+            BuildingType s{"sagbruk", "Sawmill", 3, 2, 10, 200, 2, false, 0, 0, 0};
             s.mill = true;
             s.mill_in = Good::Timber;
             s.mill_out = Good::Planks;
@@ -186,7 +186,7 @@ const std::vector<BuildingType>& default_building_types() {
             return s;
         }(),
         [] {   // M28: malmgrop i myr (eller på en funnet myrmalmforekomst)
-            BuildingType q{"malmgrop", "Malmgrop", 2, 2, 4, 150, 3, false, 0, 0, 0};
+            BuildingType q{"malmgrop", "Ore pit", 2, 2, 4, 150, 3, false, 0, 0, 0};
             q.quarry = true;
             q.quarry_good = Good::Ore;
             q.quarry_ticks = 60;
@@ -194,7 +194,7 @@ const std::vector<BuildingType>& default_building_types() {
             return q;
         }(),
         [] {   // M28: blesterovn – 2 myrmalm blir 1 jern
-            BuildingType o{"blesterovn", "Blesterovn", 2, 2, 2, 200, 2, false, 0, 0, 0};
+            BuildingType o{"blesterovn", "Bloomery", 2, 2, 2, 200, 2, false, 0, 0, 0};
             o.cost_stone = 6;
             o.mill = true;
             o.mill_water = false;
@@ -208,7 +208,7 @@ const std::vector<BuildingType>& default_building_types() {
             return o;
         }(),
         [] {   // M29: jegerbu i skog og fjell med vilt
-            BuildingType j{"jegerbu", "Jegerbu", 2, 2, 6, 150, 2, false, 0, 0, 0};
+            BuildingType j{"jegerbu", "Hunter's hut", 2, 2, 6, 150, 2, false, 0, 0, 0};
             j.fishery = true;
             j.hunt = true;
             j.fish_ticks = 100;
@@ -216,7 +216,7 @@ const std::vector<BuildingType>& default_building_types() {
             return j;
         }(),
         [] {   // M30: linåker – sås og høstes som åkeren, gir lin
-            BuildingType a{"linaker", "Linåker", 8, 8, 0, 0, 4, true, 0, 0, 0};
+            BuildingType a{"linaker", "Flax field", 8, 8, 0, 0, 4, true, 0, 0, 0};
             a.field = true;
             a.field_crop = Good::Flax;
             a.crop_days = 80;
@@ -227,7 +227,7 @@ const std::vector<BuildingType>& default_building_types() {
             return a;
         }(),
         [] {   // M30: vevstue – 3 lin blir 1 klær
-            BuildingType v{"vevstue", "Vevstue", 2, 2, 8, 200, 2, false, 0, 0, 0};
+            BuildingType v{"vevstue", "Weaving house", 2, 2, 8, 200, 2, false, 0, 0, 0};
             v.mill = true;
             v.mill_water = false;
             v.mill_in = Good::Flax;
@@ -244,7 +244,7 @@ const std::vector<BuildingType>& default_building_types() {
             return v;
         }(),
         [] {   // M31: sauefjøs – sauer som eter lite høy, lammer og klippes for ull
-            BuildingType f{"sauefjos", "Sauefjøs", 4, 3, 12, 300, 1, false, 0, 0, 0};
+            BuildingType f{"sauefjos", "Sheep shed", 4, 3, 12, 300, 1, false, 0, 0, 0};
             f.cows_capacity = 12;
             f.sheep = true;
             f.animal = Animal::Sheep;
@@ -253,12 +253,12 @@ const std::vector<BuildingType>& default_building_types() {
             return f;
         }(),
         [] {   // M33: skjerp – en grop som graves for å finne skjulte forekomster
-            BuildingType s{"skjerp", "Skjerp", 1, 1, 2, 120, 0, false, 0, 0, 0};
+            BuildingType s{"skjerp", "Test pit", 1, 1, 2, 120, 0, false, 0, 0, 0};
             s.prospect = 12;
             return s;
         }(),
         [] {   // M34: naust – båt ved sjøen, fisker i kystvannet og på banken utenfor
-            BuildingType n{"naust", "Naust", 3, 2, 14, 300, 2, false, 0, 0, 0};
+            BuildingType n{"naust", "Boathouse", 3, 2, 14, 300, 2, false, 0, 0, 0};
             n.fishery = true;
             n.boat = true;
             n.fish_ticks = 60;
@@ -266,7 +266,7 @@ const std::vector<BuildingType>& default_building_types() {
             return n;
         }(),
         [] {   // M35: geitefjøs – geiter eter lite høy og gir litt ost
-            BuildingType f{"geitefjos", "Geitefjøs", 3, 3, 10, 250, 1, false, 0, 0, 0};
+            BuildingType f{"geitefjos", "Goat shed", 3, 3, 10, 250, 1, false, 0, 0, 0};
             f.cows_capacity = 12;
             f.animal = Animal::Goat;
             f.hay_capacity = 40;
@@ -275,34 +275,34 @@ const std::vector<BuildingType>& default_building_types() {
             return f;
         }(),
         [] {   // M35: grisehus – griser formerer seg raskt og slaktes om høsten
-            BuildingType f{"grisehus", "Grisehus", 3, 2, 8, 200, 0, false, 0, 0, 0};
+            BuildingType f{"grisehus", "Pigsty", 3, 2, 8, 200, 0, false, 0, 0, 0};
             f.cows_capacity = 10;
             f.animal = Animal::Pig;
             f.hay_capacity = 20;
             return f;
         }(),
         [] {   // M35: stall – hester gjør åkerarbeidet raskere
-            BuildingType f{"stall", "Stall", 3, 3, 12, 300, 0, false, 0, 0, 0};
+            BuildingType f{"stall", "Stable", 3, 3, 12, 300, 0, false, 0, 0, 0};
             f.cows_capacity = 4;
             f.animal = Animal::Horse;
             f.hay_capacity = 40;
             return f;
         }(),
         [] {   // M39: handelsbu – kjøpmannen fra nabolandet kommer hit om sommeren
-            BuildingType t{"handelsbu", "Handelsbu", 3, 2, 10, 300, 0, false, 0, 0, 0};
+            BuildingType t{"handelsbu", "Trading post", 3, 2, 10, 300, 0, false, 0, 0, 0};
             t.trade = true;
             t.cost_planks = 8;   // M42
             return t;
         }(),
         [] {   // M40: kirke – humør til dem som bor innen church_reach
-            BuildingType t{"kirke", "Kirke", 5, 4, 40, 1500, 0, false, 0, 0, 0};
+            BuildingType t{"kirke", "Church", 5, 4, 40, 1500, 0, false, 0, 0, 0};
             t.cost_stone = 20;
             t.church = true;
             t.cost_planks = 30;   // M42
             return t;
         }(),
         [] {   // M42: våningshus – større, bordkledd hus med flere senger
-            BuildingType h{"vaningshus", "Våningshus", 4, 4, 24, 900, 0, false, 0, 0, 1};
+            BuildingType h{"vaningshus", "Farmhouse", 4, 4, 24, 900, 0, false, 0, 0, 1};
             h.firewood_capacity = 24;
             h.beds = 12;
             h.fine = true;
@@ -314,27 +314,27 @@ const std::vector<BuildingType>& default_building_types() {
 
 const std::vector<GoodType>& default_goods() {
     static const std::vector<GoodType> g = {
-        {"tommer", "Tømmer", 4, 1, 1.0f},
-        {"ved", "Ved", 2, 4, 0.5f},
-        {"korn", "Korn", 1, 5, 1.0f},
-        {"stein", "Stein", 3, 2, 0.5f},
-        {"hoy", "Høy", 2, 4, 0.5f},
-        {"ost", "Ost", 1, 4, 3.0f},
-        {"gras", "Gras", 2, 4, 0.0f},
-        {"fisk", "Fisk", 1, 4, 1.5f},   // M14
-        {"mel", "Mel", 1, 5, 1.5f},     // M26
-        {"bord", "Bord", 1, 6, 2.0f},   // M27
-        {"myrmalm", "Myrmalm", 3, 2, 1.0f},   // M28
-        {"jern", "Jern", 2, 3, 8.0f},
-        {"kjott", "Kjøtt", 1, 4, 2.0f},       // M29
-        {"lin", "Lin", 1, 5, 1.5f},           // M30
-        {"klaer", "Klær", 1, 4, 10.0f},
-        {"ull", "Ull", 1, 5, 3.0f},   // M31
-        {"skinn", "Skinn", 1, 4, 4.0f},   // M35
+        {"tommer", "Timber", 4, 1, 1.0f},
+        {"ved", "Firewood", 2, 4, 0.5f},
+        {"korn", "Grain", 1, 5, 1.0f},
+        {"stein", "Stone", 3, 2, 0.5f},
+        {"hoy", "Hay", 2, 4, 0.5f},
+        {"ost", "Cheese", 1, 4, 3.0f},
+        {"gras", "Grass", 2, 4, 0.0f},
+        {"fisk", "Fish", 1, 4, 1.5f},   // M14
+        {"mel", "Flour", 1, 5, 1.5f},     // M26
+        {"bord", "Planks", 1, 6, 2.0f},   // M27
+        {"myrmalm", "Bog ore", 3, 2, 1.0f},   // M28
+        {"jern", "Iron", 2, 3, 8.0f},
+        {"kjott", "Meat", 1, 4, 2.0f},       // M29
+        {"lin", "Flax", 1, 5, 1.5f},           // M30
+        {"klaer", "Clothes", 1, 4, 10.0f},
+        {"ull", "Wool", 1, 5, 3.0f},   // M31
+        {"skinn", "Hides", 1, 4, 4.0f},   // M35
         {"glass", "Glass", 1, 4, 4.0f},   // M42: kjøpes
-        {"ovn", "Vedovn", 8, 1, 40.0f},
-        {"slamaskin", "Slåmaskin", 8, 1, 50.0f},
-        {"poteter", "Poteter", 1, 5, 0.8f},   // M45
+        {"ovn", "Stove", 8, 1, 40.0f},
+        {"slamaskin", "Mower", 8, 1, 50.0f},
+        {"poteter", "Potatoes", 1, 5, 0.8f},   // M45
     };
     return g;
 }

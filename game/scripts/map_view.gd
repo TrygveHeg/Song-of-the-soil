@@ -14,25 +14,25 @@ const TILE_PX := 4  # skjermpiksler per rute ved zoom 1
 
 # Overlegg: [visningsnavn, lag, lo, hi, stil] – stilen er en fargeskala eller «kat:…» for kodelag (overlay_style.gd)
 const OVERLAYS := [
-	["Ingen", "", 0.0, 1.0, ""],
-	["Biomer", "biome", 0.0, 10.0, "kat:biome"],
-	["Regioner", "region", 0.0, 4.0, "kat:region"],
-	["Bergart", "geology", 0.0, 5.0, "kat:rock"],
-	["Høyde (moh)", "elev_m", 0.0, 2000.0, "hoyde"],
-	["Helning", "slope", 0.0, 0.8, "helning"],
-	["Nedbør", "precip", 0.0, 1.0, "vann"],
-	["Vintertemperatur (°C)", "t_winter", -20.0, 5.0, "temperatur"],
-	["Sommertemperatur (°C)", "t_summer", 0.0, 18.0, "temperatur"],
-	["Vekstsesong (dager)", "grow_days", 0.0, 200.0, "gronn"],
-	["Snømengde", "snow", 0.0, 1.0, "vann"],
-	["Kystklima", "maritime", 0.0, 1.0, "mengde"],
-	["Vannføring", "flow", 0.0, 2000.0, "vann"],
-	["Fruktbarhet", "fertility", 0.0, 1.0, "gronn"],
-	["Dyrkbarhet", "farmable", 0.0, 1.0, "gronn"],
-	["Skogtetthet", "forest_density", 0.0, 1.0, "gronn"],
-	["Vannkraft", "hydro", 0.0, 1.0, "mengde"],
-	["Fjordgraving", "fjord_carve", 0.0, 0.5, "mengde"],
-	["Spillbart område", "playable", 0.0, 1.0, "ja_nei"],
+	["None", "", 0.0, 1.0, ""],
+	["Biomes", "biome", 0.0, 10.0, "kat:biome"],
+	["Regions", "region", 0.0, 4.0, "kat:region"],
+	["Bedrock", "geology", 0.0, 5.0, "kat:rock"],
+	["Elevation (m)", "elev_m", 0.0, 2000.0, "hoyde"],
+	["Slope", "slope", 0.0, 0.8, "helning"],
+	["Precipitation", "precip", 0.0, 1.0, "vann"],
+	["Winter temperature (°C)", "t_winter", -20.0, 5.0, "temperatur"],
+	["Summer temperature (°C)", "t_summer", 0.0, 18.0, "temperatur"],
+	["Growing season (days)", "grow_days", 0.0, 200.0, "gronn"],
+	["Snow", "snow", 0.0, 1.0, "vann"],
+	["Coastal climate", "maritime", 0.0, 1.0, "mengde"],
+	["River flow", "flow", 0.0, 2000.0, "vann"],
+	["Fertility", "fertility", 0.0, 1.0, "gronn"],
+	["Arable land", "farmable", 0.0, 1.0, "gronn"],
+	["Forest density", "forest_density", 0.0, 1.0, "gronn"],
+	["Water power", "hydro", 0.0, 1.0, "mengde"],
+	["Fjord carving", "fjord_carve", 0.0, 0.5, "mengde"],
+	["Playable area", "playable", 0.0, 1.0, "ja_nei"],
 ]
 const OverlayStyle := preload("res://scripts/overlay_style.gd")
 var legend: VBoxContainer   # tegnforklaringen under overleggsvalget
@@ -63,9 +63,9 @@ var _villages: Array[Node] = []     # M38: alle bygdene i live (også den som vi
 var _daughter_dialog: ConfirmationDialog
 var _daughter_action := Callable()
 var _ship_period := -1              # M38: skipsperioden sist (tick / tick per skipstur)
-const LEAVE_TEXT := "Bygda lagres (autolagring) og lukkes før den nye dalen åpnes."
-const SETTLE_TEXT := "Bygda lagres (autolagring) og forlates før den nye bygda grunnlegges."
-const DAUGHTER_TEXT := "Grunnlegge en datterbygd her? Hele husstander (minst 6 personer) flytter fra bygda i %s og tar med seg tømmer, ved og korn. Bygdene lever videre side om side."
+const LEAVE_TEXT := "The settlement is saved (autosave) and closed before the new valley opens."
+const SETTLE_TEXT := "The settlement is saved (autosave) and left before the new settlement is founded."
+const DAUGHTER_TEXT := "Found a daughter settlement here? Whole households (at least 6 people) move from the settlement to the %s and take timber, firewood and grain with them. The settlements live on side by side."
 var autosave_path := SaveGame.dir() + SaveGame.AUTOSAVE   # testene bruker en egen fil
 const MARKER_PX := 14.0            # markørens radius på skjermen; klikk innenfor 1,5 × treffer
 
@@ -100,22 +100,22 @@ func _ready() -> void:
 	add_child(_towns)
 	_towns.draw.connect(func(): _draw_settlement_markers(ThemeDB.fallback_font))
 	_home_button = Button.new()
-	_home_button.text = "Tilbake til bygda"
+	_home_button.text = "Back to the settlement"
 	_home_button.visible = false
 	_home_button.pressed.connect(return_home)
 	$UI/Panel/VBox.add_child(_home_button)
 	$UI/Panel/VBox.move_child(_home_button, 0)
 	_leave_dialog = ConfirmationDialog.new()
-	_leave_dialog.title = "Forlate bygda?"
+	_leave_dialog.title = "Leave the settlement?"
 	_leave_dialog.dialog_text = LEAVE_TEXT
-	_leave_dialog.ok_button_text = "Lagre og åpne"
-	_leave_dialog.cancel_button_text = "Avbryt"
+	_leave_dialog.ok_button_text = "Save and open"
+	_leave_dialog.cancel_button_text = "Cancel"
 	_leave_dialog.confirmed.connect(_on_leave_confirmed)
 	add_child(_leave_dialog)   # ikke under $UI: spørsmålet må vises også når en dal er åpen (M20)
 	_daughter_dialog = ConfirmationDialog.new()   # M38
-	_daughter_dialog.title = "Datterbygd"
-	_daughter_dialog.ok_button_text = "Grunnlegg"
-	_daughter_dialog.cancel_button_text = "Avbryt"
+	_daughter_dialog.title = "Daughter settlement"
+	_daughter_dialog.ok_button_text = "Found"
+	_daughter_dialog.cancel_button_text = "Cancel"
 	_daughter_dialog.confirmed.connect(func():
 		var action := _daughter_action
 		_daughter_action = Callable()
@@ -163,7 +163,7 @@ func prepare_valleys(cells: Array) -> void:
 		var out := {}
 		for c in missing:
 			out[c] = w.generate_valley(c.x, c.y)
-		return out, "Lager dalkart" if missing.size() == 1 else "Lager %d dalkart" % missing.size())
+		return out, "Making valley map" if missing.size() == 1 else "Making %d valley maps" % missing.size())
 	if w == world:
 		_valley_cache.merge(made)
 	busy = false
@@ -215,14 +215,14 @@ func _show_world(ms: int) -> void:
 	var i := world.get_info()
 	var extra: Array = []
 	if i["lofoten"]:
-		extra.append("øygruppe")
-	extra.append_array(Array(i["features"]))
+		extra.append("island chain")
+	extra.append_array(Words.features(Array(i["features"])))
 	var st := world.get_stats()
 	var regions := ""
-	for r in ["Fjordlandet", "Flatbygdene", "Nordkysten"]:
-		regions += "\n  %s: %.0f %% av landet, dyrkbarhet %.2f" % [r, st["region_share"][r] * 100.0, st["region_farmable"][r]]
-	info.text = "Seed %d\nGrunnform: %s\nSpesialformer: %s\n%d × %d ruter%s\nHøyeste topp %.0f moh%s" % [
-		world_seed, i["shape"], ", ".join(extra) if extra.size() > 0 else "ingen", i["width"], i["height"],
+	for r in ["Fjordland", "Lowlands", "North Coast"]:
+		regions += "\n  %s: %.0f %% of the land, arable %.2f" % [r, st["region_share"][r] * 100.0, st["region_farmable"][r]]
+	info.text = "Seed %d\nCoastline: %s\nSpecial features: %s\n%d × %d tiles%s\nHighest peak %.0f m%s" % [
+		world_seed, Words.shape(i["shape"]), ", ".join(extra) if extra.size() > 0 else "none", i["width"], i["height"],
 		", %d ms" % ms if ms > 0 else "", st["top_m"], regions]
 	_refresh_saved_sites()
 	markers.queue_redraw()
@@ -261,7 +261,7 @@ func restore_map_view() -> void:
 	camera.position = (cfg.get_value(k, "position", camera.position) as Vector2).clamp(Vector2.ZERO, size)
 	var z: float = clampf(float(cfg.get_value(k, "zoom", camera.zoom.x)), 0.2, 12.0)
 	camera.zoom = Vector2(z, z)
-	var name: String = cfg.get_value(k, "overlay", "Ingen")
+	var name: String = cfg.get_value(k, "overlay", "None")
 	for i in OVERLAYS.size():
 		if OVERLAYS[i][0] == name and i != overlay_pick.selected:
 			overlay_pick.select(i)
@@ -317,7 +317,7 @@ func _draw_settlement_markers(font: Font) -> void:
 			continue
 		_towns.draw_set_transform(cell_center(site["cell"]), 0.0, Vector2(k, k))
 		_towns.draw_arc(Vector2.ZERO, MARKER_PX, 0, TAU, 24, Color(0.85, 0.85, 0.85), 3.0)
-		_label(font, Vector2(MARKER_PX + 4, 5), "Lagret: %s" % site["info"]["name"], 16, Color(0.9, 0.9, 0.9))
+		_label(font, Vector2(MARKER_PX + 4, 5), "Saved: %s" % site["info"]["name"], 16, Color(0.9, 0.9, 0.9))
 	for v in live_villages():   # M38: alle bygdene; den du kom fra, heter «Din bygd»
 		var r := MARKER_PX
 		_towns.draw_set_transform(cell_center(v.cell()), 0.0, Vector2(k, k))
@@ -325,7 +325,7 @@ func _draw_settlement_markers(font: Font) -> void:
 		_towns.draw_colored_polygon(PackedVector2Array([Vector2(-0.7, 0.6) * r, Vector2(0.7, 0.6) * r,
 			Vector2(0.7, -0.1) * r, Vector2(0, -0.8) * r, Vector2(-0.7, -0.1) * r]), Color(1.0, 0.55, 0.15))
 		_towns.draw_arc(Vector2.ZERO, r * 1.3, 0, TAU, 32, Color(1.0, 0.75, 0.3), 3.0)
-		var name := "Din bygd" if v.cell() == home else "Bygd"
+		var name := "Your settlement" if v.cell() == home else "Settlement"
 		var at := Vector2(r * 1.5, 7) if v.cell() == home else Vector2(-r, r * 1.3 + 22)   # de andre under markøren
 		_label(font, at, "%s (%d)" % [name, v.settlement.get_alive_count()], 20, Color(1.0, 0.8, 0.4))
 	_towns.draw_set_transform(Vector2.ZERO)
@@ -520,7 +520,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func open_saved(info: Dictionary) -> bool:
 	var data := info if info.has("settlement") else SaveGame.read(info.get("path", ""))
 	if data.is_empty():
-		_report_load_error("lagringen kan ikke leses")
+		_report_load_error("the save cannot be read")
 		return false
 	var old_seed := world_seed
 	var old_options := world_options
@@ -571,7 +571,7 @@ func open_saved(info: Dictionary) -> bool:
 ## Feilen vises i bygda som går, ellers nederst i kartet
 func _report_load_error(err: String) -> void:
 	load_error = err
-	var text := "Kunne ikke laste bygda: %s." % err
+	var text := "Could not load the settlement: %s." % err
 	if _valley_view != null:
 		_valley_view.status.text = text
 		_valley_view.pause_note.text = text
@@ -665,9 +665,9 @@ func neighbour_ok(cell: Vector2i) -> bool:
 ## M20: «vest», «nordøst» … fra kontinentruta from til to
 static func dir_text(from: Vector2i, to: Vector2i) -> String:
 	var d := to - from
-	var ns := "nord" if d.y < 0 else ("sør" if d.y > 0 else "")
-	var ew := "vest" if d.x < 0 else ("øst" if d.x > 0 else "")
-	return ns + ew if ns + ew != "" else "her"
+	var ns := "north" if d.y < 0 else ("south" if d.y > 0 else "")
+	var ew := "west" if d.x < 0 else ("east" if d.x > 0 else "")
+	return ns + ew if ns + ew != "" else "here"
 
 
 ## M20: åpner nabodalen i retning dir fra dalen som vises. cam er kameraets posisjon der; i nabodalen
@@ -727,17 +727,17 @@ func _ask_settle(tile: Vector2i) -> void:
 	_pending_action = func():
 		view.set_home_dir("")
 		view.settle_at(tile)
-	_leave_dialog.dialog_text = SETTLE_TEXT + ("\n\nDatterbygd går ikke: %s." % reason if reason != "" else "")
+	_leave_dialog.dialog_text = SETTLE_TEXT + ("\n\nA daughter settlement is not possible: %s." % reason if reason != "" else "")
 	_leave_dialog.popup_centered()
 
 
 func open_cell(cell: Vector2i) -> void:
 	var x := cell.x
 	var y := cell.y
-	hover.text = "Lager dalkart for (%d, %d) …" % [x, y]
+	hover.text = "Making the valley map for (%d, %d) …" % [x, y]
 	var t0 := Time.get_ticks_msec()
 	var v: SotsValley = _valley(x, y)
-	print("Dalkart (%d, %d) laget på %d ms" % [x, y, Time.get_ticks_msec() - t0])
+	print("Valley map (%d, %d) made in %d ms" % [x, y, Time.get_ticks_msec() - t0])
 	_show_valley(v)
 
 
@@ -815,15 +815,15 @@ func _show_hover() -> void:
 		hover.text = ""
 		return
 	if world.get_value("ocean", x, y) > 0.5:
-		hover.text = "(%d, %d)  hav, dybde %.0f m" % [x, y, world.get_value("depth", x, y) * 2000.0]
+		hover.text = "(%d, %d)  sea, depth %.0f m" % [x, y, world.get_value("depth", x, y) * 2000.0]
 		return
 	var biome: String = world.get_biome_names()[int(world.get_value("biome", x, y))]
 	var region: String = world.get_region_names()[int(world.get_value("region", x, y))]
 	var rock: String = world.get_rock_names()[int(world.get_value("geology", x, y))]
-	hover.text = "(%d, %d)  %s, %s, %s   %.0f moh   fruktbarhet %.2f   skog %.2f   nedbør %.2f   vinter %.1f °C   sommer %.1f °C   vekstsesong %.0f d   snø %.2f%s%s" % [
+	hover.text = "(%d, %d)  %s, %s, %s   %.0f m   fertility %.2f   forest %.2f   precipitation %.2f   winter %.1f °C   summer %.1f °C   growing season %.0f d   snow %.2f%s%s" % [
 		x, y, region, biome, rock, world.get_value("elev_m", x, y), world.get_value("fertility", x, y),
 		world.get_value("forest_density", x, y), world.get_value("precip", x, y),
 		world.get_value("t_winter", x, y), world.get_value("t_summer", x, y),
 		world.get_value("grow_days", x, y), world.get_value("snow", x, y),
-		"   innsjø" if world.get_value("lakes", x, y) > 0.5 else "",
-		"   utenfor grensen" if world.get_value("playable", x, y) < 0.5 else ""]
+		"   lake" if world.get_value("lakes", x, y) > 0.5 else "",
+		"   beyond the border" if world.get_value("playable", x, y) < 0.5 else ""]

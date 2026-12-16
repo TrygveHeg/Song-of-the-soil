@@ -1,42 +1,42 @@
 [
  {
   "id": "sterk",
-  "name": "Sterk",
-  "description": "Bærer tyngre og arbeider raskere med tungt arbeid."
+  "name": "Strong",
+  "description": "Carries more and works faster at heavy work."
  },
  {
   "id": "utholdende",
-  "name": "Utholdende",
-  "description": "Går raskere og holder ut lenger."
+  "name": "Enduring",
+  "description": "Walks faster and lasts longer."
  },
  {
   "id": "flink_med_hendene",
-  "name": "Flink med hendene",
-  "description": "Arbeider raskere med håndverk og bygging."
+  "name": "Handy",
+  "description": "Works faster at crafts and building."
  },
  {
   "id": "noysom",
-  "name": "Nøysom",
-  "description": "Trenger mindre mat."
+  "name": "Frugal",
+  "description": "Needs less food."
  },
  {
   "id": "frisk",
-  "name": "Frisk",
-  "description": "Blir sjeldnere syk."
+  "name": "Hardy",
+  "description": "Falls ill less often."
  },
  {
   "id": "kortlivet",
-  "name": "Kortlivet",
-  "description": "Eldes raskere og dør tidligere."
+  "name": "Short-lived",
+  "description": "Ages faster and dies younger."
  },
  {
   "id": "trassig",
-  "name": "Trassig",
-  "description": "Følger prioriteringene dårligere, men gir seg ikke."
+  "name": "Stubborn",
+  "description": "Follows priorities less well, but never gives up."
  },
  {
   "id": "sykelig",
-  "name": "Sykelig",
-  "description": "Arvelig svakhet: tåler sult og kulde dårligere og blir seinere frisk."
+  "name": "Sickly",
+  "description": "Inherited weakness: copes worse with hunger and cold and recovers more slowly."
  }
 ]

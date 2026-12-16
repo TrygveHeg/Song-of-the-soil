@@ -27,8 +27,8 @@ func _run() -> void:
 	await process_frame
 	var w: SotsWorld = map.world
 	# Retningstekst
-	assert(map.dir_text(Vector2i(10, 10), Vector2i(7, 10)) == "vest")
-	assert(map.dir_text(Vector2i(10, 10), Vector2i(13, 7)) == "nordøst")
+	assert(map.dir_text(Vector2i(10, 10), Vector2i(7, 10)) == "west")
+	assert(map.dir_text(Vector2i(10, 10), Vector2i(13, 7)) == "northeast")
 	assert(map.dir_text(Vector2i(10, 10), Vector2i(10, 10)) == "her")
 	# Utenfor kartet eller bare hav: ingen nabodal
 	assert(not map.neighbour_ok(Vector2i(-5, -5)))
@@ -72,7 +72,7 @@ func _run() -> void:
 	assert(map._home_view == home and not home.visible and home.process_mode == Node.PROCESS_MODE_DISABLED)
 	assert(east.camera.position.distance_to(Vector2(0.0, 400.0)) < 11.0, str(east.camera.position))
 	assert(east.camera.zoom == Vector2(4, 4))
-	assert(east.home_dir == "vest" and east.home_button.visible and WEST in east.neighbours)
+	assert(east.home_dir == "west" and east.home_button.visible and WEST in east.neighbours)
 	for _i in 5:
 		await process_frame
 	assert(home.settlement.get_tick() == tick)
@@ -82,7 +82,7 @@ func _run() -> void:
 		map.open_neighbour(EAST, Vector2(size.x - 5.0, 300.0))
 		await process_frame
 		assert(not is_instance_valid(east) and map._valley_view.cell() == east2_cell)
-		assert(map._valley_view.home_dir == "vest" and map._home_view == home)
+		assert(map._valley_view.home_dir == "west" and map._home_view == home)
 		map.open_neighbour(WEST, Vector2(5.0, 300.0))
 		east = map._valley_view
 		assert(east.cell() == cell + EAST * 3)
@@ -123,7 +123,7 @@ func _run() -> void:
 	var moved: int = east.settlement.get_alive_count()
 	assert(moved >= 6 and home.settlement.get_alive_count() == before - moved, "%d %d" % [moved, before])
 	assert(map.live_villages().size() == 2 and east.home_button.visible)
-	assert(east.home_button.text == "Til den andre bygda (vest)")
+	assert(east.home_button.text == "To the other settlement (west)")
 	# Bygda hjemme går i takt i bakgrunnen
 	var t_home: int = home.settlement.get_tick()
 	var t_east: int = east.settlement.get_tick()

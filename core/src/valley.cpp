@@ -14,17 +14,17 @@
 namespace sots {
 
 const std::vector<std::string>& ground_names() {
-    static const std::vector<std::string> n = {"hav", "innsjø", "elv", "berg", "tynt jordlag", "morene",
-                                               "leire", "elveslette", "myr", "strand", "isbre"};
+    static const std::vector<std::string> n = {"sea", "lake", "river", "bedrock", "thin soil", "moraine",
+                                               "clay", "river plain", "bog", "beach", "glacier"};
     return n;
 }
 const std::vector<std::string>& vegetation_names() {
-    static const std::vector<std::string> n = {"ingen", "løvskog", "barskog", "bjørkeskog", "eng",
-                                               "lynghei", "myrvegetasjon", "isbre"};
+    static const std::vector<std::string> n = {"none", "broadleaf forest", "conifer forest", "birch forest", "meadow",
+                                               "heath", "bog plants", "glacier"};
     return n;
 }
 const std::vector<std::string>& deposit_names() {
-    static const std::vector<std::string> n = {"ingen", "myrmalm", "kobber", "kleberstein", "skifer", "kalk"};
+    static const std::vector<std::string> n = {"none", "bog ore", "copper", "soapstone", "slate", "limestone"};
     return n;
 }
 
@@ -492,7 +492,7 @@ Valley generate_valley(const World& w, int cx, int cy, const ValleyParams& p) {
             float best_bank = 0.f;
             for (const FishFeature& f : w.fish_features) {
                 const float dist = std::hypot(static_cast<float>(f.x - cx), static_cast<float>(f.y - cy));
-                const bool bank = f.type == "fiskebank";
+                const bool bank = f.type == "fishing bank";
                 const float q = f.quality * std::max(0.f, 1.f - std::max(0.f, dist - f.radius) / (bank ? kBankReach : kSkreiReach));
                 if (bank) {
                     if (q > best_bank) { best_bank = q; v.bank_dx = f.x - cx; v.bank_dy = f.y - cy; }
@@ -593,10 +593,10 @@ ValleyCheck check_valley(const Valley& v, int x, int y, const ValleyCheckParams&
         if (!c.missing.empty()) c.missing += ", ";
         c.missing += name;
     };
-    miss(c.farm < p.min_farm, "dyrkbar jord");
-    miss(c.forest < p.min_forest, "skog");
-    miss(c.water < p.min_water, "vann");
-    miss(c.stone < p.min_stone, "stein");
+    miss(c.farm < p.min_farm, "arable land");
+    miss(c.forest < p.min_forest, "forest");
+    miss(c.water < p.min_water, "water");
+    miss(c.stone < p.min_stone, "stone");
     c.ok = c.missing.empty();
     return c;
 }

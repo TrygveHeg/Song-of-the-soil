@@ -1,7 +1,7 @@
 [
  {
   "id": "styrke",
-  "name": "Styrke",
+  "name": "Strength",
   "alleles": [
    "A",
    "a"
@@ -11,7 +11,7 @@
  },
  {
   "id": "helse",
-  "name": "Helse",
+  "name": "Health",
   "alleles": [
    "A",
    "a"
@@ -21,7 +21,7 @@
  },
  {
   "id": "levealder",
-  "name": "Levealder",
+  "name": "Lifespan",
   "alleles": [
    "A",
    "a"
@@ -31,7 +31,7 @@
  },
  {
   "id": "handlag",
-  "name": "Håndlag",
+  "name": "Handiness",
   "alleles": [
    "A",
    "a"
@@ -41,7 +41,7 @@
  },
  {
   "id": "gemytt",
-  "name": "Gemytt",
+  "name": "Temper",
   "alleles": [
    "A",
    "a"
@@ -51,7 +51,7 @@
  },
  {
   "id": "utholdenhet",
-  "name": "Utholdenhet",
+  "name": "Endurance",
   "alleles": [
    "a",
    "U"
@@ -65,7 +65,7 @@
  },
  {
   "id": "noysomhet",
-  "name": "Nøysomhet",
+  "name": "Frugality",
   "alleles": [
    "A",
    "n"
@@ -79,7 +79,7 @@
  },
  {
   "id": "svakhet",
-  "name": "Arvelig svakhet",
+  "name": "Inherited weakness",
   "alleles": [
    "A",
    "s"
@@ -93,7 +93,7 @@
  },
  {
   "id": "harfarge",
-  "name": "Hårfarge",
+  "name": "Hair colour",
   "alleles": [
    "M",
    "L",
@@ -101,9 +101,9 @@
   ],
   "dominance": "rangert",
   "phenotypes": [
-   "mørkt hår",
-   "lyst hår",
-   "rødt hår"
+   "dark hair",
+   "fair hair",
+   "red hair"
   ],
   "freq": [
    0.25,
@@ -111,17 +111,17 @@
    0.13
   ],
   "region_freq": {
-   "Fjordlandet": [
+   "Fjordland": [
     0.2,
     0.58,
     0.22
    ],
-   "Flatbygdene": [
+   "Lowlands": [
     0.22,
     0.68,
     0.1
    ],
-   "Nordkysten": [
+   "North Coast": [
     0.42,
     0.5,
     0.08
@@ -130,22 +130,22 @@
  },
  {
   "id": "oyefarge",
-  "name": "Øyefarge",
+  "name": "Eye colour",
   "alleles": [
    "B",
    "b"
   ],
   "dominance": "rangert",
   "phenotypes": [
-   "brune øyne",
-   "blå øyne"
+   "brown eyes",
+   "blue eyes"
   ],
   "freq": [
    0.18,
    0.82
   ],
   "region_freq": {
-   "Nordkysten": [
+   "North Coast": [
     0.3,
     0.7
    ]

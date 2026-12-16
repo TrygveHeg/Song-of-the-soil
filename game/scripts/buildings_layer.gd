@@ -106,7 +106,7 @@ var _buildings: Array = []
 var _ground: Array = []
 var _loose_cows := 0
 var _corpses: Array = []   # M23
-var _weather := "tørt"
+var _weather := "dry"
 var _year := 0
 var map_size := Vector2.ZERO   # settes av dalvisningen (for værsløret)
 var _veil: Node2D
@@ -146,9 +146,9 @@ func _draw() -> void:
 
 ## M10: lett blått slør når det regner, hvite prikker (fast mønster) når det snør
 func _draw_weather(ci: CanvasItem) -> void:
-	if map_size == Vector2.ZERO or _weather == "tørt":
+	if map_size == Vector2.ZERO or _weather == "dry":
 		return
-	if _weather == "regn":
+	if _weather == "rain":
 		ci.draw_rect(Rect2(Vector2.ZERO, map_size), RAIN_VEIL)
 		return
 	ci.draw_rect(Rect2(Vector2.ZERO, map_size), Color(1, 1, 1, 0.06))

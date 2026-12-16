@@ -8,20 +8,20 @@
 namespace sots {
 
 const std::vector<std::string>& biome_names() {
-    static const std::vector<std::string> n = {"hav", "innsjø", "isbre", "snaufjell", "fjellbjørk", "barskog",
-                                               "løv-/blandingsskog", "myr", "eng/kulturmark", "bart berg", "strand"};
+    static const std::vector<std::string> n = {"sea", "lake", "glacier", "bare mountain", "mountain birch", "conifer forest",
+                                               "broadleaf/mixed forest", "bog", "meadow/farmland", "bare rock", "beach"};
     return n;
 }
 const std::vector<std::string>& region_names() {
-    static const std::vector<std::string> n = {"hav", "Fjordlandet", "Flatbygdene", "Nordkysten", "nabolandet"};
+    static const std::vector<std::string> n = {"sea", "Fjordland", "Lowlands", "North Coast", "neighbouring land"};
     return n;
 }
 const std::vector<std::string>& rock_names() {
-    static const std::vector<std::string> n = {"gneis", "granitt", "skifer", "grønnstein", "kalkstein", "sandstein"};
+    static const std::vector<std::string> n = {"gneiss", "granite", "slate", "greenstone", "limestone", "sandstone"};
     return n;
 }
 const std::vector<std::string>& ore_names() {
-    static const std::vector<std::string> n = {"jern (myrmalm)", "kobber", "kleberstein", "skifer (takstein)", "kalk"};
+    static const std::vector<std::string> n = {"iron (bog ore)", "copper", "soapstone", "slate (roofing)", "lime"};
     return n;
 }
 
@@ -277,7 +277,7 @@ void finish_world(World& w, Pcg32& rng, const Noise& nz, const GridF& F, const G
             bank_w[i] = 0.3f + 1.5f * north(y);
         });
         int n_banks = rng.integers(9, 15);
-        w.fish_banks = place(n_banks, bank_cand, bank_w, 4, 11, 0.35f, 1.0f, "fiskebank", 22, "hele året");
+        w.fish_banks = place(n_banks, bank_cand, bank_w, 4, 11, 0.35f, 1.0f, "fishing bank", 22, "all year");
 
         GridB skrei_cand(W, H);
         GridF skrei_w(W, H);
@@ -299,7 +299,7 @@ void finish_world(World& w, Pcg32& rng, const Noise& nz, const GridF& F, const G
             skrei_w[i] = wt;
         });
         int n_skrei = rng.integers(3, 6);
-        w.fish_skrei = place(n_skrei, skrei_cand, skrei_w, 3, 7, 0.75f, 1.0f, "gyteplass (skrei)", 25, "vinter (feb–apr)");
+        w.fish_skrei = place(n_skrei, skrei_cand, skrei_w, 3, 7, 0.75f, 1.0f, "spawning ground (skrei)", 25, "winter (Feb–Apr)");
 
         GridB mouth = dilate_cross(pocean, 18);
         w.salmon = GridF(W, H, 0.f);

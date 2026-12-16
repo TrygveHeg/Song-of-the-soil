@@ -251,7 +251,7 @@ Dictionary SotsWorld::get_stats() const {
     d["lake_cells"] = s.lake_cells;
     d["river_cells"] = s.river_cells;
     Dictionary share, farm;
-    const char* rn[3] = {"Fjordlandet", "Flatbygdene", "Nordkysten"};
+    const char* rn[3] = {"Fjordland", "Lowlands", "North Coast"};
     for (int r = 0; r < 3; ++r) {
         share[rn[r]] = s.region_share[r];
         farm[rn[r]] = s.region_farmable[r];

@@ -46,10 +46,10 @@ struct GenParams {
 
 struct IslandCut { float t; bool through; float width; };
 struct FishFeature {
-    std::string type;    // "fiskebank" eller "gyteplass (skrei)"
+    std::string type;    // "fishing bank" eller "spawning ground (skrei)"
     int x, y;
     float radius, quality;
-    std::string season;  // "hele året" / "vinter (feb–apr)"
+    std::string season;  // "all year" / "winter (Feb–Apr)"
 };
 struct StartSite { int x, y; float score; uint8_t region; };
 

@@ -29,11 +29,11 @@ layout_mode = 2
 
 [node name="Title" type="Label" parent="UI/Panel/VBox"]
 layout_mode = 2
-text = "Kontinentkart"
+text = "Continent map"
 
 [node name="OverlayLabel" type="Label" parent="UI/Panel/VBox"]
 layout_mode = 2
-text = "Overlegg"
+text = "Overlay"
 
 [node name="OverlayPick" type="OptionButton" parent="UI/Panel/VBox"]
 layout_mode = 2
@@ -41,7 +41,7 @@ layout_mode = 2
 [node name="ShowMarkers" type="CheckBox" parent="UI/Panel/VBox"]
 layout_mode = 2
 button_pressed = true
-text = "Vis startsteder og fiskeplasser"
+text = "Show starting sites and fishing grounds"
 
 [node name="Info" type="Label" parent="UI/Panel/VBox"]
 layout_mode = 2

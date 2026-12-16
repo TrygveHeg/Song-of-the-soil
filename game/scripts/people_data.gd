@@ -7,7 +7,7 @@ static func _read(path: String) -> Variant:
 	var text := FileAccess.get_file_as_string(path)
 	var parsed = JSON.parse_string(text)
 	if parsed == null:
-		push_error("PeopleData: klarte ikke lese %s" % path)
+		push_error("PeopleData: could not read %s" % path)
 	return parsed
 
 

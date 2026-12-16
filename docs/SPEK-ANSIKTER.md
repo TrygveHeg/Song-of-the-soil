@@ -1,6 +1,8 @@
 # Spesifikasjon M58: Ansikter fra gener
 
-*16. desember 2026. Ønske fra Trygve: portretter som viser hvordan folk ser ut ut fra genene, slik han fikk det til
+*16. desember 2026. **Språk (v0.75):** all tekst spilleren ser, er på engelsk (`docs/ORDLISTE.md`).*
+
+*Ønske fra Trygve: portretter som viser hvordan folk ser ut ut fra genene, slik han fikk det til
 i Rumours, men raffinert videre. Designdokumentet (v0.74) har en kort oppføring som viser hit. Tallene er startverdier.*
 
 **Plass i planen:** M58, men kan kodes før M46–M57: det berører ikke spillbalansen. Det bør komme **før M50
@@ -44,7 +46,7 @@ STATUS, og det samme ses på arket:
 
 - MakeHuman-bysten og formmålene (CC0), `makehuman.py`, `fetch_makehuman.py`, `portrait_head.py`.
 - `rig.json`-ideen: én fil med kanaler, nøkler og farger som både Godot og Blender leser.
-- Studioet, mellomlageret, prøvebenken og det store portrettet, oversatt til SotS' stil (bokmål i UI).
+- Studioet, mellomlageret, prøvebenken og det store portrettet, tilpasset SotS' stil.
 - Vektformelen `vekt_høy = clamp((v − 0,5) / 0,9)` og regelen om nøkler modellert ved −0,4/1,4.
 
 **Annerledes i SotS:**
@@ -198,9 +200,9 @@ Hentes fra Rumours og forbedres slik:
 | Gravplassvinduet (M23) | 48 × 60, falmet |
 | Bygdeboka (M50) | 96 × 120 per gard og slekt, i HTML-eksporten |
 
-**Beskrivelse** fra `core/` (`describe_look(id)`), på bokmål: en grunnsetning og de to–tre trekkene som avviker mest
-fra bygdas snitt, pluss merker og hvem personen ligner: «Ei høy, smal kvinne med rødt hår og fregner. Hun har
-farens nese.» «Ligner på» velges blant foreldre og besteforeldre med minst avstand i en kanalgruppe (nese, øyne,
+**Beskrivelse** fra `core/` (`describe_look(id)`), på engelsk: en grunnsetning og de to–tre trekkene som avviker mest
+fra bygdas snitt, pluss merker og hvem personen ligner (på engelsk): «A tall, slender woman with red hair and freckles. She has
+her father's nose.» «Ligner på» velges blant foreldre og besteforeldre med minst avstand i en kanalgruppe (nese, øyne,
 kjeve, hår).
 
 ### Kartfiguren

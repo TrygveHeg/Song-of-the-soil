@@ -61,7 +61,7 @@ int main(int argc, char** argv) {
     for (auto& f : w.features) std::printf(" [%s]", f.c_str());
     std::printf("\n  %.2f s, land innenfor grensen %.0f %%, høyeste topp %.0f moh, innsjøruter %d, elveruter %d\n", sec,
                 100.0 * st.land_share_playable, st.top_m, st.lake_cells, st.river_cells);
-    const char* rn[3] = {"Fjordlandet", "Flatbygdene", "Nordkysten"};
+    const char* rn[3] = {"Fjordland", "Lowlands", "North Coast"};
     for (int r = 0; r < 3; ++r)
         std::printf("  %-12s andel %.2f  dyrkbarhet %.3f\n", rn[r], st.region_share[r], st.region_farmable[r]);
     std::printf("  Flatbygdene kystruter: %d\n", st.flatbygdene_coast_cells);

@@ -1,6 +1,8 @@
 # Spesifikasjon M46–M57: nye spillelementer
 
-*16. desember 2026. Utdyping av forslagene i `docs/INNSPILL.md` kapittel 5, skrevet for å kunne kodes direkte.
+*16. desember 2026. **Språk (v0.75):** all tekst spilleren ser, skal være på engelsk (enkel og nøytral, se `docs/ORDLISTE.md`). Sitatene i «» nedenfor viser meningen; skriv dem på engelsk i koden.*
+
+*Utdyping av forslagene i `docs/INNSPILL.md` kapittel 5, skrevet for å kunne kodes direkte.
 Designdokumentet (v0.73) har en kort oppføring per milepæl som viser hit. Alle tall er **startverdier** som
 balanseres etter spilletest – legg dem i `SettlementParams` (og JSON der det står), ikke som konstanter i koden.*
 
@@ -49,14 +51,14 @@ handelsvinduet og skipsfarten (`ship_plan`). Vareregnskapet (`books_ok`) må gå
 ### Mål
 Data i `game/data/goals.json` (sendes inn via `PeopleData` som de andre JSON-filene):
 ```json
-[{"id": "ti_vintre", "name": "Ti vintre", "text": "Bygda har overlevd ti vintre.", "kind": "winters", "target": 10},
- {"id": "hundre", "name": "Hundre sjeler", "text": "100 innbyggere samtidig.", "kind": "alive", "target": 100},
- {"id": "kirke", "name": "Egen kirke", "text": "Bygda har reist en kirke.", "kind": "built", "type": "kirke"},
- {"id": "tre_ledd", "name": "Tre generasjoner", "text": "Et barnebarn av en grunnlegger lever i bygda.", "kind": "generation", "target": 3},
- {"id": "handel", "name": "Venner over grensen", "text": "Forholdet til nabolandet er minst 60.", "kind": "trade_relation", "target": 60},
- {"id": "datter", "name": "Bygda vokser", "text": "Bygda har grunnlagt en datterbygd.", "kind": "daughters", "target": 1},
- {"id": "godt_forberedt", "name": "Godt forberedt", "text": "Mat og ved for 200 dager når vinteren kommer.", "kind": "winter_stock", "target": 200},
- {"id": "storgard", "name": "Storgarden", "text": "Et våningshus med glass og vedovn.", "kind": "fine_house"}]
+[{"id": "ti_vintre", "name": "Ten winters", "text": "The settlement has lived through ten winters.", "kind": "winters", "target": 10},
+ {"id": "hundre", "name": "A hundred souls", "text": "100 people living at once.", "kind": "alive", "target": 100},
+ {"id": "kirke", "name": "A church of our own", "text": "The settlement has raised a church.", "kind": "built", "type": "kirke"},
+ {"id": "tre_ledd", "name": "Three generations", "text": "A grandchild of a founder lives in the settlement.", "kind": "generation", "target": 3},
+ {"id": "handel", "name": "Friends across the border", "text": "Relations with the neighbouring land are at least 60.", "kind": "trade_relation", "target": 60},
+ {"id": "datter", "name": "The settlement grows", "text": "The settlement has founded a daughter settlement.", "kind": "daughters", "target": 1},
+ {"id": "godt_forberedt", "name": "Well prepared", "text": "Food and firewood for 200 days when winter comes.", "kind": "winter_stock", "target": 200},
+ {"id": "storgard", "name": "The big farm", "text": "A farmhouse with glass windows and a stove.", "kind": "fine_house"}]
 ```
 Slag (`GoalKind` i C++): `winters` (antall dag 0 som er passert, fra år 1), `alive`, `built` (`has_done` på typen),
 `generation` (generasjon = 1 for grunnleggere og innflyttere, ellers 1 + maks for foreldrene; avledet, regnes ved
@@ -71,11 +73,11 @@ dag 210), `fine_house` (et ferdig `fine`-hus med `has_windows` og ovn).
 ### Scenarier
 Data i `game/data/scenarios.json`. Valg i hovedmenyen før «Nytt spill» (standard: «Fri bygd» = som i dag).
 ```json
-{"id": "karrig_nordkyst", "name": "Karrig nordkyst",
- "text": "Åtte nybyggere på en værhard kyst. Fisk er det nok av – korn er det lite av.",
- "region": "Nordkysten", "needs_sea": true, "founders": 8,
- "goods": {"korn": 40, "tommer": 20, "ved": 30}, "cows": 0, "first_year": "vanlig",
- "goals": ["ti_vintre", "datter"], "extra_goal": {"kind": "built", "type": "naust", "name": "Ut på havet"}}
+{"id": "karrig_nordkyst", "name": "Barren North Coast",
+ "text": "Eight settlers on a weather-beaten coast. There is plenty of fish – and little grain.",
+ "region": "North Coast", "needs_sea": true, "founders": 8,
+ "goods": {"korn": 40, "tommer": 20, "ved": 30}, "cows": 0, "first_year": "normal",
+ "goals": ["ti_vintre", "datter"], "extra_goal": {"kind": "built", "type": "naust", "name": "Out to sea"}}
 ```
 Forslag til fem: **Fri bygd**; **Karrig nordkyst**; **Flomdalen** (Flatbygdene, startsted der flomfaren innen 60 ruter
 fra midten er over 0,5 – mål: flomvoll og ti vintre); **Etter uåret** (første år tvunget uår, halve lagre);

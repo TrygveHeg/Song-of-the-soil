@@ -11,7 +11,7 @@ extends Node2D
 ## hendelser), behov i personpanelet, åker/vedskjul/hus i byggpanelet, og «Bygda er tom» når alle er døde.
 ## M7: Esc lukker først modus og paneler, deretter åpnes pausemenyen (Fortsett, Lagre, Last inn, Tilbake til
 ## kontinentet, Hovedmeny). Å forlate en bygd som ikke er lagret siden siste tick krever bekreftelse.
-## Autolagring dag 0 hvert år fra år 2. «Riv» i byggpanelet; «Bygda» (B) viser folk, hus, mat og ved i dager.
+## Autosave dag 0 hvert år fra år 2. «Riv» i byggpanelet; «Bygda» (B) viser folk, hus, mat og ved i dager.
 ## M20: ved kanten av dalen vises knapper til nabodalene (kartvisningen åpner dem); i en nabodal mens bygda venter
 ## viser «Tilbake til bygda (retning)» veien hjem, og «Bosett» der spør kartvisningen før bygda forlates.
 
@@ -27,29 +27,29 @@ signal ticked(n: int)                              # M38: klokka gikk n tick (de
 
 ## Overlegg: [visningsnavn, lag, lo, hi, stil] – stilen er en fargeskala eller «kat:…» for kodelag (overlay_style.gd)
 const OVERLAYS := [
-	["Ingen", "", 0.0, 1.0, ""],
-	["Grunntype", "ground", 0.0, 10.0, "kat:ground"],
-	["Vegetasjon", "vegetation", 0.0, 7.0, "kat:vegetation"],
-	["Høyde (moh)", "height_m", 0.0, 1500.0, "hoyde"],
-	["Helning", "slope", 0.0, 1.0, "helning"],
-	["Fruktbarhet", "fertility", 0.0, 1.0, "gronn"],
-	["Jorddybde", "soil_depth", 0.0, 1.0, "mengde"],
-	["Skogtetthet", "tree_density", 0.0, 1.0, "gronn"],
-	["Vekstsesong (dager)", "grow_days", 0.0, 200.0, "gronn"],
-	["Snømengde", "snow", 0.0, 1.0, "vann"],
-	["Vannføring", "flow", 0.0, 50.0, "vann"],
-	["Stein", "stone", 0.0, 1.0, "mengde"],
-	["Torv", "peat", 0.0, 1.0, "mengde"],
-	["Forekomster (rikhet)", "deposit_richness", 0.0, 1.0, "mengde"],
-	["Fisk", "fish", 0.0, 1.0, "mengde"],
-	["Rein", "reindeer", 0.0, 1.0, "mengde"],
-	["Elg", "elk", 0.0, 1.0, "mengde"],
-	["Flomfare", "flood_risk", 0.0, 1.0, "fare"],      # M17
-	["Rasfare", "avalanche_risk", 0.0, 1.0, "fare"],
-	["Stormflofare", "surge_risk", 0.0, 1.0, "fare"],   # M36
-	["Jordskredfare", "slide_risk", 0.0, 1.0, "fare"],
-	["Steinskredfare", "rock_risk", 0.0, 1.0, "fare"],
-	["Vannkraft", "waterpower", 0.0, 0.5, "mengde"],     # M26: fall × vannføring i bekker og elver
+	["None", "", 0.0, 1.0, ""],
+	["Ground", "ground", 0.0, 10.0, "kat:ground"],
+	["Vegetation", "vegetation", 0.0, 7.0, "kat:vegetation"],
+	["Elevation (m)", "height_m", 0.0, 1500.0, "hoyde"],
+	["Slope", "slope", 0.0, 1.0, "helning"],
+	["Fertility", "fertility", 0.0, 1.0, "gronn"],
+	["Soil depth", "soil_depth", 0.0, 1.0, "mengde"],
+	["Forest density", "tree_density", 0.0, 1.0, "gronn"],
+	["Growing season (days)", "grow_days", 0.0, 200.0, "gronn"],
+	["Snow", "snow", 0.0, 1.0, "vann"],
+	["River flow", "flow", 0.0, 50.0, "vann"],
+	["Stone", "stone", 0.0, 1.0, "mengde"],
+	["Peat", "peat", 0.0, 1.0, "mengde"],
+	["Deposits (richness)", "deposit_richness", 0.0, 1.0, "mengde"],
+	["Fish", "fish", 0.0, 1.0, "mengde"],
+	["Reindeer", "reindeer", 0.0, 1.0, "mengde"],
+	["Elk", "elk", 0.0, 1.0, "mengde"],
+	["Flood risk", "flood_risk", 0.0, 1.0, "fare"],      # M17
+	["Avalanche risk", "avalanche_risk", 0.0, 1.0, "fare"],
+	["Storm surge risk", "surge_risk", 0.0, 1.0, "fare"],   # M36
+	["Landslide risk", "slide_risk", 0.0, 1.0, "fare"],
+	["Rockfall risk", "rock_risk", 0.0, 1.0, "fare"],
+	["Water power", "waterpower", 0.0, 0.5, "mengde"],     # M26: fall × vannføring i bekker og elver
 ]
 ## M22: lag som bare vises der bygda har utforsket (ukjent land skyggelegges)
 const RESOURCE_LAYERS := ["stone", "peat", "deposit_richness", "fish", "reindeer", "elk"]
@@ -155,8 +155,8 @@ var _pending_leave := Callable()
 const UiDrag := preload("res://scripts/ui_drag.gd")   # flyttbare vinduer
 const EDGE_MARGIN := 25.0                   # M20: kantknappene vises når man ser så nær kanten (ruter)
 const NEIGHBOUR_TEXT := {
-	Vector2i(0, -1): "▲ Nabodalen i nord", Vector2i(0, 1): "▼ Nabodalen i sør",
-	Vector2i(-1, 0): "◀ Nabodalen i vest", Vector2i(1, 0): "▶ Nabodalen i øst",
+	Vector2i(0, -1): "▲ Valley to the north", Vector2i(0, 1): "▼ Valley to the south",
+	Vector2i(-1, 0): "◀ Valley to the west", Vector2i(1, 0): "▶ Valley to the east",
 }
 var neighbours: Array[Vector2i] = []        # M20: retninger med nabodal (settes av kartvisningen før _ready)
 var neighbour_known := false                # M37: nabodal som bygda har utforsket (hele dalen er kjent)
@@ -179,10 +179,10 @@ var _cow_price := 60
 var _sheep_price := 20   # M31
 var _animal_prices := {"ku": 60, "sau": 20, "geit": 15, "gris": 25, "hest": 80}   # M35: pris i korn per dyreart
 ## M35: dyreartene i fjøsene – entall, flertall og når de får unger
-const ANIMAL_ONE := {"ku": "ku", "sau": "sau", "geit": "geit", "gris": "gris", "hest": "hest"}
-const ANIMAL_MANY := {"ku": "Kyr", "sau": "Sauer", "geit": "Geiter", "gris": "Griser", "hest": "Hester"}
-const ANIMAL_NOTE := {"sau": "Lammer dag 61, klippes dag 71", "geit": "Kje dag 61, melkes som kyr (halvparten)",
-	"gris": "Smågriser dag 61, slaktes ned til to dag 196", "hest": "Føll dag 61; hver hest gjør såing og skurd 10 % raskere"}
+const ANIMAL_ONE := {"ku": "cow", "sau": "sheep", "geit": "goat", "gris": "pig", "hest": "horse"}
+const ANIMAL_MANY := {"ku": "Cows", "sau": "Sheep", "geit": "Goats", "gris": "Pigs", "hest": "Horses"}
+const ANIMAL_NOTE := {"sau": "Lambs on day 61, shorn on day 71", "geit": "Kids on day 61, milked like cows (half as much)",
+	"gris": "Piglets on day 61, slaughtered down to two on day 196", "hest": "Foals on day 61; each horse makes sowing and reaping 10 % faster"}
 const LOG_MAX := 2000                       # hendelsesloggen: så mange hendelser huskes
 var event_log: Array[Dictionary] = []       # {date, text}, eldste først (siden bygda ble åpnet)
 var log_panel: PanelContainer
@@ -194,19 +194,19 @@ var windows_row2: HBoxContainer      # M39: andre knapperad (Prioriteter, Handel
 var ting_panel: PanelContainer       # M40: bygdeloven og tinget
 var _ting_text: Label
 var _policy_buttons: Array = []
-const POLICY_NAMES := ["Ingen lov", "Dugnad", "Fattigkasse", "Kirkeplikt"]
+const POLICY_NAMES := ["No law", "Dugnad", "Poor relief", "Church duty"]
 const POLICY_HELP := [
-	"Ingen lov: ingen virkning.",
-	"Dugnad: bygging, reparasjon og rydding går 15 % raskere, men alle får −4 i humør.",
-	"Fattigkasse: husmenn får +8 i humør, bønder −3.",
-	"Kirkeplikt: kirken gir +12 i stedet for +8, men de som bor for langt unna kirken, får −4.",
+	"No law: no effect.",
+	"Dugnad (shared unpaid work): building, repairs and clearing go 15 % faster, but everyone gets −4 mood.",
+	"Poor relief: cottars get +8 mood, farmers −3.",
+	"Church duty: the church gives +12 instead of +8, but those who live too far from the church get −4.",
 ]
 var _trade_grid: GridContainer
 var _trade_head: Label
 var _horse_label: Label   # M42
 var _horse_spin: SpinBox
 var _trade_rows := {}                # vareindeks → {mode: [Av, Selg, Kjøp], level: SpinBox, stock: Label, price: Label}
-const TRADE_MODES := ["Av", "Selg", "Kjøp"]
+const TRADE_MODES := ["Off", "Sell", "Buy"]
 var _log_text: Label
 
 @onready var terrain: Sprite2D = $Terrain
@@ -300,7 +300,7 @@ func _ready() -> void:
 	markers.draw.connect(_draw_markers)
 	settle_button.pressed.connect(func():
 		_settle_mode = true
-		status.text = "Venstreklikk der bygda skal ligge.")
+		status.text = "Left-click where the settlement should be.")
 	$UI/Panel/VBox/Speed/Pause.pressed.connect(func(): set_speed(0))
 	$UI/Panel/VBox/Speed/X1.pressed.connect(func(): set_speed(1))
 	$UI/Panel/VBox/Speed/X3.pressed.connect(func(): set_speed(3))
@@ -315,7 +315,7 @@ func _ready() -> void:
 	$UI/Overview/VBox/Header/Close.pressed.connect(func(): show_overview(false))
 	$UI/Pause/VBox/Resume.pressed.connect(func(): show_pause_menu(false))
 	save_name = LineEdit.new()
-	save_name.placeholder_text = "Navn på lagringen (tomt = dato og tid)"
+	save_name.placeholder_text = "Name of the save (empty = date and time)"
 	save_name.select_all_on_focus = true
 	$UI/Pause/VBox.add_child(save_name)
 	$UI/Pause/VBox.move_child(save_name, $UI/Pause/VBox/Save.get_index())
@@ -323,7 +323,7 @@ func _ready() -> void:
 	$UI/Pause/VBox/Save.pressed.connect(func():
 		var path := save_now(SaveGame.new_path(save_name.text))
 		save_name.release_focus()
-		pause_note.text = "Lagret som «%s»." % path.get_file().get_basename() if path != "" else "Lagring mislyktes.")
+		pause_note.text = "Saved as «%s»." % path.get_file().get_basename() if path != "" else "Saving failed.")
 	$UI/Pause/VBox/Load.pressed.connect(_show_load_list)
 	$UI/Pause/VBox/Continent.pressed.connect(func():
 		show_pause_menu(false)
@@ -371,7 +371,7 @@ func _ready() -> void:
 	$UI/Building/VBox/Actions.add_child(buy_cow_button)
 	$UI/Building/VBox/Actions.move_child(buy_cow_button, $UI/Building/VBox/Actions/Gap.get_index())
 	graves_button = Button.new()   # livshistorie: gravplassen viser de gravlagte
-	graves_button.text = "De gravlagte …"
+	graves_button.text = "The buried …"
 	graves_button.visible = false
 	graves_button.focus_mode = Control.FOCUS_NONE
 	graves_button.pressed.connect(func(): show_graves(_selected_building))
@@ -379,7 +379,7 @@ func _ready() -> void:
 	$UI/Building/VBox/Actions.move_child(graves_button, $UI/Building/VBox/Actions/Gap.get_index())
 	var life_button := Button.new()   # livshistorie i personvinduet
 	life_button.name = "Life"
-	life_button.text = "Livshistorie"
+	life_button.text = "Life story"
 	life_button.focus_mode = Control.FOCUS_NONE
 	life_button.pressed.connect(func(): show_life(selected))
 	$UI/Person/VBox/Actions.add_child(life_button)
@@ -422,7 +422,7 @@ func _make_edge_buttons() -> void:
 func set_home_dir(text: String) -> void:
 	home_dir = text
 	if home_button != null:
-		home_button.text = ("Til den andre bygda (%s)" if settlement != null else "Tilbake til bygda (%s)") % text
+		home_button.text = ("To the other settlement (%s)" if settlement != null else "Back to the settlement (%s)") % text
 		home_button.visible = text != ""
 
 
@@ -509,10 +509,10 @@ func _update_object_detail() -> void:
 func settle_at(tile: Vector2i) -> bool:
 	var s := SotsSettlement.new()
 	if not s.start(valley, tile.x, tile.y, PeopleData.load_all(), int(valley.get_info()["seed"])):
-		status.text = "Kan ikke bosette her: for lite sammenhengende land i nærheten."
+		status.text = "Cannot settle here: too little connected land nearby."
 		return false
 	_begin(s)
-	status.text = "Bygda er grunnlagt ved (%d, %d)." % [s.get_origin().x, s.get_origin().y]
+	status.text = "The settlement was founded at (%d, %d)." % [s.get_origin().x, s.get_origin().y]
 	return true
 
 
@@ -520,10 +520,10 @@ func settle_at(tile: Vector2i) -> bool:
 func found_daughter_at(tile: Vector2i, mother: SotsSettlement) -> bool:
 	var s := SotsSettlement.new()
 	if not s.found_daughter(valley, tile.x, tile.y, PeopleData.load_all(), int(valley.get_info()["seed"]), mother):
-		status.text = "Kan ikke grunnlegge datterbygd her: for lite sammenhengende land, eller for få i morbygda."
+		status.text = "Cannot found a daughter settlement here: too little connected land, or too few people in the mother settlement."
 		return false
 	_begin(s)
-	status.text = "Datterbygda er grunnlagt ved (%d, %d)." % [s.get_origin().x, s.get_origin().y]
+	status.text = "The daughter settlement was founded at (%d, %d)." % [s.get_origin().x, s.get_origin().y]
 	return true
 
 
@@ -551,15 +551,15 @@ func load_settlement(bytes: PackedByteArray) -> bool:
 	var s := SotsSettlement.new()
 	if not s.load_state(valley, PeopleData.load_all(), bytes):
 		last_load_error = s.get_load_error()
-		status.text = "Kunne ikke laste: %s." % last_load_error
+		status.text = "Could not load: %s." % last_load_error
 		return false
 	_begin(s)
 	_saved_tick = s.get_tick()
 	_autosaved_year = int(s.get_calendar()["year"])
 	set_speed(0)
-	status.text = "Bygda er lastet."
+	status.text = "The settlement is loaded."
 	if s.was_rebased():   # lagret med en eldre dalgenerator: trær og veier er lagt på nytt etter dalen
-		status.text = "Bygda er lastet. Dalen lages nå litt annerledes enn da bygda ble lagret, så trær og veier er lagt på nytt."
+		status.text = "The settlement is loaded. The valley is now made a little differently than when it was saved, so trees and paths have been laid out again."
 	return true
 
 
@@ -611,7 +611,7 @@ func _show_load_list() -> void:
 		load_list.remove_child(c)
 		c.queue_free()
 	var saves := SaveGame.list()
-	pause_note.text = "Ingen lagringer ennå." if saves.is_empty() else ""
+	pause_note.text = "No saves yet." if saves.is_empty() else ""
 	for e in saves:
 		var row := HBoxContainer.new()
 		var b := Button.new()
@@ -620,17 +620,17 @@ func _show_load_list() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(func(): confirm_leave(func(): load_requested.emit(e)))
 		row.add_child(b)
-		if e["name"] != "Autolagring":   # slett: første klikk spør, andre sletter
+		if e["name"] != "Autosave":   # slett: første klikk spør, andre sletter
 			var del := Button.new()
-			del.text = "Slett"
+			del.text = "Delete"
 			del.focus_mode = Control.FOCUS_NONE
 			del.pressed.connect(func():
-				if del.text == "Slett":
-					del.text = "Sikker?"
+				if del.text == "Delete":
+					del.text = "Sure?"
 					return
 				SaveGame.remove(e["path"])
 				_show_load_list()
-				pause_note.text = "«%s» er slettet." % e["name"])
+				pause_note.text = "«%s» has been deleted." % e["name"])
 			row.add_child(del)
 		load_list.add_child(row)
 	load_list.visible = not saves.is_empty()
@@ -685,24 +685,24 @@ func _begin(s: SotsSettlement) -> void:
 func resources_text() -> String:
 	var st: Dictionary = settlement.get_stock_totals()
 	var ov: Dictionary = settlement.get_overview()
-	var text := "Tømmer: %d   Ved: %d%s   Stein: %d   Bord: %d   Korn: %d%s   Mel: %d   Høy: %d   Ost: %d   Fisk: %d   Kjøtt: %d   Kyr: %d   Folk: %d" % [
+	var text := "Timber: %d   Firewood: %d%s   Stone: %d   Planks: %d   Grain: %d%s   Flour: %d   Hay: %d   Cheese: %d   Fish: %d   Meat: %d   Cows: %d   People: %d" % [
 		st["tommer"], st["ved"], _days(ov["firewood_days"]), st["stein"], st["bord"], st["korn"], _days(ov["food_days"]), st["mel"],
 		st["hoy"], st["ost"], st["fisk"], st["kjott"], ov["cows"], settlement.get_alive_count()]
 	# M28: malm og jern, M30: lin og klær – først når bygda har noe (linja er lang)
 	if int(st.get("poteter", 0)) > 0:   # M45
-		text += "   Poteter: %d" % st["poteter"]
+		text += "   Potatoes: %d" % st["poteter"]
 	if int(ov.get("ore", 0)) > 0 or int(ov.get("iron", 0)) > 0:
-		text += "   Malm: %d   Jern: %d" % [st["myrmalm"], st["jern"]]
+		text += "   Ore: %d   Iron: %d" % [st["myrmalm"], st["jern"]]
 	if int(ov.get("flax", 0)) > 0 or int(ov.get("clothes", 0)) > 0:
-		text += "   Lin: %d   Klær: %d" % [st["lin"], st["klaer"]]
+		text += "   Flax: %d   Clothes: %d" % [st["lin"], st["klaer"]]
 	if int(ov.get("sheep", 0)) > 0 or int(ov.get("wool", 0)) > 0:   # M31
-		text += "   Sauer: %d   Ull: %d" % [ov["sheep"], st["ull"]]
+		text += "   Sheep: %d   Wool: %d" % [ov["sheep"], st["ull"]]
 	# M35: geiter, griser, hester og skinn når bygda har noen
-	for pair in [["goats", "Geiter"], ["pigs", "Griser"], ["horses", "Hester"]]:
+	for pair in [["goats", "Goats"], ["pigs", "Pigs"], ["horses", "Horses"]]:
 		if int(ov.get(pair[0], 0)) > 0:
 			text += "   %s: %d" % [pair[1], ov[pair[0]]]
 	if int(ov.get("hides", 0)) > 0:
-		text += "   Skinn: %d" % st["skinn"]
+		text += "   Hides: %d" % st["skinn"]
 	return text
 
 
@@ -713,7 +713,7 @@ static func amount_text(v: float) -> String:
 
 
 static func _days(d: float) -> String:
-	return "" if d < 0.0 else " (%d dager)" % floori(d)
+	return "" if d < 0.0 else " (%d days)" % floori(d)
 
 
 ## Vinduene «Bygda», «Hendelser», «Prioriteter» og slektstreet står inntil hovedpanelet (venstre kant), ett om gangen
@@ -748,43 +748,43 @@ func overview_text() -> String:
 		return ""
 	var o: Dictionary = settlement.get_overview()
 	var lines: Array[String] = [
-		"Folk: %d voksne, %d barn, %d gamle" % [o["adults"], o["children"], o["elders"]],
-		"Hus: %d, senger %d (%d brukt)" % [o["houses"], o["beds"], o["beds_used"]],
-		"Husløse: %d" % o["homeless"],
-		"Mat: %d korn, %.1f per dag%s" % [o["grain"], o["grain_per_day"], _days_long(o["food_days"])],
-		"Ved: %d, %s per vinterdag%s" % [o["firewood"], amount_text(o["firewood_per_day"]), _days_long(o["firewood_days"])],
-		"Stein: %d" % o["stone"],
-		"Kyr: %d (%d på setra, %d uten fjøs)" % [o["cows"], o["cows_seter"], o["loose_cows"]],
-		"Høy: %d i hus, %d tørker, %s per vinterdag%s" % [o["hay"], o["hay_drying"], amount_text(o["hay_per_day"]),
+		"People: %d adults, %d children, %d elderly" % [o["adults"], o["children"], o["elders"]],
+		"Houses: %d, beds %d (%d in use)" % [o["houses"], o["beds"], o["beds_used"]],
+		"Homeless: %d" % o["homeless"],
+		"Food: %d grain, %.1f per day%s" % [o["grain"], o["grain_per_day"], _days_long(o["food_days"])],
+		"Firewood: %d, %s per winter day%s" % [o["firewood"], amount_text(o["firewood_per_day"]), _days_long(o["firewood_days"])],
+		"Stone: %d" % o["stone"],
+		"Cows: %d (%d at the seter, %d without a cowshed)" % [o["cows"], o["cows_seter"], o["loose_cows"]],
+		"Hay: %d stored, %d drying, %s per winter day%s" % [o["hay"], o["hay_drying"], amount_text(o["hay_per_day"]),
 			_days_long(o["hay_days"])],
-		"Ost: %d" % o["cheese"],
-		"Fisk: %d" % o["fish"],
-		"Kjøtt: %d" % o["meat"],
-		"Mel: %d" % o["flour"],
-		"Bord: %d" % o["planks"],
-		"Myrmalm: %d, jern: %d" % [o["ore"], o["iron"]],
+		"Cheese: %d" % o["cheese"],
+		"Fish: %d" % o["fish"],
+		"Meat: %d" % o["meat"],
+		"Flour: %d" % o["flour"],
+		"Planks: %d" % o["planks"],
+		"Bog ore: %d, iron: %d" % [o["ore"], o["iron"]],
 		tools_text(o),
-		"Lin: %d, klær: %d" % [o["flax"], o["clothes"]],
-		"Sauer: %d, ull: %d" % [o.get("sheep", 0), o.get("wool", 0)],
-		"Geiter: %d, griser: %d, hester: %d, skinn: %d" % [o.get("goats", 0), o.get("pigs", 0), o.get("horses", 0), o.get("hides", 0)],
+		"Flax: %d, clothes: %d" % [o["flax"], o["clothes"]],
+		"Sheep: %d, wool: %d" % [o.get("sheep", 0), o.get("wool", 0)],
+		"Goats: %d, pigs: %d, horses: %d, hides: %d" % [o.get("goats", 0), o.get("pigs", 0), o.get("horses", 0), o.get("hides", 0)],
 		horse_text(o),
 		home_text(o),
 		clothes_text(o),
-		"Utforsket: %.0f %% av dalen, %d av %d nabodaler" % [float(o["explored_share"]) * 100.0,
+		"Explored: %.0f %% of the valley, %d of %d neighbouring valleys" % [float(o["explored_share"]) * 100.0,
 			int(o.get("neighbours_explored", 0)), int(o.get("neighbours", 0))],
-		("Naust: skipet seiler til de andre bygdene med naust hver %d. dag" % settlement.get_ship_every_days())
-			if settlement.has_harbour() else "Uten naust går ikke skipet mellom bygdene",
-		"Gravlagte: %d, ubegravde: %d%s" % [o["buried"], o["unburied"],
-			" (%d råtner)" % o["rotting"] if int(o["rotting"]) > 0 else ""],
-		"Kalver i år: %d, døde kyr i år: %d" % [o["calves_year"], o["cows_died_year"]],
-		"Svinn i år: %d korn" % o["spoiled_year"],
-		"Slitte bygg: %d (under 50 %%)" % o["worn"],
-		"Humør: %d %% i snitt, %d i sorg" % [roundi(float(o["mood_avg"]) * 100.0), o["grieving"]],
-		"Misfornøyde husstander: %d" % o["unhappy_households"],
-		"I fareområder: %d bygg (flom), %d (ras), %d (stormflo), %d (jordskred), %d (steinskred)" % [o["flood_exposed"],
+		("Boathouse: the ship sails to the other settlements with a boathouse every %d days" % settlement.get_ship_every_days())
+			if settlement.has_harbour() else "Without a boathouse the ship does not sail between the settlements",
+		"Buried: %d, unburied: %d%s" % [o["buried"], o["unburied"],
+			" (%d rotting)" % o["rotting"] if int(o["rotting"]) > 0 else ""],
+		"Calves this year: %d, cows died this year: %d" % [o["calves_year"], o["cows_died_year"]],
+		"Spoiled this year: %d grain" % o["spoiled_year"],
+		"Worn buildings: %d (under 50 %%)" % o["worn"],
+		"Mood: %d %% on average, %d grieving" % [roundi(float(o["mood_avg"]) * 100.0), o["grieving"]],
+		"Unhappy households: %d" % o["unhappy_households"],
+		"In danger zones: %d buildings (flood), %d (avalanche), %d (storm surge), %d (landslide), %d (rockfall)" % [o["flood_exposed"],
 			o["avalanche_exposed"], o.get("surge_exposed", 0), o.get("slide_exposed", 0), o.get("rock_exposed", 0)],
 		year_text(settlement.get_year()),
-		"I år: %d fødsler, %d dødsfall, %d innflyttet, %d utflyttet" % [o["births_year"], o["deaths_year"],
+		"This year: %d births, %d deaths, %d moved in, %d moved away" % [o["births_year"], o["deaths_year"],
 			o["moved_in_year"], o["moved_out_year"]],
 	]
 	return "\n".join(lines)
@@ -792,7 +792,7 @@ func overview_text() -> String:
 
 ## « – holder i 85 dager», eller « – ikke i bruk ennå» når forbruket er 0
 static func _days_long(d: float) -> String:
-	return " – ikke i bruk ennå" if d < 0.0 else " – holder i %d dager" % floori(d)
+	return " – not in use yet" if d < 0.0 else " – lasts %d days" % floori(d)
 
 
 ## Slåttenga i byggpanelet (dag = årets dag, 0-basert). Før modningsdagen vokser graset; etter er brakkruter slått.
@@ -801,26 +801,26 @@ static func meadow_lines(b: Dictionary, day: int) -> Array[String]:
 	var ripe: int = b["sow_start"] + b["crop_days"]
 	var out: Array[String] = []
 	if day < ripe:
-		out.append("Graset vokser – modent dag %d, frost dag %d" % [ripe + 1, b["frost_day"]])
+		out.append("The grass is growing – ripe on day %d, frost on day %d" % [ripe + 1, b["frost_day"]])
 	else:
-		out.append("Modent gras %d, slått %d (frost dag %d)" % [f.count(2), f.count(0), b["frost_day"]])
-	out.append("Gras i stakken: %d/%d" % [b["grain_stack"], b["stack_capacity"]])
+		out.append("Ripe grass %d, mown %d (frost on day %d)" % [f.count(2), f.count(0), b["frost_day"]])
+	out.append("Grass in the stack: %d/%d" % [b["grain_stack"], b["stack_capacity"]])
 	var grazed: float = b.get("grazed", 0.0)
 	if grazed > 0.0:
-		out.append("Beitet: %d %% (kyr hjemme spiser av enga)" % floori(grazed * 100.0 + 0.5))
+		out.append("Grazed: %d %% (cows at home eat from the meadow)" % floori(grazed * 100.0 + 0.5))
 	return out
 
 
 ## Fiskebua i byggpanelet (M14): fiskevannet (hav fisker hele året, ferskvann islegges om vinteren) og stakken
 static func fishery_lines(b: Dictionary, o: Dictionary = {}) -> Array[String]:
 	if b.get("hunt", false):   # M29: jegerbu
-		var hunt: Array[String] = ["Vilt: %d %% (fullt: %d %%)" % [roundi(float(b["fish_richness"]) * 100.0),
+		var hunt: Array[String] = ["Game: %d %% (full: %d %%)" % [roundi(float(b["fish_richness"]) * 100.0),
 			roundi(float(b.get("game_base", 0.0)) * 100.0)]]
-		hunt.append("Kjøtt i stakken: %d/%d" % [b["fish_stack"], b["fish_capacity"]])
+		hunt.append("Meat in the stack: %d/%d" % [b["fish_stack"], b["fish_capacity"]])
 		return hunt
-	var water := "hav" if b["fish_sea"] else "ferskvann, islagt om vinteren"
-	var out: Array[String] = ["Fiskevann: %d %% (%s)" % [roundi(float(b["fish_richness"]) * 100.0), water]]
-	out.append("Fisk i stakken: %d/%d" % [b["fish_stack"], b["fish_capacity"]])
+	var water := "sea" if b["fish_sea"] else "fresh water, frozen in winter"
+	var out: Array[String] = ["Fishing water: %d %% (%s)" % [roundi(float(b["fish_richness"]) * 100.0), water]]
+	out.append("Fish in the stack: %d/%d" % [b["fish_stack"], b["fish_capacity"]])
 	if b.get("boat", false):   # M34: naustet
 		out.append_array(boat_lines(o))
 	return out
@@ -832,14 +832,14 @@ static func boat_lines(o: Dictionary) -> Array[String]:
 	var bank := float(o.get("bank_quality", 0.0))
 	var skrei := float(o.get("skrei_quality", 0.0))
 	if o.get("bank_found", false):
-		out.append("Fiskebank: funnet (kvalitet %d %%)" % roundi(bank * 100.0))
+		out.append("Fishing bank: found (quality %d %%)" % roundi(bank * 100.0))
 	elif bank > 0.0:
-		out.append("Fiskebank: ikke funnet ennå (båtene leter, %d turer)" % int(o.get("boat_trips", 0)))
+		out.append("Fishing bank: not found yet (the boats are searching, %d trips)" % int(o.get("boat_trips", 0)))
 	else:
-		out.append("Fiskebank: ingen innen rekkevidde")
+		out.append("Fishing bank: none within reach")
 	if skrei > 0.0:
-		out.append("Skrei: %s (kvalitet %d %%)" % ["sesong nå" if o.get("skrei_season", false) else "februar–april", roundi(skrei * 100.0)])
-	out.append("Fangst per tur: %d fisk" % int(o.get("boat_catch", 1)))
+		out.append("Skrei (spawning cod): %s (quality %d %%)" % ["in season now" if o.get("skrei_season", false) else "February–April", roundi(skrei * 100.0)])
+	out.append("Catch per trip: %d fish" % int(o.get("boat_catch", 1)))
 	return out
 
 
@@ -847,52 +847,52 @@ static func boat_lines(o: Dictionary) -> Array[String]:
 static func horse_text(o: Dictionary) -> String:
 	var bonus := float(o.get("horse_bonus", 0.0))
 	if bonus <= 0.0:
-		return "Hester: ingen (hester i stall gjør såing og skurd raskere)"
-	return "Hester: såing og skurd går %d %% raskere" % roundi(bonus * 100.0)
+		return "Horses: none (horses in a stable make sowing and reaping faster)"
+	return "Horses: sowing and reaping go %d %% faster" % roundi(bonus * 100.0)
 
 
 ## M42: vinduer og ildsted i huset
 static func home_lines(b: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	if b.get("windows", false):
-		out.append("Vinduer: glass (lyst, 15 % mindre ved)")
+		out.append("Windows: glass (bright, 15 % less firewood)")
 	else:
-		out.append("Vinduer: glugger – glass %d/%d (kjøpes av kjøpmannen)" % [int(b.get("glass", 0)), int(b.get("glass_need", 0))])
-	out.append("Ildsted: vedovn (30 % mindre ved, ingen røyk)" if b.get("stove", false)
-		else "Ildsted: åpen grue – røyk i stua (vedovn kjøpes av kjøpmannen)")
+		out.append("Windows: shutters only – glass %d/%d (bought from the merchant)" % [int(b.get("glass", 0)), int(b.get("glass_need", 0))])
+	out.append("Hearth: stove (30 % less firewood, no smoke)" if b.get("stove", false)
+		else "Hearth: open fireplace – smoke in the house (a stove is bought from the merchant)")
 	if b.get("store_food", false):   # M45: jordkjeller
-		out.append("Jordkjeller: %d av %d (mat, halvt kornsvinn)" % [int(b.get("used", 0)), int(b.get("capacity", 0))])
+		out.append("Root cellar: %d of %d (food, half the grain spoilage)" % [int(b.get("used", 0)), int(b.get("capacity", 0))])
 	if b.get("warm_animals", false):   # v0.70
-		out.append("Sammenbygd med fjøset: varmen fra dyra sparer 15 % ved")
+		out.append("Joined to the cowshed: the warmth of the animals saves 15 % firewood")
 	elif not b.get("joined", []).is_empty():
-		out.append("Sammenbygd med fjøset (uten dyr nå)")
+		out.append("Joined to the cowshed (no animals now)")
 	return out
 
 
 ## M42: glass, ovn og slåmaskin i «Bygda»
 static func home_text(o: Dictionary) -> String:
-	var s := "Hus med glass: %d av %d, med vedovn: %d" % [int(o.get("houses_windows", 0)), int(o.get("houses_done", 0)),
+	var s := "Houses with glass: %d of %d, with a stove: %d" % [int(o.get("houses_windows", 0)), int(o.get("houses_done", 0)),
 		int(o.get("houses_stove", 0))]
 	if int(o.get("mowers", 0)) > 0:
-		s += " – slåmaskiner i bruk: %d" % int(o["mowers"])
+		s += " – mowers in use: %d" % int(o["mowers"])
 	return s
 
 
 ## M28: «Jernverktøy: ja …» / «nei …» i «Bygda»
 static func tools_text(o: Dictionary) -> String:
 	if o.get("tools", false):
-		return "Jernverktøy: ja – arbeidet går 25 %% raskere, slites %s jern om dagen" % amount_text(float(o["iron_per_day"]))
-	return "Jernverktøy: nei (jern på lager gir 25 % raskere arbeid)"
+		return "Iron tools: yes – work goes 25 %% faster, wearing out %s iron a day" % amount_text(float(o["iron_per_day"]))
+	return "Iron tools: no (iron in store makes work 25 % faster)"
 
 
 ## M30: «Klær: ja …» / «nei …» i «Bygda»
 static func clothes_text(o: Dictionary) -> String:
 	if o.get("clothes_on", false):
-		return "Klær: ja – folk fryser 30 %% saktere, slites %s klær per kald dag" % amount_text(float(o["clothes_per_day"]))
-	return "Klær: nei (klær på lager gjør at folk fryser 30 % saktere)"
+		return "Clothes: yes – people get cold 30 %% more slowly, wearing out %s clothes per cold day" % amount_text(float(o["clothes_per_day"]))
+	return "Clothes: no (clothes in store make people get cold 30 % more slowly)"
 
 
-const GOOD_NAMES := {"korn": "Korn", "mel": "Mel", "tommer": "Tømmer", "bord": "Bord", "myrmalm": "Myrmalm", "jern": "Jern", "lin": "Lin", "klaer": "Klær", "ull": "Ull", "skinn": "Skinn", "glass": "Glass", "ovn": "Vedovn", "slamaskin": "Slåmaskin", "poteter": "Poteter"}
+const GOOD_NAMES := {"korn": "Grain", "mel": "Flour", "tommer": "Timber", "bord": "Planks", "myrmalm": "Bog ore", "jern": "Iron", "lin": "Flax", "klaer": "Clothes", "ull": "Wool", "skinn": "Hides", "glass": "Glass", "ovn": "Stove", "slamaskin": "Mower", "poteter": "Potatoes"}
 
 ## Kvernhus (M26), sagbruk (M27) og blesterovn (M28) i byggpanelet: kraften og farten, varen inne og det ferdige i stakken
 static func mill_lines(b: Dictionary) -> Array[String]:
@@ -900,25 +900,25 @@ static func mill_lines(b: Dictionary) -> Array[String]:
 	var out_key: String = b.get("mill_out", "mel")
 	var out: Array[String] = []
 	if b.get("mill_water", true):
-		var verb := "sager" if out_key == "bord" else "maler"
-		out.append("Vannkraft: %.2f (%s med %d %% fart)%s" % [float(b["mill_power"]), verb,
-			roundi(float(b["mill_speed"]) * 100.0), ", bekken er frosset" if b["mill_frozen"] else ""])
-	out.append("%s inne: %d/%d" % [GOOD_NAMES.get(in_key, in_key), b["mill_in_stock"], b["mill_in_capacity"]])
-	out.append("%s i stakken: %d/%d" % [GOOD_NAMES.get(out_key, out_key), b["mill_stack"], b["mill_capacity"]])
+		var verb := "sawing" if out_key == "bord" else "milling"
+		out.append("Water power: %.2f (%s at %d %% speed)%s" % [float(b["mill_power"]), verb,
+			roundi(float(b["mill_speed"]) * 100.0), ", the stream is frozen" if b["mill_frozen"] else ""])
+	out.append("%s inside: %d/%d" % [GOOD_NAMES.get(in_key, in_key), b["mill_in_stock"], b["mill_in_capacity"]])
+	out.append("%s in the stack: %d/%d" % [GOOD_NAMES.get(out_key, out_key), b["mill_stack"], b["mill_capacity"]])
 	return out
 
 
 ## Humøret i personpanelet (M15): godt fra 80 %, trist under 30 %, ellers nøytralt; grunnene på egen linje
 static func mood_lines(p: Dictionary) -> Array[String]:
 	var pct := roundi(float(p["mood"]) * 100.0)
-	var word := "godt" if pct >= 80 else ("trist" if pct < 30 else "nøytralt")
-	var out: Array[String] = ["Humør: %d %% (%s)" % [pct, word]]
+	var word := "good" if pct >= 80 else ("sad" if pct < 30 else "neutral")
+	var out: Array[String] = ["Mood: %d %% (%s)" % [pct, word]]
 	var reasons: Array = Array(p["mood_reasons"])
 	if reasons.size() > 0:
 		out.append("  " + ", ".join(reasons))
 	# M16: husstanden flytter etter en periode med trist snitthumør
 	if int(p.get("leave_in_days", -1)) >= 0:
-		out.append("Husstanden er misfornøyd: flytter om %d dager" % p["leave_in_days"])
+		out.append("The household is unhappy: moving away in %d days" % p["leave_in_days"])
 	return out
 
 
@@ -926,22 +926,22 @@ static func mood_lines(p: Dictionary) -> Array[String]:
 static func gone_mark(ref: Dictionary) -> String:
 	if not ref["dead"]:
 		return ""
-	return " (flyttet)" if ref.get("moved", false) else " †"
+	return " (moved away)" if ref.get("moved", false) else " †"
 
 
 ## Setra i byggpanelet (M12): kyrne er der fra buføring til heimføring (dag 61–150 vist fra 1)
 static func seter_lines(b: Dictionary) -> Array[String]:
-	var out: Array[String] = ["Kyr: %d/%d (på setra dag 61–150)" % [b["cows"], b["cows_capacity"]]]
-	out.append("Ost i stakken: %d/%d" % [b["cheese_stack"], b["cheese_capacity"]])
+	var out: Array[String] = ["Cows: %d/%d (at the seter on days 61–150)" % [b["cows"], b["cows_capacity"]]]
+	out.append("Cheese in the stack: %d/%d" % [b["cheese_stack"], b["cheese_capacity"]])
 	return out
 
 
 ## Hesja i byggpanelet (M10): gras, tørrhet og om høyet kan tas inn (tørt og de siste tre dagene tørre)
 static func rack_lines(b: Dictionary, dry_streak: int) -> Array[String]:
-	var out: Array[String] = ["Gras: %d/%d" % [b["hay"], b["hay_capacity"]]]
+	var out: Array[String] = ["Grass: %d/%d" % [b["hay"], b["hay_capacity"]]]
 	if b["hay"] > 0:
-		out.append("Tørrhet: %d %%" % floori(float(b["dryness"]) * 100.0 + 0.5))
-		out.append("Kan tas inn: %s (%d av 3 tørre dager)" % ["ja" if b["ready"] else "nei", mini(dry_streak, 3)])
+		out.append("Dryness: %d %%" % floori(float(b["dryness"]) * 100.0 + 0.5))
+		out.append("Can be taken in: %s (%d of 3 dry days)" % ["yes" if b["ready"] else "no", mini(dry_streak, 3)])
 	return out
 
 
@@ -950,10 +950,10 @@ static func condition_lines(b: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	if b["timber_cost"] <= 0:
 		return out
-	out.append("Tilstand: %d %% (%s)" % [floori(float(b["condition"]) * 100.0 + 0.5),
-		"steinvegger" if b.get("stone_walls", false) else "grunnmur" if b["foundation"] else "uten grunnmur – råtner"])
+	out.append("Condition: %d %% (%s)" % [floori(float(b["condition"]) * 100.0 + 0.5),
+		"stone walls" if b.get("stone_walls", false) else "foundation" if b["foundation"] else "no foundation – rotting"])
 	if b["repairing"]:
-		out.append("Repareres")
+		out.append("Being repaired")
 	return out
 
 
@@ -963,9 +963,9 @@ var _demolish_dialog: ConfirmationDialog
 
 func _make_demolish_dialog() -> void:
 	_demolish_dialog = ConfirmationDialog.new()
-	_demolish_dialog.title = "Rive?"
-	_demolish_dialog.ok_button_text = "Riv"
-	_demolish_dialog.cancel_button_text = "Avbryt"
+	_demolish_dialog.title = "Demolish?"
+	_demolish_dialog.ok_button_text = "Demolish"
+	_demolish_dialog.cancel_button_text = "Cancel"
 	_demolish_dialog.confirmed.connect(_on_demolish)
 	$UI.add_child(_demolish_dialog)
 
@@ -975,7 +975,7 @@ func _ask_demolish() -> void:
 	if settlement == null or _selected_building < 0 or settlement.get_demolish_reason(_selected_building) != "":
 		return
 	var b: Dictionary = settlement.get_buildings()[_selected_building]
-	_demolish_dialog.dialog_text = ("Avbryte tomta til %s?" if b["state"] == "tomt" else "Rive %s?") % b["name"]
+	_demolish_dialog.dialog_text = ("Cancel the site for %s?" if b["state"] == "tomt" else "Demolish %s?") % b["name"]
 	_demolish_dialog.popup_centered()
 
 
@@ -985,55 +985,55 @@ func _on_demolish() -> void:
 	if settlement.get_demolish_reason(_selected_building) != "":
 		return
 	settlement.demolish(_selected_building)
-	status.text = "Bygget rives."
+	status.text = "The building is being demolished."
 
 
 ## Én knapp per byggtype, i to kolonner (M22: 17 typer). Størrelsen vises når bygget plasseres.
 ## Byggelinja nederst til venstre: kategorier øverst, faste knapper (navn og kostnad) under
 const BUILD_CATEGORIES := [
-	["Bolig og lager", ["lager", "tommerhus", "vaningshus", "vedskjul", "kornlave", "stabbur", "kirke", "skolestue", "tingstue"]],
-	["Mat og dyr", ["aker", "potetaker", "linaker", "slatteng", "hesje", "fjos", "sauefjos", "geitefjos", "grisehus", "stall", "seter", "fiskebu", "naust", "jegerbu", "kvernhus"]],
-	["Råvarer", ["tommerhogst", "steinbrudd", "sagbruk", "malmgrop", "blesterovn", "smie", "vevstue", "utforskerbu", "skjerp"]],
-	["Ferdsel og vern", ["bro", "flomvoll", "skredvoll", "handelsbu"]],
+	["Homes and storage", ["lager", "tommerhus", "vaningshus", "vedskjul", "kornlave", "stabbur", "kirke", "skolestue", "tingstue"]],
+	["Food and animals", ["aker", "potetaker", "linaker", "slatteng", "hesje", "fjos", "sauefjos", "geitefjos", "grisehus", "stall", "seter", "fiskebu", "naust", "jegerbu", "kvernhus"]],
+	["Raw materials", ["tommerhogst", "steinbrudd", "sagbruk", "malmgrop", "blesterovn", "smie", "vevstue", "utforskerbu", "skjerp"]],
+	["Travel and protection", ["bro", "flomvoll", "skredvoll", "handelsbu"]],
 ]
 const BUILD_HELP := {
-	"lager": "Lagrer tømmer, ved, korn, stein og mat.",
-	"tommerhus": "Laftet hus for en husholdning (og innerster), bare av tømmer. Trenger ved om vinteren. Glass og vedovn fra kjøpmannen gjør det lysere og varmere.",
-	"vaningshus": "Større, bordkledd hus med flere senger. Trenger bord fra sagbruket. Fint hus: +4 i humør, og det holder bedre på varmen.",
-	"vedskjul": "Hugger ved av tømmer.",
-	"kornlave": "Lager for korn, mel og høy, med lite svinn. Trenger stein.",
-	"stabbur": "Lager for korn og mel på steinstolper, uten svinn. Trenger stein.",
-	"aker": "Korn: såes om våren, høstes før frosten.",
-	"potetaker": "Poteter: modner fortere enn korn (55 dager) og gir 20 per rute. Godt år og uår slår bare halvt inn.",
-	"smie": "Smeden steller jernverktøyet, så det slites halvparten så fort. Trenger stein.",
-	"skolestue": "Barn som bor innen 40 ruter i et halvt år, blir flinke med hendene når de blir voksne. Trenger bord.",
-	"tingstue": "Tinget holdes inne: lovene får 15 prosentpoeng mer oppslutning. Trenger bord.",
-	"linaker": "Lin: såes og høstes som korn, men gir lin til vevstua (6 per rute mot 16 korn).",
-	"vevstue": "Vever 3 lin (eller ull, eller skinn) til 1 klær. Klær på lager gjør at folk fryser 30 % saktere; klærne slites om vinteren.",
-	"slatteng": "Gras til høy: slås om sommeren og henges på hesjer.",
-	"hesje": "Graset tørker til høy på hesja.",
-	"fjos": "Kyr gir ost; trenger høy om vinteren.",
-	"sauefjos": "Sauer kjøpes for korn, eter lite høy og gir ull om sommeren (til klær i vevstua).",
-	"geitefjos": "Geiter kjøpes for korn, eter lite høy og gir litt ost.",
-	"grisehus": "Griser kjøpes for korn og får mange smågriser; om høsten slaktes de til kjøtt.",
-	"stall": "Hester kjøpes for korn og eter som ei ku. Hver hest gjør såing og skurd 10 % raskere.",
-	"seter": "Sommerbeite i utmarka, mer melk.",
-	"fiskebu": "Fiske ved hav, innsjø eller elv. Ferskvann fryser om vinteren.",
-	"kirke": "Folk som bor innen 60 ruter, blir gladere (+8). Med bygdeloven kirkeplikt gir den +12. Trenger bord fra sagbruket.",
-	"handelsbu": "Ved sjøen. Om sommeren kommer kjøpmannen fra nabolandet hit; vinduet «Handel» sier hva han skal kjøpe og selge. Trenger litt bord.",
-	"naust": "Båter ved sjøen. Etter noen turer finner båtene fiskebanken utenfor kysten og får mer fisk; om vinteren kommer skreien.",
-	"jegerbu": "Jakter elg og rein i utforsket skog og fjell og gir kjøtt, som ikke råtner. Viltet tar slutt der det jaktes hardt.",
-	"kvernhus": "Maler 5 korn til 6 mel ved en bekk med fall (se overlegget Vannkraft). Mel råtner ikke. Står om vinteren.",
-	"tommerhogst": "Feller trær i nærheten og gir tømmer.",
-	"malmgrop": "Graver myrmalm i myr. En funnet myrmalmforekomst (utforskeren eller et skjerp) gir mye mer.",
-	"blesterovn": "Blester 2 myrmalm til 1 jern. Jern på lager gir jernverktøy: alt arbeid går 25 % raskere, og verktøyet slites.",
-	"sagbruk": "Sager 1 tømmer til 4 bord ved en bekk med fall (se overlegget Vannkraft). Bord trengs til bordkledde hus. Står om vinteren.",
-	"steinbrudd": "Bryter stein der det er steingrunn.",
-	"utforskerbu": "Utforskere leter etter ressurser i ukjent land. Noen forekomster ligger under jorda og gir bare spor (?).",
-	"skjerp": "En grop som graves der utforskeren så spor (?). Ferdig skjerp finner skjulte forekomster innen 12 ruter.",
-	"bro": "Tømmerbro over vann.",
-	"flomvoll": "Steinvoll som demper flom- og stormflofaren rundt seg.",
-	"skredvoll": "Steinvoll som demper faren for snøskred, jordskred og steinskred rundt seg.",
+	"lager": "Stores timber, firewood, grain, stone and food.",
+	"tommerhus": "Log-built house for one household (and lodgers), timber only. Needs firewood in winter. Glass and a stove from the merchant make it brighter and warmer.",
+	"vaningshus": "Larger, plank-clad house with more beds. Needs planks from the sawmill. Fine house: +4 mood, and it keeps the warmth better.",
+	"vedskjul": "Splits timber into firewood.",
+	"kornlave": "Store for grain, flour and hay, with little spoilage. Needs stone.",
+	"stabbur": "Stabbur: a storehouse for grain and flour raised on stone posts, with no spoilage. Needs stone.",
+	"aker": "Grain: sown in spring, harvested before the frost.",
+	"potetaker": "Potatoes: ripen faster than grain (55 days) and give 20 per tile. Good and bad years count only half.",
+	"smie": "The smith tends the iron tools, so they wear out half as fast. Needs stone.",
+	"skolestue": "Children who live within 40 tiles for half a year become handy when they grow up. Needs planks.",
+	"tingstue": "The assembly meets indoors: laws get 15 percentage points more support. Needs planks.",
+	"linaker": "Flax: sown and harvested like grain, but gives flax for the weaving house (6 per tile against 16 grain).",
+	"vevstue": "Weaves 3 flax (or wool, or hides) into 1 clothes. Clothes in store make people get cold 30 % more slowly; the clothes wear out in winter.",
+	"slatteng": "Grass for hay: mown in summer and hung on hesjes.",
+	"hesje": "Hesje: a hay rack where the grass dries into hay.",
+	"fjos": "Cows give cheese; they need hay in winter.",
+	"sauefjos": "Sheep are bought for grain, eat little hay and give wool in summer (for clothes in the weaving house).",
+	"geitefjos": "Goats are bought for grain, eat little hay and give a little cheese.",
+	"grisehus": "Pigs are bought for grain and have many piglets; in autumn they are slaughtered for meat.",
+	"stall": "Horses are bought for grain and eat like a cow. Each horse makes sowing and reaping 10 % faster.",
+	"seter": "Seter: a summer farm in the outfields with summer grazing and more milk.",
+	"fiskebu": "Fishing by the sea, a lake or a river. Fresh water freezes in winter.",
+	"kirke": "People who live within 60 tiles are happier (+8). With the church duty law it gives +12. Needs planks from the sawmill.",
+	"handelsbu": "By the sea. In summer the merchant from the neighbouring land comes here; the «Trade» window says what he should buy and sell. Needs a few planks.",
+	"naust": "Boats by the sea. After a few trips the boats find the fishing bank off the coast and catch more fish; in winter the skrei (spawning cod) arrive.",
+	"jegerbu": "Hunts elk and reindeer in explored forest and mountains and gives meat, which does not rot. The game runs out where hunting is hard.",
+	"kvernhus": "Grinds 5 grain into 6 flour by a stream with a fall (see the Water power overlay). Flour does not rot. Stands still in winter.",
+	"tommerhogst": "Fells trees nearby and gives timber.",
+	"malmgrop": "Digs bog ore in a bog. A found bog ore deposit (by the explorer or a test pit) gives much more.",
+	"blesterovn": "Smelts 2 bog ore into 1 iron. Iron in store gives iron tools: all work goes 25 % faster, and the tools wear out.",
+	"sagbruk": "Saws 1 timber into 4 planks by a stream with a fall (see the Water power overlay). Planks are needed for plank-clad houses. Stands still in winter.",
+	"steinbrudd": "Breaks stone where the ground is stony.",
+	"utforskerbu": "Explorers search for resources in unknown land. Some deposits lie underground and show only signs (?).",
+	"skjerp": "A pit dug where the explorer saw signs (?). A finished test pit finds hidden deposits within 12 tiles.",
+	"bro": "Timber bridge over water.",
+	"flomvoll": "Stone bank that lowers the flood and storm surge risk around it.",
+	"skredvoll": "Stone wall that lowers the risk of avalanches, landslides and rockfalls around it.",
 }
 var _build_category := 0
 var _build_tab_group := ButtonGroup.new()
@@ -1042,15 +1042,15 @@ var _build_tab_group := ButtonGroup.new()
 static func _cost_text(t: Dictionary) -> String:
 	var cost := []
 	if t["cost_timber"] > 0:
-		cost.append("%d tømmer" % t["cost_timber"])
+		cost.append("%d timber" % t["cost_timber"])
 	if t.get("cost_stone", 0) > 0:
-		cost.append("%d stein" % t["cost_stone"])
+		cost.append("%d stone" % t["cost_stone"])
 	var planks: int = int(t.get("cost_planks", 0))   # M42: bord – våningshuset er bordkledd (én per rute)
 	if t.get("fine", false):
 		planks += int(t["w"]) * int(t["h"])
 	if planks > 0:
-		cost.append("%d bord" % planks)
-	return ", ".join(cost) if not cost.is_empty() else "gratis"
+		cost.append("%d planks" % planks)
+	return ", ".join(cost) if not cost.is_empty() else "free"
 
 
 ## Kostnaden på byggeknappen: tømmer og stein på én linje, bord på neste (M42), så ingenting kuttes
@@ -1059,7 +1059,7 @@ static func _button_cost_text(t: Dictionary) -> String:
 	var first: Array[String] = []
 	var rest: Array[String] = []
 	for x in parts:
-		(rest if x.ends_with(" bord") else first).append(x)
+		(rest if x.ends_with(" planks") else first).append(x)
 	var lines: Array[String] = []
 	if not first.is_empty():
 		lines.append(", ".join(first))
@@ -1091,7 +1091,7 @@ func _build_menu() -> void:
 		tab.pressed.connect(func(): show_build_category(k))
 		build_tabs.add_child(tab)
 	var hint := Label.new()
-	hint.text = "  Høyreklikk avbryter plassering"
+	hint.text = "  Right-click cancels placing"
 	hint.theme_type_variation = &"SectionLabel"
 	hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	build_tabs.add_child(hint)
@@ -1107,8 +1107,8 @@ func _build_menu() -> void:
 		b.clip_text = true
 		var size := "%d×%d" % [t["w"], t["h"]]
 		if t["min_w"] != t["max_w"] or t["min_h"] != t["max_h"]:
-			size += " (kan endres)"
-		b.tooltip_text = "%s – %s\n%s\nKostnad: %s" % [t["name"], size, BUILD_HELP.get(t["id"], ""), _cost_text(t)]
+			size += " (adjustable)"
+		b.tooltip_text = "%s – %s\n%s\nCost: %s" % [t["name"], size, BUILD_HELP.get(t["id"], ""), _cost_text(t)]
 		var id: String = t["id"]
 		b.set_meta("type_id", id)
 		b.set_meta("category", _category_of(id))
@@ -1196,15 +1196,15 @@ static func year_text(y: Dictionary) -> String:
 	var parts: Array[String] = []
 	var delay: int = int(y["sow_start"]) - 20
 	if delay > 0:
-		parts.append("våren %d dager sein" % delay)
+		parts.append("spring %d days late" % delay)
 	var fs: int = y["frost_shift"]
 	if fs < 0:
-		parts.append("frost %d dager tidlig" % -fs)
+		parts.append("frost %d days early" % -fs)
 	elif fs > 0:
-		parts.append("frost %d dager sein" % fs)
+		parts.append("frost %d days late" % fs)
 	if not is_equal_approx(float(y["yield"]), 1.0):
-		parts.append("avling %d %%" % roundi(float(y["yield"]) * 100.0))
-	return "Året: %s%s" % [y["kind"], "" if parts.is_empty() else " (" + ", ".join(parts) + ")"]
+		parts.append("harvest %d %%" % roundi(float(y["yield"]) * 100.0))
+	return "The year: %s%s" % [y["kind"], "" if parts.is_empty() else " (" + ", ".join(parts) + ")"]
 
 
 ## M19: «Verner mot flom innen 6 ruter» for voller, «Vernet av flomvoll» for bygg i vernet område
@@ -1214,25 +1214,25 @@ static func site_wait_lines(w: int) -> Array[String]:
 	if w == 0:
 		return out
 	if w & 1:
-		out.append("Venter på: veien hit (ingen kommer fram – bygg bro eller flytt tomta)")
+		out.append("Waiting for: a way here (no one can get through – build a bridge or move the site)")
 	if w & 8:
-		out.append("Venter på: stein – bygg et steinbrudd og sett folk der")
+		out.append("Waiting for: stone – build a quarry and put people there")
 	elif w & 4:
-		out.append("Venter på: stein – ingen på lager (sett folk på steinbruddet, og ha plass til stein på et lager)")
+		out.append("Waiting for: stone – none in store (put people at the quarry, and have room for stone in a store)")
 	if w & 2:
-		out.append("Venter på: tømmer – ingen på lager (sett folk på tømmerhogsten)")
+		out.append("Waiting for: timber – none in store (put people at the woodcutter's camp)")
 	if w & 512:
-		out.append("Venter på: bord – bygg et sagbruk ved en bekk med fall og sett folk der")
+		out.append("Waiting for: planks – build a sawmill by a stream with a fall and put people there")
 	elif w & 256:
-		out.append("Venter på: bord – ingen på lager (sett folk på sagbruket, og ha tømmer på lager)")
+		out.append("Waiting for: planks – none in store (put people at the sawmill, and have timber in store)")
 	if w & 16:
-		out.append("Venter på: at varene bæres hit")
+		out.append("Waiting for: the goods to be carried here")
 	if w & 32:
-		out.append("Venter på: rydding av trær på tomta")
+		out.append("Waiting for: trees on the site to be cleared")
 	if w & 128:
-		out.append("Venter på: byggearbeid")
+		out.append("Waiting for: building work")
 	if w & 64:
-		out.append("Ingen ledige folk: alle har arbeidsplass, så tomta får bare hjelp når arbeidsplassene er tomme for arbeid")
+		out.append("No free people: everyone has a workplace, so the site only gets help when the workplaces run out of work")
 	return out
 
 
@@ -1240,11 +1240,11 @@ static func guard_lines(b: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	var g: String = b.get("guard", "")
 	if g != "":
-		out.append("Verner mot %s innen %d ruter" % ["flom" if g == "flom" else "skred", b["guard_reach"]])
+		out.append("Protects against %s within %d tiles" % ["floods" if g == "flom" else "slides", b["guard_reach"]])
 	if b.get("guarded_flood", false):
-		out.append("Vernet av flomvoll")
+		out.append("Protected by a flood bank")
 	if b.get("guarded_avalanche", false):
-		out.append("Vernet av skredvoll")
+		out.append("Protected by a slide wall")
 	return out
 
 
@@ -1252,10 +1252,10 @@ static func guard_lines(b: Dictionary) -> Array[String]:
 static func hazard_text(hz: Dictionary) -> String:
 	var parts: Array[String] = []
 	if float(hz.get("flood", 0.0)) > 0.05:
-		parts.append("flomfare %d %%" % roundi(float(hz["flood"]) * 100.0))
+		parts.append("flood risk %d %%" % roundi(float(hz["flood"]) * 100.0))
 	if float(hz.get("avalanche", 0.0)) > 0.05:
-		parts.append("rasfare %d %%" % roundi(float(hz["avalanche"]) * 100.0))
-	for pair in [["surge", "stormflofare"], ["slide", "jordskredfare"], ["rock", "steinskredfare"]]:   # M36
+		parts.append("avalanche risk %d %%" % roundi(float(hz["avalanche"]) * 100.0))
+	for pair in [["surge", "storm surge risk"], ["slide", "landslide risk"], ["rock", "rockfall risk"]]:   # M36
 		if float(hz.get(pair[0], 0.0)) > 0.05:
 			parts.append("%s %d %%" % [pair[1], roundi(float(hz[pair[0]]) * 100.0)])
 	if parts.is_empty():
@@ -1268,31 +1268,31 @@ func placement_status(reason := "") -> String:
 	var t: Dictionary = _types[_placing]
 	var sz := placement_size()
 	if _plan_active:   # M25
-		return "Planlegg %s %d×%d: velg til høyre og trykk Bygg (Enter). Esc forkaster." % [
+		return "Plan %s %d×%d: choose on the right and press Build (Enter). Esc discards." % [
 			t["name"], _plan_size.x, _plan_size.y]
 	if _marking:
 		sz = _mark_rect().size
 	var c: Dictionary = settlement.get_build_cost(_placing, sz.x, sz.y, plan_options())
-	var parts: Array[String] = ["%d tømmer" % c["timber"]]
+	var parts: Array[String] = ["%d timber" % c["timber"]]
 	if c["stone"] > 0:
-		parts.append("%d stein" % c["stone"])
+		parts.append("%d stone" % c["stone"])
 	if int(c.get("planks", 0)) > 0:   # M42
-		parts.append("%d bord" % c["planks"])
+		parts.append("%d planks" % c["planks"])
 	var drag := int(t["min_w"]) != int(t["max_w"]) or int(t["min_h"]) != int(t["max_h"])
-	var how := "dra for å merke" if drag else "klikk for å merke"
+	var how := "drag to mark" if drag else "click to mark"
 	if wall_mode():   # v0.68
-		how = "dra vegger rundt tomta (Shift: rektangel, høyreklikk angrer en vegg) eller klikk for å merke"
+		how = "drag walls around the plot (Shift: rectangle, right-click undoes a wall) or click to mark"
 		if _marking and not _rect_mark:
-			return "Vegg: %d ruter. Slipp for å sette den opp." % wall_length(_wall_from, _wall_to)
+			return "Wall: %d tiles. Release to put it up." % wall_length(_wall_from, _wall_to)
 		if not walls.is_empty() and reason == "":
-			return "%s: %d %s – lukk tomta med flere vegger. Høyreklikk angrer siste vegg." % [
-				t["name"], walls.size(), "vegg" if walls.size() == 1 else "vegger"]
-	var text := "%s %d×%d: %s – %s tomta, R snur" % [t["name"], sz.x, sz.y, ", ".join(parts), how]
+			return "%s: %d %s – close the plot with more walls. Right-click undoes the last wall." % [
+				t["name"], walls.size(), "wall" if walls.size() == 1 else "walls"]
+	var text := "%s %d×%d: %s – %s the plot, R turns" % [t["name"], sz.x, sz.y, ", ".join(parts), how]
 	var hz := hazard_text(settlement.get_hazard(_preview_tile.x, _preview_tile.y, sz.x, sz.y))   # M17
 	if hz != "":
 		text += ". " + hz
 	if reason == "":
-		return text + ". Esc avbryter."
+		return text + ". Esc cancels."
 	return text + ". " + reason.left(1).to_upper() + reason.substr(1) + "."
 
 
@@ -1338,42 +1338,42 @@ const OPT_DRYING := 1 << 21
 const OPT_GRAIN_RACK := 1 << 22
 const OPT_DECOR := 1 << 23
 const PLAN_OPTIONS := [
-	[OPT_FOUNDATION, "Grunnmur", "Bygget står på stein: holder dobbelt så lenge, og flom gjør halv skade."],
-	[OPT_STONE, "Steinvegger", "Vegger av stein i stedet for tømmer: lite tømmer, mye stein og mer arbeid. Grunnmur følger med, og bygget holder tre ganger så lenge."],
-	[OPT_FLOORS, "To etasjer", "Dobbelt så mange senger eller dobbel lagerplass (høyloft i fjøset), for 1,7 × materialer og 1,8 × arbeid. Et hus bruker mer ved."],
-	[OPT_PLANKS, "Bordkledning", "Bord fra sagbruket utenpå tømmerveggene: huset holder 1,5 × så lenge og bruker 30 % mindre ved. Ikke for steinhus."],
-	[OPT_MANURE, "Møkkakjeller", "Kyrne gir møkk om vinteren. Om våren bærer åkerfolket den ut, og gjødslet åker og slåtteng gir 30 % mer."],
-	[OPT_MANURE_PIT, "Gjødselkum", "Dobbelt så mye plass til møkk i kjelleren (6 stein)."],
-	[OPT_CELLAR, "Jordkjeller", "Et lite matlager i huset (40): kornet råtner halvparten så fort, og familien spiser hjemme. Koster stein og arbeid."],
-	[OPT_GALLERY, "Svalgang", "Svalgang langs huset: +2 i humør for dem som bor der. Koster bord."],
-	[OPT_FIREPLACE, "Peis", "Peis av stein i stua: halv røykstraff så lenge huset ikke har vedovn (6 stein)."],
-	[OPT_LOFT, "Kove", "Et lite loftsrom: to senger til (4 tømmer)."],
-	[OPT_PRIVY, "Utedo", "+1 i humør for dem som bor der (2 tømmer)."],
-	[OPT_ROOF, "Bytt tak", ""],
-	[OPT_FENCE, "Steingjerde", "Gjerde av stein rundt (stein etter omkretsen): 10 % mer avling, og kyrne beiter ikke enga."],
-	[OPT_DRAIN, "Grøfting", "Myr og leire får bedre jord (+25 % fruktbarhet), og regnflom tar ikke avlingen. Mye arbeid."],
-	[OPT_CLEAR, "Steinrydding", "Steinen ryddes bort: den havner på lager (én stein per fire ruter), og avlingen blir 5 % større."],
-	[OPT_GRAIN_RACK, "Kornhesje", "Kornet tørker på hesjer: kornet i åkerstakken råtner bare 30 % så fort."],
-	[OPT_HAYLOFT, "Høyloft", "Gras fra slåtten kan bæres rett inn og blir høy (80 % av det som henger på en hesje), også om vinteren."],
-	[OPT_BRIDGE, "Låvebro", "Kjørebro opp til låven: med hest i bygda bærer folk dobbelt så mye inn hit."],
-	[OPT_CALVING, "Kalvingsbinge", "30 % flere kalver og lam, og halvparten så mange dyr dør av sult (4 tømmer)."],
-	[OPT_THRESHING, "Treskelåve", "Om vinteren treskes kornet inne: 0,2 % mer korn per dag (6 tømmer)."],
-	[OPT_DRYING, "Tørkeloft", "Kornet kan skjæres når det er 90 % modent og tørke inne, så frosten tar mindre (8 tømmer)."],
-	[OPT_UPGRADE, "Oppgradering", ""],
-	[OPT_DECOR, "Pynt og rosemaling", "+1 i humør for husstander innen 12 ruter (høyst +3 i alt). Koster bord og arbeid."],
-	[OPT_QUICK, "Rask byggemåte", "Halv arbeidstid, men bygget holder bare halvparten så lenge."],
+	[OPT_FOUNDATION, "Foundation", "The building stands on stone: lasts twice as long, and floods do half the damage."],
+	[OPT_STONE, "Stone walls", "Walls of stone instead of timber: little timber, much stone and more work. A foundation comes with it, and the building lasts three times as long."],
+	[OPT_FLOORS, "Two storeys", "Twice as many beds or twice the storage (a hayloft in the cowshed), for 1.7 × materials and 1.8 × work. A house uses more firewood."],
+	[OPT_PLANKS, "Plank cladding", "Planks from the sawmill over the log walls: the house lasts 1.5 × as long and uses 30 % less firewood. Not for stone houses."],
+	[OPT_MANURE, "Manure cellar", "The cows give manure in winter. In spring the field workers carry it out, and manured fields and hay meadows give 30 % more."],
+	[OPT_MANURE_PIT, "Manure pit", "Twice as much room for manure in the cellar (6 stone)."],
+	[OPT_CELLAR, "Root cellar", "A small food store in the house (40): the grain rots half as fast, and the family eats at home. Costs stone and work."],
+	[OPT_GALLERY, "Gallery", "A covered gallery along the house: +2 mood for those who live there. Costs planks."],
+	[OPT_FIREPLACE, "Fireplace", "A stone fireplace in the living room: half the smoke penalty as long as the house has no stove (6 stone)."],
+	[OPT_LOFT, "Loft room", "A small room in the loft: two more beds (4 timber)."],
+	[OPT_PRIVY, "Privy", "+1 mood for those who live there (2 timber)."],
+	[OPT_ROOF, "Change roof", ""],
+	[OPT_FENCE, "Stone fence", "A stone fence around it (stone by the perimeter): 10 % more harvest, and the cows do not graze the meadow."],
+	[OPT_DRAIN, "Drainage", "Bog and clay get better soil (+25 % fertility), and rain floods do not take the harvest. Much work."],
+	[OPT_CLEAR, "Stone clearing", "The stones are cleared away: they go to store (one stone per four tiles), and the harvest is 5 % larger."],
+	[OPT_GRAIN_RACK, "Grain racks", "The grain dries on racks: the grain in the field stack rots only 30 % as fast."],
+	[OPT_HAYLOFT, "Hayloft", "Grass from the mowing can be carried straight in and becomes hay (80 % of what hangs on a hesje), also in winter."],
+	[OPT_BRIDGE, "Barn bridge", "A ramp up to the barn: with a horse in the settlement people carry twice as much in here."],
+	[OPT_CALVING, "Calving pen", "30 % more calves and lambs, and half as many animals starve (4 timber)."],
+	[OPT_THRESHING, "Threshing barn", "In winter the grain is threshed indoors: 0.2 % more grain per day (6 timber)."],
+	[OPT_DRYING, "Drying loft", "The grain can be cut when 90 % ripe and dry indoors, so the frost takes less (8 timber)."],
+	[OPT_UPGRADE, "Upgrade", ""],
+	[OPT_DECOR, "Decoration and rose painting", "+1 mood for households within 12 tiles (at most +3 in all). Costs planks and work."],
+	[OPT_QUICK, "Quick building", "Half the work, but the building lasts only half as long."],
 ]
 ## M45: oppgraderingene (navnet står i byggtypen)
 const UPGRADE_TIPS := {
-	"Ysteri": "30 % mer ost av melka.",
-	"Loftsbod": "50 % mer plass i stabburet.",
-	"Tak over": "Tak over lagerplassen: kornet råtner 40 % saktere.",
-	"Sagkrakk": "Én ved mer per tømmer.",
-	"Vevstol nr. 2": "Vevstua vever dobbelt så fort.",
-	"Dobbel kvern": "Kvernhuset maler 60 % raskere.",
-	"Oppgangssag": "Dobbelt så mange bord per stokk.",
-	"To båter": "Dobbelt så mange arbeidsplasser i naustet.",
-	"Tårn og klokke": "Kirka når 50 % lenger, og gir +1 i humør til.",
+	"Dairy": "30 % more cheese from the milk.",
+	"Loft room": "50 % more room in the stabbur.",
+	"Roof over": "A roof over the stockpile: the grain rots 40 % more slowly.",
+	"Sawhorse": "One more firewood per timber.",
+	"Second loom": "The weaving house weaves twice as fast.",
+	"Double millstones": "The watermill grinds 60 % faster.",
+	"Frame saw": "Twice as many planks per log.",
+	"Two boats": "Twice as many workplaces in the boathouse.",
+	"Tower and bell": "The church reaches 50 % further and gives +1 more mood.",
 }
 
 
@@ -1487,7 +1487,7 @@ func open_plan(tile: Vector2i, sz: Vector2i, mask := PackedByteArray()) -> bool:
 	var reason := settlement.get_place_reason(_placing, tile.x, tile.y, sz.x, sz.y, mask)
 	if not settlement.can_place(_placing, tile.x, tile.y, sz.x, sz.y, mask):
 		_preview_tile = tile
-		status.text = placement_status(reason if reason != "" else "kan ikke stå her")
+		status.text = placement_status(reason if reason != "" else "cannot stand here")
 		preview.queue_redraw()
 		return false
 	_plan_active = true
@@ -1517,7 +1517,7 @@ func confirm_plan() -> bool:
 		settlement.place_building(_placing, _plan_tile.x, _plan_tile.y, _plan_size.x, _plan_size.y, plan_options(),
 			_plan_mask)
 	discard_plan()
-	status.text = ("Byggetomta er lagt ut. " if ok else "Plassen er ikke ledig lenger. ") + placement_status()
+	status.text = ("The building site is laid out. " if ok else "The place is no longer free. ") + placement_status()
 	return ok
 
 
@@ -1552,16 +1552,16 @@ func _update_plan_panel() -> void:
 			(missing & bit) == 0
 		if bit == OPT_ROOF:   # M45: det andre taket
 			var turf: bool = t.get("turf_roof", false)
-			c.text = "Spontak" if turf else "Torvtak"
-			tip = ("Spon i stedet for torv: varer 25 % lenger, men huset bruker 10 % mer ved. Koster litt tømmer." if turf
-				else "Torv i stedet for spon: lunt (10 % mindre ved), men varer bare 80 % så lenge. Torvskjæring er arbeid.")
+			c.text = "Shingle roof" if turf else "Turf roof"
+			tip = ("Shingles instead of turf: lasts 25 % longer, but the house uses 10 % more firewood. Costs a little timber." if turf
+				else "Turf instead of shingles: snug (10 % less firewood), but lasts only 80 % as long. Cutting turf is work.")
 		elif bit == OPT_UPGRADE:
-			c.text = String(t.get("upgrade", "Oppgradering"))
+			c.text = String(t.get("upgrade", "Upgrade"))
 			tip = UPGRADE_TIPS.get(c.text, "")
-		c.tooltip_text = tip if (allowed & bit) != 0 else "Ikke for %s." % String(t["name"]).to_lower()
-	plan_title.text = "Planlegg %s" % t["name"]
+		c.tooltip_text = tip if (allowed & bit) != 0 else "Not for %s." % String(t["name"]).to_lower()
+	plan_title.text = "Plan %s" % t["name"]
 	if _plan_extends >= 0:   # v0.69
-		plan_title.text = "Bygg på %s" % String(t["name"]).to_lower()
+		plan_title.text = "Extend %s" % String(t["name"]).to_lower()
 	plan_text.text = "\n".join(plan_lines())
 
 
@@ -1570,41 +1570,41 @@ func plan_lines() -> Array[String]:
 	var c: Dictionary = settlement.get_build_cost(_placing, _plan_size.x, _plan_size.y, plan_options(), _plan_mask)
 	var lines: Array[String] = ["%s %d×%d" % [t["name"], _plan_size.x, _plan_size.y]]
 	if not _plan_mask.is_empty():   # v0.68: tomt med vegger
-		lines[0] += " (%d ruter, %s)" % [int(c.get("area", 0)), shape_name(_plan_size, _plan_mask)]
+		lines[0] += " (%d tiles, %s)" % [int(c.get("area", 0)), shape_name(_plan_size, _plan_mask)]
 	if _plan_extends >= 0:   # v0.69
 		var eb: Dictionary = settlement.get_buildings()[_plan_extends]
-		lines.insert(0, "Påbygg til %s (%d×%d nå). Bygges med samme valg; blir en del av bygget når det er ferdig." % [
+		lines.insert(0, "Extension to %s (%d×%d now). Built with the same options; becomes part of the building when finished." % [
 			eb["name"], eb["w"], eb["h"]])
 	var cost: Array[String] = []
 	if int(c["timber"]) > 0:
-		cost.append("%d tømmer" % c["timber"])
+		cost.append("%d timber" % c["timber"])
 	if int(c["stone"]) > 0:
-		cost.append("%d stein" % c["stone"])
+		cost.append("%d stone" % c["stone"])
 	if int(c.get("planks", 0)) > 0:
-		cost.append("%d bord" % c["planks"])
-	lines.append("Koster: %s" % (", ".join(cost) if not cost.is_empty() else "ingenting"))
+		cost.append("%d planks" % c["planks"])
+	lines.append("Costs: %s" % (", ".join(cost) if not cost.is_empty() else "nothing"))
 	if int(c["work"]) > 0:
-		lines.append("Arbeid: %d" % c["work"])
+		lines.append("Work: %d" % c["work"])
 	lines.append("")
 	var gives: Array[String] = []
 	if int(c["beds"]) > 0:
-		gives.append("%d senger" % c["beds"])
+		gives.append("%d beds" % c["beds"])
 	if int(c["store"]) > 0:
-		gives.append("lagerplass %d" % c["store"])
+		gives.append("storage %d" % c["store"])
 	if int(c["cows_capacity"]) > 0:
-		gives.append("plass til %d %s" % [c["cows_capacity"], String(ANIMAL_MANY.get(t.get("animal", "ku"), "Kyr")).to_lower()])   # M31, M35
+		gives.append("room for %d %s" % [c["cows_capacity"], String(ANIMAL_MANY.get(t.get("animal", "ku"), "Cows")).to_lower()])   # M31, M35
 	if int(c["hay_capacity"]) > 0:
-		gives.append("høyloft %d" % c["hay_capacity"])
+		gives.append("hayloft %d" % c["hay_capacity"])
 	if int(c["slots"]) > 0:
-		gives.append("%d arbeidsplasser" % c["slots"])
+		gives.append("%d workplaces" % c["slots"])
 	if not gives.is_empty():
-		lines.append(("Gir i tillegg: " if _plan_extends >= 0 else "Gir: ") + ", ".join(gives))
+		lines.append(("Also gives: " if _plan_extends >= 0 else "Gives: ") + ", ".join(gives))
 	if float(c["life_years"]) > 0.0:
-		lines.append("Holder: om lag %d år uten vedlikehold" % roundi(float(c["life_years"])))
+		lines.append("Lasts: about %d years without maintenance" % roundi(float(c["life_years"])))
 	if float(c["burn"]) > 0.0 and absf(float(c["burn"]) - 1.0) > 0.01:
-		lines.append("Ved: %s × så mye som ett hus i én etasje" % String.num(float(c["burn"]), 2).replace(".", ","))
+		lines.append("Firewood: %s × as much as a one-storey house" % String.num(float(c["burn"]), 2))
 	if int(c["manure_capacity"]) > 0:
-		lines.append("Møkkakjeller: opptil %d møkk om vinteren, gjødsel som gir åker og slåtteng %d %% mer" % [
+		lines.append("Manure cellar: up to %d manure in winter, which gives fields and hay meadows %d %% more" % [
 			c["manure_capacity"], roundi(float(c["manure_bonus"]) * 100.0)])
 	var hz := hazard_text(settlement.get_hazard(_plan_tile.x, _plan_tile.y, _plan_size.x, _plan_size.y))
 	if hz != "":
@@ -1753,7 +1753,7 @@ func enclosed_lot() -> Dictionary:
 ## «rektangel», «L-form», «T-form» eller «fri form» (for planvinduet)
 func shape_name(sz: Vector2i, mask: PackedByteArray) -> String:
 	if mask.is_empty() or mask.count(0) == 0:
-		return "rektangel"
+		return "rectangle"
 	var parts := settlement.get_roof_parts(sz.x, sz.y, mask) if settlement != null else []
 	if parts.size() == 2:
 		var m: Rect2i = parts[0]
@@ -1764,8 +1764,8 @@ func shape_name(sz: Vector2i, mask: PackedByteArray) -> String:
 			flush = w.position.x == m.position.x or w.end.x == m.end.x
 		else:
 			flush = w.position.y == m.position.y or w.end.y == m.end.y
-		return "L-form" if flush else "T-form"
-	return "fri form"
+		return "L shape" if flush else "T shape"
+	return "free form"
 
 
 func _draw_walls() -> void:
@@ -1874,7 +1874,7 @@ func refresh_buildings() -> void:
 func _collect_events() -> void:
 	var cal := settlement.get_calendar()
 	var season: String = cal["season"]
-	var date := "År %d, %s dag %d" % [cal["year"] + 1, season, cal["season_day"] + 1]
+	var date := "Year %d, %s day %d" % [cal["year"] + 1, season, cal["season_day"] + 1]
 	var got := false
 	for e in settlement.take_events():
 		_events.append({"text": e["text"], "left": EVENT_SECONDS})
@@ -1906,16 +1906,16 @@ func log_text() -> String:
 		gone += 1
 	var lines: Array[String] = []
 	if gone == 0:
-		lines.append("Ingen har dødd eller flyttet ennå.")
+		lines.append("No one has died or moved away yet.")
 	else:
 		var parts: Array[String] = []
-		for c in ["kulde", "sult", "sult og kulde", "alderdom", "snøskred", "flyttet"]:
+		for c in ["cold", "hunger", "hunger and cold", "old age", "avalanche", "landslide", "rockfall", "moved away"]:
 			if causes.has(c):
-				parts.append(("%d flyttet" if c == "flyttet" else "%d av " + c) % causes[c])
-		lines.append("Borte fra bygda: %d (%s)" % [gone, ", ".join(parts)])
+				parts.append(("%d moved away" if c == "moved away" else "%d of " + c) % causes[c])
+		lines.append("Gone from the settlement: %d (%s)" % [gone, ", ".join(parts)])
 	lines.append("")
 	if event_log.is_empty():
-		lines.append("Ingen hendelser ennå.")
+		lines.append("No events yet.")
 	for k in range(event_log.size() - 1, -1, -1):
 		lines.append("%s – %s" % [event_log[k]["date"], event_log[k]["text"]])
 	return "\n".join(lines)
@@ -1940,7 +1940,7 @@ func _make_log_panel() -> void:
 	var box := VBoxContainer.new()
 	log_panel.add_child(box)
 	var title := Label.new()
-	title.text = "Hendelser (siden bygda ble åpnet)"
+	title.text = "Events (since the settlement was opened)"
 	box.add_child(title)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1951,29 +1951,29 @@ func _make_log_panel() -> void:
 	_log_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_log_text)
 	var close := Button.new()
-	close.text = "Lukk"
+	close.text = "Close"
 	close.focus_mode = Control.FOCUS_NONE
 	close.pressed.connect(func(): show_log(false))
 	box.add_child(close)
 	$UI.add_child(log_panel)
 	var open := Button.new()
 	open.name = "LogButton"
-	open.text = "Hendelser"
-	open.tooltip_text = "Hendelser siden bygda ble åpnet (H)"
+	open.text = "Events"
+	open.tooltip_text = "Events since the settlement was opened (H)"
 	open.focus_mode = Control.FOCUS_NONE
 	open.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	open.pressed.connect(func(): show_log(not log_panel.visible))
 	windows_row.add_child(open)
 
 
-const PRIORITY_NAMES := ["Av", "Lav", "Vanlig", "Høy"]
+const PRIORITY_NAMES := ["Off", "Low", "Normal", "High"]
 
 ## Livshistorie: omtrentlig vekt per enhet (kg), for «tonn båret»
 const GOOD_KG := {"tommer": 150, "ved": 20, "korn": 25, "stein": 60, "hoy": 30, "ost": 5, "gras": 25, "fisk": 4,
 	"mel": 25, "bord": 15, "myrmalm": 40, "jern": 10, "kjott": 10, "lin": 8, "klaer": 3, "ull": 5, "skinn": 5, "poteter": 25}
-const GOOD_TITLES := {"tommer": "stokker tømmer", "ved": "favner ved", "korn": "sekker korn", "stein": "stein",
-	"hoy": "bører høy", "ost": "oster", "gras": "bører gras", "fisk": "fisk", "mel": "sekker mel", "bord": "bord",
-	"myrmalm": "kurver myrmalm", "jern": "jern", "kjott": "kjøtt", "lin": "lin", "klaer": "klær", "ull": "ull", "skinn": "skinn", "poteter": "sekker poteter"}
+const GOOD_TITLES := {"tommer": "logs of timber", "ved": "armfuls of firewood", "korn": "sacks of grain", "stein": "stones",
+	"hoy": "loads of hay", "ost": "cheeses", "gras": "loads of grass", "fisk": "fish", "mel": "sacks of flour", "bord": "planks",
+	"myrmalm": "baskets of bog ore", "jern": "iron", "kjott": "meat", "lin": "flax", "klaer": "clothes", "ull": "wool", "skinn": "hides", "poteter": "sacks of potatoes"}
 
 
 ## Livshistorien (bygges i kode): overskrift, rullbart innhold og «Lukk»
@@ -1995,7 +1995,7 @@ func _make_life_panel() -> void:
 	_life_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_life_box)
 	var close := Button.new()
-	close.text = "Lukk"
+	close.text = "Close"
 	close.focus_mode = Control.FOCUS_NONE
 	close.pressed.connect(func(): life_panel.visible = false)
 	box.add_child(close)
@@ -2019,7 +2019,7 @@ func show_life(id: int) -> void:
 	life_panel.visible = true
 	_clear_life_box()
 	var p := settlement.get_person(id)
-	_life_title.text = "Livshistorie – %s" % p["name"]
+	_life_title.text = "Life story – %s" % p["name"]
 	var label := Label.new()
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2031,26 +2031,26 @@ func show_life(id: int) -> void:
 static func life_text(life: Dictionary, tile_m: float) -> String:
 	var out: Array[String] = []
 	var work: Array = life.get("work", [])
-	out.append("Arbeid:")
+	out.append("Work:")
 	if work.is_empty():
-		out.append("  ingenting ennå")
+		out.append("  nothing yet")
 	for w in work:
 		out.append("  %s: %d" % [w["text"], w["n"]])
 	var hours := float(life.get("build_hours", 0.0))
 	if hours >= 1.0:
-		out.append("  Byggearbeid: %d timer" % roundi(hours))
-	out.append("  Gått: %.1f km" % (float(life.get("walked_tiles", 0.0)) * tile_m / 1000.0))
+		out.append("  Building work: %d hours" % roundi(hours))
+	out.append("  Walked: %.1f km" % (float(life.get("walked_tiles", 0.0)) * tile_m / 1000.0))
 	var carried: Dictionary = life.get("carried", {})
 	if not carried.is_empty():
 		out.append("")
-		out.append("Båret:")
+		out.append("Carried:")
 		var kg := 0.0
 		for key in carried:
 			out.append("  %d %s" % [carried[key], GOOD_TITLES.get(key, key)])
 			kg += float(carried[key]) * float(GOOD_KG.get(key, 10))
-		out.append("  I alt omtrent %s" % ("%.1f tonn" % (kg / 1000.0) if kg >= 1000.0 else "%d kg" % roundi(kg)))
+		out.append("  In all about %s" % ("%.1f tonnes" % (kg / 1000.0) if kg >= 1000.0 else "%d kg" % roundi(kg)))
 	out.append("")
-	out.append("Hendelser:")
+	out.append("Events:")
 	for e in life.get("events", []):
 		out.append("  %s: %s" % [e["date"], e["text"]])
 	return "\n".join(out)
@@ -2066,11 +2066,11 @@ func show_graves(building_id: int) -> void:
 	life_panel.visible = true
 	_clear_life_box()
 	var graves: Array = b.get("graves", [])
-	_life_title.text = "De gravlagte (%d)" % graves.size()
+	_life_title.text = "The buried (%d)" % graves.size()
 	for i in range(graves.size() - 1, -1, -1):
 		var g: Dictionary = graves[i]
 		var btn := Button.new()
-		btn.text = "† %s, %d år, %s" % [g["name"], g["age"], g["cause"]]
+		btn.text = "† %s, %d years, %s" % [g["name"], g["age"], g["cause"]]
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.focus_mode = Control.FOCUS_NONE
 		var pid: int = g["id"]
@@ -2087,10 +2087,10 @@ func _make_priority_panel() -> void:
 	var box := VBoxContainer.new()
 	priority_panel.add_child(box)
 	var title := Label.new()
-	title.text = "Prioriteter for fellesarbeid"
+	title.text = "Priorities for shared work"
 	box.add_child(title)
 	var help := Label.new()
-	help.text = "Høy: også folk med fast arbeid hjelper til. Av: gjøres ikke."
+	help.text = "High: people with a fixed job help too. Off: not done."
 	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	help.add_theme_font_size_override("font_size", 13)
 	box.add_child(help)
@@ -2098,15 +2098,15 @@ func _make_priority_panel() -> void:
 	_priority_grid.columns = 5
 	box.add_child(_priority_grid)
 	var close := Button.new()
-	close.text = "Lukk"
+	close.text = "Close"
 	close.focus_mode = Control.FOCUS_NONE
 	close.pressed.connect(func(): show_priorities(false))
 	box.add_child(close)
 	$UI.add_child(priority_panel)
 	var open := Button.new()
 	open.name = "PriorityButton"
-	open.text = "Prioriteter"
-	open.tooltip_text = "Hva fellesarbeidet skal prioritere (P)"
+	open.text = "Priorities"
+	open.tooltip_text = "What the shared work should put first (P)"
 	open.focus_mode = Control.FOCUS_NONE
 	open.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	open.pressed.connect(func(): show_priorities(not priority_panel.visible))
@@ -2158,7 +2158,7 @@ func _make_trade_panel() -> void:
 	var box := VBoxContainer.new()
 	trade_panel.add_child(box)
 	var title := Label.new()
-	title.text = "Handel med nabolandet"
+	title.text = "Trade with the neighbouring land"
 	box.add_child(title)
 	_trade_head = Label.new()
 	_trade_head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -2185,15 +2185,15 @@ func _make_trade_panel() -> void:
 	_horse_spin.value_changed.connect(func(v): set_horse_order(int(v)))
 	horse_row.add_child(_horse_spin)
 	var close := Button.new()
-	close.text = "Lukk"
+	close.text = "Close"
 	close.focus_mode = Control.FOCUS_NONE
 	close.pressed.connect(func(): show_trade(false))
 	box.add_child(close)
 	$UI.add_child(trade_panel)
 	var open := Button.new()
 	open.name = "TradeButton"
-	open.text = "Handel"
-	open.tooltip_text = "Handel med nabolandet: hva kjøpmannen skal kjøpe og selge"
+	open.text = "Trade"
+	open.tooltip_text = "Trade with the neighbouring land: what the merchant should buy and sell"
 	open.focus_mode = Control.FOCUS_NONE
 	open.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	open.pressed.connect(func(): show_trade(not trade_panel.visible))
@@ -2215,7 +2215,7 @@ func _make_ting_panel() -> void:
 	var box := VBoxContainer.new()
 	ting_panel.add_child(box)
 	var title := Label.new()
-	title.text = "Tinget og bygdeloven"
+	title.text = "The assembly and the settlement law"
 	box.add_child(title)
 	var row := HBoxContainer.new()
 	box.add_child(row)
@@ -2234,15 +2234,15 @@ func _make_ting_panel() -> void:
 	_ting_text.custom_minimum_size = Vector2(480, 0)
 	box.add_child(_ting_text)
 	var close := Button.new()
-	close.text = "Lukk"
+	close.text = "Close"
 	close.focus_mode = Control.FOCUS_NONE
 	close.pressed.connect(func(): show_ting(false))
 	box.add_child(close)
 	$UI.add_child(ting_panel)
 	var open := Button.new()
 	open.name = "TingButton"
-	open.text = "Tinget"
-	open.tooltip_text = "Bygdeloven, klassene og tinget"
+	open.text = "Assembly"
+	open.tooltip_text = "The settlement law, the classes and the assembly"
 	open.focus_mode = Control.FOCUS_NONE
 	open.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	open.pressed.connect(func(): show_ting(not ting_panel.visible))
@@ -2254,15 +2254,15 @@ static func ting_text(pol: Dictionary, today: int) -> String:
 	var k := int(pol.get("policy", 0))
 	var lines: Array[String] = [POLICY_HELP[k]]
 	lines.append("")
-	lines.append("Bønder (eget hus): %d personer i %d husstander" % [int(pol["farmers"]), int(pol["farmer_households"])])
-	lines.append("Husmenn (innerst eller uten hus): %d personer i %d husstander" % [int(pol["cottars"]), int(pol["cottar_households"])])
-	lines.append("Kirke: %s" % ("ja – gir humør til dem som bor innen 60 ruter" if pol["church"] else "nei"))
+	lines.append("Farmers (own house): %d people in %d households" % [int(pol["farmers"]), int(pol["farmer_households"])])
+	lines.append("Cottars (lodgers or without a house): %d people in %d households" % [int(pol["cottars"]), int(pol["cottar_households"])])
+	lines.append("Church: %s" % ("yes – gives mood to those who live within 60 tiles" if pol["church"] else "no"))
 	if k != 0:
 		var ting := int(pol["ting_day"])
 		lines.append("")
-		lines.append("Tinget holdes dag %d (om %d dager). Nå ville %d %% av husstandene stemt for loven; under 50 %% oppheves den." % [
+		lines.append("The assembly meets on day %d (in %d days). Now %d %% of the households would vote for the law; under 50 %% it is repealed." % [
 			ting + 1, posmod(ting - today, 365), int(pol["support"])])
-		lines.append("En husstand stemmer for om den tjener på loven, eller om den er fornøyd (humør minst 70).")
+		lines.append("A household votes for it if it gains from the law, or if it is content (mood at least 70).")
 	return "\n".join(lines)
 
 
@@ -2296,22 +2296,22 @@ func set_policy(k: int) -> void:
 static func trade_head_text(t: Dictionary, today: int) -> String:
 	var lines: Array[String] = []
 	if int(t.get("post", -1)) < 0:
-		lines.append("Bygg en handelsbu ved sjøen, så kommer kjøpmannen om sommeren (dag 90–300).")
+		lines.append("Build a trading post by the sea, and the merchant will come in summer (days 90–300).")
 	else:
 		var next := int(t["next_day"])
-		lines.append("Kjøpmannen kommer dag %d (om %d dager) og handler inntil %d varer hver vei." % [
+		lines.append("The merchant comes on day %d (in %d days) and trades up to %d goods each way." % [
 			next + 1, posmod(next - today, 365), int(t["capacity"])])
-	lines.append("Forhold til nabolandet: %d av 100 – penger: %.1f daler – besøk: %d" % [
+	lines.append("Relations with the neighbouring land: %d of 100 – money: %.1f coins – visits: %d" % [
 		roundi(float(t["relation"])), float(t["credit"]), int(t["visits"])])
-	lines.append("Selg: alt over nivået. Kjøp: opp til nivået, så langt pengene rekker. Glass, ovn og slåmaskin lages ikke i bygda.")
+	lines.append("Sell: everything above the level. Buy: up to the level, as far as the money goes. Glass, stoves and mowers are not made in the settlement.")
 	return "\n".join(lines)
 
 
 ## M42: «Hester bestilt: …»
 static func horse_order_text(t: Dictionary) -> String:
-	var s := "Hester bestilt: %d (%.0f daler stykket, kommer med kjøpmannen)" % [int(t.get("horse_order", 0)), float(t.get("horse_price", 0.0))]
+	var s := "Horses ordered: %d (%.0f coins each, coming with the merchant)" % [int(t.get("horse_order", 0)), float(t.get("horse_price", 0.0))]
 	if not t.get("has_stall", false):
-		s += " – bygg en stall først"
+		s += " – build a stable first"
 	return s
 
 
@@ -2324,7 +2324,7 @@ func show_trade(on: bool) -> void:
 	_side_opened(trade_panel)
 	var t: Dictionary = settlement.get_trade()
 	if _trade_rows.is_empty():
-		for h in ["Vare", "Lager", "", "", "", "Nivå", "Pris (selg / kjøp)"]:
+		for h in ["Good", "In store", "", "", "", "Level", "Price (sell / buy)"]:
 			var l := Label.new()
 			l.text = h
 			l.add_theme_font_size_override("font_size", 13)
@@ -2423,14 +2423,14 @@ func warnings_text() -> String:
 	if int(cal["day"]) >= 150:
 		var homeless: int = settlement.get_overview()["homeless"]
 		if homeless > 0:
-			parts.append("%d uten hus – bygg tømmerhus før vinteren" % homeless if int(cal["day"]) < 210
-				else "%d uten hus fryser" % homeless)
+			parts.append("%d without a house – build log houses before winter" % homeless if int(cal["day"]) < 210
+				else "%d without a house are freezing" % homeless)
 	if hungry > 0 or cold > 0:
 		var who: Array[String] = []
 		if hungry > 0:
-			who.append("%d sulter" % hungry)
+			who.append("%d starving" % hungry)
 		if cold > 0:
-			who.append("%d fryser" % cold)
+			who.append("%d freezing" % cold)
 		parts.append(", ".join(who))
 	for e in _events:
 		parts.append(e["text"])
@@ -2466,7 +2466,7 @@ func _update_building_panel() -> void:
 	var reason := settlement.get_demolish_reason(_selected_building)
 	demolish_button.disabled = reason != ""
 	demolish_button.tooltip_text = reason
-	demolish_button.text = "Avbryt tomta" if b["state"] == "tomt" else "Riv"
+	demolish_button.text = "Cancel the site" if b["state"] == "tomt" else "Demolish"
 	var can_buy: bool = b["state"] == "ferdig" and b["cows_capacity"] > 0 and not b.get("seter", false)   # M21
 	var animal: String = b.get("animal", "ku")   # M31, M35: fjøset kjøper sin dyreart
 	buy_cow_button.visible = can_buy
@@ -2475,29 +2475,29 @@ func _update_building_panel() -> void:
 		var why := settlement.get_buy_cow_reason(_selected_building)
 		buy_cow_button.disabled = why != ""
 		buy_cow_button.tooltip_text = why
-		buy_cow_button.text = "Kjøp %s (%d korn)%s" % [ANIMAL_ONE.get(animal, "ku"), int(_animal_prices.get(animal, _cow_price)),
+		buy_cow_button.text = "Buy a %s (%d grain)%s" % [ANIMAL_ONE.get(animal, "cow"), int(_animal_prices.get(animal, _cow_price)),
 			"" if why == "" else " – " + why.to_lower()]
-	var lines: Array[String] = [b["name"], "Status: %s%s" % ["byggetomt" if b["state"] == "tomt" else "ferdig",
+	var lines: Array[String] = [b["name"], "Status: %s%s" % ["building site" if b["state"] == "tomt" else "finished",
 		" (%d×%d)" % [b["w"], b["h"]]]]
 	var chosen := option_names(int(b.get("options", 0)) & ~OPT_FOUNDATION)   # M25: grunnmur står i tilstanden
 	if chosen != "":
-		lines.append("Bygd med: " + chosen)
+		lines.append("Built with: " + chosen)
 	if b["state"] == "ferdig":
 		lines.append_array(condition_lines(b))
 	if b.get("manure_cellar", false):
-		lines.append("Møkk i kjelleren: %d/%d" % [b["manure"], b["manure_capacity"]])
+		lines.append("Manure in the cellar: %d/%d" % [b["manure"], b["manure_capacity"]])
 	if int(b.get("manure_need", 0)) > 0 and b["state"] == "ferdig":
-		lines.append("Gjødslet i år: %d/%d møkk" % [b["fertilized"], b["manure_need"]])
+		lines.append("Manured this year: %d/%d manure" % [b["fertilized"], b["manure_need"]])
 	var hz := hazard_text(settlement.get_hazard(b["x"], b["y"], b["w"], b["h"]))   # M17
 	if hz != "":
 		lines.append(hz)
 	lines.append_array(guard_lines(b))   # M19
 	if b["timber_cost"] > 0:
-		lines.append("Tømmer: %d/%d" % [b["timber_delivered"], b["timber_cost"]])
+		lines.append("Timber: %d/%d" % [b["timber_delivered"], b["timber_cost"]])
 	if b["stone_cost"] > 0:
-		lines.append("Stein: %d/%d" % [b["stone_delivered"], b["stone_cost"]])
+		lines.append("Stone: %d/%d" % [b["stone_delivered"], b["stone_cost"]])
 	if int(b.get("planks_cost", 0)) > 0 and b["state"] == "tomt":   # M27
-		lines.append("Bord: %d/%d" % [b["planks_delivered"], b["planks_cost"]])
+		lines.append("Planks: %d/%d" % [b["planks_delivered"], b["planks_cost"]])
 	if b.get("fishery", false) and b["state"] == "ferdig":
 		lines.append_array(fishery_lines(b, settlement.get_overview() if b.get("boat", false) else {}))
 	if b.get("mill", false) and b["state"] == "ferdig":   # M26
@@ -2508,51 +2508,51 @@ func _update_building_panel() -> void:
 		lines.append_array(graveyard_lines(b))
 	if b["quarry"]:
 		var ore: bool = b.get("quarry_good", "stein") == "myrmalm"   # M28: malmgrop
-		lines.append("%s: %d %%" % ["Malmrikhet" if ore else "Steinrikhet", roundi(b["quarry_richness"] * 100.0)])
-		lines.append("%s i stakken: %d/%d" % ["Myrmalm" if ore else "Stein", b["stone_stack"], b["quarry_capacity"]])
+		lines.append("%s: %d %%" % ["Ore richness" if ore else "Stone richness", roundi(b["quarry_richness"] * 100.0)])
+		lines.append("%s in the stack: %d/%d" % ["Bog ore" if ore else "Stone", b["stone_stack"], b["quarry_capacity"]])
 	if b["work_total"] > 0:
-		lines.append("Arbeid: %d/%d" % [b["work_done"], b["work_total"]])
+		lines.append("Work: %d/%d" % [b["work_done"], b["work_total"]])
 	if b["unreachable"]:
-		lines.append("Kan ikke nås")
+		lines.append("Cannot be reached")
 	lines.append_array(site_wait_lines(int(b.get("wait", 0))))
 	if b["capacity"] > 0:
 		var st: Dictionary = b["stock"]
-		lines.append("Lager: tømmer %d, ved %d, korn %d, stein %d, høy %d, ost %d, fisk %d" % [st["tommer"], st["ved"],
+		lines.append("In store: timber %d, firewood %d, grain %d, stone %d, hay %d, cheese %d, fish %d" % [st["tommer"], st["ved"],
 			st["korn"], st["stein"], st["hoy"], st["ost"], st["fisk"]])
-		lines.append("Plass: %d/%d brukt" % [b["used"], b["capacity"]])
+		lines.append("Space: %d/%d used" % [b["used"], b["capacity"]])
 		var acc: PackedStringArray = b["accepts"]
 		if not acc.is_empty():
-			lines.append("Tar imot: %s" % ", ".join(acc))
+			lines.append("Accepts: %s" % ", ".join(acc))
 		var f: float = b["spoil_factor"]
-		lines.append("Svinn på korn: %s" % ("ingen" if f <= 0.0 else "lite" if f < 1.0 else "vanlig"))
+		lines.append("Grain spoilage: %s" % ("none" if f <= 0.0 else "low" if f < 1.0 else "normal"))
 	if b.get("seter", false):
 		lines.append_array(seter_lines(b))
 	elif b["cows_capacity"] > 0:
 		var animal_b: String = b.get("animal", "ku")   # M31, M35
-		lines.append("%s: %d/%d" % [ANIMAL_MANY.get(animal_b, "Kyr"), b["cows"], b["cows_capacity"]])
+		lines.append("%s: %d/%d" % [ANIMAL_MANY.get(animal_b, "Cows"), b["cows"], b["cows_capacity"]])
 		if b["state"] == "ferdig":
-			lines.append("Høy: %d/%d" % [b["hay"], b["hay_capacity"]])
+			lines.append("Hay: %d/%d" % [b["hay"], b["hay_capacity"]])
 			if int(b["cheese_capacity"]) > 0:
-				lines.append("%s i stakken: %d/%d" % ["Ull" if animal_b == "sau" else "Ost", b["cheese_stack"], b["cheese_capacity"]])
+				lines.append("%s in the stack: %d/%d" % ["Wool" if animal_b == "sau" else "Cheese", b["cheese_stack"], b["cheese_capacity"]])
 			if ANIMAL_NOTE.has(animal_b):
 				lines.append(ANIMAL_NOTE[animal_b])
 			if b["hungry_days"] > 0:
-				lines.append("Sulter: %d dager" % b["hungry_days"])
+				lines.append("Starving: %d days" % b["hungry_days"])
 	if b["hay_rack"]:
 		lines.append_array(rack_lines(b, int(settlement.get_weather()["dry_streak"])))
 	if b.has("field") and b["meadow"]:
 		lines.append_array(meadow_lines(b, int(settlement.get_calendar()["day"])))
 	elif b.has("field"):
 		var f: Array = Array(b["field"])
-		lines.append("Frostfri: dag %d–%d%s" % [b["sow_start"] + 1, b["frost_day"], "  (såtid)" if b["sow_ok"] else ""])
-		lines.append("Brakk %d, sådd %d, moden %d" % [f.count(0), f.count(1), f.count(2)])
-		lines.append("%s: %d/%d" % ["Linstakk" if b.get("field_crop", "") == "lin" else "Kornstakk", b["grain_stack"], b["stack_capacity"]])
+		lines.append("Frost-free: days %d–%d%s" % [b["sow_start"] + 1, b["frost_day"], "  (sowing time)" if b["sow_ok"] else ""])
+		lines.append("Fallow %d, sown %d, ripe %d" % [f.count(0), f.count(1), f.count(2)])
+		lines.append("%s: %d/%d" % ["Flax stack" if b.get("field_crop", "") == "lin" else "Grain stack", b["grain_stack"], b["stack_capacity"]])
 	if b["timber_capacity"] > 0 and b["state"] == "ferdig":
-		lines.append("Tømmer inn: %d/%d" % [b["timber_in"], b["timber_capacity"]])
+		lines.append("Timber in: %d/%d" % [b["timber_in"], b["timber_capacity"]])
 	if b["firewood_capacity"] > 0 and b["state"] == "ferdig":
-		lines.append("Ved: %d/%d" % [b["firewood"], b["firewood_capacity"]])
+		lines.append("Firewood: %d/%d" % [b["firewood"], b["firewood_capacity"]])
 		if b["type"] in ["tommerhus", "vaningshus"] and b["household"] >= 0:
-			lines.append("Oppvarmet: %s" % ("ja" if b["heated"] else "nei"))
+			lines.append("Heated: %s" % ("yes" if b["heated"] else "no"))
 		if int(b.get("glass_need", 0)) > 0:   # M42
 			lines.append_array(home_lines(b))
 	var hhs: Array = b.get("households", [])   # M21: hovedhusstanden og innerstene
@@ -2566,33 +2566,33 @@ func _update_building_panel() -> void:
 				by_hh[member["household"]].append(member["first_name"])
 		for k in hhs.size():
 			var names: Array = by_hh.get(hhs[k], [])
-			lines.append("%s: husholdning %d (%s)" % ["Bor her" if k == 0 else "Innerst", hhs[k], ", ".join(names)])
+			lines.append("%s: household %d (%s)" % ["Lives here" if k == 0 else "Lodger", hhs[k], ", ".join(names)])
 		if b["beds"] > 0:
-			lines.append("Senger: %d/%d brukt" % [b["beds"] - b["beds_free"], b["beds"]])
+			lines.append("Beds: %d/%d in use" % [b["beds"] - b["beds_free"], b["beds"]])
 	if b["slots"] > 0:
 		var names: Array[String] = []
 		for w in b["workers"]:
 			names.append(w["name"])
-		lines.append("Arbeidere: %s" % (", ".join(names) if not names.is_empty() else "ingen"))
+		lines.append("Workers: %s" % (", ".join(names) if not names.is_empty() else "none"))
 	building_title.text = lines[0]
 	building_text.text = "\n".join(lines.slice(1))
 	workers_row.visible = b["slots"] > 0
 	$UI/Building/VBox/Actions/WorkersLabel.visible = workers_row.visible
-	$UI/Building/VBox/Actions/Workers/Count.text = "%d i arbeid, %d ønsket (av %d)" % [b["workers"].size(),
+	$UI/Building/VBox/Actions/Workers/Count.text = "%d working, %d wanted (of %d)" % [b["workers"].size(),
 		b["workers_wanted"], b["slots"]]
 
 
 ## M23: gravplassen – hvor mange graver som er brukt, og de gravlagte (nyeste først, høyst 10)
 static func graveyard_lines(b: Dictionary) -> Array[String]:
 	var graves: Array = b.get("graves", [])
-	var out: Array[String] = ["Graver: %d/%d" % [graves.size(), b.get("graves_capacity", 0)]]
+	var out: Array[String] = ["Graves: %d/%d" % [graves.size(), b.get("graves_capacity", 0)]]
 	var shown := 0
 	for i in range(graves.size() - 1, -1, -1):
 		var g: Dictionary = graves[i]
-		out.append("  † %s, %d år, %s" % [g["name"], g["age"], g["cause"]])
+		out.append("  † %s, %d years, %s" % [g["name"], g["age"], g["cause"]])
 		shown += 1
 		if shown == 10 and i > 0:
-			out.append("  … og %d til" % i)
+			out.append("  … and %d more" % i)
 			break
 	return out
 
@@ -2807,8 +2807,8 @@ func _update_clock() -> void:
 	var season: String = cal["season"]
 	var yk: String = settlement.get_year()["kind"]   # M18: «, uår» / «, godt år»
 	var wx := settlement.get_weather()
-	clock.text = "%s, dag %d – år %d%s   (%s)   %s" % [season.capitalize(), cal["season_day"] + 1, cal["year"] + 1,
-		"" if yk == "vanlig år" else ", " + yk, fart, weather_text(wx)]
+	clock.text = "%s, day %d – year %d%s   (%s)   %s" % [season.capitalize(), cal["season_day"] + 1, cal["year"] + 1,
+		"" if yk == "normal year" else ", " + yk, fart, weather_text(wx)]
 	_update_snow(float(wx.get("snow_cm", 0.0)))
 	if animals_layer != null:
 		animals_layer.speed = speed
@@ -2826,20 +2826,20 @@ func _update_snow(cm: float) -> void:
 	m.set_shader_parameter("snow_cm", cm)
 
 
-## «Regn   Varsel: 40 %, 35 %, 30 %» eller «Tørt (3 dager)   Varsel: …» (M10)
+## «Rain   Forecast: 40 %, 35 %, 30 %» eller «Dry (3 days)   Forecast: …» (M10)
 static func weather_text(wx: Dictionary) -> String:
 	var w: String = wx["weather"]
 	var now := w.capitalize()
-	if w == "tørt":
-		now += " (%d %s)" % [wx["dry_streak"], "dag" if wx["dry_streak"] == 1 else "dager"]
+	if w == "dry":
+		now += " (%d %s)" % [wx["dry_streak"], "day" if wx["dry_streak"] == 1 else "days"]
 	var pct: Array[String] = []
 	for c in wx["rain_chance"]:
 		pct.append("%d %%" % roundi(float(c) * 100.0))
 	now += ", %+.0f °C" % float(wx.get("temperature", 0.0))   # v0.56
 	var snow := float(wx.get("snow_cm", 0.0))
 	if snow >= 1.0:
-		now += ", snø %d cm" % roundi(snow)
-	return "%s   Varsel: %s" % [now, ", ".join(pct)]
+		now += ", snow %d cm" % roundi(snow)
+	return "%s   Forecast: %s" % [now, ", ".join(pct)]
 
 
 ## Kort stolpe for et behov i [0, 1]: «███████░░░ 70 %»
@@ -2855,17 +2855,17 @@ func _update_person_panel() -> void:
 	var p := settlement.get_person(selected)
 	p["mood_reasons"] = settlement.get_mood_reasons(selected)
 	var t: Vector2i = p["target"]
-	var text := "%s\n%s, %d år%s\nEgenskaper: %s\nGener: %s\nHusholdning %d (%s)\n" % [
-		p["name"], p["sex"], p["age"], ", gravid" if p["pregnant"] else "",
-		", ".join(p["traits"]) if p["traits"].size() > 0 else "ingen", genes_text(p), p["household"], p.get("class", "")]
+	var text := "%s\n%s, %d years%s\nTraits: %s\nGenes: %s\nHousehold %d (%s)\n" % [
+		p["name"], p["sex"], p["age"], ", pregnant" if p["pregnant"] else "",
+		", ".join(p["traits"]) if p["traits"].size() > 0 else "none", genes_text(p), p["household"], p.get("class", "")]
 	if p["moved"]:
-		text += "Flyttet fra bygda"
+		text += "Moved away from the settlement"
 	elif p["dead"]:
-		text += "Død av %s" % p["death_cause"]
+		text += "Died of %s" % p["death_cause"]
 	else:
-		text += "Sult:  %s\nVarme: %s\nHelse: %s\nArbeid: %s\nGjør: %s%s" % [
+		text += "Hunger: %s\nWarmth: %s\nHealth: %s\nWork:   %s\nDoing:  %s%s" % [
 			_bar(p["hunger"]), _bar(p["warmth"]), _bar(p["health"]), p["job"], p["task"],
-			"  → (%d, %d)" % [t.x, t.y] if p["state"] != "ledig" else ""]
+			"  → (%d, %d)" % [t.x, t.y] if p["state"] != "idle" else ""]
 		text += "\n" + "\n".join(mood_lines(p))
 	var first := text.find("\n")
 	person_title.text = text.substr(0, first)
@@ -2878,11 +2878,11 @@ func _rebuild_family_buttons() -> void:
 	if settlement == null or selected < 0:
 		return
 	var p := settlement.get_person(selected)
-	var relations := [["Partner", p["partner"]], ["Far", p["father"]], ["Mor", p["mother"]]]
+	var relations := [["Partner", p["partner"]], ["Father", p["father"]], ["Mother", p["mother"]]]
 	for c in p["children"]:
-		relations.append(["Barn", c])
+		relations.append(["Child", c])
 	for c in p["siblings"]:
-		relations.append(["Søsken", c])
+		relations.append(["Sibling", c])
 	for r in relations:
 		if r[1] == null:
 			continue
@@ -2982,14 +2982,14 @@ func _update_info() -> void:
 	var i := valley.get_info()
 	var dep_text := ""
 	for d in known_deposits():
-		dep_text += "\n  %s (rikhet %.0f %%)" % [d["type"], d["richness"] * 100.0]
+		dep_text += "\n  %s (richness %.0f %%)" % [d["type"], d["richness"] * 100.0]
 	for d in deposit_hints():   # M33
-		dep_text += "\n  spor av %s (grav et skjerp)" % String(d["type"]).to_lower()
-	info.text = "Kontinentrute (%d, %d), %s\n%d × %d ruter à %.0f m\nKjente forekomster:%s" % [
+		dep_text += "\n  signs of %s (dig a test pit)" % String(d["type"]).to_lower()
+	info.text = "Continent tile (%d, %d), %s\n%d × %d tiles of %.0f m\nKnown deposits:%s" % [
 		i["cx"], i["cy"], i["region"], i["width"], i["height"], i["tile_m"],
-		dep_text if dep_text != "" else " ingen"]
+		dep_text if dep_text != "" else " none"]
 	if neighbour_known and settlement == null:   # M37
-		info.text += "\nUtforsket av utforskeren fra bygda"
+		info.text += "\nExplored by the explorer from the settlement"
 	if settlement == null:
 		info.text += "\n" + check_text(valley.get_check())
 
@@ -2998,14 +2998,14 @@ func _update_info() -> void:
 func check_text(c: Dictionary) -> String:
 	var lack: Array[String] = []
 	if not c["farm_ok"]:
-		lack.append("dyrkbar jord")
+		lack.append("arable land")
 	if not c["forest_ok"]:
-		lack.append("skog")
+		lack.append("forest")
 	if not c["water_ok"]:
-		lack.append("vann")
+		lack.append("water")
 	if lack.is_empty():
-		return "Rundt midten: jord, skog og vann"
-	return "Rundt midten mangler: " + ", ".join(lack)
+		return "Around the centre: soil, forest and water"
+	return "Missing around the centre: " + ", ".join(lack)
 
 
 ## M22: når bygda har utforsket mer, tegnes overlegg, forekomster og infopanel på nytt
@@ -3034,7 +3034,7 @@ func _draw_markers() -> void:
 		for k in 16:
 			markers.draw_arc(p, r, TAU * k / 16.0, TAU * (k + 0.5) / 16.0, 4, Color(1, 0.85, 0.4, 0.8), 1.5)
 		markers.draw_string(font, p + Vector2(-4, 6), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 0.85, 0.4))
-		markers.draw_string(font, p + Vector2(r + 3, 4), "spor av " + String(d["type"]).to_lower(), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 0.85, 0.5))
+		markers.draw_string(font, p + Vector2(r + 3, 4), "signs of " + String(d["type"]).to_lower(), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 0.85, 0.5))
 	for e in valley.get_river_entries():
 		var p := Vector2(e["x"] + 0.5, e["y"] + 0.5)
 		markers.draw_circle(p, 6, Color(0.3, 0.6, 1.0))
@@ -3128,7 +3128,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_P:
 				show_priorities(not priority_panel.visible)
 			KEY_M:   # M41: lyd av/på
-				status.text = "Lyden er av." if SOUND_PLAYER.toggle_mute() else "Lyden er på." 
+				status.text = "Sound is off." if SOUND_PLAYER.toggle_mute() else "Sound is on." 
 			KEY_F1:
 				_debug = not _debug
 				markers.queue_redraw()
@@ -3204,7 +3204,7 @@ func _autosave() -> void:
 		return
 	_autosaved_year = cal["year"]
 	if save_now(SaveGame.dir() + SaveGame.AUTOSAVE) != "":
-		_events.append({"text": "Autolagret", "left": 4.0})
+		_events.append({"text": "Autosaved", "left": 4.0})
 
 
 func _zoom(factor: float) -> void:
@@ -3224,7 +3224,7 @@ func _show_hover() -> void:
 	var ground: String = valley.get_ground_names()[int(valley.get_value("ground", x, y))]
 	var veg: String = valley.get_vegetation_names()[int(valley.get_value("vegetation", x, y))]
 	var dep := int(valley.get_value("deposit", x, y)) if tile_explored(x, y) else 0
-	hover.text = "(%d, %d)  %s, %s   %.0f moh\nhelning %.2f   fruktbarhet %.2f   skog %.2f   vekstsesong %.0f d%s" % [
+	hover.text = "(%d, %d)  %s, %s   %.0f m\nslope %.2f   fertility %.2f   forest %.2f   growing season %.0f d%s" % [
 		x, y, ground, veg, valley.get_value("height_m", x, y), valley.get_value("slope", x, y),
 		valley.get_value("fertility", x, y), valley.get_value("tree_density", x, y),
 		valley.get_value("grow_days", x, y),
@@ -3238,7 +3238,7 @@ func genes_text(p: Dictionary) -> String:
 		if str(g.get("phenotype", "")) != "":   # M32: utseende (rangert gen)
 			parts.append("%s %s (%s)" % [g["name"], g["alleles"], g["phenotype"]])
 		else:
-			parts.append("%s %s%s" % [g["name"], g["alleles"], " (uttrykt)" if g["expressed"] else ""])
+			parts.append("%s %s%s" % [g["name"], g["alleles"], " (expressed)" if g["expressed"] else ""])
 	return ", ".join(parts)
 
 
@@ -3253,9 +3253,9 @@ func show_family_tree(id: int) -> void:
 		return
 	_side_opened(family_tree_panel)
 	var t := settlement.get_family_tree(id)
-	$UI/FamilyTree/VBox/Title.text = "Slektstre – %s" % settlement.get_person(id)["name"]
-	var rows := [["Besteforeldre", t["grandparents"]], ["Foreldre", t["parents"]],
-		["", t["self"] + t["partner"] + t["siblings"]], ["Barn", t["children"]], ["Barnebarn", t["grandchildren"]]]
+	$UI/FamilyTree/VBox/Title.text = "Family tree – %s" % settlement.get_person(id)["name"]
+	var rows := [["Grandparents", t["grandparents"]], ["Parents", t["parents"]],
+		["", t["self"] + t["partner"] + t["siblings"]], ["Children", t["children"]], ["Grandchildren", t["grandchildren"]]]
 	for r in rows:
 		var row := HBoxContainer.new()
 		row.alignment = BoxContainer.ALIGNMENT_CENTER

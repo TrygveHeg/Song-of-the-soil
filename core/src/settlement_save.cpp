@@ -366,18 +366,18 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
         if (error) *error = msg;
         return nullptr;
     };
-    if (!v || bytes == nullptr || n < 8 || std::memcmp(bytes, kMagic, 4) != 0) return fail("ikke en lagringsfil");
+    if (!v || bytes == nullptr || n < 8 || std::memcmp(bytes, kMagic, 4) != 0) return fail("not a save file");
     ByteReader r(bytes + 4, n - 4);
     const uint32_t version = r.u32();
-    if (version != kSaveVersion && (version < 12 || version > kSaveVersion)) return fail("annen versjon (" + std::to_string(version) + ")");
+    if (version != kSaveVersion && (version < 12 || version > kSaveVersion)) return fail("different version (" + std::to_string(version) + ")");
     g_file_version = version;
     g_file_goods = version >= 37 ? kGoodCount : version >= 32 ? 20 : version >= 28 ? 17 : version >= 22 ? 16 : version >= 21 ? 15 : version >= 20 ? 13 : version >= 19 ? 12 : version >= 18 ? 10 : version >= 17 ? 9 : 8;   // M29: kjøtt i 20   // M26 mel 17, M27 bord 18, M28 malm/jern 19
     const int w = r.i32(), h = r.i32();
     const uint64_t ntypes = r.u64();
-    if (!r.ok()) return fail("filen er ødelagt");
-    if (w != v->w || h != v->h) return fail("lagringen hører til en annen dal");
+    if (!r.ok()) return fail("the file is damaged");
+    if (w != v->w || h != v->h) return fail("the save belongs to another valley");
     // Nye byggtyper legges alltid sist (M22: utforskerbu), så eldre lagringer med færre typer kan lastes
-    if (ntypes > types.size()) return fail("byggtypene er endret siden lagringen");
+    if (ntypes > types.size()) return fail("the building types have changed since the save");
 
     auto s = std::make_unique<Settlement>(v, data, std::move(types), 0, p, std::move(goods));
     s->tick_ = r.i64();
@@ -390,26 +390,26 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     s->grain_spoiled_year_ = r.i32();
     s->deaths_year_ = r.i32();
     s->loose_cows_ = r.i32(); s->loose_hungry_days_ = r.i32(); s->calves_year_ = r.i32(); s->cows_died_year_ = r.i32();
-    if (s->loose_cows_ < 0 || s->loose_hungry_days_ < 0) return fail("ugyldige kyr");
+    if (s->loose_cows_ < 0 || s->loose_hungry_days_ < 0) return fail("invalid cows");
     {
         const uint64_t ws = r.u64(), wi = r.u64();
         s->weather_rng_.set_raw(ws, wi);
         const uint8_t wt = r.u8();
         s->weather_ = static_cast<Weather>(wt <= 2 ? wt : 0);
         s->dry_streak_ = r.i32(); s->wet_streak_ = r.i32(); s->wetness_ = r.f32();
-        if (wt > 2 || s->dry_streak_ < 0 || s->wet_streak_ < 0) return fail("ugyldig vær");
+        if (wt > 2 || s->dry_streak_ < 0 || s->wet_streak_ < 0) return fail("invalid weather");
     }
     {   // M16
         const uint64_t ms = r.u64(), mi = r.u64();
         s->migrate_rng_.set_raw(ms, mi);
         s->moved_in_year_ = r.i32(); s->moved_out_year_ = r.i32();
-        if (s->moved_in_year_ < 0 || s->moved_out_year_ < 0) return fail("filen er ødelagt");
+        if (s->moved_in_year_ < 0 || s->moved_out_year_ < 0) return fail("the file is damaged");
         const uint64_t hs = r.u64(), hi = r.u64();   // M17
         s->hazard_rng_.set_raw(hs, hi);
         const uint64_t ys = r.u64(), yi = r.u64();   // M18
         s->year_rng_.set_raw(ys, yi);
         const uint8_t yk = r.u8();
-        if (yk > 2) return fail("filen er ødelagt");
+        if (yk > 2) return fail("the file is damaged");
         s->year_kind_ = static_cast<YearKind>(yk);
     }
     s->objects_ = get_grid<uint8_t>(r);
@@ -537,7 +537,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     s->logs_.assign(s->founders_.people.size(), PersonLog{});
     if (version >= 25) {   // livshistorie (eldre lagringer: tom historie)
         const uint32_t n = r.u32();
-        if (n != s->logs_.size()) return fail("filen er ødelagt");
+        if (n != s->logs_.size()) return fail("the file is damaged");
         for (PersonLog& lg : s->logs_) {
             const int jk = r.u8();
             for (int k = 0; k < jk; ++k) { const int32_t v = r.i32(); if (k < kJobKindCount) lg.done[k] = v; }
@@ -546,7 +546,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
             lg.build_ticks = r.i32();
             lg.walked = r.f32();
             const uint32_t ne = r.u32();
-            if (ne > 100000) return fail("filen er ødelagt");
+            if (ne > 100000) return fail("the file is damaged");
             lg.events.resize(ne);
             for (LifeEvent& e : lg.events) {
                 e.tick = r.i64();
@@ -558,7 +558,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     s->deposit_found_.assign(s->v_->deposits.size(), 0);
     if (version >= 26) {   // M33: funne skjulte forekomster
         const uint32_t n = r.u32();
-        if (n != s->deposit_found_.size()) return fail("filen er ødelagt");
+        if (n != s->deposit_found_.size()) return fail("the file is damaged");
         for (uint8_t& f : s->deposit_found_) f = r.u8();
     } else {   // eldre lagringer: det som alt var kjent, er funnet
         for (size_t i = 0; i < s->deposit_found_.size(); ++i)
@@ -576,7 +576,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     }
     if (version >= 30) {   // M39: handel
         const int n = r.u8();
-        if (n > kGoodCount) return fail("filen er ødelagt");
+        if (n > kGoodCount) return fail("the file is damaged");
         for (int k = 0; k < n; ++k) { s->trade_mode_[k] = r.u8(); s->trade_level_[k] = r.i32(); }
         s->trade_credit_ = r.f32();
         s->trade_relation_ = r.f32();
@@ -584,37 +584,37 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     }
     if (version >= 31) {   // M40: bygdeloven
         const int pol = r.u8();
-        if (pol > static_cast<int>(Policy::ChurchDuty)) return fail("filen er ødelagt");
+        if (pol > static_cast<int>(Policy::ChurchDuty)) return fail("the file is damaged");
         s->policy_ = static_cast<Policy>(pol);
     }
     if (version >= 32) {   // M42
         s->horse_order_ = r.i32();
-        if (s->horse_order_ < 0 || s->horse_order_ > 20) return fail("filen er ødelagt");
+        if (s->horse_order_ < 0 || s->horse_order_ > 20) return fail("the file is damaged");
     }
     bool stale_valley = false;   // feilliste: lagret i en dal som nå lages annerledes
     if (version >= 33) stale_valley = r.u64() != valley_fingerprint(*v);
     if (version < 22)   // M31: eldre lagringer har typens vare inne
         for (Building& b : s->buildings_)
             if (b.type >= 0 && b.type < static_cast<int>(s->types_.size())) b.mill_in_good = s->types_[b.type].mill_in;
-    if (!r.ok() || r.left() != 0) return fail("filen er ødelagt");
+    if (!r.ok() || r.left() != 0) return fail("the file is damaged");
     // Samsvar mellom listene og rutenettene
     const size_t people = s->founders_.people.size();
     const bool sizes_ok = s->agents_.size() == people && s->needs_.size() == people && s->workplace_.size() == people &&
                           s->objects_.w == w && s->objects_.h == h && s->cost_.w == w && s->cost_.h == h &&
                           s->regions_.w == w && s->regions_.h == h && s->occupied_.w == w && s->occupied_.h == h;
-    if (!sizes_ok) return fail("filen er ødelagt");
+    if (!sizes_ok) return fail("the file is damaged");
     for (const Building& b : s->buildings_)
-        if (b.type < 0 || b.type >= static_cast<int>(s->types_.size())) return fail("filen er ødelagt");
+        if (b.type < 0 || b.type >= static_cast<int>(s->types_.size())) return fail("the file is damaged");
     for (const Building& b : s->buildings_)
         for (int h : b.lodgers)
-            if (h < 0 || h >= static_cast<int>(s->founders_.households.size()) || b.household < 0) return fail("filen er ødelagt");
+            if (h < 0 || h >= static_cast<int>(s->founders_.households.size()) || b.household < 0) return fail("the file is damaged");
     for (const Person& pr : s->founders_.people)
-        if (pr.household < 0 || pr.household >= static_cast<int>(s->founders_.households.size())) return fail("filen er ødelagt");
+        if (pr.household < 0 || pr.household >= static_cast<int>(s->founders_.households.size())) return fail("the file is damaged");
     for (const Corpse& c : s->corpses_)   // M23
         if (c.person < 0 || c.person >= static_cast<int>(people) || c.carrier >= static_cast<int>(people) ||
-            c.grave >= static_cast<int>(s->buildings_.size())) return fail("filen er ødelagt");
+            c.grave >= static_cast<int>(s->buildings_.size())) return fail("the file is damaged");
     for (const Needs& nd : s->needs_)
-        if (nd.mourn_for >= static_cast<int>(s->corpses_.size())) return fail("filen er ødelagt");
+        if (nd.mourn_for >= static_cast<int>(s->corpses_.size())) return fail("the file is damaged");
     s->t_short_ = trait_index(s->data_, "kortlivet");
     s->t_frugal_ = trait_index(s->data_, "noysom");
     s->t_healthy_ = trait_index(s->data_, "frisk");
@@ -632,7 +632,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     s->init_hazards();   // M17: farelagene hører til dalen
     {   // M22: kjent-kartet må passe dalen
         const int c = s->p_.explore_cell, cw = (w + c - 1) / c, ch = (h + c - 1) / c;
-        if (s->explored_.w != cw || s->explored_.h != ch) return fail("filen er ødelagt");
+        if (s->explored_.w != cw || s->explored_.h != ch) return fail("the file is damaged");
         s->explore_blocked_.assign(static_cast<size_t>(cw) * ch, 0);
     }
     return s;

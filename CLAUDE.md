@@ -8,8 +8,12 @@ En lett bybygger inspirert av Songs of Syx, i et oppdiktet nordisk landskap (Ves
 fasiten. Endringer i grunnpilarer eller MVP skal inn i designdokumentet **før** de kodes
 (se «Regel for endringer» der).
 
-Eieren (Trygve) skriver norsk. Svar på norsk. Kommentarer og brukertekster i koden skrives på
-norsk; identifikatorer (klasser, funksjoner, variabler) på engelsk.
+Eieren (Trygve) skriver norsk. Svar på norsk. Kommentarer i koden og dokumentene skrives på norsk;
+identifikatorer (klasser, funksjoner, variabler) på engelsk. **All tekst spilleren ser, er på engelsk**
+(v0.75): enkel og nøytral, uten bestemt epoke. Noen få norske ord beholdes og forklares første gang
+(seter, stabbur, hesje, skrei, dugnad). Ordlista er `docs/ORDLISTE.md` – bruk den, så samme ting heter
+likt overalt. Nøkler og id-er (varer `tommer`, bygg `tommerhus`, tilstand `ferdig`/`tomt`/`revet`, dyr `ku`,
+grunnformer i shapes.json) er fortsatt norske og vises aldri; visningsnavn ligger i JSON eller `Words` (words.gd).
 
 ## Struktur
 ```
@@ -70,7 +74,8 @@ tools/
                  render_all.sh [folk|ui|bakke|trær|tak|varer|åker|bygg|tittel]
   sound/         build_sounds.py (alle lydene, numpy → game/assets/sound/)
 docs/          designdokument.md, PORTING.md (arbeidsliste), STATUS.md (oppsummering),
-               SPEK-M46-M57.md (nye spillelementer), SPEK-ANSIKTER.md (M58 portretter fra gener)
+               SPEK-M46-M57.md (nye spillelementer), SPEK-ANSIKTER.md (M58 portretter fra gener),
+               ORDLISTE.md (engelske ord i spillet)
 ```
 
 ## Bygging
@@ -169,7 +174,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   har `job` og `task`. Tømmerregnskapet (`start_timber + felt == lager + bakke + båret + levert`)
   sjekkes hvert tick i testene.
   M5: `get_stock_totals()` (tommer/ved/korn), `get_carrying_goods()`, `get_needs()` (bit 1 sulten,
-  2 kald, 4 død), `get_alive_count()`, `is_game_over()`, `take_events()` (med norsk `text`),
+  2 kald, 4 død), `get_alive_count()`, `is_game_over()`, `take_events()` (med engelsk `text`),
   `get_place_reason(type_id, x, y)`; `get_calendar()` har `season` og `season_day`; `get_buildings()`
   har `stock`, `firewood`, `heated`, `field`, `growth`, `frost_day`, `grain_stack` m.m.; `get_person`
   har `hunger`, `warmth`, `health`, `dead`. Vareregnskapet (`start + produsert == i verden + brukt + tapt`)
@@ -196,7 +201,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `loose_cows`, `hay`, `cheese`, `hay_per_day`, `hay_days`, `calves_year`, `cows_died_year`. Kyr er tall per
   fjøs (ikke agenter) og oppdateres én gang per dag (`barn_day`). Lagringsformatet er versjon 3.
   M10: varen `gras` (`Good::Grass`, lagres aldri; slåttengas `crop_good()` er gras); byggtypen `hesje` har
-  `hay_rack` (gras på hesja ligger i `hay`). `get_weather()` → `{weather: "tørt"/"regn"/"snø", dry_streak,
+  `hay_rack` (gras på hesja ligger i `hay`). `get_weather()` → `{weather: "dry"/"rain"/"snow", dry_streak,
   wet_streak, rain_chance: [3]}`; `get_buildings()` har `hay_rack`, `dryness`, `ready`; `get_overview()` har
   `hay_drying`. Været har egen generator (`weather_rng_`), så det endrer ingen annen tilfeldighet; tester
   styrer det med `debug_set_weather`. Lagringsformatet er versjon 4.
@@ -464,6 +469,11 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   Byggvinduet: `UI/Building/VBox/{Header,Body/Inset/Text,Actions}`; knappene i `Actions` har fast plass. Byggeknapper
   har meta `type_id`/`category` (`BUILD_CATEGORIES`, `BUILD_HELP`); `show_build_category(k)`. Venstre vinduer dokkes med
   `_dock_left` og lukker hverandre (`_side_opened`). «Riv» går via `_ask_demolish` (dialog) → `_on_demolish`.
+- Engelsk spilltekst (v0.75): kalenderen gir `season` "spring/summer/autumn/winter", året `kind` "good year/normal year/
+  bad year", personen `sex` "man/woman", `class` "farmer/cottar", `state` "idle/…", dødsårsaker "hunger/cold/…"; regionene
+  heter Fjordland/Lowlands/North Coast (også nøklene i genes.json `region_freq`). Grunnformer og spesialformer beholder
+  norske nøkler (seed-kontrakt og lagringer) og vises med `Words.shape()`/`Words.features()`. Bygg-, vare- og byggevalgnavn
+  kommer fra JSON.
 - Hovedmenyen (v0.74): `main_menu.tscn` har `TitleArt` (`title_art.gd`) bak menyen; knappene ligger fortsatt i
   `Center/VBox/{New,Continue,Load,Quit,Note,LoadList}` (testene bruker stiene). Tittelbildet tegnes med lineær
   filtrering (prosjektet bruker ellers nærmeste piksel). Nytt bilde: `render_all.sh tittel`, så `--import`.

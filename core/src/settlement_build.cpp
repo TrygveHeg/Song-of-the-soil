@@ -11,28 +11,28 @@ void Settlement::command_demolish(int building) { commands_.push_back({CommandKi
 
 std::string Settlement::demolish_block_reason(int id) const {
     if (id < 0 || id >= static_cast<int>(buildings_.size()) || buildings_[id].state == BuildingState::Removed)
-        return "Finnes ikke";
+        return "Does not exist";
     const Building& b = buildings_[id];
     const BuildingType& t = types_[b.type];
-    if (t.graveyard) return "Gravplassen kan ikke rives";   // M23
+    if (t.graveyard) return "The graveyard cannot be demolished";   // M23
     if (is_store(b)) {   // M45: også jordkjelleren
         for (int g = 0; g < kGoodCount; ++g)
-            if (b.stock[g] > 0) return t.capacity_per_tile > 0 ? "Tøm lageret først" : "Tøm jordkjelleren først";
+            if (b.stock[g] > 0) return t.capacity_per_tile > 0 ? "Empty the store first" : "Empty the root cellar first";
     }
-    if (t.field && b.grain_stack > 0) return t.meadow ? "Slåttenga har høy i stakken" : "Åkeren har korn i stakken";
-    if (t.firewood_per_timber > 0 && (b.firewood > 0 || b.timber_in > 0)) return "Vedskjulet har ved eller tømmer";
+    if (t.field && b.grain_stack > 0) return t.meadow ? "The hay meadow has hay in the stack" : "The field has grain in the stack";
+    if (t.firewood_per_timber > 0 && (b.firewood > 0 || b.timber_in > 0)) return "The woodshed holds firewood or timber";
     if (t.quarry && b.stone_stack > 0)
-        return t.quarry_good == Good::Ore ? "Malmgropa har myrmalm i stakken" : "Steinbruddet har stein i stakken";
-    if (t.fishery && b.fish_stack > 0) return t.hunt ? "Jegerbua har kjøtt i stakken" : "Fiskebua har fisk i stakken";   // M14, M29
+        return t.quarry_good == Good::Ore ? "The ore pit has bog ore in the stack" : "The quarry has stone in the stack";
+    if (t.fishery && b.fish_stack > 0) return t.hunt ? "The hunter's hut has meat in the stack" : "The fishing hut has fish in the stack";   // M14, M29
     if (t.mill && (b.mill_stack > 0 || b.mill_in_stock > 0))   // M26/M27
-        return t.mill_out == Good::Planks ? "Sagbruket har tømmer eller bord"
-             : t.mill_out == Good::Iron   ? "Blesterovnen har myrmalm eller jern"
-             : t.mill_out == Good::Clothes ? "Vevstua har lin, ull eller klær"
-                                          : "Kvernhuset har korn eller mel";
+        return t.mill_out == Good::Planks ? "The sawmill holds timber or planks"
+             : t.mill_out == Good::Iron   ? "The bloomery holds bog ore or iron"
+             : t.mill_out == Good::Clothes ? "The weaving house holds flax, wool or clothes"
+                                          : "The watermill holds grain or flour";
     if (t.cows_capacity > 0 && b.cheese_stack > 0)
-        return t.sheep ? "Sauefjøset har ull i stakken" : t.seter ? "Setra har ost i stakken"
-             : t.animal == Animal::Goat ? "Geitefjøset har ost i stakken" : "Fjøset har ost i stakken";
-    if (t.hay_rack && b.hay > 0) return "Hesja har høy";
+        return t.sheep ? "The sheep shed has wool in the stack" : t.seter ? "The seter has cheese in the stack"
+             : t.animal == Animal::Goat ? "The goat shed has cheese in the stack" : "The cowshed has cheese in the stack";
+    if (t.hay_rack && b.hay > 0) return "The hesje holds hay";
     return "";
 }
 

@@ -67,7 +67,7 @@ func _initialize() -> void:
 	# Spillbarhet rundt midten (startstedet for seed 42)
 	var chk: Dictionary = view.valley.get_check()
 	assert(chk["farm_ok"] and chk["forest_ok"] and chk["water_ok"])
-	assert(view.info.text.contains("Rundt midten: jord, skog og vann"))
+	assert(view.info.text.contains("Around the centre: soil, forest and water"))
 
 	assert(view.settle_at(Vector2i(500, 500)))
 	view.set_speed(10)
@@ -179,9 +179,9 @@ func _initialize() -> void:
 	view.select_building(hid)
 	var panel_text: String = view.building_text.text
 	assert(view.get_node("UI/Building").visible)
-	assert(view.building_title.text.contains("Tømmerhus") and panel_text.contains("Tømmer: 20/20"))
-	assert(not panel_text.contains("Venter på") and s.get_buildings()[hid]["wait"] == 0)
-	assert(panel_text.contains("Bor her: husholdning") and panel_text.contains("Senger: "), panel_text)   # M21
+	assert(view.building_title.text.contains("Log house") and panel_text.contains("Timber: 20/20"))
+	assert(not panel_text.contains("Waiting for") and s.get_buildings()[hid]["wait"] == 0)
+	assert(panel_text.contains("Lives here: household") and panel_text.contains("Beds: "), panel_text)   # M21
 	assert(s.get_buildings()[hid]["households"].size() >= 1 and s.get_overview()["cow_price"] == 60)
 	# Flyttbare vinduer: trykk og dra i byggpanelet flytter det, slipp stopper
 	var bp: Control = view.get_node("UI/Building")
@@ -219,7 +219,7 @@ func _initialize() -> void:
 	assert(not view.workers_row.visible or view.demolish_button.global_position.y - minus.global_position.y > 60.0, "«Riv» står for nær arbeiderknappene")
 	# «Riv» spør først
 	view._ask_demolish()
-	assert(view._demolish_dialog.visible and view._demolish_dialog.dialog_text.begins_with("Rive Tømmerhus"))
+	assert(view._demolish_dialog.visible and view._demolish_dialog.dialog_text.begins_with("Demolish Log house"))
 	view._demolish_dialog.hide()
 	assert(s.get_buildings()[hid]["state"] == "ferdig")
 	# Byggelinja: kategorier viser bare sine knapper
@@ -239,8 +239,8 @@ func _initialize() -> void:
 	# Hendelsesloggen (H): hendelsene fra byggingen er med, med dato, og panelet åpnes og lukkes
 	view.refresh_buildings()
 	await _press(KEY_H)
-	assert(view.log_panel.visible and view.log_text().contains("År 1"), view.log_text().left(300))
-	assert(view.log_text().begins_with("Ingen har dødd") or view.log_text().begins_with("Borte fra bygda"))
+	assert(view.log_panel.visible and view.log_text().contains("Year 1"), view.log_text().left(300))
+	assert(view.log_text().begins_with("No one has died") or view.log_text().begins_with("Gone from the settlement"))
 	await _press(KEY_H)
 	assert(not view.log_panel.visible)
 
@@ -270,16 +270,16 @@ func _initialize() -> void:
 	view.refresh_buildings()
 	var st: Dictionary = s.get_stock_totals()
 	var res_text: String = view.get_node("UI/Resources").text
-	assert(res_text.begins_with("Tømmer: %d   Ved: %d" % [st["tommer"], st["ved"]]), res_text)
-	assert(res_text.contains("Korn: %d (" % st["korn"]) and res_text.contains("dager)"), res_text)
-	assert(res_text.ends_with("Folk: %d" % s.get_alive_count()), res_text)
+	assert(res_text.begins_with("Timber: %d   Firewood: %d" % [st["tommer"], st["ved"]]), res_text)
+	assert(res_text.contains("Grain: %d (" % st["korn"]) and res_text.contains("days)"), res_text)
+	assert(res_text.ends_with("People: %d" % s.get_alive_count()), res_text)
 	view._update_clock()
-	assert(view.get_node("UI/Panel/VBox/Clock").text.begins_with("Sommer") or view.get_node("UI/Panel/VBox/Clock").text.begins_with("Høst"))
+	assert(view.get_node("UI/Panel/VBox/Clock").text.begins_with("Summer") or view.get_node("UI/Panel/VBox/Clock").text.begins_with("Autumn"))
 	view.select_person(0)
-	assert(view.person_text.text.contains("Sult"))
+	assert(view.person_text.text.contains("Hunger"))
 	view.select_person(-1)
 	view.select_building(fid)
-	assert(view.building_text.text.contains("Frostfri"))
+	assert(view.building_text.text.contains("Frost-free"))
 	view.select_building(-1)
 	assert(view.warnings_text() is String)
 	view.show_game_over()
@@ -290,7 +290,7 @@ func _initialize() -> void:
 	while s.get_person(alive)["dead"]:
 		alive += 1
 	view.select_person(alive)
-	assert(view.person_text.text.contains("Gener:"))
+	assert(view.person_text.text.contains("Genes:"))
 	view.show_family_tree(alive)
 	assert(view.get_node("UI/FamilyTree").visible)
 	assert(view.family_tree_text().contains(s.get_person(alive)["first_name"]))
@@ -300,22 +300,22 @@ func _initialize() -> void:
 	# M7: bygdeoversikt
 	view.show_overview(true)
 	assert(view.get_node("UI/Overview").visible)
-	assert(view.overview_text().contains("Mat") and view.overview_text().contains("dager"), view.overview_text())
+	assert(view.overview_text().contains("Food") and view.overview_text().contains("days"), view.overview_text())
 	view.show_overview(false)
 	assert(not view.get_node("UI/Overview").visible)
 	# M8: stein, steinbrudd og lagerbygg
 	var stone_button := false
 	for b in view.build_menu.get_children():
-		stone_button = stone_button or (b is Button and b.text.contains("12 stein"))
+		stone_button = stone_button or (b is Button and b.text.contains("12 stone"))
 	assert(stone_button, "byggemenyen viser ikke steinkostnaden")
 	view.refresh_buildings()
-	assert(view.get_node("UI/Resources").text.contains("Stein: "))
-	assert(view.overview_text().contains("Svinn i år"))
+	assert(view.get_node("UI/Resources").text.contains("Stone: "))
+	assert(view.overview_text().contains("Spoiled this year"))
 	var no_stone := false
 	for y in range(o.y - 30, o.y + 30):
 		for x in range(o.x - 30, o.x + 30):
 			if not no_stone and s.can_place("stabbur", x, y) and s.can_place("stabbur", x + 1, y + 1):
-				no_stone = view.get_place_reason_text("steinbrudd", Vector2i(x, y)).begins_with("for lite stein her")
+				no_stone = view.get_place_reason_text("steinbrudd", Vector2i(x, y)).begins_with("too little stone here")
 	assert(no_stone, "fant ingen plass med grunnen «for lite stein her»")
 	var barn_tile := _find_place(s, "kornlave", o + Vector2i(-12, 22))
 	view.begin_placement("kornlave")
@@ -324,19 +324,19 @@ func _initialize() -> void:
 	s.step(1)
 	var barn := s.get_building_at(barn_tile.x, barn_tile.y)
 	view.select_building(barn)
-	assert(view.building_text.text.contains("Stein: 0/12"), view.building_text.text)
+	assert(view.building_text.text.contains("Stone: 0/12"), view.building_text.text)
 	view.select_building(-1)
 	# M9: husdyr og høy
 	var barn_button := false
 	var meadow_button := false
 	for b in view.build_menu.get_children():
-		barn_button = barn_button or (b is Button and b.text == "Fjøs\n20 tømmer")
-		meadow_button = meadow_button or (b is Button and b.text.begins_with("Slåtteng\n"))
+		barn_button = barn_button or (b is Button and b.text == "Cowshed\n20 timber")
+		meadow_button = meadow_button or (b is Button and b.text.begins_with("Hay meadow\n"))
 	assert(barn_button and meadow_button, "byggemenyen mangler fjøs eller slåtteng")
 	view.refresh_buildings()
 	var res: String = view.get_node("UI/Resources").text
-	assert(res.contains("Høy: ") and res.contains("Ost: ") and res.contains("Kyr: "), res)
-	assert(view.overview_text().contains("Kyr: ") and view.overview_text().contains("uten fjøs"), view.overview_text())
+	assert(res.contains("Hay: ") and res.contains("Cheese: ") and res.contains("Cows: "), res)
+	assert(view.overview_text().contains("Cows: ") and view.overview_text().contains("without a cowshed"), view.overview_text())
 	var fjos_tile := _find_place(s, "fjos", o + Vector2i(14, 22))
 	view.begin_placement("fjos")
 	assert(view.place_at(fjos_tile))
@@ -344,9 +344,9 @@ func _initialize() -> void:
 	s.step(1)
 	view.select_building(s.get_building_at(fjos_tile.x, fjos_tile.y))
 	var fjos_text: String = view.building_text.text
-	assert(fjos_text.contains("Kyr: 0/6") and fjos_text.contains("Tømmer: 0/20"), fjos_text)
+	assert(fjos_text.contains("Cows: 0/6") and fjos_text.contains("Timber: 0/20"), fjos_text)
 	var fjos_id := s.get_building_at(fjos_tile.x, fjos_tile.y)   # M21: tomta kan ikke kjøpe ku
-	assert(not view.buy_cow_button.visible and s.get_buy_cow_reason(fjos_id).contains("ferdig fjøs"))
+	assert(not view.buy_cow_button.visible and s.get_buy_cow_reason(fjos_id).contains("finished cowshed"))
 	view.select_building(-1)
 	# Gjennomgang: en ny slåtteng før dag 80 er ikke «slått», graset vokser
 	var meadow_tile := _find_place(s, "slatteng", o + Vector2i(-24, -20))
@@ -357,59 +357,59 @@ func _initialize() -> void:
 	view.select_building(s.get_building_at(meadow_tile.x, meadow_tile.y))
 	var mb: Dictionary = s.get_buildings()[s.get_building_at(meadow_tile.x, meadow_tile.y)]
 	var spring := "\n".join(view.meadow_lines(mb, 30))
-	assert(spring.contains("Graset vokser") and not spring.contains("slått 64"), spring)
-	assert("\n".join(view.meadow_lines(mb, 90)).contains("Modent gras"))
+	assert(spring.contains("The grass is growing") and not spring.contains("mown 64"), spring)
+	assert("\n".join(view.meadow_lines(mb, 90)).contains("Ripe grass"))
 	view.select_building(-1)
 	# M12: beite, seter og stølsdrift
 	var grazed_mb := mb.duplicate()
 	grazed_mb["grazed"] = 0.3
 	var grazed_text := "\n".join(view.meadow_lines(grazed_mb, 90))
-	assert(grazed_text.contains("Beitet: 30 %"), grazed_text)
-	assert(not "\n".join(view.meadow_lines(mb, 90)).contains("Beitet"))
+	assert(grazed_text.contains("Grazed: 30 %"), grazed_text)
+	assert(not "\n".join(view.meadow_lines(mb, 90)).contains("Grazed"))
 	var seter_text := "\n".join(view.seter_lines({"cows": 6, "cows_capacity": 8, "cheese_stack": 3, "cheese_capacity": 30}))
-	assert(seter_text.contains("Kyr: 6/8 (på setra dag 61–150)") and seter_text.contains("Ost i stakken: 3/30"), seter_text)
-	assert(view.get_place_reason_text("seter", o + Vector2i(5, 0)).begins_with("for nær bygda"))
+	assert(seter_text.contains("Cows: 6/8 (at the seter on days 61–150)") and seter_text.contains("Cheese in the stack: 3/30"), seter_text)
+	assert(view.get_place_reason_text("seter", o + Vector2i(5, 0)).begins_with("too close to the settlement"))
 	# M13: bro må stå på vann
-	assert(view.get_place_reason_text("bro", o + Vector2i(5, 0)).begins_with("en bro må stå på vann"))
-	assert(view.overview_text().contains("på setra"), view.overview_text())
+	assert(view.get_place_reason_text("bro", o + Vector2i(5, 0)).begins_with("a bridge must stand on water"))
+	assert(view.overview_text().contains("at the seter"), view.overview_text())
 	# M14: fiskebu
 	var fish_text := "\n".join(view.fishery_lines({"fish_richness": 0.25, "fish_sea": false, "fish_stack": 3, "fish_capacity": 20}))
-	assert(fish_text.contains("Fiskevann: 25 % (ferskvann, islagt om vinteren)") and fish_text.contains("Fisk i stakken: 3/20"), fish_text)
-	assert("\n".join(view.fishery_lines({"fish_richness": 0.6, "fish_sea": true, "fish_stack": 0, "fish_capacity": 20})).contains("Fiskevann: 60 % (hav)"))
+	assert(fish_text.contains("Fishing water: 25 % (fresh water, frozen in winter)") and fish_text.contains("Fish in the stack: 3/20"), fish_text)
+	assert("\n".join(view.fishery_lines({"fish_richness": 0.6, "fish_sea": true, "fish_stack": 0, "fish_capacity": 20})).contains("Fishing water: 60 % (sea)"))
 	# M35: hestene i «Bygda»
-	assert(view.horse_text({"horse_bonus": 0.3}) == "Hester: såing og skurd går 30 % raskere")
-	assert(view.horse_text({}).begins_with("Hester: ingen"))
+	assert(view.horse_text({"horse_bonus": 0.3}) == "Horses: sowing and reaping go 30 % faster")
+	assert(view.horse_text({}).begins_with("Horses: none"))
 	# M34: naustet viser banken, skreien og fangsten per tur
 	var bl34 := "\n".join(view.fishery_lines({"boat": true, "fish_richness": 0.6, "fish_sea": true, "fish_stack": 0, "fish_capacity": 30},
 		{"bank_found": true, "bank_quality": 0.48, "skrei_quality": 0.5, "skrei_season": false, "boat_catch": 2}))
-	assert(bl34.contains("Fiskebank: funnet (kvalitet 48 %)") and bl34.contains("Skrei: februar–april") and bl34.contains("Fangst per tur: 2 fisk"), bl34)
-	assert(view.get_place_reason_text("fiskebu", o + Vector2i(5, 0)).begins_with("for lite fiskevann her"))
-	assert(view.overview_text().contains("Fisk: "), view.overview_text())
-	assert(view.resources_text().contains("Fisk: "), view.resources_text())
+	assert(bl34.contains("Fishing bank: found (quality 48 %)") and bl34.contains("Skrei (spawning cod): February–April") and bl34.contains("Catch per trip: 2 fish"), bl34)
+	assert(view.get_place_reason_text("fiskebu", o + Vector2i(5, 0)).begins_with("too little fishing water here"))
+	assert(view.overview_text().contains("Fish: "), view.overview_text())
+	assert(view.resources_text().contains("Fish: "), view.resources_text())
 	assert(view.overview_text().contains("Mel: ") and view.resources_text().contains("Mel: "))   # M26
 	var ml: Array[String] = view.mill_lines({"mill_power": 0.5, "mill_speed": 0.5, "mill_frozen": false, "mill_in_stock": 5,
 		"mill_in_capacity": 20, "mill_stack": 6, "mill_capacity": 30})
-	assert(ml.size() == 3 and ml[0].contains("50 %") and ml[2] == "Mel i stakken: 6/30", str(ml))
+	assert(ml.size() == 3 and ml[0].contains("50 %") and ml[2] == "Flour in the stack: 6/30", str(ml))
 	var sl: Array[String] = view.mill_lines({"mill_power": 1.0, "mill_speed": 1.0, "mill_frozen": false, "mill_in_stock": 2,
 		"mill_in_capacity": 6, "mill_stack": 8, "mill_capacity": 40, "mill_in": "tommer", "mill_out": "bord"})   # M27: sagbruk
-	assert(sl[0].contains("sager") and sl[1] == "Tømmer inne: 2/6" and sl[2] == "Bord i stakken: 8/40", str(sl))
-	assert(view.resources_text().contains("Bord: ") and view.overview_text().contains("Bord: "))
-	assert(view.site_wait_lines(512 | 256)[0].contains("bygg et sagbruk"), str(view.site_wait_lines(512 | 256)))
+	assert(sl[0].contains("sawing") and sl[1] == "Timber inside: 2/6" and sl[2] == "Planks in the stack: 8/40", str(sl))
+	assert(view.resources_text().contains("Planks: ") and view.overview_text().contains("Planks: "))
+	assert(view.site_wait_lines(512 | 256)[0].contains("build a sawmill"), str(view.site_wait_lines(512 | 256)))
 	var bl: Array[String] = view.mill_lines({"mill_water": false, "mill_power": 1.0, "mill_speed": 1.0, "mill_frozen": false,
 		"mill_in_stock": 4, "mill_in_capacity": 8, "mill_stack": 3, "mill_capacity": 20, "mill_in": "myrmalm", "mill_out": "jern"})   # M28
-	assert(bl.size() == 2 and bl[0] == "Myrmalm inne: 4/8" and bl[1] == "Jern i stakken: 3/20", str(bl))
-	assert(view.overview_text().contains("Jernverktøy: nei"), view.overview_text())
-	assert(view.tools_text({"tools": true, "iron_per_day": 0.12}).contains("0.12 jern om dagen"), view.tools_text({"tools": true, "iron_per_day": 0.12}))
+	assert(bl.size() == 2 and bl[0] == "Bog ore inside: 4/8" and bl[1] == "Iron in the stack: 3/20", str(bl))
+	assert(view.overview_text().contains("Iron tools: no"), view.overview_text())
+	assert(view.tools_text({"tools": true, "iron_per_day": 0.12}).contains("0.12 iron a day"), view.tools_text({"tools": true, "iron_per_day": 0.12}))
 	var hl: Array[String] = view.fishery_lines({"hunt": true, "fish_richness": 0.64, "game_base": 0.8, "fish_stack": 3,
 		"fish_capacity": 20, "fish_sea": false})   # M29
-	assert(hl[0] == "Vilt: 64 % (fullt: 80 %)" and hl[1] == "Kjøtt i stakken: 3/20", str(hl))
-	assert(view.overview_text().contains("Kjøtt: ") and view.resources_text().contains("Kjøtt: "))
+	assert(hl[0] == "Game: 64 % (full: 80 %)" and hl[1] == "Meat in the stack: 3/20", str(hl))
+	assert(view.overview_text().contains("Meat: ") and view.resources_text().contains("Meat: "))
 	var wl: Array[String] = view.mill_lines({"mill_water": false, "mill_power": 1.0, "mill_speed": 1.0, "mill_frozen": false,
 		"mill_in_stock": 6, "mill_in_capacity": 9, "mill_stack": 2, "mill_capacity": 20, "mill_in": "lin", "mill_out": "klaer"})   # M30
-	assert(wl.size() == 2 and wl[0] == "Lin inne: 6/9" and wl[1] == "Klær i stakken: 2/20", str(wl))
-	assert(view.overview_text().contains("Klær: nei"), view.overview_text())
-	assert(view.clothes_text({"clothes_on": true, "clothes_per_day": 0.25}).contains("30 % saktere"))
-	assert(view.overview_text().contains("Sauer: 0, ull: 0"), view.overview_text())   # M31
+	assert(wl.size() == 2 and wl[0] == "Flax inside: 6/9" and wl[1] == "Clothes in the stack: 2/20", str(wl))
+	assert(view.overview_text().contains("Clothes: no"), view.overview_text())
+	assert(view.clothes_text({"clothes_on": true, "clothes_per_day": 0.25}).contains("30 % more slowly"))
+	assert(view.overview_text().contains("Sheep: 0, wool: 0"), view.overview_text())   # M31
 	var fold := _find_place(view.settlement, "sauefjos", o + Vector2i(-12, 6))
 	assert(fold.x >= 0)
 	view.settlement.place_building("sauefjos", fold.x, fold.y, -1, -1, 1)
@@ -422,28 +422,28 @@ func _initialize() -> void:
 		view.settlement.step(1)
 		var fb: Dictionary = view.settlement.get_buildings()[fold_id]
 		assert(fb["sheep"] and fb["cows"] == 1, str(fb["cows"]))
-		assert(view.settlement.get_overview()["sheep"] == 1 and view.resources_text().contains("Sauer: 1"), view.resources_text())
+		assert(view.settlement.get_overview()["sheep"] == 1 and view.resources_text().contains("Sheep: 1"), view.resources_text())
 	else:
 		assert(why.contains("sau") or why.contains("korn"), why)
 	print("SAUEFJØS ", why, " ", view.settlement.get_calendar())
 	var ore_reason := false   # en malmgrop utenfor myr får forklaringen
 	for k in range(4, 30):
-		ore_reason = ore_reason or view.get_place_reason_text("malmgrop", o + Vector2i(k, -k)).begins_with("for lite myrmalm her")
+		ore_reason = ore_reason or view.get_place_reason_text("malmgrop", o + Vector2i(k, -k)).begins_with("too little bog ore here")
 	assert(ore_reason)
 	# M15: humør og sorg
-	var mood_text := "\n".join(view.mood_lines({"mood": 0.72, "mood_reasons": ["har hus", "i sorg etter Olav"]}))
-	assert(mood_text.contains("Humør: 72 % (nøytralt)") and mood_text.contains("har hus, i sorg etter Olav"), mood_text)
-	assert("\n".join(view.mood_lines({"mood": 0.85, "mood_reasons": []})).contains("Humør: 85 % (godt)"))
-	assert("\n".join(view.mood_lines({"mood": 0.2, "mood_reasons": ["sulten"]})).contains("Humør: 20 % (trist)"))
+	var mood_text := "\n".join(view.mood_lines({"mood": 0.72, "mood_reasons": ["has a house", "grieving for Olav"]}))
+	assert(mood_text.contains("Mood: 72 % (neutral)") and mood_text.contains("has a house, grieving for Olav"), mood_text)
+	assert("\n".join(view.mood_lines({"mood": 0.85, "mood_reasons": []})).contains("Mood: 85 % (good)"))
+	assert("\n".join(view.mood_lines({"mood": 0.2, "mood_reasons": ["hungry"]})).contains("Mood: 20 % (sad)"))
 	# M16: flyttevarsel og merke i slektstreet
 	var leave_text := "\n".join(view.mood_lines({"mood": 0.2, "mood_reasons": [], "leave_in_days": 12}))
-	assert(leave_text.contains("flytter om 12 dager"), leave_text)
-	assert(view.gone_mark({"dead": true, "moved": true}) == " (flyttet)" and view.gone_mark({"dead": true}) == " †")
+	assert(leave_text.contains("moving away in 12 days"), leave_text)
+	assert(view.gone_mark({"dead": true, "moved": true}) == " (moved away)" and view.gone_mark({"dead": true}) == " †")
 	assert(view.gone_mark({"dead": false, "moved": false}) == "")
-	assert(view.overview_text().contains("innflyttet") and view.overview_text().contains("Misfornøyde husstander"))
+	assert(view.overview_text().contains("moved in") and view.overview_text().contains("Unhappy households"))
 	# M17: farer i tekst
-	assert(view.hazard_text({"flood": 0.6, "avalanche": 0.3}) == "Flomfare 60 %, rasfare 30 %")
-	assert(view.hazard_text({"flood": 0.0, "avalanche": 0.2}) == "Rasfare 20 %")
+	assert(view.hazard_text({"flood": 0.6, "avalanche": 0.3}) == "Flood risk 60 %, avalanche risk 30 %")
+	assert(view.hazard_text({"flood": 0.0, "avalanche": 0.2}) == "Avalanche risk 20 %")
 	assert(view.hazard_text({"flood": 0.01, "avalanche": 0.0}) == "")
 	assert(view.hazard_text({"surge": 0.5, "rock": 0.2}) == "Stormflofare 50 %, steinskredfare 20 %")   # M36
 	# M39: handelsvinduet – sett korn til «selg over 300», gjelder fra neste tick
@@ -454,14 +454,14 @@ func _initialize() -> void:
 	view.settlement.step(1)
 	var tr: Dictionary = view.settlement.get_trade()
 	assert(int(tr["goods"][2]["mode"]) == 1 and int(tr["goods"][2]["level"]) == 300 and tr["goods"][2]["id"] == "korn")
-	assert(view.trade_head_text(tr, 0).begins_with("Bygg en handelsbu"))
-	assert(int(tr["horse_order"]) == 2 and view.horse_order_text(tr).contains("bygg en stall først"))
+	assert(view.trade_head_text(tr, 0).begins_with("Build a trading post"))
+	assert(int(tr["horse_order"]) == 2 and view.horse_order_text(tr).contains("build a stable first"))
 	var home_l: Array[String] = view.home_lines({"glass": 1, "glass_need": 3, "windows": false, "stove": false})
-	assert(home_l[0].contains("glugger") and home_l[0].contains("1/3") and home_l[1].contains("åpen grue"))
-	assert(view.home_text({"houses_done": 2, "houses_windows": 1, "houses_stove": 0}) == "Hus med glass: 1 av 2, med vedovn: 0")
+	assert(home_l[0].contains("shutters") and home_l[0].contains("1/3") and home_l[1].contains("open fireplace"))
+	assert(view.home_text({"houses_done": 2, "houses_windows": 1, "houses_stove": 0}) == "Houses with glass: 1 of 2, with a stove: 0")
 	view.set_horse_order(0)
 	assert(view.trade_head_text({"post": 3, "next_day": 109, "capacity": 120, "relation": 12.0, "credit": 4.0, "visits": 1}, 100)
-		.begins_with("Kjøpmannen kommer dag 110 (om 9 dager)"))
+		.begins_with("The merchant comes on day 110 (in 9 days)"))
 	view.show_trade(false)
 	# M40: tinget – sett loven fattigkasse, gjelder fra neste tick
 	view.show_ting(true)
@@ -469,10 +469,10 @@ func _initialize() -> void:
 	view.set_policy(2)
 	view.settlement.step(1)
 	var pol: Dictionary = view.settlement.get_politics()
-	assert(int(pol["policy"]) == 2 and pol["policy_name"] == "fattigkasse")
+	assert(int(pol["policy"]) == 2 and pol["policy_name"] == "poor relief")
 	assert(int(pol["farmers"]) + int(pol["cottars"]) == view.settlement.get_alive_count())
-	assert(view.ting_text(pol, 0).contains("Tinget holdes dag 171"))
-	assert(view.settlement.get_person(0)["class"] in ["bonde", "husmann"])
+	assert(view.ting_text(pol, 0).contains("The assembly meets on day 171"))
+	assert(view.settlement.get_person(0)["class"] in ["farmer", "cottar"])
 	view.set_policy(0)
 	view.show_ting(false)
 	# M41: lyden – bakgrunn etter årstid, lyd ved hendelser, M slår av
@@ -485,23 +485,23 @@ func _initialize() -> void:
 	assert(view.sound.muted and view.sound.ambience_target().values().max() == 0.0)
 	await _press(KEY_M)
 	assert(not view.sound.muted)
-	assert(view.overview_text().contains("I fareområder"))
+	assert(view.overview_text().contains("In danger zones"))
 	# M19: voller i byggpanelet
-	assert(view.guard_lines({"guard": "flom", "guard_reach": 6}) == ["Verner mot flom innen 6 ruter"])
-	assert(view.guard_lines({"guard": "", "guarded_flood": true, "guarded_avalanche": false}) == ["Vernet av flomvoll"])
+	assert(view.guard_lines({"guard": "flom", "guard_reach": 6}) == ["Protects against floods within 6 tiles"])
+	assert(view.guard_lines({"guard": "", "guarded_flood": true, "guarded_avalanche": false}) == ["Protected by a flood bank"])
 	# M18: årets karakter i tekst
-	var bad_year: String = view.year_text({"kind": "uår", "sow_start": 30, "frost_shift": -15, "yield": 0.7})
-	assert(bad_year == "Året: uår (våren 10 dager sein, frost 15 dager tidlig, avling 70 %)", bad_year)
-	assert(view.year_text({"kind": "vanlig år", "sow_start": 20, "frost_shift": 0, "yield": 1.0}) == "Året: vanlig år")
-	assert(view.overview_text().contains("Året: vanlig år"))
-	assert(view.overview_text().contains("Humør: "), view.overview_text())
+	var bad_year: String = view.year_text({"kind": "bad year", "sow_start": 30, "frost_shift": -15, "yield": 0.7})
+	assert(bad_year == "The year: bad year (spring 10 days late, frost 15 days early, harvest 70 %)", bad_year)
+	assert(view.year_text({"kind": "normal year", "sow_start": 20, "frost_shift": 0, "yield": 1.0}) == "The year: normal year")
+	assert(view.overview_text().contains("The year: normal year"))
+	assert(view.overview_text().contains("Mood: "), view.overview_text())
 	# M10: vær i klokkelinja, hesje i menyen og hesjepanelet
 	view._update_clock()
 	var clock_text: String = view.get_node("UI/Panel/VBox/Clock").text
-	assert(clock_text.contains("Varsel:") and clock_text.contains("%"), clock_text)
+	assert(clock_text.contains("Forecast:") and clock_text.contains("%"), clock_text)
 	var rack_button := false
 	for b in view.build_menu.get_children():
-		rack_button = rack_button or (b is Button and b.text == "Hesje\n2 tømmer")
+		rack_button = rack_button or (b is Button and b.text == "Hesje\n2 timber")
 	assert(rack_button, "byggemenyen mangler hesje")
 	var rack_tile := _find_place(s, "hesje", o + Vector2i(-28, -10))
 	view.begin_placement("hesje")
@@ -516,10 +516,10 @@ func _initialize() -> void:
 	view.select_building(-1)
 	var ready_rack := {"hay": 40, "hay_capacity": 40, "dryness": 1.0, "ready": true}
 	var wet_rack := {"hay": 40, "hay_capacity": 40, "dryness": 0.6, "ready": false}
-	assert("\n".join(view.rack_lines(ready_rack, 3)).contains("Kan tas inn: ja"))
+	assert("\n".join(view.rack_lines(ready_rack, 3)).contains("Can be taken in: yes"))
 	var wet_text := "\n".join(view.rack_lines(wet_rack, 1))
-	assert(wet_text.contains("Kan tas inn: nei") and wet_text.contains("Tørrhet: 60 %") and wet_text.contains("1 av 3"), wet_text)
-	assert(view.overview_text().contains("tørker"), view.overview_text())
+	assert(wet_text.contains("Can be taken in: no") and wet_text.contains("Dryness: 60 %") and wet_text.contains("1 of 3"), wet_text)
+	assert(view.overview_text().contains("drying"), view.overview_text())
 
 	# v0.72: uten stein på lager (og uten steinbrudd) vises ikke grunnmur; med stein gjør den det
 	var stone_now: int = view.settlement.get_stock_totals()["stein"]
@@ -544,8 +544,8 @@ func _initialize() -> void:
 	await _press(KEY_R)
 	assert(view.placement_size() == Vector2i(4, 3))
 	var place_text: String = view.get_node("UI/Panel/VBox/Status").text
-	assert(place_text.contains("4×3") and place_text.contains("27 tømmer") and place_text.contains("6 stein"), place_text)
-	assert(view.placement_status().contains("Esc avbryter"), view.placement_status())
+	assert(place_text.contains("4×3") and place_text.contains("27 timber") and place_text.contains("6 stone"), place_text)
+	assert(view.placement_status().contains("Esc cancels"), view.placement_status())
 	var big_tile := _find_place(s, "tommerhus", o + Vector2i(30, 10), 4, 3)
 	assert(view.place_at(big_tile))
 	view.cancel_placement()
@@ -556,13 +556,13 @@ func _initialize() -> void:
 	assert(big["w"] == 4 and big["h"] == 3 and big["foundation"] and big["stone_cost"] == 6, str(big))
 	view.select_building(hid)   # huset fra starten er ferdig og har stått noen dager
 	var house_text: String = view.building_text.text
-	assert(house_text.contains("Tilstand: ") and house_text.contains("uten grunnmur – råtner"), house_text)
+	assert(house_text.contains("Condition: ") and house_text.contains("no foundation – rotting"), house_text)
 	view.select_building(-1)
 	var bare_lines := "\n".join(view.condition_lines({"condition": 0.85, "foundation": false, "repairing": true, "timber_cost": 20}))
-	assert(bare_lines.contains("Tilstand: 85 %") and bare_lines.contains("uten grunnmur – råtner") and bare_lines.contains("Repareres"), bare_lines)
+	assert(bare_lines.contains("Condition: 85 %") and bare_lines.contains("no foundation – rotting") and bare_lines.contains("Being repaired"), bare_lines)
 	var founded_lines := "\n".join(view.condition_lines({"condition": 1.0, "foundation": true, "repairing": false, "timber_cost": 20}))
-	assert(founded_lines.contains("Tilstand: 100 % (grunnmur)"), founded_lines)
-	assert(view.overview_text().contains("Slitte bygg: 0"), view.overview_text())
+	assert(founded_lines.contains("Condition: 100 % (foundation)"), founded_lines)
+	assert(view.overview_text().contains("Worn buildings: 0"), view.overview_text())
 
 	# M25: byggeplan – merk tomta ved å dra, velg i planvinduet, «Bygg» legger ut tomta med valgene
 	view.begin_placement("fjos")
@@ -576,9 +576,9 @@ func _initialize() -> void:
 	view._end_mark(Vector2(fj + Vector2i(4, 3)) + Vector2(0.5, 0.5))
 	assert(view.is_planning() and view.plan_panel.visible and view.is_placing())
 	assert(not view.building_panel.visible and not view.person_panel.visible)
-	assert(view.plan_title.text == "Planlegg Fjøs", view.plan_title.text)
+	assert(view.plan_title.text == "Plan Cowshed", view.plan_title.text)
 	var plan0: String = view.plan_text.text
-	assert(plan0.contains("Fjøs 5×4") and plan0.contains("Koster: ") and plan0.contains("plass til") and plan0.contains("Holder: "), plan0)
+	assert(plan0.contains("Cowshed 5×4") and plan0.contains("Costs: ") and plan0.contains("room for") and plan0.contains("Lasts: "), plan0)
 	for bit in [view.OPT_FOUNDATION, view.OPT_STONE, view.OPT_FLOORS, view.OPT_MANURE]:
 		assert(not view.plan_checks[bit].disabled, "fjøset har alle valgene")
 	assert(view.plan_checks[view.OPT_PLANKS].disabled, "fjøset kles ikke med bord")
@@ -587,7 +587,7 @@ func _initialize() -> void:
 	view.set_plan_option(view.OPT_STONE, true)
 	assert(view.plan_checks[view.OPT_FOUNDATION].disabled and view.plan_checks[view.OPT_FOUNDATION].button_pressed, "steinvegger har grunnmur")
 	var plan1: String = view.plan_text.text
-	assert(plan1.contains("Møkkakjeller: opptil") and plan1 != plan0, plan1)
+	assert(plan1.contains("Manure cellar: up to") and plan1 != plan0, plan1)
 	assert(view.plan_build_button.global_position == build_at, "Bygg-knappen flyttet seg")
 	await _press(KEY_ESCAPE)   # Esc forkaster planen, men blir i plasseringsmodus
 	assert(not view.is_planning() and not view.plan_panel.visible and view.is_placing())
@@ -601,14 +601,14 @@ func _initialize() -> void:
 	var plan_b: Dictionary = s.get_buildings()[plan_id]
 	assert(plan_b["manure_cellar"] and plan_b["stone_walls"] and plan_b["foundation"] and plan_b["floors"] == 1 and plan_b["w"] == 5, str(plan_b))
 	view.select_building(plan_id)
-	assert(view.building_text.text.contains("Bygd med: steinvegger, møkkakjeller"), view.building_text.text)
+	assert(view.building_text.text.contains("Built with: stone walls, manure cellar"), view.building_text.text)
 	view.select_building(-1)
 	# Huset har ikke møkkakjeller: valget er grått
 	view.begin_placement("tommerhus")
 	assert(view.open_plan(_find_place(s, "tommerhus", o + Vector2i(-30, -20)), Vector2i(3, 3)))
 	assert(view.plan_checks[view.OPT_MANURE].disabled and not view.plan_checks[view.OPT_FLOORS].disabled)
 	view.set_plan_option(view.OPT_FLOORS, true)
-	assert(view.plan_text.text.contains("16 senger") and view.plan_text.text.contains("Ved: 1,5"), view.plan_text.text)
+	assert(view.plan_text.text.contains("16 beds") and view.plan_text.text.contains("Firewood: 1.5"), view.plan_text.text)
 	view.set_plan_option(view.OPT_FLOORS, false)
 	# v0.72: uten sagbruk eller bord på lager vises ikke bordkledning; med bord på lager gjør den det
 	if int(s.get_stock_totals()["bord"]) == 0:
@@ -624,7 +624,7 @@ func _initialize() -> void:
 	# M27: bordkledning koster bord og sparer ved; steinvegger utelukker den
 	assert(not view.plan_checks[view.OPT_PLANKS].disabled)
 	view.set_plan_option(view.OPT_PLANKS, true)
-	assert(view.plan_text.text.contains("9 bord") and view.plan_text.text.contains("Ved: 0,7"), view.plan_text.text)
+	assert(view.plan_text.text.contains("9 planks") and view.plan_text.text.contains("Firewood: 0.7"), view.plan_text.text)
 	view.set_plan_option(view.OPT_STONE, true)
 	assert(view.plan_checks[view.OPT_PLANKS].disabled and not view.plan_checks[view.OPT_PLANKS].button_pressed)
 	assert(not view.plan_text.text.contains("bord"), view.plan_text.text)
@@ -645,7 +645,7 @@ func _initialize() -> void:
 	assert(not view._rect_mark)
 	view._end_mark(Vector2(ak + Vector2i(8, 1)) + Vector2(0.2, 0.1))
 	assert(view.walls.size() == 1 and view.walls[0][1] == ak + Vector2i(8, 0), str(view.walls))
-	assert(view.status.text.contains("1 vegg"), view.status.text)
+	assert(view.status.text.contains("1 wall"), view.status.text)
 	view.add_wall(l_corners[1], l_corners[2])
 	view.undo_wall()   # høyreklikk/Backspace angrer siste vegg
 	assert(view.walls.size() == 1)
@@ -653,7 +653,7 @@ func _initialize() -> void:
 		assert(not view.add_wall(l_corners[i], l_corners[i + 1]), "tomta lukket for tidlig")
 	assert(view.add_wall(l_corners[5], l_corners[6]), view.status.text)
 	assert(view.is_planning() and view.walls.is_empty())
-	assert(view.plan_text.text.contains("Åker 8×8 (48 ruter, L-form)"), view.plan_text.text)
+	assert(view.plan_text.text.contains("Field 8×8 (48 tiles, L shape)"), view.plan_text.text)
 	await _press(KEY_ENTER)
 	view.cancel_placement()
 	s.step(1)
@@ -683,7 +683,7 @@ func _initialize() -> void:
 		uh + Vector2i(5, 0), uh + Vector2i(5, 4), uh + Vector2i(0, 4), uh]
 	for i in u_pts.size() - 1:
 		assert(not view.add_wall(u_pts[i], u_pts[i + 1]))
-	assert(not view.is_planning() and view.status.text.contains("rektangel, L eller T"), view.status.text)
+	assert(not view.is_planning() and view.status.text.contains("rectangle, L or T"), view.status.text)
 	view.cancel_placement()
 	assert(view.walls.is_empty())
 	# v0.69: påbygg – tre vegger fra siden av et ferdig hus lukker en tomt mot husveggen
@@ -700,8 +700,8 @@ func _initialize() -> void:
 	assert(not view.add_wall(ph + Vector2i(3, 0), ph + Vector2i(6, 0)))
 	assert(not view.add_wall(ph + Vector2i(6, 0), ph + Vector2i(6, 3)))
 	assert(view.add_wall(ph + Vector2i(6, 3), ph + Vector2i(3, 3)), view.status.text)
-	assert(view.plan_title.text == "Bygg på tømmerhus", view.plan_title.text)
-	assert(view.plan_text.text.contains("Påbygg til") and view.plan_text.text.contains("Gir i tillegg"), view.plan_text.text)
+	assert(view.plan_title.text == "Extend log house", view.plan_title.text)
+	assert(view.plan_text.text.contains("Extension to") and view.plan_text.text.contains("Also gives"), view.plan_text.text)
 	await _press(KEY_ENTER)
 	view.cancel_placement()
 	s.step(1)
@@ -830,7 +830,7 @@ func _initialize() -> void:
 	await _press(KEY_P)
 	assert(view.priority_panel.visible, "P åpnet ikke prioritetene")
 	var pr: Array = view.settlement.get_work_priorities()
-	assert(pr.size() == 9 and pr[0]["name"] == "Begravelse" and pr[0]["priority"] == 3 and pr[3]["priority"] == 2)
+	assert(pr.size() == 9 and pr[0]["name"] == "Burials" and pr[0]["priority"] == 3 and pr[3]["priority"] == 2)
 	view._priority_buttons[3][3].emit_signal("pressed")
 	assert(view._priority_buttons[3][3].button_pressed and not view._priority_buttons[3][2].button_pressed)
 	view.settlement.step(1)

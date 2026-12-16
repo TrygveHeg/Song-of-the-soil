@@ -6,7 +6,7 @@
 namespace sots {
 
 const std::vector<std::string>& object_names() {
-    static const std::vector<std::string> n = {"ingen", "løvtre", "bartre", "bjørk", "steinblokk"};
+    static const std::vector<std::string> n = {"none", "broadleaf tree", "conifer", "birch", "boulder"};
     return n;
 }
 

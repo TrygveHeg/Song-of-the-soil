@@ -52,16 +52,16 @@ layout_mode = 2
 [node name="Title" type="Label" parent="UI/Panel/VBox"]
 layout_mode = 2
 theme_type_variation = &"TitleLabel"
-text = "Dalkart"
+text = "Valley map"
 
 [node name="Back" type="Button" parent="UI/Panel/VBox"]
 layout_mode = 2
-text = "← Tilbake til kontinentet"
+text = "← Back to the continent"
 
 [node name="OverlayLabel" type="Label" parent="UI/Panel/VBox"]
 layout_mode = 2
 theme_type_variation = &"SectionLabel"
-text = "Overlegg"
+text = "Overlay"
 
 [node name="OverlayPick" type="OptionButton" parent="UI/Panel/VBox"]
 layout_mode = 2
@@ -79,7 +79,7 @@ max_lines_visible = 5
 
 [node name="Settle" type="Button" parent="UI/Panel/VBox"]
 layout_mode = 2
-text = "Bosett"
+text = "Settle"
 
 [node name="Status" type="Label" parent="UI/Panel/VBox"]
 custom_minimum_size = Vector2(0, 44)
@@ -126,8 +126,8 @@ layout_mode = 2
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
-tooltip_text = "Oversikt over bygda (B)"
-text = "Bygda"
+tooltip_text = "Settlement overview (B)"
+text = "Settlement"
 
 [node name="BuildBar" type="PanelContainer" parent="UI"]
 visible = false
@@ -180,7 +180,7 @@ clip_text = true
 [node name="Close" type="Button" parent="UI/Person/VBox/Header"]
 layout_mode = 2
 focus_mode = 0
-tooltip_text = "Lukk (Esc)"
+tooltip_text = "Close (Esc)"
 text = "✕"
 
 [node name="Sep" type="HSeparator" parent="UI/Person/VBox"]
@@ -217,7 +217,7 @@ layout_mode = 2
 [node name="Tree" type="Button" parent="UI/Person/VBox/Actions"]
 layout_mode = 2
 focus_mode = 0
-text = "Slektstre"
+text = "Family tree"
 
 [node name="Building" type="PanelContainer" parent="UI"]
 visible = false
@@ -245,7 +245,7 @@ clip_text = true
 [node name="Close" type="Button" parent="UI/Building/VBox/Header"]
 layout_mode = 2
 focus_mode = 0
-tooltip_text = "Lukk (Esc)"
+tooltip_text = "Close (Esc)"
 text = "✕"
 
 [node name="Sep" type="HSeparator" parent="UI/Building/VBox"]
@@ -277,7 +277,7 @@ layout_mode = 2
 [node name="WorkersLabel" type="Label" parent="UI/Building/VBox/Actions"]
 layout_mode = 2
 theme_type_variation = &"SectionLabel"
-text = "Arbeidere"
+text = "Workers"
 
 [node name="Workers" type="HBoxContainer" parent="UI/Building/VBox/Actions"]
 layout_mode = 2
@@ -286,7 +286,7 @@ layout_mode = 2
 custom_minimum_size = Vector2(52, 0)
 layout_mode = 2
 focus_mode = 0
-tooltip_text = "Færre arbeidere"
+tooltip_text = "Fewer workers"
 text = "−"
 
 [node name="Count" type="Label" parent="UI/Building/VBox/Actions/Workers"]
@@ -299,7 +299,7 @@ clip_text = true
 custom_minimum_size = Vector2(52, 0)
 layout_mode = 2
 focus_mode = 0
-tooltip_text = "Flere arbeidere"
+tooltip_text = "More workers"
 text = "+"
 
 [node name="Gap" type="Control" parent="UI/Building/VBox/Actions"]
@@ -310,7 +310,7 @@ layout_mode = 2
 layout_mode = 2
 focus_mode = 0
 theme_type_variation = &"DangerButton"
-text = "Riv"
+text = "Demolish"
 
 [node name="Plan" type="PanelContainer" parent="UI"]
 visible = false
@@ -338,7 +338,7 @@ clip_text = true
 [node name="Close" type="Button" parent="UI/Plan/VBox/Header"]
 layout_mode = 2
 focus_mode = 0
-tooltip_text = "Forkast planen (Esc)"
+tooltip_text = "Discard the plan (Esc)"
 text = "✕"
 
 [node name="Sep" type="HSeparator" parent="UI/Plan/VBox"]
@@ -370,7 +370,7 @@ layout_mode = 2
 [node name="OptionsLabel" type="Label" parent="UI/Plan/VBox/Actions"]
 layout_mode = 2
 theme_type_variation = &"SectionLabel"
-text = "Valg"
+text = "Options"
 
 [node name="Options" type="VBoxContainer" parent="UI/Plan/VBox/Actions"]
 layout_mode = 2
@@ -386,16 +386,16 @@ layout_mode = 2
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
-tooltip_text = "Gjør planen til en byggetomt (Enter)"
-text = "Bygg"
+tooltip_text = "Turn the plan into a building site (Enter)"
+text = "Build"
 
 [node name="Discard" type="Button" parent="UI/Plan/VBox/Actions/Row"]
 custom_minimum_size = Vector2(110, 0)
 layout_mode = 2
 focus_mode = 0
 theme_type_variation = &"DangerButton"
-tooltip_text = "Forkast planen (Esc)"
-text = "Forkast"
+tooltip_text = "Discard the plan (Esc)"
+text = "Discard"
 
 [node name="Resources" type="Label" parent="UI"]
 visible = false
@@ -442,12 +442,12 @@ alignment = 1
 
 [node name="Text" type="Label" parent="UI/GameOver/VBox"]
 layout_mode = 2
-text = "Bygda er tom: alle er døde eller har flyttet."
+text = "The settlement is empty: everyone has died or moved away."
 horizontal_alignment = 1
 
 [node name="Back" type="Button" parent="UI/GameOver/VBox"]
 layout_mode = 2
-text = "Tilbake til kontinentet"
+text = "Back to the continent"
 
 [node name="FamilyTree" type="PanelContainer" parent="UI"]
 visible = false
@@ -477,7 +477,7 @@ size_flags_vertical = 3
 [node name="Close" type="Button" parent="UI/FamilyTree/VBox"]
 layout_mode = 2
 focus_mode = 0
-text = "Lukk"
+text = "Close"
 
 [node name="Hover" type="Label" parent="UI"]
 anchors_preset = 3
@@ -518,23 +518,23 @@ horizontal_alignment = 1
 
 [node name="Resume" type="Button" parent="UI/Pause/VBox"]
 layout_mode = 2
-text = "Fortsett"
+text = "Continue"
 
 [node name="Save" type="Button" parent="UI/Pause/VBox"]
 layout_mode = 2
-text = "Lagre"
+text = "Save"
 
 [node name="Load" type="Button" parent="UI/Pause/VBox"]
 layout_mode = 2
-text = "Last inn"
+text = "Load"
 
 [node name="Continent" type="Button" parent="UI/Pause/VBox"]
 layout_mode = 2
-text = "Tilbake til kontinentet"
+text = "Back to the continent"
 
 [node name="MainMenu" type="Button" parent="UI/Pause/VBox"]
 layout_mode = 2
-text = "Hovedmeny"
+text = "Main menu"
 
 [node name="Note" type="Label" parent="UI/Pause/VBox"]
 layout_mode = 2
@@ -546,10 +546,10 @@ visible = false
 layout_mode = 2
 
 [node name="Confirm" type="ConfirmationDialog" parent="UI"]
-title = "Forlate bygda?"
-ok_button_text = "Forlat"
-cancel_button_text = "Bli"
-dialog_text = "Bygda er ikke lagret siden siste endring. Vil du forlate den likevel?"
+title = "Leave the settlement?"
+ok_button_text = "Leave"
+cancel_button_text = "Stay"
+dialog_text = "The settlement has not been saved since the last change. Leave it anyway?"
 
 [node name="Overview" type="PanelContainer" parent="UI"]
 visible = false
@@ -568,12 +568,12 @@ layout_mode = 2
 layout_mode = 2
 size_flags_horizontal = 3
 theme_type_variation = &"TitleLabel"
-text = "Bygda"
+text = "Settlement"
 
 [node name="Close" type="Button" parent="UI/Overview/VBox/Header"]
 layout_mode = 2
 focus_mode = 0
-tooltip_text = "Lukk (B eller Esc)"
+tooltip_text = "Close (B or Esc)"
 text = "✕"
 
 [node name="Sep" type="HSeparator" parent="UI/Overview/VBox"]
