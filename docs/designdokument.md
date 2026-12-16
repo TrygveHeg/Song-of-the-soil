@@ -1,6 +1,6 @@
-# Song Of The Soil – Designdokument v0.71
+# Song Of The Soil – Designdokument v0.73
 
-*Sist oppdatert: 15. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
+*Sist oppdatert: 16. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
 ## Visjon
 
@@ -346,6 +346,20 @@ Etter MVP:
     - **Nye bygg:** *potetåker* (ny vare poteter, mat som modner fort og tåler uår bedre), *smie* (jernverktøyet slites halvparten så fort), *skolestue* (barn som bor innen rekkevidde i minst et halvt år, får egenskapen nevenyttig når de blir voksne, om de ikke har den), *tingstue* (lovene får 15 prosentpoeng mer oppslutning på tinget).
     - **Gjenbruk:** et bygg med grunnmur gir tre firedeler av materialene tilbake når det rives (ellers halvparten).
 
+47. **M46–M57 – Nye spillelementer (planlagt, v0.73).** Fra gjennomgangen 16. desember 2026. Full spesifikasjon med regler, tall, data, lagring, grensesnitt og tester i `docs/SPEK-M46-M57.md`. Anbefalt rekkefølge M46–M50 først.
+    - **M46 Mål og scenarier:** frivillige mål fra `goals.json` (ti vintre, hundre sjeler, kirke, tre generasjoner …) og fem startscenarier fra `scenarios.json`.
+    - **M47 Husbrann:** fyrte tømmerhus kan ta fyr om vinteren, brannen sprer seg til trebygg innen 3 ruter, folk slukker med vann; ny brønn. Steinvegger brenner ikke.
+    - **M48 Tørrfisk:** hjell; fisk henges i skreisesongen og tørker i 70 dager; 2 fisk → 1 tørrfisk, mat som aldri råtner og dyr handelsvare.
+    - **M49 Kolmile og tjære:** blesterovnen trenger kull fra kolmila; tjærebrenneri i furuskog gir tjære til eksport, tjærebredde tak og båter.
+    - **M50 Bygdebok:** varig krønike i simuleringen, gårdsnavn etter terrenget, og en bok (HTML/tekst) om gardene, slektene og årene.
+    - **M51 Sykdom og farsott:** smitte etter trangboddhet, kulde, lik og gener; farsott med skip og kjøpmann; urtebu.
+    - **M52 Rovdyr:** ulv og bjørn tar dyr på setra; vern med budeie, gjeterhund og ulvegrav; jakt senker trykket.
+    - **M53 Ferdigheter:** seks ferdigheter som øves opp og gir arbeidstempo; barn arver en del fra foreldrene.
+    - **M54 Odel og kår:** eldste barn arver garden ved giftermål; foreldrene får kår, gjerne i kårstue.
+    - **M55 Høytider:** jul (juleøl, sju fridager), sankthans og slåttegilde; fattig jul gir minus; kan slås av på tinget.
+    - **M56 Fløting:** tømmer slippes i elva i vårflommen og samles ved en lense.
+    - **M57 Vintervei:** islagte vann og frossen myr blir vei; usikker is; slede med hest dobler bæringen.
+
 ## Regel for endringer
 
 Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før** de kodes, sammen med en kort begrunnelse. Nye ideer går til listen over parkerte ting, ikke rett inn i koden.
@@ -417,6 +431,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.65:** M40 klasser, kirke og bygdelov: bønder og husmenn, kirke med humør, tre lover og et årlig ting.
 - **v0.66:** M41 lyd: syntetiserte lyder for bakgrunn, arbeid og hendelser; M slår av og på.
 - **v0.67:** M42 bord til finere bygg (kirke, handelsbu, våningshus), glass og vedovn kjøpt av kjøpmannen, penger, hester og slåmaskin.
+- **v0.73:** Gjennomgang 16. desember 2026 (`docs/INNSPILL.md`): tolv nye spillelementer planlagt som M46–M57, spesifisert i `docs/SPEK-M46-M57.md`.
 - **v0.72:** Fra Trygve: bygg og byggevalg som krever materialer bygda ikke kan skaffe ennå (stein uten steinbrudd, bord uten sagbruk), vises ikke i byggemenyen og planvinduet før materialet finnes.
 - **v0.71:** M45 flere byggevalg (bolig, tak, åker, fjøs, kornlåve, oppgradering per bygg, rask byggemåte, pynt), nye bygg (potetåker, smie, skolestue, tingstue) og gjenbruk.
 - **v0.70:** Sammenbygd gård: hus og fjøs som deler vegg, felles takdal, varme fra dyra sparer ved.
