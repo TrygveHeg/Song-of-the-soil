@@ -1,5 +1,6 @@
 extends Control
 ## Hovedmeny (M7): Nytt spill (kontinentkartet), Fortsett (nyeste lagring), Last inn (liste), Avslutt.
+## Bak menyen ligger tittelbildet (title_art.gd, bildene fra tools/blender/build_title.py).
 ## «Nytt spill» åpner siden for nytt kart: seed, grunnform og øygruppe, forhåndsvisning, og «Start spillet»
 ## sender det ferdige kartet til kontinentkartet (der kan kartet ikke endres).
 
@@ -30,6 +31,20 @@ func _ready() -> void:
 	var none := SaveGame.list().is_empty()
 	continue_button.disabled = none
 	load_button.disabled = none
+	var version := str(ProjectSettings.get_setting("application/config/version", ""))
+	$Version.text = "Versjon " + version if version != "" else ""
+	_fade_in()
+
+
+## Bildet toner fram fra mørkt, og menyen glir inn fra venstre
+func _fade_in() -> void:
+	var art: Control = $TitleArt
+	var menu: Control = $Center
+	art.modulate.a = 0.0
+	menu.modulate.a = 0.0
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(art, "modulate:a", 1.0, 1.6).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(menu, "modulate:a", 1.0, 0.9).set_delay(0.7)
 
 
 func show_new_page(on: bool) -> void:

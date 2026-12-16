@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.73
+# Song Of The Soil – Designdokument v0.74
 
 *Sist oppdatert: 16. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -360,6 +360,8 @@ Etter MVP:
     - **M56 Fløting:** tømmer slippes i elva i vårflommen og samles ved en lense.
     - **M57 Vintervei:** islagte vann og frossen myr blir vei; usikker is; slede med hest dobler bæringen.
 
+48. **M58 – Ansikter fra gener (planlagt, v0.74, ønske fra Trygve).** Portretter som viser hvordan hver person ser ut ut fra genene, slik Trygve fikk det til i Rumours (MakeHuman-hode med formnøkler, malt i Godot), men raffinert: 26 kontinuerlige utseendegener med regionale trekk, spedbarn og barn som egne aldersspor, hår som hårkort i stedet for skall, øyne med blikk, malefilter som skåner øyne og munn, Forward+ med lys gjennom huden, og spor av livet (vær, sult, sorg, arr, kopparr, brannskader). Klærne følger bygdas varer og klasse. Kan kodes før M46–M57, men før M50 Bygdebok. Full spesifikasjon i `docs/SPEK-ANSIKTER.md`.
+
 ## Regel for endringer
 
 Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før** de kodes, sammen med en kort begrunnelse. Nye ideer går til listen over parkerte ting, ikke rett inn i koden.
@@ -431,6 +433,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.65:** M40 klasser, kirke og bygdelov: bønder og husmenn, kirke med humør, tre lover og et årlig ting.
 - **v0.66:** M41 lyd: syntetiserte lyder for bakgrunn, arbeid og hendelser; M slår av og på.
 - **v0.67:** M42 bord til finere bygg (kirke, handelsbu, våningshus), glass og vedovn kjøpt av kjøpmannen, penger, hester og slåmaskin.
+- **v0.74:** M58 ansikter fra gener planlagt (fra Rumours, raffinert), spesifisert i `docs/SPEK-ANSIKTER.md`. Ny hovedmeny med malt tittelbilde fra Blender (`tools/blender/build_title.py`): høstmorgen i en vestlandsdal med gard, fjord og bjørk, skyer, tåke, røyk og fallende løv.
 - **v0.73:** Gjennomgang 16. desember 2026 (`docs/INNSPILL.md`): tolv nye spillelementer planlagt som M46–M57, spesifisert i `docs/SPEK-M46-M57.md`.
 - **v0.72:** Fra Trygve: bygg og byggevalg som krever materialer bygda ikke kan skaffe ennå (stein uten steinbrudd, bord uten sagbruk), vises ikke i byggemenyen og planvinduet før materialet finnes.
 - **v0.71:** M45 flere byggevalg (bolig, tak, åker, fjøs, kornlåve, oppgradering per bygg, rask byggemåte, pynt), nye bygg (potetåker, smie, skolestue, tingstue) og gjenbruk.

@@ -46,13 +46,16 @@ game/          Godot-prosjektet (åpne game/project.godot)
                  valley_view.tscn – dalkart (M2)
   scripts/       main_menu.gd, map_view.gd, valley_view.gd, people_data.gd (leser data/*.json),
                  save_game.gd (lagringsfiler i user://saves/, M7), ui_drag.gd (flyttbare vinduer), sound_player.gd (lyd, M41),
+                 title_art.gd (tittelbildet bak hovedmenyen: lag, skyer, tåke, røyk, løv, parallakse),
                  buildings_layer.gd (tegner bygg, tomter, stabler, stokker, åker og ved, M4–M5)
   data/          names.json, traits.json, genes.json, buildings.json (byggtyper, M4),
                  goods.json (varer, M5), shapes.json (grunnformer og spesialformer for kontinentkartet)
   shaders/       objects.gdshader – trær og steinblokker, people.gdshader – folk (grafikk 1),
                  overlay.gdshader – overleggene i farger, ukjent land i ressursoverleggene (M22),
-                 terrain.gdshader – bakketeksturer i dalen (grafikk 2)
+                 terrain.gdshader – bakketeksturer i dalen (grafikk 2),
+                 title_clouds/mist/sway/shade.gdshader – hovedmenyens skyer, tåke, vaiende bjørk og toning
   assets/        objects_atlas.png (trær og steinblokker, tools/blender/build_trees.py), roofs/ (tak, build_roofs.py),
+                 title/ (bakgrunn, forgrunn, himmelmaske og title.json fra build_title.py), fonts/ (Cinzel, Alegreya, OFL),
                  people_atlas.png og ui/ (panel, knapper, theme.tres = prosjektets tema) fra Blender
   tests/         smoke_test.gd – røyktest (godot --headless --path game --script res://tests/smoke_test.gd)
                  settlement_flow_test.gd – bosetting og bygging av et hus i dalvisningen, headless
@@ -63,10 +66,11 @@ tools/
   blender/       build_people.py (folkeatlas), build_ui.py (vindusramme og knapper),
                  build_ground.py (bakketeksturer), build_trees.py (trær og steinblokker), build_roofs.py (tak),
                  build_items.py (varer og kyr), build_fields.py (åker og eng),
-                 build_structures.py (hesjer, bro, voller, graver),
-                 render_all.sh [folk|ui|bakke|trær|tak|varer|åker|bygg]
+                 build_structures.py (hesjer, bro, voller, graver), build_title.py (hovedmenyens tittelbilde),
+                 render_all.sh [folk|ui|bakke|trær|tak|varer|åker|bygg|tittel]
   sound/         build_sounds.py (alle lydene, numpy → game/assets/sound/)
-docs/          designdokument.md, PORTING.md (arbeidsliste), STATUS.md (oppsummering)
+docs/          designdokument.md, PORTING.md (arbeidsliste), STATUS.md (oppsummering),
+               SPEK-M46-M57.md (nye spillelementer), SPEK-ANSIKTER.md (M58 portretter fra gener)
 ```
 
 ## Bygging
@@ -460,6 +464,9 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   Byggvinduet: `UI/Building/VBox/{Header,Body/Inset/Text,Actions}`; knappene i `Actions` har fast plass. Byggeknapper
   har meta `type_id`/`category` (`BUILD_CATEGORIES`, `BUILD_HELP`); `show_build_category(k)`. Venstre vinduer dokkes med
   `_dock_left` og lukker hverandre (`_side_opened`). «Riv» går via `_ask_demolish` (dialog) → `_on_demolish`.
+- Hovedmenyen (v0.74): `main_menu.tscn` har `TitleArt` (`title_art.gd`) bak menyen; knappene ligger fortsatt i
+  `Center/VBox/{New,Continue,Load,Quit,Note,LoadList}` (testene bruker stiene). Tittelbildet tegnes med lineær
+  filtrering (prosjektet bruker ellers nærmeste piksel). Nytt bilde: `render_all.sh tittel`, så `--import`.
 - Når Godot-editoren er åpen, er `game/bin/libsots…dll` låst. Gi den nytt navn (`.dll.old`) før
   `scons`, og slett `.old`-fila når editoren er lukket.
 - Veisøk har et telt budsjett (`SettlementParams::path_budget`, 6000 utvidede ruter per tick) i

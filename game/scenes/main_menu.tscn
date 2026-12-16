@@ -1,6 +1,27 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/main_menu.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/title_art.gd" id="2"]
+[ext_resource type="FontFile" path="res://assets/fonts/Cinzel.ttf" id="3"]
+[ext_resource type="FontFile" path="res://assets/fonts/Alegreya.ttf" id="4"]
+
+[sub_resource type="FontVariation" id="logo"]
+base_font = ExtResource("3")
+variation_opentype = {2003265652: 700}
+spacing_glyph = 2
+
+[sub_resource type="FontVariation" id="body"]
+base_font = ExtResource("4")
+variation_opentype = {2003265652: 500}
+
+[sub_resource type="FontVariation" id="body_italic"]
+base_font = ExtResource("4")
+variation_opentype = {2003265652: 400}
+variation_transform = Transform2D(1, 0.2, 0, 1, 0, 0)
+
+[sub_resource type="Theme" id="menu_theme"]
+default_font = SubResource("body")
+default_font_size = 22
 
 [node name="MainMenu" type="Control"]
 layout_mode = 3
@@ -18,48 +39,112 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
 color = Color(0.13, 0.17, 0.15, 1)
 
-[node name="Center" type="CenterContainer" parent="."]
+[node name="TitleArt" type="Control" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("2")
+
+[node name="Center" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 9
+anchor_bottom = 1.0
+offset_right = 520.0
+grow_vertical = 2
+theme = SubResource("menu_theme")
+theme_override_constants/margin_left = 90
+theme_override_constants/margin_top = 40
+theme_override_constants/margin_bottom = 40
 
 [node name="VBox" type="VBoxContainer" parent="Center"]
-custom_minimum_size = Vector2(360, 0)
+custom_minimum_size = Vector2(340, 0)
 layout_mode = 2
-theme_override_constants/separation = 10
+size_flags_horizontal = 0
+size_flags_vertical = 4
+theme_override_constants/separation = 12
 
 [node name="Title" type="Label" parent="Center/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.92, 0.86, 0.66, 1)
-theme_override_font_sizes/font_size = 44
-text = "Song of the Soil"
-horizontal_alignment = 1
+theme_override_colors/font_color = Color(0.96, 0.9, 0.74, 1)
+theme_override_colors/font_shadow_color = Color(0.05, 0.03, 0.02, 0.75)
+theme_override_colors/font_outline_color = Color(0.12, 0.08, 0.05, 0.9)
+theme_override_constants/shadow_offset_x = 2
+theme_override_constants/shadow_offset_y = 3
+theme_override_constants/outline_size = 6
+theme_override_constants/line_spacing = -14
+theme_override_fonts/font = SubResource("logo")
+theme_override_font_sizes/font_size = 66
+text = "Song of
+the Soil"
+
+[node name="Subtitle" type="Label" parent="Center/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9, 0.82, 0.66, 0.9)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.6)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 2
+theme_override_fonts/font = SubResource("body_italic")
+theme_override_font_sizes/font_size = 24
+text = "En liten bygd. En lang vinter."
+
+[node name="Gap" type="Control" parent="Center/VBox"]
+custom_minimum_size = Vector2(0, 26)
+layout_mode = 2
+mouse_filter = 2
 
 [node name="New" type="Button" parent="Center/VBox"]
+custom_minimum_size = Vector2(300, 48)
 layout_mode = 2
+size_flags_horizontal = 0
 text = "Nytt spill"
 
 [node name="Continue" type="Button" parent="Center/VBox"]
+custom_minimum_size = Vector2(300, 48)
 layout_mode = 2
+size_flags_horizontal = 0
 text = "Fortsett"
 
 [node name="Load" type="Button" parent="Center/VBox"]
+custom_minimum_size = Vector2(300, 48)
 layout_mode = 2
+size_flags_horizontal = 0
 text = "Last inn"
 
 [node name="Quit" type="Button" parent="Center/VBox"]
+custom_minimum_size = Vector2(300, 48)
 layout_mode = 2
+size_flags_horizontal = 0
 text = "Avslutt"
 
 [node name="Note" type="Label" parent="Center/VBox"]
 layout_mode = 2
-horizontal_alignment = 1
+theme_override_colors/font_color = Color(0.95, 0.85, 0.7, 1)
+theme_override_font_sizes/font_size = 18
 
 [node name="LoadList" type="VBoxContainer" parent="Center/VBox"]
 visible = false
 layout_mode = 2
+
+[node name="Version" type="Label" parent="."]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -260.0
+offset_top = -36.0
+offset_right = -16.0
+offset_bottom = -10.0
+grow_horizontal = 0
+grow_vertical = 0
+theme_override_colors/font_color = Color(0.95, 0.9, 0.8, 0.55)
+theme_override_font_sizes/font_size = 14
+horizontal_alignment = 2
