@@ -43,8 +43,10 @@ Punktene er forslag – ta det som passer, og før endringer i grunnpilarer/MVP 
   f.eks. 20 dager. Verktøytips med forbruk per dag og «rekker til …».
 - Varsellinja: gjør varslene klikkbare så kameraet hopper til stedet/personen (som i Songs of Syx og RimWorld),
   og la kritiske varsler (sult, frost, skred) kunne pause spillet (innstilling).
-- **«Hvorfor?»-knapp** i personvinduet: humøret brutt ned (mat, varme, hus, sorg, kirke, lov …) og
-  hva hen gjør og hvorfor (venter på materialer, ingen vei, osv.). Det er den raskeste veien til å forstå bygda.
+- **«Hvorfor?» for hele bygda.** Personvinduet viser allerede grunnene til humøret (`get_mood_reasons`), og
+  byggvinduet hva en tomt venter på (`site_wait`). Det som mangler, er en samlet oversikt: hvor mange som går
+  ledige og hvorfor (ingen arbeid, ingen vei, venter på materialer), de vanligste grunnene til dårlig humør i bygda,
+  og hvilke tomter som står stille. I personvinduet: hva hen venter på akkurat nå.
 
 **Hjelp og innlæring**
 - F1 er i dag feilsøkingsmodus. Flytt den til Ctrl+F1 og gi F1 en hjelpeside med alle hurtigtaster
