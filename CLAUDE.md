@@ -71,6 +71,7 @@ tools/
                  build_ground.py (bakketeksturer), build_trees.py (trær og steinblokker), build_roofs.py (tak),
                  build_items.py (varer og kyr), build_fields.py (åker og eng),
                  build_structures.py (hesjer, bro, voller, graver), build_title.py (hovedmenyens tittelbilde),
+                 trees_real.py (hengebjørk og gran med greinverk, never, bladknipper og nålekvister),
                  render_all.sh [folk|ui|bakke|trær|tak|varer|åker|bygg|tittel]
   sound/         build_sounds.py (alle lydene, numpy → game/assets/sound/)
 docs/          designdokument.md, PORTING.md (arbeidsliste), STATUS.md (oppsummering),
@@ -476,7 +477,9 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   kommer fra JSON.
 - Hovedmenyen (v0.74): `main_menu.tscn` har `TitleArt` (`title_art.gd`) bak menyen; knappene ligger fortsatt i
   `Center/VBox/{New,Continue,Load,Quit,Note,LoadList}` (testene bruker stiene). Tittelbildet tegnes med lineær
-  filtrering (prosjektet bruker ellers nærmeste piksel). Nytt bilde: `render_all.sh tittel`, så `--import`.
+  filtrering (prosjektet bruker ellers nærmeste piksel). Nytt bilde: `render_all.sh tittel` (ca. 15 min på CPU),
+  så `--import`. `build_title.py --only forgrunn` rendrer bare ett lag på nytt (bakgrunn/forgrunn/himmel). Skogen er
+  instanser (Geometry Nodes) av noen få trær fra `trees_real.py`; de tre bjørkene i forgrunnen er i full detalj.
 - Når Godot-editoren er åpen, er `game/bin/libsots…dll` låst. Gi den nytt navn (`.dll.old`) før
   `scons`, og slett `.old`-fila når editoren er lukket.
 - Veisøk har et telt budsjett (`SettlementParams::path_budget`, 6000 utvidede ruter per tick) i

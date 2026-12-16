@@ -20,12 +20,17 @@ import sys
 
 import bpy
 import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import trees_real as trees  # noqa: E402  (ligger ved siden av dette skriptet)
 from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Vector
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
 PREVIEW = "--preview" in argv
+# --only bakgrunn,forgrunn,himmel: rendrer bare disse lagene på nytt og gjenbruker de andre fra forrige kjøring
+ONLY = set(argv[argv.index("--only") + 1].split(",")) if "--only" in argv else {"bakgrunn", "forgrunn", "himmel"}
 OUT = argv[argv.index("--out") + 1] if "--out" in argv else os.path.join(ROOT, "game", "assets", "title")
 TMP = os.path.join(os.environ.get("TEMP", "/tmp"), "sots_title")
 os.makedirs(OUT, exist_ok=True)
@@ -290,62 +295,6 @@ def gable_roof(cx, cy, z0, sx, sy, rise, over, rot=0.0):
     return vs, fs
 
 
-def cone(cx, cy, z0, r, hgt, n=7, rot=0.0):
-    vs = [(cx + r * math.cos(rot + 2 * math.pi * i / n), cy + r * math.sin(rot + 2 * math.pi * i / n), z0)
-          for i in range(n)]
-    vs.append((cx, cy, z0 + hgt))
-    fs = [[i, (i + 1) % n, n] for i in range(n)] + [list(range(n - 1, -1, -1))]
-    return vs, fs
-
-
-def blob(cx, cy, cz, r, rng, n_lat=5, n_lon=8, squash=0.8):
-    """Ujevn klump (bladverk), en lav-poly kule med tilfeldig radius per punkt."""
-    vs = [(cx, cy, cz + r * squash)]
-    for i in range(1, n_lat):
-        th = math.pi * i / n_lat
-        for j in range(n_lon):
-            ph = 2 * math.pi * j / n_lon
-            rr = r * (0.75 + 0.45 * rng.random())
-            vs.append((cx + rr * math.sin(th) * math.cos(ph), cy + rr * math.sin(th) * math.sin(ph),
-                       cz + rr * math.cos(th) * squash))
-    vs.append((cx, cy, cz - r * squash))
-    fs = [[0, 1 + (j + 1) % n_lon, 1 + j] for j in range(n_lon)]
-    for i in range(n_lat - 2):
-        a, b = 1 + i * n_lon, 1 + (i + 1) * n_lon
-        fs += [[a + j, a + (j + 1) % n_lon, b + (j + 1) % n_lon, b + j] for j in range(n_lon)]
-    last, bot = 1 + (n_lat - 2) * n_lon, len(vs) - 1
-    fs += [[last + j, last + (j + 1) % n_lon, bot] for j in range(n_lon)]
-    return vs, fs
-
-
-def spruce(batch, x, y, z, hgt, rng):
-    """Gran: fem uregelmessige kranser, smalere oppover; to fargetoner så skogen ikke blir én flate."""
-    tiers = 5
-    mat = "gran" if rng.random() < 0.6 else "gran2"
-    for k in range(tiers):
-        r = hgt * (0.27 - 0.045 * k) * rng.uniform(0.85, 1.15)
-        z0 = z + hgt * (0.08 + 0.16 * k)
-        v, f = cone(x + rng.normal(0, 0.1), y + rng.normal(0, 0.1), z0, r, hgt * (0.36 - 0.03 * k),
-                    n=9, rot=rng.random() * 6.28)
-        batch.add(mat, v, f)
-
-
-def birch(batch, x, y, z, hgt, rng, mat_leaf="bjorkelauv", detail=True):
-    lean = rng.normal(0, 0.06, 2)
-    v, f = box(x, y, z, hgt * 0.045, hgt * 0.045, hgt * 0.75, rot=rng.random())
-    v = [(vx + lean[0] * (vz - z), vy + lean[1] * (vz - z), vz) for vx, vy, vz in v]
-    batch.add("bjorkestamme", v, f)
-    for k in range(5 + int(rng.random() * 4)):
-        a = rng.random() * 6.28
-        rr = hgt * (0.05 + 0.18 * rng.random())
-        cz = z + hgt * (0.45 + 0.45 * rng.random())
-        vb, fb = blob(x + rr * math.cos(a) + lean[0] * (cz - z), y + rr * math.sin(a) + lean[1] * (cz - z), cz,
-                      hgt * (0.13 + 0.08 * rng.random()), rng, *((5, 8) if detail else (3, 5)))
-        batch.add(mat_leaf, vb, fb)
-
-
-# ---------------------------------------------------------------- scenen
-
 def clear():
     for o in list(bpy.data.objects):
         bpy.data.objects.remove(o, do_unlink=True)
@@ -359,6 +308,7 @@ def setup_render(sc):
     sc.cycles.samples = SAMPLES
     sc.cycles.use_denoising = True
     sc.cycles.max_bounces = 4
+    sc.cycles.transparent_max_bounces = 16      # blad og nåler er kort med gjennomsiktighet
     sc.render.resolution_x, sc.render.resolution_y = W, H
     sc.render.resolution_percentage = 100
     sc.render.image_settings.file_format = "PNG"
@@ -488,9 +438,10 @@ def build_farm(batch, cx, cy, rot):
     return chimney
 
 
-def scatter_trees(batch, rng, avoid):
-    """Gran og bjørk i liene innen 5 km. Ikke på dyrket mark, i vann eller over tregrensen."""
-    n = 12000 if PREVIEW else 42000
+def scatter_trees(rng, avoid, variants, collection):
+    """Gran og bjørk i liene innen 6,5 km som instanser av noen få ferdige trær (Geometry Nodes).
+    Ikke på dyrket mark, i vann eller over tregrensen. Bjørk høyere oppe og innimellom granene."""
+    n = 80000 if PREVIEW else 320000
     xs = rng.uniform(-3200, 3200, n)
     ys = -100 + 6600 * rng.uniform(0, 1, n) ** 1.8
     zs = height(xs, ys)
@@ -499,66 +450,52 @@ def scatter_trees(batch, rng, avoid):
     slope = np.hypot(gx, gy)
     dens = fbm(xs / 260.0, ys / 260.0, 3)
     ok = (zs > 8) & (zs < 520 + 60 * dens) & (slope < 1.1) & (dens > -0.05 + 0.25 * np.clip(-zs / 400 + 0.6, 0, 1))
-    for x, y, z, d in zip(xs[ok], ys[ok], zs[ok], dens[ok]):
-        if any((x - ax) ** 2 + (y - ay) ** 2 < r * r for ax, ay, r in avoid):
-            continue
-        scale = 1.0 + 0.0003 * y          # litt større langt unna, ellers forsvinner de
-        if z > 300 or rng.random() < 0.35:
-            birch(batch, x, y, z, rng.uniform(7, 12) * scale, rng, detail=False)
-        else:
-            spruce(batch, x, y, z, rng.uniform(10, 18) * scale, rng)
+    ok &= rng.random(n) < np.clip((dens + 0.15) * 2.2, 0.08, 1.0)     # tette holt og glisne lier, ikke jevnt strødd
+    for ax, ay, r in avoid:
+        ok &= (xs - ax) ** 2 + (ys - ay) ** 2 >= r * r
+    xs, ys, zs = xs[ok], ys[ok], zs[ok]
+    k = len(xs)
+    is_birch = (zs > 300) | (rng.random(k) < 0.35)
+    n_spruce, n_birch = variants
+    var = np.where(is_birch, n_spruce + rng.integers(0, n_birch, k), rng.integers(0, n_spruce, k))
+    grow = 1.0 + 0.0003 * ys          # litt større langt unna, ellers forsvinner de
+    size = np.where(is_birch, rng.uniform(7, 12, k) / 16.0, rng.uniform(10, 20, k) / 18.0) * grow
+    pts = np.stack([xs, ys, zs - 0.3], 1)
+    trees.scatter_instances("skog", pts, var, rng.uniform(0, 2 * math.pi, k), size, VARIANTS, collection)
+    return k
 
 
-def birch_fine(batch, x, y, z, hgt, rng):
-    """Bjørk på nært hold: tynn stamme, greiner som henger, og mange små blad (malt ser det ut som løv)."""
-    lean = rng.normal(0, 0.05, 2)
-    segs, sides = 24, 10
-    vs = []
-    for k in range(segs + 1):                              # stammen smalner oppover og bøyer litt
-        z0 = z + hgt * k / segs
-        r = hgt * 0.010 * (1.0 - 0.55 * k / segs)
-        cx = x + lean[0] * (z0 - z) + 0.15 * math.sin(k * 0.7)
-        cy = y + lean[1] * (z0 - z)
-        vs += [(cx + r * math.cos(2 * math.pi * j / sides), cy + r * math.sin(2 * math.pi * j / sides), z0)
-               for j in range(sides)]
-    fs_w, fs_d = [], []
-    for k in range(segs):
-        for j in range(sides):
-            q = [k * sides + j, k * sides + (j + 1) % sides, (k + 1) * sides + (j + 1) % sides, (k + 1) * sides + j]
-            (fs_d if rng.random() < 0.18 else fs_w).append(q)   # svarte flekker i never
-    batch.add("bjorkestamme", vs, fs_w)
-    batch.add("never", vs, fs_d)
-    leaves_v, leaves_f = [], []
-    for b in range(18):
-        a = rng.uniform(0, 2 * math.pi)
-        zb = z + hgt * rng.uniform(0.55, 0.95)
-        bx, by = x + lean[0] * (zb - z), y + lean[1] * (zb - z)
-        reach = hgt * rng.uniform(0.12, 0.28)
-        for t in np.linspace(0.15, 1.0, 9):               # greina går ut og henger ned
-            px = bx + math.cos(a) * reach * t
-            py = by + math.sin(a) * reach * t
-            pz = zb + reach * (0.35 * t - 0.9 * t * t)
-            for _ in range(46):
-                lx, ly, lz = px + rng.normal(0, 0.32), py + rng.normal(0, 0.32), pz - abs(rng.normal(0, 0.65))
-                s_ = rng.uniform(0.10, 0.18)
-                o = rng.uniform(0, math.pi)
-                n0 = len(leaves_v)
-                leaves_v += [(lx - s_ * math.cos(o), ly - s_ * math.sin(o), lz),
-                             (lx, ly, lz + s_ * 0.8),
-                             (lx + s_ * math.cos(o), ly + s_ * math.sin(o), lz),
-                             (lx, ly, lz - s_ * 0.8)]
-                leaves_f.append([n0, n0 + 1, n0 + 2, n0 + 3])
-    half = len(leaves_f) // 2
-    order = rng.permutation(len(leaves_f))
-    batch.add("bjorkelauv_naer", leaves_v, [leaves_f[i] for i in order[:half]])
-    batch.add("bjorkelauv_naer2", leaves_v, [leaves_f[i] for i in order[half:]])
+VARIANTS = None
 
 
-def build_foreground(batch, rng, cam):
-    """Bjørker på en knaus rett foran kameraet: kronene rammer inn hjørnene oppe, stammene går ut nederst."""
-    for x, y, hh in ((-17.0, 28, 25), (-22, 36, 29), (20.5, 27, 24)):
-        birch_fine(batch, cam.x + x, cam.y + y, cam.z - 17.0, hh, rng)
+def make_variants(mats):
+    """Noen få ferdige trær i lav detalj som skogen settes sammen av: grantrær (høyde 18) og bjørker (høyde 16)."""
+    global VARIANTS
+    VARIANTS = bpy.data.collections.new("trevarianter")       # ikke koblet til scenen: brukes bare av instansene
+    n_spruce, n_birch = (3, 2) if PREVIEW else (6, 4)
+    for i in range(n_spruce):
+        c = bpy.data.collections.new(f"v{i:02d}_gran")
+        VARIANTS.children.link(c)
+        bark, needles = trees.spruce(100 + i, 18.0, detail=0.5)
+        trees.make_object(f"gran{i}_stamme", bark, mats["granbark"], c)
+        trees.make_object(f"gran{i}_naal", needles, mats["naal"], c)
+    for i in range(n_birch):
+        c = bpy.data.collections.new(f"v{n_spruce + i:02d}_bjork")
+        VARIANTS.children.link(c)
+        bark, leaf = trees.birch(200 + i, 16.0, detail=0.45, leaves=0.8)
+        trees.make_object(f"bjork{i}_stamme", bark, mats["never"], c)
+        trees.make_object(f"bjork{i}_blad", leaf, mats["blad"], c)
+    return n_spruce, n_birch
 
+def build_foreground(cam, mats, collection):
+    """Tre hengebjørker på en knaus rett foran kameraet, i full detalj: kronene rammer inn hjørnene oppe,
+    stammene går ut nederst. Uten dis (de står nær)."""
+    for k, (x, y, hh) in enumerate(((-13.5, 28, 24), (-18.5, 36, 27), (22.5, 28, 22))):
+        bark, leaf = trees.birch(11 + k * 7, hh, detail=1.0, leaves=1.0)
+        for nm, geo, mat in ((f"naerbjork{k}_stamme", bark, mats["never_naer"]), (f"naerbjork{k}_blad", leaf, mats["blad_naer"])):
+            ob = trees.make_object(nm, geo, mat, collection)
+            ob.location = (cam.x + x, cam.y + y, cam.z - 17.0)
+            ob.rotation_euler = (0, 0, k * 2.1)
 
 def main():
     clear()
@@ -573,11 +510,12 @@ def main():
 
     mats = {
         "terreng": material("terreng", vertex=True, rough=0.9, spec=0.1),
-        "gran": material("gran", (0.11, 0.19, 0.10), 0.9),
-        "gran2": material("gran2", (0.15, 0.23, 0.12), 0.9),
-        "bjorkestamme": material("bjorkestamme", (0.80, 0.78, 0.72), 0.8),
-        "bjorkelauv": material("bjorkelauv", (0.86, 0.60, 0.15), 0.8),
-        "bjorkelauv_naer": material("bjorkelauv_naer", (0.82, 0.55, 0.12), 0.7, fog=False),
+        "never": trees.bark_material("never", fogged),
+        "never_naer": trees.bark_material("never_naer"),
+        "granbark": trees.plain_bark_material("granbark", (0.20, 0.17, 0.15), fogged),
+        "blad": trees.leaf_material("blad", trees.birch_cluster_texture(), 0.5, fogged),
+        "blad_naer": trees.leaf_material("blad_naer", trees.birch_cluster_texture(), 0.5),
+        "naal": trees.leaf_material("naal", trees.spruce_twig_texture(), 0.15, fogged, rough=0.7),
         "laft": material("laft", (0.27, 0.17, 0.10), 0.9),
         "raudt": material("raudt", (0.50, 0.14, 0.09), 0.85),
         "grunnmur": material("grunnmur", (0.45, 0.44, 0.42), 0.95),
@@ -585,13 +523,7 @@ def main():
         "aker": material("aker", (0.78, 0.66, 0.32), 0.95),
         "eng": material("eng", (0.44, 0.56, 0.22), 0.95),
         "hoy": material("hoy", (0.62, 0.56, 0.30), 1.0),
-        "gras": material("gras", (0.55, 0.50, 0.22), 1.0, fog=False),
     }
-    # forgrunnens stammer uten dis
-    mats_near = dict(mats)
-    mats_near["bjorkestamme"] = material("bjorkestamme_naer", (0.80, 0.78, 0.72), 0.8, fog=False)
-    mats_near["never"] = material("never", (0.12, 0.11, 0.10), 0.9, fog=False)
-    mats_near["bjorkelauv_naer2"] = material("bjorkelauv_naer2", (0.62, 0.40, 0.08), 0.75, fog=False)
 
     X, Y, Z = terrain_grid()
     cols = ground_colours(X, Y, Z)
@@ -630,12 +562,11 @@ def main():
     rng = np.random.default_rng(7)
     batch = Batch()
     chimney = build_farm(batch, farm_xy[0], farm_xy[1], farm_rot)
-    scatter_trees(batch, rng, [(farm_xy[0], farm_xy[1], 85.0), (cam_xy[0], cam_xy[1], 70.0)])
     batch.build(mats, land, "land")
-
-    fb = Batch()
-    build_foreground(fb, np.random.default_rng(11), cam_pos)
-    fb.build(mats_near, near, "naer")
+    variants = make_variants(mats)
+    count = scatter_trees(rng, [(farm_xy[0], farm_xy[1], 85.0), (cam_xy[0], cam_xy[1], 70.0)], variants, land)
+    print("TRÆR", count)
+    build_foreground(cam_pos, mats, near)
 
     # posisjoner i bildet (0–1, y nedover) til Godot
     def screen(p):
@@ -656,13 +587,15 @@ def main():
     vl.layer_collection.children["forgrunn"].exclude = True
     sc.render.film_transparent = False
     sc.render.filepath = os.path.join(TMP, "bakgrunn_raw.png")
-    bpy.ops.render.render(write_still=True)
+    if "bakgrunn" in ONLY:
+        bpy.ops.render.render(write_still=True)
     # 2) forgrunnen alene, gjennomsiktig
     vl.layer_collection.children["forgrunn"].exclude = False
     vl.layer_collection.children["land"].exclude = True
     sc.render.film_transparent = True
     sc.render.filepath = os.path.join(TMP, "forgrunn_raw.png")
-    bpy.ops.render.render(write_still=True)
+    if "forgrunn" in ONLY:
+        bpy.ops.render.render(write_still=True)
 
     # 3) himmelmasken: bare alfa trengs, så få sampler holder
     vl.layer_collection.children["forgrunn"].exclude = True
@@ -670,7 +603,8 @@ def main():
     sc.cycles.samples = 4
     sc.cycles.use_denoising = False
     sc.render.filepath = os.path.join(TMP, "himmel_raw.png")
-    bpy.ops.render.render(write_still=True)
+    if "himmel" in ONLY:
+        bpy.ops.render.render(write_still=True)
     sky = _load(os.path.join(TMP, "himmel_raw.png"))
     m = 1.0 - sky[..., 3]
     _save(os.path.join(OUT, "himmel.png"), np.dstack([m, m, m, np.ones_like(m)]).astype(np.float32))
@@ -711,8 +645,9 @@ def _box(a, k):
     return (s[n:, n:] - s[:-n, n:] - s[n:, :-n] + s[:-n, :-n]) / (n * n)
 
 
-def kuwahara(rgb, r):
-    """Kuwahara-filter: hvert punkt tar fargen fra det roligste av fire nabofelt (penselflater)."""
+def kuwahara(rgb, r, alpha=None):
+    """Kuwahara-filter: hvert punkt tar fargen fra det roligste av fire nabofelt (penselflater).
+    Med `alpha` (og ferdigmultiplisert rgb) tas alfa fra samme felt, og (rgb, alfa) returneres."""
     lum = rgb @ np.array([0.299, 0.587, 0.114])
     m = _box(rgb, r)
     m2 = _box(lum * lum, r)
@@ -723,6 +658,9 @@ def kuwahara(rgb, r):
     out = np.zeros_like(rgb)
     pv = np.pad(var, r, mode="edge")
     pm = np.pad(m, ((r, r), (r, r), (0, 0)), mode="edge")
+    if alpha is not None:
+        pa = np.pad(_box(alpha, r), r, mode="edge")
+        out_a = np.zeros_like(alpha)
     for dy in (-r, r):
         for dx in (-r, r):
             v = pv[r + dy:r + dy + h, r + dx:r + dx + w]
@@ -730,6 +668,10 @@ def kuwahara(rgb, r):
             take = v < best
             best = np.where(take, v, best)
             out[take] = c[take]
+            if alpha is not None:
+                out_a[take] = pa[r + dy:r + dy + h, r + dx:r + dx + w][take]
+    if alpha is not None:
+        return out, out_a
     return out
 
 
@@ -737,7 +679,13 @@ def post(src, dst, alpha):
     a = _load(src)
     rgb, al = a[..., :3], a[..., 3]
     r = max(1, round(3 * a.shape[0] / 1260))
-    painted = kuwahara(rgb, r)
+    if alpha:
+        # løvet: ferdigmultiplisert, så tomrommet mellom bladene ikke blir svarte flekker; litt finere pensel nær
+        r = max(1, round(2 * a.shape[0] / 1260))
+        pre, al = kuwahara(rgb * al[..., None], r, al)
+        painted = pre / np.maximum(al[..., None], 1e-4)
+    else:
+        painted = kuwahara(rgb, r)
     # lerret: svak, fast struktur
     h, w = al.shape
     yy, xx = np.mgrid[0:h, 0:w]
@@ -750,8 +698,7 @@ def post(src, dst, alpha):
         painted *= vig[..., None]
         al = np.ones_like(al)
     else:
-        # kantene i bladverket mjukes, men fargen under halvgjennomsiktige punkter beholdes
-        al = np.clip(_box(al, 1) * 1.1, 0, 1)
+        al = np.clip(al * 1.15, 0, 1)
     out = np.concatenate([np.clip(painted, 0, 1), al[..., None]], -1).astype(np.float32)
     _save(dst, out)
 

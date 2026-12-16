@@ -1,7 +1,7 @@
 #!/bin/sh
 # Rendrer all Blender-grafikk på nytt (grafikk 1): folk og vindusrammer/knapper.
 # Bruk: sh tools/blender/render_all.sh [folk|ui|bakke|trær|tak|varer|åker|bygg|tittel]
-# «tittel» (hovedmenyens bilde) tar 10–15 min på CPU og kjøres bare når den nevnes.
+# «tittel» (hovedmenyens bilde) tar ca. 15 min på CPU og kjøres bare når den nevnes.
 BLENDER="${BLENDER:-E:/Program Files/Blender Foundation/Blender 5.2/blender.exe}"
 cd "$(dirname "$0")/../.." || exit 1
 what="${1:-alt}"
