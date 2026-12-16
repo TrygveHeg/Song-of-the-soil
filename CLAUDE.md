@@ -71,7 +71,7 @@ tools/
                  build_ground.py (bakketeksturer), build_trees.py (trær og steinblokker), build_roofs.py (tak),
                  build_items.py (varer og kyr), build_fields.py (åker og eng),
                  build_structures.py (hesjer, bro, voller, graver), build_title.py (hovedmenyens tittelbilde),
-                 trees_real.py (hengebjørk og gran med greinverk, never, bladknipper og nålekvister),
+                 trees_real.py (hengebjørk og gran med greinverk, nevertekstur med svarte bånd og lenticeller, bladknipper og nålekvister),
                  render_all.sh [folk|ui|bakke|trær|tak|varer|åker|bygg|tittel]
   sound/         build_sounds.py (alle lydene, numpy → game/assets/sound/)
 docs/          designdokument.md, PORTING.md (arbeidsliste), STATUS.md (oppsummering),

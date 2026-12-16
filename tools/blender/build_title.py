@@ -30,6 +30,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
 PREVIEW = "--preview" in argv
 # --only bakgrunn,forgrunn,himmel: rendrer bare disse lagene på nytt og gjenbruker de andre fra forrige kjøring
+# (--only ingen: bare etterbehandlingen)
 ONLY = set(argv[argv.index("--only") + 1].split(",")) if "--only" in argv else {"bakgrunn", "forgrunn", "himmel"}
 OUT = argv[argv.index("--out") + 1] if "--out" in argv else os.path.join(ROOT, "game", "assets", "title")
 TMP = os.path.join(os.environ.get("TEMP", "/tmp"), "sots_title")
@@ -511,7 +512,7 @@ def main():
     mats = {
         "terreng": material("terreng", vertex=True, rough=0.9, spec=0.1),
         "never": trees.bark_material("never", fogged),
-        "never_naer": trees.bark_material("never_naer"),
+        "never_naer": trees.bark_material("never_naer", band_scale=2.6),
         "granbark": trees.plain_bark_material("granbark", (0.20, 0.17, 0.15), fogged),
         "blad": trees.leaf_material("blad", trees.birch_cluster_texture(), 0.5, fogged),
         "blad_naer": trees.leaf_material("blad_naer", trees.birch_cluster_texture(), 0.5),
@@ -680,9 +681,13 @@ def post(src, dst, alpha):
     rgb, al = a[..., :3], a[..., 3]
     r = max(1, round(3 * a.shape[0] / 1260))
     if alpha:
-        # løvet: ferdigmultiplisert, så tomrommet mellom bladene ikke blir svarte flekker; litt finere pensel nær
-        r = max(1, round(2 * a.shape[0] / 1260))
+        # løvet og stammene nær: ferdigmultiplisert, så tomrommet mellom bladene ikke blir svarte flekker; fin
+        # pensel og litt av det umalte bildet blandet inn, så nevermerkene og kvistene ikke males bort
+        r = max(1, round(1 * a.shape[0] / 1260))
+        a0 = al.copy()
         pre, al = kuwahara(rgb * al[..., None], r, al)
+        pre = 0.7 * pre + 0.3 * rgb * a0[..., None]
+        al = 0.7 * al + 0.3 * a0
         painted = pre / np.maximum(al[..., None], 1e-4)
     else:
         painted = kuwahara(rgb, r)

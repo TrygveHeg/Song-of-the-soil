@@ -90,10 +90,12 @@ def tube(geo, p, r, sides, col_fn, uv_scale=1.0):
     i = np.arange(m - 1)[:, None] * sides + np.arange(sides)[None, :]
     j = np.arange(m - 1)[:, None] * sides + (np.arange(sides)[None, :] + 1) % sides
     faces = np.stack([i, j, j + sides, i + sides], -1).reshape(-1, 4)
-    seg = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
-    circ = 2 * np.pi * max(float(r[0]), 1e-3)
+    ds = np.linalg.norm(np.diff(p, axis=0), axis=1)
+    seg = np.r_[0.0, np.cumsum(ds)]
+    # v måles i lokale omkretser, så teksturen ikke strekkes der røret smalner
+    circ = 2 * np.pi * np.maximum(0.5 * (r[1:] + r[:-1]), 1e-3)
     u = np.tile(np.arange(sides) / sides, m)
-    v = np.repeat(seg / circ * uv_scale, sides)
+    v = np.repeat(np.r_[0.0, np.cumsum(ds / circ)] * uv_scale, sides)
     rel = np.repeat(seg / max(seg[-1], 1e-6), sides)
     geo.add(verts, faces, np.stack([u, v], -1), col_fn(rel))
 
@@ -272,74 +274,106 @@ def spruce_twig_texture(w=128, h=256, seed=3):
 # ---------------------------------------------------------------- materialer
 
 
-def bark_material(name, fog_fn=None):
-    """Never: kremhvit med svarte, liggende lenticeller og flekker; punktfargen sier hvor mørkt det skal være
-    (r = mørk sprukken fot, g = kvist (rødbrun), b = lys)."""
+def birch_bark_texture(size=512, seed=21):
+    """Never som på ekte bjørk: kremhvit med grå skjær, tette korte, liggende lenticeller (mørke streker), og større
+    svarte, uregelmessige flekker – breie på tvers og smale på langs, gjerne flere i et bånd. Sømløs begge veier
+    (u går rundt stammen, v langs den; én rute = én omkrets)."""
+    path = os.path.join(TMP, "never.png")
+    found = [i for i in bpy.data.images if i.filepath_raw == path]
+    if found:
+        return found[0]
+    rng = np.random.default_rng(seed)
+    n = size
+    yy, xx = np.mgrid[0:n, 0:n].astype(float)
+
+    def wrap_d(a, b):
+        d = np.abs(a - b)
+        return np.minimum(d, n - d)
+
+    # grunnfarge: varm hvit med svake grå og rosa skjær i bånd på tvers
+    base = np.ones((n, n, 3)) * np.array([0.90, 0.89, 0.85])
+    k = np.fft.fftfreq(n)
+    def smooth(sigma):
+        g = rng.normal(0, 1, (n, n))
+        f = np.exp(-(k[:, None] ** 2 + k[None, :] ** 2) * (n / sigma) ** 2)
+        r = np.real(np.fft.ifft2(np.fft.fft2(g) * f))
+        return r / (r.std() + 1e-9)
+    tone = smooth(40)
+    base *= (1.0 - 0.06 * np.clip(tone, -2, 2))[..., None]
+    base[..., 0] *= 1.0 + 0.02 * smooth(25)
+    dark = np.zeros((n, n))
+    # lenticeller: mange korte, tynne, liggende streker, noen lyse og noen nesten svarte
+    for _ in range(1100):
+        cx, cy = rng.uniform(0, n, 2)
+        L = rng.uniform(4, 22)
+        Hh = rng.uniform(0.6, 1.6)
+        m = np.exp(-(wrap_d(xx, cx) / L) ** 4 - (wrap_d(yy, cy) / Hh) ** 2)
+        dark = np.maximum(dark, m * rng.uniform(0.35, 0.95))
+    # svarte, fillete flekker og bånd på tvers: kanten er revet opp av fin støy, og innsiden har sprekker
+    rag = smooth(3.0)
+    rag2 = smooth(12.0)
+    for _ in range(24):
+        cx, cy = rng.uniform(0, n, 2)
+        W = rng.uniform(30, 170)
+        Hh = rng.uniform(3.5, 13)
+        dx, dy = wrap_d(xx, cx), wrap_d(yy, cy)
+        shape = (dx / W) ** 2 + (dy / Hh) ** 2 + 0.55 * rag + 0.35 * rag2
+        dark = np.maximum(dark, np.clip((0.9 - shape) * 4.0, 0, 1))
+        # ofte en tynnere stripe eller to like over eller under (bjørka sprekker i bånd)
+        for _k in range(rng.integers(0, 3)):
+            oy = cy + rng.choice([-1, 1]) * rng.uniform(Hh * 1.8, Hh * 4)
+            dy2 = wrap_d(yy, oy)
+            s2 = (dx / (W * rng.uniform(0.4, 0.9))) ** 2 + (dy2 / (Hh * 0.45)) ** 2 + 0.6 * rag
+            dark = np.maximum(dark, np.clip((0.9 - s2) * 4.0, 0, 1) * 0.9)
+    dark = np.clip(dark, 0, 1)
+    # sprekkene i de mørke feltene er grå, ikke helt svarte
+    cracks = np.clip(0.5 + 0.5 * smooth(2.0), 0, 1)
+    black = (np.array([0.06, 0.055, 0.05]) + np.array([0.20, 0.19, 0.18]) * (cracks ** 3)[..., None])
+    rgb = base * (1 - dark[..., None]) + black * dark[..., None]
+    rgba = np.dstack([np.clip(rgb, 0, 1), np.ones((n, n))])
+    # høyde til relieff: de mørke flekkene ligger litt lavere og er grovere
+    return _save_png(path, rgba.astype(np.float32))
+
+
+def bark_material(name, fog_fn=None, band_scale=1.0):
+    """Never fra teksturen (birch_bark_texture); punktfargen sier hvor mørkt det skal være
+    (r = mørk sprukken fot, g = kvist (rødbrun)). band_scale > 1 gjør de mørke båndene høyere, så de overlever
+    malefilteret når stammen bare er noen titalls piksler bred."""
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
     bs = nt.nodes["Principled BSDF"]
-    bs.inputs["Roughness"].default_value = 0.75
+    bs.inputs["Roughness"].default_value = 0.7
     uv = nt.nodes.new("ShaderNodeUVMap")
+    im = nt.nodes.new("ShaderNodeTexImage")
+    im.image = birch_bark_texture()
+    im.interpolation = "Cubic"
     mp = nt.nodes.new("ShaderNodeMapping")
-    mp.inputs["Scale"].default_value = (3.0, 26.0, 1.0)      # liggende striper: tett langs stammen
+    mp.inputs["Scale"].default_value = (1.0, 1.0 / band_scale, 1.0)
     nt.links.new(uv.outputs["UV"], mp.inputs["Vector"])
-    nz = nt.nodes.new("ShaderNodeTexNoise")
-    nz.inputs["Scale"].default_value = 2.0
-    nz.inputs["Detail"].default_value = 3.0
-    nz.inputs["Roughness"].default_value = 0.7
-    nt.links.new(mp.outputs["Vector"], nz.inputs["Vector"])
-    ramp = nt.nodes.new("ShaderNodeValToRGB")
-    ramp.color_ramp.elements[0].position = 0.66
-    ramp.color_ramp.elements[0].color = (*lin((0.86, 0.85, 0.80)), 1)
-    ramp.color_ramp.elements[1].position = 0.70
-    ramp.color_ramp.elements[1].color = (*lin((0.07, 0.06, 0.06)), 1)
-    nt.links.new(nz.outputs["Fac"], ramp.inputs["Fac"])
-    # store, uregelmessige svarte flekker (der greiner har falt av)
-    mp2 = nt.nodes.new("ShaderNodeMapping")
-    mp2.inputs["Scale"].default_value = (1.2, 4.0, 1.0)
-    nt.links.new(uv.outputs["UV"], mp2.inputs["Vector"])
-    nz2 = nt.nodes.new("ShaderNodeTexNoise")
-    nz2.inputs["Scale"].default_value = 1.6
-    nz2.inputs["Detail"].default_value = 2.0
-    nt.links.new(mp2.outputs["Vector"], nz2.inputs["Vector"])
-    r2 = nt.nodes.new("ShaderNodeValToRGB")
-    r2.color_ramp.elements[0].position = 0.70
-    r2.color_ramp.elements[0].color = (1, 1, 1, 1)
-    r2.color_ramp.elements[1].position = 0.74
-    r2.color_ramp.elements[1].color = (*lin((0.10, 0.09, 0.09)), 1)
-    nt.links.new(nz2.outputs["Fac"], r2.inputs["Fac"])
-    mul = nt.nodes.new("ShaderNodeMix")
-    mul.data_type = "RGBA"
-    mul.blend_type = "MULTIPLY"
-    mul.inputs["Factor"].default_value = 1.0
-    nt.links.new(ramp.outputs["Color"], mul.inputs["A"])
-    nt.links.new(r2.outputs["Color"], mul.inputs["B"])
-    # punktfargen: mørk fot og rødbrune kvister
+    nt.links.new(mp.outputs["Vector"], im.inputs["Vector"])
     vc = nt.nodes.new("ShaderNodeVertexColor")
     vc.layer_name = "farge"
     sep = nt.nodes.new("ShaderNodeSeparateColor")
     nt.links.new(vc.outputs["Color"], sep.inputs["Color"])
     dark = nt.nodes.new("ShaderNodeMix")
     dark.data_type = "RGBA"
-    dark.inputs["B"].default_value = (*lin((0.18, 0.16, 0.15)), 1)
+    dark.inputs["B"].default_value = (*lin((0.16, 0.14, 0.13)), 1)
     nt.links.new(sep.outputs["Red"], dark.inputs["Factor"])
-    nt.links.new(mul.outputs["Result"], dark.inputs["A"])
+    nt.links.new(im.outputs["Color"], dark.inputs["A"])
     twig = nt.nodes.new("ShaderNodeMix")
     twig.data_type = "RGBA"
     twig.inputs["B"].default_value = (*lin((0.26, 0.15, 0.11)), 1)
     nt.links.new(sep.outputs["Green"], twig.inputs["Factor"])
     nt.links.new(dark.outputs["Result"], twig.inputs["A"])
     nt.links.new(twig.outputs["Result"], bs.inputs["Base Color"])
-    # lett relieff i neveren
     bump = nt.nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 0.25
-    nt.links.new(nz.outputs["Fac"], bump.inputs["Height"])
+    bump.inputs["Strength"].default_value = 0.35
+    nt.links.new(im.outputs["Color"], bump.inputs["Height"])
     nt.links.new(bump.outputs["Normal"], bs.inputs["Normal"])
     if fog_fn:
         fog_fn(m, bs.outputs[0])
     return m
-
 
 def plain_bark_material(name, colour, fog_fn=None):
     """Grå-brun bark (gran): enkel farge med litt støy."""
@@ -416,7 +450,7 @@ def birch(seed, height=16.0, detail=1.0, leaves=1.0):
     trunk_r[:3] *= np.array([1.25, 1.12, 1.05])
 
     def trunk_col(rel):
-        foot = np.clip((0.16 - rel) / 0.12, 0, 1)                      # mørk, sprukken fot
+        foot = np.clip((0.09 - rel) / 0.07, 0, 1)                      # mørk, sprukken fot
         top = np.clip((rel - 0.85) / 0.15, 0, 1) * 0.6                   # rødbrun topp
         return np.stack([foot, top, np.zeros_like(rel)], 1)
 
