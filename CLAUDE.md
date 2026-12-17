@@ -40,7 +40,8 @@ core/          Ren C++17, ingen Godot-avhengighet. All simulering og kartgenerer
                  settlement_fishrack.cpp (hjell og tørrfisk, M48), settlement_charcoal.cpp (kolmile og tjære, M49),
                  settlement_book.cpp (krønike og gårdsnavn, M50), settlement_sickness.cpp (sykdom og farsott, M51),
                  settlement_predators.cpp (ulv og bjørn, M52), settlement_skills.cpp (ferdigheter, M53), settlement_odel.cpp (odel og kår, M54),
-                 settlement_refit.cpp (ombygging av ferdige bygg, v0.86), settlement_holiday.cpp (høytider, M55)
+                 settlement_refit.cpp (ombygging av ferdige bygg, v0.86), settlement_holiday.cpp (høytider, M55),
+                 settlement_float.cpp (fløting og lense, M56)
   tools/         mapgen_cli.cpp – genererer kart fra kommandolinjen og skriver PPM-bilder
   tests/         test_core.cpp (kart) og test_sim.cpp (M3–M18) – enkle tester uten rammeverk (ctest)
 extension/     GDExtension: tynt lag mellom core og Godot
@@ -80,6 +81,7 @@ game/          Godot-prosjektet (åpne game/project.godot)
                  odel_test.gd – eier, arving, kårstue og arveregel (M54), headless
                  refit_test.gd – «Improve …» legger steingjerde til en ferdig åker (v0.86), headless
                  holiday_test.gd – sankthans og jul i klokka, høytidene i tinget (M55), headless
+                 float_test.gd – lense ved elva, «Float the logs» på hogsten, stokker driver til lensa (M56), headless
 prototype/     mapgen.py – Python-referanse for kartgeneratoren (fasit for formlene)
 tools/
   blender/       build_people.py (folkeatlas), build_ui.py (vindusramme og knapper),
@@ -177,7 +179,8 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M52 (rovdyr): ferdig – ulve- og bjørnetrykk per dal, angrep på dyr på beite, budeie/hund/ulvegrav verner, jegerne feller rovdyr.
 - M53 (ferdigheter): ferdig – seks ferdigheter som øves, gjør arbeidet raskere, arves delvis og styrer hvem som får arbeidsplassen.
 - M54 (odel og kår): ferdig – arving per hus, generasjonsskifte, kårfolk og kårstue.
-- M55 (høytider): ferdig – jul med juleøl, sankthans med bål, slåttegilde; fridager og humør, fattig jul. Neste: M56–M57 i `docs/SPEK-M46-M57.md`.
+- M55 (høytider): ferdig – jul med juleøl, sankthans med bål, slåttegilde; fridager og humør, fattig jul.
+- M56 (fløting): ferdig – hogsten fløter tømmeret i vårflommen, stokkene driver nedover, lensa fanger dem. Neste: M57 i `docs/SPEK-M46-M57.md`.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -557,6 +560,16 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   hendelser 63 `HolidayStarted` (a = slag) og 64 `PoorHoliday` (i krøniken), `bonfire_spot()`. Extension: kalenderen `holiday`,
   `get_holidays()` (`on/today/mood/bonfire/…`), `set_holidays_on(bits)`. GDScript: klokka får «Yule – », `_holiday_checks` i tinget
   (`HOLIDAY_NAMES`/`set_holiday`), `buildings_layer._draw_yule_lights`/`_draw_bonfire`, `VillageBook.K_POOR_YULE`. Test: `tests/holiday_test.gd`. Lagringsformat 48.
+  M56: `settlement_float.cpp` – `float_recv_` (avledet i `start`/`load` med `compute_float_receivers`: bredde først fra utløpene,
+  -2 = ut av dalen), `floatable(tile)` (elv med `flow ≥ float_min_flow` og vei ut), `floating_` (`FloatGroup` {rute, antall, tap},
+  lagres, hashes; telles i `goods_in_world(Timber)`), `float_season_` (`float_day` i `new_day` etter `fish_rack_day`; testene styrer
+  den med `debug_set_float_season`, gjelder fra neste dag), `float_tick` (i `step` etter `fire_tick`), `boom_catching`. Typer har
+  `floats` (tømmerhogst) og `boom` (`lense` nr. 45, `boom_ok`: fløtingsvann innen `boom_bank`); bygg har `float_logs` (lagres, hashes,
+  `command_set_float`/`CommandKind::SetFloat`). `job_deliver` sender tømmer til elva via `job_drop_logs` (`JobKind::DropLogs`, sist);
+  `job_boom` (lensearbeideren henter stokker på bakken). Hendelse 65 `FloatingDone` (a = kom fram, b = tapt). Extension:
+  `set_float_logs`, `get_floating()` (Vector3i), `get_float_info()`, `debug_float_logs`, `debug_set_float_season`, `is_floatable`;
+  bygg `float_logs/float_ok/boom`. GDScript: `float_button`, `_update_float_button`, `float_line`, `buildings_layer._draw_floating`/
+  `_draw_boom`. Test: `tests/float_test.gd`. Lagringsformat 49.
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
   `kat:<nøkkel>` (`CATEGORY_COLORS`, navnene fra `overlay_names(o)`). `OverlayStyle.material(o, navn)` og `fill_legend(legend, o, navn)`.
   Kodelag må ha `hi` = antall kategorier − 1.

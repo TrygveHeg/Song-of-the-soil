@@ -395,6 +395,12 @@ korn trekkes; fattig jul gir minus; av i tinget gir ingen høytid.
 Stokkene tegnes som små brune streker langs elva. Tester: stokker kommer fram til lensa; uten lense tapes de; ingen
 fløting om vinteren; regnskapet går opp (tap føres).
 
+*Ferdig (v0.88). Avvik: `float_min_flow` er 4, ikke 60 – de fleste daler har bare bekker (høyst 5–10), og med 60 kunne nesten
+ingen fløte; lensa står på elvebredden (innen 3 ruter fra fløtingsvannet, ikke over elva som en bro) og fanger stokkene i
+vannrutene innen 3 + 4 ruter; mottakerne går fra utløpene (hav eller kanten av dalen) oppover gjennom elv og innsjø, så
+stokkene driver også over innsjøer; tapet regnes uten tilfeldighet (2 % per 100 ruter som akkumulert brøk); hendelsen er 65
+og lagringsformatet 49; vårflommen krever døgntemperatur over 0 °C i stedet for synkende snødybde.*
+
 ---
 
 ## M57 – Vintervei

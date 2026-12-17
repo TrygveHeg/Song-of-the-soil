@@ -362,6 +362,7 @@ void Settlement::new_day() {
     sickness_day();   // M51
     predator_day();   // M52
     fish_rack_day();   // M48
+    float_day();       // M56
     if (day_of_year() == 0) tar_day();   // M49
     old_age_day();
     pair_day();

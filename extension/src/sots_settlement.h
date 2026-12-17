@@ -129,6 +129,12 @@ public:
     void debug_add_goods(int good, int n);                  // M42: varer rett i lageret (tester)
     Dictionary get_holidays() const;                        // M55
     void set_holidays_on(int bits);                         // M55: 1 jul, 2 sankthans, 4 slåttegilde
+    void set_float_logs(int id, bool on);                   // M56: hogsten fløter tømmeret (kommando)
+    Array get_floating() const;                             // M56: [Vector3i(x, y, stokker)] i elva
+    Dictionary get_float_info() const;                      // M56: season, floating, arrived, lost
+    void debug_float_logs(int x, int y, int n);             // M56: bare for tester
+    void debug_set_float_season(bool on);
+    bool is_floatable(int x, int y) const;
     void set_heir_rule(int rule);                           // M54: 0 eldste barn, 1 eldste sønn
     int get_heir_rule() const;
     void set_policy(int policy);                            // M40: 0 ingen, 1 dugnad, 2 fattigkasse, 3 kirkeplikt

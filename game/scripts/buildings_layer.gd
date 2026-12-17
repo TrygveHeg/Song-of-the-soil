@@ -116,6 +116,7 @@ var _weather := "dry"
 var _year := 0
 var _holiday := ""                   # M55: dagens høytid ("Yule", "Midsummer" …)
 var _bonfire := Vector2i(-1, -1)     # M55: bålplassen ved sankthans
+var _floating: Array = []            # M56: [Vector3i(x, y, stokker)] i elva
 var map_size := Vector2.ZERO   # settes av dalvisningen (for værsløret)
 var _veil: Node2D
 
@@ -142,6 +143,7 @@ func refresh(s: SotsSettlement) -> void:
 	_weather = s.get_weather()["weather"]
 	_year = int(s.get_calendar()["year"])
 	_holiday = String(s.get_calendar().get("holiday", ""))
+	_floating = s.get_floating()
 	if _holiday == "Midsummer" and _bonfire.x < 0:
 		_bonfire = s.get_holidays()["bonfire"]
 	queue_redraw()
@@ -164,6 +166,28 @@ func _draw() -> void:
 				_draw_yule_lights(b)
 	if _holiday == "Midsummer" and _bonfire.x >= 0:
 		_draw_bonfire(Vector2(_bonfire) + Vector2(0.5, 0.5))
+	for f in _floating:   # M56: stokker som driver i elva
+		_draw_floating(Vector2(f.x, f.y), f.z)
+
+
+## M56: små brune stokker på skrå i elveruta (høyst fem)
+func _draw_floating(t: Vector2, n: int) -> void:
+	const OFF := [Vector2(0.5, 0.5), Vector2(0.25, 0.3), Vector2(0.72, 0.68), Vector2(0.3, 0.75), Vector2(0.7, 0.25)]
+	for k in mini(n, 5):
+		var c: Vector2 = t + OFF[k]
+		var d := Vector2(0.32, 0.12 if (k % 2) == 0 else -0.12)
+		draw_line(c - d, c + d, Color(0.3, 0.2, 0.11), 0.13)
+		draw_line(c - d * 0.9, c + d * 0.9, Color(0.55, 0.4, 0.24), 0.07)
+
+
+## M56: lensa – plankebrygge med stolper og en kjede av stokker ut i elva
+func _draw_boom(r: Rect2) -> void:
+	draw_rect(r.grow(-0.1), Color(0.42, 0.31, 0.19))
+	for k in int(r.size.x * 3):
+		var x := r.position.x + 0.1 + (k + 0.5) * (r.size.x - 0.2) / (r.size.x * 3)
+		draw_line(Vector2(x, r.position.y + 0.12), Vector2(x, r.end.y - 0.12), Color(0.33, 0.24, 0.14), 0.03)
+	for c in [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]:
+		draw_circle(c.lerp(r.get_center(), 0.12), 0.12, Color(0.25, 0.18, 0.1))
 
 
 ## M55: gult skjær i vinduene langs langveggene
@@ -294,6 +318,8 @@ func _draw_building(b: Dictionary) -> void:
 				_draw_tar_kiln(b, r)
 			"hjell":   # M48
 				_draw_fish_rack(b, r)
+			"lense":   # M56
+				_draw_boom(r)
 			"ulvegrav":   # M52: steinsatt grav med et lokk av kvister
 				draw_rect(r.grow(-0.15), STONE)
 				draw_rect(r.grow(-0.4), Color(0.1, 0.08, 0.06))

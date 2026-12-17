@@ -56,6 +56,7 @@ Personnavn og patronymer (Olavsson, Olavsdotter) er norske.
 | utforskerbu | Explorer's hut | gravplass | Graveyard |
 | kvernhus | Watermill | sagbruk | Sawmill |
 | malmgrop | Ore pit | blesterovn | Bloomery |
+| lense | Log boom | kårstue | Retirement cottage |
 
 Oppgraderinger: Roof over, Sawhorse, Loft room, Dairy, Double millstones, Frame saw, Second loom, Two boats,
 Tower and bell. Byggevalg: Foundation, Stone walls, Two storeys, Plank cladding, Manure cellar, Manure pit,
@@ -109,6 +110,8 @@ Eye colour (dark/fair/red hair, brown/blue eyes).
 | frostfri | frost-free |
 | brakk / sådd / moden | fallow / sown / ripe |
 | fiskebank / gyteplass | fishing bank / spawning ground |
+| fløting / fløte tømmeret | log driving / float the logs |
+| jul / sankthans / slåttegilde / juleøl | Yule / Midsummer bonfire / Haymaking feast / Yule ale |
 
 Dødsårsaker: hunger, cold, hunger and cold, old age, moved away, avalanche, landslide, rockfall.
 Retninger: north, northeast, east, southeast, south, southwest, west, northwest.

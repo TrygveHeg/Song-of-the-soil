@@ -173,6 +173,7 @@ var start_zoom := Vector2(0.8, 0.8)
 var edge_buttons := {}                      # retning → Button
 var home_button: Button
 var buy_cow_button: Button                   # M21
+var float_button: Button                     # M56: hogsten fløter tømmeret
 var graves_button: Button                     # livshistorie: de gravlagte på gravplassen
 var refit_button: MenuButton                  # v0.86: bygg om (legg til valg)
 var _refit_bits: Array = []                   # valgbitene i refit_button-menyen
@@ -390,6 +391,15 @@ func _ready() -> void:
 			settlement.buy_cow(_selected_building))
 	$UI/Building/VBox/Actions.add_child(buy_cow_button)
 	$UI/Building/VBox/Actions.move_child(buy_cow_button, $UI/Building/VBox/Actions/Gap.get_index())
+	float_button = Button.new()   # M56: fløting fra tømmerhogsten
+	float_button.visible = false
+	float_button.focus_mode = Control.FOCUS_NONE
+	float_button.pressed.connect(func():
+		if settlement != null and _selected_building >= 0:
+			var fb: Dictionary = settlement.get_buildings()[_selected_building]
+			set_float_logs(_selected_building, not fb.get("float_logs", false)))
+	$UI/Building/VBox/Actions.add_child(float_button)
+	$UI/Building/VBox/Actions.move_child(float_button, $UI/Building/VBox/Actions/Gap.get_index())
 	refit_button = MenuButton.new()   # v0.86: legg til et byggevalg på et ferdig bygg
 	refit_button.text = "Improve …"
 	refit_button.visible = false
@@ -1151,7 +1161,7 @@ func _on_demolish() -> void:
 const BUILD_CATEGORIES := [
 	["Homes and storage", ["lager", "tommerhus", "vaningshus", "vedskjul", "kornlave", "stabbur", "karstue", "kirke", "skolestue", "tingstue"]],
 	["Food and animals", ["aker", "potetaker", "linaker", "slatteng", "hesje", "fjos", "sauefjos", "geitefjos", "grisehus", "stall", "seter", "fiskebu", "naust", "hjell", "jegerbu", "kvernhus"]],
-	["Raw materials", ["tommerhogst", "steinbrudd", "sagbruk", "kolmile", "tjarebrenneri", "malmgrop", "blesterovn", "smie", "vevstue", "utforskerbu", "skjerp"]],
+	["Raw materials", ["tommerhogst", "lense", "steinbrudd", "sagbruk", "kolmile", "tjarebrenneri", "malmgrop", "blesterovn", "smie", "vevstue", "utforskerbu", "skjerp"]],
 	["Travel and protection", ["bro", "flomvoll", "skredvoll", "bronn", "urtebu", "ulvegrav", "handelsbu"]],
 ]
 const BUILD_HELP := {
@@ -1170,6 +1180,7 @@ const BUILD_HELP := {
 	"tjarebrenneri": "Tar kiln: 5 timber become 1 tar in three days. Needs pine forest around it. Tar makes roofs last longer and boats catch more, and sells well.",
 	"hjell": "Drying rack: fish hung here in late winter dries in the wind into stockfish (2 fish make 1). Stockfish never rots and sells well. Needs open ground.",
 	"ulvegrav": "Wolf pit: a deep pit with a stone lining. Animals grazing within 80 tiles are safer from wolves and bears (+30 % protection).",
+	"lense": "Log boom: stands on the bank of a big river and catches the logs floating down in the spring flood. Its worker carries them to store. Woodcutter's camps near the river can float their logs down to it.",
 	"karstue": "Retirement cottage: when the heir marries and takes over the farm, the old couple move here (within 20 tiles of the farm). With their own cottage and enough food they are content; without one they live on as lodgers and grumble.",
 	"urtebu": "Herb hut: the wise woman keeps herbs here. Sick people living within 60 tiles get milder sickness and recover faster.",
 	"bronn": "Well: water close by when a house catches fire, and clean water – no dysentery in summer for houses near a well. Without water nearby, people can only beat the flames with spruce branches.",
@@ -1555,6 +1566,38 @@ static func option_label(bit: int, t: Dictionary) -> String:
 
 
 ## v0.86: «Being improved: Stone fence – stone 10/16, work 40 %»
+## M56: fløting – knappen i byggvinduet til tømmerhogsten
+func _update_float_button(b: Dictionary) -> void:
+	float_button.visible = b["state"] == "ferdig" and b.has("float_logs")
+	if not float_button.visible:
+		return
+	var on: bool = b["float_logs"]
+	float_button.text = "Stop log driving" if on else "Float the logs"
+	float_button.disabled = not on and not b.get("float_ok", false)
+	float_button.tooltip_text = ("The cutters carry the logs to the store again" if on
+		else "In the spring flood the cutters carry the logs to the river, and they float down to a log boom"
+		if b.get("float_ok", false) else "No river big enough for log driving within 20 tiles")
+
+
+func set_float_logs(id: int, on: bool) -> void:
+	if settlement == null:
+		return
+	settlement.set_float_logs(id, on)   # kommando: gjelder fra neste tick
+
+
+## M56: linja om fløting for hogsten og lensa
+static func float_line(b: Dictionary, info: Dictionary) -> String:
+	var season: bool = info.get("season", false)
+	var n := int(info.get("floating", 0))
+	if b.get("boom", false) and b["state"] == "ferdig":
+		return "Log driving: %s – %d logs in the river, %d reached the boom, %d lost this time" % [
+			"the river is running" if season else "waiting for the spring flood", n, int(info.get("arrived", 0)), int(info.get("lost", 0))]
+	if b.get("float_logs", false):
+		return "Log driving: %s (%d logs in the river)" % [
+			"the logs go to the river" if season else "the logs go to store until the spring flood", n]
+	return ""
+
+
 static func refit_line(b: Dictionary, t: Dictionary) -> String:
 	var names: Array[String] = []
 	for opt in PLAN_OPTIONS:
@@ -2914,6 +2957,10 @@ func _update_building_panel() -> void:
 	if chosen != "":
 		lines.append("Built with: " + chosen)
 	_update_refit_button(b)
+	_update_float_button(b)
+	var fl := float_line(b, settlement.get_float_info())   # M56
+	if fl != "":
+		lines.append(fl)
 	if int(b.get("refit", 0)) != 0:   # v0.86: ombygging
 		lines.append(refit_line(b, _types.get(b["type"], {})))
 	if b["state"] == "ferdig":

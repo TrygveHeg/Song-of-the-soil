@@ -9539,6 +9539,123 @@ static void test_m55_holidays() {
     }
 }
 
+// M56: fløting – mottakerne nedover elva, stokker uten lense går tapt, lensa fanger dem, ingen drift utenfor
+// fløtingstida, hoggerne bærer stokkene til elva, regnskapet går opp og lagring beholder stokkene i elva
+static std::vector<BuildingType> m56_types() {
+    std::vector<BuildingType> v = default_building_types();
+    for (BuildingType& t : v)
+        if (t.id == "tommerhogst") t.floats = true;
+    BuildingType b = v[0];
+    for (const BuildingType& o : v) if (o.id == "tommerhogst") b = o;
+    b.id = "lense"; b.name = "lense"; b.floats = false; b.boom = true; b.walkable = true;
+    b.w = b.min_w = b.max_w = 2; b.h = b.min_h = b.max_h = 2; b.cost_timber = 6; b.slots = 1; b.radius = 8; b.options = 0;
+    v.push_back(b);
+    return v;
+}
+
+static void test_m56_floating() {
+    PeopleData d = test_people_data();
+    SettlementParams p = river_params();
+    p.start_goods = {30, 40, 900, 0, 0, 0};
+    Valley base = river_valley(80.f);
+    for (int y = 20; y <= 36; ++y)   // skog vest for elva
+        for (int x = 44; x <= 54; ++x)
+            if ((x + y) % 2 == 0) { base.objects(x, y) = make_object(kOConifer, 5); base.vegetation(x, y) = kVConifer; }
+    auto v = share(base);
+    const int W = v->w;
+    {
+        // Uten lense: stokkene driver nordover ut i havet og er tapt
+        auto s = std::make_unique<Settlement>(v, d, m56_types(), 5, p);
+        CHECK(s->start(30, 40));
+        CHECK(s->floatable(30 * W + 61));
+        CHECK(!s->floatable(30 * W + 30));
+        int t = 30 * W + 61, n = 0;
+        while (t >= 0 && n < 200) { t = s->float_receiver(t); ++n; }
+        CHECK(t == -2 && n < 40);   // nordover til havet
+        s->debug_float_logs(30 * W + 61, 20);
+        CHECK(s->floating_count() == 20);
+        for (int k = 0; k < 300; ++k) s->step();   // ingen fløtingstid: stokkene ligger fast
+        CHECK(s->floating_count() == 20);
+        CHECK(s->books_ok());
+        s->debug_set_float_season(true);
+        run_days(*s, 1);
+        s->step();
+        CHECK(s->float_season());
+        for (int k = 0; k < 100; ++k) s->step();
+        CHECK(s->floating_count() == 0);
+        CHECK(s->books_ok());
+        s->take_events();
+        s->debug_set_float_season(false);
+        run_days(*s, 2);
+        bool done = false;
+        for (const Event& e : s->take_events())
+            if (e.kind == EventKind::FloatingDone && e.a == 0 && e.b == 20) done = true;
+        CHECK(done);
+    }
+    {
+        // Med lense ved y 15: stokkene kommer fram og bæres til lageret av lensearbeideren
+        auto s = std::make_unique<Settlement>(v, d, m56_types(), 5, p);
+        CHECK(s->start(30, 40));
+        const int lense = s->type_index("lense");
+        CHECK(lense >= 0);
+        CHECK(!s->can_place(lense, 30, 30));   // langt fra elva
+        CHECK(s->can_place(lense, 58, 14));
+        const int boom = make_sized(*s, "lense", 58, 14, 2, 2, 1);
+        CHECK(boom >= 0);
+        if (boom < 0) return;
+        const int store = make_sized(*s, "lager", 40, 12, 6, 6, 0);
+        CHECK(store >= 0);
+        const int timber0 = s->stock_total();
+        s->debug_set_float_season(true);
+        run_days(*s, 1);
+        s->step();
+        s->debug_float_logs(30 * W + 61, 20);
+        // Lagring med stokker i elva
+        {
+            const std::vector<uint8_t> bytes = s->save();
+            std::string err;
+            auto a = Settlement::load(v, test_people_data(), m56_types(), p, bytes.data(), bytes.size(), &err);
+            CHECK(a != nullptr);
+            if (a) {
+                CHECK(a->floating_count() == 20 && a->float_season());
+                CHECK(a->state_hash() == s->state_hash());
+            }
+        }
+        for (int k = 0; k < 40; ++k) s->step();
+        CHECK(s->floating_count() == 0);
+        int ground = 0;
+        for (auto& [tile, c] : s->ground_items()) ground += c;
+        CHECK(ground >= 19);   // nesten alle kom fram (2 % per 100 ruter)
+        CHECK(s->books_ok());
+        for (int k = 0; k < 3000; ++k) s->step();
+        CHECK(s->stock_total() >= timber0 + 19);   // lensearbeideren bærer dem til lageret
+        CHECK(s->books_ok());
+    }
+    {
+        // Hoggerne bærer stokkene til elva i fløtingstida
+        auto s = std::make_unique<Settlement>(v, d, m56_types(), 5, p);
+        CHECK(s->start(30, 40));
+        const int boom = make_sized(*s, "lense", 58, 14, 2, 2, 1);
+        const int hogst = make_sized(*s, "tommerhogst", 50, 28, 2, 2, 3);
+        CHECK(boom >= 0 && hogst >= 0);
+        if (hogst < 0) return;
+        CHECK(s->float_ok(s->buildings()[hogst]));
+        s->command_set_float(hogst, true);
+        s->debug_set_float_season(true);
+        run_days(*s, 1);
+        s->step();
+        CHECK(s->buildings()[hogst].float_logs);
+        bool dropped = false;
+        for (int k = 0; k < 3000 && !dropped; ++k) {
+            s->step();
+            for (int id = 0; id < static_cast<int>(s->people().size()); ++id)
+                if (s->agents()[id].job.kind == JobKind::DropLogs) dropped = true;
+        }
+        CHECK(dropped);
+        CHECK(s->books_ok());
+    }
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -9721,6 +9838,7 @@ int main() {
     test_m53_skills();
     test_m54_odel();
     test_m55_holidays();
+    test_m56_floating();
     test_refit();
     test_m45_more();
     test_manure_from_barn();

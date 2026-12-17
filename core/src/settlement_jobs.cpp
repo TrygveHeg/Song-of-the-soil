@@ -300,6 +300,7 @@ void Settlement::job_failed(int id) {
 bool Settlement::job_deliver(int id) {
     Agent& a = agents_[id];
     if (a.carry_good == Good::Grass) return deliver_grass(id);   // M10: gras lagres aldri
+    if (a.carry_good == Good::Timber && job_drop_logs(id)) return true;   // M56: fløtingstid – stokkene til elva
     const int units = a.carry * goods_[gi(a.carry_good)].weight;
     int s = nearest_store(a.x, a.y, a.carry_good, units, false);
     if (s < 0) {  // ingen lager med plass: tømmer legges fra seg, annet bæres til det blir plass
@@ -385,6 +386,7 @@ bool Settlement::choose_job(int id) {
                      : t.mill                    ? job_mill(id, wp) || job_from_stack(id)   // M26: full stakk: bær selv
                      : t.cows_capacity > 0       ? job_barn(id, wp)
                      : t.explorer                ? job_explore(id, wp)
+                     : t.boom                    ? job_boom(id, wp)   // M56
                                                  : job_woodcutter(id, wp);
         if (found) return true;
     }
@@ -728,6 +730,9 @@ void Settlement::arrive(int id) {
         }
         case JobKind::FightFire:   // M47
             arrive_fire(id);
+            return;
+        case JobKind::DropLogs:    // M56
+            arrive_drop_logs(id);
             return;
         case JobKind::HangFish:      // M48
         case JobKind::TakeDownFish:

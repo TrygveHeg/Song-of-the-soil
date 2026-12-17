@@ -9,7 +9,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 48;  // M55: høytider
+constexpr uint32_t kSaveVersion = 49;  // M56: fløting
 // 38: M46 mål og scenario
 // 37: v0.68: tomtas form (maske); v0.69: påbygg; M45: byggevalg
                                        // 33:  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
@@ -125,6 +125,7 @@ void put_building(ByteWriter& w, const Building& b) {
     w.i32(b.mill_extra_stock); w.i32(b.mill_extra_reserved); w.i32(b.kiln_left); w.i64(b.kiln_idle_from);   // M49 (versjon 41)
     w.i32(b.tar); w.i32(b.tar_reserved); w.u8(b.boat_tarred ? 1 : 0); w.f32(b.boat_acc);
     w.i32(b.farm_name); w.i32(b.farm_prefix);   // M50 (versjon 42)
+    w.u8(b.float_logs ? 1 : 0);   // M56 (versjon 49)
     w.i32(b.refit);   // v0.86 (versjon 47)
     for (int k = 0; k < 3; ++k) { w.i32(b.refit_need[k]); w.i32(b.refit_got[k]); w.i32(b.refit_reserved[k]); }
     w.i32(b.refit_units); w.i32(b.refit_work); w.i32(b.refit_done); w.i32(b.refit_working);
@@ -369,6 +370,9 @@ std::vector<uint8_t> Settlement::save() const {
     w.u8(heir_rule_);   // M54 (versjon 46)
     w.u8(holidays_on_); w.u8(holiday_today_); w.i32(holiday_mood_); w.i32(holiday_mood_hold_);   // M55 (versjon 48)
     w.u8(yule_ale_ ? 1 : 0); w.u8(yule_poor_ ? 1 : 0); w.i32(feast_year_);
+    w.u8(float_season_ ? 1 : 0); w.i32(float_arrived_); w.i32(float_lost_);   // M56 (versjon 49)
+    w.u64(floating_.size());
+    for (const FloatGroup& g : floating_) { w.i32(g.tile); w.i32(g.count); w.f32(g.lost_acc); }
     // Livshistorie (versjon 25): JobKind-tellere, varer, bygging, strekning og hendelser per person
     w.u32(static_cast<uint32_t>(logs_.size()));
     for (const PersonLog& lg : logs_) {
@@ -521,6 +525,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
             b.farm_name = br.i32(); b.farm_prefix = br.i32();
             if (b.farm_name < -1 || b.farm_name >= 5 * 16 || b.farm_prefix < 0 || b.farm_prefix > 6) br.fail();
         }
+        if (version >= 49) b.float_logs = br.u8() != 0;   // M56
         if (version >= 47) {   // v0.86: ombygging
             b.refit = br.i32();
             for (int k = 0; k < 3; ++k) { b.refit_need[k] = br.i32(); b.refit_got[k] = br.i32(); b.refit_reserved[k] = br.i32(); }
@@ -649,6 +654,20 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
         if (s->holiday_today_ > 3 || s->holiday_mood_ < -100 || s->holiday_mood_ > 100 || s->holiday_mood_hold_ < 0)
             return fail("bad holidays");
     }
+    if (version >= 49) {   // M56: fløting
+        s->float_season_ = r.u8() != 0;
+        s->float_arrived_ = r.i32();
+        s->float_lost_ = r.i32();
+        const uint64_t n = r.u64();
+        if (n > r.left() / 12) return fail("bad floating");
+        const int cells = s->v_->w * s->v_->h;
+        for (uint64_t k = 0; k < n && r.ok(); ++k) {
+            FloatGroup g;
+            g.tile = r.i32(); g.count = r.i32(); g.lost_acc = r.f32();
+            if (g.tile < 0 || g.tile >= cells || g.count < 0 || !(g.lost_acc >= 0.f && g.lost_acc < 2.f)) return fail("bad floating");
+            s->floating_.push_back(g);
+        }
+    }
     s->chronicle_seen_ = s->events_.size();   // hendelsene som venter, er alt i krøniken
     if (version < 42) {   // M50: eldre bygder får gårdsnavn på husene og en krønike som begynner med grunnleggelsen
         s->chronicle_.push_back({0, EventKind::Founded, static_cast<int>(s->founders_.people.size()),
@@ -765,6 +784,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     if (stale_valley) s->rebase_valley();
     s->block_footprints();   // spilletest: kornlåve og stabbur var gåbare før
     s->rebuild_fish_rack_reservations();   // M48
+    s->compute_float_receivers();          // M56
     s->pf_ = std::make_unique<Pathfinder>(s->cost_, s->min_cost_);
     s->active_search_ = -1;
     s->init_hazards();   // M17: farelagene hører til dalen

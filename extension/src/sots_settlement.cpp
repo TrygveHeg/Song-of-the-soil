@@ -140,6 +140,12 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("set_heir_rule", "rule"), &SotsSettlement::set_heir_rule);
     ClassDB::bind_method(D_METHOD("get_holidays"), &SotsSettlement::get_holidays);   // M55
     ClassDB::bind_method(D_METHOD("set_holidays_on", "bits"), &SotsSettlement::set_holidays_on);
+    ClassDB::bind_method(D_METHOD("set_float_logs", "id", "on"), &SotsSettlement::set_float_logs);   // M56
+    ClassDB::bind_method(D_METHOD("get_floating"), &SotsSettlement::get_floating);
+    ClassDB::bind_method(D_METHOD("get_float_info"), &SotsSettlement::get_float_info);
+    ClassDB::bind_method(D_METHOD("debug_float_logs", "x", "y", "n"), &SotsSettlement::debug_float_logs);
+    ClassDB::bind_method(D_METHOD("debug_set_float_season", "on"), &SotsSettlement::debug_set_float_season);
+    ClassDB::bind_method(D_METHOD("is_floatable", "x", "y"), &SotsSettlement::is_floatable);
     ClassDB::bind_method(D_METHOD("get_heir_rule"), &SotsSettlement::get_heir_rule);
     ClassDB::bind_method(D_METHOD("set_trade", "good", "mode", "level"), &SotsSettlement::set_trade);
     ClassDB::bind_method(D_METHOD("set_horse_order", "n"), &SotsSettlement::set_horse_order);
@@ -870,6 +876,8 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
         t.healer = b.get("healer", false);                 // M51: urtebua
         t.wolf_trap = b.get("wolf_trap", false);           // M52: ulvegrava
         t.retire_house = b.get("retire_house", false);     // M54: kårstua
+        t.floats = b.get("floats", false);                 // M56: hogsten kan fløte
+        t.boom = b.get("boom", false);                     // M56: lense
         for (const char* key : {"mill_in", "mill_out", "quarry_good", "field_crop", "mill_in2", "mill_in3", "mill_extra"}) {   // M27: hva vasshjulet tar inn og gir ut; M28: bruddets vare
             if (!b.has(key)) continue;
             int found = -1;
@@ -987,6 +995,41 @@ Dictionary SotsSettlement::get_holidays() const {
     return d;
 }
 
+void SotsSettlement::set_float_logs(int id, bool on) {   // M56
+    if (ready()) sim_->command_set_float(id, on);
+}
+
+Array SotsSettlement::get_floating() const {
+    Array a;
+    if (!ready()) return a;
+    const int w = sim_->valley().w;
+    for (const auto& g : sim_->floating()) a.push_back(Vector3i(g.tile % w, g.tile / w, g.count));
+    return a;
+}
+
+Dictionary SotsSettlement::get_float_info() const {
+    Dictionary d;
+    if (!ready()) return d;
+    d["season"] = sim_->float_season();
+    d["floating"] = sim_->floating_count();
+    d["arrived"] = sim_->float_arrived();
+    d["lost"] = sim_->float_lost();
+    return d;
+}
+
+void SotsSettlement::debug_float_logs(int x, int y, int n) {
+    if (ready() && x >= 0 && y >= 0 && x < sim_->valley().w && y < sim_->valley().h) sim_->debug_float_logs(y * sim_->valley().w + x, n);
+}
+
+void SotsSettlement::debug_set_float_season(bool on) {
+    if (ready()) sim_->debug_set_float_season(on);
+}
+
+bool SotsSettlement::is_floatable(int x, int y) const {
+    if (!ready() || x < 0 || y < 0 || x >= sim_->valley().w || y >= sim_->valley().h) return false;
+    return sim_->floatable(y * sim_->valley().w + x);
+}
+
 void SotsSettlement::set_holidays_on(int bits) {
     if (ready()) sim_->set_holidays_on(bits);
 }
@@ -1057,7 +1100,8 @@ Dictionary SotsSettlement::get_life(int id) const {
         "Repairs", "Catching trips (fishing and hunting)", "Areas explored", "Graves dug", "Funerals attended",
         "Loads of manure to the fields", "Loads to mill, saw and loom", "Times milled, sawed, smelted or wove",
         "Loads of grain moved to the granary", "Window panes and stoves fitted",
-        "Times fought a fire", "Loads of fish hung on the drying rack", "Loads of stockfish taken down"};   // M47, M48
+        "Times fought a fire", "Loads of fish hung on the drying rack", "Loads of stockfish taken down",   // M47, M48
+        "Logs put in the river"};   // M56
     static_assert(sizeof(kWork) / sizeof(kWork[0]) == sots::kJobKindCount, "ett navn per JobKind");
     Array work;
     for (int k = 1; k < sots::kJobKindCount; ++k) {
@@ -1431,6 +1475,8 @@ String SotsSettlement::task_text(int id) const {
         case sots::JobKind::FetchManure:   // M25
             return j.stage == 0 ? String::utf8("fetching manure at ") + building_label(j.building)
                                 : String::utf8("spreading manure on ") + building_label(j.dest_building);
+        case sots::JobKind::DropLogs:   // M56
+            return String::utf8("carrying a log to the river for log driving");
         case sots::JobKind::Mourn: {
             const sots::Person& p = sim_->people()[sim_->corpses()[j.dest_building].person];
             return String::utf8("following ") + gstr(p.first_name) + String::utf8(" to the grave");
@@ -1488,6 +1534,8 @@ Array SotsSettlement::get_building_types() const {
         d["healer"] = t.healer;         // M51
         d["wolf_trap"] = t.wolf_trap;   // M52
         d["retire_house"] = t.retire_house;   // M54
+        d["floats"] = t.floats;               // M56
+        d["boom"] = t.boom;
         d["cost_planks"] = t.cost_planks;         // M42
         d["fine"] = t.fine;
         d["turf_roof"] = t.turf_roof;   // M45
@@ -1730,6 +1778,8 @@ Array SotsSettlement::get_buildings() const {
         d["healer"] = t.healer;         // M51
         d["wolf_trap"] = t.wolf_trap;   // M52
         d["retire_house"] = t.retire_house;   // M54
+        d["floats"] = t.floats;               // M56
+        d["boom"] = t.boom;
         d["fine"] = t.fine;           // M42
         d["turf"] = sim_->turf(b);    // M45: torvtak
         d["store_food"] = !t.capacity_per_tile && sim_->is_store(b);   // jordkjeller
@@ -1861,6 +1911,11 @@ Array SotsSettlement::get_buildings() const {
             d["heir_age"] = heir >= 0 ? sim_->life_age(heir) : 0;
         }
         d["retire_house"] = sim_->building_types()[b.type].retire_house;
+        if (sim_->building_types()[b.type].floats) {   // M56
+            d["float_logs"] = b.float_logs;
+            d["float_ok"] = sim_->float_ok(b);
+        }
+        d["boom"] = sim_->building_types()[b.type].boom;
         d["beds"] = sim_->building_types()[b.type].housing > 0 ? sim_->beds_of(b) : 0;
         d["beds_free"] = sim_->building_types()[b.type].housing > 0 ? sim_->house_beds_free(b) : 0;
         d["unreachable"] = sim_->unreachable(b);
@@ -2123,6 +2178,9 @@ Array SotsSettlement::take_events() {
             case sots::EventKind::PoorHoliday:
                 text = String::utf8("A poor Yule – not enough grain for the ale or food for the winter");
                 break;
+            case sots::EventKind::FloatingDone:   // M56
+                text = String::utf8("The log driving is over: %d logs reached the boom, %d were lost") % Array::make(e.a, e.b);
+                break;
             case sots::EventKind::Refitted:   // v0.86
                 text = String::utf8("Finished improving ") + building_label(e.a);
                 break;
@@ -2271,6 +2329,8 @@ String SotsSettlement::get_place_reason(const String& type_id, int x, int y, int
                Array::make(static_cast<int>(std::lround(pw / sim_->params().mill_min_power * 100)));
     }
     if (!sim_->trade_ok(t, x, y, w, h)) return String::utf8("the trading post must stand by the sea");   // M39
+    if (!sim_->boom_ok(t, x, y, w, h))   // M56
+        return String::utf8("the log boom must stand on the bank of a river big enough for log driving");
     if (!sim_->pine_ok(t, x, y, w, h))   // M49
         return String::utf8("the tar kiln needs pine forest around it (") +
                String::num_int64(std::lround(sim_->pine_share(x, y, w < 0 ? sim_->building_types()[t].w : w,

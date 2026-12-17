@@ -123,6 +123,7 @@ bool Settlement::start(int origin_x, int origin_y) {
     tick_ = 0;
     year_day();   // M46: det første året (dag 0 kjøres ellers ikke ved start)
     predator_base_from_valley();   // M52
+    compute_float_receivers();     // M56
     predator_taken_year_ = 0;
     place_start_store();
     chronicle_.clear();   // M50: krøniken begynner med grunnleggelsen
@@ -179,7 +180,8 @@ bool Settlement::can_place(int type, int x, int y, int w, int h, const TileMask*
                         t, x, y, w, h, home_region_, mask) &&
            field_ok(type, x, y, w, h, mask) && quarry_ok(type, x, y) && seter_ok(type, x, y, w, h) &&
            fishery_ok(type, x, y, w, h) && guard_ok(type, x, y, w, h) && mill_ok(type, x, y, w, h) &&
-           trade_ok(type, x, y, w, h) && fish_rack_ok(type, x, y, w, h) && pine_ok(type, x, y, w, h);
+           trade_ok(type, x, y, w, h) && fish_rack_ok(type, x, y, w, h) && pine_ok(type, x, y, w, h) &&
+           boom_ok(type, x, y, w, h);
 }
 
 bool Settlement::seter_ok(int type, int x, int y, int w, int h) const {
@@ -656,8 +658,10 @@ int64_t Settlement::goods_in_world(Good g) const {
         if (b.type >= 0 && g == (types_[b.type].hay_rack ? Good::Grass : Good::Hay)) n += b.hay;   // M9: fjøs, M10: gras på hesje
         if (b.type >= 0 && g == types_[b.type].stack_good()) n += b.cheese_stack;   // M31: ull i sauefjøset
     }
-    if (g == Good::Timber)
+    if (g == Good::Timber) {
         for (auto& [i, c] : ground_) n += c;
+        for (const FloatGroup& f : floating_) n += f.count;   // M56: i elva
+    }
     for (const Agent& a : agents_)
         if (a.carry_good == g) n += a.carry;
     return n;
@@ -1042,6 +1046,10 @@ void Settlement::apply_command(const Command& c) {
         case CommandKind::SetPolicy: set_policy(c.a); return;           // M40
         case CommandKind::SetHorseOrder: horse_order_ = std::clamp(c.a, 0, 20); return;   // M42
         case CommandKind::Refit: refit(c.a, c.b); return;   // v0.86
+        case CommandKind::SetFloat:   // M56
+            if (c.a >= 0 && c.a < static_cast<int>(buildings_.size()) && types_[buildings_[c.a].type].floats)
+                buildings_[c.a].float_logs = c.b != 0;
+            return;
         case CommandKind::CancelRefit:
             if (c.a >= 0 && c.a < static_cast<int>(buildings_.size())) cancel_refit(buildings_[c.a]);
             return;
@@ -1081,6 +1089,7 @@ void Settlement::step() {
     births_tick();
     burn_tick();
     fire_tick();   // M47
+    float_tick();  // M56
     kiln_tick();   // M49
     update_needs();
     if (tick_ % p_.assign_interval == 0) assign_workers();
@@ -1278,6 +1287,7 @@ uint64_t Settlement::state_hash() const {
         { const uint8_t bt = b.boat_tarred ? 1 : 0; mix(&bt, 1); }
         mix(&b.boat_acc, sizeof b.boat_acc);
         mix(&b.farm_name, sizeof b.farm_name); mix(&b.farm_prefix, sizeof b.farm_prefix);   // M50
+        mix(&b.float_logs, sizeof b.float_logs);   // M56
         mix(&b.refit, sizeof b.refit); mix(b.refit_got, sizeof b.refit_got); mix(&b.refit_done, sizeof b.refit_done);   // v0.86
         mix(&b.grazed, sizeof b.grazed);         // M12
         mix(&b.rot_acc, sizeof b.rot_acc);
@@ -1353,6 +1363,8 @@ uint64_t Settlement::state_hash() const {
     mix(&heir_rule_, sizeof heir_rule_);   // M54
     mix(&holidays_on_, sizeof holidays_on_); mix(&holiday_today_, sizeof holiday_today_);   // M55
     mix(&holiday_mood_, sizeof holiday_mood_); mix(&holiday_mood_hold_, sizeof holiday_mood_hold_);
+    mix(&float_season_, sizeof float_season_);   // M56
+    for (const FloatGroup& g : floating_) { mix(&g.tile, sizeof g.tile); mix(&g.count, sizeof g.count); }
     for (const Household& hh : founders_.households) mix(&hh.burned_until, sizeof hh.burned_until);
     mix(&year_kind_, sizeof year_kind_);
     return h;

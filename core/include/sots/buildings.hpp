@@ -95,6 +95,8 @@ struct BuildingType {
     bool healer = false;              // M51: urtebu – syke innen healer_reach blir raskere og mildere syke
     bool wolf_trap = false;           // M52: ulvegrav – verner dyr på beite innen wolf_trap_reach
     bool retire_house = false;        // M54: kårstue – bare for kårfolk
+    bool floats = false;              // M56: hogsten kan fløte tømmeret
+    bool boom = false;                // M56: lense – fanger fløtingstømmer i elva ved siden av
     bool graveyard = false;           // M23: gravplass – én grav per rute
     bool auto_place = false;          // M23: plasseres bare av bygda selv (ikke i byggemenyen, kan ikke rives)
     int guard = 0, guard_reach = 0;   // M19: voll – 1 verner mot flom, 2 mot skred, innen guard_reach ruter
@@ -246,6 +248,7 @@ struct Building {
     int farm_prefix = 0;            // M50: 0 ingen, 1 Øvre, 2 Nedre, 3 Søndre, 4 Nordre, 5 Vestre, 6 Østre
     // v0.86: ombygging – valgbitene som legges til, materialene (tømmer, stein, bord) som trengs, er levert og er
     // på vei, arbeidsøktene (én per enhet materiale), arbeidet i alt (tick), øktene som er gjort og som pågår
+    bool float_logs = false;   // M56: hogsten fløter tømmeret i fløtingstida (lagres, hashes)
     int refit = 0;
     int refit_need[3] = {0, 0, 0}, refit_got[3] = {0, 0, 0}, refit_reserved[3] = {0, 0, 0};
     int refit_units = 0, refit_work = 0, refit_done = 0, refit_working = 0;

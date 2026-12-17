@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.87
+# Song Of The Soil – Designdokument v0.88
 
 *Sist oppdatert: 17. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -453,6 +453,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.79:** M49 kolmile og tjære: mila og tjærebrenneriet på kartet (røyk når de brenner, rødt glimt når mila står uten tilsyn), ikoner for kull og tjære, kullet i blesterovnens byggvindu, hendelsen «mila brant til aske», lagringsformat 41.
 - **v0.86:** Fra spilletest: ombygging – byggevalg kan legges til et ferdig bygg (tak over lageret, steingjerde rundt åkeren, ysteri i fjøset …). Bygget er i bruk mens folk bærer materialene og arbeider; kan avlyses, og det som er levert, går til lager igjen. Lagringsformat 47.
 - **v0.87 (M55 høytider):** jul (dag 262–268, juleøl av 2 korn per voksen dag 255, mat for 30 dager), sankthans (dag 78, bål ved vannet) og slåttegilde (første tørre dag etter at slåtten er i hus, 1 ost eller kjøtt per husstand). Fridager med bare mat, ved, dyrestell og gravferd; humør +15/+6/+8, fattig jul −8 i 20 dager. Hver høytid kan slås av i tinget. Lagringsformat 48.
+- **v0.88 (M56 fløting):** en tømmerhogst innen 20 ruter fra en elv eller bekk med vannføring ≥ 4 kan «fløte tømmeret»: i vårflommen (dag 15–50 når det er mildt) og etter tre regndager på rad om sommeren bærer hoggerne stokkene til elva, og de driver nedover 2 ruter per tick (2 % setter seg fast per 100 ruter). Nytt bygg **lense** (nr. 45) på elvebredden fanger stokkene; lensearbeideren bærer dem til lager. Stokker forbi alle lenser eller ut av dalen er tapt. Lagringsformat 49.
 - **v0.85:** Fra spilletest: vintertemperatur med havvarme etter avstand til kysten og 1 °C per 100 m; kodelagene uten havtoning; overleggene i dalen skaleres etter dalen, med melding når laget ikke varierer og forklaring for ressurslagene; omriss av tomtene over overlegget; ressurslinja og oversikten (B) viser all mat samlet, oversikten i kategorier.
 - **v0.84:** M54 odel og kår: eier og arving per hus, generasjonsskifte ved giftermål og alder, kårfolk og kårstue (bygg nr. 44), arveregel i tinget, lagringsformat 46.
 - **v0.83:** M53 ferdigheter: seks ferdigheter per person, øving, raskere arbeid, arv, den flinkeste får arbeidsplassen, lagringsformat 45.

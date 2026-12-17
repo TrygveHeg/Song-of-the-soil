@@ -54,8 +54,9 @@ enum class JobKind : uint8_t { None, Deliver, PickupGround, Fell, HaulToSite, Bu
                                Install /* M42: building = lager, dest_building = hus; good = glass eller ovn */,
                                FightFire /* M47: dest_building = brannen; stage 0 til vannet, 1 med spann, 2 granbar */,
                                HangFish /* M48: building = kilden, dest_building = hjellen */,
-                               TakeDownFish /* M48: dest_building = hjellen */ };
-inline constexpr int kJobKindCount = static_cast<int>(JobKind::TakeDownFish) + 1;
+                               TakeDownFish /* M48: dest_building = hjellen */,
+                               DropLogs /* M56: building = hogsten, dest_building = elveruta */ };
+inline constexpr int kJobKindCount = static_cast<int>(JobKind::DropLogs) + 1;
 int skill_of_job(JobKind k);   // M53: ferdigheten arbeidet øver (-1 = ingen)
 
 // Livshistorie (spilletest, Trygves ønske): tellere og hendelser per person. Bare for visning – påvirker ikke
@@ -252,7 +253,8 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  FarmTaken = 61 /* M54: a = huset, b = arvingen */,
                                  Refitted = 62 /* v0.86: a = bygg, b = valgene som kom til */,
                                  HolidayStarted = 63 /* M55: a = 0 jul, 1 sankthans, 2 slåttegilde */,
-                                 PoorHoliday = 64 /* M55: a = 0 (fattig jul) */ };
+                                 PoorHoliday = 64 /* M55: a = 0 (fattig jul) */,
+                                 FloatingDone = 65 /* M56: a = kom fram, b = tapt */ };
 
 // M39: handel per vare
 inline constexpr int kTradeOff = 0, kTradeSell = 1, kTradeBuy = 2;
@@ -411,6 +413,16 @@ struct SettlementParams {
     int hay_feast_first = 130, hay_feast_last = 210, mood_hay_feast = 8;
     float yule_eat = 1.5f, holiday_pair = 3.f;
     bool holidays = true;   // av i testenes no_needs_params
+    // M56: fløting
+    float float_min_flow = 4.f;        // vannføring for en fløtingselv eller -bekk (hovedbekken i de fleste daler)
+    int float_reach = 20;              // elva må ligge så nær hogsten
+    int float_spring_first = 15, float_spring_last = 50;   // vårflommen (årets dag)
+    float float_spring_temp = 0.f;     // og døgntemperaturen over dette (isen er gått, snøen smelter)
+    int float_rain_days = 3;           // regndager på rad om sommeren gir fløtingsvann
+    int float_speed = 2;               // ruter per tick
+    float float_loss = 0.0002f;        // andel som setter seg fast per rute (2 % per 100 ruter)
+    int boom_reach = 4;                // lensa fanger stokkene i vannrutene så nær seg (over hele elva)
+    int boom_bank = 3;                 // lensa står så nær fløtingsvannet (elvebredden er ofte bratt eller skogkledd)
     // M52: rovdyr
     bool predators = true;             // av i testenes no_needs_params og barn_params
     float predator_summer = 0.02f, predator_winter = 0.003f;   // angrep per dag × trykk × (1 − vern)
@@ -859,6 +871,21 @@ public:
     int holiday_mood() const { return holiday_mood_; }
     int holidays_on() const { return holidays_on_; }
     void set_holidays_on(int bits) { holidays_on_ = static_cast<uint8_t>(bits & kHolidayAll); }
+    // M56: fløting
+    struct FloatGroup { int tile = -1, count = 0; float lost_acc = 0.f; };
+    bool floatable(int tile) const;                    // elverute med nok vannføring
+    int float_drop_tile(const Building& b, int* stand) const;   // nærmeste fløtingsrute fra hogsten (-1 = ingen)
+    bool float_ok(const Building& b) const;            // hogsten kan fløte
+    bool boom_ok(int type, int x, int y, int w = -1, int h = -1) const;   // lensa står ved en fløtingselv
+    bool float_season() const { return float_season_; }
+    const std::vector<FloatGroup>& floating() const { return floating_; }
+    int floating_count() const;
+    int float_arrived() const { return float_arrived_; }
+    int float_lost() const { return float_lost_; }
+    int float_receiver(int tile) const { return tile >= 0 && tile < static_cast<int>(float_recv_.size()) ? float_recv_[tile] : -1; }
+    void command_set_float(int building, bool on);
+    void debug_float_logs(int tile, int n);            // bare for tester: stokker i elva (føres som produsert)
+    void debug_set_float_season(bool on) { float_force_on_ = on; float_forced_ = true; }   // gjelder fra neste dag
     bool haymaking_done() const;
     std::pair<int, int> bonfire_spot() const;
     double food_days_now() const;
@@ -1045,8 +1072,16 @@ private:
     enum class CommandKind : uint8_t { AllGo, Place, SetWorkers, Demolish, BuyCow /* M21 */, SetPriority /* M24 */,
                                        SetTrade /* M39: a = vare, b = mode, c = nivå */, SetPolicy /* M40: a = Policy */,
                                        SetHorseOrder /* M42: a = antall */,
-                                       Refit /* v0.86: a = bygg, b = valg */, CancelRefit /* v0.86: a = bygg */ };
+                                       Refit /* v0.86: a = bygg, b = valg */, CancelRefit /* v0.86: a = bygg */,
+                                       SetFloat /* M56: a = bygg, b = på */ };
     void start_holiday(int kind);                     // M55
+    void compute_float_receivers();                   // M56 (avledet fra dalen)
+    void float_day();
+    void float_tick();
+    bool job_drop_logs(int id);
+    void arrive_drop_logs(int id);
+    bool job_boom(int id, const Building& wp);
+    int boom_catching(int tile) const;
     bool holiday_job(int id);
     int adults_count() const;
     int households_living() const;
@@ -1243,6 +1278,11 @@ private:
     int holiday_mood_ = 0, holiday_mood_hold_ = 0;   // M55: humøret fra høytiden og dagene det holdes (lagres, hashes)
     bool yule_ale_ = false, yule_poor_ = false;      // M55: juleølet er brygget / fattig jul i år (lagres)
     int feast_year_ = -1;                    // M55: året slåttegildet ble holdt (lagres)
+    std::vector<FloatGroup> floating_;       // M56: stokker i elva (lagres, hashes)
+    bool float_season_ = false;              // M56: fløtingstid i dag (lagres, hashes)
+    bool float_forced_ = false, float_force_on_ = false;   // M56: testene styrer fløtingstida
+    int float_arrived_ = 0, float_lost_ = 0; // M56: i denne fløtingstida (lagres)
+    std::vector<int> float_recv_;            // M56: neste vannrute nedover (-1 ingen, -2 ut av dalen; avledet)
     int fires_ = 0;                  // M47: bygg som brenner (avledet)
     bool goal_met(const Goal& g) const;
     std::string scenario_id_;        // M46 (lagres)
