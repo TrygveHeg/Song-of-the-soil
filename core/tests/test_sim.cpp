@@ -9855,6 +9855,136 @@ static void test_m57_winter_road() {
     }
 }
 
+// M58: utseendegener – arv, slektslikhet, regioner, determinisme og lagring
+static PeopleData look_people_data() {
+    PeopleData d = test_people_data();
+    for (const char* id : {"face_width", "face_length", "jaw", "chin", "cheekbones", "nose_length", "nose_width", "nose_bridge",
+                           "mouth_width", "lips", "eye_spacing", "eye_size", "brow", "ears"}) {
+        LookLocus l;
+        l.id = id;
+        l.std = 0.22f;
+        d.looks.push_back(l);
+    }
+    d.looks[4].region_mean = {-1.f, -1.f, -1.f, 0.6f, -1.f};   // kinnbein på Nordkysten
+    LookLocus beard;
+    beard.id = "beard";
+    beard.mean = 0.85f;
+    beard.male_only = true;
+    d.looks.push_back(beard);
+    return d;
+}
+
+static void test_m58_looks() {
+    const PeopleData d = look_people_data();
+    {   // Uttrykk
+        LookLocus l;
+        CHECK(std::abs(look_value(l, {0.2f, 0.8f}) - 0.5f) < 1e-5f);
+        l.mode = LookMode::Extreme;
+        l.weight = 0.3f;
+        CHECK(std::abs(look_value(l, {0.6f, 1.f}) - 0.86f) < 1e-5f);
+        l.mode = LookMode::DominantHigh;
+        l.weight = 0.7f;
+        CHECK(std::abs(look_value(l, {0.f, 1.f}) - 0.7f) < 1e-5f);
+    }
+    {   // Slektslikhet: forventet √½ av avstanden mellom tilfeldige par når hver forelder gir én av to alleler
+        Pcg32 rng(58, kLookSeq);
+        auto dist = [&](const Genome& a, const Genome& b) {
+            double s = 0;
+            for (int k = 0; k < 14; ++k) {
+                const double x = look_value(d.looks[k], a.looks[k]) - look_value(d.looks[k], b.looks[k]);
+                s += x * x;
+            }
+            return std::sqrt(s);
+        };
+        double sib = 0, par = 0, strangers = 0;
+        const int n = 400;
+        for (int k = 0; k < n; ++k) {
+            Genome m, f, a, b;
+            draw_looks(d, m, rng);
+            draw_looks(d, f, rng);
+            inherit_looks(a, m, f, 0.002, rng);
+            inherit_looks(b, m, f, 0.002, rng);
+            sib += dist(a, b);
+            par += 0.5 * (dist(a, m) + dist(a, f));
+            strangers += dist(m, f);
+        }
+        std::printf("slektslikhet: søsken %.2f, barn-forelder %.2f av tilfeldige par\n", sib / strangers, par / strangers);
+        CHECK(sib < 0.8 * strangers);
+        CHECK(par < 0.8 * strangers);
+    }
+    {   // Regionens snitt
+        PeopleData north = d, west = d;
+        north.region = kNordkysten;
+        west.region = kFjordlandet;
+        Pcg32 r1(1, kLookSeq), r2(1, kLookSeq);
+        double a = 0, b = 0;
+        for (int k = 0; k < 500; ++k) {
+            Genome g, h;
+            draw_looks(north, g, r1);
+            draw_looks(west, h, r2);
+            a += look_value(d.looks[4], g.looks[4]);
+            b += look_value(d.looks[4], h.looks[4]);
+        }
+        CHECK(a / 500 > b / 500 + 0.05);
+    }
+    {   // Egen generator: simuleringen går likt med og uten utseendegener, også gjennom fødsler
+        auto v = mild_valley(200, 200);
+        const PeopleData plain = test_people_data();
+        SettlementParams sp = no_needs_params();
+        sp.life_bare_years = 1e6f;
+        auto village = [&](const PeopleData& pd) {
+            auto s = std::make_unique<Settlement>(v, pd, default_building_types(), 58, sp);
+            CHECK(s->start(100, 100));
+            for (int k = 0; k < 15; ++k) make_done(*s, "tommerhus", 100 + (k % 6) * 5 - 12, 100 + (k / 6) * 5 - 15, 0);
+            return s;
+        };
+        auto pa = village(plain), pb = village(d), pc = village(d);
+        Settlement &a = *pa, &b = *pb, &c = *pc;
+        const size_t founders = b.people().size();
+        for (int t = 0; t < 2 * kTicksPerYear; ++t) { a.step(); b.step(); c.step(); }
+        std::printf("utseende: %zu født på to år\n", b.people().size() - founders);
+        CHECK(b.people().size() > founders + 5);   // fødslene er selve prøven
+        CHECK(b.state_hash() == c.state_hash());
+        CHECK(a.people().size() == b.people().size());
+        bool same = a.people().size() == b.people().size();
+        for (size_t k = 0; same && k < a.people().size(); ++k)
+            same = a.people()[k].first_name == b.people()[k].first_name && a.people()[k].genome.genes == b.people()[k].genome.genes &&
+                   a.agents()[k].x == b.agents()[k].x && a.agents()[k].y == b.agents()[k].y;
+        CHECK(same);
+        // Alle har utseende, og hvert anlegg hos et barn kommer fra foreldrene (bortsett fra mutasjoner)
+        int from = 0, total = 0;
+        for (const Person& p : b.people()) {
+            CHECK(p.genome.looks.size() == d.looks.size());
+            const Look l = b.build_look(p.id);
+            CHECK(l.values.size() == d.looks.size() + 6);
+            if (p.sex == Sex::Female) CHECK(l.get("beard") == 0.f);
+            if (p.mother < 0 || p.father < 0) continue;
+            for (size_t k = 0; k < d.looks.size(); ++k) {
+                const auto& m = b.people()[p.mother].genome.looks[k];
+                const auto& f = b.people()[p.father].genome.looks[k];
+                total += 2;
+                from += p.genome.looks[k][0] == m[0] || p.genome.looks[k][0] == m[1];
+                from += p.genome.looks[k][1] == f[0] || p.genome.looks[k][1] == f[1];
+            }
+        }
+        CHECK(total > 100 && from > total * 0.97);
+        // Lagring, og alder som bare endrer det alderen styrer
+        const std::vector<uint8_t> bytes = b.save();
+        std::string err;
+        auto r = Settlement::load(v, d, default_building_types(), sp, bytes.data(), bytes.size(), &err);
+        CHECK(r != nullptr);
+        if (r) CHECK(r->state_hash() == b.state_hash() && look_key(r->build_look(3)) == look_key(b.build_look(3)));
+        CHECK(b.build_look(0, 75).get("grey") > 0.9f && b.build_look(0, 20).get("grey") == 0.f);
+        CHECK(b.build_look(0, 75).get("jaw") == b.build_look(0, 5).get("jaw"));
+        // En lagring uten utseende (som før M58) får et fast utseende ved lasting
+        const std::vector<uint8_t> old = a.save();
+        auto o1 = Settlement::load(v, d, default_building_types(), sp, old.data(), old.size(), &err);
+        auto o2 = Settlement::load(v, d, default_building_types(), sp, old.data(), old.size(), &err);
+        CHECK(o1 && o2);
+        if (o1 && o2) CHECK(!o1->people()[0].genome.looks.empty() && o1->state_hash() == o2->state_hash());
+    }
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -10039,6 +10169,7 @@ int main() {
     test_m55_holidays();
     test_m56_floating();
     test_m57_winter_road();
+    test_m58_looks();
     test_refit();
     test_m45_more();
     test_manure_from_barn();

@@ -112,6 +112,7 @@ void Settlement::give_birth(int mother) {
     c.genome = inherit_genome(founders_.people[mother].genome, f.genome, rng_);
     mutate_genome(data_, c.genome, p_.mutation_rate, gene_rng_);   // M32
     c.traits = traits_from_genome(data_, c.genome, rng_);
+    inherit_looks(c.genome, founders_.people[mother].genome, f.genome, p_.look_mutation, look_rng_);   // M58
     const Agent& ma = agents_[mother];
     const int id = add_person(std::move(c), ma.x, ma.y);  // ugyldiggjør referanser til people
     founders_.people[mother].children.push_back(id);

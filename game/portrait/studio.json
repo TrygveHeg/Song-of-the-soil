@@ -1,0 +1,15 @@
+{
+  "_comment": "M58: portrettstudioet, i hodefilas ramme (Blenders: z opp, ansiktet mot -y). Leses av portrait_stage.gd og av tools/blender/portrait_head.py (kameraet, så øynene ser i det).",
+  "size": [128, 160],
+  "camera": {"at": [-0.82, -1.95, 0.86], "look": [0.0, -0.08, 0.79], "fov_deg": 10.0},
+  "lights": {
+    "key":  {"from": [-0.7, -0.9, 0.5], "colour": [1.0, 0.88, 0.74], "energy": 0.85, "soft_deg": 4.0},
+    "fill": {"from": [0.9, -0.6, 0.1], "colour": [0.72, 0.8, 1.0], "energy": 0.28},
+    "rim":  {"from": [0.3, 0.9, 0.5], "colour": [1.0, 1.0, 1.0], "energy": 0.5}
+  },
+  "ambient": [0.12, 0.12, 0.15],
+  "ssao": {"radius": 0.04, "intensity": 1.5, "light_affect": 0.15},
+  "background": {"Fjordland": "#3f544f", "Lowlands": "#5a4a30", "North Coast": "#4a525a", "other": "#46503f"},
+  "vignette": 0.45,
+  "exposure": 1.22
+}

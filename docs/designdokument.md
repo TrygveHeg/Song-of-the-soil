@@ -375,13 +375,14 @@ Etter MVP:
     - **M56 Fløting:** tømmer slippes i elva i vårflommen og samles ved en lense.
     - **M57 Vintervei:** islagte vann og frossen myr blir vei; usikker is; slede med hest dobler bæringen.
 
-48. **M58 – Ansikter fra gener (planlagt, v0.74, ønske fra Trygve).** Portretter som viser hvordan hver person ser ut ut fra genene, slik Trygve fikk det til i Rumours (MakeHuman-hode med formnøkler, malt i Godot), men raffinert: 26 kontinuerlige utseendegener med regionale trekk, spedbarn og barn som egne aldersspor, hår som hårkort i stedet for skall, øyne med blikk, malefilter som skåner øyne og munn, Forward+ med lys gjennom huden, og spor av livet (vær, sult, sorg, arr, kopparr, brannskader). Klærne følger bygdas varer og klasse. Kan kodes før M46–M57, men før M50 Bygdebok. Full spesifikasjon i `docs/SPEK-ANSIKTER.md`.
+48. **M58 – Ansikter fra gener (fase 0 ferdig i v0.3, venter på Trygves godkjenning av stilen; ønske fra Trygve).** Portretter som viser hvordan hver person ser ut ut fra genene, slik Trygve fikk det til i Rumours (MakeHuman-hode med formnøkler, malt i Godot), men raffinert: 26 kontinuerlige utseendegener med regionale trekk, spedbarn og barn som egne aldersspor, hår som hårkort i stedet for skall, øyne med blikk, malefilter som skåner øyne og munn, Forward+ med lys gjennom huden, og spor av livet (vær, sult, sorg, arr, kopparr, brannskader). Klærne følger bygdas varer og klasse. Kan kodes før M46–M57, men før M50 Bygdebok. Full spesifikasjon i `docs/SPEK-ANSIKTER.md`.
 
 ## Regel for endringer
 
 Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før** de kodes, sammen med en kort begrunnelse. Nye ideer går til listen over parkerte ting, ikke rett inn i koden.
 
 ### Endringslogg
+- **v0.3:** M58 fase 0: utseendegener (`game/data/looks.json`) med arv, mutasjon og regionale snitt i kjernen, portrettstudio i Godot med detaljmaske og malefilter, prøveark i `docs/portrettark_*.jpg`. Portrettene vises ikke i spillet ennå. Lagringsformat 51.
 - **v0.2:** Kamera og tidsskala som i Songs of Syx. Navn, egenskaper, familie og gensystem lagt inn (ny pilar 4). Kontinent med tre regioner og skipstrafikk beskrevet.
 - **v0.3:** Kartgenerator fra starten i stedet for håndlaget dal – den er grunnmuren alt annet bygger på. Nytt kapittel om kartgenerering. Milepælene starter med kontinent- og dalgenerator uten folk. Ingen kode eller systemer hentes fra Rumours.
 - **v0.4:** Hav bare i vest og nord, riksgrense i øst og sør med nabolandet utenfor. Flatbygdene er innland uten kyst og havfiske. Regionene følger vannskillet. Eget fiskeressurskart med tilfeldige fiskebanker (med kvalitet), gyteplasser for skrei i nord, fjordfiske og lakseelver.

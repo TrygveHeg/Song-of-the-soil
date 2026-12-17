@@ -1,0 +1,19 @@
+{
+ "loci": [
+  {"id": "face_width", "std": 0.22}, {"id": "face_length", "std": 0.22}, {"id": "jaw", "std": 0.22},
+  {"id": "chin", "std": 0.22}, {"id": "cheekbones", "std": 0.22}, {"id": "nose_length", "std": 0.22},
+  {"id": "nose_width", "std": 0.22}, {"id": "nose_bridge", "std": 0.22}, {"id": "mouth_width", "std": 0.22},
+  {"id": "lips", "std": 0.22}, {"id": "eye_spacing", "std": 0.22}, {"id": "eye_size", "std": 0.22},
+  {"id": "brow", "std": 0.22}, {"id": "ears", "std": 0.22},
+  {"id": "build", "std": 0.15}, {"id": "height", "mode": "extreme", "weight": 0.3, "std": 0.15},
+  {"id": "hair_shade", "std": 0.12}, {"id": "hair_curl", "std": 0.2}, {"id": "hair_thick", "std": 0.2},
+  {"id": "hairline", "std": 0.2}, {"id": "beard", "mean": 0.85, "std": 0.2, "sex": "male"},
+  {"id": "skin_tone", "mean": 0.25, "std": 0.15}, {"id": "freckling", "mean": 0.35, "std": 0.2},
+  {"id": "ruddiness", "std": 0.2}, {"id": "eye_shade", "std": 0.12}, {"id": "greying", "std": 0.15}
+ ],
+ "regions": {
+  "Fjordland": {"hair_curl": 0.55, "ruddiness": 0.58, "face_length": 0.56},
+  "Lowlands": {"build": 0.56, "face_width": 0.56, "skin_tone": 0.22},
+  "North Coast": {"skin_tone": 0.36, "cheekbones": 0.6, "eye_size": 0.45, "hair_curl": 0.4}
+ }
+}

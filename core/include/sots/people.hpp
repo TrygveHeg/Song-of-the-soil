@@ -22,6 +22,16 @@ enum class DeathCause : uint8_t { None = 0, Hunger = 1, Cold = 2, Both = 3, OldA
 
 struct MaleName { std::string name; std::string genitive; };  // tom genitive → regel (navn + «s»)
 
+// M58: et utseendeanlegg (game/data/looks.json) – to flyttallsalleler, uttrykt etter mode
+enum class LookMode : uint8_t { Blend = 0, Extreme = 1, DominantHigh = 2, DominantLow = 3 };
+struct LookLocus {
+    std::string id;
+    LookMode mode = LookMode::Blend;
+    float mean = 0.5f, std = 0.2f, weight = 0.3f;   // snitt og spredning for hver allel hos grunnleggere og innflyttere
+    bool male_only = false;                         // bæres av begge kjønn, vises bare hos menn
+    std::vector<float> region_mean;                 // per Region, negativ = mean
+};
+
 // Data fra game/data/*.json, sendt inn fra Godot
 struct PeopleData {
     std::vector<MaleName> male;
@@ -38,6 +48,8 @@ struct PeopleData {
     int region = -1;
     // M50: antall gårdsnavn per slag (ved vann, i li, høyt, flatt, ellers), fra names.json «farms»
     std::array<int, 5> farm_counts{3, 3, 3, 3, 2};
+    std::vector<LookLocus> looks;         // M58: tom = ingen utseendegener
+    int hair_gene = -1, eye_gene = -1;    // M58: indeksene til «harfarge» og «oyefarge»
 };
 
 // M32: hvordan et gen uttrykkes
@@ -45,7 +57,10 @@ inline constexpr uint8_t kGeneRecessive = 0;   // egenskapen bare med to «svake
 inline constexpr uint8_t kGeneDominant = 1;    // ett anlegg > 0 er nok
 inline constexpr uint8_t kGeneRanked = 2;      // utseende: det laveste anlegget (sterkeste) vises; ingen egenskap
 
-struct Genome { std::vector<std::array<uint8_t, 2>> genes; };  // to alleler per gen, én fra hver forelder
+struct Genome {
+    std::vector<std::array<uint8_t, 2>> genes;  // to alleler per gen, én fra hver forelder
+    std::vector<std::array<float, 2>> looks;    // M58: utseendet, i rekkefølgen til PeopleData::looks
+};
 
 // M53: seks ferdigheter som øves
 enum SkillKind : int { kSkillWood = 0, kSkillFarm = 1, kSkillBuild = 2, kSkillCraft = 3, kSkillCatch = 4, kSkillHusbandry = 5,
@@ -102,6 +117,20 @@ void mutate_genome(const PeopleData& d, Genome& g, double rate, Pcg32& rng);
 std::vector<int> traits_from_genome(const PeopleData& data, const Genome& g, Pcg32& rng);
 // Barnet får ett tilfeldig allel fra mor og ett fra far for hvert gen
 Genome inherit_genome(const Genome& mother, const Genome& father, Pcg32& rng);
+// M58: utseendegenene (looks.cpp), med egen generator
+float look_value(const LookLocus& l, const std::array<float, 2>& alleles);
+void draw_looks(const PeopleData& d, Genome& g, Pcg32& rng);
+void inherit_looks(Genome& child, const Genome& mother, const Genome& father, double mutation, Pcg32& rng);
+
+// M58: det portrettet får – uttrykte anlegg og avledede farger (hair_dark, hair_red, eye_dark, eye_green, freckles, grey)
+struct Look {
+    std::vector<std::pair<std::string, float>> values;
+    Sex sex = Sex::Male;
+    double age = 0;      // leveår
+    int region = -1;
+    float get(const std::string& id, float missing = 0.5f) const;
+};
+uint64_t look_key(const Look& l);
 
 // M16: en innflyttet husholdning – et par (65 %) med 0–3 barn eller en enslig. id, mother, father, partner og
 // children er indekser i den returnerte lista; household er −1.

@@ -41,7 +41,8 @@ core/          Ren C++17, ingen Godot-avhengighet. All simulering og kartgenerer
                  settlement_book.cpp (krønike og gårdsnavn, M50), settlement_sickness.cpp (sykdom og farsott, M51),
                  settlement_predators.cpp (ulv og bjørn, M52), settlement_skills.cpp (ferdigheter, M53), settlement_odel.cpp (odel og kår, M54),
                  settlement_refit.cpp (ombygging av ferdige bygg, v0.86), settlement_holiday.cpp (høytider, M55),
-                 settlement_float.cpp (fløting og lense, M56), settlement_ice.cpp (vintervei: is og slede, M57)
+                 settlement_float.cpp (fløting og lense, M56), settlement_ice.cpp (vintervei: is og slede, M57),
+                 looks.cpp (utseendegener og `look`, M58)
   tools/         mapgen_cli.cpp – genererer kart fra kommandolinjen og skriver PPM-bilder
   tests/         test_core.cpp (kart) og test_sim.cpp (M3–M18) – enkle tester uten rammeverk (ctest)
 extension/     GDExtension: tynt lag mellom core og Godot
@@ -92,6 +93,9 @@ tools/
                  trees_real.py (hengebjørk og gran med greinverk, nevertekstur med svarte bånd og lenticeller, bladknipper og nålekvister),
                  render_all.sh [folk|ui|bakke|trær|tak|varer|åker|bygg|tittel]
   sound/         build_sounds.py (alle lydene, numpy → game/assets/sound/)
+game/portrait/ portrettet (M58): portrait_rig.gd (look → formnøkler, farger, klær), portrait_stage.gd (studio, maske, maling),
+               rig.json, studio.json, shadere, models/ (head.glb, wear/)
+art/portrait/  MakeHumans CC0-filer; tools/portrait/ leser dem, `render_all.sh portrett` bygger modellene
 docs/          designdokument.md, PORTING.md (arbeidsliste), STATUS.md (oppsummering),
                SPEK-M46-M57.md (nye spillelementer), SPEK-ANSIKTER.md (M58 portretter fra gener),
                ORDLISTE.md (engelske ord i spillet)
@@ -183,6 +187,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M55 (høytider): ferdig – jul med juleøl, sankthans med bål, slåttegilde; fridager og humør, fattig jul.
 - M56 (fløting): ferdig – hogsten fløter tømmeret i vårflommen, stokkene driver nedover, lensa fanger dem.
 - M57 (vintervei): ferdig – is på innsjøer, små elver og myr, usikker is, isgang, slede med hest. M46–M57 er ferdige.
+- M58 (ansikter fra gener): fase 0 ferdig – utseendegener, portrettstudio og prøveark. **Trygve må godkjenne stilen før fase 1** (`docs/SPEK-ANSIKTER.md`).
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -581,6 +586,13 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   Testhjelpere `debug_set_ice(on, dager)`, `debug_set_snow`, `debug_region_at`. Extension: `get_weather()` har `ice/ice_unsafe/ice_days/sled`.
   GDScript: `weather_text` («safe ice»/«ice unsafe», «sled»), `_update_snow(cm, ice)`; `terrain.gdshader` har `ice`, `flow_map`,
   `ice_max_flow` (bare innsjø og elv med lav vannføring). Test: `tests/ice_test.gd`. Lagringsformat 50.
+  M58 fase 0: `core/src/looks.cpp` – `Genome::looks` (to flyttall per anlegg i `PeopleData::looks`, fra `game/data/looks.json`),
+  `look_rng_` (`kLookSeq`, lagres, hashes; endrer aldri annen tilfeldighet), `draw_looks`/`inherit_looks`/`look_value`,
+  `fill_looks(fixed)` (start, innflytting; fast per person for eldre lagringer), `build_look(id, age)` (ren funksjon), `look_key`.
+  Extension: `get_look(id)`, `get_look_at_age(id, age)` (`look`, `sex`, `age`, `region`, `key`), personen har `look_key`.
+  GDScript: `PortraitStage.render(look, steg)` (await; steg "raw"/"mask" til feilsøking), `PortraitRig`. Studio og maske deler
+  `world_3d` (ikke `own_world_3d`, som lager en kopi); SSS krever ugjennomsiktig bakgrunn. Ark: `tests/portrait_sheet.gd -- --out=<mappe>`
+  (trenger vindu). Lagringsformat 51.
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
   `kat:<nøkkel>` (`CATEGORY_COLORS`, navnene fra `overlay_names(o)`). `OverlayStyle.material(o, navn)` og `fill_legend(legend, o, navn)`.
   Kodelag må ha `hi` = antall kategorier − 1.

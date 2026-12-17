@@ -65,6 +65,8 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_person", "id"), &SotsSettlement::get_person);
     ClassDB::bind_method(D_METHOD("get_mood_reasons", "id"), &SotsSettlement::get_mood_reasons);
     ClassDB::bind_method(D_METHOD("get_family_tree", "id"), &SotsSettlement::get_family_tree);
+    ClassDB::bind_method(D_METHOD("get_look", "id"), &SotsSettlement::get_look);
+    ClassDB::bind_method(D_METHOD("get_look_at_age", "id", "age"), &SotsSettlement::get_look_at_age);
     ClassDB::bind_method(D_METHOD("get_person_at", "x", "y", "radius"), &SotsSettlement::get_person_at);
     ClassDB::bind_method(D_METHOD("get_path", "id"), &SotsSettlement::get_path);
     ClassDB::bind_method(D_METHOD("get_object_image"), &SotsSettlement::get_object_image);
@@ -803,6 +805,33 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
         pd.gene_region_freq.push_back(by_region);
         gene_phenotypes_.push_back(PackedStringArray(g.get("phenotypes", PackedStringArray())));
     }
+    for (int i = 0; i < genes.size(); ++i) {   // M58: hår- og øyefarge er grunntonen i utseendet
+        const String id = Dictionary(genes[i]).get("id", "");
+        if (id == "harfarge") pd.hair_gene = i;
+        if (id == "oyefarge") pd.eye_gene = i;
+    }
+    {   // M58: utseendegenene
+        const Dictionary looks = data.get("looks", Dictionary());
+        const Array loci = looks.get("loci", Array());
+        const Dictionary regions = looks.get("regions", Dictionary());
+        for (int i = 0; i < loci.size(); ++i) {
+            const Dictionary g = loci[i];
+            sots::LookLocus l;
+            l.id = utf8(g.get("id", ""));
+            const String mode = g.get("mode", "blend");
+            l.mode = mode == "extreme" ? sots::LookMode::Extreme : mode == "dominant_high" ? sots::LookMode::DominantHigh
+                     : mode == "dominant_low" ? sots::LookMode::DominantLow : sots::LookMode::Blend;
+            l.mean = static_cast<float>(double(g.get("mean", 0.5)));
+            l.std = static_cast<float>(double(g.get("std", 0.2)));
+            l.weight = static_cast<float>(double(g.get("weight", 0.3)));
+            l.male_only = String(g.get("sex", "")) == "male";
+            for (const std::string& name : sots::region_names()) {
+                const Dictionary means = regions.get(String::utf8(name.c_str()), Dictionary());
+                l.region_mean.push_back(static_cast<float>(double(means.get(g.get("id", ""), -1.0))));
+            }
+            pd.looks.push_back(l);
+        }
+    }
     ERR_FAIL_COND_V_MSG(pd.male.empty() || pd.female.empty(), false, "SotsSettlement: navnelistene er tomme");
 
     Array bt = data.get("buildings", Array());
@@ -1210,6 +1239,23 @@ Dictionary SotsSettlement::get_family_tree(int id) const {
     return d;
 }
 
+Dictionary SotsSettlement::get_look(int id) const { return get_look_at_age(id, -1.0); }
+
+Dictionary SotsSettlement::get_look_at_age(int id, double age) const {
+    Dictionary d;
+    ERR_FAIL_COND_V_MSG(!ready() || id < 0 || id >= get_person_count(), d, "SotsSettlement: ukjent person");
+    const sots::Look l = sim_->build_look(id, age);
+    Dictionary look;
+    for (const auto& [k, v] : l.values) look[String::utf8(k.c_str())] = v;
+    d["id"] = id;
+    d["sex"] = l.sex == sots::Sex::Male ? "male" : "female";
+    d["age"] = l.age;
+    d["region"] = l.region >= 0 ? String::utf8(sots::region_names()[l.region].c_str()) : String();
+    d["look"] = look;
+    d["key"] = static_cast<int64_t>(sots::look_key(l));
+    return d;
+}
+
 Dictionary SotsSettlement::get_person(int id) const {
     Dictionary d;
     ERR_FAIL_COND_V_MSG(!ready() || id < 0 || id >= get_person_count(), d, "SotsSettlement: ukjent person");
@@ -1222,6 +1268,7 @@ Dictionary SotsSettlement::get_person(int id) const {
     d["sex"] = p.sex == sots::Sex::Male ? "man" : "woman";
     d["age"] = sim_->life_age(id);
     d["pregnant"] = sim_->pregnant(id);
+    d["look_key"] = static_cast<int64_t>(sots::look_key(sim_->build_look(id)));   // M58
     {   // M53: ferdighetene (0–100) i rekkefølgen hogst, jordbruk, bygging, håndverk, fangst, stell
         PackedInt32Array sk;
         for (int k = 0; k < sots::kSkillCount; ++k) sk.push_back(p.skills[k]);

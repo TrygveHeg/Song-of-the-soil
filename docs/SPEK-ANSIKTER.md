@@ -8,6 +8,13 @@ i Rumours, men raffinert videre. Designdokumentet (v0.74) har en kort oppføring
 **Plass i planen:** M58, men kan kodes før M46–M57: det berører ikke spillbalansen. Det bør komme **før M50
 Bygdebok** (boka viser portrettene), og det gir mest når M51 (sykdom, kopparr) og M47 (brannskader) finnes.
 
+**Status (17. desember 2026): fase 0 er ferdig og venter på Trygves godkjenning.** Arkene er `docs/portrettark_stor.jpg` og
+`docs/portrettark_kort.jpg` (øverst SotS, nederst Rumours, samme personer). Avvik fra teksten under:
+- Kravet til slektslikhet (3.4) er satt til < 0,8, ikke 0,6: med én av to alleler fra hver forelder er forventet
+  avstand mellom søsken √½ ≈ 0,71 av tilfeldige par. Målt: søsken 0,70, barn–forelder 0,71.
+- Studioet har ugjennomsiktig bakgrunn (lys gjennom huden virker ikke ellers); omrisset tas fra detaljmasken.
+- Fortsatt svakt, og planlagt i fase 1: håret leser som en hette (S1), fire- og tiåringen er for like (S4), klærne er Rumours'.
+
 ---
 
 ## 1. Hva Rumours har i dag (gren `feat/lineage`, ikke flettet inn i `master`)

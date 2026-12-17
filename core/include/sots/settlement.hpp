@@ -34,6 +34,7 @@ enum HolidayKind : int { kHolidayKindYule = 0, kHolidayKindMidsummer = 1, kHolid
 inline constexpr uint64_t kSickSeq = 0x5eed51c400ULL;     // M51: egen sekvens for sykdom
 inline constexpr uint64_t kPredatorSeq = 0x5eedb0a100ULL; // M52: egen sekvens for rovdyr
 inline constexpr uint64_t kIceSeq = 0x5eed1ce000ULL;      // M57: egen sekvens for usikker is
+inline constexpr uint64_t kLookSeq = 0x5eed10c500ULL;     // M58: egen sekvens for utseendet
 
 enum class AgentState : uint8_t { Idle = 0, WaitingForPath = 1, Walking = 2, Working = 3, Dead = 4 };
 
@@ -435,6 +436,7 @@ struct SettlementParams {
     float ice_drown = 0.004f;          // per dag for hver person på usikker is
     float sled_snow = 20.f;            // cm snø for slede
     int sled_per_horse = 4;            // bærere per hest
+    double look_mutation = 0.002;      // M58: per allel ved fødsel (± 0,25)
     // M52: rovdyr
     bool predators = true;             // av i testenes no_needs_params og barn_params
     float predator_summer = 0.02f, predator_winter = 0.003f;   // angrep per dag × trykk × (1 − vern)
@@ -905,6 +907,9 @@ public:
     bool iced_water(int tile) const;                   // vann som fryser (innsjø, elv med lite vannføring)
     bool sled_on() const;                              // nok snø og hest i stallen
     int carry_of(Good g) const;                        // bæring, dobbelt med slede for tømmer, ved og stein
+    // M58: utseendet (ren funksjon; alder < 0 = nå, for døde alderen ved døden)
+    Look build_look(int id, double age = -1) const;
+    double look_age(int id) const;
     void debug_set_ice(bool on, int days);             // bare for tester: islegging (days = dager isen har ligget)
     void debug_set_snow(float cm) { snow_cm_ = cm; }   // bare for tester
     int debug_region_at(float x, float y) const { return region_at(x, y); }   // bare for tester
@@ -1106,6 +1111,7 @@ private:
     int boom_catching(int tile) const;
     void ice_day();                                   // M57
     void apply_ice();
+    void fill_looks(bool fixed);                      // M58
     float tile_cost_now(size_t i) const;              // tile_cost med isen som ligger nå
     int nearest_home_tile(int ax, int ay) const;      // nærmeste rute i bygdas område (ikke ruta selv), -1 = ingen
     bool holiday_job(int id);
@@ -1312,6 +1318,7 @@ private:
     bool ice_ = false, ice_unsafe_ = false, ice_warned_ = false;   // M57 (lagres, hashes)
     int ice_days_ = 0, cold_streak_ = 0, warm_streak_ = 0;         // M57 (lagres, hashes)
     Pcg32 ice_rng_{0, kIceSeq};              // M57 (lagres, hashes)
+    Pcg32 look_rng_{0, kLookSeq};            // M58 (lagres, hashes)
     int fires_ = 0;                  // M47: bygg som brenner (avledet)
     bool goal_met(const Goal& g) const;
     std::string scenario_id_;        // M46 (lagres)

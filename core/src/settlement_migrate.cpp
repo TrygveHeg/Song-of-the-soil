@@ -121,6 +121,7 @@ int Settlement::immigrate(int house) {
         ids.push_back(id);
     }
     moved_in_year_ += static_cast<int>(ids.size());
+    fill_looks(false);   // M58
     events_.push_back({tick_, EventKind::Immigrated, eldest(founders_.people, ids), static_cast<int>(ids.size())});
     return hid;
 }

@@ -29,6 +29,7 @@ static func load_all() -> Dictionary:
 		"female": PackedStringArray(names["female"]),
 		"traits": traits,
 		"genes": genes,
+		"looks": _read("res://data/looks.json"),   # M58: utseendegener
 		"buildings": _read("res://data/buildings.json"),
 		"goods": _read("res://data/goods.json"),
 		"goals": Scenarios.all_goals(),   # M46

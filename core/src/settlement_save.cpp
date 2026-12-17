@@ -9,7 +9,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 50;  // M57: vintervei
+constexpr uint32_t kSaveVersion = 51;  // M58: utseendegener
 // 38: M46 mål og scenario
 // 37: v0.68: tomtas form (maske); v0.69: påbygg; M45: byggevalg
                                        // 33:  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
@@ -192,6 +192,8 @@ void put_person(ByteWriter& w, const Person& p) {
     for (int k = 0; k < kSkillCount; ++k) { w.u8(p.skills[k]); w.i32(p.skill_xp[k]); }   // M53 (versjon 45)
     w.u8(p.came_of_age ? 1 : 0);
     w.u8(p.kaar ? 1 : 0);   // M54 (versjon 46)
+    w.u32(static_cast<uint32_t>(p.genome.looks.size()));   // M58 (versjon 51)
+    for (const auto& a : p.genome.looks) { w.f32(a[0]); w.f32(a[1]); }
 }
 Person get_person(ByteReader& r) {
     Person p;
@@ -223,6 +225,16 @@ Person get_person(ByteReader& r) {
         p.came_of_age = r.u8() != 0;
     }
     if (g_file_version >= 46) p.kaar = r.u8() != 0;   // M54
+    if (g_file_version >= 51) {   // M58
+        const uint32_t n = r.u32();
+        if (n > 256) { r.fail(); return p; }
+        p.genome.looks.resize(n);
+        for (auto& a : p.genome.looks)
+            for (float& v : a) {
+                v = r.f32();
+                if (!(v >= -0.5f && v <= 1.5f)) { r.fail(); return p; }
+            }
+    }
     return p;
 }
 
@@ -376,6 +388,7 @@ std::vector<uint8_t> Settlement::save() const {
     w.u8(ice_ ? 1 : 0); w.u8(ice_unsafe_ ? 1 : 0); w.u8(ice_warned_ ? 1 : 0);   // M57 (versjon 50)
     w.i32(ice_days_); w.i32(cold_streak_); w.i32(warm_streak_);
     w.u64(ice_rng_.raw_state()); w.u64(ice_rng_.raw_inc());
+    w.u64(look_rng_.raw_state()); w.u64(look_rng_.raw_inc());   // M58 (versjon 51)
     // Livshistorie (versjon 25): JobKind-tellere, varer, bygging, strekning og hendelser per person
     w.u32(static_cast<uint32_t>(logs_.size()));
     for (const PersonLog& lg : logs_) {
@@ -678,6 +691,11 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
         s->ice_rng_.set_raw(is, ii);
         if (s->ice_days_ < 0 || s->cold_streak_ < 0 || s->warm_streak_ < 0) return fail("bad ice");
     }
+    if (version >= 51) {   // M58: utseendets generator
+        const uint64_t ls = r.u64(), li = r.u64();
+        s->look_rng_.set_raw(ls, li);
+    }
+    s->fill_looks(true);   // M58: eldre lagringer får et fast utseende per person
     s->chronicle_seen_ = s->events_.size();   // hendelsene som venter, er alt i krøniken
     if (version < 42) {   // M50: eldre bygder får gårdsnavn på husene og en krønike som begynner med grunnleggelsen
         s->chronicle_.push_back({0, EventKind::Founded, static_cast<int>(s->founders_.people.size()),

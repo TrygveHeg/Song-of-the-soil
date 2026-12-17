@@ -20,6 +20,7 @@ Settlement::Settlement(std::shared_ptr<const Valley> v, const PeopleData& data, 
     sick_rng_ = Pcg32(seed, kSickSeq);     // M51
     predator_rng_ = Pcg32(seed, kPredatorSeq);   // M52
     ice_rng_ = Pcg32(seed, kIceSeq);             // M57
+    look_rng_ = Pcg32(seed, kLookSeq);           // M58
 }
 
 bool Settlement::passable(int x, int y) const { return cost_.inside(x, y) && !std::isinf(cost_(x, y)); }
@@ -87,6 +88,7 @@ bool Settlement::start(int origin_x, int origin_y) {
         given_founders_.reset();
     } else
         founders_ = generate_founders(data_, p_.settler_count, 0, rng_);
+    fill_looks(false);   // M58 (nybyggere fra morbygda har sitt fra før)
     t_short_ = trait_index(data_, "kortlivet");
     t_frugal_ = trait_index(data_, "noysom");
     t_healthy_ = trait_index(data_, "frisk");
@@ -1376,6 +1378,12 @@ uint64_t Settlement::state_hash() const {
     mix(&cold_streak_, sizeof cold_streak_); mix(&warm_streak_, sizeof warm_streak_);
     const uint64_t ir = ice_rng_.raw_state();
     mix(&ir, sizeof ir);
+    if (!data_.looks.empty()) {   // M58
+        const uint64_t lr = look_rng_.raw_state();
+        mix(&lr, sizeof lr);
+        for (const Person& p : founders_.people)
+            if (!p.genome.looks.empty()) mix(p.genome.looks.data(), p.genome.looks.size() * sizeof p.genome.looks[0]);
+    }
     for (const FloatGroup& g : floating_) { mix(&g.tile, sizeof g.tile); mix(&g.count, sizeof g.count); }
     for (const Household& hh : founders_.households) mix(&hh.burned_until, sizeof hh.burned_until);
     mix(&year_kind_, sizeof year_kind_);

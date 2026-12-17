@@ -44,6 +44,8 @@ public:
     PackedFloat32Array get_ages() const;
     Dictionary get_person(int id) const;
     PackedStringArray get_mood_reasons(int id) const;
+    Dictionary get_look(int id) const;              // M58: det portrettet får
+    Dictionary get_look_at_age(int id, double age) const;
     Dictionary get_family_tree(int id) const;  // M6: tre generasjoner opp og ned
     int get_person_at(double x, double y, double radius) const;
     PackedVector2Array get_path(int id) const;
