@@ -74,6 +74,7 @@ struct BuildingType {
     bool smithy = false;              // M45: smie – jernverktøyet slites halvparten så fort
     bool school = false;              // M45: skolestue – barn i nærheten blir flinke med hendene
     bool thing_hall = false;          // M45: tingstue – lovene får mer oppslutning
+    bool well = false;                // M47: brønn – vann til slukking innen well_reach
     int cost_planks = 0;              // M42: bord fra sagbruket (skalert med arealet som tømmeret)
     bool fine = false;                // M42: finere hus (våningshus): alltid bordkledd, humør «fint hus»
     // M26: vannkraft ved bekk med fall – mill_batch av mill_in blir mill_yield av mill_out på mill_ticks ved full kraft;
@@ -221,6 +222,9 @@ struct Building {
     int cows = 0, hay = 0, hay_reserved_in = 0;
     float hay_acc = 0, milk_acc = 0;
     float thresh_acc = 0;   // M45: treskelåve – brøkdelen av kornet som er tresket om vinteren
+    float fire = 0;         // M47: brann, 0 = ingen, 1 = nedbrent
+    int fire_ticks = 0;     // M47: hvor lenge det har brent
+    int fire_water = -1;    // M47: ruta folk henter vann ved (-1 = ikke vann i nærheten: granbar)
     int milk_ready = 0, milk_reserved = 0, cheese_stack = 0, cheese_stack_reserved = 0, hungry_days = 0;
     // M10: hesje – gras på hesja er hay (og hay_reserved_in på vei), hay_reserved_out reservert for å bæres inn,
     // tørrhet 0–1, påbegynt råte, og om råten i denne regnperioden er meldt

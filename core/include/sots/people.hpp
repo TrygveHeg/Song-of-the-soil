@@ -16,7 +16,8 @@ inline constexpr int64_t kTicksPerLifeYear = 6000;
 enum class Sex : uint8_t { Male = 0, Female = 1 };
 enum class DeathCause : uint8_t { None = 0, Hunger = 1, Cold = 2, Both = 3, OldAge = 4,
                                   MovedAway = 5 /* M16: flyttet fra bygda */, Avalanche = 6 /* M17 */,
-                                  Landslide = 7 /* M36: jordskred */, Rockfall = 8 /* M36: steinskred */ };  // M5, M6
+                                  Landslide = 7 /* M36: jordskred */, Rockfall = 8 /* M36: steinskred */,
+                                  Fire = 9 /* M47: husbrann */ };  // M5, M6
 
 struct MaleName { std::string name; std::string genitive; };  // tom genitive → regel (navn + «s»)
 
@@ -68,6 +69,7 @@ struct Household {
     std::vector<int> members;
     int home_x = 0, home_y = 0;
     int unhappy_days = 0;   // M16: dager i strekk med trist snitthumør
+    int64_t burned_until = -1;   // M47: huset brant – sorg over huset til dette ticket
 };
 
 struct Founders { std::vector<Person> people; std::vector<Household> households; };

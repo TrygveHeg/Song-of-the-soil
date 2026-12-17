@@ -36,7 +36,7 @@ core/          Ren C++17, ingen Godot-avhengighet. All simulering og kartgenerer
                  settlement_year.cpp (uår, M18), settlement_explore.cpp (utforsker, M22),
                  settlement_burial.cpp (lik og gravplass, M23), settlement_mill.cpp (kvernhus og sagbruk, M26–M27),
                  settlement_daughter.cpp (M38), settlement_trade.cpp (M39), settlement_politics.cpp (M40),
-                 settlement_home.cpp (glass, ovn, hester, M42)
+                 settlement_home.cpp (glass, ovn, hester, M42), settlement_goals.cpp (mål, M46), settlement_fire.cpp (husbrann, M47)
   tools/         mapgen_cli.cpp – genererer kart fra kommandolinjen og skriver PPM-bilder
   tests/         test_core.cpp (kart) og test_sim.cpp (M3–M18) – enkle tester uten rammeverk (ctest)
 extension/     GDExtension: tynt lag mellom core og Godot
@@ -66,6 +66,7 @@ game/          Godot-prosjektet (åpne game/project.godot)
                  map_return_test.gd – tilbake til bygda fra kontinentkartet (markør, lagrede bygder), headless
                  neighbour_test.gd – nabodaler fra kanten av dalen (M20), headless
                  goals_test.gd – mål og scenarier (M46), headless
+                 fire_test.gd – husbrann og slukking (M47), headless
 prototype/     mapgen.py – Python-referanse for kartgeneratoren (fasit for formlene)
 tools/
   blender/       build_people.py (folkeatlas), build_ui.py (vindusramme og knapper),
@@ -154,7 +155,8 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M43 (tomt med vegger): ferdig – vegg for vegg som i SoS; åker og eng i fri form, hus som rektangel, L eller T.
 - M44 (påbygg): ferdig – en tomt inntil et ferdig bygg av samme type blir en del av det når den er ferdig.
 - M45 (flere byggevalg og nye bygg): ferdig – bolig, tak, åker, fjøs, kornlåve, én oppgradering per bygg, rask byggemåte, pynt, potetåker, smie, skolestue, tingstue og gjenbruk.
-- M46 (mål og scenarier): ferdig – åtte mål, fem startscenarier, vinduet «Goals» (O). Neste: M47–M57 i `docs/SPEK-M46-M57.md`.
+- M46 (mål og scenarier): ferdig – åtte mål, fem startscenarier, vinduet «Goals» (O).
+- M47 (husbrann): ferdig – fyrte tømmerhus kan brenne, brannen sprer seg, folk slukker, brønn. Neste: M48–M57 i `docs/SPEK-M46-M57.md`.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -452,6 +454,13 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `get_goals()`, `get_scenario_id()`. GDScript: `scripts/scenarios.gd` (`find_site` fra kontinentlagene, `goals_text`),
   `map_view.scenario`/`scenario_site`/`_start_scenario`, `valley_view.scenario`/`show_goals`/`goals_panel`, `main_menu.chosen_scenario`.
   Test: `tests/goals_test.gd`. Lagringsformat 38.
+  M47: `settlement_fire.cpp` – `fire_day` (i `new_day` etter `hazard_day`), `fire_tick` (i `step` etter `burn_tick`), `fire_rng_`
+  (egen sekvens `kFireSeq`, lagres, hashes), `Building::fire/fire_ticks/fire_water`, `Household::burned_until`, `fires_` (avledet).
+  Slukking: `job_fight_fire` kalles først i `update_idle` (før `job_needs`, ikke for dem med `needs_urgent`) og i `choose_job`;
+  `JobKind::FightFire` (sist), `arrive_fire`/`finish_fire`. `burn_down` → `remove_building(id, true, true)` (grunnmuren gir stein
+  tilbake). Typen `bronn` nr. 38 (`well`). Hendelser 50–52, `DeathCause::Fire` 9, `MoodReason::Fire` 15. Extension: `debug_ignite`,
+  bygg har `fire`/`fire_water`, `get_hazard` har `fire_near`. GDScript: `buildings_layer._draw_fire`, planlinja «Fire risk».
+  Test: `tests/fire_test.gd`. Lagringsformat 39.
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
   `kat:<nøkkel>` (`CATEGORY_COLORS`, navnene fra `overlay_names(o)`). `OverlayStyle.material(o, navn)` og `fill_legend(legend, o, navn)`.
   Kodelag må ha `hi` = antall kategorier − 1.

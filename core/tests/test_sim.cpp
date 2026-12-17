@@ -8542,6 +8542,78 @@ static void test_m46_goals() {
     CHECK(reached == 5);   // hvert mål bare én gang
 }
 
+// M47: brønnen (sist, så de andre typene beholder indeksen)
+static std::vector<BuildingType> m47_types() {
+    std::vector<BuildingType> v = m45_types();
+    BuildingType t = v[0];
+    for (const BuildingType& o : v) if (o.id == "utforskerbu") t = o;
+    t.id = "bronn"; t.name = "bronn"; t.explorer = false; t.slots = 0; t.upgrade.clear();
+    t.w = t.h = t.min_w = t.max_w = t.min_h = t.max_h = 1;
+    t.cost_timber = 1; t.cost_stone = 4; t.work = 150; t.options = 0; t.well = true;
+    v.push_back(t);
+    return v;
+}
+
+// M47: steinhus brenner aldri; brannen sprer seg til nabo innen 3 ruter, ikke 6 ruter unna; brønn redder bygget,
+// uten vann brenner det ned; varene føres som tapt; fire_rng_ endrer ikke resten av simuleringen
+static void test_m47_fire() {
+    PeopleData d = test_people_data();
+    auto v = mild_valley();
+    SettlementParams p = calm_params(12);
+    Settlement s(v, d, m47_types(), 5, p);
+    CHECK(s.start(80, 80));
+    const int ox = s.origin_x(), oy = s.origin_y();
+    // Steinhus antennes aldri, trebygg kan brenne
+    const int stone = make_sized(s, "tommerhus", ox + 14, oy, 3, 3, 0, kOptStone);
+    CHECK(stone >= 0 && !s.flammable(s.buildings()[stone]));
+    const int a = make_sized(s, "tommerhus", ox + 14, oy + 10, 3, 3, 0, 0);
+    CHECK(a >= 0);
+    if (a < 0) return;
+    const Building& ba = s.buildings()[a];
+    const int b = make_sized(s, "vedskjul", ba.x + ba.w + 1, ba.y, 2, 2, 0, 0);
+    const int far = make_sized(s, "vedskjul", ba.x + ba.w + 7, ba.y, 2, 2, 0, 0);
+    CHECK(b >= 0 && far >= 0 && s.flammable(s.buildings()[b]));
+    CHECK(s.fire_risk_near(ba.x, ba.y, ba.w, ba.h) >= 2);
+    // Ingen vann og ingen folk i nærheten: huset brenner ned, naboen tar fyr, den fjerne gjør ikke det
+    s.debug_set_fire_reach(0);   // ingen slukker
+    s.debug_ignite(a);
+    bool spread = false;
+    for (int t = 0; t < 2000 && s.buildings()[a].state != BuildingState::Removed; ++t) {
+        s.step();
+        spread |= s.buildings()[b].fire > 0;
+    }
+    CHECK(s.buildings()[a].state == BuildingState::Removed);
+    CHECK(spread);
+    CHECK(s.buildings()[far].fire <= 0 && s.buildings()[far].state == BuildingState::Done);
+    CHECK(s.books_ok());
+    bool burned = false;
+    for (const Event& e : s.take_events()) burned |= e.kind == EventKind::BurnedDown && e.a == a;
+    CHECK(burned);
+    // Med brønn ved siden av og folk til å slukke: brannen slukkes før bygget er borte
+    s.debug_set_fire_reach(60);
+    const int h2 = make_sized(s, "tommerhus", ox - 14, oy, 3, 3, 0, 0);
+    CHECK(h2 >= 0);
+    if (h2 < 0) return;
+    const Building& bh = s.buildings()[h2];
+    const int well = make_sized(s, "bronn", bh.x + bh.w + 1, bh.y, 1, 1, 0, 0);
+    CHECK(well >= 0);
+    s.debug_ignite(h2);
+    bool out = false;
+    for (int t = 0; t < 3000 && !out && s.buildings()[h2].state == BuildingState::Done; ++t) {
+        s.step();
+        for (const Event& e : s.take_events()) out |= e.kind == EventKind::FireOut && e.a == h2;
+    }
+    std::printf("brann: nedbrent %d, spredt %d, slukket med brønn %d\n", burned, spread, out);
+    CHECK(out && s.buildings()[h2].state == BuildingState::Done);
+    // Lagring: brannfeltene og generatoren er med
+    s.debug_ignite(h2);
+    s.step();
+    const std::vector<uint8_t> bytes = s.save();
+    std::string err;
+    auto l = Settlement::load(v, d, m47_types(), p, bytes.data(), bytes.size(), &err);
+    CHECK(l && l->state_hash() == s.state_hash() && l->buildings()[h2].fire > 0);
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -8714,6 +8786,7 @@ int main() {
     test_m45_options_basic();
     test_m45_field_options();
     test_m46_goals();
+    test_m47_fire();
     test_m45_more();
     test_manure_from_barn();
     test_manure_on_field();

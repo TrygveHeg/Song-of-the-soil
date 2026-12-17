@@ -16,6 +16,7 @@ Settlement::Settlement(std::shared_ptr<const Valley> v, const PeopleData& data, 
                        uint64_t seed, const SettlementParams& p, std::vector<GoodType> goods)
     : v_(std::move(v)), data_(data), p_(p), rng_(seed), weather_rng_(seed, kWeatherSeq), migrate_rng_(seed, kMigrateSeq), hazard_rng_(seed, kHazardSeq), year_rng_(seed, kYearSeq), gene_rng_(seed, kGeneSeq), types_(std::move(types)), goods_(std::move(goods)) {
     data_.region = v_ ? v_->region : -1;   // M32: regionens allelfrekvenser
+    fire_rng_ = Pcg32(seed, kFireSeq);     // M47
 }
 
 bool Settlement::passable(int x, int y) const { return cost_.inside(x, y) && !std::isinf(cost_(x, y)); }
@@ -878,7 +879,9 @@ void Settlement::set_idle(Agent& a) {
 
 void Settlement::update_idle(int id) {
     Agent& a = agents_[id];
-    if (a.wait > 0 && !needs_urgent(id)) { --a.wait; return; }
+    if (a.wait > 0 && !needs_urgent(id) && !(fires_ > 0 && can_work(id))) { --a.wait; return; }   // M47: brann!
+    // M47: brann går foran alt for voksne som ikke bærer noe og ikke fryser eller sulter hardt
+    if (fires_ > 0 && can_work(id) && a.carry == 0 && !needs_urgent(id) && job_fight_fire(id)) return;
     // Behov først (alle aldre), så ser arbeidsføre etter jobb før de vandrer
     if (job_needs(id)) return;
     // Den som ikke lenger kan arbeide (for gammel) leverer det hun bærer før hun går ledig
@@ -1056,6 +1059,7 @@ void Settlement::step() {
     }
     births_tick();
     burn_tick();
+    fire_tick();   // M47
     update_needs();
     if (tick_ % p_.assign_interval == 0) assign_workers();
     for (size_t id = 0; id < agents_.size(); ++id) {
@@ -1091,7 +1095,7 @@ void Settlement::step() {
                 if (tool_extra && a.state == AgentState::Working && a.job.kind == JobKind::Build) build_tick(i);
                 if (dugnad_extra && a.state == AgentState::Working && a.job.kind == JobKind::Build) build_tick(i);
             } else if (a.job.kind == JobKind::WarmUp) {
-                if (needs_[id].warmth >= p_.warm_up_done || cold() <= 0 ||
+                if (needs_[id].warmth >= p_.warm_up_done || cold() <= 0 || (fires_ > 0 && can_work(id) && needs_[id].warmth > p_.warm_up_at + 0.2f) ||   // M47
                     !household_heated(founders_.people[id].household))
                     end_job(i);
             } else {
@@ -1233,6 +1237,7 @@ uint64_t Settlement::state_hash() const {
         mix(&b.manure_acc, sizeof b.manure_acc);
         mix(&b.dryness, sizeof b.dryness);
         mix(&b.condition, sizeof b.condition);   // M11
+        mix(&b.fire, sizeof b.fire); mix(&b.fire_ticks, sizeof b.fire_ticks);   // M47
         mix(&b.grazed, sizeof b.grazed);         // M12
         mix(&b.rot_acc, sizeof b.rot_acc);
         mix(&b.hay_acc, sizeof b.hay_acc);
@@ -1292,6 +1297,9 @@ uint64_t Settlement::state_hash() const {
     mix(&yr, sizeof yr);
     const uint64_t gr = gene_rng_.raw_state();     // M32
     mix(&gr, sizeof gr);
+    const uint64_t fr = fire_rng_.raw_state();     // M47
+    mix(&fr, sizeof fr);
+    for (const Household& hh : founders_.households) mix(&hh.burned_until, sizeof hh.burned_until);
     mix(&year_kind_, sizeof year_kind_);
     return h;
 }

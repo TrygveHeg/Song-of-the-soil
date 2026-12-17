@@ -122,6 +122,7 @@ public:
     void set_policy(int policy);                            // M40: 0 ingen, 1 dugnad, 2 fattigkasse, 3 kirkeplikt
     void set_work_priority(int kind, int priority);         // M24: kommando (0 av, 1 lav, 2 vanlig, 3 høy)
     void debug_finish_building(int id);   // bare for tester og skjermbilder
+    void debug_ignite(int id) { if (ready() && id >= 0 && id < static_cast<int>(sim_->buildings().size())) sim_->debug_ignite(id); }   // M47
     void debug_set_neighbours_explored(int mask);   // M37: bare for tester og skjermbilder
     void debug_kill(int id);                                // M23: bare for tester og skjermbilder                              // M23: lik som ligger ute eller bæres
     int get_loose_cows() const;                            // M9: kyr uten fjøs                       // nøklene fra sots::Overview

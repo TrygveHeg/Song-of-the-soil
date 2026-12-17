@@ -350,6 +350,7 @@ bool Settlement::job_woodcutter(int id, const Building& wp) {
 bool Settlement::choose_job(int id) {
     Agent& a = agents_[id];
     if (a.carry > 0) return job_deliver(id);
+    if (job_fight_fire(id)) return true;   // M47: brann går foran alt annet arbeid
     // M24: fellesarbeid på høy prioritet går foran arbeidsplassen (begravelse står på høy fra start)
     if (job_labourer(id, true)) return true;
     // Arbeidsplassen først; har den ingenting å gjøre, tar hun arbeidsfolk-jobber og beholder plassen
@@ -703,6 +704,9 @@ void Settlement::arrive(int id) {
             if (!job_deliver(id)) end_job(id);
             return;
         }
+        case JobKind::FightFire:   // M47
+            arrive_fire(id);
+            return;
         case JobKind::Install: {   // M42: ved lageret ta glasset eller ovnen, ved huset sette det inn
             Building& h = buildings_[j.dest_building];
             if (j.stage == 0) {
@@ -1083,6 +1087,7 @@ void Settlement::finish_work(int id) {
     Agent& a = agents_[id];
     Job& j = a.job;
     ++logs_[id].done[static_cast<int>(j.kind)];   // livshistorie
+    if (j.kind == JobKind::FightFire) { finish_fire(id); end_job(id); return; }   // M47
     if (j.kind == JobKind::Clear && object_kind(objects_[j.target]) == kOBoulder) {
         // M8: steinblokk på et steinbrudds tomt: borte, gir ingenting
         remove_object(static_cast<size_t>(j.target));

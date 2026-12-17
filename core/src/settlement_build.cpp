@@ -48,7 +48,7 @@ void Settlement::collapse(int id) {
     events_.push_back({tick_, EventKind::BuildingCollapsed, id, 0});
 }
 
-void Settlement::remove_building(int id, bool collapsed) {
+void Settlement::remove_building(int id, bool collapsed, bool burned) {
     Building& b = buildings_[id];
     const BuildingType& t = types_[b.type];
     // 1. Jobber mot bygget slippes; det som bæres, beholdes (leveres senere)
@@ -129,9 +129,10 @@ void Settlement::remove_building(int id, bool collapsed) {
     b.timber_reserved = 0;
     // M8: stein tilbake (levert på tomt, halve kostnaden for ferdig bygg) til nærmeste lager med plass
     // målt fra byggets midte; det som ikke får plass, og resten, er tapt. Steinen flyttes, den lages ikke.
-    const int stone_back = b.state == BuildingState::Site ? b.stone_delivered
-                           : collapsed                     ? 0
-                                                           : std::min(b.stone_delivered, static_cast<int>(cost_stone(b) * reuse));
+    // M47: nedbrent: grunnmuren står igjen og gir stein tilbake som ved riving
+    const int stone_back = b.state == BuildingState::Site     ? b.stone_delivered
+                           : collapsed && !(burned && b.foundation) ? 0
+                                                               : std::min(b.stone_delivered, static_cast<int>(cost_stone(b) * reuse));
     int stone_lost = b.stone_delivered - stone_back;
     if (stone_back > 0) {
         const int w = goods_[gi(Good::Stone)].weight;

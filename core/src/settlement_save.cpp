@@ -9,7 +9,8 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 38;  // M46: mål og scenario
+constexpr uint32_t kSaveVersion = 39;  // M47: husbrann
+// 38: M46 mål og scenario
 // 37: v0.68: tomtas form (maske); v0.69: påbygg; M45: byggevalg
                                        // 33:  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
                                        // M11: størrelse, grunnmur, tilstand og vedlikehold; M12: beite (seter bruker fjøsets felt); M13: bro; M14: fisk; M15: humør og sorg;
@@ -119,6 +120,7 @@ void put_building(ByteWriter& w, const Building& b) {
     w.i32(b.extends); w.u8(b.merged ? 1 : 0);   // v0.69 (versjon 35)
     w.i32(b.extra);   // M45 (versjon 36)
     w.f32(b.thresh_acc);   // M45 (versjon 37)
+    w.f32(b.fire); w.i32(b.fire_ticks); w.i32(b.fire_water);   // M47 (versjon 39)
 }
 Building get_building(ByteReader& r) {
     Building b;
@@ -301,6 +303,7 @@ std::vector<uint8_t> Settlement::save() const {
         bw.i32(h.home_x);
         bw.i32(h.home_y);
         bw.i32(h.unhappy_days);   // M16
+        bw.i64(h.burned_until);   // M47 (versjon 39)
     });
     put_list(w, agents_, put_agent);
     put_list(w, needs_, [](ByteWriter& bw, const Needs& n) {
@@ -333,6 +336,7 @@ std::vector<uint8_t> Settlement::save() const {
     w.u8(clothes_on_ ? 1 : 0); w.f32(clothes_wear_acc_);   // M30 (versjon 21)
     w.f32(snow_cm_);   // v0.56 (versjon 23)
     w.u64(gene_rng_.raw_state()); w.u64(gene_rng_.raw_inc());   // M32 (versjon 24)
+    w.u64(fire_rng_.raw_state()); w.u64(fire_rng_.raw_inc());   // M47 (versjon 39)
     // Livshistorie (versjon 25): JobKind-tellere, varer, bygging, strekning og hendelser per person
     w.u32(static_cast<uint32_t>(logs_.size()));
     for (const PersonLog& lg : logs_) {
@@ -467,6 +471,10 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
         }
         if (version >= 36) b.extra = br.i32() & kOptExtra;   // M45
         if (version >= 37) b.thresh_acc = br.f32();
+        if (version >= 39) {   // M47
+            b.fire = br.f32(); b.fire_ticks = br.i32(); b.fire_water = br.i32();
+            if (!(b.fire >= 0.f && b.fire <= 2.f)) br.fail();
+        }
         return b;
     }, 64);
     s->ground_ = get_map<int, int>(r);
@@ -479,6 +487,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
         hh.home_x = br.i32();
         hh.home_y = br.i32();
         hh.unhappy_days = br.i32();   // M16
+        if (g_file_version >= 39) hh.burned_until = br.i64();   // M47
         return hh;
     }, 24);
     s->agents_ = get_list<Agent>(r, get_agent, 32);
@@ -538,6 +547,10 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     if (version >= 24) {   // M32: mutasjonenes generator (eldre lagringer beholder den fra seed)
         const uint64_t gs = r.u64(), gi2 = r.u64();
         s->gene_rng_.set_raw(gs, gi2);
+    }
+    if (version >= 39) {   // M47: brannens generator
+        const uint64_t fs = r.u64(), fi = r.u64();
+        s->fire_rng_.set_raw(fs, fi);
     }
     s->logs_.assign(s->founders_.people.size(), PersonLog{});
     if (version >= 25) {   // livshistorie (eldre lagringer: tom historie)

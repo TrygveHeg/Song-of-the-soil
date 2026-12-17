@@ -31,7 +31,7 @@ const int kSeasonStart[] = {0, 60, 150, 210};
 const char* kSeasonEvents[] = {"Spring has come", "Summer has come", "Autumn has come", "Winter has come"};
 // M37: nabodalenes retninger (som kNeighbourDx/Dy)
 const char* kDirNames[] = {"north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"};
-const char* kDeathCauses[] = {"", "hunger", "cold", "hunger and cold", "old age", "moved away", "avalanche", "landslide", "rockfall"};   // M36   // M16: flyttet, M17: snøskred
+const char* kDeathCauses[] = {"", "hunger", "cold", "hunger and cold", "old age", "moved away", "avalanche", "landslide", "rockfall", "fire"};   // M36, M47   // M16: flyttet, M17: snøskred
 const char* kGoodKeys[] = {"tommer", "ved", "korn", "stein", "hoy", "ost", "gras", "fisk", "mel", "bord", "myrmalm", "jern", "kjott", "lin", "klaer", "ull", "skinn", "glass", "ovn", "slamaskin", "poteter"};
 // M35: dyreartene (sots::Animal): nøkkel, entall, flertall, unge (entall/flertall), bygg
 const char* kAnimalKeys[] = {"ku", "sau", "geit", "gris", "hest"};
@@ -119,6 +119,7 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_corpses"), &SotsSettlement::get_corpses);   // M23
     ClassDB::bind_method(D_METHOD("debug_kill", "id"), &SotsSettlement::debug_kill);
     ClassDB::bind_method(D_METHOD("debug_finish_building", "id"), &SotsSettlement::debug_finish_building);
+    ClassDB::bind_method(D_METHOD("debug_ignite", "id"), &SotsSettlement::debug_ignite);   // M47
     ClassDB::bind_method(D_METHOD("debug_set_neighbours_explored", "mask"), &SotsSettlement::debug_set_neighbours_explored);   // M37
     ClassDB::bind_method(D_METHOD("get_work_priorities"), &SotsSettlement::get_work_priorities);   // M24
     ClassDB::bind_method(D_METHOD("get_trade"), &SotsSettlement::get_trade);   // M39
@@ -719,6 +720,7 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
         t.smithy = b.get("smithy", false);       // M45
         t.school = b.get("school", false);
         t.thing_hall = b.get("thing_hall", false);
+        t.well = b.get("well", false);   // M47
         t.cost_planks = read_int(b, "cost_planks", 0);   // M42
         t.fine = b.get("fine", false);
         t.mill = b.get("mill", false);           // M26
@@ -887,7 +889,8 @@ Dictionary SotsSettlement::get_life(int id) const {
         "Times broke stone or ore", "Loads of hay to the cowshed", "Times milked and made cheese", "Loads of grass hung on the hesje",
         "Repairs", "Catching trips (fishing and hunting)", "Areas explored", "Graves dug", "Funerals attended",
         "Loads of manure to the fields", "Loads to mill, saw and loom", "Times milled, sawed, smelted or wove",
-        "Loads of grain moved to the granary", "Window panes and stoves fitted"};
+        "Loads of grain moved to the granary", "Window panes and stoves fitted",
+        "Times fought a fire"};   // M47
     static_assert(sizeof(kWork) / sizeof(kWork[0]) == sots::kJobKindCount, "ett navn per JobKind");
     Array work;
     for (int k = 1; k < sots::kJobKindCount; ++k) {
@@ -930,7 +933,7 @@ Dictionary SotsSettlement::get_life(int id) const {
             case sots::LifeKind::LostKin: text = String::utf8("Lost ") + name(e.a); break;
             case sots::LifeKind::Widowed: text = String::utf8("Widowed by the death of ") + name(e.a); break;
             case sots::LifeKind::Died:
-                text = String::utf8("Died of ") + String::utf8(kDeathCauses[std::clamp(e.a, 0, 6)]);
+                text = String::utf8("Died of ") + String::utf8(kDeathCauses[std::clamp(e.a, 0, static_cast<int>(sizeof(kDeathCauses) / sizeof(kDeathCauses[0])) - 1)]);
                 break;
             case sots::LifeKind::Funeral:
                 text = String::utf8("Buried, ") + String::num_int64(e.a) + String::utf8(" mourners");
@@ -1074,6 +1077,7 @@ PackedStringArray SotsSettlement::get_mood_reasons(int id) const {
             case sots::MoodReason::Gallery: reasons.push_back(String::utf8("svalgang")); break;   // M45
             case sots::MoodReason::Privy: reasons.push_back(String::utf8("utedo")); break;
             case sots::MoodReason::Decor: reasons.push_back(String::utf8("decoration and rose painting nearby")); break;
+            case sots::MoodReason::Fire: reasons.push_back(String::utf8("the house burned down")); break;   // M47
             case sots::MoodReason::Policy:
                 reasons.push_back(String::utf8("settlement law: ") + String::utf8(sots::policy_name(sim_->policy())) +
                                   String::utf8(m.value > 0 ? " (gains from it)" : " (loses from it)"));
@@ -1277,6 +1281,7 @@ Array SotsSettlement::get_building_types() const {
         d["smithy"] = t.smithy;                   // M45
         d["school"] = t.school;
         d["thing_hall"] = t.thing_hall;
+        d["well"] = t.well;   // M47
         d["cost_planks"] = t.cost_planks;         // M42
         d["fine"] = t.fine;
         d["turf_roof"] = t.turf_roof;   // M45
@@ -1385,6 +1390,7 @@ Dictionary SotsSettlement::get_hazard(int x, int y, int w, int h) const {
     d["surge"] = hz.surge;   // M36
     d["slide"] = hz.slide;
     d["rock"] = hz.rock;
+    d["fire_near"] = ready() ? sim_->fire_risk_near(x, y, w, h) : 0;   // M47: brennbare bygg innen 3 ruter
     return d;
 }
 
@@ -1479,6 +1485,8 @@ Array SotsSettlement::get_buildings() const {
         d["fertilized"] = b.fertilized;
         d["manure_need"] = t.field ? sim_->manure_need(b) : 0;
         d["condition"] = b.condition;
+        d["fire"] = b.fire;   // M47: 0 = ingen brann, 1 = nedbrent
+        d["fire_water"] = b.fire_water >= 0;
         d["repairing"] = b.repairing;
         d["seter"] = t.seter;   // M12
         d["bridge"] = t.bridge;   // M13
@@ -1491,6 +1499,7 @@ Array SotsSettlement::get_buildings() const {
         d["smithy"] = t.smithy;       // M45
         d["school"] = t.school;
         d["thing_hall"] = t.thing_hall;
+        d["well"] = t.well;   // M47
         d["fine"] = t.fine;           // M42
         d["turf"] = sim_->turf(b);    // M45: torvtak
         d["store_food"] = !t.capacity_per_tile && sim_->is_store(b);   // jordkjeller
@@ -1837,6 +1846,16 @@ Array SotsSettlement::take_events() {
             case sots::EventKind::PolicyRepealed:
                 text = String::utf8("The assembly repealed the law on ") + String::utf8(sots::policy_name(static_cast<sots::Policy>(e.a))) +
                        String::utf8(" (only ") + String::num_int64(e.b) + String::utf8(" % in favour)");
+                break;
+            case sots::EventKind::FireStarted:   // M47
+                text = String::utf8("Fire! ") + building_label(e.a) + String::utf8(" is burning – everyone nearby fetches water");
+                break;
+            case sots::EventKind::FireOut:
+                text = String::utf8("The fire in ") + building_label(e.a) + String::utf8(" is out");
+                break;
+            case sots::EventKind::BurnedDown:
+                text = building_label(e.a) + String::utf8(" burned down") +
+                       (e.b > 0 ? String::utf8(" – ") + String::num_int64(e.b) + String::utf8(" died") : String());
                 break;
             case sots::EventKind::GoalReached:   // M46
                 if (e.a >= 0 && e.a < static_cast<int>(sim_->goals().size())) {

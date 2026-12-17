@@ -56,6 +56,8 @@ std::vector<MoodPart> Settlement::mood_parts(int id) const {
     if (rot > 0) out.push_back({MoodReason::Corpses, -rot});
     politics_mood(id, out);   // M40: kirke og bygdelov
     home_mood(id, out);       // M42: vinduer, røyk og fint hus
+    if (founders_.households[founders_.people[id].household].burned_until > tick_)   // M47: huset brant
+        out.push_back({MoodReason::Fire, p_.mood_fire});
     return out;
 }
 
@@ -339,6 +341,7 @@ void Settlement::new_day() {
     barn_day();
     field_day_tick();
     hazard_day();  // M17
+    fire_day();    // M47
     old_age_day();
     pair_day();
     pregnancy_day();

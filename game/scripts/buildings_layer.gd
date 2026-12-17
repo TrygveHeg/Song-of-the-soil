@@ -46,6 +46,8 @@ const RIPE := Color(0.86, 0.73, 0.30)
 const FIREWOOD := Color(0.70, 0.50, 0.30)
 const GRAIN := Color(0.90, 0.78, 0.35)
 const SMOKE := Color(0.75, 0.75, 0.75, 0.7)
+const FIRE_OUTER := Color(0.95, 0.42, 0.08, 0.9)   # M47
+const FIRE_INNER := Color(1.0, 0.85, 0.3, 0.95)
 const STONE := Color(0.62, 0.62, 0.60)
 const STONE_DARK := Color(0.40, 0.40, 0.39)
 const PIT := Color(0.33, 0.31, 0.29)
@@ -244,6 +246,10 @@ func _draw_building(b: Dictionary) -> void:
 				_draw_bloomery(b, r)
 			"kornlave":
 				_draw_house(r, SHINGLE, WALL_DARK)
+			"bronn":   # M47: steinsatt brønn med vindebom
+				draw_circle(r.get_center(), 0.48, STONE)
+				draw_circle(r.get_center(), 0.3, Color(0.12, 0.2, 0.28))
+				draw_line(r.position + Vector2(0.1, 0.5), r.position + Vector2(0.9, 0.5), WALL_DARK, 0.1)
 			"stabbur":
 				# Stabbur: lite hus på steinstolper
 				for c in [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]:
@@ -254,6 +260,8 @@ func _draw_building(b: Dictionary) -> void:
 		_draw_extras(b, r)
 	if b["state"] == "ferdig" and b.get("condition", 1.0) < 0.5:
 		_draw_worn(r, float(b["condition"]))
+	if float(b.get("fire", 0.0)) > 0.0:   # M47
+		_draw_fire(r, float(b["fire"]))
 	if b["unreachable"]:
 		draw_line(r.position, r.end, BLOCKED, 0.2)
 		draw_line(Vector2(r.end.x, r.position.y), Vector2(r.position.x, r.end.y), BLOCKED, 0.2)
@@ -786,6 +794,25 @@ func _draw_extras(b: Dictionary, r: Rect2) -> void:
 
 
 ## Røyk fra pipa: tre grå prikker som stiger
+## M47: brann – svidd tak, flammer som flimrer (fra klokka) og tykk røyk; mer jo lenger det har brent
+func _draw_fire(r: Rect2, f: float) -> void:
+	draw_rect(r, Color(0.08, 0.05, 0.03, 0.55 * f))
+	var t := Time.get_ticks_msec() / 1000.0
+	var n := 3 + int(r.size.x * r.size.y * 0.6 * (0.4 + f))
+	for k in n:
+		var u := fposmod(sin(k * 12.9898 + r.position.x * 7.0) * 43758.5453, 1.0)
+		var v := fposmod(sin(k * 39.346 + r.position.y * 3.0) * 24634.6345, 1.0)
+		var p := r.position + Vector2(u, v) * r.size
+		var flick := 0.75 + 0.25 * sin(t * 9.0 + k * 1.7)
+		var h := (0.35 + 0.5 * f) * flick
+		draw_colored_polygon(PackedVector2Array([p + Vector2(-0.22, 0.1), p + Vector2(0.22, 0.1), p + Vector2(0.0, -h)]), FIRE_OUTER)
+		draw_colored_polygon(PackedVector2Array([p + Vector2(-0.1, 0.08), p + Vector2(0.1, 0.08), p + Vector2(0.0, -h * 0.55)]), FIRE_INNER)
+	var c := Vector2(r.get_center().x, r.position.y)
+	for i in 5:
+		var drift := Vector2(0.25 * i + 0.1 * sin(t * 1.3 + i), -0.6 * i - 0.3)
+		draw_circle(c + drift, 0.3 + 0.12 * i, Color(0.18, 0.17, 0.16, 0.55 - 0.08 * i))
+
+
 func _draw_smoke(r: Rect2) -> void:
 	var c := Vector2(r.get_center().x + 0.4, r.position.y + 0.3)
 	for i in 3:

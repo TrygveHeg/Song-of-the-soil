@@ -26,6 +26,7 @@ inline constexpr uint64_t kMigrateSeq = 0x5eedf1777eULL;  // M16: egen sekvens f
 inline constexpr uint64_t kHazardSeq = 0x5eedf100d5ULL;   // M17: egen sekvens for naturfarenes generator
 inline constexpr uint64_t kYearSeq = 0x5eedfea77eULL;     // M18: egen sekvens for årets karakter
 inline constexpr uint64_t kGeneSeq = 0x5eed9e9e5eULL;     // M32: egen sekvens for mutasjoner
+inline constexpr uint64_t kFireSeq = 0x5eedf12e00ULL;     // M47: egen sekvens for husbrann
 
 enum class AgentState : uint8_t { Idle = 0, WaitingForPath = 1, Walking = 2, Working = 3, Dead = 4 };
 
@@ -44,8 +45,9 @@ enum class JobKind : uint8_t { None, Deliver, PickupGround, Fell, HaulToSite, Bu
                                FetchToMill /* M26: building = lager, dest_building = kvernhus/sagbruk; good = varen */,
                                Grind /* M26: building = kvernhus */,
                                Restock /* spilletest: building = lager, dest_building = kornlåve/stabbur; good = varen */,
-                               Install /* M42: building = lager, dest_building = hus; good = glass eller ovn */ };
-inline constexpr int kJobKindCount = static_cast<int>(JobKind::Install) + 1;
+                               Install /* M42: building = lager, dest_building = hus; good = glass eller ovn */,
+                               FightFire /* M47: dest_building = brannen; stage 0 til vannet, 1 med spann, 2 granbar */ };
+inline constexpr int kJobKindCount = static_cast<int>(JobKind::FightFire) + 1;
 
 // Livshistorie (spilletest, Trygves ønske): tellere og hendelser per person. Bare for visning – påvirker ikke
 // simuleringen og hashes ikke, men lagres.
@@ -163,7 +165,8 @@ enum class MoodReason : uint8_t { House = 0, NoHouse = 1, Hungry = 2, Cold = 3, 
                                   Windows = 9 /* M42: glass i vinduene */, Smoke = 10 /* M42: åpen grue uten ovn */,
                                   FineHouse = 11 /* M42: våningshus */,
                                   Gallery = 12 /* M45: svalgang */, Privy = 13 /* M45: utedo */,
-                                  Decor = 14 /* M45: pyntede bygg i nærheten */ };
+                                  Decor = 14 /* M45: pyntede bygg i nærheten */,
+                                  Fire = 15 /* M47: huset brant */ };
 // M40: bygdeloven og husstandens klasse (avledet av boligen)
 enum class Policy : uint8_t { None = 0, Dugnad = 1, PoorRelief = 2, ChurchDuty = 3 };
 enum class HouseholdClass : uint8_t { Farmer = 0 /* bonde: eget hus */, Cottar = 1 /* husmann: innerst eller uten hus */ };
@@ -213,7 +216,9 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  PolicyRepealed = 46 /* M40: tinget opphevet loven, a = Policy, b = oppslutning i % */,
                                  HorsesCame = 47 /* M42: kjøpmannen hadde med bestilte hester, a = antall, b = pris i alt */,
                                  Extended = 48 /* v0.69: påbygget er ferdig, a = bygget, b = påbygget */,
-                                 GoalReached = 49 /* M46: a = målets indeks */ };
+                                 GoalReached = 49 /* M46: a = målets indeks */,
+                                 FireStarted = 50 /* M47: a = bygg */, FireOut = 51 /* M47: a = bygg */,
+                                 BurnedDown = 52 /* M47: a = bygg, b = døde */ };
 
 // M39: handel per vare
 inline constexpr int kTradeOff = 0, kTradeSell = 1, kTradeBuy = 2;
@@ -317,6 +322,22 @@ struct SettlementParams {
     int thing_hall_support = 15;            // M45: tingstue – prosentpoeng mer oppslutning
     float potato_year = 0.5f;               // M45: poteter – årets avling (godt år/uår) slår bare så mye inn
     float reuse_foundation = 0.75f, reuse_plain = 0.5f;   // M45: gjenbruk ved riving (med/uten grunnmur)
+    // M47: husbrann. Antennelse per fyrt tømmerhus og dag fra fire_from_day (sein høst og vinter)
+    int fire_from_day = 180;
+    double fire_base = 0.0006;
+    float fire_hearth = 1.5f, fire_stove = 0.5f, fire_floors = 1.3f;   // åpen grue, vedovn, to etasjer
+    float fire_cold_temp = -15.f, fire_cold = 1.5f;                    // tørr kulde
+    float fire_grow = 0.0008f;         // per tick: ca. 1250 tick til nedbrent uten slukking (folk må rekke å gå til vannet)
+    float fire_hot = 0.3f;             // brannen sprer seg fra denne styrken
+    int fire_spread_dist = 3;          // ruter kant til kant
+    double fire_spread = 0.03;         // per fire_spread_ticks ved vegg i vegg, avtar med avstanden
+    int fire_spread_ticks = 30;
+    float fire_snow_cm = 30.f;         // snø på taket halverer spredningen
+    int fire_reach = 60, fire_water_reach = 40, well_reach = 40;
+    float fire_bucket = 0.04f, fire_beat = 0.004f;   // per spann vann / per økt med granbar
+    int fire_bucket_ticks = 6, fire_beat_ticks = 40;
+    double fire_death = 0.05;          // per person hjemme når huset brenner ned
+    int mood_fire = -20, fire_mood_days = 40;
     int decor_reach = 12, decor_max = 3;    // M45: pyntede bygg innen så mange ruter, høyst så mye humør
     float fireplace_smoke = 0.5f;           // M45: peis: røykstraffen (humør og heling) ganges med dette
     float mower_bonus = 1.0f;               // M42: slåmaskin med hest: slåtten går så mye raskere per maskin
@@ -780,6 +801,13 @@ public:
                                                        // slåttengstakk (føres som produsert)
     void debug_set_condition(int building, float c) { buildings_[building].condition = c; }   // M11, bare for tester
     void collapse(int building);                      // M11: bygget faller sammen (alt i det er tapt)
+    // M47: husbrann (settlement_fire.cpp)
+    bool flammable(const Building& b) const;          // ferdig trebygg (ikke steinvegger, åker, voll, bro, brønn)
+    bool fired_house(const Building& b) const;        // tømmerhus som er fyrt i dag
+    int fire_risk_near(int x, int y, int w, int h) const;   // brennbare bygg innen fire_spread_dist
+    bool any_fire() const;
+    void debug_ignite(int building) { ignite(building); }
+    void debug_set_fire_reach(int r) { p_.fire_reach = r; }
     float restore_of(const Building& b) const;        // M11: tilstand per stokk = 2 / cost_timber(b)
     void debug_set_firewood(int building, int n);     // M11, bare for tester: ved i et hus (føres som produsert)
     void debug_carry(int person, Good g, int n);       // M10, bare for tester: hun bærer n (føres som produsert)
@@ -901,7 +929,7 @@ private:
     void move_to_household(int person, int household);
     void old_age_day();                               // død av alderdom, først i den daglige rekkefølgen
     void demolish(int building);                      // M7: utfører riving (kommandoen)
-    void remove_building(int building, bool collapsed);   // M11: felles for riving og sammenfall
+    void remove_building(int building, bool collapsed, bool burned = false);   // M11: riving og sammenfall; M47: brann
     void decay_day();                                 // M11: forfall, varsel og sammenfall (settlement_decay.cpp)
     void seter_day(int day);                          // M12: buføring og heimføring (i barn_day)
     void graze_day(int day);                          // M12: kyr hjemme beiter på slåttengene (i barn_day)
@@ -995,6 +1023,16 @@ private:
     YearKind year_kind_ = YearKind::Normal;
     void year_day();                 // M18: dag 0: trekk årets karakter
     void goals_day();                // M46: sjekk målene (etter mood_day)
+    void fire_day();                 // M47: fyrte hus kan ta fyr
+    void fire_tick();                // M47: brannene vokser, sprer seg og brenner ned
+    void ignite(int building);
+    void burn_down(int building);
+    int fire_water_tile(const Building& b) const;
+    bool job_fight_fire(int id);
+    void arrive_fire(int id);
+    void finish_fire(int id);
+    Pcg32 fire_rng_{0, kFireSeq};    // M47 (lagres, hashes; seedes i konstruktøren)
+    int fires_ = 0;                  // M47: bygg som brenner (avledet)
     bool goal_met(const Goal& g) const;
     std::string scenario_id_;        // M46 (lagres)
     std::vector<Goal> goals_;        // M46 (lagres, hashes)

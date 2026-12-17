@@ -1005,7 +1005,7 @@ const BUILD_CATEGORIES := [
 	["Homes and storage", ["lager", "tommerhus", "vaningshus", "vedskjul", "kornlave", "stabbur", "kirke", "skolestue", "tingstue"]],
 	["Food and animals", ["aker", "potetaker", "linaker", "slatteng", "hesje", "fjos", "sauefjos", "geitefjos", "grisehus", "stall", "seter", "fiskebu", "naust", "jegerbu", "kvernhus"]],
 	["Raw materials", ["tommerhogst", "steinbrudd", "sagbruk", "malmgrop", "blesterovn", "smie", "vevstue", "utforskerbu", "skjerp"]],
-	["Travel and protection", ["bro", "flomvoll", "skredvoll", "handelsbu"]],
+	["Travel and protection", ["bro", "flomvoll", "skredvoll", "bronn", "handelsbu"]],
 ]
 const BUILD_HELP := {
 	"lager": "Stores timber, firewood, grain, stone and food.",
@@ -1019,6 +1019,7 @@ const BUILD_HELP := {
 	"smie": "The smith tends the iron tools, so they wear out half as fast. Needs stone.",
 	"skolestue": "Children who live within 40 tiles for half a year become handy when they grow up. Needs planks.",
 	"tingstue": "The assembly meets indoors: laws get 15 percentage points more support. Needs planks.",
+	"bronn": "Well: water close by when a house catches fire. Without water nearby, people can only beat the flames with spruce branches.",
 	"linaker": "Flax: sown and harvested like grain, but gives flax for the weaving house (6 per tile against 16 grain).",
 	"vevstue": "Weaves 3 flax (or wool, or hides) into 1 clothes. Clothes in store make people get cold 30 % more slowly; the clothes wear out in winter.",
 	"slatteng": "Grass for hay: mown in summer and hung on hesjes.",
@@ -1617,9 +1618,14 @@ func plan_lines() -> Array[String]:
 	if int(c["manure_capacity"]) > 0:
 		lines.append("Manure cellar: up to %d manure in winter, which gives fields and hay meadows %d %% more" % [
 			c["manure_capacity"], roundi(float(c["manure_bonus"]) * 100.0)])
-	var hz := hazard_text(settlement.get_hazard(_plan_tile.x, _plan_tile.y, _plan_size.x, _plan_size.y))
+	var hzd: Dictionary = settlement.get_hazard(_plan_tile.x, _plan_tile.y, _plan_size.x, _plan_size.y)
+	var hz := hazard_text(hzd)
 	if hz != "":
 		lines.append(hz)
+	var near := int(hzd.get("fire_near", 0))   # M47
+	if near > 0 and _types.has(_placing) and int(_types[_placing].get("cost_timber", 0)) > 0:
+		lines.append("Fire risk: %d wooden %s within 3 tiles – consider more distance, a well or stone walls" % [
+			near, "building" if near == 1 else "buildings"])
 	return lines
 
 
@@ -1920,7 +1926,7 @@ func log_text() -> String:
 		lines.append("No one has died or moved away yet.")
 	else:
 		var parts: Array[String] = []
-		for c in ["cold", "hunger", "hunger and cold", "old age", "avalanche", "landslide", "rockfall", "moved away"]:
+		for c in ["cold", "hunger", "hunger and cold", "old age", "avalanche", "landslide", "rockfall", "fire", "moved away"]:
 			if causes.has(c):
 				parts.append(("%d moved away" if c == "moved away" else "%d of " + c) % causes[c])
 		lines.append("Gone from the settlement: %d (%s)" % [gone, ", ".join(parts)])
