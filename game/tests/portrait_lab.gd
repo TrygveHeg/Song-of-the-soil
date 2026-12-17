@@ -35,7 +35,7 @@ func _run() -> void:
 		if a.begins_with("--only="):
 			only = a.substr(7)
 	DirAccess.make_dir_recursive_absolute(out)
-	var sheets := {"hair": [], "brows": [], "scarf": [], "beards": [], "ages": [], "moods": [], "clothes": [], "folk": []}
+	var sheets := {"hair": [], "brows": [], "scarf": [], "beards": [], "ages": [], "moods": [], "clothes": [], "folk": [], "marks": []}
 	for k in ["short01", "short02", "short04", "long01", "ponytail01", "curled"]:
 		sheets["hair"].append([_person(3, "female" if not k.begins_with("short") else "male", 24.0, {}, {"hair_dark": 0.1 if k.ends_with("1") else 0.55}), {"hair": k, "beard": ""}])
 	for k in ["001", "008", "009", "012", "006", "010"]:
@@ -69,6 +69,13 @@ func _run() -> void:
 	for k in 16:
 		sheets["folk"].append([_person(100 + k, "male" if k % 2 else "female", 16.0 + k * 4.0, {"dress": {"winter": k % 3 == 0, "farmer": k % 4 != 1}},
 			{"hair_dark": fmod(k * 0.37, 1.0), "eye_dark": fmod(k * 0.61, 1.0), "freckles": fmod(k * 0.45, 1.0), "hair_red": 0.9 if k % 5 == 2 else 0.1}), {}])
+	for m in [[], ["scar"], ["burn"], ["pox"], ["frost"]]:
+		sheets["marks"].append([_person(9, "female", 33.0, {"marks": m}), {"headwear": "", "hair": "ponytail01"}])
+	for m in [["scar"], ["burn"], ["pox"], ["frost"]]:
+		sheets["marks"].append([_person(5, "male", 52.0, {"marks": m}, {"weathered": 0.8}), {"headwear": "", "hair": "short04", "beard": "beard_short"}])
+	sheets["marks"].append([_person(7, "male", 9.0, {"marks": ["scar", "pox"]}), {"headwear": ""}])
+	for k in 5:
+		sheets["marks"].append([_person(30, "male", 45.0, {}, {"weathered": 0.25 * k}), {"headwear": "", "beard": ""}])
 	var stage := PortraitStage.new()
 	root.add_child(stage)
 	await process_frame

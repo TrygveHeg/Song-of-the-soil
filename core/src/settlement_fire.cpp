@@ -140,8 +140,15 @@ void Settlement::burn_down(int id) {
             if (home && fire_rng_.uniform() < p_.fire_death) {
                 kill(p.id, DeathCause::Fire);
                 ++dead;
+            } else if (home && look_rng_.uniform() < 0.35) {   // M58: kom seg ut med brannsår
+                mark(p.id, kMarkBurn);
             }
         }
+    for (const Agent& a : agents_) {   // de som slukket helt til det siste
+        const int who = static_cast<int>(&a - agents_.data());
+        if (a.job.kind == JobKind::FightFire && a.job.dest_building == id && a.job.stage > 0 && look_rng_.uniform() < 0.1)
+            mark(who, kMarkBurn);
+    }
     for (int h : households)   // sorg over huset
         founders_.households[h].burned_until = tick_ + static_cast<int64_t>(p_.fire_mood_days) * ticks_per_day();
     b.fire = 0;

@@ -47,6 +47,7 @@ public:
     String describe_look(int id) const;          // M58
     Dictionary get_look(int id) const;              // M58: det portrettet får
     Dictionary get_look_at_age(int id, double age) const;
+    void debug_mark(int id, int marks);   // M58: PersonMark-biter
     Dictionary get_family_tree(int id) const;  // M6: tre generasjoner opp og ned
     int get_person_at(double x, double y, double radius) const;
     PackedVector2Array get_path(int id) const;

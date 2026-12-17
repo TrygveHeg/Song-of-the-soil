@@ -102,6 +102,36 @@ double Settlement::look_age(int id) const {
     return std::max(0.0, static_cast<double>(now - p.birth_tick) / kTicksPerLifeYear);
 }
 
+// Andelen av arbeidet som er gjort ute, ganget med alderen. Den som nettopp er kommet, regnes som halvt utendørs til
+// arbeidet her teller mer. Tideler: portrettet skal ikke tegnes på nytt for hver økt.
+float Settlement::weathered(int id, double age) const {
+    if (id < 0 || id >= static_cast<int>(logs_.size())) return 0.f;
+    const PersonLog& log = logs_[id];
+    double out = 20, all = 40;
+    for (int k = 0; k < kJobKindCount; ++k) {
+        const JobKind j = static_cast<JobKind>(k);
+        double n = log.done[k];
+        switch (j) {
+            case JobKind::None: case JobKind::Eat: case JobKind::WarmUp: case JobKind::Mourn: continue;
+            case JobKind::Build: continue;   // telles i tick under
+            case JobKind::Milk: case JobKind::Chop: case JobKind::Grind: case JobKind::Install: case JobKind::FetchToMill: break;
+            case JobKind::Fish: case JobKind::Explore: out += 2 * n; n *= 2; break;   // vind, sjø og fjell
+            default: out += n; break;
+        }
+        all += n;
+    }
+    const double built = log.build_ticks / 10.0;
+    const double share = (out + built) / (all + built);
+    return static_cast<float>(std::floor(share * std::clamp((age - 12.0) / 45.0, 0.0, 1.0) * 10.0 + 0.5) / 10.0);
+}
+
+void Settlement::mark(int id, PersonMark m) {
+    Person& p = founders_.people[id];
+    if (p.dead || (p.marks & m)) return;
+    p.marks = static_cast<uint16_t>(p.marks | m);
+    life(id, LifeKind::Marked, m);
+}
+
 Look Settlement::build_look(int id, double age) const {
     const Person& p = founders_.people[id];
     Look out;
@@ -139,6 +169,8 @@ Look Settlement::build_look(int id, double age) const {
     add("gaunt", clamp01(gaunt));
     add("cold", cold_now);
     add("sick", sick);
+    add("weathered", weathered(id, out.age));
+    if (age < 0) out.marks = p.marks;
     out.farmer = household_class(p.household) == HouseholdClass::Farmer;
     out.winter = !p.dead && season() == Season::Winter;
     out.wool = clothes_on_ || sheep_total() > 0;
@@ -259,6 +291,14 @@ std::string Settlement::describe_look(int id) const {
     const std::string who = male ? "He" : "She";
     if (!traits.empty()) out += " " + who + " has " + join(traits) + ".";
     if (!kin.empty()) out += " " + who + " has " + join(kin) + ".";
+    // Det livet har satt igjen
+    std::vector<std::string> left;
+    if (l.marks & kMarkScar) left.push_back("a scar on the cheek");
+    if (l.marks & kMarkBurn) left.push_back("a burn scar on the temple");
+    if (l.marks & kMarkPox) left.push_back("pockmarks");
+    if (l.marks & kMarkFrost) left.push_back("a frostbitten nose");
+    if (left.empty() && l.get("weathered", 0.f) >= 0.6f) out += " The face is weathered by years of work outdoors.";
+    if (!left.empty()) out += " Life has left " + join(left) + ".";
     return out;
 }
 
@@ -273,6 +313,7 @@ uint64_t look_key(const Look& l) {
     mix(static_cast<int64_t>(std::floor(l.age * 4.0)));
     for (const char* c = l.mood; *c; ++c) mix(*c);
     mix(l.farmer | l.winter << 1 | l.wool << 2 | l.leather << 3);
+    mix(l.marks);
     for (const auto& [k, v] : l.values) mix(std::lround(v * 100.f));
     return h;
 }

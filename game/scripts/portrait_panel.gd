@@ -67,15 +67,22 @@ func show_person(settlement: SotsSettlement, id: int) -> void:
 
 ## Et lite portrett som knapp, med navnet og slektskapet i hjelpeteksten
 static func small_button(settlement: SotsSettlement, cache: PortraitCache, ref: Dictionary, relation: String, chosen: Callable) -> Button:
-	var b := Button.new()
-	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(SMALL) + Vector2(10, 10)
-	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	b.tooltip_text = "%s%s" % [relation + ": " if relation != "" else "", ref["name"]]
+	var b := face_button(cache, settlement.get_look(ref["id"]), "%s%s" % [relation + ": " if relation != "" else "", ref["name"]])
 	var id: int = ref["id"]
 	if ref.get("dead", false):
 		b.modulate = Color(0.7, 0.7, 0.7)
 	b.pressed.connect(func(): chosen.call(id))
-	cache.show_in(b, &"icon", settlement.get_look(id), SMALL)
+	return b
+
+
+## Et lite portrett i en knapp
+static func face_button(cache: PortraitCache, look: Dictionary, tip: String) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(SMALL) + Vector2(10, 10)
+	b.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	b.tooltip_text = tip
+	cache.show_in(b, &"icon", look, SMALL)
 	return b

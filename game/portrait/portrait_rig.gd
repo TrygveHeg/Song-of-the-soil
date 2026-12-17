@@ -20,6 +20,9 @@ var mesh: MeshInstance3D
 var _skin: ShaderMaterial
 var _eye: ShaderMaterial
 var _pieces: Dictionary = {}          # delens navn -> MeshInstance3D
+var mood_weights: Dictionary = {}     # uttrykkets formnøkler etter siste apply()
+var _shown: Array = []
+var _base := Transform3D.IDENTITY
 var force: Dictionary = {}            # bare for prøvebenken: overstyrer wear()
 
 
@@ -244,14 +247,36 @@ func apply(person: Dictionary) -> void:
 	var body := body_weights(true, age, rig["age"])
 	var zoom: float = 1.0 + float(fr["baby"]) * body["male_baby"] + float(fr["child"]) * body["male_child"]
 	var eyes := Vector3(fr["eyes"][0], fr["eyes"][1], fr["eyes"][2])
-	transform = Transform3D(Basis.from_scale(Vector3.ONE * zoom), eyes * (1.0 - zoom))
+	_base = Transform3D(Basis.from_scale(Vector3.ONE * zoom), eyes * (1.0 - zoom))
+	transform = _base
 	var w := weights(person, rig)
 	for mi: MeshInstance3D in shown:
 		for key in w:
 			var i := mi.find_blend_shape_by_name(key)
 			if i >= 0:
 				mi.set_blend_shape_value(i, w[key])
+	_shown = shown
+	mood_weights = {}
+	for m in rig["moods"]:
+		mood_weights[rig["moods"][m][0]] = w[rig["moods"][m][0]]
+	set_weight("blink", 0.0)
 	_apply_skin(person, cols, on, age, grey)
+
+
+## Én formnøkkel på hodet og alt det bærer (det levende portrettet: blunk og uttrykk)
+func set_weight(key: String, value: float) -> void:
+	for mi: MeshInstance3D in _shown:
+		var i := mi.find_blend_shape_by_name(key)
+		if i >= 0 and absf(mi.get_blend_shape_value(i) - value) > 0.001:
+			mi.set_blend_shape_value(i, value)
+
+
+## Pust: brystet hever seg, og hodet svaier så vidt
+func breathe(time: float) -> void:
+	var b: Dictionary = rig["breath"]
+	var s := 0.5 - 0.5 * cos(TAU * time / float(b["seconds"]))
+	var turn := deg_to_rad(float(b["turn_deg"])) * sin(TAU * time / float(b["turn_seconds"]))
+	transform = Transform3D(Basis(Vector3.UP, turn).scaled(Vector3(1.0, 1.0 + float(b["rise"]) * s, 1.0)), Vector3.ZERO) * _base
 
 
 func _apply_skin(person: Dictionary, cols: Dictionary, on: Dictionary, age: float, grey: float) -> void:
@@ -261,6 +286,12 @@ func _apply_skin(person: Dictionary, cols: Dictionary, on: Dictionary, age: floa
 		_skin.set_shader_parameter(k, float(s[k]))
 	# Hudteksturen glir fra ung over middelaldrende til gammel; barn har den glatte kvinnehuden
 	var sex := "male" if person["sex"] == "male" and age >= 15.0 else "female"
+	var worn := clampf(float(look.get("weathered", 0.0)), 0.0, 1.0)
+	var marks: Array = Array(person.get("marks", []))
+	_skin.set_shader_parameter("weathered", worn)
+	for k in ["scar", "burn", "pox", "frost"]:
+		_skin.set_shader_parameter(k, 1.0 if k in marks else 0.0)
+	age += worn * float(s["weathered_years"])          # rynkene kommer tidligere hos dem som er ute
 	var t: Array = s["texture_ages"]
 	var late := age > float(t[1])
 	_skin.set_shader_parameter("tex_a", load(TEX % ("skin_%s_%s.jpg" % [sex, "middle" if late else "young"])))

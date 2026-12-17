@@ -1,10 +1,11 @@
-"""Folk sett rett ovenfra (grafikk 1): bygger enkle figurer og rendrer dem til game/assets/people_atlas.png.
+"""Folk sett rett ovenfra (grafikk 1): bygger enkle figurer og rendrer dem til game/assets/people_atlas.png, og
+maska people_mask.png (rød = hår, grønn = hud), som shaderen farger etter portrettet (M58).
 
 Kjør:
   "E:/Program Files/Blender Foundation/Blender 5.2/blender.exe" --background --python tools/blender/build_people.py -- [utmappe]
 
 Atlas: celler på CELL×CELL piksler. Kolonne = retning * FRAMES + bilde, rad = type.
-  Typer: 0 mann, 1 kvinne, 2 gutt, 3 jente, 4 gammel mann, 5 gammel kone.
+  Typer: 0 mann, 1 kvinne, 2 gutt, 3 jente, 4 gammel mann, 5 gammel kone, 6–9 de fire voksne barhodet (M58).
   Bilder: 0 står, 1–4 gange, 5 arbeid. Retning 0 = øst, så med klokka på skjermen i steg på 45°.
 Lys fra nordvest (fast), skygge mot sørøst på en skyggefanger. Figuren står midt i cella, vendt mot +X før
 den dreies. Blender-koordinater: X øst, Y nord, Z opp; kameraet ser rett ned.
@@ -21,7 +22,7 @@ RENDER = 96         # rendres større og skaleres ned (renere kanter)
 ORTHO = 1.25        # meter som en celle dekker
 DIRS = 8
 FRAMES = 6
-TYPES = ["mann", "kvinne", "gutt", "jente", "gammel_mann", "gammel_kone"]
+TYPES = ["mann", "kvinne", "gutt", "jente", "gammel_mann", "gammel_kone", "mann_bar", "kvinne_bar", "gammel_mann_bar", "gammel_kone_bar"]
 SWING = [0.0, 22.0, 0.0, -22.0, 0.0]   # bilde 0–4: beinsving i grader (gange 1–4)
 
 TMP = os.path.join(os.environ.get("TEMP", "/tmp"), "sots_people")
@@ -164,6 +165,10 @@ STYLE = {
                     "head": "skaut", "headc": (0.30, 0.27, 0.25)},
 }
 
+for _k, _head in (("mann", "hår"), ("kvinne", "knute"), ("gammel_mann", "krans"), ("gammel_kone", "knute")):   # M58: barhodet
+    STYLE[_k + "_bar"] = dict(STYLE[_k], head=_head, headc=BLOND)
+HAIRY = ("hår", "flette", "knute", "krans")
+
 
 def build_person(kind):
     """Figur vendt mot +X. Gir (rot, bein[2], armer[2], redskap)"""
@@ -218,6 +223,12 @@ def build_person(kind):
     elif h == "flette":
         ball(hr * 1.06, (-0.012, 0, hz + 0.015), hc, root, s=(1.0, 1.0, 0.85))
         cyl(0.03, 0.26, (-0.12, 0, hz - 0.12), hc, root).rotation_euler = (0, math.radians(25), 0)
+    elif h == "knute":   # oppsatt hår med knute bak
+        ball(hr * 1.07, (-0.012, 0, hz + 0.015), hc, root, s=(1.0, 1.0, 0.85))
+        ball(hr * 0.5, (-hr * 1.1, 0, hz + 0.03), hc, root)
+    elif h == "krans":   # tynt på issen
+        ball(hr * 1.07, (-0.022, 0, hz - 0.005), hc, root, s=(1.0, 1.0, 0.85))
+        ball(hr * 0.75, (0.012, 0, hz + 0.045), mat("hud", SKIN), root, s=(1.0, 1.0, 0.8))
     elif h == "hatt":   # svart hatt med brem
         cyl(0.17, 0.02, (0, 0, hz + 0.05), hc, root)
         cyl(0.1, 0.1, (0, 0, hz + 0.1), hc, root)
@@ -279,11 +290,40 @@ def save_png(a, path):
     bpy.data.images.remove(img)
 
 
+def mask_mat(which):
+    """Rent lys: rødt for hår, grønt for hud, svart for resten"""
+    name = "maske_" + which
+    if name not in _mats:
+        m = bpy.data.materials.new(name)
+        m.use_nodes = True
+        nt = m.node_tree
+        nt.nodes.clear()
+        e = nt.nodes.new("ShaderNodeEmission")
+        e.inputs["Color"].default_value = {"hår": (1, 0, 0, 1), "hud": (0, 1, 0, 1), "annet": (0, 0, 0, 1)}[which]
+        nt.links.new(e.outputs[0], nt.nodes.new("ShaderNodeOutputMaterial").inputs["Surface"])
+        _mats[name] = m
+    return _mats[name]
+
+
+def masked(root):
+    """Bytter til maskematerialene; gir de ekte tilbake"""
+    old = []
+    for o in root.children_recursive:
+        if o.type != "MESH":
+            continue
+        m = o.data.materials[0]
+        old.append((o, m))
+        which = "hud" if m.name.startswith("hud") else "hår" if m.name.split("_")[0] in HAIRY else "annet"
+        o.data.materials[0] = mask_mat(which)
+    return old
+
+
 def main():
     clear_scene()
     setup_scene()
     add_static()
     atlas = np.zeros((len(TYPES) * CELL, DIRS * FRAMES * CELL, 4), dtype=np.float32)
+    masks = np.zeros_like(atlas)
     sc = bpy.context.scene
     for t, kind in enumerate(TYPES):
         root, legs, arms, tool = build_person(kind)
@@ -300,11 +340,27 @@ def main():
                 cell = downscale(load_pixels(path), CELL)
                 col = d * FRAMES + f
                 atlas[t * CELL:(t + 1) * CELL, col * CELL:(col + 1) * CELL] = cell
+                old = masked(root)
+                sc.cycles.samples = 12
+                ground = bpy.data.objects["skyggefanger"]
+                ground.hide_render = True
+                path = os.path.join(TMP, "maske.png")
+                sc.render.filepath = path
+                bpy.ops.render.render(write_still=True)
+                for o, m in old:
+                    o.data.materials[0] = m
+                sc.cycles.samples = 48
+                ground.hide_render = False
+                cell = downscale(load_pixels(path), CELL)
+                cell[..., :3] *= cell[..., 3:4]
+                cell[..., 3] = 1.0
+                masks[t * CELL:(t + 1) * CELL, col * CELL:(col + 1) * CELL] = cell
         print(f"FOLK: {kind} ferdig", flush=True)
         for o in [root] + list(root.children_recursive):
             bpy.data.objects.remove(o, do_unlink=True)
     os.makedirs(OUT, exist_ok=True)
     save_png(atlas, os.path.join(OUT, "people_atlas.png"))
+    save_png(masks, os.path.join(OUT, "people_mask.png"))
     print("FOLK: skrev", os.path.join(OUT, "people_atlas.png"), atlas.shape, flush=True)
 
 

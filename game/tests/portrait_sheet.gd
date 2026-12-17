@@ -88,7 +88,7 @@ func _run() -> void:
 			break
 	people.append(other.get_look_at_age(brown, 62.0))
 	for p in people:
-		_check((p["look"] as Dictionary).size() == 35, "look mangler verdier: %d" % (p["look"] as Dictionary).size())
+		_check((p["look"] as Dictionary).size() == 36, "look mangler verdier: %d" % (p["look"] as Dictionary).size())
 		p.erase("key")                      # 64 bit, ikke plass i JSON-tall
 		print(p["id"], " ", p["sex"], " ", p["age"], " ", p["region"], " hår ", p["look"].get("hair_dark"), " øyne ", p["look"].get("eye_dark"))
 	var f := FileAccess.open(out.path_join("looks.json"), FileAccess.WRITE)

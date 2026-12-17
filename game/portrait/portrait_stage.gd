@@ -65,12 +65,25 @@ func _ready() -> void:
 	_view.add_child(rig)
 
 
-func render(person: Dictionary, size := Vector2i(128, 160)) -> Image:
-	_view.size = size * maxi(2, ceili(float(DRAW_HEIGHT) / size.y))
+## Gjør personen klar i pixels; redraw() tegner, texture() viser det sist tegnede (det levende portrettet)
+func prepare(person: Dictionary, pixels: Vector2i) -> void:
+	_view.size = pixels
 	var grounds: Dictionary = studio["background"]
 	_env.background_color = Color(grounds.get(person.get("region", ""), grounds["other"]))
 	rig.apply(person)
+
+
+func redraw() -> void:
 	_view.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+func texture() -> ViewportTexture:
+	return _view.get_texture()
+
+
+func render(person: Dictionary, size := Vector2i(128, 160)) -> Image:
+	prepare(person, size * maxi(2, ceili(float(DRAW_HEIGHT) / size.y)))
+	redraw()
 	await RenderingServer.frame_post_draw
 	var img := _view.get_texture().get_image()
 	img.convert(Image.FORMAT_RGB8)

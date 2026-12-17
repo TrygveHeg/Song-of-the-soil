@@ -68,7 +68,8 @@ enum class LifeKind : uint8_t { Arrived = 0 /* grunnlegger */, Born = 1 /* a = m
                                 Died = 6 /* a = DeathCause */, Funeral = 7 /* a = følget */, Emigrated = 8,
                                 Immigrated = 9, Widowed = 10 /* a = partneren */,
                                 Skilled = 11 /* M53: a = ferdighet × 100 + nivå (50 eller 80) */,
-                                TookFarm = 12 /* M54: a = huset */, Retired = 13 /* M54: a = kårstua (−1 = innerst) */ };
+                                TookFarm = 12 /* M54: a = huset */, Retired = 13 /* M54: a = kårstua (−1 = innerst) */,
+                                Marked = 14 /* M58: a = PersonMark */ };
 struct LifeEvent { int64_t tick = 0; LifeKind kind = LifeKind::Arrived; int32_t a = -1; };
 struct PersonLog {
     std::array<int32_t, kJobKindCount> done{};   // fullførte arbeidsøkter per JobKind (finish_work)
@@ -909,6 +910,8 @@ public:
     int carry_of(Good g) const;                        // bæring, dobbelt med slede for tømmer, ved og stein
     // M58: utseendet (ren funksjon; alder < 0 = nå, for døde alderen ved døden)
     Look build_look(int id, double age = -1) const;
+    float weathered(int id, double age) const;   // 0–1: utearbeid gjennom livet, i tideler
+    void mark(int id, PersonMark m);             // merke for livet (og i livshistorien)
     double look_age(int id) const;
     std::string describe_look(int id) const;           // på engelsk: hva som skiller personen fra bygda, og slektslikhet
     void debug_set_ice(bool on, int days);             // bare for tester: islegging (days = dager isen har ligget)

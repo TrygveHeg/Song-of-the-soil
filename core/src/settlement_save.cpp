@@ -9,7 +9,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 51;  // M58: utseendegener
+constexpr uint32_t kSaveVersion = 52;  // M58 fase 2: merker
 // 38: M46 mål og scenario
 // 37: v0.68: tomtas form (maske); v0.69: påbygg; M45: byggevalg
                                        // 33:  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
@@ -194,6 +194,7 @@ void put_person(ByteWriter& w, const Person& p) {
     w.u8(p.kaar ? 1 : 0);   // M54 (versjon 46)
     w.u32(static_cast<uint32_t>(p.genome.looks.size()));   // M58 (versjon 51)
     for (const auto& a : p.genome.looks) { w.f32(a[0]); w.f32(a[1]); }
+    w.u32(p.marks);   // M58 (versjon 52)
 }
 Person get_person(ByteReader& r) {
     Person p;
@@ -235,6 +236,7 @@ Person get_person(ByteReader& r) {
                 if (!(v >= -0.5f && v <= 1.5f)) { r.fail(); return p; }
             }
     }
+    if (g_file_version >= 52) p.marks = static_cast<uint16_t>(r.u32() & kMarkAll);
     return p;
 }
 

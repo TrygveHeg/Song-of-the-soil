@@ -66,6 +66,7 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_mood_reasons", "id"), &SotsSettlement::get_mood_reasons);
     ClassDB::bind_method(D_METHOD("get_family_tree", "id"), &SotsSettlement::get_family_tree);
     ClassDB::bind_method(D_METHOD("get_look", "id"), &SotsSettlement::get_look);
+    ClassDB::bind_method(D_METHOD("debug_mark", "id", "marks"), &SotsSettlement::debug_mark);
     ClassDB::bind_method(D_METHOD("describe_look", "id"), &SotsSettlement::describe_look);
     ClassDB::bind_method(D_METHOD("get_look_at_age", "id", "age"), &SotsSettlement::get_look_at_age);
     ClassDB::bind_method(D_METHOD("get_person_at", "x", "y", "radius"), &SotsSettlement::get_person_at);
@@ -1198,6 +1199,12 @@ Dictionary SotsSettlement::get_life(int id) const {
                 text = e.a >= 0 ? String::utf8("Handed over the farm and moved to ") + building_label(e.a)
                                 : String::utf8("Handed over the farm and stayed on as a retired lodger");
                 break;
+            case sots::LifeKind::Marked:   // M58
+                text = String::utf8(e.a == sots::kMarkScar ? "Escaped a slide with a scar on the cheek"
+                                    : e.a == sots::kMarkBurn ? "Burned in a house fire"
+                                    : e.a == sots::kMarkPox  ? "Survived the epidemic, but the pockmarks stayed"
+                                                             : "Nearly froze to death; the nose was frostbitten");
+                break;
             case sots::LifeKind::Died:
                 text = String::utf8("Died of ") + String::utf8(kDeathCauses[std::clamp(e.a, 0, static_cast<int>(sizeof(kDeathCauses) / sizeof(kDeathCauses[0])) - 1)]);
                 break;
@@ -1260,6 +1267,12 @@ Dictionary SotsSettlement::get_look_at_age(int id, double age) const {
     d["look"] = look;
     d["mood"] = String(l.mood);
     Dictionary dress;
+    PackedStringArray marks;   // fase 2
+    if (l.marks & sots::kMarkScar) marks.push_back("scar");
+    if (l.marks & sots::kMarkBurn) marks.push_back("burn");
+    if (l.marks & sots::kMarkPox) marks.push_back("pox");
+    if (l.marks & sots::kMarkFrost) marks.push_back("frost");
+    d["marks"] = marks;
     dress["farmer"] = l.farmer;
     dress["winter"] = l.winter;
     dress["wool"] = l.wool;
@@ -2082,6 +2095,12 @@ PackedByteArray SotsSettlement::get_needs() const {
     return a;
 }
 
+void SotsSettlement::debug_mark(int id, int marks) {
+    if (!ready() || id < 0 || id >= get_person_count()) return;
+    for (int k = 1; k <= sots::kMarkFrost; k <<= 1)
+        if (marks & k) sim_->mark(id, static_cast<sots::PersonMark>(k));
+}
+
 int SotsSettlement::get_alive_count() const { return ready() ? sim_->alive_count() : 0; }
 
 bool SotsSettlement::is_game_over() const { return ready() && sim_->game_over(); }
@@ -2360,6 +2379,15 @@ Array SotsSettlement::take_events() {
         d["tick"] = e.tick;
         d["kind"] = static_cast<int>(e.kind);
         d["text"] = text;
+        PackedInt32Array who;   // M58: de hendelsen gjelder, for portrettene i loggen
+        switch (e.kind) {
+            case sots::EventKind::Death: who.push_back(e.a); break;
+            case sots::EventKind::Birth: case sots::EventKind::Marriage: who.push_back(e.a); who.push_back(e.b); break;
+            case sots::EventKind::NeighbourExplored: case sots::EventKind::FarmTaken: who.push_back(e.b); break;
+            case sots::EventKind::Emigrated: case sots::EventKind::Immigrated: who.push_back(e.a); break;
+            default: break;
+        }
+        d["people"] = who;
         out.push_back(d);
     }
     return out;

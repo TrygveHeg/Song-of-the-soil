@@ -8,9 +8,9 @@ i Rumours, men raffinert videre. Designdokumentet (v0.74) har en kort oppføring
 **Plass i planen:** M58, men kan kodes før M46–M57: det berører ikke spillbalansen. Det bør komme **før M50
 Bygdebok** (boka viser portrettene), og det gir mest når M51 (sykdom, kopparr) og M47 (brannskader) finnes.
 
-**Status (17. desember 2026): fase 0 og 1 er ferdige.** Trygve så prøvearket og syntes bildene var bedre *før* malingen:
+**Status (17. desember 2026): alle tre fasene er ferdige.** Trygve så prøvearket og syntes bildene var bedre *før* malingen:
 **malefilteret og detaljmasken er droppet**, og portrettet er studiobildet slik det er, tegnet i minst dobbel størrelse og
-skalert ned. Arkene er `docs/portrettark_slekt.jpg` (en familie) og `docs/portrettark_folk.jpg` (aldre, skjegg og klær).
+skalert ned. Arkene er `docs/portrettark_merker.jpg` (fase 2), `docs/portrettark_slekt.jpg` (en familie) og `docs/portrettark_folk.jpg` (aldre, skjegg og klær).
 Avvik fra teksten under (som ellers gjelder):
 - 3.4: kravet til slektslikhet er < 0,8, ikke 0,6: med én av to alleler fra hver forelder er forventet avstand mellom
   søsken √½ ≈ 0,71 av tilfeldige par. Målt: søsken 0,70, barn–forelder 0,71.
@@ -19,8 +19,19 @@ Avvik fra teksten under (som ellers gjelder):
   vi lager selv. Skjegget er huden tegnet i 24 lag med tverrsnitt av strå; skautet er eget.
 - 4.4: porer og rynker kommer fra hudteksturer for ung, middelaldrende og gammel, ikke bakte normalkart.
 - 5.2 og 5.3 (maling, tvilling, referansebilder) utgår. Prøvebenken er `tests/portrait_lab.gd`.
-- 5.4: portrettene ligger bare i minnet (høyst 400): et bilde tar 10–15 ms, så det er ikke raskere å lese PNG fra disk.
-- 5.5 (levende portrett) er flyttet til fase 2.
+- 5.4: portrettene ligger bare i minnet (høyst 600): et bilde tar 10–15 ms, så det er ikke raskere å lese PNG fra disk.
+- 5.5 (levende portrett) er laget i fase 2: blunk hvert 3.–6. sekund, pust og humør som glir over ett sekund, 20 bilder i
+  sekundet. Det virker både i personvinduet og i det store portrettet, og bare mens det vises. Døde er stillbilder.
+
+Fase 2 slik den ble:
+- `weathered` er andelen utearbeid (fra livshistorien) ganget med alderen, i tideler. Huden blir grovere, rødere og mørkere,
+  og rynkene kommer inntil ti år tidligere. Det er hudteksturene som brukes, ikke bakte normalkart.
+- Merkene tegnes i hudshaderen i teksturkoordinater, så de følger alle ansiktsformer: arr på kinnet (sto i rasløpet og
+  overlevde), brannsår ved tinningen (kom seg ut av et hus som brant ned, eller slukket til det siste), kopparr (et tydelig
+  tilfelle av farsott) og frostskadd nese (helsa under halv mens en frøs). De nevnes i beskrivelsen og livshistorien.
+- Kartfiguren har hårfarge, hudtone og bart eller dekket hode som i portrettet.
+- Portretter i hendelsesloggen og under varsellinja (slik folk så ut da det hendte), på gravplassen (bleknet) og i
+  bygdeboka (eieren med ektefelle per gard, paret per slekt), også i HTML-eksporten.
 
 ---
 

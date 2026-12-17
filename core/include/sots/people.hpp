@@ -66,6 +66,10 @@ struct Genome {
 enum SkillKind : int { kSkillWood = 0, kSkillFarm = 1, kSkillBuild = 2, kSkillCraft = 3, kSkillCatch = 4, kSkillHusbandry = 5,
                        kSkillCount = 6 };
 
+// M58 fase 2: varige merker etter hendelser (Person::marks, bitsett)
+enum PersonMark : uint16_t { kMarkScar = 1 /* skred */, kMarkBurn = 2 /* brann */, kMarkPox = 4 /* farsott */, kMarkFrost = 8 /* frost */ };
+inline constexpr uint16_t kMarkAll = 15;
+
 struct Person {
     int id = -1;
     std::string first_name, patronym;
@@ -88,6 +92,7 @@ struct Person {
     std::array<uint16_t, kSkillCount> skill_xp{};  // M53: øving mot neste nivå (10 + nivå)
     bool came_of_age = false;             // M53: har fått arv og grunnlag som voksen
     bool kaar = false;                    // M54: kårfolk – har gitt fra seg garden
+    uint16_t marks = 0;                   // M58: PersonMark; forsvinner aldri
 };
 
 struct Household {
@@ -133,6 +138,7 @@ struct Look {
     bool farmer = false;                 // bonde eller husmann (M40)
     bool winter = false;
     bool wool = false, leather = false;  // hva bygda har å kle seg i
+    uint16_t marks = 0;                  // PersonMark
     float get(const std::string& id, float missing = 0.5f) const;
 };
 uint64_t look_key(const Look& l);

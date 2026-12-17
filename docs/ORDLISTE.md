@@ -33,6 +33,16 @@ Personnavn og patronymer (Olavsson, Olavsdotter) er norske.
 | rute | tile |
 | utmark | outfields |
 
+## Merker i ansiktet (M58)
+
+| Norsk | Engelsk |
+|---|---|
+| arr på kinnet | a scar on the cheek |
+| brannsår ved tinningen | a burn scar on the temple |
+| kopparr | pockmarks |
+| frostskadd nese | a frostbitten nose |
+| værbitt | weathered |
+
 ## Bygg (`buildings.json`, id → navn)
 
 | id | Engelsk | id | Engelsk |

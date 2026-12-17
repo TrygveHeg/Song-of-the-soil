@@ -9956,7 +9956,7 @@ static void test_m58_looks() {
         for (const Person& p : b.people()) {
             CHECK(p.genome.looks.size() == d.looks.size());
             const Look l = b.build_look(p.id);
-            CHECK(l.values.size() == d.looks.size() + 9);
+            CHECK(l.values.size() == d.looks.size() + 10);
             if (p.sex == Sex::Female) CHECK(l.get("beard") == 0.f);
             if (p.mother < 0 || p.father < 0) continue;
             for (size_t k = 0; k < d.looks.size(); ++k) {
@@ -10023,6 +10023,63 @@ static void test_m58_looks() {
         auto o2 = Settlement::load(v, d, default_building_types(), sp, old.data(), old.size(), &err);
         CHECK(o1 && o2);
         if (o1 && o2) CHECK(!o1->people()[0].genome.looks.empty() && o1->state_hash() == o2->state_hash());
+    }
+}
+
+// M58 fase 2: merkene kommer av hendelsene, blir værende, vises i beskrivelsen og lagres
+static void test_m58_marks() {
+    const PeopleData d = look_people_data();
+    auto count = [](const Settlement& s, uint16_t m) {
+        int n = 0;
+        for (const Person& p : s.people()) n += (p.marks & m) != 0;
+        return n;
+    };
+    {   // Snøskred som bare treffer svakt: ingen dør, noen får arr
+        SettlementParams p;
+        p.avalanche_hit = 0.f;
+        Settlement s(hazard_valley(false, true), d, default_building_types(), 21, p);
+        CHECK(s.start(80, 80));
+        s.command_all_go(105, 80);
+        for (int t = 0; t < 600; ++t) s.step();
+        const int alive = s.alive_count();
+        CHECK(count(s, kMarkAll) == 0);
+        for (int k = 0; k < 6; ++k) s.avalanche();   // bare noen få står i rasløpet
+        const int scars = count(s, kMarkScar);
+        std::printf("merker: %d av %d med arr etter skredet\n", scars, alive);
+        CHECK(s.alive_count() == alive && scars > 0 && scars < alive);
+        for (const Person& q : s.people()) {
+            const Look l = s.build_look(q.id);
+            CHECK(l.marks == q.marks && s.build_look(q.id, 30).marks == 0);
+            CHECK((s.describe_look(q.id).find("scar on the cheek") != std::string::npos) == (q.marks != 0));
+            const auto& ev = s.life_log(q.id).events;
+            int told = 0;
+            for (const LifeEvent& e : ev) told += e.kind == LifeKind::Marked && e.a == kMarkScar;
+            CHECK(told == (q.marks ? 1 : 0));
+        }
+        const std::vector<uint8_t> bytes = s.save();
+        std::string err;
+        auto r = Settlement::load(hazard_valley(false, true), d, default_building_types(), p, bytes.data(), bytes.size(), &err);
+        CHECK(r && r->state_hash() == s.state_hash() && count(*r, kMarkScar) == scars);
+    }
+    {   // Farsott: et tydelig tilfelle gir kopparr, et mildt gjør ikke det. Frost: nesten frosset i hjel
+        SettlementParams q = calm_params(12);
+        q.sickness = true;
+        Settlement s(mild_valley(), d, m51_types(), 5, q);
+        CHECK(s.start(80, 80));
+        s.debug_make_sick(1, kSickEpidemic, 1.f, 0.5f);
+        s.debug_make_sick(2, kSickEpidemic, 1.f, 0.2f);
+        s.debug_make_sick(3, kSickCold, 1.f, 0.9f);
+        for (int k = 0; k < 3; ++k) step_day(s);
+        CHECK(!s.people()[1].dead && s.people()[1].marks == kMarkPox && s.people()[2].marks == 0 && s.people()[3].marks == 0);
+        const uint64_t key = look_key(s.build_look(2));
+        s.mark(2, kMarkBurn);
+        CHECK(look_key(s.build_look(2)) != key);
+    }
+    {   // Vær: utearbeid gjennom livet, i tideler, ingenting hos barn
+        Settlement s(mild_valley(), d, default_building_types(), 5, calm_params(12));
+        CHECK(s.start(80, 80));
+        CHECK(s.weathered(0, 10) == 0.f && s.weathered(0, 60) > s.weathered(0, 25));
+        CHECK(std::abs(s.weathered(0, 60) - 0.5f) < 1e-5f);
     }
 }
 
@@ -10211,6 +10268,7 @@ int main() {
     test_m56_floating();
     test_m57_winter_road();
     test_m58_looks();
+    test_m58_marks();
     test_refit();
     test_m45_more();
     test_manure_from_barn();

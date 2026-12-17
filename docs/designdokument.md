@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.90
+# Song Of The Soil – Designdokument v0.91
 
 *Sist oppdatert: 17. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -375,7 +375,7 @@ Etter MVP:
     - **M56 Fløting:** tømmer slippes i elva i vårflommen og samles ved en lense.
     - **M57 Vintervei:** islagte vann og frossen myr blir vei; usikker is; slede med hest dobler bæringen.
 
-48. **M58 – Ansikter fra gener (fase 0 og 1 ferdig i v0.90; ønske fra Trygve).** Portretter som viser hvordan hver person ser ut ut fra genene, slik Trygve fikk det til i Rumours (MakeHuman-hode med formnøkler), men raffinert: 26 kontinuerlige utseendegener med regionale trekk, spedbarn og barn som egne aldersspor, hår og klær fra MakeHuman, skjegg av stråskall, øyne med blikk, ingen malefilter (Trygve: bildene var bedre uten), Forward+ med lys gjennom huden, og spor av livet (vær, sult, sorg, arr, kopparr, brannskader). Klærne følger bygdas varer og klasse. Kan kodes før M46–M57, men før M50 Bygdebok. Full spesifikasjon i `docs/SPEK-ANSIKTER.md`.
+48. **M58 – Ansikter fra gener (ferdig i v0.91; ønske fra Trygve).** Portretter som viser hvordan hver person ser ut ut fra genene, slik Trygve fikk det til i Rumours (MakeHuman-hode med formnøkler), men raffinert: 26 kontinuerlige utseendegener med regionale trekk, spedbarn og barn som egne aldersspor, hår og klær fra MakeHuman, skjegg av stråskall, øyne med blikk, ingen malefilter (Trygve: bildene var bedre uten), Forward+ med lys gjennom huden, og spor av livet (vær, sult, sorg, arr, kopparr, brannskader). Klærne følger bygdas varer og klasse. Kan kodes før M46–M57, men før M50 Bygdebok. Full spesifikasjon i `docs/SPEK-ANSIKTER.md`.
 
 ## Regel for endringer
 
@@ -452,6 +452,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.78:** M48 tørrfisk og hjell: fisk som henger på kartet (brunere jo tørrere), linjene i byggvinduet, varen tørrfisk med eget ikon, hendelsen «fisken råtnet», lagringsformat 40.
 - **v0.79:** M49 kolmile og tjære: mila og tjærebrenneriet på kartet (røyk når de brenner, rødt glimt når mila står uten tilsyn), ikoner for kull og tjære, kullet i blesterovnens byggvindu, hendelsen «mila brant til aske», lagringsformat 41.
 - **v0.86:** Fra spilletest: ombygging – byggevalg kan legges til et ferdig bygg (tak over lageret, steingjerde rundt åkeren, ysteri i fjøset …). Bygget er i bruk mens folk bærer materialene og arbeider; kan avlyses, og det som er levert, går til lager igjen. Lagringsformat 47.
+- **v0.91:** M58 fase 2: livet setter spor. Utearbeid gjør huden værbitt, og den som overlever et skred, en husbrann, en farsott eller å nesten fryse i hjel, kan få et merke for livet (arr, brannsår, kopparr, frostskadd nese). Merkene nevnes i beskrivelsen og livshistorien; de er rent utseende og påvirker ikke spillet ellers. Portrettet i personvinduet lever (blunker, puster, skifter uttrykk). Kartfigurene har hår- og hudfarge fra portrettet. Portretter i hendelsesloggen, under varslene, på gravplassen og i bygdeboka (også i HTML-fila). Lagringsformat 52.
 - **v0.90:** M58 fase 1: portrettene vises i spillet – i personvinduet med en kort beskrivelse («A tall woman with red hair and blue eyes. She has her father's nose.»), som stort portrett med nær slekt ved klikk, og i slektstreet. Malefilteret er droppet. Egne kropper for baby, barn, voksen og gammel av begge kjønn, hudteksturer etter alder, frisyrer, skjegg, skallethet, skaut, lue og hatt. Uttrykket følger humør, sorg, sykdom, sult og kulde; klærne følger årstid, klasse (husmenn har lapper) og om bygda har ull eller skinn.
 - **v0.87:** M58 fase 0: utseendegener (`game/data/looks.json`) med arv, mutasjon og regionale snitt i kjernen, portrettstudio i Godot med detaljmaske og malefilter, prøveark i `docs/portrettark_*.jpg`. Portrettene vises ikke i spillet ennå. Lagringsformat 51.
 - **v0.87 (M55 høytider):** jul (dag 262–268, juleøl av 2 korn per voksen dag 255, mat for 30 dager), sankthans (dag 78, bål ved vannet) og slåttegilde (første tørre dag etter at slåtten er i hus, 1 ost eller kjøtt per husstand). Fridager med bare mat, ved, dyrestell og gravferd; humør +15/+6/+8, fattig jul −8 i 20 dager. Hver høytid kan slås av i tinget. Lagringsformat 48.

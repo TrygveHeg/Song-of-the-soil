@@ -126,6 +126,7 @@ void Settlement::sickness_day() {
         k.progress += healer ? p_.healer_speed : 1.f;
         if (k.progress >= k.length) {
             k.immune_until[k.kind] = today + p_.sick_immune_days;
+            if (k.kind == kSickEpidemic && k.severity >= 0.35f) mark(id, kMarkPox);   // M58: kopparr etter et tydelig tilfelle
             k.kind = kSickNone;
             k.progress = k.length = k.severity = 0;
         }

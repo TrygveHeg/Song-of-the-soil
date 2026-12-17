@@ -195,7 +195,11 @@ void Settlement::avalanche(int kind) {
         if (founders_.people[id].dead) continue;
         const int x = static_cast<int>(std::floor(agents_[id].x)), y = static_cast<int>(std::floor(agents_[id].y));
         const float r = risk_at(x, y, kind);
-        if (r <= 0.f || hazard_rng_.uniform() >= r * hit_chance) continue;
+        if (r <= 0.f) continue;
+        if (hazard_rng_.uniform() >= r * hit_chance) {
+            if (look_rng_.uniform() < r * 0.5f) mark(static_cast<int>(id), kMarkScar);   // M58: slapp unna med et arr
+            continue;
+        }
         kill(static_cast<int>(id), kind == 4 ? DeathCause::Landslide : kind == 5 ? DeathCause::Rockfall : DeathCause::Avalanche);
         ++dead;
     }

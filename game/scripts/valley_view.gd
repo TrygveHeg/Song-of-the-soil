@@ -77,6 +77,7 @@ const GROUND_TEXTURES := [
 ]
 static var _ground_array: Texture2DArray   # felles for alle daler (lages første gang)
 const PEOPLE_ATLAS := preload("res://assets/people_atlas.png")
+const PEOPLE_MASK := preload("res://assets/people_mask.png")   # M58: rød = hår, grønn = hud
 const PERSON_SIZE := 1.5     # ruter som en atlascelle dekker (figuren ≈ en halv rute; ekte størrelse ville vært 0,4)
 const STRIDE := 0.35         # ruter per gangbilde
 const CHILD_AGE := 15.0
@@ -181,6 +182,10 @@ var portraits: PortraitCache                 # M58: tegner og husker portrettene
 var portrait_panel: PortraitPanel            # M58: det store portrettet
 var portrait_picture: TextureRect            # M58: portrettet i personvinduet
 var portrait_text: Label                     # M58: beskrivelsen ved siden av det
+var portrait_live: PortraitLive               # M58: blunk og pust oppå det ene av dem
+var _figures: Array = []                     # M58: [farge, barhodet] per person på kartet
+var _figure_next := 0
+var _rig_data: Dictionary = {}
 var _portrait_of: Array = []                 # [person, look_key]: beskrivelsen regnes bare ut når bildet endres
 var life_panel: PanelContainer                # livshistorie for én person (eller lista over graver)
 var _life_title: Label
@@ -194,6 +199,8 @@ const ANIMAL_ONE := {"ku": "cow", "sau": "sheep", "geit": "goat", "gris": "pig",
 const ANIMAL_MANY := {"ku": "Cows", "sau": "Sheep", "geit": "Goats", "gris": "Pigs", "hest": "Horses"}
 const ANIMAL_NOTE := {"sau": "Lambs on day 61, shorn on day 71", "geit": "Kids on day 61, milked like cows (half as much)",
 	"gris": "Piglets on day 61, slaughtered down to two on day 196", "hest": "Foals on day 61; each horse makes sowing and reaping 10 % faster"}
+const LOG_FACES := 200                      # M58: de nyeste hendelsene vises som rader med portretter
+const BOOK_FACE := Vector2i(96, 120)
 const LOG_MAX := 2000                       # hendelsesloggen: så mange hendelser huskes
 var event_log: Array[Dictionary] = []       # {date, text}, eldste først (siden bygda ble åpnet)
 var log_panel: PanelContainer
@@ -234,6 +241,9 @@ var _horse_spin: SpinBox
 var _trade_rows := {}                # vareindeks → {mode: [Av, Selg, Kjøp], level: SpinBox, stock: Label, price: Label}
 const TRADE_MODES := ["Off", "Sell", "Buy"]
 var _log_text: Label
+var _log_rows: VBoxContainer                 # M58: de nyeste hendelsene med portretter
+var _log_old: Label                          # … og resten som tekst
+var _event_faces: HBoxContainer              # M58: portretter under varsellinja
 
 @onready var terrain: Sprite2D = $Terrain
 @onready var objects: Sprite2D = $Objects
@@ -702,6 +712,7 @@ func _begin(s: SotsSettlement) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_2D
 	mm.use_custom_data = true
+	mm.use_colors = true   # M58: hår og hud
 	var quad := QuadMesh.new()
 	quad.size = Vector2(PERSON_SIZE, -PERSON_SIZE)   # negativ høyde: bildets øverste rad er nord (QuadMesh har Y opp)
 	mm.mesh = quad
@@ -710,6 +721,8 @@ func _begin(s: SotsSettlement) -> void:
 	var sm := ShaderMaterial.new()
 	sm.shader = PEOPLE_SHADER
 	sm.set_shader_parameter("atlas", PEOPLE_ATLAS)
+	sm.set_shader_parameter("mask", PEOPLE_MASK)
+	_figures.clear()
 	settlers.material = sm
 	_prev_pos = PackedVector2Array()
 	_tick_cur = PackedVector2Array()
@@ -2182,23 +2195,85 @@ func _collect_events() -> void:
 	var got := false
 	for e in settlement.take_events():
 		_events.append({"text": e["text"], "left": EVENT_SECONDS})
+		var faces: Array = []   # M58: slik de så ut da det hendte
+		for id in e.get("people", PackedInt32Array()):
+			faces.append(settlement.get_look(id).merged({"name": settlement.get_person(id)["name"]}))
+		if not faces.is_empty():
+			_show_event_faces(faces)
 		if sound != null:   # M41
 			sound.on_event(int(e.get("kind", -1)))
 		if int(e.get("kind", -1)) != 3:   # EventKind::NewSeason
-			event_log.append({"date": date, "text": e["text"]})
+			event_log.append({"date": date, "text": e["text"], "faces": faces})
 			got = true
 	while _events.size() > 4:
 		_events.pop_front()
 	while event_log.size() > LOG_MAX:
 		event_log.pop_front()
 	if got and log_panel != null and log_panel.visible:
-		_log_text.text = log_text()
+		_fill_log()
 
 
 ## «Bygda har mistet 34: 20 av kulde, …» og hendelsene, nyeste først
 func log_text() -> String:
 	if settlement == null:
 		return ""
+	return log_head() + "\n\n" + _log_lines(event_log.size())
+
+
+## Hendelsene fra nummer `from` − 1 og bakover
+func _log_lines(from: int) -> String:
+	if event_log.is_empty():
+		return "No events yet."
+	var lines: Array[String] = []
+	for k in range(from - 1, -1, -1):
+		lines.append("%s – %s" % [event_log[k]["date"], event_log[k]["text"]])
+	return "\n".join(lines)
+
+
+## M58: fyller loggen – de nyeste som rader, med portretter av dem det gjelder
+func _fill_log() -> void:
+	_log_text.text = log_head()
+	for c in _log_rows.get_children():
+		_log_rows.remove_child(c)
+		c.queue_free()
+	var first := maxi(0, event_log.size() - LOG_FACES)
+	for k in range(event_log.size() - 1, first - 1, -1):
+		var e: Dictionary = event_log[k]
+		var row := HBoxContainer.new()
+		for f in e["faces"]:
+			row.add_child(_face_button(f))
+		var text := Label.new()
+		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		text.text = "%s – %s" % [e["date"], e["text"]]
+		row.add_child(text)
+		_log_rows.add_child(row)
+	_log_old.text = _log_lines(first) if first > 0 or event_log.is_empty() else ""
+
+
+## M58: lite portrett fra en hendelse; klikk velger personen
+func _face_button(look: Dictionary) -> Button:
+	var b := PortraitPanel.face_button(portraits, look, look["name"])
+	var id: int = look["id"]
+	b.pressed.connect(func(): select_person(id))
+	return b
+
+
+func _show_event_faces(faces: Array) -> void:
+	if _event_faces == null:
+		return
+	for f in faces:
+		var b := _face_button(f)
+		b.set_meta(&"until", Time.get_ticks_msec() + int(EVENT_SECONDS * 1000.0))
+		_event_faces.add_child(b)
+	while _event_faces.get_child_count() > 6:
+		var old := _event_faces.get_child(0)
+		_event_faces.remove_child(old)
+		old.queue_free()
+
+
+## Første linje i loggen: hvor mange bygda har mistet, og av hva
+func log_head() -> String:
 	var causes := {}
 	var gone := 0
 	for i in settlement.get_person_count():
@@ -2217,11 +2292,6 @@ func log_text() -> String:
 			if causes.has(c):
 				parts.append(("%d moved away" if c == "moved away" else "%d of " + c) % causes[c])
 		lines.append("Gone from the settlement: %d (%s)" % [gone, ", ".join(parts)])
-	lines.append("")
-	if event_log.is_empty():
-		lines.append("No events yet.")
-	for k in range(event_log.size() - 1, -1, -1):
-		lines.append("%s – %s" % [event_log[k]["date"], event_log[k]["text"]])
 	return "\n".join(lines)
 
 
@@ -2231,7 +2301,7 @@ func show_log(on: bool) -> void:
 	log_panel.visible = on and settlement != null
 	if log_panel.visible:
 		_side_opened(log_panel)
-		_log_text.text = log_text()
+		_fill_log()
 
 
 ## Hendelsespanelet (bygges i kode): overskrift, rullbar tekst og «Lukk»
@@ -2253,7 +2323,15 @@ func _make_log_panel() -> void:
 	_log_text = Label.new()
 	_log_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_log_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(_log_text)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(list)
+	list.add_child(_log_text)
+	_log_rows = VBoxContainer.new()
+	list.add_child(_log_rows)
+	_log_old = Label.new()
+	_log_old.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	list.add_child(_log_old)
 	var close := Button.new()
 	close.text = "Close"
 	close.focus_mode = Control.FOCUS_NONE
@@ -2337,10 +2415,29 @@ func _make_portraits() -> void:
 	portrait_panel.person_chosen.connect(func(id): select_person(id); show_portrait(id))
 	$UI.add_child(portrait_panel)
 	portrait_panel.position = Vector2(700, 90)
+	portrait_live = PortraitLive.new()
+	portrait_picture.add_child(portrait_live)
+	_event_faces = HBoxContainer.new()
+	_event_faces.alignment = BoxContainer.ALIGNMENT_CENTER
+	_event_faces.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_event_faces.anchor_left = 0.5
+	_event_faces.anchor_right = 0.5
+	_event_faces.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_event_faces.offset_top = 84.0
+	$UI.add_child(_event_faces)
+	$UI.move_child(_event_faces, 0)      # under vinduene
 
 
 func show_portrait(id: int) -> void:
 	portrait_panel.show_person(settlement, id)
+	_follow_portrait()
+
+
+## Det levende portrettet er i det store vinduet når det er åpent, ellers i personvinduet. Døde og utflyttede er stillbilder.
+func _follow_portrait() -> void:
+	var id: int = portrait_panel.person if portrait_panel.visible else selected
+	var target := portrait_panel.picture if portrait_panel.visible else portrait_picture
+	portrait_live.follow(target, settlement.get_look(id) if id >= 0 and settlement != null and not settlement.get_person(id)["dead"] else {})
 
 
 func _clear_life_box() -> void:
@@ -2413,6 +2510,11 @@ func show_graves(building_id: int) -> void:
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.focus_mode = Control.FOCUS_NONE
 		var pid: int = g["id"]
+		btn.custom_minimum_size.y = PortraitPanel.SMALL.y + 10   # M58: bleknet portrett
+		btn.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		for c in ["icon_normal_color", "icon_hover_color", "icon_pressed_color"]:
+			btn.add_theme_color_override(c, Color(0.85, 0.85, 0.9, 0.6))
+		portraits.show_in(btn, &"icon", settlement.get_look(pid), PortraitPanel.SMALL)
 		btn.pressed.connect(func(): show_life(pid))
 		_life_box.add_child(btn)
 
@@ -2660,7 +2762,7 @@ func _make_book_panel() -> void:
 	var export := Button.new()
 	export.text = "Export (HTML and text)"
 	export.focus_mode = Control.FOCUS_NONE
-	export.pressed.connect(export_book)
+	export.pressed.connect(export_book_with_pictures)
 	row.add_child(export)
 	_book_status = Label.new()
 	_book_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2702,19 +2804,53 @@ func show_book(on: bool) -> void:
 		var text := RichTextLabel.new()
 		text.name = String(ch["title"])
 		text.bbcode_enabled = true
-		text.text = VillageBook.to_bbcode(ch)
+		VillageBook.fill(text, ch, func(id: int) -> Texture2D: return _book_picture(text, id))
 		text.selection_enabled = true
 		_book_tabs.add_child(text)
 	_book_status.text = ""
 
 
+## M58: plass til portrettet i boka; fylles når det er tegnet (null uten skjerm)
+func _book_picture(text: RichTextLabel, id: int) -> Texture2D:
+	if DisplayServer.get_name() == "headless":
+		return null
+	var tex := ImageTexture.create_from_image(Image.create(BOOK_FACE.x, BOOK_FACE.y, false, Image.FORMAT_RGB8))
+	portraits.ask(text, settlement.get_look(id), BOOK_FACE, func(t: Texture2D): tex.update(t.get_image()))
+	return tex
+
+
+## Portrettene i boka som PNG i base64, til HTML-fila
+func _book_pictures() -> Dictionary:
+	var people := {}
+	for ch in book["chapters"]:
+		for row in ch["faces"].values():
+			for id in row:
+				people[id] = settlement.get_look(id)
+	var out := {}
+	var drawn: Dictionary = await portraits.draw_all(people.values(), BOOK_FACE)
+	for id in drawn:
+		out[id] = Marshalls.raw_to_base64(drawn[id].get_image().save_png_to_buffer())
+	return out
+
+
+## Knappen: venter på portrettene og skriver boka med dem
+func export_book_with_pictures() -> void:
+	if book.is_empty():
+		return
+	var b := book
+	_book_status.text = "Drawing the portraits …"
+	var pictures: Dictionary = await _book_pictures()
+	if book == b:
+		export_book(pictures)
+
+
 ## Skriver boka til user://bygdebok/ (testene: user://test_bygdebok/); gir HTML-stien
-func export_book() -> String:
+func export_book(pictures := {}) -> String:
 	if book.is_empty():
 		return ""
 	var dir := "user://test_bygdebok" if SaveGame.testing() else "user://bygdebok"
 	var name := save_name.text.strip_edges() if save_name != null and save_name.text.strip_edges() != "" else "settlement"
-	var path := VillageBook.export(book, name, dir)
+	var path := VillageBook.export(book, name, dir, pictures)
 	_book_status.text = ("Written to " + ProjectSettings.globalize_path(path)) if path != "" else "Could not write the book"
 	return path
 
@@ -3298,6 +3434,19 @@ func round_corners(target: PackedVector2Array) -> PackedVector2Array:
 	return _shown
 
 
+## M58: hårfargen og hudtonen fra portrettet, og om hodet er bart: [Color(hår, hudtone), bar]
+func _figure_of(id: int) -> Array:
+	var look := settlement.get_look(id)
+	if _rig_data.is_empty():
+		_rig_data = JSON.parse_string(FileAccess.get_file_as_string(PortraitRig.RIG))
+	var c := PortraitRig.colours(look, _rig_data)
+	var hair: Color = (c["hair"] as Color).lerp(c["grey"], clampf(float(look["look"].get("grey", 0.0)), 0.0, 1.0))
+	var light := Color(_rig_data["colours"]["skin_light"])
+	var dark := Color(_rig_data["colours"]["skin_dark"])
+	hair.a = clampf(inverse_lerp(light.g, dark.g, (c["skin"] as Color).g), 0.0, 1.0)
+	return [hair, PortraitRig.wear(look, _rig_data)["headwear"] == ""]
+
+
 func _update_settlers() -> void:
 	var mm := settlers.multimesh
 	var pos := settlement.get_positions()
@@ -3307,6 +3456,15 @@ func _update_settlers() -> void:
 	var states := settlement.get_states()
 	if mm.instance_count != pos.size():  # M6: nyfødte
 		mm.instance_count = pos.size()
+		for i in mini(_figures.size(), pos.size()):   # nytt antall tømmer fargene
+			mm.set_instance_color(i, _figures[i][0])
+	for i in range(_figures.size(), pos.size()):
+		_figures.append(_figure_of(i))
+		mm.set_instance_color(i, _figures[i][0])
+	if pos.size() > 0:   # resten følger med alder, vær og årstid, én person per bilde
+		_figure_next = (_figure_next + 1) % pos.size()
+		_figures[_figure_next] = _figure_of(_figure_next)
+		mm.set_instance_color(_figure_next, _figures[_figure_next][0])
 	var old := _prev_pos.size()
 	if old != pos.size():
 		_prev_pos.resize(pos.size())
@@ -3341,6 +3499,8 @@ func _update_settlers() -> void:
 			row += 2
 		elif age > ELDER_AGE:
 			row += 4
+		if age >= CHILD_AGE and _figures[i][1]:
+			row += 6 if row < 2 else 4
 		var k := 0.6 + 0.4 * minf(age, CHILD_AGE) / CHILD_AGE  # barn er mindre
 		mm.set_instance_transform_2d(i, Transform2D(Vector2(k, 0), Vector2(0, k), draw_pos[i]))
 		mm.set_instance_custom_data(i, Color(_dir[i] * 6 + frame, row, 1.0 if i == selected else 0.0, 1.0 if ill else 0.0))
@@ -3435,6 +3595,7 @@ func _update_person_panel() -> void:
 		portraits.show_in(portrait_picture, &"texture", settlement.get_look(selected), Vector2i(128, 160))
 		if portrait_panel.visible and portrait_panel.person == selected:
 			show_portrait(selected)
+	_follow_portrait()
 	person_text.text = text.substr(first + 1)
 
 
@@ -3859,6 +4020,9 @@ func _process(delta: float) -> void:
 			e["left"] -= delta
 		while not _events.is_empty() and _events[0]["left"] <= 0.0:
 			_events.pop_front()
+		for face in _event_faces.get_children():
+			if Time.get_ticks_msec() > int(face.get_meta(&"until")):
+				face.queue_free()
 		_info_timer += delta
 		if _info_timer > 0.25:
 			_info_timer = 0.0

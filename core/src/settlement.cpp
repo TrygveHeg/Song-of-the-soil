@@ -1255,6 +1255,7 @@ uint64_t Settlement::state_hash() const {
         mix(p.skills.data(), p.skills.size()); mix(p.skill_xp.data(), p.skill_xp.size() * 2);   // M53
         mix(&p.came_of_age, sizeof p.came_of_age);
         mix(&p.kaar, sizeof p.kaar);   // M54
+        mix(&p.marks, sizeof p.marks);   // M58
         for (int t : p.traits) mix(&t, sizeof t);
     }
     for (int w : workplace_) mix(&w, sizeof w);

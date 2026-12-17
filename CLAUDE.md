@@ -66,7 +66,7 @@ game/          Godot-prosjektet (åpne game/project.godot)
                  title_clouds/mist/sway/shade.gdshader – hovedmenyens skyer, tåke, vaiende bjørk og toning
   assets/        objects_atlas.png (trær og steinblokker, tools/blender/build_trees.py), roofs/ (tak, build_roofs.py),
                  title/ (bakgrunn, forgrunn, himmelmaske og title.json fra build_title.py), fonts/ (Cinzel, Alegreya, OFL),
-                 people_atlas.png og ui/ (panel, knapper, theme.tres = prosjektets tema) fra Blender
+                 people_atlas.png, people_mask.png (hår og hud, M58) og ui/ (panel, knapper, theme.tres = prosjektets tema) fra Blender
   tests/         smoke_test.gd – røyktest (godot --headless --path game --script res://tests/smoke_test.gd)
                  settlement_flow_test.gd – bosetting og bygging av et hus i dalvisningen, headless
                  map_return_test.gd – tilbake til bygda fra kontinentkartet (markør, lagrede bygder), headless
@@ -84,7 +84,7 @@ game/          Godot-prosjektet (åpne game/project.godot)
                  holiday_test.gd – sankthans og jul i klokka, høytidene i tinget (M55), headless
                  float_test.gd – lense ved elva, «Float the logs» på hogsten, stokker driver til lensa (M56), headless
                  ice_test.gd – is i værlinja og terrengshaderen (M57), headless
-                 portrait_test.gd – portrett, beskrivelse, stort portrett og slektstre (M58), headless
+                 portrait_test.gd – portrett, beskrivelse, slektstre, merker, logg, gravplass og bok (M58), headless
 prototype/     mapgen.py – Python-referanse for kartgeneratoren (fasit for formlene)
 tools/
   blender/       build_people.py (folkeatlas), build_ui.py (vindusramme og knapper),
@@ -188,7 +188,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M55 (høytider): ferdig – jul med juleøl, sankthans med bål, slåttegilde; fridager og humør, fattig jul.
 - M56 (fløting): ferdig – hogsten fløter tømmeret i vårflommen, stokkene driver nedover, lensa fanger dem.
 - M57 (vintervei): ferdig – is på innsjøer, små elver og myr, usikker is, isgang, slede med hest. M46–M57 er ferdige.
-- M58 (ansikter fra gener): fase 0 og 1 ferdig – portrett med beskrivelse i personvinduet, stort portrett, slektstreet. Uten malefilter (Trygves valg). Fase 2 (spor av livet, levende portrett, kartfigurens farger, flere steder) gjenstår: `docs/SPEK-ANSIKTER.md`.
+- M58 (ansikter fra gener): ferdig – portrett med beskrivelse i personvinduet (levende), stort portrett, slektstre, spor av livet, kartfigurens farger, portretter i hendelseslogg, gravplass og bygdebok. Uten malefilter (Trygves valg). Se `docs/SPEK-ANSIKTER.md`.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -604,6 +604,16 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   portrait_text/show_portrait(id)`. SSS krever ugjennomsiktig bakgrunn. Prøvebenk: `tests/portrait_lab.gd -- --out=<mappe>
   [--only=beards]` og `tests/portrait_sheet.gd` (trenger vindu); test: `tests/portrait_test.gd` (headless, eller `-- --out=` for
   skjermbilder).
+  M58 fase 2: `Person::marks` (`PersonMark`: 1 arr, 2 brann, 4 kopparr, 8 frost; lagres, hashes) settes med `mark(id, m)` (én gang,
+  `LifeKind::Marked` 14) fra `avalanche`, `burn_down` (begge trekker fra `look_rng_`), `sickness_day` og `update_needs`. `weathered(id, alder)`
+  regnes fra `PersonLog::done` (en ny JobKind regnes som utearbeid om den ikke listes der). Extension: `get_look` har `marks`
+  (["scar", "burn", "pox", "frost"]), `debug_mark(id, biter)`, `take_events` har `people` (person-id-er). Merkene tegnes i `skin.gdshader`
+  i UV. GDScript: `PortraitLive.follow(mål, person)` (`portrait_live`, oppå stillbildet), `PortraitRig.mood_weights/set_weight/breathe`,
+  `PortraitCache.ask/draw_all` (det som er ute av syne, venter), `PortraitPanel.face_button`, `event_log` har `faces` (get_look da det
+  hendte), `_fill_log`/`log_head`, `VillageBook`-kapitler har `faces` {linje: [id]}, `fill`, `to_html(bok, bilder)`,
+  `export_book_with_pictures` (knappen; venter på bildene) og `export_book` (straks, testene). Kartfolk: `_figure_of(id)` → instansfargen
+  (hår i rgb, hudtone i a) og barhodet; atlaset har radene 6–9 (voksne barhodet) og maska `people_mask.png` (rød hår, grønn hud), begge fra
+  `build_people.py`. Lagringsformat 52.
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
   `kat:<nøkkel>` (`CATEGORY_COLORS`, navnene fra `overlay_names(o)`). `OverlayStyle.material(o, navn)` og `fill_legend(legend, o, navn)`.
   Kodelag må ha `hi` = antall kategorier − 1.

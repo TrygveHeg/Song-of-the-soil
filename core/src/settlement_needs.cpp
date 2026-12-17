@@ -426,7 +426,10 @@ void Settlement::update_needs() {
         const float frail = (has_trait(static_cast<int>(id), t_healthy_) ? p_.healthy_factor : 1.f) *
                             (sickly ? p_.sickly_factor : 1.f);
         if (starving) n.health -= frail / (p_.starve_days * tpd);
-        if (freezing) n.health -= frail / (p_.freeze_days * tpd);
+        if (freezing) {
+            n.health -= frail / (p_.freeze_days * tpd);
+            if (n.health < 0.5f) mark(static_cast<int>(id), kMarkFrost);   // M58: frostskadd nese
+        }
         if (n.hunger < 0.8f && n.warmth > 0.3f && !sick(static_cast<int>(id)))   // M51: syke kommer seg ikke
             n.health += (sickly ? p_.sickly_heal : 1.f) * (smoky[founders_.people[id].household] == 1   ? p_.smoke_heal
                                     : smoky[founders_.people[id].household] == 2 ? 1.f - (1.f - p_.smoke_heal) * p_.fireplace_smoke

@@ -20,6 +20,7 @@
   "age": {"_comment": "leveår der hver kroppsform er fullt ute; glir imellom. Ansiktets trekk er svakere hos de minste.",
     "baby": 1.0, "child": 9.0, "young": 19.0, "old_from": 42.0, "old": 78.0, "traits_from": 0.45},
   "moods": {"glad": ["smile", 0.7], "grim": ["frown", 0.7], "weary": ["weary", 0.8], "grief": ["grief", 1.0]},
+  "breath": {"rise": 0.006, "seconds": 4.2, "turn_deg": 0.8, "turn_seconds": 13.0},
   "colours": {
     "skin_light": "#f1cdb8", "skin_dark": "#a8734f", "weathered": "#b8865f",
     "hair_light": "#d9bd78", "hair_dark": "#2a1c12", "hair_red": "#a8431c", "grey": "#cfcfca",
@@ -28,7 +29,7 @@
   },
   "frame": {"_comment": "hvor mye større babyer og barn vises, om øynene", "eyes": [0.0, 0.822, 0.13], "baby": 0.46, "child": 0.1},
   "skin": {"ruddy_strength": 0.45, "lip_strength": 0.35, "freckle_cells": 420, "freckle_share": 0.5,
-    "ao": 0.75, "ao_least": 0.4, "sss": 0.2, "bump": 0.35, "tuck": 0.012, "stubble": 0.75,
+    "ao": 0.75, "ao_least": 0.4, "sss": 0.2, "bump": 0.35, "tuck": 0.012, "stubble": 0.75, "weathered_years": 10,
     "texture_ages": [28.0, 48.0, 68.0]},
   "eye": {"iris_r": 0.4, "pupil_r": 0.15, "ao": 0.5, "glint_r": 0.07},
   "wear": {

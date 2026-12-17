@@ -91,11 +91,11 @@ def _moustache(v: Vec, L: Landmarks) -> float:
 
 def _sideburns(v: Vec, L: Landmarks) -> float:
     """Down from the temple in front of the ear, along the back of the
-    cheek to the jaw's corner."""
+    cheek, thinning out at the height of the mouth."""
     x, y, z = v
     width = 0.021 - 0.1 * max(0.0, L.eye_z - 0.04 - z)
     strip = width - abs(y - (L.ear[1] - 0.02 - 0.25 * max(0.0, L.eye_z - 0.03 - z)))
-    return min(_jaw_beard(v, L) + 0.03, strip, z - (L.mouth_z - 0.025), abs(x) - 0.045)
+    return min(_jaw_beard(v, L) + 0.03, 0.7 * strip, 0.35 * (z - (L.mouth_z - 0.008)), abs(x) - 0.045)
 
 
 def beard_region(v: Vec, L: Landmarks) -> float:

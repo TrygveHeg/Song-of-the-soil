@@ -61,14 +61,15 @@ static func build(s: SotsSettlement, title: String, place: String) -> Dictionary
 	var chapters: Array = []
 	for id in CHAPTERS:
 		var lines: Array[String] = []
+		var faces := {}   # M58: linjenummer -> person-id-er med portrett over linja
 		match id:
 			"founding": lines = _founding(ctx, chron)
-			"farms": lines = _farms(ctx, chron)
-			"families": lines = _families(ctx)
+			"farms": lines = _farms(ctx, chron, faces)
+			"families": lines = _families(ctx, faces)
 			"years": lines = _years(ctx, chron)
 			"disasters": lines = _disasters(ctx, chron)
 			"buried": lines = _buried(ctx)
-		chapters.append({"id": id, "title": t["chapters"][id], "lines": lines})
+		chapters.append({"id": id, "title": t["chapters"][id], "lines": lines, "faces": faces})
 	return {"title": title, "year": int(s.get_tick() / 24000) + 1, "chapters": chapters}
 
 
@@ -224,7 +225,7 @@ static func _founding(ctx: Dictionary, chron: Array) -> Array[String]:
 	return out
 
 
-static func _farms(ctx: Dictionary, chron: Array) -> Array[String]:
+static func _farms(ctx: Dictionary, chron: Array, faces: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	var built := {}
 	for e in chron:
@@ -242,6 +243,9 @@ static func _farms(ctx: Dictionary, chron: Array) -> Array[String]:
 			head += ", built year %d" % built[id]
 		if b["state"] == "revet":
 			head += " (gone)"
+		var owner := int(b.get("owner", -1))
+		if owner >= 0 and owner < ctx["roster"].size() and b["state"] != "revet":
+			faces[out.size()] = _couple(ctx["roster"], owner)
 		out.append(head)
 		var hh := int(b.get("household", -1))
 		if hh >= 0 and b["state"] != "revet":
@@ -259,7 +263,7 @@ static func _farms(ctx: Dictionary, chron: Array) -> Array[String]:
 	return out
 
 
-static func _families(ctx: Dictionary) -> Array[String]:
+static func _families(ctx: Dictionary, faces: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	var r: Array = ctx["roster"]
 	var seen := {}
@@ -275,11 +279,17 @@ static func _families(ctx: Dictionary) -> Array[String]:
 		var head := String(p["name"])
 		if partner >= 0 and partner < r.size():
 			head += " and " + String(r[partner]["name"])
+		faces[out.size()] = _couple(r, int(p["id"]))
 		out.append("The family of %s" % head)
 		_descendants(r, p, 1, out)
 	if out.is_empty():
 		out.append("No families have grown yet.")
 	return out
+
+
+static func _couple(r: Array, id: int) -> Array:
+	var partner := int(r[id]["partner"])
+	return [id, partner] if partner >= 0 and partner < r.size() else [id]
 
 
 static func _descendants(r: Array, p: Dictionary, depth: int, out: Array[String]) -> void:
@@ -385,29 +395,44 @@ static func to_text(book: Dictionary) -> String:
 	return "\n".join(parts)
 
 
-static func to_bbcode(chapter: Dictionary) -> String:
-	var parts: PackedStringArray = ["[b]%s[/b]" % chapter["title"], ""]
-	for l in chapter["lines"]:
-		parts.append(String(l).replace("[", "[lb]"))
-	return "\n".join(parts)
+## Kapitlet i et RichTextLabel; picture(id) -> Texture2D eller null gir portrettene over linjene
+static func fill(text: RichTextLabel, chapter: Dictionary, picture: Callable) -> void:
+	text.append_text("[b]%s[/b]\n" % chapter["title"])
+	for k in chapter["lines"].size():
+		text.append_text("\n")
+		var any := false
+		for id in chapter.get("faces", {}).get(k, []):
+			var tex: Texture2D = picture.call(id)
+			if tex != null:
+				text.add_image(tex, 96, 120)
+				text.add_text(" ")
+				any = true
+		text.append_text(("\n" if any else "") + String(chapter["lines"][k]).replace("[", "[lb]"))
 
 
 static func _esc(s: String) -> String:
 	return s.xml_escape()
 
 
-static func to_html(book: Dictionary) -> String:
+## pictures: person-id -> PNG som base64 (M58; tom = boka uten portretter)
+static func to_html(book: Dictionary, pictures := {}) -> String:
 	var parts: PackedStringArray = [
 		"<!DOCTYPE html>", "<html><head><meta charset=\"utf-8\">",
 		"<title>%s</title>" % _esc(book["title"]),
 		"<style>body{font-family:Georgia,serif;max-width:42em;margin:3em auto;line-height:1.5;color:#2b2118;background:#fbf7ee}" +
 		"h1{text-align:center;font-variant:small-caps}h2{border-bottom:1px solid #b9a98a;margin-top:2em}" +
-		"p{margin:.3em 0}p.in{margin-left:2em;color:#4a3d2f}.sub{text-align:center;color:#7a6a55}</style>",
+		"p{margin:.3em 0}p.in{margin-left:2em;color:#4a3d2f}.sub{text-align:center;color:#7a6a55}img{margin:.8em .4em 0 0;border:1px solid #b9a98a}</style>",
 		"</head><body>", "<h1>%s</h1>" % _esc(book["title"]), "<p class=\"sub\">Written in year %d</p>" % book["year"]]
 	for c in book["chapters"]:
 		parts.append("<h2>%s</h2>" % _esc(c["title"]))
-		for l in c["lines"]:
-			var s := String(l)
+		for k in c["lines"].size():
+			var s := String(c["lines"][k])
+			var row := ""
+			for id in c.get("faces", {}).get(k, []):
+				if pictures.has(id):
+					row += "<img width=\"96\" height=\"120\" alt=\"\" src=\"data:image/png;base64,%s\">" % pictures[id]
+			if row != "":
+				parts.append("<p>%s</p>" % row)
 			var cls := " class=\"in\"" if s.begins_with("    ") else ""
 			parts.append("<p%s>%s</p>" % [cls, _esc(s.strip_edges())])
 	parts.append("</body></html>")
@@ -415,7 +440,7 @@ static func to_html(book: Dictionary) -> String:
 
 
 ## Skriver boka til dir (standard user://bygdebok/) som <navn>_year<N>.html og .txt; gir HTML-stien
-static func export(book: Dictionary, file_name: String, dir := "user://bygdebok") -> String:
+static func export(book: Dictionary, file_name: String, dir := "user://bygdebok", pictures := {}) -> String:
 	DirAccess.make_dir_recursive_absolute(dir)
 	var safe := file_name.validate_filename().replace(" ", "_")
 	if safe == "":
@@ -424,7 +449,7 @@ static func export(book: Dictionary, file_name: String, dir := "user://bygdebok"
 	var f := FileAccess.open(base + ".html", FileAccess.WRITE)
 	if f == null:
 		return ""
-	f.store_string(to_html(book))
+	f.store_string(to_html(book, pictures))
 	f.close()
 	var t := FileAccess.open(base + ".txt", FileAccess.WRITE)
 	if t != null:
