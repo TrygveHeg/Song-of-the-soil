@@ -42,6 +42,7 @@ add_library(sots_core STATIC
   src/settlement_predators.cpp
   src/settlement_skills.cpp
   src/settlement_odel.cpp
+  src/settlement_refit.cpp
   src/settlement_politics.cpp
   src/settlement_barn.cpp
   src/settlement_weather.cpp

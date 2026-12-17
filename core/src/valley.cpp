@@ -298,7 +298,7 @@ Valley generate_valley(const World& w, int cx, int cy, const ValleyParams& p) {
         // Kontinenttemperaturen gjelder kontinenthøyden; korriger for lokal høydeforskjell (6,5 °C/km)
         float dz = (std::max(h[i], 0.f) - std::max(hc[i], 0.f)) / 1000.f;
         float ts = sample_lin(w.t_summer, U(x), V(y)) - 6.5f * dz;
-        float tw = sample_lin(w.t_winter, U(x), V(y)) - 6.5f * dz;
+        float tw = sample_lin(w.t_winter, U(x), V(y)) - 10.0f * dz;   // v0.85: 1 °C per 100 m om vinteren
         v.t_summer[i] = ts;
         v.t_winter[i] = tw;
         float mean = 0.5f * (ts + tw), amp = std::max(0.5f * (ts - tw), 0.1f);

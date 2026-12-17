@@ -244,6 +244,11 @@ struct Building {
     float boat_acc = 0;             // M49: brøkdelen av fangsten (tjærebredde båter tar 20 % mer)
     int farm_name = -1;             // M50: gårdsnavn = slag × 16 + indeks (-1 = ikke et hus)
     int farm_prefix = 0;            // M50: 0 ingen, 1 Øvre, 2 Nedre, 3 Søndre, 4 Nordre, 5 Vestre, 6 Østre
+    // v0.86: ombygging – valgbitene som legges til, materialene (tømmer, stein, bord) som trengs, er levert og er
+    // på vei, arbeidsøktene (én per enhet materiale), arbeidet i alt (tick), øktene som er gjort og som pågår
+    int refit = 0;
+    int refit_need[3] = {0, 0, 0}, refit_got[3] = {0, 0, 0}, refit_reserved[3] = {0, 0, 0};
+    int refit_units = 0, refit_work = 0, refit_done = 0, refit_working = 0;
     int milk_ready = 0, milk_reserved = 0, cheese_stack = 0, cheese_stack_reserved = 0, hungry_days = 0;
     // M10: hesje – gras på hesja er hay (og hay_reserved_in på vei), hay_reserved_out reservert for å bæres inn,
     // tørrhet 0–1, påbegynt råte, og om råten i denne regnperioden er meldt

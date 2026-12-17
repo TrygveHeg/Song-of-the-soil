@@ -34,3 +34,13 @@ Punkter Trygve noterte under spilletesting (desember 2026). Tas før neste milep
       (antall og omtrent hvor mange tonn) og hendelser med dato: ankomst, fødsel, giftermål, barn, arbeidsplasser,
       dødsfall i familien, egen død og gravferd, flytting. Gravplassen har knappen «De gravlagte …» som åpner
       livshistorien til hver gravlagt. Historien lagres (lagringsformat 25); eldre lagringer starter med tom historie.
+
+- [x] **Oppgradere eksisterende bygg.** For eksisterende bygg/tomter må det la seg gjøre å oppgradere dem der hvor det er
+      relevant. Som eksempel kan en eksisterende lagringsplass få tak over etter at den er kommet i drift. Tilsvarende
+      for en åker at man kan bygge steinmur rundt etter at den er i bruk.
+      *Gjort (v0.86):* knappen «Improve …» i byggvinduet viser valgene som kan legges til et ferdig bygg, med kostnaden.
+      Alt unntatt det som hører til selve reisingen (grunnmur, steinvegger, to etasjer, rask byggemåte) kan legges til.
+      Bygget er i bruk mens folk bærer materialene (som glass og ovn, under «Bygging» i prioritetene) og arbeider; vinduet
+      viser «Being improved: Stone fence – stone 10/16, work 40 %». Knappen blir «Cancel improvement»; da går det som er
+      levert, tilbake til lager. Arbeidet er det valget legger til, men minst en tidel av byggets eget.
+

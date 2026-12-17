@@ -106,6 +106,9 @@ public:
     String get_demolish_reason(int building_id) const;     // "" om bygget kan rives
     void buy_cow(int building_id);                         // M21: kommando, utføres neste tick
     String get_buy_cow_reason(int building_id) const;      // M21: "" om kua kan kjøpes
+    Array get_refit_options(int building_id) const;        // v0.86: [{bit, timber, stone, planks, work}]
+    void refit(int building_id, int bits);                 // v0.86: kommando
+    void cancel_refit(int building_id);
     Dictionary get_overview() const;
     Dictionary get_weather() const;                        // M10: {weather, dry_streak, rain_chance: [3]}
     Dictionary get_life(int id) const;                     // livshistorie: arbeid, båret, hendelser

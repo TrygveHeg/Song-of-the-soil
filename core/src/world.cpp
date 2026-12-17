@@ -178,11 +178,16 @@ Climate climate(const GridF& h, const GridB& ocean) {
     }
     maritime = gaussian_blur(maritime, 2.0f);
     Climate c{precip, maritime, GridF(W, H), GridF(W, H)};
+    // v0.85 vinter: havet (Golfstrømmen) varmer kysten om vinteren etter avstanden til havet, også bak kystfjellene
+    // og langs nord- og østkysten; 1 °C kaldere per 100 m
+    const GridF dist_sea = distance_transform(land);
     for_cells(W, H, [&](int, int y, size_t i) {
         float north = 1.f - static_cast<float>(y) / H;
         float elev_km = std::max(h[i], 0.f) * kHeightScaleM / 1000.f;
         float cont = 1.f - c.maritime[i];
-        c.t_winter[i] = 2.5f - 8.0f * north - 6.5f * elev_km - 7.5f * cont;
+        float sea_w = 0.9f * std::exp(-dist_sea[i] / 40.f);
+        float cont_w = 1.f - std::max(c.maritime[i], sea_w);
+        c.t_winter[i] = 4.0f - 8.0f * north - 10.0f * elev_km - 9.0f * cont_w;
         c.t_summer[i] = 17.0f - 4.0f * north - 7.0f * north * north - 6.5f * elev_km + 1.5f * cont;
     });
     return c;

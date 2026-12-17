@@ -6,6 +6,8 @@
 
 #include "sots/objects.hpp"
 #include "sots/render.hpp"
+#include <algorithm>
+#include <vector>
 
 namespace godot {
 
@@ -53,6 +55,7 @@ void SotsValley::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_terrain_image"), &SotsValley::get_terrain_image);
     ClassDB::bind_method(D_METHOD("get_layer_image", "name"), &SotsValley::get_layer_image);
     ClassDB::bind_method(D_METHOD("get_layer_preview", "name", "lo", "hi"), &SotsValley::get_layer_preview);
+    ClassDB::bind_method(D_METHOD("get_layer_range", "name"), &SotsValley::get_layer_range);
     ClassDB::bind_method(D_METHOD("get_value", "name", "x", "y"), &SotsValley::get_value);
 }
 
@@ -200,6 +203,29 @@ Ref<Image> SotsValley::get_layer_preview(const String& name, double lo, double h
         rgb[i * 3] = rgb[i * 3 + 1] = rgb[i * 3 + 2] = static_cast<unsigned char>(t * 255.f);
     }
     return rgb_image(g.w, g.h, rgb);
+}
+
+// v0.85: overleggets skala etter dalen – laveste, høyeste og 99-persentilen av verdiene over den laveste
+Dictionary SotsValley::get_layer_range(const String& name) const {
+    Dictionary d;
+    sots::GridF g;
+    if (!layer_as_float(name, g) || g.size() == 0) return d;
+    float mn = g[0], mx = g[0];
+    for (size_t i = 0; i < g.size(); ++i) { mn = std::min(mn, g[i]); mx = std::max(mx, g[i]); }
+    std::vector<float> above;
+    above.reserve(g.size());
+    for (size_t i = 0; i < g.size(); ++i)
+        if (g[i] > mn + 1e-6f) above.push_back(g[i]);
+    float p99 = mx;
+    if (!above.empty()) {
+        const size_t k = std::min(above.size() - 1, static_cast<size_t>(above.size() * 0.99));
+        std::nth_element(above.begin(), above.begin() + static_cast<std::ptrdiff_t>(k), above.end());
+        p99 = above[k];
+    }
+    d["min"] = mn;
+    d["max"] = mx;
+    d["p99"] = p99;
+    return d;
 }
 
 double SotsValley::get_value(const String& name, int x, int y) const {

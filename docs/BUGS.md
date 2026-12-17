@@ -9,6 +9,29 @@ Claude retter dem og krysser av med en kort forklaring.
 
 ## Rettet
 
+- [x] **Havet vises som Fjordland i regionsoverlegget.** I oversiktskartet med «Regions» var havet Fjordland, bare
+      noen flekker langs kysten var «Sea».
+      *Rettet:* forhåndsvisningen av lagene ga havet en fast grå verdi, og i et kodelag ble den lest som kode 1
+      (Fjordland). Kodelagene (biomer, regioner, bergart) vises nå med ren kode; bergart har gjennomsiktig hav.
+- [x] **Vintertemperaturen er lavest ved kysten.** Golfstrømmen og høyden over havet må telle.
+      *Rettet:* kystklimaet fulgte bare vestavinden og forsvant ved første fjell, så kystfjellene ble regnet som innland.
+      Nå varmer havet kysten om vinteren etter avstanden til havet (også nord- og østkysten), og det blir 1 °C kaldere
+      per 100 m. Vestlandskysten har nå 0 til +3 °C i januar (mest regn), Nordkysten rundt −2 til −4, innlandet
+      −8 til −12 og fjellet kaldest. Snøen i bygda følger temperaturen, så kysten får mer regn og innlandet mer snø.
+      Kartene endrer seg litt (vekstsesong og vegetasjon), men alle startdalene er fortsatt spillbare.
+- [x] **Overlegg i dalen som bare mørklegger kartet.**
+      *Rettet:* skalaen følger nå dalen, med runde trinn (høyde 200–600 m i stedet for 0–1500 m i dalen jeg prøvde), og
+      tegnforklaringen sier «Scaled to this valley: 248 m to 517 m». Lag uten variasjon viser en melding i stedet
+      («None in this valley» eller «The same everywhere in this valley: 152 days»). Ressurslagene sier at de bare
+      vises der en utforsker har vært, og hvor mye som er utforsket.
+- [x] **Tomtene synes ikke når et overlegg er valgt.**
+      *Rettet:* omrisset av alle bygg og tomter tegnes over overlegget (hvitt = ferdig, gult = under bygging).
+- [x] **Potetene vises ikke, og folket sulter.** Oversikten (B) skal sorteres i kategorier, og «Food» må ta med alt.
+      *Rettet:* potetene var med i maten og ble spist, men oversikten viste bare korn som mat, og i ressurslinja øverst
+      sto potetene helt bakerst. Nå viser ressurslinja all mat samlet først («Food: 1193 (… days) (grain 453,
+      potatoes 724 …)»). Oversikten har fem kategorier (folk og hus, mat, brensel og materialer, dyr, land og farer);
+      et klikk viser detaljene. Folk som sulter med poteter på lager, har jeg ikke klart å gjenskape – i testen ble
+      potetene spist. Ser du det igjen, si gjerne hvor lageret og potetåkeren står.
 - [x] **Skog i innsjøene.** Jeg åpnet en eksisterende bygd, og i detaljkartet var det skog også i innsjøene.
       Åpnet jeg et annet detaljkart, var det riktig uten trær i innsjøen.
       *Rettet:* lagringen har med seg trærne, men dalen lages på nytt ved lasting – og dalgeneratoren hadde endret seg

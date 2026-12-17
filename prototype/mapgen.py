@@ -213,7 +213,10 @@ def climate(h, ocean, yn):
     elev_km = np.maximum(h, 0) * H_SCALE_M / 1000.0
     north = 1 - yn  # 1 = lengst nord
     cont = 1 - maritime
-    t_winter = 2.5 - 8.0 * north - 6.5 * elev_km - 7.5 * cont
+    # v0.85 vinter: havet (Golfstrømmen) varmer kysten etter avstanden til havet; 1 °C kaldere per 100 m
+    sea_w = 0.9 * np.exp(-ndimage.distance_transform_edt(~ocean) / 40.0)
+    cont_w = 1 - np.maximum(maritime, sea_w)
+    t_winter = 4.0 - 8.0 * north - 10.0 * elev_km - 9.0 * cont_w
     t_summer = 17.0 - 4.0 * north - 7.0 * north ** 2 - 6.5 * elev_km + 1.5 * cont
     return precip, maritime, t_winter, t_summer
 

@@ -9,7 +9,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 46;  // M54: odel og kår
+constexpr uint32_t kSaveVersion = 47;  // v0.86: ombygging av ferdige bygg
 // 38: M46 mål og scenario
 // 37: v0.68: tomtas form (maske); v0.69: påbygg; M45: byggevalg
                                        // 33:  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
@@ -125,6 +125,9 @@ void put_building(ByteWriter& w, const Building& b) {
     w.i32(b.mill_extra_stock); w.i32(b.mill_extra_reserved); w.i32(b.kiln_left); w.i64(b.kiln_idle_from);   // M49 (versjon 41)
     w.i32(b.tar); w.i32(b.tar_reserved); w.u8(b.boat_tarred ? 1 : 0); w.f32(b.boat_acc);
     w.i32(b.farm_name); w.i32(b.farm_prefix);   // M50 (versjon 42)
+    w.i32(b.refit);   // v0.86 (versjon 47)
+    for (int k = 0; k < 3; ++k) { w.i32(b.refit_need[k]); w.i32(b.refit_got[k]); w.i32(b.refit_reserved[k]); }
+    w.i32(b.refit_units); w.i32(b.refit_work); w.i32(b.refit_done); w.i32(b.refit_working);
 }
 Building get_building(ByteReader& r) {
     Building b;
@@ -515,6 +518,14 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
         if (version >= 42) {   // M50
             b.farm_name = br.i32(); b.farm_prefix = br.i32();
             if (b.farm_name < -1 || b.farm_name >= 5 * 16 || b.farm_prefix < 0 || b.farm_prefix > 6) br.fail();
+        }
+        if (version >= 47) {   // v0.86: ombygging
+            b.refit = br.i32();
+            for (int k = 0; k < 3; ++k) { b.refit_need[k] = br.i32(); b.refit_got[k] = br.i32(); b.refit_reserved[k] = br.i32(); }
+            b.refit_units = br.i32(); b.refit_work = br.i32(); b.refit_done = br.i32(); b.refit_working = br.i32();
+            if (b.refit < 0 || b.refit_units < 0 || b.refit_work < 0 || b.refit_done < 0 || b.refit_working < 0) br.fail();
+            for (int k = 0; k < 3; ++k)
+                if (b.refit_need[k] < 0 || b.refit_got[k] < 0 || b.refit_reserved[k] < 0) br.fail();
         }
         return b;
     }, 64);

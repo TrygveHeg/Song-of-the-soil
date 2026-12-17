@@ -39,7 +39,8 @@ core/          Ren C++17, ingen Godot-avhengighet. All simulering og kartgenerer
                  settlement_home.cpp (glass, ovn, hester, M42), settlement_goals.cpp (mål, M46), settlement_fire.cpp (husbrann, M47),
                  settlement_fishrack.cpp (hjell og tørrfisk, M48), settlement_charcoal.cpp (kolmile og tjære, M49),
                  settlement_book.cpp (krønike og gårdsnavn, M50), settlement_sickness.cpp (sykdom og farsott, M51),
-                 settlement_predators.cpp (ulv og bjørn, M52), settlement_skills.cpp (ferdigheter, M53), settlement_odel.cpp (odel og kår, M54)
+                 settlement_predators.cpp (ulv og bjørn, M52), settlement_skills.cpp (ferdigheter, M53), settlement_odel.cpp (odel og kår, M54),
+                 settlement_refit.cpp (ombygging av ferdige bygg, v0.86)
   tools/         mapgen_cli.cpp – genererer kart fra kommandolinjen og skriver PPM-bilder
   tests/         test_core.cpp (kart) og test_sim.cpp (M3–M18) – enkle tester uten rammeverk (ctest)
 extension/     GDExtension: tynt lag mellom core og Godot
@@ -77,6 +78,7 @@ game/          Godot-prosjektet (åpne game/project.godot)
                  predator_test.gd – rovdyrtrykk, vern og ulvegrav (M52), headless
                  skills_test.gd – ferdigheter i personvinduet (M53), headless
                  odel_test.gd – eier, arving, kårstue og arveregel (M54), headless
+                 refit_test.gd – «Improve …» legger steingjerde til en ferdig åker (v0.86), headless
 prototype/     mapgen.py – Python-referanse for kartgeneratoren (fasit for formlene)
 tools/
   blender/       build_people.py (folkeatlas), build_ui.py (vindusramme og knapper),
@@ -534,6 +536,18 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   b = arving, i krøniken). Testhjelpere `debug_person`/`debug_marry`/`debug_move`. Extension: `set_heir_rule`/`get_heir_rule`, personen
   `retired`, hus `owner/owner_name/heir/heir_name/heir_age`, typer/bygg `retire_house`. GDScript: `odel_line`, `heir_rule_text`,
   `_heir_button` i tinget, `VillageBook.K_FARM_TAKEN`. Test: `tests/odel_test.gd`. Lagringsformat 46.
+  v0.85 (spilletest): vinteren har havvarme etter `distance_transform(land)` og 10 °C/km (også i `valley.cpp`); kodelag i
+  `SotsWorld.get_layer_preview` er ren kode (RGBA, gjennomsiktig hav uten havkategori; `overlay.gdshader` ganger alfa).
+  `SotsValley.get_layer_range(navn)` → `valley_view.overlay_fit(o)` (skala etter dalen, `OverlayStyle.value_text/nice_ceil/
+  add_note`, o[5] = visningsvalg); `_draw_lot_outlines` (`buildings_layer.lots()`) over overlegget; `overview_sections()`
+  (oversikten i kategorier, `_refresh_overview`), `FOOD_KEYS`, ressurslinja med all mat først.
+  v0.86 ombygging: `settlement_refit.cpp` – `Building::refit` (valgbiter), `refit_need/got/reserved[3]` (tømmer, stein, bord),
+  `refit_units/work/done/working` (lagres; refit/got/done hashes). `refit_allowed(b)` (ikke grunnmur/stein/etasjer/rask),
+  `refit_cost`, `command_refit`/`command_cancel_refit` (`CommandKind::Refit/CancelRefit`). Materialene bæres med
+  `JobKind::Install` (varen Timber/Stone/Planks = ombygging; `is_refit_good`), `job_refit` under `WorkKind::Build`,
+  `arrive_refit` (leverer til `*_delivered` og arbeider, stage 2), `finish_refit_work`, `release_refit`. Hendelse 62
+  `Refitted`. Extension `get_refit_options/refit/cancel_refit`, bygg `refit/refit_need/refit_got/refit_progress`.
+  GDScript: `refit_button` (MenuButton), `_fill_refit_menu`, `start_refit`, `refit_line`, `option_label`. Lagringsformat 47.
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
   `kat:<nøkkel>` (`CATEGORY_COLORS`, navnene fra `overlay_names(o)`). `OverlayStyle.material(o, navn)` og `fill_legend(legend, o, navn)`.
   Kodelag må ha `hi` = antall kategorier − 1.

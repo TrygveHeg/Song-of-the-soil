@@ -129,6 +129,7 @@ void Settlement::release_job(Agent& a) {
             --buildings_[j.building].fish_reserved;
             break;
         case JobKind::Install: {   // M42
+            if (is_refit_good(j.good)) { release_refit(j); break; }   // v0.86: ombygging
             if (j.stage == 0) buildings_[j.building].stock_reserved_out[gi(j.good)] -= j.amount;
             Building& h = buildings_[j.dest_building];
             (j.good == Good::Glass ? h.glass_reserved : j.good == Good::Tar ? h.tar_reserved : h.stove_reserved) -= j.amount;   // M49
@@ -669,7 +670,7 @@ bool Settlement::try_work(int id, WorkKind w) {
         case WorkKind::Field: return job_from_field(id);
         case WorkKind::Hay: return season != Season::Winter && job_from_rack(id);
         case WorkKind::Supply: return job_supply(id);
-        case WorkKind::Build: return job_build(id) || job_install(id);   // M42: glass og ovn
+        case WorkKind::Build: return job_build(id) || job_install(id) || job_refit(id);   // M42: glass og ovn; v0.86: ombygging
         case WorkKind::Repair: return job_repair(id);
         case WorkKind::Clear: return job_clear(id);
         case WorkKind::Haul: return job_haul(id);
@@ -746,6 +747,7 @@ void Settlement::arrive(int id) {
                 request_path(id, tile);
                 return;
             }
+            if (arrive_refit(id)) return;   // v0.86: ombygging
             if (j.good == Good::Glass) { h.glass_reserved -= j.amount; h.glass += a.carry; }
             else if (j.good == Good::Tar) { h.tar_reserved -= j.amount; h.tar += a.carry; }   // M49
             else { h.stove_reserved -= j.amount; h.stove = true; }
@@ -1125,6 +1127,7 @@ void Settlement::finish_work(int id) {
     ++logs_[id].done[static_cast<int>(j.kind)];   // livshistorie
     practice(id, skill_of_job(j.kind));            // M53
     if (j.kind == JobKind::FightFire) { finish_fire(id); end_job(id); return; }   // M47
+    if (j.kind == JobKind::Install && is_refit_good(j.good)) { finish_refit_work(id); end_job(id); return; }   // v0.86
     if (j.kind == JobKind::Clear && object_kind(objects_[j.target]) == kOBoulder) {
         // M8: steinblokk på et steinbrudds tomt: borte, gir ingenting
         remove_object(static_cast<size_t>(j.target));

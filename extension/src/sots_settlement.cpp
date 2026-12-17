@@ -115,6 +115,9 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_demolish_reason", "building_id"), &SotsSettlement::get_demolish_reason);
     ClassDB::bind_method(D_METHOD("buy_cow", "building_id"), &SotsSettlement::buy_cow);   // M21
     ClassDB::bind_method(D_METHOD("get_buy_cow_reason", "building_id"), &SotsSettlement::get_buy_cow_reason);
+    ClassDB::bind_method(D_METHOD("get_refit_options", "building_id"), &SotsSettlement::get_refit_options);   // v0.86
+    ClassDB::bind_method(D_METHOD("refit", "building_id", "bits"), &SotsSettlement::refit);
+    ClassDB::bind_method(D_METHOD("cancel_refit", "building_id"), &SotsSettlement::cancel_refit);
     ClassDB::bind_method(D_METHOD("get_overview"), &SotsSettlement::get_overview);
     ClassDB::bind_method(D_METHOD("get_corpses"), &SotsSettlement::get_corpses);   // M23
     ClassDB::bind_method(D_METHOD("debug_kill", "id"), &SotsSettlement::debug_kill);
@@ -365,6 +368,34 @@ String SotsSettlement::get_demolish_reason(int building_id) const {
 void SotsSettlement::buy_cow(int building_id) {
     ERR_FAIL_COND_MSG(!ready(), "SotsSettlement: kall start() først");
     sim_->command_buy_cow(building_id);
+}
+
+// v0.86: valgene som kan legges til et ferdig bygg, med det de koster
+Array SotsSettlement::get_refit_options(int building_id) const {
+    Array out;
+    if (!ready() || building_id < 0 || building_id >= static_cast<int>(sim_->buildings().size())) return out;
+    const sots::Building& b = sim_->buildings()[building_id];
+    const int allowed = sim_->refit_allowed(b);
+    for (int bit = 1; bit < (1 << 25); bit <<= 1) {
+        if (!(allowed & bit)) continue;
+        const sots::BuildCost c = sim_->refit_cost(b, bit);
+        Dictionary d;
+        d["bit"] = bit;
+        d["timber"] = c.timber;
+        d["stone"] = c.stone;
+        d["planks"] = c.planks;
+        d["work"] = c.work;
+        out.push_back(d);
+    }
+    return out;
+}
+
+void SotsSettlement::refit(int building_id, int bits) {
+    if (ready()) sim_->command_refit(building_id, bits);
+}
+
+void SotsSettlement::cancel_refit(int building_id) {
+    if (ready()) sim_->command_cancel_refit(building_id);
 }
 
 String SotsSettlement::get_buy_cow_reason(int building_id) const {
@@ -1623,6 +1654,14 @@ Array SotsSettlement::get_buildings() const {
         d["dryness"] = b.dryness;
         d["foundation"] = b.foundation;   // M11
         d["options"] = b.options();       // M25
+        d["refit"] = b.refit;             // v0.86: ombygging
+        if (b.refit != 0) {
+            PackedInt32Array need, got;
+            for (int k = 0; k < 3; ++k) { need.push_back(b.refit_need[k]); got.push_back(b.refit_got[k]); }
+            d["refit_need"] = need;
+            d["refit_got"] = got;
+            d["refit_progress"] = static_cast<double>(b.refit_done) / std::max(1, b.refit_units);
+        }
         d["stone_walls"] = b.stone_walls;
         d["floors"] = b.floors;
         d["manure_cellar"] = b.manure_cellar;
@@ -2045,6 +2084,9 @@ Array SotsSettlement::take_events() {
                        String::utf8(" ") + String::utf8(e.b == 1 ? kOne[animal] : kMany[animal]);
                 break;
             }
+            case sots::EventKind::Refitted:   // v0.86
+                text = String::utf8("Finished improving ") + building_label(e.a);
+                break;
             case sots::EventKind::FarmTaken: {   // M54
                 const sots::Person& p = sim_->people()[std::clamp(e.b, 0, get_person_count() - 1)];
                 text = gstr(p.first_name + " " + p.patronym) + String::utf8(" took over ") + building_label(e.a) +

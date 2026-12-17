@@ -1041,6 +1041,10 @@ void Settlement::apply_command(const Command& c) {
         case CommandKind::SetTrade: set_trade(c.a, c.b, c.c); return;   // M39
         case CommandKind::SetPolicy: set_policy(c.a); return;           // M40
         case CommandKind::SetHorseOrder: horse_order_ = std::clamp(c.a, 0, 20); return;   // M42
+        case CommandKind::Refit: refit(c.a, c.b); return;   // v0.86
+        case CommandKind::CancelRefit:
+            if (c.a >= 0 && c.a < static_cast<int>(buildings_.size())) cancel_refit(buildings_[c.a]);
+            return;
         case CommandKind::SetPriority:   // M24
             if (c.a >= 0 && c.a < kWorkKinds && c.b >= kPriorityOff && c.b <= kPriorityHigh)
                 work_priority_[c.a] = static_cast<uint8_t>(c.b);
@@ -1274,6 +1278,7 @@ uint64_t Settlement::state_hash() const {
         { const uint8_t bt = b.boat_tarred ? 1 : 0; mix(&bt, 1); }
         mix(&b.boat_acc, sizeof b.boat_acc);
         mix(&b.farm_name, sizeof b.farm_name); mix(&b.farm_prefix, sizeof b.farm_prefix);   // M50
+        mix(&b.refit, sizeof b.refit); mix(b.refit_got, sizeof b.refit_got); mix(&b.refit_done, sizeof b.refit_done);   // v0.86
         mix(&b.grazed, sizeof b.grazed);         // M12
         mix(&b.rot_acc, sizeof b.rot_acc);
         mix(&b.hay_acc, sizeof b.hay_acc);

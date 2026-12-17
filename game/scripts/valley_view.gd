@@ -51,6 +51,8 @@ const OVERLAYS := [
 	["Rockfall risk", "rock_risk", 0.0, 1.0, "fare"],
 	["Water power", "waterpower", 0.0, 0.5, "mengde"],     # M26: fall × vannføring i bekker og elver
 ]
+## v0.85: enhet for verdien i tegnforklaringen
+const OVERLAY_UNITS := {"height_m": " m", "grow_days": " days"}
 ## M22: lag som bare vises der bygda har utforsket (ukjent land skyggelegges)
 const RESOURCE_LAYERS := ["stone", "peat", "deposit_richness", "fish", "reindeer", "elk"]
 const OverlayStyle := preload("res://scripts/overlay_style.gd")
@@ -172,6 +174,8 @@ var edge_buttons := {}                      # retning → Button
 var home_button: Button
 var buy_cow_button: Button                   # M21
 var graves_button: Button                     # livshistorie: de gravlagte på gravplassen
+var refit_button: MenuButton                  # v0.86: bygg om (legg til valg)
+var _refit_bits: Array = []                   # valgbitene i refit_button-menyen
 var life_panel: PanelContainer                # livshistorie for én person (eller lista over graver)
 var _life_title: Label
 var _life_box: VBoxContainer
@@ -300,7 +304,7 @@ func set_active(on: bool) -> void:
 func _ready() -> void:
 	for o in OVERLAYS:
 		overlay_pick.add_item(o[0])
-	overlay_pick.item_selected.connect(func(_i): _update_overlay())
+	overlay_pick.item_selected.connect(func(_i): _update_overlay(); markers.queue_redraw())
 	legend = VBoxContainer.new()
 	legend.visible = false
 	overlay_pick.get_parent().add_child(legend)
@@ -379,6 +383,15 @@ func _ready() -> void:
 			settlement.buy_cow(_selected_building))
 	$UI/Building/VBox/Actions.add_child(buy_cow_button)
 	$UI/Building/VBox/Actions.move_child(buy_cow_button, $UI/Building/VBox/Actions/Gap.get_index())
+	refit_button = MenuButton.new()   # v0.86: legg til et byggevalg på et ferdig bygg
+	refit_button.text = "Improve …"
+	refit_button.visible = false
+	refit_button.flat = false
+	refit_button.focus_mode = Control.FOCUS_NONE
+	refit_button.about_to_popup.connect(_fill_refit_menu)
+	refit_button.get_popup().id_pressed.connect(func(i: int): start_refit(_selected_building, int(_refit_bits[i])) if i < _refit_bits.size() else null)
+	$UI/Building/VBox/Actions.add_child(refit_button)
+	$UI/Building/VBox/Actions.move_child(refit_button, $UI/Building/VBox/Actions/Gap.get_index())
 	graves_button = Button.new()   # livshistorie: gravplassen viser de gravlagte
 	graves_button.text = "The buried …"
 	graves_button.visible = false
@@ -700,14 +713,17 @@ func _begin(s: SotsSettlement) -> void:
 func resources_text() -> String:
 	var st: Dictionary = settlement.get_stock_totals()
 	var ov: Dictionary = settlement.get_overview()
-	var text := "Timber: %d   Firewood: %d%s   Stone: %d   Planks: %d   Grain: %d%s   Flour: %d   Hay: %d   Cheese: %d   Fish: %d   Meat: %d   Cows: %d   People: %d" % [
-		st["tommer"], st["ved"], _days(ov["firewood_days"]), st["stein"], st["bord"], st["korn"], _days(ov["food_days"]), st["mel"],
-		st["hoy"], st["ost"], st["fisk"], st["kjott"], ov["cows"], settlement.get_alive_count()]
-	# M28: malm og jern, M30: lin og klær – først når bygda har noe (linja er lang)
-	if int(st.get("poteter", 0)) > 0:   # M45
-		text += "   Potatoes: %d" % st["poteter"]
+	# v0.85: all maten samlet først (dagene gjelder all mat), så resten
+	var food := 0
+	for k in FOOD_KEYS:
+		food += int(st.get(k[0], 0))
+	var text := "People: %d   Food: %d%s (grain %d, potatoes %d, flour %d, cheese %d, fish %d, meat %d" % [
+		settlement.get_alive_count(), food, _days(ov["food_days"]), st["korn"], st["poteter"], st["mel"], st["ost"], st["fisk"], st["kjott"]]
 	if int(st.get("torrfisk", 0)) > 0:   # M48
-		text += "   Stockfish: %d" % st["torrfisk"]
+		text += ", stockfish %d" % st["torrfisk"]
+	text += ")   Firewood: %d%s   Timber: %d   Stone: %d   Planks: %d   Hay: %d   Cows: %d" % [
+		st["ved"], _days(ov["firewood_days"]), st["tommer"], st["stein"], st["bord"], st["hoy"], ov["cows"]]
+	# M28: malm og jern, M30: lin og klær – først når bygda har noe (linja er lang)
 	if int(st.get("kull", 0)) > 0 or int(st.get("tjaere", 0)) > 0:   # M49
 		text += "   Charcoal: %d   Tar: %d" % [st.get("kull", 0), st.get("tjaere", 0)]
 	if int(ov.get("ore", 0)) > 0 or int(ov.get("iron", 0)) > 0:
@@ -762,57 +778,145 @@ func show_overview(on: bool) -> void:
 	if overview_panel.visible:
 		_side_opened(overview_panel)
 	if overview_panel.visible:
-		$UI/Overview/VBox/Inset/Text.text = overview_text()
+		_refresh_overview()
 
 
-func overview_text() -> String:
+## v0.85: oversikten (B) i kategorier: [tittel, sammendrag, linjer]. Et klikk på en kategori viser linjene.
+const FOOD_KEYS := [["korn", "grain"], ["mel", "flour"], ["poteter", "potatoes"], ["ost", "cheese"], ["fisk", "fish"],
+	["torrfisk", "stockfish"], ["kjott", "meat"]]
+
+
+func overview_sections() -> Array:
 	if settlement == null:
-		return ""
+		return []
 	var o: Dictionary = settlement.get_overview()
-	var lines: Array[String] = [
+	var st: Dictionary = settlement.get_stock_totals()
+	var food := 0
+	var parts: PackedStringArray = []
+	for k in FOOD_KEYS:
+		var n := int(st.get(k[0], 0))
+		food += n
+		if n > 0:
+			parts.append("%s %d" % [k[1], n])
+	var people: Array[String] = [
 		"People: %d adults, %d children, %d elderly" % [o["adults"], o["children"], o["elders"]],
 		"Houses: %d, beds %d (%d in use)" % [o["houses"], o["beds"], o["beds_used"]],
 		"Homeless: %d" % o["homeless"],
-		"Food: %d grain, %.1f per day%s" % [o["grain"], o["grain_per_day"], _days_long(o["food_days"])],
-		"Firewood: %d, %s per winter day%s" % [o["firewood"], amount_text(o["firewood_per_day"]), _days_long(o["firewood_days"])],
-		"Stone: %d" % o["stone"],
-		"Cows: %d (%d at the seter, %d without a cowshed)" % [o["cows"], o["cows_seter"], o["loose_cows"]],
-		"Hay: %d stored, %d drying, %s per winter day%s" % [o["hay"], o["hay_drying"], amount_text(o["hay_per_day"]),
-			_days_long(o["hay_days"])],
-		"Cheese: %d" % o["cheese"],
-		"Fish: %d" % o["fish"],
-		"Meat: %d" % o["meat"],
-		"Flour: %d" % o["flour"],
-		"Planks: %d" % o["planks"],
-		"Bog ore: %d, iron: %d" % [o["ore"], o["iron"]],
-		tools_text(o),
-		"Flax: %d, clothes: %d" % [o["flax"], o["clothes"]],
-		"Sheep: %d, wool: %d" % [o.get("sheep", 0), o.get("wool", 0)],
-		"Goats: %d, pigs: %d, horses: %d, hides: %d" % [o.get("goats", 0), o.get("pigs", 0), o.get("horses", 0), o.get("hides", 0)],
-		horse_text(o),
-		home_text(o),
-		clothes_text(o),
-		"Explored: %.0f %% of the valley, %d of %d neighbouring valleys" % [float(o["explored_share"]) * 100.0,
-			int(o.get("neighbours_explored", 0)), int(o.get("neighbours", 0))],
-		("Boathouse: the ship sails to the other settlements with a boathouse every %d days" % settlement.get_ship_every_days())
-			if settlement.has_harbour() else "Without a boathouse the ship does not sail between the settlements",
-		"Buried: %d, unburied: %d%s" % [o["buried"], o["unburied"],
-			" (%d rotting)" % o["rotting"] if int(o["rotting"]) > 0 else ""],
-		"Calves this year: %d, cows died this year: %d" % [o["calves_year"], o["cows_died_year"]],
-		"Spoiled this year: %d grain" % o["spoiled_year"],
-		"Worn buildings: %d (under 50 %%)" % o["worn"],
 		"Mood: %d %% on average, %d grieving" % [roundi(float(o["mood_avg"]) * 100.0), o["grieving"]],
 		"Unhappy households: %d" % o["unhappy_households"],
-		"In danger zones: %d buildings (flood), %d (avalanche), %d (storm surge), %d (landslide), %d (rockfall)" % [o["flood_exposed"],
-			o["avalanche_exposed"], o.get("surge_exposed", 0), o.get("slide_exposed", 0), o.get("rock_exposed", 0)],
-		year_text(settlement.get_year()),
 		"This year: %d births, %d deaths, %d moved in, %d moved away" % [o["births_year"], o["deaths_year"],
 			o["moved_in_year"], o["moved_out_year"]],
 		"Sick now: %d%s, died of sickness this year: %d" % [o.get("sick", 0),   # M51
 			" (epidemic)" if o.get("epidemic", false) else "", o.get("sick_deaths_year", 0)],
+		"Buried: %d, unburied: %d%s" % [o["buried"], o["unburied"],
+			" (%d rotting)" % o["rotting"] if int(o["rotting"]) > 0 else ""],
+		home_text(o),
+		clothes_text(o),
+	]
+	var food_lines: Array[String] = [
+		"Food: %d in all, %.1f eaten per day%s" % [food, o["grain_per_day"], _days_long(o["food_days"])],
+		"Grain: %d" % o["grain"],
+		"Flour: %d" % o["flour"],
+		"Potatoes: %d" % int(st.get("poteter", 0)),
+		"Cheese: %d" % o["cheese"],
+		"Fish: %d" % o["fish"],
+		"Stockfish: %d" % int(st.get("torrfisk", 0)),
+		"Meat: %d" % o["meat"],
+		"Spoiled this year: %d grain" % o["spoiled_year"],
+		year_text(settlement.get_year()),
+	]
+	var materials: Array[String] = [
+		"Firewood: %d, %s per winter day%s" % [o["firewood"], amount_text(o["firewood_per_day"]), _days_long(o["firewood_days"])],
+		"Timber: %d" % int(st.get("tommer", 0)),
+		"Stone: %d" % o["stone"],
+		"Planks: %d" % o["planks"],
+		"Charcoal: %d, tar: %d" % [int(st.get("kull", 0)), int(st.get("tjaere", 0))],
+		"Bog ore: %d, iron: %d" % [o["ore"], o["iron"]],
+		tools_text(o),
+		"Flax: %d, clothes: %d" % [o["flax"], o["clothes"]],
+		"Wool: %d, hides: %d" % [o.get("wool", 0), o.get("hides", 0)],
+		"Worn buildings: %d (under 50 %%)" % o["worn"],
+	]
+	var animals: Array[String] = [
+		"Cows: %d (%d at the seter, %d without a cowshed)" % [o["cows"], o["cows_seter"], o["loose_cows"]],
+		"Hay: %d stored, %d drying, %s per winter day%s" % [o["hay"], o["hay_drying"], amount_text(o["hay_per_day"]),
+			_days_long(o["hay_days"])],
+		"Sheep: %d, wool: %d" % [o.get("sheep", 0), o.get("wool", 0)],
+		"Goats: %d, pigs: %d, horses: %d, hides: %d" % [o.get("goats", 0), o.get("pigs", 0), o.get("horses", 0), o.get("hides", 0)],
+		horse_text(o),
+		"Calves this year: %d, cows died this year: %d" % [o["calves_year"], o["cows_died_year"]],
 		"Animals taken by predators this year: %d" % o.get("predator_taken_year", 0),   # M52
 	]
+	var land: Array[String] = [
+		"Explored: %.0f %% of the valley, %d of %d neighbouring valleys" % [float(o["explored_share"]) * 100.0,
+			int(o.get("neighbours_explored", 0)), int(o.get("neighbours", 0))],
+		("Boathouse: the ship sails to the other settlements with a boathouse every %d days" % settlement.get_ship_every_days())
+			if settlement.has_harbour() else "Without a boathouse the ship does not sail between the settlements",
+		"In danger zones: %d buildings (flood), %d (avalanche), %d (storm surge), %d (landslide), %d (rockfall)" % [o["flood_exposed"],
+			o["avalanche_exposed"], o.get("surge_exposed", 0), o.get("slide_exposed", 0), o.get("rock_exposed", 0)],
+	]
+	var alive := int(o["adults"]) + int(o["children"]) + int(o["elders"])
+	return [
+		["People and homes", "%d people, %d homeless" % [alive, int(o["homeless"])], people],
+		["Food", "%d%s" % [food, _days_long(o["food_days"])] + ((" (" + ", ".join(parts) + ")") if parts.size() > 0 else ""), food_lines],
+		["Fuel and materials", "firewood %d%s" % [int(o["firewood"]), _days_long(o["firewood_days"])], materials],
+		["Animals", "%d cows, hay%s" % [int(o["cows"]), _days_long(o["hay_days"])], animals],
+		["Land and dangers", "%.0f %% explored" % (float(o["explored_share"]) * 100.0), land],
+	]
+
+
+## Hele oversikten som tekst (testene og eksport)
+func overview_text() -> String:
+	var lines: Array[String] = []
+	for sec in overview_sections():
+		lines.append("%s: %s" % [sec[0], sec[1]])
+		for l in sec[2]:
+			lines.append("  " + l)
 	return "\n".join(lines)
+
+
+var _overview_box: VBoxContainer   # v0.85: kategoriknappene
+var _overview_buttons: Array = []
+var _overview_detail: Label
+var _overview_open := 1            # åpen kategori (-1 ingen); maten er åpen fra start
+
+
+func _refresh_overview() -> void:
+	var text_label: Label = $UI/Overview/VBox/Inset/Text
+	var secs := overview_sections()
+	if _overview_box == null:
+		text_label.visible = false
+		_overview_box = VBoxContainer.new()
+		_overview_box.custom_minimum_size = Vector2(420, 0)
+		$UI/Overview/VBox/Inset.add_child(_overview_box)
+		for i in secs.size():
+			var btn := Button.new()
+			btn.flat = true
+			btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			btn.focus_mode = Control.FOCUS_NONE
+			btn.pressed.connect(func():
+				_overview_open = -1 if _overview_open == i else i
+				_refresh_overview())
+			_overview_box.add_child(btn)
+			_overview_buttons.append(btn)
+		_overview_detail = Label.new()
+		_overview_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_overview_detail.custom_minimum_size = Vector2(400, 0)
+		_overview_detail.add_theme_font_size_override("font_size", 13)
+		var m := MarginContainer.new()
+		m.name = "Detail"
+		m.add_theme_constant_override("margin_left", 18)
+		m.add_child(_overview_detail)
+		_overview_box.add_child(m)
+	for i in mini(secs.size(), _overview_buttons.size()):
+		var sec: Array = secs[i]
+		_overview_buttons[i].text = "%s %s – %s" % ["▾" if i == _overview_open else "▸", sec[0], sec[1]]
+	var detail: Control = _overview_detail.get_parent()
+	detail.visible = _overview_open >= 0 and _overview_open < secs.size()
+	if detail.visible:
+		_overview_detail.text = "\n".join(Array(secs[_overview_open][2]).filter(func(x): return String(x) != ""))
+		_overview_box.move_child(detail, _overview_open + 1)
+	text_label.text = overview_text()
 
 
 ## « – holder i 85 dager», eller « – ikke i bruk ennå» når forbruket er 0
@@ -1433,6 +1537,84 @@ const UPGRADE_TIPS := {
 }
 
 
+## v0.86: navnet på ett valg (oppgraderingen heter som i byggtypen)
+static func option_label(bit: int, t: Dictionary) -> String:
+	if bit == OPT_UPGRADE and String(t.get("upgrade", "")) != "":
+		return String(t["upgrade"])
+	for opt in PLAN_OPTIONS:
+		if int(opt[0]) == bit:
+			return opt[1]
+	return "?"
+
+
+## v0.86: «Being improved: Stone fence – stone 10/16, work 40 %»
+static func refit_line(b: Dictionary, t: Dictionary) -> String:
+	var names: Array[String] = []
+	for opt in PLAN_OPTIONS:
+		if (int(b["refit"]) & int(opt[0])) != 0:
+			names.append(option_label(int(opt[0]), t))
+	var parts: Array[String] = []
+	var need: PackedInt32Array = b.get("refit_need", PackedInt32Array([0, 0, 0]))
+	var got: PackedInt32Array = b.get("refit_got", PackedInt32Array([0, 0, 0]))
+	for k in 3:
+		if need[k] > 0:
+			parts.append("%s %d/%d" % [["timber", "stone", "planks"][k], got[k], need[k]])
+	parts.append("work %d %%" % roundi(float(b.get("refit_progress", 0.0)) * 100.0))
+	return "Being improved: %s – %s" % [", ".join(names), ", ".join(parts)]
+
+
+static func cost_text(c: Dictionary) -> String:
+	var parts: Array[String] = []
+	for k in [["timber", "timber"], ["stone", "stone"], ["planks", "planks"]]:
+		if int(c.get(k[0], 0)) > 0:
+			parts.append("%d %s" % [int(c[k[0]]), k[1]])
+	return ", ".join(parts) if parts.size() > 0 else "only work"
+
+
+func _update_refit_button(b: Dictionary) -> void:
+	var busy := int(b.get("refit", 0)) != 0
+	var opts: Array = settlement.get_refit_options(int(b["id"])) if b["state"] == "ferdig" and not busy else []
+	refit_button.visible = b["state"] == "ferdig" and (busy or opts.size() > 0)
+	refit_button.text = "Cancel improvement" if busy else "Improve …"
+	refit_button.tooltip_text = ("Stop the work; what has been delivered goes back to store" if busy
+		else "Add an option to the finished building – it stays in use while people carry materials and work")
+
+
+func _fill_refit_menu() -> void:
+	var pop := refit_button.get_popup()
+	pop.clear()
+	_refit_bits.clear()
+	if settlement == null or _selected_building < 0:
+		return
+	var b: Dictionary = settlement.get_buildings()[_selected_building]
+	if int(b.get("refit", 0)) != 0:   # knappen avlyser
+		pop.add_item("Cancel the improvement (materials go back to store)", 0)
+		_refit_bits.append(-1)
+		return
+	var t: Dictionary = _types.get(b["type"], {})
+	for o in settlement.get_refit_options(_selected_building):
+		var bit := int(o["bit"])
+		pop.add_item("%s (%s)" % [option_label(bit, t), cost_text(o)], _refit_bits.size())
+		var tip := ""
+		for opt in PLAN_OPTIONS:
+			if int(opt[0]) == bit:
+				tip = opt[2]
+		if bit == OPT_UPGRADE:
+			tip = UPGRADE_TIPS.get(String(t.get("upgrade", "")), tip)
+		pop.set_item_tooltip(pop.item_count - 1, tip)
+		_refit_bits.append(bit)
+
+
+## v0.86: legg til et valg på et ferdig bygg (kommando); -1 avlyser
+func start_refit(id: int, bit: int) -> void:
+	if settlement == null or id < 0:
+		return
+	if bit < 0:
+		settlement.cancel_refit(id)
+	else:
+		settlement.refit(id, bit)
+
+
 ## «steinvegger, to etasjer» for valgene i bitsettet
 static func option_names(o: int) -> String:
 	var out: Array[String] = []
@@ -1914,13 +2096,15 @@ func refresh_buildings() -> void:
 	if settlement == null:
 		return
 	buildings_layer.refresh(settlement)
+	if overlay.visible:
+		markers.queue_redraw()   # v0.85: omrisset av tomtene følger byggene
 	_refresh_animals()
 	if build_bar.visible:
 		refresh_build_availability()   # v0.72: et ferdig sagbruk eller steinbrudd låser opp bygg
 	resources.text = resources_text()
 	_fit_resources()
 	if overview_panel.visible:
-		$UI/Overview/VBox/Inset/Text.text = overview_text()
+		_refresh_overview()
 	_collect_events()
 	warnings.text = warnings_text()
 	warnings.modulate = COLOR_WARN if warnings.text != "" else Color.WHITE
@@ -2700,6 +2884,9 @@ func _update_building_panel() -> void:
 	var chosen := option_names(int(b.get("options", 0)) & ~OPT_FOUNDATION)   # M25: grunnmur står i tilstanden
 	if chosen != "":
 		lines.append("Built with: " + chosen)
+	_update_refit_button(b)
+	if int(b.get("refit", 0)) != 0:   # v0.86: ombygging
+		lines.append(refit_line(b, _types.get(b["type"], {})))
 	if b["state"] == "ferdig":
 		lines.append_array(condition_lines(b))
 	if b.get("manure_cellar", false):
@@ -3181,16 +3368,70 @@ func _rebuild_family_buttons() -> void:
 func _update_overlay() -> void:
 	var o: Array = OVERLAYS[overlay_pick.selected]
 	var names := overlay_names(o)
-	OverlayStyle.fill_legend(legend, o, names)
 	if o[1] == "":
+		OverlayStyle.fill_legend(legend, o, names)
 		overlay.visible = false
 		return
-	overlay.texture = ImageTexture.create_from_image(valley.get_layer_preview(o[1], o[2], o[3]))
-	var m := OverlayStyle.material(o, names)
+	var fit := overlay_fit(o)
+	var shown: Array = fit["o"]
+	OverlayStyle.fill_legend(legend, shown, names)
+	if fit["note"] != "":
+		OverlayStyle.add_note(legend, fit["note"])
+	if fit["flat"]:   # ingen variasjon: meldingen sier hva verdien er, kartet mørklegges ikke
+		overlay.visible = false
+		return
+	overlay.texture = ImageTexture.create_from_image(valley.get_layer_preview(shown[1], shown[2], shown[3]))
+	var m := OverlayStyle.material(shown, names)
 	if o[1] in RESOURCE_LAYERS:
 		_add_explored_mask(m)
 	overlay.material = m
 	overlay.visible = true
+
+
+## v0.85: skalaen etter dalen. Gir {o: overlegget med lo/hi (og visningsvalg), note: tekst under skalaen, flat: bool}.
+## Ressurslagene beholder full skala til dalen er utforsket (ellers ville skalaen røpe det ukjente).
+func overlay_fit(o: Array) -> Dictionary:
+	var shown: Array = o.duplicate()
+	var res := {"o": shown, "note": "", "flat": false}
+	if OverlayStyle.is_category(String(o[4])):
+		return res
+	var frac: bool = is_equal_approx(float(o[2]), 0.0) and is_equal_approx(float(o[3]), 1.0)
+	var opts := {"frac": frac, "unit": OVERLAY_UNITS.get(o[1], "")}
+	shown.append(opts)
+	var resource: bool = o[1] in RESOURCE_LAYERS
+	var known := 1.0
+	if resource:
+		known = float(settlement.get_overview().get("explored_share", 0.0)) if settlement != null else (1.0 if neighbour_known else 0.0)
+		if known < 0.999:
+			res["note"] = ("Not explored yet – build an explorer's hut to find out what is here." if known <= 0.0
+				else "Shown only where an explorer has been (%d %% of the valley). Dark = not explored yet." % roundi(known * 100.0))
+			return res
+	var r: Dictionary = valley.get_layer_range(o[1])
+	if r.is_empty():
+		return res
+	var mn := float(r["min"])
+	var mx := float(r["max"])
+	var span := float(o[3]) - float(o[2])
+	if mx - mn <= 0.005 * span:
+		res["flat"] = true
+		var what: String = OverlayStyle.value_text(mn, opts)
+		res["note"] = ("None in this valley." if absf(mx) <= 0.005 * span else "The same everywhere in this valley: %s." % what)
+		return res
+	var from_min: bool = o[1] in ["height_m", "grow_days"]   # skalaen fra dalens laveste verdi
+	var top := float(r["p99"]) if float(r["p99"]) < 0.5 * mx else mx   # glisne lag (elver): 99-persentilen
+	var base := mn if from_min else float(o[2])
+	var step := OverlayStyle.nice_ceil((top - base) / 5.0)   # fem runde trinn over dalens verdier
+	var lo := floorf(base / step) * step if from_min else float(o[2])
+	var hi := ceilf(top / step - 1e-6) * step
+	if frac:
+		hi = minf(hi, 1.0)
+	if hi <= lo:
+		hi = lo + span * 0.01
+	shown[2] = lo
+	shown[3] = hi
+	opts["more"] = top < mx - 1e-6
+	res["note"] = "Scaled to this valley: %s to %s." % [OverlayStyle.value_text(mn, opts), OverlayStyle.value_text(mx, opts)]
+	return res
 
 
 ## Navnene på kategoriene i et kodelag (tom for fargeskalaer)
@@ -3306,6 +3547,8 @@ func _check_explored() -> void:
 
 func _draw_markers() -> void:
 	var font := ThemeDB.fallback_font
+	if overlay.visible:   # v0.85: tomtene over overlegget, så man ser hvor det er ledig
+		_draw_lot_outlines()
 	for d in known_deposits():
 		var p := Vector2(d["x"] + 0.5, d["y"] + 0.5)
 		markers.draw_arc(p, d["radius"], 0, TAU, 32, Color(1, 0.6, 0.2, 0.9), 2.0)
@@ -3328,6 +3571,18 @@ func _draw_markers() -> void:
 		var t: Vector2i = settlement.get_person(selected)["target"]
 		if t.x >= 0:
 			markers.draw_arc(Vector2(t) + Vector2(0.5, 0.5), 1.5, 0, TAU, 16, Color(1, 0.4, 0.2), 0.3)
+
+
+## v0.85: omrisset av alle bygg og tomter (mørk kant under, lys strek over)
+func _draw_lot_outlines() -> void:
+	for b in buildings_layer.lots():
+		var segs: Array = buildings_layer.mask_outline(Vector2i(int(b["x"]), int(b["y"])), Vector2i(int(b["w"]), int(b["h"])),
+			b.get("mask", PackedByteArray()))
+		var col := Color(1, 1, 1, 0.95) if b["state"] == "ferdig" else Color(1, 0.9, 0.4, 0.95)
+		for s in segs:
+			markers.draw_line(s[0], s[1], Color(0, 0, 0, 0.7), 0.32)
+		for s in segs:
+			markers.draw_line(s[0], s[1], col, 0.14)
 
 
 func _unhandled_input(event: InputEvent) -> void:

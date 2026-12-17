@@ -46,7 +46,7 @@ static const Valley& valley42() {
 }
 
 // Dalens eksisterende lag skal ikke endres av M3 (objektene bruker egen RNG)
-static constexpr uint64_t kValleyChecksum = 0x2b092845ea43f0e3ULL;
+static constexpr uint64_t kValleyChecksum = 0x1c8625ed318e4ca6ULL;   // v0.85: vinterklimaet
 
 static void test_valley_unchanged() {
     const Valley& a = valley42();
@@ -8638,6 +8638,74 @@ static int store_of(const Settlement& s) {
     return -1;
 }
 
+// v0.86: ombygging – steingjerde rundt en ferdig åker, ysteri i fjøset; avlyst ombygging gir materialene tilbake;
+// lagring midt i ombyggingen gir samme bygd
+static void test_refit() {
+    PeopleData d = test_people_data();
+    const auto types = m45_types();
+    auto v = mild_valley();
+    SettlementParams p = calm_params(10);
+    Settlement s(v, d, types, 5, p);
+    CHECK(s.start(80, 80));
+    const int store = store_of(s);
+    CHECK(store >= 0);
+    if (store < 0) return;
+    const int f = make_sized(s, "aker", s.origin_x() + 15, s.origin_y(), 8, 8, 0, 0);
+    CHECK(f >= 0);
+    if (f < 0) return;
+    const int allowed = s.refit_allowed(s.buildings()[f]);
+    CHECK((allowed & kOptFence) && !(allowed & kOptFoundation) && !(allowed & kOptQuick));
+    const BuildCost c = s.refit_cost(s.buildings()[f], kOptFence);
+    std::printf("ombygging: steingjerde koster %d stein, %d tømmer, %d arbeid\n", c.stone, c.timber, c.work);
+    CHECK(c.stone > 0 && c.work >= p.refit_min_work);
+    s.debug_add(store, Good::Stone, c.stone + 10);
+    CHECK(s.refit_problem(f, kOptFoundation) == 3);
+    s.command_refit(f, kOptFence);
+    s.step();
+    CHECK(s.buildings()[f].refit == kOptFence && s.refit_problem(f, kOptDrain) == 2);
+    // Lagring midt i ombyggingen
+    for (int t = 0; t < 300; ++t) s.step();
+    {
+        const std::vector<uint8_t> bytes = s.save();
+        std::string err;
+        auto l = Settlement::load(v, d, types, p, bytes.data(), bytes.size(), &err);
+        CHECK(l && l->state_hash() == s.state_hash());
+        if (l) {
+            for (int t = 0; t < 50; ++t) { l->step(); s.step(); }
+            CHECK(l->state_hash() == s.state_hash());
+        }
+    }
+    bool done = false;
+    int refitted = 0;
+    for (int t = 0; t < 6000 && !done; ++t) {
+        s.step();
+        for (const Event& e : s.take_events()) refitted += e.kind == EventKind::Refitted && e.a == f;
+        done = s.buildings()[f].opt(kOptFence);
+    }
+    std::printf("ombygging: steingjerdet %s etter %lld tick\n", done ? "står" : "står ikke", static_cast<long long>(s.tick()));
+    CHECK(done && refitted == 1 && s.buildings()[f].refit == 0 && s.books_ok());
+    CHECK(!(s.refit_allowed(s.buildings()[f]) & kOptFence));
+    // Ysteri i fjøset (tømmer og bord), avlyst etter litt: det som er levert, kommer tilbake
+    const int barn = make_sized(s, "fjos", s.origin_x() - 14, s.origin_y(), 4, 3, 0, 0);
+    CHECK(barn >= 0);
+    if (barn < 0) return;
+    const BuildCost cu = s.refit_cost(s.buildings()[barn], kOptUpgrade);
+    CHECK(cu.timber > 0 && cu.planks > 0);
+    s.debug_add(store, Good::Planks, cu.planks + 2);
+    s.debug_add(store, Good::Timber, cu.timber + 2);
+    s.command_refit(barn, kOptUpgrade);
+    for (int t = 0; t < 4000 && s.buildings()[barn].refit_got[0] + s.buildings()[barn].refit_got[2] == 0; ++t) s.step();
+    const int got = s.buildings()[barn].refit_got[0] + s.buildings()[barn].refit_got[2];
+    CHECK(got > 0);
+    const int64_t t_before = s.stock_totals()[gi(Good::Timber)] + s.stock_totals()[gi(Good::Planks)];
+    s.command_cancel_refit(barn);
+    for (int t = 0; t < 200; ++t) s.step();
+    CHECK(s.buildings()[barn].refit == 0 && !s.buildings()[barn].opt(kOptUpgrade));
+    CHECK(s.stock_totals()[gi(Good::Timber)] + s.stock_totals()[gi(Good::Planks)] >= t_before + got - 2);
+    CHECK(s.books_ok());
+    std::printf("ombygging: ysteriet avlyst med %d levert, regnskapet %s\n", got, s.books_ok() ? "stemmer" : "stemmer ikke");
+}
+
 // M48: ingen henging om sommeren; om vinteren henges fisk fra lageret; 2 fisk blir 1 tørrfisk etter 70 tørre dager;
 // regn forsinker; fisk som ikke er tørr på dag 150, råtner; vareregnskapet holder; lagring tar med hjellen
 static void test_m48_stockfish() {
@@ -9575,6 +9643,7 @@ int main() {
     test_m52_predators();
     test_m53_skills();
     test_m54_odel();
+    test_refit();
     test_m45_more();
     test_manure_from_barn();
     test_manure_on_field();

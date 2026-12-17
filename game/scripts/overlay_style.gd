@@ -81,6 +81,35 @@ static func _num(v: float) -> String:
 	return str(int(v)) if is_equal_approx(v, roundf(v)) else "%.1f" % v
 
 
+## v0.85: en verdi i tegnforklaringen (andeler som prosent, ellers tall med enhet)
+static func value_text(v: float, opts: Dictionary) -> String:
+	if opts.get("frac", false):
+		return "%d %%" % roundi(v * 100.0)
+	return _num(snappedf(v, 0.1) if absf(v) < 10.0 else roundf(v)) + String(opts.get("unit", ""))
+
+
+## v0.85: runde tall for skalaen (1, 2, 2,5, 5 × tierpotens)
+static func nice_ceil(v: float) -> float:
+	if v <= 0.0:
+		return 0.0
+	var mag := pow(10.0, floorf(log(v) / log(10.0)))
+	for f in [1.0, 2.0, 2.5, 5.0, 10.0]:
+		if f * mag >= v - 1e-9:
+			return f * mag
+	return 10.0 * mag
+
+
+## v0.85: en forklarende linje under skalaen
+static func add_note(box: VBoxContainer, text: String) -> void:
+	box.visible = true
+	var l := Label.new()
+	l.text = text
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(220, 0)
+	l.add_theme_font_size_override("font_size", 12)
+	box.add_child(l)
+
+
 ## Fyller box med tegnforklaringen for overlegget o (tom for «Ingen»)
 static func fill_legend(box: VBoxContainer, o: Array, names: PackedStringArray = PackedStringArray()) -> void:
 	for c in box.get_children():
@@ -120,6 +149,10 @@ static func fill_legend(box: VBoxContainer, o: Array, names: PackedStringArray =
 	var unit_frac: bool = is_equal_approx(float(o[2]), 0.0) and is_equal_approx(float(o[3]), 1.0)
 	lo.text = "little" if unit_frac else _num(float(o[2]))
 	hi.text = "much" if unit_frac else _num(float(o[3])) + " or more"
+	if o.size() > 5 and o[5] is Dictionary:   # v0.85: skala etter dalen
+		var opts: Dictionary = o[5]
+		lo.text = value_text(float(o[2]), opts)
+		hi.text = value_text(float(o[3]), opts) + (" or more" if opts.get("more", false) else "")
 	if style == "ja_nei":
 		lo.text = "no"
 		hi.text = "yes"

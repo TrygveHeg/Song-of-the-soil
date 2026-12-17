@@ -127,6 +127,11 @@ func _ready() -> void:
 	_veil.draw.connect(func(): _draw_weather(_veil))
 
 
+## v0.85: byggene og tomtene som står (for omrisset over overleggene)
+func lots() -> Array:
+	return _buildings.filter(func(b): return b["state"] != "revet" and not b.get("merged", false))
+
+
 func refresh(s: SotsSettlement) -> void:
 	_buildings = s.get_buildings()
 	_ground = s.get_ground_items()

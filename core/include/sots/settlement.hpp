@@ -245,7 +245,8 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  EpidemicStarted = 57 /* M51: a = dager */, EpidemicEnded = 58 /* M51: a = døde av farsotten */,
                                  PredatorAttack = 59 /* M52: a = dyreslag × 2 + (1 bjørn), b = antall */,
                                  PredatorKilled = 60 /* M52: a = 0 ulv, 1 bjørn */,
-                                 FarmTaken = 61 /* M54: a = huset, b = arvingen */ };
+                                 FarmTaken = 61 /* M54: a = huset, b = arvingen */,
+                                 Refitted = 62 /* v0.86: a = bygg, b = valgene som kom til */ };
 
 // M39: handel per vare
 inline constexpr int kTradeOff = 0, kTradeSell = 1, kTradeBuy = 2;
@@ -396,6 +397,7 @@ struct SettlementParams {
     int skill_inherit = 25, skill_school = 10, skill_build_ticks = 60;   // arv i prosent, skolestua, byggetick per øving
     // M54: odel og kår
     int retire_age = 55, kaar_reach = 20, mood_kaar = 6, kaar_food_days = 20;
+    int refit_min_work = 120;   // v0.86: minste arbeid for en ombygging (tick)
     // M52: rovdyr
     bool predators = true;             // av i testenes no_needs_params og barn_params
     float predator_summer = 0.02f, predator_winter = 0.003f;   // angrep per dag × trykk × (1 − vern)
@@ -838,6 +840,13 @@ public:
     int heir_rule() const { return heir_rule_; }
     void set_heir_rule(int r) { heir_rule_ = static_cast<uint8_t>(r == kHeirEldestSon ? kHeirEldestSon : kHeirEldestChild); }
     void odel_day();                                                // M54 (public for testene)
+    // v0.86: ombygging av ferdige bygg
+    int refit_allowed(const Building& b) const;                     // valgbiter som kan legges til
+    BuildCost refit_cost(const Building& b, int add) const;
+    int refit_problem(int building, int add) const;                 // 0 lov, 1 ikke ferdig, 2 bygges om, 3 valget går ikke
+    void command_refit(int building, int add);
+    void command_cancel_refit(int building);
+    static bool is_refit_good(Good g);
     bool skill_extra(int id, JobKind k) const;                      // M53: ekstra arbeid denne ticken
     void practice(int id, int skill);                               // M53: ett poeng øving
     void skills_day();                                              // M53 (public for testene)
@@ -1013,7 +1022,19 @@ public:
 private:
     enum class CommandKind : uint8_t { AllGo, Place, SetWorkers, Demolish, BuyCow /* M21 */, SetPriority /* M24 */,
                                        SetTrade /* M39: a = vare, b = mode, c = nivå */, SetPolicy /* M40: a = Policy */,
-                                       SetHorseOrder /* M42: a = antall */ };
+                                       SetHorseOrder /* M42: a = antall */,
+                                       Refit /* v0.86: a = bygg, b = valg */, CancelRefit /* v0.86: a = bygg */ };
+    void refit(int building, int add);                // v0.86
+    void start_refit(Building& b, int add);
+    void finish_refit(Building& b);
+    void cancel_refit(Building& b);
+    bool refit_materials_in(const Building& b) const;
+    int refit_ticks_per_unit(const Building& b) const;
+    bool job_refit(int id);
+    bool arrive_refit(int id);
+    void finish_refit_work(int id);
+    void release_refit(const Job& j);
+    static int& delivered_of(Building& b, int k);     // v0.86: tømmer, stein eller bord levert til bygget
     void ting_day();                                  // M40
     void set_policy(int policy);
     void politics_mood(int id, std::vector<MoodPart>& out) const;

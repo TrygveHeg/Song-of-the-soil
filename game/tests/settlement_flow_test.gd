@@ -59,7 +59,7 @@ func _initialize() -> void:
 			view.overlay_pick.select(i)
 	view._update_overlay()
 	assert(view.overlay.material.get_shader_parameter("use_mask") == true)
-	assert(view.legend.get_child_count() == 2)   # fargestripe + lo/hi
+	assert(view.legend.get_child_count() == 3)   # fargestripe + lo/hi + «Not explored yet …» (v0.85)
 	view.overlay_pick.select(0)
 	view._update_overlay()
 	assert(not view.overlay.visible and not view.legend.visible)
@@ -270,9 +270,9 @@ func _initialize() -> void:
 	view.refresh_buildings()
 	var st: Dictionary = s.get_stock_totals()
 	var res_text: String = view.get_node("UI/Resources").text
-	assert(res_text.begins_with("Timber: %d   Firewood: %d" % [st["tommer"], st["ved"]]), res_text)
-	assert(res_text.contains("Grain: %d (" % st["korn"]) and res_text.contains("days)"), res_text)
-	assert(res_text.ends_with("People: %d" % s.get_alive_count()), res_text)
+	assert(res_text.begins_with("People: %d   Food: " % s.get_alive_count()), res_text)   # v0.85: all mat samlet først
+	assert(res_text.contains("(grain %d, potatoes" % st["korn"]) and res_text.contains("days)"), res_text)
+	assert(res_text.contains("Firewood: %d" % st["ved"]) and res_text.contains("Timber: %d" % st["tommer"]), res_text)
 	view._update_clock()
 	assert(view.get_node("UI/Panel/VBox/Clock").text.begins_with("Summer") or view.get_node("UI/Panel/VBox/Clock").text.begins_with("Autumn"))
 	view.select_person(0)
@@ -335,7 +335,7 @@ func _initialize() -> void:
 	assert(barn_button and meadow_button, "byggemenyen mangler fjøs eller slåtteng")
 	view.refresh_buildings()
 	var res: String = view.get_node("UI/Resources").text
-	assert(res.contains("Hay: ") and res.contains("Cheese: ") and res.contains("Cows: "), res)
+	assert(res.contains("Hay: ") and res.contains("cheese ") and res.contains("Cows: "), res)
 	assert(view.overview_text().contains("Cows: ") and view.overview_text().contains("without a cowshed"), view.overview_text())
 	var fjos_tile := _find_place(s, "fjos", o + Vector2i(14, 22))
 	view.begin_placement("fjos")
@@ -385,8 +385,8 @@ func _initialize() -> void:
 	assert(bl34.contains("Fishing bank: found (quality 48 %)") and bl34.contains("Skrei (spawning cod): February–April") and bl34.contains("Catch per trip: 2 fish"), bl34)
 	assert(view.get_place_reason_text("fiskebu", o + Vector2i(5, 0)).begins_with("too little fishing water here"))
 	assert(view.overview_text().contains("Fish: "), view.overview_text())
-	assert(view.resources_text().contains("Fish: "), view.resources_text())
-	assert(view.overview_text().contains("Flour: ") and view.resources_text().contains("Flour: "))   # M26
+	assert(view.resources_text().contains("fish "), view.resources_text())
+	assert(view.overview_text().contains("Flour: ") and view.resources_text().contains("flour "))   # M26
 	var ml: Array[String] = view.mill_lines({"mill_power": 0.5, "mill_speed": 0.5, "mill_frozen": false, "mill_in_stock": 5,
 		"mill_in_capacity": 20, "mill_stack": 6, "mill_capacity": 30})
 	assert(ml.size() == 3 and ml[0].contains("50 %") and ml[2] == "Flour in the stack: 6/30", str(ml))
@@ -403,7 +403,7 @@ func _initialize() -> void:
 	var hl: Array[String] = view.fishery_lines({"hunt": true, "fish_richness": 0.64, "game_base": 0.8, "fish_stack": 3,
 		"fish_capacity": 20, "fish_sea": false})   # M29
 	assert(hl[0] == "Game: 64 % (full: 80 %)" and hl[1] == "Meat in the stack: 3/20", str(hl))
-	assert(view.overview_text().contains("Meat: ") and view.resources_text().contains("Meat: "))
+	assert(view.overview_text().contains("Meat: ") and view.resources_text().contains("meat "))
 	var wl: Array[String] = view.mill_lines({"mill_water": false, "mill_power": 1.0, "mill_speed": 1.0, "mill_frozen": false,
 		"mill_in_stock": 6, "mill_in_capacity": 9, "mill_stack": 2, "mill_capacity": 20, "mill_in": "lin", "mill_out": "klaer"})   # M30
 	assert(wl.size() == 2 and wl[0] == "Flax inside: 6/9" and wl[1] == "Clothes in the stack: 2/20", str(wl))

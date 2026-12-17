@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.84
+# Song Of The Soil – Designdokument v0.86
 
 *Sist oppdatert: 17. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -116,7 +116,7 @@ Resultatet varierer: noen ganger én stor øy med små rundt, andre ganger en bu
 2. **Isbreer og erosjon:** Enkel istidssimulering og elveerosjon. Et eget fjordtrinn graver dalene som drenerer vestover under havnivå.
 3. **Etter erosjonen:** Småvann skures ut på platået. Høyfjellsvidde og store innsjøer legges inn.
 4. **Vann:** Regn renner nedover terrenget (flow accumulation). Elver der mye vann samles, innsjøer i forsenkninger og fosser der det er bratt.
-5. **Klima:** Temperatur fra breddegrad og høyde. Nedbør med vestavind som regner ut mot fjellene, og regnskygge i øst. Snødybde fra temperatur og nedbør.
+5. **Klima:** Temperatur fra breddegrad og høyde (om vinteren 1 °C per 100 m, og havet – Golfstrømmen – varmer kysten etter avstanden til havet, også bak kystfjellene; v0.85). Nedbør med vestavind som regner ut mot fjellene, og regnskygge i øst. Snødybde fra temperatur og nedbør.
 6. **Jordsmonn:** Elvesletter og marin leire gir rik jord, morene middels jord, flate våte områder blir myr og bratte høyder blir bart fjell.
 7. **Vegetasjon:** Løvskog lavest, så furu og gran, bjørk ved tregrensen og snaufjell og isbreer over. Tregrensen synker mot nord.
 8. **Geologi og ressurser:** Bergartsområder gir ulik stein og malm. Myrmalm i myr, kleberstein, skifer og kobber i fjell, torv, rein på fjellet og elg i skogen.
@@ -160,7 +160,7 @@ Dalkartet er der spillet foregår. Spilleren kan bosette seg på **hvilken som h
 - **Høyde:** kontinenthøyden (Catmull-Rom-interpolert) pluss detaljer der amplituden følger lokalt relieff: store former (~1 km), mellomstore (~200 m) og avslepne knauser (rundsva, ~150 m). Flatere dalbunn langs store elver.
 - **Innsjøer** på kontinentet blir forsenkninger med omtrent samme vannflate.
 - **Elver:** vann fra kontinentruter utenfor som renner inn i dalen, kommer inn ved kanten med kontinentets vannføring. Bare havet og stedene der kontinentets vann renner ut av dalen er utløp, så elvene følger samme løp som på kontinentet.
-- **Klima:** temperatur, nedbør og vekstsesong fra kontinentet, korrigert for lokal høyde (6,5 °C per km).
+- **Klima:** temperatur, nedbør og vekstsesong fra kontinentet, korrigert for lokal høyde (6,5 °C per km om sommeren, 10 °C per km om vinteren).
 - **Geologi, myr, skog, fisk og vilt** fra kontinentet, med uregelmessige grenser.
 
 ### Lokal forming
@@ -451,6 +451,8 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.77:** M47 husbrann og brønn: flammer og røyk på kartet, brannfare i planvinduet, sorg over huset (−20 i 40 dager), dødsårsaken brann, lagringsformat 39.
 - **v0.78:** M48 tørrfisk og hjell: fisk som henger på kartet (brunere jo tørrere), linjene i byggvinduet, varen tørrfisk med eget ikon, hendelsen «fisken råtnet», lagringsformat 40.
 - **v0.79:** M49 kolmile og tjære: mila og tjærebrenneriet på kartet (røyk når de brenner, rødt glimt når mila står uten tilsyn), ikoner for kull og tjære, kullet i blesterovnens byggvindu, hendelsen «mila brant til aske», lagringsformat 41.
+- **v0.86:** Fra spilletest: ombygging – byggevalg kan legges til et ferdig bygg (tak over lageret, steingjerde rundt åkeren, ysteri i fjøset …). Bygget er i bruk mens folk bærer materialene og arbeider; kan avlyses, og det som er levert, går til lager igjen. Lagringsformat 47.
+- **v0.85:** Fra spilletest: vintertemperatur med havvarme etter avstand til kysten og 1 °C per 100 m; kodelagene uten havtoning; overleggene i dalen skaleres etter dalen, med melding når laget ikke varierer og forklaring for ressurslagene; omriss av tomtene over overlegget; ressurslinja og oversikten (B) viser all mat samlet, oversikten i kategorier.
 - **v0.84:** M54 odel og kår: eier og arving per hus, generasjonsskifte ved giftermål og alder, kårfolk og kårstue (bygg nr. 44), arveregel i tinget, lagringsformat 46.
 - **v0.83:** M53 ferdigheter: seks ferdigheter per person, øving, raskere arbeid, arv, den flinkeste får arbeidsplassen, lagringsformat 45.
 - **v0.82:** M52 rovdyr: ulve- og bjørnetrykk per dal, angrep på beitedyr, vern fra budeie, folk, hund og ulvegrav (bygg nr. 43), jakt på rovdyr, varen hund, lagringsformat 44.

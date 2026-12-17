@@ -338,7 +338,20 @@ Ref<Image> SotsWorld::get_layer_preview(const String& name, double lo, double hi
         if (auto* b = bool_layer(name)) {
             for (size_t i = 0; i < b->size(); ++i) tmp[i] = (*b)[i] ? 1.f : 0.f;
         } else if (auto* cl = code_layer(name)) {
-            for (size_t i = 0; i < cl->size(); ++i) tmp[i] = (*cl)[i];
+            // Kodelag: ren kode / (hi − lo), uten havtoningen i render_gray (den gjorde havet til kode 1 i regionene).
+            // Lag uten havkategori (bergart) får gjennomsiktig hav.
+            const bool sea_code = name == "biome" || name == "region";
+            PackedByteArray px;
+            px.resize(static_cast<int64_t>(cl->size()) * 4);
+            const double span = hi > lo ? hi - lo : 1.0;
+            for (size_t i = 0; i < cl->size(); ++i) {
+                double t = ((*cl)[i] - lo) / span;
+                t = t < 0 ? 0 : (t > 1 ? 1 : t);
+                const auto v = static_cast<uint8_t>(t * 255.0 + 0.5);
+                px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = v;
+                px[i * 4 + 3] = (!sea_code && world_.ocean[i]) ? 0 : 255;
+            }
+            return Image::create_from_data(world_.w, world_.h, false, Image::FORMAT_RGBA8, px);
         } else {
             ERR_FAIL_V_MSG(Ref<Image>(), "SotsWorld: ukjent lag " + name);
         }
