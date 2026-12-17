@@ -807,6 +807,8 @@ func overview_text() -> String:
 		year_text(settlement.get_year()),
 		"This year: %d births, %d deaths, %d moved in, %d moved away" % [o["births_year"], o["deaths_year"],
 			o["moved_in_year"], o["moved_out_year"]],
+		"Sick now: %d%s, died of sickness this year: %d" % [o.get("sick", 0),   # M51
+			" (epidemic)" if o.get("epidemic", false) else "", o.get("sick_deaths_year", 0)],
 	]
 	return "\n".join(lines)
 
@@ -1037,7 +1039,7 @@ const BUILD_CATEGORIES := [
 	["Homes and storage", ["lager", "tommerhus", "vaningshus", "vedskjul", "kornlave", "stabbur", "kirke", "skolestue", "tingstue"]],
 	["Food and animals", ["aker", "potetaker", "linaker", "slatteng", "hesje", "fjos", "sauefjos", "geitefjos", "grisehus", "stall", "seter", "fiskebu", "naust", "hjell", "jegerbu", "kvernhus"]],
 	["Raw materials", ["tommerhogst", "steinbrudd", "sagbruk", "kolmile", "tjarebrenneri", "malmgrop", "blesterovn", "smie", "vevstue", "utforskerbu", "skjerp"]],
-	["Travel and protection", ["bro", "flomvoll", "skredvoll", "bronn", "handelsbu"]],
+	["Travel and protection", ["bro", "flomvoll", "skredvoll", "bronn", "urtebu", "handelsbu"]],
 ]
 const BUILD_HELP := {
 	"lager": "Stores timber, firewood, grain, stone and food.",
@@ -1054,7 +1056,8 @@ const BUILD_HELP := {
 	"kolmile": "Charcoal kiln: 6 timber burn slowly into 4 charcoal over two days. The bloomery needs charcoal. Someone must tend the kiln – left alone for half a day, half the charcoal burns to ash.",
 	"tjarebrenneri": "Tar kiln: 5 timber become 1 tar in three days. Needs pine forest around it. Tar makes roofs last longer and boats catch more, and sells well.",
 	"hjell": "Drying rack: fish hung here in late winter dries in the wind into stockfish (2 fish make 1). Stockfish never rots and sells well. Needs open ground.",
-	"bronn": "Well: water close by when a house catches fire. Without water nearby, people can only beat the flames with spruce branches.",
+	"urtebu": "Herb hut: the wise woman keeps herbs here. Sick people living within 60 tiles get milder sickness and recover faster.",
+	"bronn": "Well: water close by when a house catches fire, and clean water – no dysentery in summer for houses near a well. Without water nearby, people can only beat the flames with spruce branches.",
 	"linaker": "Flax: sown and harvested like grain, but gives flax for the weaving house (6 per tile against 16 grain).",
 	"vevstue": "Weaves 3 flax (or wool, or hides) into 1 clothes. Clothes in store make people get cold 30 % more slowly; the clothes wear out in winter.",
 	"slatteng": "Grass for hay: mown in summer and hung on hesjes.",
@@ -2594,9 +2597,11 @@ func warnings_text() -> String:
 		return ""
 	var hungry := 0
 	var cold := 0
+	var ill := 0
 	for n in settlement.get_needs():
 		hungry += 1 if n & 1 else 0
 		cold += 1 if n & 2 else 0
+		ill += 1 if n & 16 and not n & 12 else 0   # M51
 	var parts: Array[String] = []
 	var cal := settlement.get_calendar()   # M21: folk uten hus fryser i hjel om vinteren
 	if int(cal["day"]) >= 150:
@@ -2611,6 +2616,8 @@ func warnings_text() -> String:
 		if cold > 0:
 			who.append("%d freezing" % cold)
 		parts.append(", ".join(who))
+	if ill > 0:   # M51
+		parts.append("%d sick%s" % [ill, " – epidemic" if settlement.get_overview().get("epidemic", false) else ""])
 	for e in _events:
 		parts.append(e["text"])
 	return "   ·   ".join(parts)
@@ -2981,7 +2988,10 @@ func _update_settlers() -> void:
 			_dir[i] = posmod(roundi(moved.angle() / (PI / 4.0)), 8)
 			_walked[i] = fmod(_walked[i] + moved.length(), STRIDE * 4.0)
 		var frame := 0
-		if states[i] == 2:   # går
+		var ill := needs[i] & 16 != 0   # M51: syk – står stille og er blek
+		if ill:
+			pass
+		elif states[i] == 2:   # går
 			frame = 1 + int(_walked[i] / STRIDE) % 4
 		elif states[i] == 3:   # arbeider: veksler mellom arbeidsstilling og oppreist
 			frame = 5 if fmod(_anim_time + i * 0.37, 1.2) < 0.7 else 0
@@ -2993,7 +3003,7 @@ func _update_settlers() -> void:
 			row += 4
 		var k := 0.6 + 0.4 * minf(age, CHILD_AGE) / CHILD_AGE  # barn er mindre
 		mm.set_instance_transform_2d(i, Transform2D(Vector2(k, 0), Vector2(0, k), draw_pos[i]))
-		mm.set_instance_custom_data(i, Color(_dir[i] * 6 + frame, row, 1.0 if i == selected else 0.0, 0.0))
+		mm.set_instance_custom_data(i, Color(_dir[i] * 6 + frame, row, 1.0 if i == selected else 0.0, 1.0 if ill else 0.0))
 
 
 func _update_clock() -> void:
@@ -3063,10 +3073,20 @@ func _update_person_panel() -> void:
 		text += "Hunger: %s\nWarmth: %s\nHealth: %s\nWork:   %s\nDoing:  %s%s" % [
 			_bar(p["hunger"]), _bar(p["warmth"]), _bar(p["health"]), p["job"], p["task"],
 			"  → (%d, %d)" % [t.x, t.y] if p["state"] != "idle" else ""]
+		if String(p.get("sick", "")) != "":   # M51
+			text += "\n" + sick_line(p)
 		text += "\n" + "\n".join(mood_lines(p))
 	var first := text.find("\n")
 	person_title.text = text.substr(0, first)
 	person_text.text = text.substr(first + 1)
+
+
+## M51: «Sick: pneumonia (day 4 of about 9)»
+static func sick_line(p: Dictionary) -> String:
+	var t := "Sick: %s (day %d of about %d)" % [p["sick"], p["sick_day"], p["sick_days"]]
+	if p.get("healer_near", false):
+		t += " – the herb hut helps"
+	return t
 
 
 func _rebuild_family_buttons() -> void:

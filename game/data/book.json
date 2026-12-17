@@ -64,6 +64,11 @@
    "{building} burned down{victims}.",
    "Fire took {building}{victims}."
   ],
+  "epidemic": [
+   "In {season} an epidemic came with the strangers.",
+   "Sickness came to the valley in {season} – an epidemic brought from outside."
+  ],
+  "epidemic_end": ["The epidemic was over{victims}."],
   "graveyard": ["A graveyard was laid out."],
   "discovery": ["A deposit was found in the valley."],
   "bank": ["The boats found the fishing bank out at sea."],

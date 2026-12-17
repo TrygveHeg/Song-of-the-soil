@@ -20,6 +20,7 @@ const EVENT_SOUNDS := {
 	45: "klokke", 46: "klokke",                      # tinget
 	49: "maal",                                      # M46: et mål er nådd
 	50: "varsel", 52: "klokke",                      # M47: brann, nedbrent
+	57: "varsel", 58: "klokke",                      # M51: farsott
 }
 ## Jobbslag (JobKind) → arbeidslyd
 const WORK_SOUNDS := {3: "oks", 14: "oks", 5: "hammer", 20: "hammer", 16: "hammer"}

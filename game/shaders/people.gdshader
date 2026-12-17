@@ -1,5 +1,6 @@
 // Folk (grafikk 1): én atlascelle per person fra INSTANCE_CUSTOM (MultiMesh med egendata).
-// custom.x = kolonne (retning * 6 + bilde), custom.y = rad (type), custom.z = 1 for valgt person (gul kant og glød).
+// custom.x = kolonne (retning * 6 + bilde), custom.y = rad (type), custom.z = 1 for valgt person (gul kant og glød),
+// custom.w = 1 for syk (M51: blek figur).
 shader_type canvas_item;
 
 uniform sampler2D atlas : filter_nearest;
@@ -30,6 +31,9 @@ void fragment() {
 		} else if (c.a >= 0.8) {
 			c.rgb = mix(c.rgb, glow, 0.25);
 		}
+	}
+	if (data.w > 0.5 && c.a >= 0.8) {
+		c.rgb = mix(c.rgb, vec3(0.82, 0.86, 0.74), 0.5);   // M51: syk og blek
 	}
 	COLOR = c;
 }

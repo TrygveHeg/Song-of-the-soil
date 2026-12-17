@@ -54,6 +54,7 @@ void Settlement::trade_day() {
 }
 
 void Settlement::merchant_visit() {
+    maybe_epidemic();   // M51
     const Building& post = buildings_[trade_post()];
     int sold = 0, bought = 0;
     float value = 0;

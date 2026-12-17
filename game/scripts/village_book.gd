@@ -30,9 +30,11 @@ const K_REPEALED := 46
 const K_HORSES := 47
 const K_GOAL := 49
 const K_BURNED := 52
+const K_EPIDEMIC := 57   # M51
+const K_EPIDEMIC_END := 58
 const K_FOUNDED := 55
 const K_BUILDING_DONE := 56
-const DISASTERS := [K_SPRING_FLOOD, K_RAIN_FLOOD, K_AVALANCHE, K_SURGE, K_LANDSLIDE, K_ROCKFALL, K_BURNED]
+const DISASTERS := [K_SPRING_FLOOD, K_RAIN_FLOOD, K_AVALANCHE, K_SURGE, K_LANDSLIDE, K_ROCKFALL, K_BURNED, K_EPIDEMIC, K_EPIDEMIC_END]
 const CHAPTERS := ["founding", "farms", "families", "years", "disasters", "buried"]
 
 static var _tpl: Dictionary = {}
@@ -157,6 +159,10 @@ static func line(ctx: Dictionary, e: Dictionary) -> String:
 			return _pick(ctx, "collapsed", e, {"building": _building(ctx, a).capitalize()})
 		K_BURNED:
 			return _pick(ctx, "burned", e, {"building": _building(ctx, a).capitalize(), "victims": (" – %d died" % b) if b > 0 else ""})
+		K_EPIDEMIC:
+			return _pick(ctx, "epidemic", e, {"season": season})
+		K_EPIDEMIC_END:
+			return _pick(ctx, "epidemic_end", e, {"victims": (", and %d had died of it" % a) if a > 0 else ", and nobody had died of it"})
 		K_GRAVEYARD:
 			return _pick(ctx, "graveyard", e, {})
 		K_DISCOVERY:

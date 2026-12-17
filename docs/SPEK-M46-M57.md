@@ -240,6 +240,8 @@ deterministiske og unike i bygda.
 
 ## M51 – Sykdom og farsott
 
+*Ferdig (v0.81). Avvik: urtebua har ingen arbeidsplass; hendelsene er 57/58 (53/54 var tatt).*
+
 **Hvorfor:** Gjør gensystemet (helse, arvelig svakhet) og trangboddhet merkbart. (Pilar 4, 2) Avhenger av M47 (brønn).
 
 ### Regler

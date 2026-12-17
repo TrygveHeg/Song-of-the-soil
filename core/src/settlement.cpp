@@ -17,6 +17,7 @@ Settlement::Settlement(std::shared_ptr<const Valley> v, const PeopleData& data, 
     : v_(std::move(v)), data_(data), p_(p), rng_(seed), weather_rng_(seed, kWeatherSeq), migrate_rng_(seed, kMigrateSeq), hazard_rng_(seed, kHazardSeq), year_rng_(seed, kYearSeq), gene_rng_(seed, kGeneSeq), types_(std::move(types)), goods_(std::move(goods)) {
     data_.region = v_ ? v_->region : -1;   // M32: regionens allelfrekvenser
     fire_rng_ = Pcg32(seed, kFireSeq);     // M47
+    sick_rng_ = Pcg32(seed, kSickSeq);     // M51
 }
 
 bool Settlement::passable(int x, int y) const { return cost_.inside(x, y) && !std::isinf(cost_(x, y)); }
@@ -110,6 +111,7 @@ bool Settlement::start(int origin_x, int origin_y) {
         a.wait = rng_.integers(p_.idle_min, p_.idle_max);
     }
     needs_.assign(founders_.people.size(), Needs{});
+    sick_.assign(founders_.people.size(), Sickness{});   // M51
     for (Needs& n : needs_) n.hunger = static_cast<float>(rng_.uniform()) * p_.start_hunger_max;
     events_.clear();
     moved_in_year_ = moved_out_year_ = 0;   // M16
@@ -1324,6 +1326,13 @@ uint64_t Settlement::state_hash() const {
     mix(&gr, sizeof gr);
     const uint64_t fr = fire_rng_.raw_state();     // M47
     mix(&fr, sizeof fr);
+    const uint64_t sr = sick_rng_.raw_state();     // M51
+    mix(&sr, sizeof sr);
+    for (const Sickness& sk : sick_) {
+        mix(&sk.kind, sizeof sk.kind); mix(&sk.progress, sizeof sk.progress); mix(&sk.length, sizeof sk.length);
+        mix(&sk.severity, sizeof sk.severity); mix(sk.immune_until, sizeof sk.immune_until);
+    }
+    mix(&epidemic_until_, sizeof epidemic_until_); mix(&last_epidemic_year_, sizeof last_epidemic_year_);
     for (const Household& hh : founders_.households) mix(&hh.burned_until, sizeof hh.burned_until);
     mix(&year_kind_, sizeof year_kind_);
     return h;

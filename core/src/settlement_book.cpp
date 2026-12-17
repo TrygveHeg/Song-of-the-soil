@@ -20,6 +20,7 @@ bool Settlement::chronicle_kind(EventKind k) {
         case EventKind::PolicySet: case EventKind::TingHeld: case EventKind::PolicyRepealed:
         case EventKind::GoalReached: case EventKind::BurnedDown:
         case EventKind::Founded: case EventKind::BuildingDone:
+        case EventKind::EpidemicStarted: case EventKind::EpidemicEnded:
             return true;
         default:
             return false;

@@ -9,7 +9,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 42;  // M50: bygdebok
+constexpr uint32_t kSaveVersion = 43;  // M51: sykdom
 // 38: M46 mål og scenario
 // 37: v0.68: tomtas form (maske); v0.69: påbygg; M45: byggevalg
                                        // 33:  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
@@ -344,6 +344,12 @@ std::vector<uint8_t> Settlement::save() const {
     put_list(w, chronicle_, [](ByteWriter& bw, const Event& e) {   // M50 (versjon 42)
         bw.i64(e.tick); bw.u8(static_cast<uint8_t>(e.kind)); bw.i32(e.a); bw.i32(e.b);
     });
+    w.u64(sick_rng_.raw_state()); w.u64(sick_rng_.raw_inc());   // M51 (versjon 43)
+    w.i64(epidemic_until_); w.i32(last_epidemic_year_); w.i64(epidemic_check_day_); w.i32(epidemic_deaths_);
+    put_list(w, sick_, [](ByteWriter& bw, const Sickness& k) {
+        bw.u8(k.kind); bw.f32(k.progress); bw.f32(k.length); bw.f32(k.severity);
+        for (int d : k.immune_until) bw.i32(d);
+    });
     // Livshistorie (versjon 25): JobKind-tellere, varer, bygging, strekning og hendelser per person
     w.u32(static_cast<uint32_t>(logs_.size()));
     for (const PersonLog& lg : logs_) {
@@ -579,6 +585,21 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
             e.tick = br.i64(); e.kind = static_cast<EventKind>(br.u8()); e.a = br.i32(); e.b = br.i32();
             return e;
         }, 17);
+    if (version >= 43) {   // M51: sykdom (eldre lagringer: alle friske)
+        const uint64_t ss = r.u64(), si = r.u64();
+        s->sick_rng_.set_raw(ss, si);
+        s->epidemic_until_ = r.i64(); s->last_epidemic_year_ = r.i32(); s->epidemic_check_day_ = r.i64();
+        s->epidemic_deaths_ = r.i32();
+        s->sick_ = get_list<Sickness>(r, [](ByteReader& br) {
+            Sickness k;
+            k.kind = br.u8(); k.progress = br.f32(); k.length = br.f32(); k.severity = br.f32();
+            for (int& d : k.immune_until) d = br.i32();
+            if (k.kind >= kSickKinds) br.fail();
+            return k;
+        }, 33);
+    } else {
+        s->sick_.assign(s->founders_.people.size(), Sickness{});
+    }
     s->chronicle_seen_ = s->events_.size();   // hendelsene som venter, er alt i krøniken
     if (version < 42) {   // M50: eldre bygder får gårdsnavn på husene og en krønike som begynner med grunnleggelsen
         s->chronicle_.push_back({0, EventKind::Founded, static_cast<int>(s->founders_.people.size()),
@@ -666,7 +687,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     if (!r.ok() || r.left() != 0) return fail("the file is damaged");
     // Samsvar mellom listene og rutenettene
     const size_t people = s->founders_.people.size();
-    const bool sizes_ok = s->agents_.size() == people && s->needs_.size() == people && s->workplace_.size() == people &&
+    const bool sizes_ok = s->agents_.size() == people && s->needs_.size() == people && s->sick_.size() == people && s->workplace_.size() == people &&
                           s->objects_.w == w && s->objects_.h == h && s->cost_.w == w && s->cost_.h == h &&
                           s->regions_.w == w && s->regions_.h == h && s->occupied_.w == w && s->occupied_.h == h;
     if (!sizes_ok) return fail("the file is damaged");

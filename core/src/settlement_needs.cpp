@@ -60,6 +60,8 @@ std::vector<MoodPart> Settlement::mood_parts(int id) const {
     home_mood(id, out);       // M42: vinduer, røyk og fint hus
     if (founders_.households[founders_.people[id].household].burned_until > tick_)   // M47: huset brant
         out.push_back({MoodReason::Fire, p_.mood_fire});
+    for (int m : founders_.households[founders_.people[id].household].members)   // M51: syke i husstanden
+        if (!founders_.people[m].dead && sick(m)) { out.push_back({MoodReason::Sickness, p_.mood_sick}); break; }
     return out;
 }
 
@@ -344,6 +346,7 @@ void Settlement::new_day() {
     field_day_tick();
     hazard_day();  // M17
     fire_day();    // M47
+    sickness_day();   // M51
     fish_rack_day();   // M48
     if (day_of_year() == 0) tar_day();   // M49
     old_age_day();
@@ -406,7 +409,7 @@ void Settlement::update_needs() {
                             (sickly ? p_.sickly_factor : 1.f);
         if (starving) n.health -= frail / (p_.starve_days * tpd);
         if (freezing) n.health -= frail / (p_.freeze_days * tpd);
-        if (n.hunger < 0.8f && n.warmth > 0.3f)
+        if (n.hunger < 0.8f && n.warmth > 0.3f && !sick(static_cast<int>(id)))   // M51: syke kommer seg ikke
             n.health += (sickly ? p_.sickly_heal : 1.f) * (smoky[founders_.people[id].household] == 1   ? p_.smoke_heal
                                     : smoky[founders_.people[id].household] == 2 ? 1.f - (1.f - p_.smoke_heal) * p_.fireplace_smoke
                                                                                  : 1.f) /

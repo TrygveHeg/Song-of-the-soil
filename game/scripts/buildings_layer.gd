@@ -255,6 +255,8 @@ func _draw_building(b: Dictionary) -> void:
 				_draw_tar_kiln(b, r)
 			"hjell":   # M48
 				_draw_fish_rack(b, r)
+			"urtebu":   # M51: lita bu med torvtak og urter til tørk
+				_draw_herb_hut(r)
 			"bronn":   # M47: steinsatt brønn med vindebom
 				draw_circle(r.get_center(), 0.48, STONE)
 				draw_circle(r.get_center(), 0.3, Color(0.12, 0.2, 0.28))
@@ -438,6 +440,20 @@ const KILN_EARTH := Color(0.27, 0.22, 0.16)
 const KILN_TURF := Color(0.33, 0.38, 0.2)
 
 ## M49: kolmile – en rund haug dekket med torv og jord; ryker når den brenner, rødt glimt når ingen passer den
+## M51: urtebua – lita torvtekt bu med urtebunter som henger til tørk og et lite urtebed
+func _draw_herb_hut(r: Rect2) -> void:
+	var hut := Rect2(r.position + Vector2(0.15, 0.1), Vector2(r.size.x * 0.62, r.size.y * 0.7))
+	_draw_house(hut, TURF, WALL_DARK)
+	var bed := Rect2(Vector2(hut.end.x + 0.12, r.position.y + 0.25), Vector2(r.end.x - hut.end.x - 0.3, r.size.y - 0.5))
+	draw_rect(bed, Color(0.32, 0.22, 0.14))
+	for k in 6:
+		var q := bed.position + Vector2(bed.size.x * (0.25 + 0.5 * (k % 2)), bed.size.y * (0.12 + 0.16 * (k / 2)))
+		draw_circle(q, 0.11, Color(0.42, 0.6, 0.3) if k % 3 else Color(0.62, 0.5, 0.75))
+	for k in 4:   # bunter under takskjegget
+		var q := Vector2(hut.position.x + hut.size.x * (0.15 + 0.23 * k), hut.end.y + 0.12)
+		draw_line(q, q + Vector2(0, 0.22), Color(0.55, 0.5, 0.3), 0.08)
+
+
 func _draw_kiln(b: Dictionary, r: Rect2) -> void:
 	var c := r.get_center()
 	var rad := minf(r.size.x, r.size.y) * 0.42

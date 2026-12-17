@@ -17,7 +17,8 @@ enum class Sex : uint8_t { Male = 0, Female = 1 };
 enum class DeathCause : uint8_t { None = 0, Hunger = 1, Cold = 2, Both = 3, OldAge = 4,
                                   MovedAway = 5 /* M16: flyttet fra bygda */, Avalanche = 6 /* M17 */,
                                   Landslide = 7 /* M36: jordskred */, Rockfall = 8 /* M36: steinskred */,
-                                  Fire = 9 /* M47: husbrann */ };  // M5, M6
+                                  Fire = 9 /* M47: husbrann */,
+                                  Sickness = 10 /* M51 */ };  // M5, M6
 
 struct MaleName { std::string name; std::string genitive; };  // tom genitive → regel (navn + «s»)
 

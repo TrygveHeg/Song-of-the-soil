@@ -17,6 +17,7 @@ float dist2(float ax, float ay, int tile, int w) {
 
 bool Settlement::can_work(int person) const {
     if (founders_.people[person].dead) return false;
+    if (sick(person)) return false;   // M51: den syke hviler
     int64_t age = (tick_ - founders_.people[person].birth_tick) / kTicksPerLifeYear;
     return age >= p_.work_age_min && age <= p_.work_age_max;
 }

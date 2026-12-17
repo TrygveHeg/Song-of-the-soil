@@ -38,7 +38,7 @@ core/          Ren C++17, ingen Godot-avhengighet. All simulering og kartgenerer
                  settlement_daughter.cpp (M38), settlement_trade.cpp (M39), settlement_politics.cpp (M40),
                  settlement_home.cpp (glass, ovn, hester, M42), settlement_goals.cpp (mål, M46), settlement_fire.cpp (husbrann, M47),
                  settlement_fishrack.cpp (hjell og tørrfisk, M48), settlement_charcoal.cpp (kolmile og tjære, M49),
-                 settlement_book.cpp (krønike og gårdsnavn, M50)
+                 settlement_book.cpp (krønike og gårdsnavn, M50), settlement_sickness.cpp (sykdom og farsott, M51)
   tools/         mapgen_cli.cpp – genererer kart fra kommandolinjen og skriver PPM-bilder
   tests/         test_core.cpp (kart) og test_sim.cpp (M3–M18) – enkle tester uten rammeverk (ctest)
 extension/     GDExtension: tynt lag mellom core og Godot
@@ -72,6 +72,7 @@ game/          Godot-prosjektet (åpne game/project.godot)
                  stockfish_test.gd – hjell og tørrfisk (M48), headless
                  charcoal_test.gd – kolmile, tjærebrenneri og tjærebredd tak (M49), headless
                  book_test.gd – gårdsnavn, krønike og bygdebok (M50), headless
+                 sickness_test.gd – sykdom, urtebu og farsott i boka (M51), headless
 prototype/     mapgen.py – Python-referanse for kartgeneratoren (fasit for formlene)
 tools/
   blender/       build_people.py (folkeatlas), build_ui.py (vindusramme og knapper),
@@ -164,7 +165,8 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M47 (husbrann): ferdig – fyrte tømmerhus kan brenne, brannen sprer seg, folk slukker, brønn.
 - M48 (tørrfisk): ferdig – hjell på åpen mark, fisk henges om vinteren, tørker til tørrfisk.
 - M49 (kolmile og tjære): ferdig – kull til blesterovnen, mila må passes, tjære fra furuskog til tak og båter.
-- M50 (bygdebok): ferdig – varig krønike, gårdsnavn etter terrenget, bygdeboka med seks kapitler og eksport. Neste: M51–M57 i `docs/SPEK-M46-M57.md`.
+- M50 (bygdebok): ferdig – varig krønike, gårdsnavn etter terrenget, bygdeboka med seks kapitler og eksport.
+- M51 (sykdom og farsott): ferdig – smitte etter trangboddhet, kulde og lik, fire sykdommer, urtebu, farsott med skip og kjøpmann. Neste: M52–M57 i `docs/SPEK-M46-M57.md`.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -495,6 +497,16 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   bygg `farm`. GDScript: `scripts/village_book.gd` (`VillageBook.build/line/to_text/to_html/to_bbcode/export`), malene i
   `data/book.json`, `valley_view.book_panel`/`show_book`/`export_book` (testene skriver til `user://test_bygdebok/`).
   Test: `tests/book_test.gd`. Lagringsformat 42 (eldre: hus får navn ved lasting, krøniken starter med grunnleggelsen).
+  M51: `settlement_sickness.cpp` – `Sickness` per person i `sick_` (egen vektor ved siden av `needs_`: vokser i `add_person`,
+  settes i `start`/`load`; `kind` `SickKind` 0–4, `progress`, `length`, `severity`, `immune_until[5]` i dagnummer), `sick_rng_`
+  (`kSickSeq`), `epidemic_until_`/`last_epidemic_year_`/`epidemic_check_day_`/`epidemic_deaths_` (alt lagres og hashes).
+  `sickness_day` i `new_day` etter `fire_day`; `infection_chance(id)`, `healer_near(id)` (typen `urtebu` nr. 42, `healer`),
+  `maybe_epidemic()` fra `merchant_visit` og `receive_ship` (én gang per dag). `can_work` er usann for syke, og helsen bygges ikke
+  opp mens man er syk. `SettlementParams::sickness` (av i testenes `no_needs_params`/`uniform_needs`). `DeathCause::Sickness` 10,
+  `MoodReason::Sickness` 16, hendelser 57 `EpidemicStarted` og 58 `EpidemicEnded` (i krøniken og boka). Extension: personen har
+  `sick`/`sick_day`/`sick_days`/`sick_severity`/`healer_near`, `get_needs` bit 16, oversikten `sick`/`sick_deaths_year`/`epidemic`,
+  `debug_make_sick`. GDScript: `sick_line`, blek figur (`custom.w` i `people.gdshader`), «N sick» i `warnings_text`,
+  `_draw_herb_hut`. Test: `tests/sickness_test.gd`. Lagringsformat 43.
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
   `kat:<nøkkel>` (`CATEGORY_COLORS`, navnene fra `overlay_names(o)`). `OverlayStyle.material(o, navn)` og `fill_legend(legend, o, navn)`.
   Kodelag må ha `hi` = antall kategorier − 1.

@@ -799,6 +799,7 @@ static SettlementParams no_needs_params() {
     SettlementParams p;
     p.start_goods = {0, 0, 0};
     p.hunger_days = 1e9f;
+    p.sickness = false;   // M51: syke arbeider ikke
     return p;
 }
 
@@ -1246,6 +1247,7 @@ static SettlementParams uniform_needs(SettlementParams p) {
     p.healthy_factor = 1.f;
     p.fertility_per_year = 0.f;
     p.old_age_base = 0.f;
+    p.sickness = false;   // M51: dødsårsakene skal være sult og kulde
     return p;
 }
 
@@ -2281,9 +2283,10 @@ static void test_strong_fells_faster() {
 }
 // ---- M6: determinisme, ytelse og vekst over generasjoner --------------------------------
 // Rikelig mat og ingen kulde (behovene er slått av), mange hus: bygda vokser til husene er fulle
-static std::unique_ptr<Settlement> growth_settlement(uint64_t seed, int houses) {
+static std::unique_ptr<Settlement> growth_settlement(uint64_t seed, int houses, bool sickness = false) {
     PeopleData d = test_people_data();
     SettlementParams p = no_needs_params();
+    p.sickness = sickness;   // M51
     p.life_bare_years = 1e6f;   // M11: husene står i ti år uten tømmer til vedlikehold
     auto s = std::make_unique<Settlement>(mild_valley(200, 200), d, default_building_types(), seed, p);
     if (!s->start(100, 100)) return nullptr;
@@ -8873,6 +8876,172 @@ static void test_m50_book() {
     CHECK(deaths == 40 && founded && s->chronicle().size() <= 50);
 }
 
+// M51: urtebua (sist, så de andre typene beholder indeksen)
+static std::vector<BuildingType> m51_types() {
+    std::vector<BuildingType> v = m49_types();
+    BuildingType t = v[0];
+    for (const BuildingType& o : v) if (o.id == "bronn") t = o;
+    t.id = "urtebu"; t.name = "urtebu"; t.well = false; t.healer = true;
+    t.w = t.h = t.min_w = t.max_w = t.min_h = t.max_h = 2;
+    t.cost_timber = 6; t.cost_stone = 0; t.work = 150;
+    v.push_back(t);
+    return v;
+}
+
+static void step_day(Settlement& s) {
+    const int d = s.day_of_year();
+    while (s.day_of_year() == d) s.step();
+}
+
+// M51: husløse smittes oftere enn de som bor romslig; «frisk» halverer smitten; brønn fjerner blodgang;
+// urtebua forkorter forløpet; sykdom kan drepe; farsott kommer ikke før 30 innbyggere og ikke oftere enn hvert 8. år
+static void test_m51_sickness() {
+    PeopleData d = test_people_data();
+    SettlementParams p = calm_params(12);
+    p.sickness = true;
+    p.sick_base = p.sick_base_winter = 0.01f;   // nok tilfeller til å måle på 200 dager
+    p.sick_household = 0.f;                      // ingen smitte i husstanden: bare trangboddheten teller
+    p.sick_health = 0.f;                         // ingen dør i målingen
+    auto make = [&](int houses, bool well) {
+        auto s = std::make_unique<Settlement>(mild_valley(), d, m51_types(), 5, p);
+        CHECK(s->start(80, 80));
+        const int ox = s->origin_x(), oy = s->origin_y();
+        const int spots[][2] = {{14, 0}, {-14, 0}, {0, 14}, {0, -14}, {14, 14}, {-14, -14}};
+        for (int k = 0; k < houses; ++k) {
+            const int h = make_sized(*s, "tommerhus", ox + spots[k][0], oy + spots[k][1], 4, 4, 0, 0);
+            CHECK(h >= 0);
+            if (well && h >= 0) {
+                const Building& b = s->buildings()[h];
+                CHECK(make_sized(*s, "bronn", b.x + b.w + 1, b.y, 1, 1, 0, 0) >= 0);
+            }
+        }
+        return s;
+    };
+    auto homeless = make(0, false), housed = make(6, false), wells = make(6, true);
+    int homeless_now = 0;
+    for (const Person& pr : housed->people()) homeless_now += !pr.dead && housed->house_of(pr.household) < 0;
+    CHECK(homeless_now == 0);
+    // «frisk» halverer dagens smittesjanse
+    const int healthy = trait_index(d, "frisk");
+    housed->debug_set_traits(0, {});
+    const float c1 = housed->infection_chance(0);
+    housed->debug_set_traits(0, {healthy});
+    const float c2 = housed->infection_chance(0);
+    CHECK(c1 > 0 && std::fabs(c2 - 0.5f * c1) < 1e-6f);
+    housed->debug_set_traits(0, {});
+    CHECK(homeless->infection_chance(0) > 2.f * c1);
+    // 200 dager: tell nye tilfeller og blodgang
+    auto run = [&](Settlement& s, int& cases, int& dysentery) {
+        std::vector<uint8_t> was(s.people().size(), 0);
+        cases = dysentery = 0;
+        for (int day = 0; day < 200; ++day) {
+            step_day(s);
+            for (size_t i = 0; i < s.people().size(); ++i) {
+                const uint8_t k = s.sick(static_cast<int>(i)) ? s.sickness_of(static_cast<int>(i)).kind : 0;
+                if (i >= was.size()) was.resize(i + 1, 0);
+                if (k != 0 && was[i] == 0) { ++cases; dysentery += k == kSickDysentery; }
+                was[i] = k;
+            }
+        }
+    };
+    int hc, hd, nc, nd, wc, wd;
+    run(*homeless, hc, hd);
+    run(*housed, nc, nd);
+    run(*wells, wc, wd);
+    std::printf("sykdom: 200 dager husløse %d tilfeller (%d blodgang), i hus %d (%d), med brønn %d (%d)\n", hc, hd, nc, nd, wc, wd);
+    CHECK(hc > nc * 3 / 2);
+    CHECK(nd > 0 && wd == 0);
+    CHECK(housed->books_ok());
+    // Urtebua forkorter forløpet: 10 dager blir 8 (tellingen kan ha én dag ekstra fra dagskiftet)
+    auto course = [&](Settlement& s, int id) {
+        s.debug_make_sick(id, kSickCold, 10.f, 0.3f);
+        int days = 0;
+        while (s.sick(id) && days < 30) { step_day(s); ++days; }
+        return days;
+    };
+    housed->debug_set_needs(2, Needs{});
+    auto quiet = make(6, false);
+    quiet->debug_set_traits(2, {});
+    const int plain = course(*quiet, 2);
+    const int hut = make_sized(*quiet, "urtebu", quiet->origin_x() + 6, quiet->origin_y() + 6, 2, 2, 0, 0);
+    CHECK(hut >= 0 && quiet->healer_near(3));
+    quiet->debug_set_traits(3, {});
+    const int helped = course(*quiet, 3);
+    std::printf("sykdom: forløp 10 dager uten urtebu %d, med %d\n", plain, helped);
+    CHECK(plain >= 10 && plain <= 11 && plain - helped == 2);   // 10 dager mot ceil(10 / 1,3) = 8
+    // Sykdom dreper: lungebetennelse med svak helse
+    {
+        SettlementParams q = calm_params(12);
+        q.sickness = true;
+        Settlement s(mild_valley(), d, m51_types(), 5, q);
+        CHECK(s.start(80, 80));
+        Needs n; n.health = 0.05f;
+        s.debug_set_needs(4, n);
+        s.debug_make_sick(4, kSickPneumonia, 15.f, 1.f);
+        CHECK(!s.can_work(4) || s.life_age(4) < q.work_age_min);
+        for (int k = 0; k < 3; ++k) step_day(s);
+        CHECK(s.people()[4].dead && s.people()[4].death_cause == DeathCause::Sickness);
+        CHECK(s.sick_deaths_year() == 1);
+    }
+    // Farsott: ikke med 12 innbyggere; med 40 kommer den, men ikke igjen før det har gått 8 år
+    for (int k = 0; k < 500; ++k) housed->maybe_epidemic();
+    CHECK(!housed->epidemic_active());
+    {
+        SettlementParams q = calm_params(40);
+        q.sickness = true;
+        Settlement s(mild_valley(), d, m51_types(), 5, q);
+        CHECK(s.start(80, 80));
+        CHECK(s.alive_count() >= 30);
+        int tries = 0;
+        while (!s.epidemic_active() && tries < 500) { s.maybe_epidemic(); ++tries; }
+        CHECK(s.epidemic_active());
+        bool started = false;
+        for (const Event& e : s.take_events()) started |= e.kind == EventKind::EpidemicStarted;
+        CHECK(started);
+        const std::vector<uint8_t> bytes = s.save();
+        std::string err;
+        auto l = Settlement::load(mild_valley(), d, m51_types(), q, bytes.data(), bytes.size(), &err);
+        CHECK(l && l->state_hash() == s.state_hash() && l->epidemic_active());
+        s.debug_set_tick(7 * kTicksPerYear);
+        for (int k = 0; k < 500; ++k) s.maybe_epidemic();
+        CHECK(!s.epidemic_active());
+        s.debug_set_tick(8 * kTicksPerYear);
+        tries = 0;
+        while (!s.epidemic_active() && tries < 500) { s.maybe_epidemic(); ++tries; }
+        CHECK(s.epidemic_active());
+        std::printf("sykdom: farsott etter %d forsøk i år 8\n", tries);
+    }
+    // Lagring tar med sykdommen
+    housed->debug_make_sick(5, kSickPneumonia, 9.f, 0.5f);
+    const std::vector<uint8_t> bytes = housed->save();
+    std::string err;
+    auto l = Settlement::load(mild_valley(), d, m51_types(), p, bytes.data(), bytes.size(), &err);
+    CHECK(l && l->state_hash() == housed->state_hash() && l->sick(5) && l->sickness_of(5).kind == kSickPneumonia);
+}
+
+// M51: balanse – en voksende bygd over ti år: sykdom tar noen, men er ikke hovedårsaken til død
+static void test_m51_balance() {
+    auto sp = growth_settlement(62, 30, true);
+    CHECK(sp != nullptr);
+    if (!sp) return;
+    Settlement& s = *sp;
+    int epidemics = 0, peak_sick = 0;
+    for (int t = 0; t < 10 * kTicksPerYear; ++t) {
+        s.step();
+        for (const Event& e : s.take_events()) epidemics += e.kind == EventKind::EpidemicStarted;
+        if (t % 66 == 0) peak_sick = std::max(peak_sick, s.sick_count());
+    }
+    int sick_dead = 0, dead = 0;
+    for (const Person& p : s.people()) {
+        sick_dead += p.dead && p.death_cause == DeathCause::Sickness;
+        dead += p.dead && p.death_cause != DeathCause::MovedAway;
+    }
+    std::printf("sykdom over 10 år: %d døde av sykdom av %d døde, %d lever, flest syke samtidig %d, %d farsotter\n",
+                sick_dead, dead, s.alive_count(), peak_sick, epidemics);
+    CHECK(sick_dead > 0 && sick_dead * 2 < dead + 2);
+    CHECK(epidemics <= 2);
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -9049,6 +9218,8 @@ int main() {
     test_m48_stockfish();
     test_m49_charcoal_tar();
     test_m50_book();
+    test_m51_sickness();
+    test_m51_balance();
     test_m45_more();
     test_manure_from_barn();
     test_manure_on_field();

@@ -40,6 +40,7 @@ int Settlement::add_person(Person p, float x, float y) {
     agents_.push_back(a);
     logs_.emplace_back();   // livshistorie
     needs_.push_back(Needs{0.f, 1.f, 1.f});
+    sick_.push_back(Sickness{});   // M51
     workplace_.push_back(-1);
     return static_cast<int>(founders_.people.size()) - 1;
 }

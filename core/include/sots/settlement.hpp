@@ -27,6 +27,7 @@ inline constexpr uint64_t kHazardSeq = 0x5eedf100d5ULL;   // M17: egen sekvens f
 inline constexpr uint64_t kYearSeq = 0x5eedfea77eULL;     // M18: egen sekvens for årets karakter
 inline constexpr uint64_t kGeneSeq = 0x5eed9e9e5eULL;     // M32: egen sekvens for mutasjoner
 inline constexpr uint64_t kFireSeq = 0x5eedf12e00ULL;     // M47: egen sekvens for husbrann
+inline constexpr uint64_t kSickSeq = 0x5eed51c400ULL;     // M51: egen sekvens for sykdom
 
 enum class AgentState : uint8_t { Idle = 0, WaitingForPath = 1, Walking = 2, Working = 3, Dead = 4 };
 
@@ -150,6 +151,15 @@ struct Corpse {
 };
 
 // Behov per person (M5), alle i [0, 1]. M15: humør (hundredeler), sorg og hvem sorgen sist gjaldt
+// M51: sykdom per person (0 frisk, 1 forkjølelse, 2 lungebetennelse, 3 blodgang, 4 farsott)
+enum SickKind : uint8_t { kSickNone = 0, kSickCold = 1, kSickPneumonia = 2, kSickDysentery = 3, kSickEpidemic = 4,
+                          kSickKinds = 5 };
+struct Sickness {
+    uint8_t kind = kSickNone;
+    float progress = 0, length = 0, severity = 0;   // dager gått (urtebua gir raskere), forløpets lengde, alvor 0..1
+    int immune_until[kSickKinds] = {0, 0, 0, 0, 0}; // dagnummer: ingen ny smitte av samme slag før da
+};
+
 struct Needs {
     float hunger = 0, warmth = 1, health = 1;
     float mood = 0.6f, grief = 0;
@@ -168,7 +178,8 @@ enum class MoodReason : uint8_t { House = 0, NoHouse = 1, Hungry = 2, Cold = 3, 
                                   FineHouse = 11 /* M42: våningshus */,
                                   Gallery = 12 /* M45: svalgang */, Privy = 13 /* M45: utedo */,
                                   Decor = 14 /* M45: pyntede bygg i nærheten */,
-                                  Fire = 15 /* M47: huset brant */ };
+                                  Fire = 15 /* M47: huset brant */,
+                                  Sickness = 16 /* M51: noen i husstanden er syke */ };
 // M40: bygdeloven og husstandens klasse (avledet av boligen)
 enum class Policy : uint8_t { None = 0, Dugnad = 1, PoorRelief = 2, ChurchDuty = 3 };
 enum class HouseholdClass : uint8_t { Farmer = 0 /* bonde: eget hus */, Cottar = 1 /* husmann: innerst eller uten hus */ };
@@ -224,7 +235,8 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  FishRotted = 53 /* M48: a = hjell, b = fisk */,
                                  KilnRuined = 54 /* M49: a = kolmile */,
                                  Founded = 55 /* M50, bare i krøniken: a = personer, b = husstander */,
-                                 BuildingDone = 56 /* M50, bare i krøniken: a = bygg, b = type (første av typen, alle hus) */ };
+                                 BuildingDone = 56 /* M50, bare i krøniken: a = bygg, b = type (første av typen, alle hus) */,
+                                 EpidemicStarted = 57 /* M51: a = dager */, EpidemicEnded = 58 /* M51: a = døde av farsotten */ };
 
 // M39: handel per vare
 inline constexpr int kTradeOff = 0, kTradeSell = 1, kTradeBuy = 2;
@@ -357,6 +369,19 @@ struct SettlementParams {
     // M49 kolmile og tjære
     int chronicle_cap = 20000;         // M50: krønikens tak (vanlige hendelser kuttes først)
     bool iron_needs_charcoal = true;   // blesterovnen trenger kull (testene for M28 slår det av)
+    // M51: sykdom
+    bool sickness = true;              // av i calm_params og tester som teller arbeid
+    float sick_base_winter = 0.0015f, sick_base = 0.0003f;   // smitte per dag
+    float sick_crowd = 2.f, sick_homeless = 3.f, sick_household = 0.02f, sick_cold = 2.f, sick_corpse = 0.002f;
+    int sick_corpse_reach = 40;
+    float sick_healthy = 0.5f, sick_sickly = 2.f, sick_age = 1.5f;
+    int sick_min_days = 5, sick_max_days = 15, sick_immune_days = 60;
+    float sick_health = 0.03f, sick_pneumonia = 2.f, sick_epidemic = 2.5f, sick_dysentery = 1.5f;
+    int epidemic_min_years = 8, epidemic_min_people = 30, epidemic_days = 40;
+    float epidemic_chance = 0.1f, epidemic_factor = 5.f;
+    int healer_reach = 60;
+    float healer_severity = 0.7f, healer_speed = 1.3f;
+    int mood_sick = -5;
     int kiln_idle_ticks = 33;          // en halv dag uten kølbrenner, så er halve batchen tapt
     float tar_pine = 0.4f;             // tjærebrenneriet: andel barskog innen tar_reach ruter
     int tar_reach = 15;
@@ -783,6 +808,16 @@ public:
 
     // Arbeid
     int workplace(int person) const { return workplace_[person]; }   // bygg-id eller -1
+    bool sick(int person) const { return person >= 0 && person < static_cast<int>(sick_.size()) && sick_[person].kind != kSickNone; }
+    const Sickness& sickness_of(int person) const { return sick_[person]; }
+    int sick_count() const;                                         // M51: syke nå
+    bool epidemic_active() const { return epidemic_until_ > tick_; }
+    int sick_deaths_year() const;                                   // M51: døde av sykdom i år
+    float infection_chance(int person) const;                       // M51: dagens smittesjanse (uten farsott, før immunitet)
+    bool healer_near(int person) const;                             // M51: urtebu innen healer_reach fra hjemmet
+    void debug_make_sick(int person, int kind, float days, float severity);
+    void debug_set_last_epidemic_year(int y) { last_epidemic_year_ = y; }
+    void maybe_epidemic();                                          // M51: skip eller kjøpmann kan ta med farsott
     bool can_work(int person) const;                                // alder work_age_min..work_age_max
     void debug_finish_building(int id);                             // bare for tester: tomt → ferdig
     void step();
@@ -1070,6 +1105,7 @@ private:
     void year_day();                 // M18: dag 0: trekk årets karakter
     void goals_day();                // M46: sjekk målene (etter mood_day)
     void fire_day();                 // M47: fyrte hus kan ta fyr
+    void sickness_day();             // M51: smitte, forløp, død og farsottens slutt
     void fire_tick();                // M47: brannene vokser, sprer seg og brenner ned
     void ignite(int building);
     void burn_down(int building);
@@ -1092,6 +1128,12 @@ private:
     void name_farm(Building& b);     // M50: gårdsnavn når huset er ferdig
     bool fetch_to_mill(int id, Building& b, Good g, int room, int Building::*reserved);
     Pcg32 fire_rng_{0, kFireSeq};    // M47 (lagres, hashes; seedes i konstruktøren)
+    Pcg32 sick_rng_{0, kSickSeq};    // M51 (lagres, hashes)
+    std::vector<Sickness> sick_;     // M51: per person (lagres, hashes)
+    int64_t epidemic_until_ = -1;    // M51: farsott til dette ticket
+    int last_epidemic_year_ = -1000; // M51
+    int64_t epidemic_check_day_ = -1;// M51: skipene en dag teller som ett besøk
+    int epidemic_deaths_ = 0;        // M51: døde under farsotten som pågår
     int fires_ = 0;                  // M47: bygg som brenner (avledet)
     bool goal_met(const Goal& g) const;
     std::string scenario_id_;        // M46 (lagres)
