@@ -111,9 +111,10 @@ Eye colour (dark/fair/red hair, brown/blue eyes).
 | brakk / sådd / moden | fallow / sown / ripe |
 | fiskebank / gyteplass | fishing bank / spawning ground |
 | fløting / fløte tømmeret | log driving / float the logs |
+| is / trygg is / usikker is / isgang / slede | ice / safe ice / unsafe ice / ice breaking up / sled |
 | jul / sankthans / slåttegilde / juleøl | Yule / Midsummer bonfire / Haymaking feast / Yule ale |
 
-Dødsårsaker: hunger, cold, hunger and cold, old age, moved away, avalanche, landslide, rockfall.
+Dødsårsaker: hunger, cold, hunger and cold, old age, moved away, avalanche, landslide, rockfall, fire, sickness, drowning.
 Retninger: north, northeast, east, southeast, south, southwest, west, northwest.
 
 ## Stavemåte

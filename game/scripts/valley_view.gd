@@ -529,7 +529,8 @@ static func terrain_material(v: SotsValley) -> ShaderMaterial:
 	m.shader = TERRAIN_SHADER
 	m.set_shader_parameter("ground_tex", _ground_array)
 	m.set_shader_parameter("tile_m", float(v.get_info()["tile_m"]))
-	for pair in [["ground_map", "ground"], ["veg_map", "vegetation"], ["density_map", "tree_density"], ["height_map", "height_m"]]:
+	for pair in [["ground_map", "ground"], ["veg_map", "vegetation"], ["density_map", "tree_density"], ["height_map", "height_m"],
+			["flow_map", "flow"]]:   # M57: vannføringen avgjør hvilke elver som fryser
 		m.set_shader_parameter(pair[0], ImageTexture.create_from_image(v.get_layer_image(pair[1])))
 	return m
 
@@ -2204,7 +2205,7 @@ func log_text() -> String:
 		lines.append("No one has died or moved away yet.")
 	else:
 		var parts: Array[String] = []
-		for c in ["cold", "hunger", "hunger and cold", "old age", "avalanche", "landslide", "rockfall", "fire", "moved away"]:
+		for c in ["cold", "hunger", "hunger and cold", "old age", "avalanche", "landslide", "rockfall", "fire", "sickness", "drowning", "moved away"]:
 			if causes.has(c):
 				parts.append(("%d moved away" if c == "moved away" else "%d of " + c) % causes[c])
 		lines.append("Gone from the settlement: %d (%s)" % [gone, ", ".join(parts)])
@@ -3311,13 +3312,13 @@ func _update_clock() -> void:
 	var hol: String = cal.get("holiday", "")   # M55
 	clock.text = "%s%s, day %d – year %d%s   (%s)   %s" % ["%s – " % hol if hol != "" else "", season.capitalize(),
 		cal["season_day"] + 1, cal["year"] + 1, "" if yk == "normal year" else ", " + yk, fart, weather_text(wx)]
-	_update_snow(float(wx.get("snow_cm", 0.0)))
+	_update_snow(float(wx.get("snow_cm", 0.0)), 1.0 if wx.get("ice", false) else 0.0)
 	if animals_layer != null:
 		animals_layer.speed = speed
 
 
 ## v0.56: snødekket i bakkeshaderen (høyden ved opphavet er grunnlaget for mer snø i høyden)
-func _update_snow(cm: float) -> void:
+func _update_snow(cm: float, ice := 0.0) -> void:
 	var m := terrain.material as ShaderMaterial
 	if m == null:
 		return
@@ -3326,6 +3327,7 @@ func _update_snow(cm: float) -> void:
 		m.set_shader_parameter("snow_base_h", valley.get_value("height_m", o.x, o.y))
 		m.set_meta("snow_base_set", true)
 	m.set_shader_parameter("snow_cm", cm)
+	m.set_shader_parameter("ice", ice)   # M57: is på innsjøer og elver
 
 
 ## «Rain   Forecast: 40 %, 35 %, 30 %» eller «Dry (3 days)   Forecast: …» (M10)
@@ -3341,6 +3343,10 @@ static func weather_text(wx: Dictionary) -> String:
 	var snow := float(wx.get("snow_cm", 0.0))
 	if snow >= 1.0:
 		now += ", snow %d cm" % roundi(snow)
+	if wx.get("ice", false):   # M57: vintervei
+		now += ", ice unsafe" if wx.get("ice_unsafe", false) else ", safe ice"
+	if wx.get("sled", false):
+		now += ", sled"
 	return "%s   Forecast: %s" % [now, ", ".join(pct)]
 
 

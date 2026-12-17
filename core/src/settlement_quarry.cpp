@@ -102,7 +102,7 @@ bool Settlement::job_quarry(int id, Building& b) {
 }
 
 bool Settlement::fishing_frozen(const Building& b) const {
-    return !types_[b.type].hunt && !b.fish_sea && season() == Season::Winter;   // M29: jakt går hele året
+    return !types_[b.type].hunt && !b.fish_sea && ice_;   // M29: jakt går hele året; M57: isen på vannet
 }
 
 // M34: båtene – skreisesong, fangst per tur og funn av banken
@@ -184,7 +184,7 @@ bool Settlement::job_from_stack(int id, bool stone_only) {
     if (best < 0) return false;
     Building& b = buildings_[best];
     const StackRef st = stack_of(b);
-    const int carry = goods_[gi(st.good)].carry, weight = goods_[gi(st.good)].weight;
+    const int carry = carry_of(st.good), weight = goods_[gi(st.good)].weight;   // M57: slede
     int n = std::min(carry, *st.stack - *st.reserved);
     const int s = nearest_store(a.x, a.y, st.good, n * weight, false);
     if (s < 0) return false;

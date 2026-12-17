@@ -19,6 +19,7 @@ Settlement::Settlement(std::shared_ptr<const Valley> v, const PeopleData& data, 
     fire_rng_ = Pcg32(seed, kFireSeq);     // M47
     sick_rng_ = Pcg32(seed, kSickSeq);     // M51
     predator_rng_ = Pcg32(seed, kPredatorSeq);   // M52
+    ice_rng_ = Pcg32(seed, kIceSeq);             // M57
 }
 
 bool Settlement::passable(int x, int y) const { return cost_.inside(x, y) && !std::isinf(cost_(x, y)); }
@@ -228,6 +229,17 @@ void Settlement::relabel_regions() {
     rescue_agents();
 }
 
+int Settlement::nearest_home_tile(int ax, int ay) const {
+    const int rmax = std::max(cost_.w, cost_.h);
+    for (int r = 1; r <= rmax; ++r)
+        for (int y = ay - r; y <= ay + r; ++y)
+            for (int x = ax - r; x <= ax + r; ++x) {
+                if (std::max(std::abs(x - ax), std::abs(y - ay)) != r) continue;
+                if (passable(x, y) && regions_(x, y) == home_region_) return y * cost_.w + x;
+            }
+    return -1;
+}
+
 void Settlement::rescue_agents() {
     if (home_region_ < 0) return;
     for (size_t k = 0; k < agents_.size(); ++k) {
@@ -236,17 +248,8 @@ void Settlement::rescue_agents() {
         const int ax = static_cast<int>(std::floor(a.x)), ay = static_cast<int>(std::floor(a.y));
         if (passable(ax, ay) && regions_(ax, ay) == home_region_) continue;
         // Nærmeste rute i bygdas område, ringer utover uten grense; ellers husholdningens hjem
-        int px = -1, py = -1;
-        const int rmax = std::max(cost_.w, cost_.h);
-        for (int r = 1; r <= rmax && px < 0; ++r)
-            for (int y = ay - r; y <= ay + r && px < 0; ++y)
-                for (int x = ax - r; x <= ax + r; ++x) {
-                    if (std::max(std::abs(x - ax), std::abs(y - ay)) != r) continue;
-                    if (!passable(x, y) || regions_(x, y) != home_region_) continue;
-                    px = x;
-                    py = y;
-                    break;
-                }
+        const int tile = nearest_home_tile(ax, ay);
+        int px = tile >= 0 ? tile % cost_.w : -1, py = tile >= 0 ? tile / cost_.w : -1;
         if (px < 0) {
             const int hh = founders_.people[k].household;
             px = hh >= 0 ? founders_.households[hh].home_x : ox_;
@@ -286,6 +289,10 @@ int Settlement::bridge_problem(int type, int x, int y, int w, int h) const {
                 const int ex = along_x ? (e == 0 ? x - 1 : x + w) : x + k;
                 const int ey = along_x ? y + k : (e == 0 ? y - 1 : y + h);
                 if (!passable(ex, ey)) { land = false; continue; }
+                // M57: isen er ikke land (en ferdig bro eller et vadested er det)
+                const int ei = ey * v.w + ex;
+                if (ice_ && iced_water(ei) && occupied_[ei] < 0 &&
+                    std::isinf(tile_cost(v, objects_, static_cast<size_t>(ei), p_.cost))) { land = false; continue; }
                 if (regions_(ex, ey) != home_region_) home[e] = false;
             }
         if (!land) continue;
@@ -721,13 +728,14 @@ void Settlement::rebase_valley() {
         if (b.state != BuildingState::Removed && !types_[b.type].walkable && !types_[b.type].bridge)
             displace_ground(b.x, b.y, b.w, b.h, home_region_);
     object_changes_.clear();
+    if (ice_) apply_ice();   // M57: kostnadskartet er bygd på nytt
     rebased_ = true;
 }
 
 void Settlement::remove_object(size_t i) {
     objects_[i] = 0;
     object_changes_.push_back(static_cast<int>(i));
-    if (occupied_[i] < 0 || types_[buildings_[occupied_[i]].type].walkable) cost_[i] = tile_cost(*v_, objects_, i, p_.cost);
+    if (occupied_[i] < 0 || types_[buildings_[occupied_[i]].type].walkable) cost_[i] = tile_cost_now(i);
 }
 
 bool Settlement::place_building(int type, int x, int y, int w, int h, int options, const TileMask* mask) {
@@ -1364,6 +1372,10 @@ uint64_t Settlement::state_hash() const {
     mix(&holidays_on_, sizeof holidays_on_); mix(&holiday_today_, sizeof holiday_today_);   // M55
     mix(&holiday_mood_, sizeof holiday_mood_); mix(&holiday_mood_hold_, sizeof holiday_mood_hold_);
     mix(&float_season_, sizeof float_season_);   // M56
+    mix(&ice_, sizeof ice_); mix(&ice_unsafe_, sizeof ice_unsafe_); mix(&ice_days_, sizeof ice_days_);   // M57
+    mix(&cold_streak_, sizeof cold_streak_); mix(&warm_streak_, sizeof warm_streak_);
+    const uint64_t ir = ice_rng_.raw_state();
+    mix(&ir, sizeof ir);
     for (const FloatGroup& g : floating_) { mix(&g.tile, sizeof g.tile); mix(&g.count, sizeof g.count); }
     for (const Household& hh : founders_.households) mix(&hh.burned_until, sizeof hh.burned_until);
     mix(&year_kind_, sizeof year_kind_);

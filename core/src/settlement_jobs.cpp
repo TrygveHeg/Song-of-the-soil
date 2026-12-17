@@ -522,7 +522,7 @@ bool Settlement::job_supply(int id) {
             const int missing = best_good == Good::Stone    ? cost_stone(site) - site.stone_delivered - site.stone_reserved
                               : best_good == Good::Planks ? cost_planks(site) - site.planks_delivered - site.planks_reserved
                                                           : cost_timber(site) - site.timber_delivered - site.timber_reserved;
-            const int n = std::min({goods_[k].carry, missing, st.stock[k] - st.stock_reserved_out[k]});
+            const int n = std::min({carry_of(best_good), missing, st.stock[k] - st.stock_reserved_out[k]});   // M57: slede
             st.stock_reserved_out[k] += n;
             (best_good == Good::Stone ? site.stone_reserved : best_good == Good::Planks ? site.planks_reserved : site.timber_reserved) += n;
             a.job = Job{JobKind::HaulToSite, best_tile, store, best, 0, 0, n, best_good};

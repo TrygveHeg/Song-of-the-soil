@@ -352,6 +352,7 @@ void Settlement::new_day() {
     if (day_of_year() == 0) moved_in_year_ = moved_out_year_ = 0;
     if (day_of_year() == 0) year_day();   // M18: før været og åkrene
     weather_day();
+    ice_day();     // M57: etter været (dagens temperatur)
     if (p_.holidays) holiday_day();   // M55: etter været (slåttegildet krever en tørr dag)
     hay_day();
     spoil_day();

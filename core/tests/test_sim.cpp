@@ -5012,14 +5012,17 @@ static void test_fishing() {
 // Ferskvann islegges om vinteren (resten i stakken hentes); havet fisker hele året
 static void test_fish_winter() {
     PeopleData d = test_people_data();
+    SettlementParams fp = calm_params(10);
+    fp.ice_thaw_days = 1 << 20;   // M57: isen som legges i testen, ligger
     for (int sea = 0; sea < 2; ++sea) {
-        Settlement s(share(fish_valley()), d, default_building_types(), 5, calm_params(10));
+        Settlement s(share(fish_valley()), d, default_building_types(), 5, fp);
         CHECK(s.start(80, 80));
         const int b = sea ? fishery_at(s, 6, 80) : fishery_at(s, 97, 82);
         CHECK(b >= 0);
         if (b < 0) return;
         CHECK(s.buildings()[b].fish_sea == (sea == 1));
         run_to_day(s, 212);
+        s.debug_set_ice(true, 10);   // M57: islegginga følger temperaturen; her legges isen straks
         const long long p0 = s.produced(Good::Fish);
         run_to_day(s, 222);
         const long long p1 = s.produced(Good::Fish);
@@ -9656,6 +9659,202 @@ static void test_m56_floating() {
     }
 }
 
+// M57: vintervei – islegging etter kalde dager, vei over isen, isgang redder folk, usikker is kan ta liv, slede
+static Valley lake_band_valley(float winter) {
+    Valley v = make_test_valley(120, 80);
+    for (int y = 0; y < 80; ++y)
+        for (int x = 60; x <= 62; ++x) set_lake(v, x, y);
+    v.t_winter = GridF(120, 80, winter);
+    return v;
+}
+
+static bool on_ice(const Settlement& s, const Valley& v) {
+    for (const Agent& a : s.agents()) {
+        const int x = static_cast<int>(std::floor(a.x)), y = static_cast<int>(std::floor(a.y));
+        if (a.state != AgentState::Dead && x >= 60 && x <= 62 && v.lake(x, y)) return true;
+    }
+    return false;
+}
+
+static void test_m57_winter_road() {
+    PeopleData d = test_people_data();
+    SettlementParams p = river_params();
+    p.start_goods = {30, 40, 900, 0, 0, 0};
+    {
+        // Islegging etter ti kalde dager, så trygg is etter en uke og en kortere vei over
+        auto v = share(lake_band_valley(-25.f));
+        auto s = std::make_unique<Settlement>(v, d, default_building_types(), 5, p);
+        CHECK(s->start(30, 40));
+        CHECK(!s->passable(61, 40));
+        CHECK(s->debug_region_at(90.5f, 40.5f) != s->debug_region_at(30.5f, 40.5f));
+        bool froze = false, safe = false;
+        int froze_day = -1;
+        for (int k = 0; k < 4 * 365 * 70 && !safe; ++k) {
+            s->step();
+            if (s->ice() && !froze) { froze = true; froze_day = s->day_of_year(); }
+            for (const Event& e : s->take_events()) safe = safe || e.kind == EventKind::IceSafe;
+        }
+        CHECK(froze && safe);
+        std::printf("vintervei: isen la seg dag %d og bar etter %d dager\n", froze_day, s->ice_days());
+        CHECK(s->passable(61, 40));
+        CHECK(s->debug_region_at(90.5f, 40.5f) == s->debug_region_at(30.5f, 40.5f));
+        CHECK(s->books_ok());
+        // Lagring med is
+        const std::vector<uint8_t> bytes = s->save();
+        std::string err;
+        auto a = Settlement::load(v, test_people_data(), default_building_types(), p, bytes.data(), bytes.size(), &err);
+        CHECK(a != nullptr);
+        if (a) CHECK(a->ice() && a->passable(61, 40) && a->state_hash() == s->state_hash());
+    }
+    {
+        // Isgang: de som står på isen, reddes hjem
+        auto v = share(lake_band_valley(-4.f));
+        SettlementParams q = p;
+        q.ice_drown = 0.f;
+        auto s = std::make_unique<Settlement>(v, d, default_building_types(), 5, q);
+        CHECK(s->start(30, 40));
+        s->debug_set_ice(true, 10);
+        CHECK(!s->ice_unsafe() && s->passable(61, 40));
+        s->command_all_go(90, 40);
+        bool there = false;
+        for (int k = 0; k < 3000 && !there; ++k) { s->step(); there = on_ice(*s, *v); }
+        CHECK(there);
+        s->debug_set_ice(false, 0);
+        CHECK(!s->passable(61, 40));
+        CHECK(!on_ice(*s, *v));
+        for (const Agent& ag : s->agents())
+            if (ag.state != AgentState::Dead) CHECK(s->debug_region_at(ag.x, ag.y) == s->debug_region_at(30.5f, 40.5f));
+    }
+    {
+        // Usikker is kan ta liv (sjansen satt til 1 i testen)
+        auto v = share(lake_band_valley(-4.f));
+        SettlementParams q = p;
+        q.ice_drown = 1.f;
+        q.ice_thaw_days = 1 << 20;
+        auto s = std::make_unique<Settlement>(v, d, default_building_types(), 5, q);
+        CHECK(s->start(30, 40));
+        s->debug_set_ice(true, 0);
+        CHECK(s->ice_unsafe());
+        s->command_all_go(90, 40);
+        bool drowned = false;
+        for (int k = 0; k < 4000 && !drowned; ++k) {
+            s->step();
+            for (const Event& e : s->take_events())
+                drowned = drowned || (e.kind == EventKind::Death && e.b == static_cast<int>(DeathCause::Drowned));
+        }
+        CHECK(drowned);
+    }
+    {
+        // Bro og is: en uferdig bro er ikke gangbar etter isgangen, og en bro som rives om vinteren, etterlater is
+        auto v = share(lake_band_valley(-4.f));
+        auto s = std::make_unique<Settlement>(v, d, default_building_types(), 5, p);
+        CHECK(s->start(30, 40));
+        s->debug_set_ice(true, 10);
+        s->command_place(s->type_index("bro"), 60, 40, 3, 1);
+        s->step();
+        const int b = s->building_at(61, 40);
+        CHECK(b >= 0 && s->buildings()[b].state == BuildingState::Site);
+        if (b < 0) return;
+        s->debug_set_ice(false, 0);
+        CHECK(!s->passable(61, 40));
+        s->debug_finish_building(b);
+        CHECK(s->passable(61, 40));
+        s->debug_set_ice(true, 10);
+        s->debug_set_ice(false, 0);
+        CHECK(s->passable(61, 40));   // den ferdige broa tåler isgangen
+        s->debug_set_ice(true, 10);
+        s->command_demolish(b);
+        s->step();
+        CHECK(s->buildings()[b].state == BuildingState::Removed);
+        CHECK(s->passable(61, 40));
+        CHECK(s->books_ok());
+    }
+    {
+        // Isgang: tømmer og døde på isen havner på land i bygdas område
+        auto v = share(lake_band_valley(-4.f));
+        SettlementParams q = p;
+        q.ice_drown = 0.f;
+        auto s = std::make_unique<Settlement>(v, d, default_building_types(), 5, q);
+        CHECK(s->start(30, 40));
+        s->debug_set_ice(true, 10);
+        s->command_all_go(90, 40);
+        int dead = -1;
+        for (int k = 0; k < 3000 && dead < 0; ++k) {
+            s->step();
+            for (size_t id = 0; id < s->agents().size() && dead < 0; ++id) {
+                const Agent& ag = s->agents()[id];
+                if (ag.state != AgentState::Dead && ag.x >= 60.f && ag.x < 63.f) dead = static_cast<int>(id);
+            }
+        }
+        CHECK(dead >= 0);
+        if (dead < 0) return;
+        s->kill(dead, DeathCause::Cold);
+        s->debug_drop_timber(61, 40, 3);
+        s->debug_set_ice(false, 0);
+        CHECK(s->ground_items().count(40 * 120 + 61) == 0);
+        const int home = s->debug_region_at(30.5f, 40.5f);
+        for (const Corpse& c : s->corpses()) CHECK(s->debug_region_at(c.x, c.y) == home);
+        CHECK(s->corpses().size() == 1 && s->books_ok());
+    }
+    {
+        // Steinblokker på frossen myr stenger fortsatt, og ei bro kan ikke ende ute på isen
+        Valley bv = lake_band_valley(-4.f);
+        for (int y = 18; y <= 22; ++y)
+            for (int x = 38; x <= 42; ++x) bv.ground(x, y) = kGBog;
+        bv.objects(40, 20) = make_object(kOBoulder, 3);
+        auto v = share(bv);
+        auto s = std::make_unique<Settlement>(v, d, default_building_types(), 5, p);
+        CHECK(s->start(30, 40));
+        CHECK(!s->passable(40, 20));
+        const float bog = s->cost()(39, 20);
+        s->debug_set_ice(true, 10);
+        CHECK(!s->passable(40, 20));
+        CHECK(s->cost()(39, 20) < bog);
+        const int bro = s->type_index("bro");
+        CHECK(s->bridge_problem(bro, 60, 40, 3, 1) == 0);
+        CHECK(s->bridge_problem(bro, 60, 40, 2, 1) == 2);
+        s->debug_set_ice(false, 0);
+        CHECK(s->cost()(39, 20) == bog);
+    }
+    {
+        // Determinisme: et spill lagret med is går videre likt som det som ikke ble lagret
+        auto v = share(lake_band_valley(-4.f));
+        auto s = std::make_unique<Settlement>(v, d, default_building_types(), 5, p);
+        CHECK(s->start(30, 40));
+        s->debug_set_ice(true, 10);
+        const std::vector<uint8_t> bytes = s->save();
+        std::string err;
+        auto a = Settlement::load(v, test_people_data(), default_building_types(), p, bytes.data(), bytes.size(), &err);
+        CHECK(a != nullptr);
+        if (!a) return;
+        s->command_all_go(95, 47);
+        a->command_all_go(95, 47);
+        bool same = true;
+        for (int k = 0; k < 1500 && same; ++k) { s->step(); a->step(); same = s->state_hash() == a->state_hash(); }
+        CHECK(same);
+    }
+    {
+        // Slede: snø og hest dobler bæringen av tømmer, ved og stein
+        auto v = share(lake_band_valley(-4.f));
+        auto s = std::make_unique<Settlement>(v, d, default_building_types(), 5, p);
+        CHECK(s->start(30, 40));
+        const int base = s->carry_of(Good::Timber);
+        s->debug_set_snow(30.f);
+        CHECK(s->carry_of(Good::Timber) == base);   // ingen hest
+        const int stall = make_sized(*s, "stall", 30, 30, 3, 3, 0);
+        CHECK(stall >= 0);
+        if (stall < 0) return;
+        s->command_buy_cow(stall);
+        s->step();
+        CHECK(s->animals_total(Animal::Horse) == 1);
+        CHECK(s->sled_on());
+        CHECK(s->carry_of(Good::Timber) == 2 * base && s->carry_of(Good::Stone) == 2 * s->goods()[gi(Good::Stone)].carry);
+        CHECK(s->carry_of(Good::Grain) == s->goods()[gi(Good::Grain)].carry);
+        s->debug_set_snow(5.f);
+        CHECK(s->carry_of(Good::Timber) == base);
+    }
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -9839,6 +10038,7 @@ int main() {
     test_m54_odel();
     test_m55_holidays();
     test_m56_floating();
+    test_m57_winter_road();
     test_refit();
     test_m45_more();
     test_manure_from_barn();

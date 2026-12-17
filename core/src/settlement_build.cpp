@@ -116,7 +116,7 @@ void Settlement::remove_building(int id, bool collapsed, bool burned) {
             if (occupied_[i] != b.id) continue;   // v0.68: ruter utenfor tomta
             occupied_[i] = -1;
             if (!t.walkable) {
-                cost_[i] = tile_cost(*v_, objects_, i, p_.cost);
+                cost_[i] = tile_cost_now(i);
                 regions_[i] = std::isinf(cost_[i]) ? -1 : region;
             }
         }

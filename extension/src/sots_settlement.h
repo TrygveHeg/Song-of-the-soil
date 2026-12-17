@@ -135,6 +135,8 @@ public:
     void debug_float_logs(int x, int y, int n);             // M56: bare for tester
     void debug_set_float_season(bool on);
     bool is_floatable(int x, int y) const;
+    void debug_set_ice(bool on, int days);                  // M57: bare for tester
+    void debug_set_snow(float cm);
     void set_heir_rule(int rule);                           // M54: 0 eldste barn, 1 eldste sønn
     int get_heir_rule() const;
     void set_policy(int policy);                            // M40: 0 ingen, 1 dugnad, 2 fattigkasse, 3 kirkeplikt

@@ -259,7 +259,7 @@ bool Settlement::job_firewood_house(int id) {
     const bool shed = types_[s.type].firewood_per_timber > 0;
     const int avail = shed ? s.firewood - s.firewood_reserved_out
                            : s.stock[gi(Good::Firewood)] - s.stock_reserved_out[gi(Good::Firewood)];
-    const int n = std::min({goods_[gi(Good::Firewood)].carry, avail, firewood_capacity_of(h) - house_supply});
+    const int n = std::min({carry_of(Good::Firewood), avail, firewood_capacity_of(h) - house_supply});   // M57: slede
     int tile = access_tile(s, a.x, a.y);
     if (tile < 0 || n <= 0) return false;
     if (shed) s.firewood_reserved_out += n;

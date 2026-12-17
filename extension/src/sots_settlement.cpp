@@ -31,7 +31,7 @@ const int kSeasonStart[] = {0, 60, 150, 210};
 const char* kSeasonEvents[] = {"Spring has come", "Summer has come", "Autumn has come", "Winter has come"};
 // M37: nabodalenes retninger (som kNeighbourDx/Dy)
 const char* kDirNames[] = {"north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"};
-const char* kDeathCauses[] = {"", "hunger", "cold", "hunger and cold", "old age", "moved away", "avalanche", "landslide", "rockfall", "fire", "sickness"};   // M36, M47   // M16: flyttet, M17: snøskred
+const char* kDeathCauses[] = {"", "hunger", "cold", "hunger and cold", "old age", "moved away", "avalanche", "landslide", "rockfall", "fire", "sickness", "drowning"};   // M57: gjennom isen   // M36, M47   // M16: flyttet, M17: snøskred
 const char* kGoodKeys[] = {"tommer", "ved", "korn", "stein", "hoy", "ost", "gras", "fisk", "mel", "bord", "myrmalm", "jern", "kjott", "lin", "klaer", "ull", "skinn", "glass", "ovn", "slamaskin", "poteter", "torrfisk", "kull", "tjaere", "hund"};
 // M35: dyreartene (sots::Animal): nøkkel, entall, flertall, unge (entall/flertall), bygg
 const char* kAnimalKeys[] = {"ku", "sau", "geit", "gris", "hest"};
@@ -146,6 +146,8 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("debug_float_logs", "x", "y", "n"), &SotsSettlement::debug_float_logs);
     ClassDB::bind_method(D_METHOD("debug_set_float_season", "on"), &SotsSettlement::debug_set_float_season);
     ClassDB::bind_method(D_METHOD("is_floatable", "x", "y"), &SotsSettlement::is_floatable);
+    ClassDB::bind_method(D_METHOD("debug_set_ice", "on", "days"), &SotsSettlement::debug_set_ice);   // M57
+    ClassDB::bind_method(D_METHOD("debug_set_snow", "cm"), &SotsSettlement::debug_set_snow);
     ClassDB::bind_method(D_METHOD("get_heir_rule"), &SotsSettlement::get_heir_rule);
     ClassDB::bind_method(D_METHOD("set_trade", "good", "mode", "level"), &SotsSettlement::set_trade);
     ClassDB::bind_method(D_METHOD("set_horse_order", "n"), &SotsSettlement::set_horse_order);
@@ -588,6 +590,10 @@ Dictionary SotsSettlement::get_weather() const {
     d["rain_chance"] = chance;
     d["temperature"] = ready() ? sim_->temperature() : 0.f;   // v0.56: °C ved bygda
     d["snow_cm"] = ready() ? sim_->snow_cm() : 0.f;           // v0.56: snødekket
+    d["ice"] = ready() && sim_->ice();                          // M57: is på innsjøer og små elver
+    d["ice_unsafe"] = ready() && sim_->ice_unsafe();
+    d["ice_days"] = ready() ? sim_->ice_days() : 0;
+    d["sled"] = ready() && sim_->sled_on();
     return d;
 }
 
@@ -1028,6 +1034,14 @@ void SotsSettlement::debug_set_float_season(bool on) {
 bool SotsSettlement::is_floatable(int x, int y) const {
     if (!ready() || x < 0 || y < 0 || x >= sim_->valley().w || y >= sim_->valley().h) return false;
     return sim_->floatable(y * sim_->valley().w + x);
+}
+
+void SotsSettlement::debug_set_ice(bool on, int days) {   // M57
+    if (ready()) sim_->debug_set_ice(on, days);
+}
+
+void SotsSettlement::debug_set_snow(float cm) {
+    if (ready()) sim_->debug_set_snow(cm);
 }
 
 void SotsSettlement::set_holidays_on(int bits) {
@@ -2177,6 +2191,13 @@ Array SotsSettlement::take_events() {
             }
             case sots::EventKind::PoorHoliday:
                 text = String::utf8("A poor Yule – not enough grain for the ale or food for the winter");
+                break;
+            case sots::EventKind::IceSafe:   // M57
+                text = String::utf8("The ice is safe now – the lakes and bogs are winter roads");
+                break;
+            case sots::EventKind::IceBreaking:
+                text = e.a <= 0 ? String::utf8("The ice is breaking up – keep off the lakes")
+                                : String::utf8("The ice will break up in about %d days – it is unsafe already") % Array::make(e.a);
                 break;
             case sots::EventKind::FloatingDone:   // M56
                 text = String::utf8("The log driving is over: %d logs reached the boom, %d were lost") % Array::make(e.a, e.b);

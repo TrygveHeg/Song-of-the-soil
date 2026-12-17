@@ -15,6 +15,9 @@ uniform float tile_m = 3.0;
 // v0.56: snødekket ved bygda (cm) og høyden der (m). Høyere opp ligger det mer snø, lavere mindre.
 uniform float snow_cm = 0.0;
 uniform float snow_base_h = 0.0;
+uniform float ice = 0.0;   // M57: is på innsjøer og elver (ikke havet)
+uniform sampler2D flow_map : filter_nearest;   // M57: elver med vannføring over ice_max_flow fryser ikke
+uniform float ice_max_flow = 40.0;
 
 // Lagindekser i ground_tex (samme rekkefølge som TEXTURES i build_ground.py)
 const int ENG = 0;
@@ -95,7 +98,15 @@ void fragment() {
 		if (int(l.x) == VANN) {
 			vec3 c = texture(ground_tex, vec3(uv + wave, l.x)).rgb;
 			float depth = clamp(-texelFetch(height_map, t, 0).r / 40.0, 0.0, 1.0);
-			water += mix(c, c * vec3(0.45, 0.55, 0.7), depth) * w;
+			vec3 wc = mix(c, c * vec3(0.45, 0.55, 0.7), depth);
+			int g = int(texelFetch(ground_map, t, 0).r + 0.5);
+			if (ice > 0.0 && (g == 1 || (g == 2 && texelFetch(flow_map, t, 0).r <= ice_max_flow))) {   // M57: lys blågrå is med sprekker, snø oppå når det har snødd
+				float crack = smoothstep(0.47, 0.5, vnoise(p * 1.7)) * (1.0 - smoothstep(0.5, 0.53, vnoise(p * 1.7)));
+				vec3 ic = vec3(0.74, 0.82, 0.88) * (0.92 + 0.12 * vnoise(p * 0.6)) - crack * 0.12;
+				float sn = smoothstep(2.0, 25.0, snow_cm + (vnoise(p * 0.4) - 0.5) * 10.0);
+				wc = mix(ic, vec3(0.93, 0.95, 0.97), sn * 0.85);
+			}
+			water += wc * w;
 			ww += w;
 		} else {
 			vec3 c = texture(ground_tex, vec3(uv, l.x)).rgb;

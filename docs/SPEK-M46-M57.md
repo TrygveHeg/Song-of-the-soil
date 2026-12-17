@@ -425,6 +425,13 @@ og lagringsformatet 49; vårflommen krever døgntemperatur over 0 °C i stedet f
 `ice_rng_`). Isen tegnes i terrengshaderen (lys blågrå over vann når `ice` = 1, som snøen). Tester: islegging etter 10
 kalde dager; vei over isen kortere enn rundt; isgang redder folk; usikker is kan ta liv; slede dobler bæring.
 
+*Ferdig (v0.89). Avvik: hendelsene er 66 `IceSafe` og 67 `IceBreaking` (61/62 var tatt), dødsårsaken er 11, lagringsformatet 50;
+veisøket unngår usikker is med 3 × kostnad i stedet for en egen regel om 1,5 × lengden; den siste usikre uka regnes fra
+varselet (milde dager i vente) og fra første milde dag; frossen myr får `base` pluss skog, ikke mindre enn før; med slede
+dobles bæringen fra lager til tomt, ved til husene og stein fra bruddet (stokkene fra skogen bæres fortsatt én og én);
+store elver fryser bare langs kantene (der vannføringen er lav), og terrengshaderen får vannføringen så bildet stemmer;
+ved isgang havner også stokker og døde på isen på land, og ei bro kan ikke ende ute på isen.*
+
 ---
 
 ## Oppsummering: nye numre (hvis kodet i rekkefølgen over)

@@ -39,6 +39,7 @@ public:
 
     Pathfinder(const GridF& cost, float min_cost);  // holder referanse til cost
 
+    void set_min_cost(float c) { hmin_ = c; }   // M57: trygg is er billigere enn alt ved start
     void begin(int sx, int sy, int tx, int ty, int max_expansions = 400000);
     // Utvider ruter til budsjettet er brukt opp eller søket er ferdig; trekker fra budget
     Status run(int& budget);

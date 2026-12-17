@@ -9,7 +9,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 49;  // M56: fløting
+constexpr uint32_t kSaveVersion = 50;  // M57: vintervei
 // 38: M46 mål og scenario
 // 37: v0.68: tomtas form (maske); v0.69: påbygg; M45: byggevalg
                                        // 33:  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
@@ -373,6 +373,9 @@ std::vector<uint8_t> Settlement::save() const {
     w.u8(float_season_ ? 1 : 0); w.i32(float_arrived_); w.i32(float_lost_);   // M56 (versjon 49)
     w.u64(floating_.size());
     for (const FloatGroup& g : floating_) { w.i32(g.tile); w.i32(g.count); w.f32(g.lost_acc); }
+    w.u8(ice_ ? 1 : 0); w.u8(ice_unsafe_ ? 1 : 0); w.u8(ice_warned_ ? 1 : 0);   // M57 (versjon 50)
+    w.i32(ice_days_); w.i32(cold_streak_); w.i32(warm_streak_);
+    w.u64(ice_rng_.raw_state()); w.u64(ice_rng_.raw_inc());
     // Livshistorie (versjon 25): JobKind-tellere, varer, bygging, strekning og hendelser per person
     w.u32(static_cast<uint32_t>(logs_.size()));
     for (const PersonLog& lg : logs_) {
@@ -667,6 +670,13 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
             if (g.tile < 0 || g.tile >= cells || g.count < 0 || !(g.lost_acc >= 0.f && g.lost_acc < 2.f)) return fail("bad floating");
             s->floating_.push_back(g);
         }
+    }
+    if (version >= 50) {   // M57: isen (kostnadskartet er lagret med isen)
+        s->ice_ = r.u8() != 0; s->ice_unsafe_ = r.u8() != 0; s->ice_warned_ = r.u8() != 0;
+        s->ice_days_ = r.i32(); s->cold_streak_ = r.i32(); s->warm_streak_ = r.i32();
+        const uint64_t is = r.u64(), ii = r.u64();
+        s->ice_rng_.set_raw(is, ii);
+        if (s->ice_days_ < 0 || s->cold_streak_ < 0 || s->warm_streak_ < 0) return fail("bad ice");
     }
     s->chronicle_seen_ = s->events_.size();   // hendelsene som venter, er alt i krøniken
     if (version < 42) {   // M50: eldre bygder får gårdsnavn på husene og en krønike som begynner med grunnleggelsen

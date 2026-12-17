@@ -41,7 +41,7 @@ core/          Ren C++17, ingen Godot-avhengighet. All simulering og kartgenerer
                  settlement_book.cpp (krønike og gårdsnavn, M50), settlement_sickness.cpp (sykdom og farsott, M51),
                  settlement_predators.cpp (ulv og bjørn, M52), settlement_skills.cpp (ferdigheter, M53), settlement_odel.cpp (odel og kår, M54),
                  settlement_refit.cpp (ombygging av ferdige bygg, v0.86), settlement_holiday.cpp (høytider, M55),
-                 settlement_float.cpp (fløting og lense, M56)
+                 settlement_float.cpp (fløting og lense, M56), settlement_ice.cpp (vintervei: is og slede, M57)
   tools/         mapgen_cli.cpp – genererer kart fra kommandolinjen og skriver PPM-bilder
   tests/         test_core.cpp (kart) og test_sim.cpp (M3–M18) – enkle tester uten rammeverk (ctest)
 extension/     GDExtension: tynt lag mellom core og Godot
@@ -82,6 +82,7 @@ game/          Godot-prosjektet (åpne game/project.godot)
                  refit_test.gd – «Improve …» legger steingjerde til en ferdig åker (v0.86), headless
                  holiday_test.gd – sankthans og jul i klokka, høytidene i tinget (M55), headless
                  float_test.gd – lense ved elva, «Float the logs» på hogsten, stokker driver til lensa (M56), headless
+                 ice_test.gd – is i værlinja og terrengshaderen (M57), headless
 prototype/     mapgen.py – Python-referanse for kartgeneratoren (fasit for formlene)
 tools/
   blender/       build_people.py (folkeatlas), build_ui.py (vindusramme og knapper),
@@ -180,7 +181,8 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M53 (ferdigheter): ferdig – seks ferdigheter som øves, gjør arbeidet raskere, arves delvis og styrer hvem som får arbeidsplassen.
 - M54 (odel og kår): ferdig – arving per hus, generasjonsskifte, kårfolk og kårstue.
 - M55 (høytider): ferdig – jul med juleøl, sankthans med bål, slåttegilde; fridager og humør, fattig jul.
-- M56 (fløting): ferdig – hogsten fløter tømmeret i vårflommen, stokkene driver nedover, lensa fanger dem. Neste: M57 i `docs/SPEK-M46-M57.md`.
+- M56 (fløting): ferdig – hogsten fløter tømmeret i vårflommen, stokkene driver nedover, lensa fanger dem.
+- M57 (vintervei): ferdig – is på innsjøer, små elver og myr, usikker is, isgang, slede med hest. M46–M57 er ferdige.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -570,6 +572,15 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `set_float_logs`, `get_floating()` (Vector3i), `get_float_info()`, `debug_float_logs`, `debug_set_float_season`, `is_floatable`;
   bygg `float_logs/float_ok/boom`. GDScript: `float_button`, `_update_float_button`, `float_line`, `buildings_layer._draw_floating`/
   `_draw_boom`. Test: `tests/float_test.gd`. Lagringsformat 49.
+  M57: `settlement_ice.cpp` – `ice_day` (i `new_day` rett etter `weather_day`): `cold_streak_`/`warm_streak_`, `ice_`, `ice_unsafe_`,
+  `ice_days_`, `ice_warned_`, `ice_rng_` (`kIceSeq`; alt lagres og hashes). `apply_ice()` skriver `cost_` for islagt vann (`iced_water`:
+  innsjø og elv med `flow ≤ ice_max_flow`) og myr og kjører `relabel_regions()` (som redder folk ved isgang); kostnadskartet lagres med
+  isen, og `rebase_valley` legger isen på igjen. Bruk `tile_cost_now(i)` (tar med isen), aldri `tile_cost`, når en rute i `cost_` regnes om.
+  `fishing_frozen` bruker `ice_`. Slede: `sled_on()`, `carry_of(g)` (bruk den, ikke
+  `goods_[g].carry`, for tømmer/ved/stein som kan kjøres). `DeathCause::Drowned` 11, hendelser 66 `IceSafe`, 67 `IceBreaking` (a = dager).
+  Testhjelpere `debug_set_ice(on, dager)`, `debug_set_snow`, `debug_region_at`. Extension: `get_weather()` har `ice/ice_unsafe/ice_days/sled`.
+  GDScript: `weather_text` («safe ice»/«ice unsafe», «sled»), `_update_snow(cm, ice)`; `terrain.gdshader` har `ice`, `flow_map`,
+  `ice_max_flow` (bare innsjø og elv med lav vannføring). Test: `tests/ice_test.gd`. Lagringsformat 50.
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
   `kat:<nøkkel>` (`CATEGORY_COLORS`, navnene fra `overlay_names(o)`). `OverlayStyle.material(o, navn)` og `fill_legend(legend, o, navn)`.
   Kodelag må ha `hi` = antall kategorier − 1.

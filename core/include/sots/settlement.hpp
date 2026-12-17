@@ -33,6 +33,7 @@ enum HolidayBit : uint8_t { kHolidayYule = 1, kHolidayMidsummer = 2, kHolidayHay
 enum HolidayKind : int { kHolidayKindYule = 0, kHolidayKindMidsummer = 1, kHolidayKindHayFeast = 2 };
 inline constexpr uint64_t kSickSeq = 0x5eed51c400ULL;     // M51: egen sekvens for sykdom
 inline constexpr uint64_t kPredatorSeq = 0x5eedb0a100ULL; // M52: egen sekvens for rovdyr
+inline constexpr uint64_t kIceSeq = 0x5eed1ce000ULL;      // M57: egen sekvens for usikker is
 
 enum class AgentState : uint8_t { Idle = 0, WaitingForPath = 1, Walking = 2, Working = 3, Dead = 4 };
 
@@ -254,7 +255,8 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  Refitted = 62 /* v0.86: a = bygg, b = valgene som kom til */,
                                  HolidayStarted = 63 /* M55: a = 0 jul, 1 sankthans, 2 slåttegilde */,
                                  PoorHoliday = 64 /* M55: a = 0 (fattig jul) */,
-                                 FloatingDone = 65 /* M56: a = kom fram, b = tapt */ };
+                                 FloatingDone = 65 /* M56: a = kom fram, b = tapt */,
+                                 IceSafe = 66 /* M57: isen bærer */, IceBreaking = 67 /* M57: isgang om få dager */ };
 
 // M39: handel per vare
 inline constexpr int kTradeOff = 0, kTradeSell = 1, kTradeBuy = 2;
@@ -423,6 +425,16 @@ struct SettlementParams {
     float float_loss = 0.0002f;        // andel som setter seg fast per rute (2 % per 100 ruter)
     int boom_reach = 4;                // lensa fanger stokkene i vannrutene så nær seg (over hele elva)
     int boom_bank = 3;                 // lensa står så nær fløtingsvannet (elvebredden er ofte bratt eller skogkledd)
+    // M57: vintervei – is på innsjøer, elver og myr, og slede
+    float ice_freeze_temp = -2.f, ice_thaw_temp = 2.f;
+    int ice_freeze_days = 10, ice_thaw_days = 5;   // dager på rad under/over
+    float ice_max_flow = 40.f;         // elver med mer vannføring fryser ikke
+    int ice_unsafe_days = 7;           // de første dagene og den siste uka før isgang er isen usikker
+    int ice_warn_days = 3;             // varsel om isgang så mange dager før
+    float ice_cost = 0.8f, ice_unsafe_cost = 3.f;  // × base: trygg is er rask, usikker is unngås
+    float ice_drown = 0.004f;          // per dag for hver person på usikker is
+    float sled_snow = 20.f;            // cm snø for slede
+    int sled_per_horse = 4;            // bærere per hest
     // M52: rovdyr
     bool predators = true;             // av i testenes no_needs_params og barn_params
     float predator_summer = 0.02f, predator_winter = 0.003f;   // angrep per dag × trykk × (1 − vern)
@@ -886,6 +898,16 @@ public:
     void command_set_float(int building, bool on);
     void debug_float_logs(int tile, int n);            // bare for tester: stokker i elva (føres som produsert)
     void debug_set_float_season(bool on) { float_force_on_ = on; float_forced_ = true; }   // gjelder fra neste dag
+    // M57: vintervei
+    bool ice() const { return ice_; }
+    bool ice_unsafe() const { return ice_ && ice_unsafe_; }
+    int ice_days() const { return ice_days_; }
+    bool iced_water(int tile) const;                   // vann som fryser (innsjø, elv med lite vannføring)
+    bool sled_on() const;                              // nok snø og hest i stallen
+    int carry_of(Good g) const;                        // bæring, dobbelt med slede for tømmer, ved og stein
+    void debug_set_ice(bool on, int days);             // bare for tester: islegging (days = dager isen har ligget)
+    void debug_set_snow(float cm) { snow_cm_ = cm; }   // bare for tester
+    int debug_region_at(float x, float y) const { return region_at(x, y); }   // bare for tester
     bool haymaking_done() const;
     std::pair<int, int> bonfire_spot() const;
     double food_days_now() const;
@@ -1082,6 +1104,10 @@ private:
     void arrive_drop_logs(int id);
     bool job_boom(int id, const Building& wp);
     int boom_catching(int tile) const;
+    void ice_day();                                   // M57
+    void apply_ice();
+    float tile_cost_now(size_t i) const;              // tile_cost med isen som ligger nå
+    int nearest_home_tile(int ax, int ay) const;      // nærmeste rute i bygdas område (ikke ruta selv), -1 = ingen
     bool holiday_job(int id);
     int adults_count() const;
     int households_living() const;
@@ -1283,6 +1309,9 @@ private:
     bool float_forced_ = false, float_force_on_ = false;   // M56: testene styrer fløtingstida
     int float_arrived_ = 0, float_lost_ = 0; // M56: i denne fløtingstida (lagres)
     std::vector<int> float_recv_;            // M56: neste vannrute nedover (-1 ingen, -2 ut av dalen; avledet)
+    bool ice_ = false, ice_unsafe_ = false, ice_warned_ = false;   // M57 (lagres, hashes)
+    int ice_days_ = 0, cold_streak_ = 0, warm_streak_ = 0;         // M57 (lagres, hashes)
+    Pcg32 ice_rng_{0, kIceSeq};              // M57 (lagres, hashes)
     int fires_ = 0;                  // M47: bygg som brenner (avledet)
     bool goal_met(const Goal& g) const;
     std::string scenario_id_;        // M46 (lagres)
