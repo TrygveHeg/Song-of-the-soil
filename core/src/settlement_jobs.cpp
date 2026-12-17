@@ -137,6 +137,10 @@ void Settlement::release_job(Agent& a) {
             buildings_[j.building].stock_reserved_out[gi(j.good)] -= j.amount;
             buildings_[j.dest_building].stock_reserved_in -= j.amount * goods_[gi(j.good)].weight;
             break;
+        case JobKind::HangFish:      // M48
+        case JobKind::TakeDownFish:
+            release_fish_rack(j);
+            break;
         case JobKind::FetchToMill:   // M26
             if (j.stage == 0) buildings_[j.building].stock_reserved_out[gi(j.good)] -= j.amount;
             buildings_[j.dest_building].mill_in_reserved -= j.amount;
@@ -268,6 +272,8 @@ void Settlement::job_failed(int id) {
         case JobKind::FetchToMill:    // M26
         case JobKind::Restock:
         case JobKind::Install:        // M42
+        case JobKind::HangFish:       // M48
+        case JobKind::TakeDownFish:
             mark_unreachable(j.stage == 0 ? j.building : j.dest_building);
             break;
         default:
@@ -598,6 +604,7 @@ bool Settlement::job_haul(int id) {
             return true;
         }
     }
+    if (job_take_down_fish(id) || job_hang_fish(id)) return true;   // M48
     return job_restock(id);
 }
 
@@ -706,6 +713,10 @@ void Settlement::arrive(int id) {
         }
         case JobKind::FightFire:   // M47
             arrive_fire(id);
+            return;
+        case JobKind::HangFish:      // M48
+        case JobKind::TakeDownFish:
+            arrive_fish_rack(id);
             return;
         case JobKind::Install: {   // M42: ved lageret ta glasset eller ovnen, ved huset sette det inn
             Building& h = buildings_[j.dest_building];

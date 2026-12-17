@@ -46,8 +46,10 @@ enum class JobKind : uint8_t { None, Deliver, PickupGround, Fell, HaulToSite, Bu
                                Grind /* M26: building = kvernhus */,
                                Restock /* spilletest: building = lager, dest_building = kornlåve/stabbur; good = varen */,
                                Install /* M42: building = lager, dest_building = hus; good = glass eller ovn */,
-                               FightFire /* M47: dest_building = brannen; stage 0 til vannet, 1 med spann, 2 granbar */ };
-inline constexpr int kJobKindCount = static_cast<int>(JobKind::FightFire) + 1;
+                               FightFire /* M47: dest_building = brannen; stage 0 til vannet, 1 med spann, 2 granbar */,
+                               HangFish /* M48: building = kilden, dest_building = hjellen */,
+                               TakeDownFish /* M48: dest_building = hjellen */ };
+inline constexpr int kJobKindCount = static_cast<int>(JobKind::TakeDownFish) + 1;
 
 // Livshistorie (spilletest, Trygves ønske): tellere og hendelser per person. Bare for visning – påvirker ikke
 // simuleringen og hashes ikke, men lagres.
@@ -218,7 +220,8 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  Extended = 48 /* v0.69: påbygget er ferdig, a = bygget, b = påbygget */,
                                  GoalReached = 49 /* M46: a = målets indeks */,
                                  FireStarted = 50 /* M47: a = bygg */, FireOut = 51 /* M47: a = bygg */,
-                                 BurnedDown = 52 /* M47: a = bygg, b = døde */ };
+                                 BurnedDown = 52 /* M47: a = bygg, b = døde */,
+                                 FishRotted = 53 /* M48: a = hjell, b = fisk */ };
 
 // M39: handel per vare
 inline constexpr int kTradeOff = 0, kTradeSell = 1, kTradeBuy = 2;
@@ -338,6 +341,16 @@ struct SettlementParams {
     int fire_bucket_ticks = 6, fire_beat_ticks = 40;
     double fire_death = 0.05;          // per person hjemme når huset brenner ned
     int mood_fire = -20, fire_mood_days = 40;
+    // M48 tørrfisk: hengesesong (dag hang_from_day … 364 og 0 … hang_until_day), tørketid i dager, regn teller mindre
+    int hang_from_day = 300, hang_until_day = 20;
+    int stockfish_days = 70;
+    float stockfish_rain = 0.3f;
+    int rack_rot_day = 150;            // fisk som da er tørket mindre enn rack_rot_share, råtner
+    float rack_rot_share = 0.8f;
+    int fish_rack_per_tile = 5;        // 4×2-hjell = 40 fisk
+    int rack_open_reach = 6;           // hjellen må stå på vind: andel åpne ruter innen så mange ruter
+    float rack_open = 0.7f;
+    float rack_food_days = 120.f;      // fisk henges bare når resten av maten rekker så mange dager
     int decor_reach = 12, decor_max = 3;    // M45: pyntede bygg innen så mange ruter, høyst så mye humør
     float fireplace_smoke = 0.5f;           // M45: peis: røykstraffen (humør og heling) ganges med dette
     float mower_bonus = 1.0f;               // M42: slåmaskin med hest: slåtten går så mye raskere per maskin
@@ -807,6 +820,13 @@ public:
     int fire_risk_near(int x, int y, int w, int h) const;   // brennbare bygg innen fire_spread_dist
     bool any_fire() const;
     void debug_ignite(int building) { ignite(building); }
+    // M48 tørrfisk
+    int rack_capacity(const Building& b) const;
+    float rack_open_share(int x, int y, int w, int h) const;
+    bool fish_rack_ok(int type, int x, int y, int w = -1, int h = -1) const;
+    bool hang_season() const;
+    bool rack_ready(const Building& b) const;
+    void debug_set_fish_rack(int building, int fish, float dry);
     void debug_set_fire_reach(int r) { p_.fire_reach = r; }
     float restore_of(const Building& b) const;        // M11: tilstand per stokk = 2 / cost_timber(b)
     void debug_set_firewood(int building, int n);     // M11, bare for tester: ved i et hus (føres som produsert)
@@ -1031,6 +1051,11 @@ private:
     bool job_fight_fire(int id);
     void arrive_fire(int id);
     void finish_fire(int id);
+    void fish_rack_day();            // M48: tørking og råte på hjellene
+    bool job_hang_fish(int id);
+    bool job_take_down_fish(int id);
+    void arrive_fish_rack(int id);
+    void release_fish_rack(const Job& j);
     Pcg32 fire_rng_{0, kFireSeq};    // M47 (lagres, hashes; seedes i konstruktøren)
     int fires_ = 0;                  // M47: bygg som brenner (avledet)
     bool goal_met(const Goal& g) const;

@@ -335,6 +335,7 @@ const std::vector<GoodType>& default_goods() {
         {"ovn", "Stove", 8, 1, 40.0f},
         {"slamaskin", "Mower", 8, 1, 50.0f},
         {"poteter", "Potatoes", 1, 5, 0.8f},   // M45
+        {"torrfisk", "Stockfish", 1, 6, 8.f},   // M48
     };
     return g;
 }

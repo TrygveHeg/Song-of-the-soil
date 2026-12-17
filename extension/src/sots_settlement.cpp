@@ -32,7 +32,7 @@ const char* kSeasonEvents[] = {"Spring has come", "Summer has come", "Autumn has
 // M37: nabodalenes retninger (som kNeighbourDx/Dy)
 const char* kDirNames[] = {"north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"};
 const char* kDeathCauses[] = {"", "hunger", "cold", "hunger and cold", "old age", "moved away", "avalanche", "landslide", "rockfall", "fire"};   // M36, M47   // M16: flyttet, M17: snøskred
-const char* kGoodKeys[] = {"tommer", "ved", "korn", "stein", "hoy", "ost", "gras", "fisk", "mel", "bord", "myrmalm", "jern", "kjott", "lin", "klaer", "ull", "skinn", "glass", "ovn", "slamaskin", "poteter"};
+const char* kGoodKeys[] = {"tommer", "ved", "korn", "stein", "hoy", "ost", "gras", "fisk", "mel", "bord", "myrmalm", "jern", "kjott", "lin", "klaer", "ull", "skinn", "glass", "ovn", "slamaskin", "poteter", "torrfisk"};
 // M35: dyreartene (sots::Animal): nøkkel, entall, flertall, unge (entall/flertall), bygg
 const char* kAnimalKeys[] = {"ku", "sau", "geit", "gris", "hest"};
 const char* kAnimalOne[] = {"a cow", "a sheep", "a goat", "a pig", "a horse"};
@@ -120,6 +120,7 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("debug_kill", "id"), &SotsSettlement::debug_kill);
     ClassDB::bind_method(D_METHOD("debug_finish_building", "id"), &SotsSettlement::debug_finish_building);
     ClassDB::bind_method(D_METHOD("debug_ignite", "id"), &SotsSettlement::debug_ignite);   // M47
+    ClassDB::bind_method(D_METHOD("debug_set_fish_rack", "id", "fish", "dry"), &SotsSettlement::debug_set_fish_rack);   // M48
     ClassDB::bind_method(D_METHOD("debug_set_neighbours_explored", "mask"), &SotsSettlement::debug_set_neighbours_explored);   // M37
     ClassDB::bind_method(D_METHOD("get_work_priorities"), &SotsSettlement::get_work_priorities);   // M24
     ClassDB::bind_method(D_METHOD("get_trade"), &SotsSettlement::get_trade);   // M39
@@ -721,6 +722,7 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
         t.school = b.get("school", false);
         t.thing_hall = b.get("thing_hall", false);
         t.well = b.get("well", false);   // M47
+        t.fish_rack = b.get("fish_rack", false);   // M48
         t.cost_planks = read_int(b, "cost_planks", 0);   // M42
         t.fine = b.get("fine", false);
         t.mill = b.get("mill", false);           // M26
@@ -890,7 +892,7 @@ Dictionary SotsSettlement::get_life(int id) const {
         "Repairs", "Catching trips (fishing and hunting)", "Areas explored", "Graves dug", "Funerals attended",
         "Loads of manure to the fields", "Loads to mill, saw and loom", "Times milled, sawed, smelted or wove",
         "Loads of grain moved to the granary", "Window panes and stoves fitted",
-        "Times fought a fire"};   // M47
+        "Times fought a fire", "Loads of fish hung on the drying rack", "Loads of stockfish taken down"};   // M47, M48
     static_assert(sizeof(kWork) / sizeof(kWork[0]) == sots::kJobKindCount, "ett navn per JobKind");
     Array work;
     for (int k = 1; k < sots::kJobKindCount; ++k) {
@@ -1282,6 +1284,7 @@ Array SotsSettlement::get_building_types() const {
         d["school"] = t.school;
         d["thing_hall"] = t.thing_hall;
         d["well"] = t.well;   // M47
+        d["fish_rack"] = t.fish_rack;   // M48
         d["cost_planks"] = t.cost_planks;         // M42
         d["fine"] = t.fine;
         d["turf_roof"] = t.turf_roof;   // M45
@@ -1487,6 +1490,14 @@ Array SotsSettlement::get_buildings() const {
         d["condition"] = b.condition;
         d["fire"] = b.fire;   // M47: 0 = ingen brann, 1 = nedbrent
         d["fire_water"] = b.fire_water >= 0;
+        if (t.fish_rack) {   // M48: hjell
+            d["rack_fish"] = b.rack_fish;
+            d["rack_capacity"] = sim_->rack_capacity(b);
+            d["rack_dry"] = b.rack_dry;
+            d["rack_days"] = sim_->params().stockfish_days;
+            d["rack_ready"] = sim_->rack_ready(b);
+            d["hang_season"] = sim_->hang_season();
+        }
         d["repairing"] = b.repairing;
         d["seter"] = t.seter;   // M12
         d["bridge"] = t.bridge;   // M13
@@ -1500,6 +1511,7 @@ Array SotsSettlement::get_buildings() const {
         d["school"] = t.school;
         d["thing_hall"] = t.thing_hall;
         d["well"] = t.well;   // M47
+        d["fish_rack"] = t.fish_rack;   // M48
         d["fine"] = t.fine;           // M42
         d["turf"] = sim_->turf(b);    // M45: torvtak
         d["store_food"] = !t.capacity_per_tile && sim_->is_store(b);   // jordkjeller
@@ -1857,6 +1869,10 @@ Array SotsSettlement::take_events() {
                 text = building_label(e.a) + String::utf8(" burned down") +
                        (e.b > 0 ? String::utf8(" – ") + String::num_int64(e.b) + String::utf8(" died") : String());
                 break;
+            case sots::EventKind::FishRotted:   // M48
+                text = String::num_int64(e.b) + String::utf8(" fish on ") + building_label(e.a) +
+                       String::utf8(" rotted – it was not dry before summer");
+                break;
             case sots::EventKind::GoalReached:   // M46
                 if (e.a >= 0 && e.a < static_cast<int>(sim_->goals().size())) {
                     const String id = String::utf8(sim_->goals()[e.a].id.c_str());
@@ -1977,6 +1993,8 @@ String SotsSettlement::get_place_reason(const String& type_id, int x, int y, int
                Array::make(static_cast<int>(std::lround(pw / sim_->params().mill_min_power * 100)));
     }
     if (!sim_->trade_ok(t, x, y, w, h)) return String::utf8("the trading post must stand by the sea");   // M39
+    if (!sim_->fish_rack_ok(t, x, y, w, h))   // M48
+        return String::utf8("the drying rack needs open, windy ground (no forest or buildings close by)");
     if (!sim_->quarry_ok(t, x, y))
         return String::utf8(bt.quarry_good == sots::Good::Ore ? "too little bog ore here (%d %%) – dig in a bog or on a found deposit"
                                                               : "too little stone here (%d %%)") % Array::make(static_cast<int>(std::lround(sim_->quarry_stone(t, x, y) * 100)));

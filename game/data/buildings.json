@@ -38,5 +38,6 @@
 	{"id": "smie", "name": "Smithy", "w": 3, "h": 2, "cost_timber": 8, "cost_stone": 8, "work": 300, "slots": 0, "walkable": false, "radius": 0, "capacity_per_tile": 0, "housing": 0, "smithy": true, "options": ["stein"]},
 	{"id": "skolestue", "name": "Schoolhouse", "w": 4, "h": 3, "min_w": 3, "max_w": 5, "min_h": 3, "max_h": 4, "cost_timber": 20, "cost_planks": 6, "work": 500, "slots": 0, "walkable": false, "radius": 0, "capacity_per_tile": 0, "housing": 0, "school": true, "options": ["grunnmur", "stein"]},
 	{"id": "tingstue", "name": "Assembly hall", "w": 5, "h": 3, "min_w": 4, "max_w": 6, "min_h": 3, "max_h": 4, "cost_timber": 24, "cost_planks": 8, "work": 600, "slots": 0, "walkable": false, "radius": 0, "capacity_per_tile": 0, "housing": 0, "thing_hall": true, "options": ["grunnmur", "stein"]},
-  {"id": "bronn", "name": "Well", "w": 1, "h": 1, "cost_timber": 1, "cost_stone": 4, "work": 150, "slots": 0, "walkable": false, "radius": 0, "capacity_per_tile": 0, "housing": 0, "well": true}
+  {"id": "bronn", "name": "Well", "w": 1, "h": 1, "cost_timber": 1, "cost_stone": 4, "work": 150, "slots": 0, "walkable": false, "radius": 0, "capacity_per_tile": 0, "housing": 0, "well": true},
+  {"id": "hjell", "name": "Drying rack", "w": 4, "h": 2, "min_w": 2, "max_w": 6, "min_h": 1, "max_h": 3, "cost_timber": 6, "work": 200, "slots": 0, "walkable": false, "radius": 0, "capacity_per_tile": 0, "housing": 0, "fish_rack": true}
 ]

@@ -19,7 +19,7 @@ import numpy as np
 CELL = 64
 METERS = 3.0
 COLS = ["tommer", "ved", "korn", "stein", "hoy", "ost", "fisk", "ku", "mel", "bord", "myrmalm", "jern", "kjott", "lin", "klaer", "ull", "sau",
-        "skinn", "geit", "gris", "hest", "glass", "ovn", "slamaskin", "poteter"]   # M35, M42, M45
+        "skinn", "geit", "gris", "hest", "glass", "ovn", "slamaskin", "poteter", "torrfisk"]   # M35, M42, M45, M48
 ROWS = 4
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -662,12 +662,43 @@ def potatoes(level, rng):
         smooth(o, skin)
 
 
+def stockfish(level, rng):
+    """M48: tørrfisk – flate, gråbrune fisk i kryssede lag, bundet med vidje; flere lag med mengden"""
+    m = mat("torrfisk", (0.42, 0.36, 0.28), (0.66, 0.60, 0.50), 10.0, 0.45)
+    band = mat("vidje", (0.25, 0.18, 0.10), (0.35, 0.26, 0.15), 6.0, 0.4)
+    for layer in range(level + 1):
+        across = layer % 2 == 1
+        z = 0.05 + layer * 0.11
+        for i in range(4):
+            off = -0.6 + i * 0.4 + rng.uniform(-0.04, 0.04)
+            loc = (0, off, z) if across else (off, 0, z)
+            bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=6, radius=0.5, location=loc)
+            o = bpy.context.active_object
+            o.scale = (1.6, 0.32, 0.1) if across else (0.32, 1.6, 0.1)
+            o.rotation_euler = (0, 0, rng.uniform(-0.08, 0.08))
+            smooth(o, m)
+            # halen: en flat trekant i enden
+            tail = (0.85, off, z) if across else (off, 0.85, z)
+            bpy.ops.mesh.primitive_cone_add(vertices=3, radius1=0.16, depth=0.22, location=tail)
+            t = bpy.context.active_object
+            t.rotation_euler = (0, math.pi / 2, 0) if across else (-math.pi / 2, 0, 0)
+            t.scale = (1.0, 1.0, 0.35)
+            t.data.materials.append(m)
+    top = 0.05 + level * 0.11
+    for s in (-0.35, 0.35):   # to vidjebånd rundt bunten
+        bpy.ops.mesh.primitive_cube_add(size=2, location=(s, 0, top / 2 + 0.02))
+        o = bpy.context.active_object
+        o.scale = (0.04, 0.95, top / 2 + 0.07)
+        o.data.materials.append(band)
+
+
 BUILD = {"tommer": timber, "ved": firewood, "korn": sacks, "stein": stones, "hoy": hay, "ost": cheese, "fisk": fish,
          "ku": cow, "mel": lambda level, rng: sacks(level, rng, True), "bord": planks, "myrmalm": ore, "jern": iron, "kjott": meat,
          "lin": flax, "klaer": clothes, "ull": wool, "sau": sheep,
          "skinn": hides, "geit": goat, "gris": pig, "hest": horse,   # M35
          "glass": glass, "ovn": stove, "slamaskin": mower,   # M42
-         "poteter": potatoes}   # M45
+         "poteter": potatoes,   # M45
+         "torrfisk": stockfish}   # M48
 
 
 def clear_models():

@@ -36,7 +36,8 @@ core/          Ren C++17, ingen Godot-avhengighet. All simulering og kartgenerer
                  settlement_year.cpp (uår, M18), settlement_explore.cpp (utforsker, M22),
                  settlement_burial.cpp (lik og gravplass, M23), settlement_mill.cpp (kvernhus og sagbruk, M26–M27),
                  settlement_daughter.cpp (M38), settlement_trade.cpp (M39), settlement_politics.cpp (M40),
-                 settlement_home.cpp (glass, ovn, hester, M42), settlement_goals.cpp (mål, M46), settlement_fire.cpp (husbrann, M47)
+                 settlement_home.cpp (glass, ovn, hester, M42), settlement_goals.cpp (mål, M46), settlement_fire.cpp (husbrann, M47),
+                 settlement_fishrack.cpp (hjell og tørrfisk, M48)
   tools/         mapgen_cli.cpp – genererer kart fra kommandolinjen og skriver PPM-bilder
   tests/         test_core.cpp (kart) og test_sim.cpp (M3–M18) – enkle tester uten rammeverk (ctest)
 extension/     GDExtension: tynt lag mellom core og Godot
@@ -67,6 +68,7 @@ game/          Godot-prosjektet (åpne game/project.godot)
                  neighbour_test.gd – nabodaler fra kanten av dalen (M20), headless
                  goals_test.gd – mål og scenarier (M46), headless
                  fire_test.gd – husbrann og slukking (M47), headless
+                 stockfish_test.gd – hjell og tørrfisk (M48), headless
 prototype/     mapgen.py – Python-referanse for kartgeneratoren (fasit for formlene)
 tools/
   blender/       build_people.py (folkeatlas), build_ui.py (vindusramme og knapper),
@@ -156,7 +158,8 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M44 (påbygg): ferdig – en tomt inntil et ferdig bygg av samme type blir en del av det når den er ferdig.
 - M45 (flere byggevalg og nye bygg): ferdig – bolig, tak, åker, fjøs, kornlåve, én oppgradering per bygg, rask byggemåte, pynt, potetåker, smie, skolestue, tingstue og gjenbruk.
 - M46 (mål og scenarier): ferdig – åtte mål, fem startscenarier, vinduet «Goals» (O).
-- M47 (husbrann): ferdig – fyrte tømmerhus kan brenne, brannen sprer seg, folk slukker, brønn. Neste: M48–M57 i `docs/SPEK-M46-M57.md`.
+- M47 (husbrann): ferdig – fyrte tømmerhus kan brenne, brannen sprer seg, folk slukker, brønn.
+- M48 (tørrfisk): ferdig – hjell på åpen mark, fisk henges om vinteren, tørker til tørrfisk. Neste: M49–M57 i `docs/SPEK-M46-M57.md`.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -461,6 +464,13 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   tilbake). Typen `bronn` nr. 38 (`well`). Hendelser 50–52, `DeathCause::Fire` 9, `MoodReason::Fire` 15. Extension: `debug_ignite`,
   bygg har `fire`/`fire_water`, `get_hazard` har `fire_near`. GDScript: `buildings_layer._draw_fire`, planlinja «Fire risk».
   Test: `tests/fire_test.gd`. Lagringsformat 39.
+  M48: `settlement_fishrack.cpp` – `Good::Stockfish` (`torrfisk`, `kGoodCount` 22, sist i `kFoodGoods`), typen `hjell` nr. 39
+  (`fish_rack`), `fish_rack_ok` (`rack_open_share` ≥ `rack_open`), `rack_capacity(b)`, `hang_season()`, `rack_ready(b)`.
+  Bygg har `rack_fish`/`rack_dry` (lagres, hashes) og `rack_in`/`rack_out` (avledet). `JobKind::HangFish`/`TakeDownFish` (sist) fra
+  `job_haul` før `job_restock`; `fish_rack_day` i `new_day` etter `fire_day` (tørking, råte på `rack_rot_day`, hendelse 53 `FishRotted`).
+  Henging krever at maten uten fisken rekker `rack_food_days`. Extension: `debug_set_fish_rack`, bygg `rack_fish/rack_capacity/rack_dry/
+  rack_days/rack_ready/hang_season`. GDScript: `stockfish_lines(b)`, `buildings_layer._draw_fish_rack`, `Item.STOCKFISH` (kolonne 25).
+  Test: `tests/stockfish_test.gd`. Lagringsformat 40 (37–39 lastes med 21 varer).
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
   `kat:<nøkkel>` (`CATEGORY_COLORS`, navnene fra `overlay_names(o)`). `OverlayStyle.material(o, navn)` og `fill_legend(legend, o, navn)`.
   Kodelag må ha `hi` = antall kategorier − 1.

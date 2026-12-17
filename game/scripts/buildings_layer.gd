@@ -86,7 +86,8 @@ const ITEMS := preload("res://assets/items_atlas.png")
 enum Item { TIMBER, FIREWOOD, GRAIN, STONE, HAY, CHEESE, FISH, COW, FLOUR, PLANKS, ORE, IRON, MEAT, FLAX, CLOTHES, WOOL, SHEEP,
 	HIDE, GOAT, PIG, HORSE,   # M35: skinn og tre nye dyr (kolonne 17–20)
 	GLASS, STOVE, MOWER,       # M42: kjøpte varer (kolonne 21–23)
-	POTATO }                   # M45: poteter (kolonne 24)
+	POTATO,                    # M45: poteter (kolonne 24)
+	STOCKFISH }                # M48: tørrfisk (kolonne 25)
 # Grafikk 5: lange bygg som sømløse striper (tools/blender/build_structures.py), 64 px per rute, 4 ruter langs lengden.
 # <navn>_ns: (bredde + 1) ruter bred, stripa til venstre; <navn>_ew: (bredde + 1) ruter høy, stripa øverst.
 const STRUCT_DIR := "res://assets/structures/"
@@ -246,6 +247,8 @@ func _draw_building(b: Dictionary) -> void:
 				_draw_bloomery(b, r)
 			"kornlave":
 				_draw_house(r, SHINGLE, WALL_DARK)
+			"hjell":   # M48
+				_draw_fish_rack(b, r)
 			"bronn":   # M47: steinsatt brønn med vindebom
 				draw_circle(r.get_center(), 0.48, STONE)
 				draw_circle(r.get_center(), 0.3, Color(0.12, 0.2, 0.28))
@@ -267,6 +270,43 @@ func _draw_building(b: Dictionary) -> void:
 		draw_line(Vector2(r.end.x, r.position.y), Vector2(r.position.x, r.end.y), BLOCKED, 0.2)
 	if b["id"] == selected:
 		draw_rect(r.grow(0.3), SELECT, false, 0.15)
+
+
+const RACK_FISH_WET := Color(0.70, 0.70, 0.66)
+const RACK_FISH_DRY := Color(0.52, 0.44, 0.33)
+
+## M48: hjell – stolper og rår på langs, fisken henger i par over rårne (tettere jo mer, brunere jo tørrere)
+func _draw_fish_rack(b: Dictionary, r: Rect2) -> void:
+	var along := r.size.x >= r.size.y
+	var n := maxi(2, int(r.size.y if along else r.size.x) + 1)   # rår
+	var poles: Array[Vector2] = []
+	for i in n:
+		var t := (i + 0.5) / n
+		var a := Vector2(r.position.x, r.position.y + t * r.size.y) if along else Vector2(r.position.x + t * r.size.x, r.position.y)
+		var e := Vector2(r.end.x, a.y) if along else Vector2(a.x, r.end.y)
+		draw_line(a + Vector2(0.06, 0.06), e + Vector2(0.06, 0.06), ROOF_SHADOW, 0.08)
+		poles.append(a)
+		poles.append(e)
+	var fish := int(b.get("rack_fish", 0))
+	var cap := maxi(1, int(b.get("rack_capacity", 1)))
+	var dry := clampf(float(b.get("rack_dry", 0.0)) / maxf(1.0, float(b.get("rack_days", 70))), 0.0, 1.0)
+	var col := RACK_FISH_WET.lerp(RACK_FISH_DRY, dry)
+	var length := r.size.x if along else r.size.y
+	var per := int(length * 2.0)   # fiskepar per rå
+	var shown := int(ceil(float(fish) / cap * per * n))
+	for k in shown:
+		var row := k % n
+		var j := k / n
+		var t := (row + 0.5) / n
+		var u := (j + 0.5) / per
+		var p := Vector2(r.position.x + u * r.size.x, r.position.y + t * r.size.y) if along else Vector2(r.position.x + t * r.size.x, r.position.y + u * r.size.y)
+		var off := Vector2(0, 0.2) if along else Vector2(0.2, 0)
+		draw_line(p - off * 1.1, p + off * 1.1, Color(0.15, 0.12, 0.09, 0.8), 0.24)   # mørk kant
+		draw_line(p - off, p + off, col, 0.17)
+	for i in n:   # rårne over fisken
+		draw_line(poles[i * 2], poles[i * 2 + 1], RACK_POLE, 0.07)
+	for c in [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]:
+		draw_circle(c.lerp(r.get_center(), 0.05), 0.08, RACK_POLE)
 
 
 ## M11: slitt bygg – mørkere jo dårligere, med faste råteflekker (samme mønster hver gang)
@@ -336,7 +376,7 @@ func _draw_store(b: Dictionary, r: Rect2) -> void:
 			["fisk", Item.FISH, 20], ["mel", Item.FLOUR, 100], ["bord", Item.PLANKS, 40], ["myrmalm", Item.ORE, 10],
 			["jern", Item.IRON, 20], ["kjott", Item.MEAT, 20], ["lin", Item.FLAX, 50], ["klaer", Item.CLOTHES, 20], ["ull", Item.WOOL, 30],
 			["skinn", Item.HIDE, 30], ["glass", Item.GLASS, 20], ["ovn", Item.STOVE, 2], ["slamaskin", Item.MOWER, 1],
-			["poteter", Item.POTATO, 50]]:
+			["poteter", Item.POTATO, 50], ["torrfisk", Item.STOCKFISH, 30]]:
 		var n: int = st.get(g[0], 0)
 		var full: int = g[2]
 		for i in ceili(n / float(full)):

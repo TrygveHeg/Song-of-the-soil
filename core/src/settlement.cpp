@@ -169,7 +169,7 @@ bool Settlement::can_place(int type, int x, int y, int w, int h, const TileMask*
                         t, x, y, w, h, home_region_, mask) &&
            field_ok(type, x, y, w, h, mask) && quarry_ok(type, x, y) && seter_ok(type, x, y, w, h) &&
            fishery_ok(type, x, y, w, h) && guard_ok(type, x, y, w, h) && mill_ok(type, x, y, w, h) &&
-           trade_ok(type, x, y, w, h);
+           trade_ok(type, x, y, w, h) && fish_rack_ok(type, x, y, w, h);
 }
 
 bool Settlement::seter_ok(int type, int x, int y, int w, int h) const {
@@ -635,6 +635,7 @@ int64_t Settlement::goods_in_world(Good g) const {
         if (g == Good::Planks) n += b.planks_delivered;   // M27
         if (b.type >= 0 && types_[b.type].field && types_[b.type].crop_good() == g) n += b.grain_stack;  // åker: korn, slåtteng: høy
         if (g == Good::Firewood) n += b.firewood;
+        if (g == Good::Fish) n += b.rack_fish;   // M48: fisk på hjellen
         if (g == Good::Timber) n += b.timber_in;
         if (b.type >= 0 && g == (types_[b.type].hay_rack ? Good::Grass : Good::Hay)) n += b.hay;   // M9: fjøs, M10: gras på hesje
         if (b.type >= 0 && g == types_[b.type].stack_good()) n += b.cheese_stack;   // M31: ull i sauefjøset
@@ -1238,6 +1239,7 @@ uint64_t Settlement::state_hash() const {
         mix(&b.dryness, sizeof b.dryness);
         mix(&b.condition, sizeof b.condition);   // M11
         mix(&b.fire, sizeof b.fire); mix(&b.fire_ticks, sizeof b.fire_ticks);   // M47
+        mix(&b.rack_fish, sizeof b.rack_fish); mix(&b.rack_dry, sizeof b.rack_dry);   // M48
         mix(&b.grazed, sizeof b.grazed);         // M12
         mix(&b.rot_acc, sizeof b.rot_acc);
         mix(&b.hay_acc, sizeof b.hay_acc);

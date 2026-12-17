@@ -9,7 +9,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 39;  // M47: husbrann
+constexpr uint32_t kSaveVersion = 40;  // M48: tørrfisk
 // 38: M46 mål og scenario
 // 37: v0.68: tomtas form (maske); v0.69: påbygg; M45: byggevalg
                                        // 33:  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
@@ -121,6 +121,7 @@ void put_building(ByteWriter& w, const Building& b) {
     w.i32(b.extra);   // M45 (versjon 36)
     w.f32(b.thresh_acc);   // M45 (versjon 37)
     w.f32(b.fire); w.i32(b.fire_ticks); w.i32(b.fire_water);   // M47 (versjon 39)
+    w.i32(b.rack_fish); w.f32(b.rack_dry);   // M48 (versjon 40)
 }
 Building get_building(ByteReader& r) {
     Building b;
@@ -380,7 +381,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     const uint32_t version = r.u32();
     if (version != kSaveVersion && (version < 12 || version > kSaveVersion)) return fail("different version (" + std::to_string(version) + ")");
     g_file_version = version;
-    g_file_goods = version >= 37 ? kGoodCount : version >= 32 ? 20 : version >= 28 ? 17 : version >= 22 ? 16 : version >= 21 ? 15 : version >= 20 ? 13 : version >= 19 ? 12 : version >= 18 ? 10 : version >= 17 ? 9 : 8;   // M29: kjøtt i 20   // M26 mel 17, M27 bord 18, M28 malm/jern 19
+    g_file_goods = version >= 40 ? kGoodCount : version >= 37 ? 21 : version >= 32 ? 20 : version >= 28 ? 17 : version >= 22 ? 16 : version >= 21 ? 15 : version >= 20 ? 13 : version >= 19 ? 12 : version >= 18 ? 10 : version >= 17 ? 9 : 8;   // M29: kjøtt i 20   // M26 mel 17, M27 bord 18, M28 malm/jern 19
     const int w = r.i32(), h = r.i32();
     const uint64_t ntypes = r.u64();
     if (!r.ok()) return fail("the file is damaged");
@@ -474,6 +475,10 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
         if (version >= 39) {   // M47
             b.fire = br.f32(); b.fire_ticks = br.i32(); b.fire_water = br.i32();
             if (!(b.fire >= 0.f && b.fire <= 2.f)) br.fail();
+        }
+        if (version >= 40) {   // M48
+            b.rack_fish = br.i32(); b.rack_dry = br.f32();
+            if (b.rack_fish < 0 || !(b.rack_dry >= 0.f && b.rack_dry < 1e6f)) br.fail();
         }
         return b;
     }, 64);

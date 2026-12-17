@@ -342,6 +342,7 @@ void Settlement::new_day() {
     field_day_tick();
     hazard_day();  // M17
     fire_day();    // M47
+    fish_rack_day();   // M48
     old_age_day();
     pair_day();
     pregnancy_day();

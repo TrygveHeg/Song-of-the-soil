@@ -19,5 +19,6 @@
 	{"id": "glass", "name": "Glass", "weight": 1, "carry": 4, "value": 4},
 	{"id": "ovn", "name": "Stove", "weight": 8, "carry": 1, "value": 40},
 	{"id": "slamaskin", "name": "Mower", "weight": 8, "carry": 1, "value": 50},
-	{"id": "poteter", "name": "Potatoes", "weight": 1, "carry": 5, "value": 0.8}
+	{"id": "poteter", "name": "Potatoes", "weight": 1, "carry": 5, "value": 0.8},
+	{"id": "torrfisk", "name": "Stockfish", "weight": 1, "carry": 6, "value": 8}
 ]

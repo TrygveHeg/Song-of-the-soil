@@ -3799,7 +3799,7 @@ static void test_weather_streaks() {
 // ---- M10: gras og hesjer ----------------------------------------------------------------
 static void test_rack_type() {
     const auto& g = default_goods();
-    CHECK(g.size() == 21 && kGoodCount == 21);   // M14: fisk, M26: mel, M27: bord, M28: myrmalm og jern, M29: kjøtt, M30: lin og klær sist
+    CHECK(g.size() == 22 && kGoodCount == 22);   // M14: fisk, M26: mel, M27: bord, M28: myrmalm og jern, M29: kjøtt, M30: lin og klær sist
     CHECK(g[gi(Good::Grass)].id == "gras" && g[6].name == "Grass" && g[6].weight == 2 && g[6].carry == 4);
     const auto& t = default_building_types();
     CHECK(t.size() == 34);   // M29: jegerbu, M30: linåker og vevstue sist; M12: seter etter hesja, M13: bro etter setra, M14: fiskebu, M19: voller, M26: kvernhus, M27: sagbruk, M28: malmgrop og blesterovn sist
@@ -4897,7 +4897,7 @@ static void test_grief() {
 // ---- M14 oppgave 1: varen fisk som mat ----------------------------------------------------
 static void test_fish_good() {
     const auto& g = default_goods();
-    CHECK(g.size() == 21 && g[gi(Good::Fish)].id == "fisk" && g[7].name == "Fish" && g[7].weight == 1 && g[7].carry == 4);
+    CHECK(g.size() == 22 && g[gi(Good::Fish)].id == "fisk" && g[7].name == "Fish" && g[7].weight == 1 && g[7].carry == 4);
 }
 
 // Bare fisk i bygda: ingen sulter i hjel, fisken spises
@@ -5478,7 +5478,7 @@ static void test_hunt_type() {
     const auto& g = default_goods();
     CHECK(g[gi(Good::Meat)].id == "kjott" && g[gi(Good::Meat)].name == "Meat" && g[gi(Good::Meat)].carry == 4);
     CHECK(types[7].takes(Good::Meat) && !types[6].takes(Good::Meat));   // stabbur, ikke kornlåve
-    CHECK(std::size(kFoodGoods) == 6 && kFoodGoods[4] == Good::Meat && kFoodGoods[5] == Good::Potato);
+    CHECK(std::size(kFoodGoods) == 7 && kFoodGoods[4] == Good::Meat && kFoodGoods[5] == Good::Potato);
 }
 
 // Dal 160×160: elgskog (0,8) i øst (x 95..135), ellers ikke vilt; ukjent land langt i sør
@@ -7443,7 +7443,7 @@ static void test_home() {
     p.start_goods = {60, 40, 900};
     Settlement s(vp, d, default_building_types(), 7, p);
     CHECK(s.start(80, 80));
-    CHECK(s.goods().size() == 21 && s.goods()[gi(Good::Stove)].id == "ovn" && s.goods()[gi(Good::Mower)].value == 50.f);
+    CHECK(s.goods().size() == 22 && s.goods()[gi(Good::Stove)].id == "ovn" && s.goods()[gi(Good::Mower)].value == 50.f);
     const int k = s.type_index("vaningshus");
     CHECK(k == 33 && s.building_types()[k].fine && s.building_types()[k].housing > 0);
     // Bord: våningshuset er alltid bordkledd, kirka og handelsbua trenger bord
@@ -8614,6 +8614,98 @@ static void test_m47_fire() {
     CHECK(l && l->state_hash() == s.state_hash() && l->buildings()[h2].fire > 0);
 }
 
+static std::vector<BuildingType> m48_types() {
+    std::vector<BuildingType> v = m47_types();
+    BuildingType t = v.back();   // brønnen
+    t.id = "hjell"; t.name = "hjell"; t.well = false; t.fish_rack = true;
+    t.w = 4; t.h = 2; t.min_w = 2; t.max_w = 6; t.min_h = 1; t.max_h = 3;
+    t.cost_timber = 6; t.cost_stone = 0; t.work = 200;
+    v.push_back(t);
+    return v;
+}
+
+static int64_t tick_of_day(int year, int day) { return year * kTicksPerYear + (day * kTicksPerYear + 364) / 365; }
+
+static int store_of(const Settlement& s) {
+    for (const Building& b : s.buildings())
+        if (b.state == BuildingState::Done && s.building_types()[b.type].id == "lager") return b.id;
+    return -1;
+}
+
+// M48: ingen henging om sommeren; om vinteren henges fisk fra lageret; 2 fisk blir 1 tørrfisk etter 70 tørre dager;
+// regn forsinker; fisk som ikke er tørr på dag 150, råtner; vareregnskapet holder; lagring tar med hjellen
+static void test_m48_stockfish() {
+    PeopleData d = test_people_data();
+    auto v = mild_valley();
+    SettlementParams p = calm_params(12);
+    auto make = [&](std::unique_ptr<Settlement>& s, int& rack) {
+        s = std::make_unique<Settlement>(v, d, m48_types(), 5, p);
+        CHECK(s->start(80, 80));
+        rack = make_sized(*s, "hjell", s->origin_x() + 16, s->origin_y() + 6, 4, 2, 0, 0);
+        CHECK(rack >= 0);
+    };
+    std::unique_ptr<Settlement> s;
+    int rack = -1;
+    make(s, rack);
+    if (rack < 0) return;
+    CHECK(s->rack_capacity(s->buildings()[rack]) == 40);
+    CHECK(s->rack_open_share(s->buildings()[rack].x, s->buildings()[rack].y, 4, 2) >= 0.7f);
+    const int store = store_of(*s);
+    CHECK(store >= 0);
+    s->debug_add(store, Good::Grain, 1500);
+    s->debug_add(store, Good::Fish, 30);
+    // Sommer: ingen henging
+    s->debug_set_tick(tick_of_day(0, 100));
+    for (int t = 0; t < 1500; ++t) s->step();
+    CHECK(s->buildings()[rack].rack_fish == 0);
+    // Vinter: fisken henges
+    s->debug_set_tick(tick_of_day(0, 300));
+    for (int t = 0; t < 4000 && s->buildings()[rack].rack_fish < 30; ++t) s->step();
+    std::printf("tørrfisk: hengt %d av 30\n", s->buildings()[rack].rack_fish);
+    CHECK(s->buildings()[rack].rack_fish == 30);
+    CHECK(s->books_ok());
+    // Lagring
+    {
+        const std::vector<uint8_t> bytes = s->save();
+        std::string err;
+        auto l = Settlement::load(v, d, m48_types(), p, bytes.data(), bytes.size(), &err);
+        CHECK(l && l->state_hash() == s->state_hash() && l->buildings()[rack].rack_fish == 30);
+    }
+    // Tørking: 70 tørre dager, så tas fisken ned som 15 tørrfisk
+    s->debug_set_fish_rack(rack, 20, 0);
+    for (int k = 0; k < 80; ++k) s->debug_set_weather(Weather::Dry);
+    s->debug_set_tick(tick_of_day(0, 301));
+    const int64_t made0 = s->produced(Good::Stockfish);
+    for (int day = 0; day < 69; ++day)
+        for (int t = 0; t < 66; ++t) s->step();
+    CHECK(s->buildings()[rack].rack_fish == 20 && s->produced(Good::Stockfish) == made0);
+    for (int t = 0; t < 3000 && s->buildings()[rack].rack_fish > 0; ++t) s->step();
+    std::printf("tørrfisk: %lld tørrfisk av 20 fisk, %.1f tørkedager\n",
+                static_cast<long long>(s->produced(Good::Stockfish) - made0), s->buildings()[rack].rack_dry);
+    CHECK(s->buildings()[rack].rack_fish == 0 && s->produced(Good::Stockfish) - made0 == 10);
+    CHECK(s->books_ok());
+    // Regn: 70 regndager gir bare ca. 21 tørkedager
+    make(s, rack);
+    if (rack < 0) return;
+    s->debug_set_tick(tick_of_day(0, 300));
+    s->debug_set_fish_rack(rack, 20, 0);
+    for (int k = 0; k < 75; ++k) s->debug_set_weather(Weather::Rain);
+    for (int day = 0; day < 70; ++day)
+        for (int t = 0; t < 66; ++t) s->step();
+    std::printf("tørrfisk: %.1f tørkedager etter 70 regndager\n", s->buildings()[rack].rack_dry);
+    CHECK(s->buildings()[rack].rack_fish == 20 && s->buildings()[rack].rack_dry < 25 && s->buildings()[rack].rack_dry > 15);
+    // Råte: ikke tørr nok på dag 150
+    s->debug_set_tick(tick_of_day(1, 140));
+    s->debug_set_fish_rack(rack, 20, 10);
+    s->take_events();
+    const int64_t lost0 = s->lost(Good::Fish);
+    for (int t = 0; t < 66 * 12; ++t) s->step();
+    bool rotted = false;
+    for (const Event& e : s->take_events()) rotted |= e.kind == EventKind::FishRotted && e.a == rack && e.b == 20;
+    CHECK(rotted && s->buildings()[rack].rack_fish == 0 && s->lost(Good::Fish) - lost0 == 20);
+    CHECK(s->books_ok());
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -8787,6 +8879,7 @@ int main() {
     test_m45_field_options();
     test_m46_goals();
     test_m47_fire();
+    test_m48_stockfish();
     test_m45_more();
     test_manure_from_barn();
     test_manure_on_field();
