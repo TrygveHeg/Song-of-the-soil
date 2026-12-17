@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://ckktjih6ttlaj"
-path="res://.godot/imported/curled.glb-79f8400c842ecca7dcbcc3238c6719fb.scn"
+uid="uid://dstbqijhw3s72"
+path="res://.godot/imported/braids.glb-d7dea841a300da694cb01021439ab12f.scn"
 
 [deps]
 
-source_file="res://portrait/models/wear/curled.glb"
-dest_files=["res://.godot/imported/curled.glb-79f8400c842ecca7dcbcc3238c6719fb.scn"]
+source_file="res://portrait/models/wear/braids.glb"
+dest_files=["res://.godot/imported/braids.glb-d7dea841a300da694cb01021439ab12f.scn"]
 
 [params]
 

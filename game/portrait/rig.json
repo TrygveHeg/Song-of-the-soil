@@ -39,11 +39,12 @@
       "baby": ["short01"],
       "man": ["short01", "short02", "short04", "short02", "short04"],
       "boy": ["short02", "short01", "short02"],
-      "woman": ["ponytail01", "long01", "ponytail01", "curled"],
-      "girl": ["ponytail01", "long01", "curled"]
+      "woman": ["braid_crown", "braid_bun", "braids", "ponytail01", "braid_bun", "braid_crown", "long01"],
+      "girl": ["braids", "braids", "ponytail01", "long01", "braid_crown"]
     },
     "brows": {"man": ["brow001", "brow012", "brow009", "brow008"], "woman": ["brow010", "brow006", "brow010"]},
-    "under_cap": ["ponytail01", "long01"],
+    "under_cap": ["ponytail01", "braids", "long01"],
+    "under_skaut": ["ponytail01", "ponytail01", "braids"],
     "beard": {"kinds": {
       "beard_full": {"parts": [1, 1, 0], "reach": 0.03, "density": 1.0},
       "beard_short": {"parts": [1, 1, 0], "reach": 0.01, "density": 0.95},
@@ -66,14 +67,14 @@
       "boy": {"summer": [""], "winter": ["cap", ""]},
       "girl": {"summer": [""], "winter": ["cap", ""]}
     },
-    "cover": {"hat": [0.882, 0.0], "cap": [0.872, 0.1], "skaut": [0.782, -0.6]},
+    "cover": {"hat": [0.884, 0.0], "cap": [0.872, 0.1], "skaut": [0.782, -0.6]},
     "linen": ["#bdb096", "#aa9c80", "#c6bca6"],
     "wool_plain": ["#8d8578", "#6d6459", "#a89d8a", "#57504a"],
     "wool_dyed": ["#2f4a6b", "#7c2d26", "#3f5a3a", "#8a6a2c", "#3a3f55"],
     "leather": ["#6b4a30", "#4f3826", "#7a5a3c"],
     "scarf": ["#e6dfd0", "#7c2d26", "#2f4a6b", "#d8ccb2", "#3a3a3c"],
     "headcolour": ["#7c2d26", "#3a3f55", "#6b5f50", "#3f5a3a"],
-    "textured": ["sweater", "shirt", "jacket", "blouse", "cap", "hat"],
+    "textured": ["sweater", "shirt", "jacket", "blouse", "cap"],
     "recede": {"from": 38, "over": 40, "most": 0.6, "bald_from": 0.26, "thin_from": 0.05, "bald_hair": "short04"}
   }
 }

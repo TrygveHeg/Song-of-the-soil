@@ -595,10 +595,12 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   M58 fase 1: `build_look` (alder < 0 = nå) har også `gaunt`/`cold`/`sick` i faste trinn, `mood` (neutral/glad/grim/weary/grief),
   `farmer`/`winter`/`wool`/`leather`; `look_key` tar med alt, så nye felt må inn der. `describe_look(id)` (engelsk: grunnsetning,
   to trekk mot bygdas snitt, slektslikhet). Extension: `get_look` har `mood` og `dress`, `describe_look`. Modellene:
-  `tools/blender/build_portrait.py [-- navn …]` (hode, delene i `art/portrait/assets/`, skjegg, skaut), teksturene
+  `tools/blender/build_portrait.py [-- navn …]` (hode, delene i `art/portrait/assets/`, skjegg, skaut, hatt og flettene i `BRAIDS`
+  fra `tools/portrait/braid.py`: hårkappa fra ponytail01 + tre strenger, COLOR = (hårfeste, skygge, 1 på fletta)), teksturene
   `tools/portrait/textures.py <mpfb/data>` (nøytrale: 0,4 lineært = snittet, shaderen ganger med 2,5 × fargen). Nye deler må
   være merket CC0 i egen fil. `PortraitRig.wear()` velger hår og klær fra `rig.json` med fast hash av id; `cover` er planet et
-  hodeplagg dekker (håret over kuttes, skallen trekkes inn; skautets tall står også i build_portrait.py). Skjegget er én hudbit
+  hodeplagg dekker (håret over kuttes, skallen trekkes inn; skautets tall står også i build_portrait.py); hår under lue/hatt og skaut velges
+  fra `under_cap`/`under_skaut`. Skjegget er én hudbit
   tegnet i `BEARD_LAYERS` lag. GDScript: `PortraitStage.render(person, størrelse)` (await), `PortraitCache.show_in(mål, egenskap,
   person, størrelse)` (kø, ett om gangen, ingenting headless), `PortraitPanel`, `valley_view.portraits/portrait_panel/
   portrait_text/show_portrait(id)`. SSS krever ugjennomsiktig bakgrunn. Prøvebenk: `tests/portrait_lab.gd -- --out=<mappe>

@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.91
+# Song Of The Soil – Designdokument v0.92
 
 *Sist oppdatert: 17. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -452,6 +452,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.78:** M48 tørrfisk og hjell: fisk som henger på kartet (brunere jo tørrere), linjene i byggvinduet, varen tørrfisk med eget ikon, hendelsen «fisken råtnet», lagringsformat 40.
 - **v0.79:** M49 kolmile og tjære: mila og tjærebrenneriet på kartet (røyk når de brenner, rødt glimt når mila står uten tilsyn), ikoner for kull og tjære, kullet i blesterovnens byggvindu, hendelsen «mila brant til aske», lagringsformat 41.
 - **v0.86:** Fra spilletest: ombygging – byggevalg kan legges til et ferdig bygg (tak over lageret, steingjerde rundt åkeren, ysteri i fjøset …). Bygget er i bruk mens folk bærer materialene og arbeider; kan avlyses, og det som er levert, går til lager igjen. Lagringsformat 47.
+- **v0.92:** Portrettene: kvinner og jenter har to fletter, kronflette eller oppsatt flettet knute, hatten er en rund filthatt, og klærne er uten striper. Bare utseende; lagringsformatet er uendret.
 - **v0.91:** M58 fase 2: livet setter spor. Utearbeid gjør huden værbitt, og den som overlever et skred, en husbrann, en farsott eller å nesten fryse i hjel, kan få et merke for livet (arr, brannsår, kopparr, frostskadd nese). Merkene nevnes i beskrivelsen og livshistorien; de er rent utseende og påvirker ikke spillet ellers. Portrettet i personvinduet lever (blunker, puster, skifter uttrykk). Kartfigurene har hår- og hudfarge fra portrettet. Portretter i hendelsesloggen, under varslene, på gravplassen og i bygdeboka (også i HTML-fila). Lagringsformat 52.
 - **v0.90:** M58 fase 1: portrettene vises i spillet – i personvinduet med en kort beskrivelse («A tall woman with red hair and blue eyes. She has her father's nose.»), som stort portrett med nær slekt ved klikk, og i slektstreet. Malefilteret er droppet. Egne kropper for baby, barn, voksen og gammel av begge kjønn, hudteksturer etter alder, frisyrer, skjegg, skallethet, skaut, lue og hatt. Uttrykket følger humør, sorg, sykdom, sult og kulde; klærne følger årstid, klasse (husmenn har lapper) og om bygda har ull eller skinn.
 - **v0.87:** M58 fase 0: utseendegener (`game/data/looks.json`) med arv, mutasjon og regionale snitt i kjernen, portrettstudio i Godot med detaljmaske og malefilter, prøveark i `docs/portrettark_*.jpg`. Portrettene vises ikke i spillet ennå. Lagringsformat 51.

@@ -3,6 +3,8 @@ core/build/
 *.o
 *.os
 *.obj
+# … men MakeHuman-modellene portrettene bygges fra, er 3D-filer og skal i git
+!art/portrait/**/*.obj
 *.a
 *.lib
 *.so

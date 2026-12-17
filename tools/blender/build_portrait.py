@@ -20,14 +20,17 @@ import bmesh                                                   # noqa: E402
 import bpy                                                     # noqa: E402
 from mathutils import Vector, bvhtree                          # noqa: E402
 
-from tools.portrait import makehuman as M, mhclo, wear as W    # noqa: E402
+import numpy as np                                              # noqa: E402
+
+from tools.portrait import braid as B, makehuman as M, mhclo, wear as W    # noqa: E402
 
 OUT = os.path.join(ROOT, "game", "portrait", "models")
 AO_RAYS, AO_REACH = 64, 0.035
 EYE_RADIUS = 0.0157     # MakeHumans eget øyeeple er 0,016; litt mindre, så det ikke stikker gjennom lokkene
 SKAUT_AT, SKAUT_SLOPE = 0.778, 0.6
 KEY_EPS = 2e-4          # meter: nøkler som flytter en del mindre enn dette, tas ikke med
-HAIR = ["short01", "short02", "short04", "long01", "ponytail01", "curled"]
+HAIR = ["short01", "short02", "short04", "long01", "ponytail01"]
+BRAIDS = ["braids", "braid_crown", "braid_bun"]      # egne frisyrer, i tools/portrait/braid.py
 
 
 def base_uvs():
@@ -193,6 +196,128 @@ def build_piece(name, b):
                       [[c.uvs[t] for _, t in f] for f in faces], None, colours)
 
 
+def build_braided(name, b):
+    """Hårkappa fra ponytail01 uten halen, med to fletter over skuldrene, en flettekrans eller en knute av ei flette.
+    COLOR = (hårfestet, skygge mellom strengene, 1 på fletta)."""
+    c = mhclo.read("ponytail01")
+    fit = np.array([M.to_blender(v) for v in mhclo.fit(c, b.body)])
+    group = list(range(len(fit)))
+
+    def root(i):
+        while group[i] != i:
+            group[i] = group[group[i]]
+            i = group[i]
+        return i
+    for f in c.faces:
+        for i, _ in f[1:]:
+            group[root(i)] = root(f[0][0])
+    low = {}
+    for i, v in enumerate(fit):
+        low[root(i)] = min(low.get(root(i), 9.0), v[2])
+    cap = [f for f in c.faces if low[root(f[0][0])] > 0.7]
+    used = sorted({i for f in cap for i, _ in f})
+    new = {old: n for n, old in enumerate(used)}
+    verts = [tuple(fit[i]) for i in used]
+    faces = [tuple(new[i] for i, _ in f) for f in cap]
+    uvs = [[c.uvs[t] for _, t in f] for f in cap]
+    colours = [(W._clamp(W.recede_pattern(p, b.marks)[0]), 0.0, 0.0, 1.0) for p in verts]
+    keys = {key: [M.to_blender(p) for i, p in enumerate(mhclo.fit(c, body)) if i in new] for key, body in b.bodies.items()}
+    body_at = np.array(b.verts)
+    skull = body_at[:, 2] > b.marks.ear[2] + 0.02
+
+    def add(path, out, on_skull, **kw):
+        v, f, uv, shade, owner = B.braid(path, out, **kw)
+        first = len(verts)
+        verts.extend(tuple(p) for p in v)
+        faces.extend(tuple(first + i for i in q) for q in f)
+        uvs.extend(uv)
+        colours.extend((1.0, s, 1.0, 1.0) for s in shade)
+        v = np.array(v)
+        near = None
+        if not on_skull:           # følger huden nærmest banen
+            d = np.linalg.norm(body_at[None] - path[:, None], axis=2)
+            near = np.argsort(d, axis=1)[:, :60]
+        for key, pos in b.keys.items():
+            pos = np.array(pos)
+            if on_skull:
+                m = B.skull_fit(body_at[skull], pos[skull])
+                moved = v * m[:, 0] + m[:, 1]
+            else:
+                shift = (pos - body_at)[near].mean(1)
+                for _ in range(300):
+                    shift[1:-1] = 0.25 * shift[:-2] + 0.5 * shift[1:-1] + 0.25 * shift[2:]
+                size = float(B.skull_fit(body_at[skull], pos[skull])[:, 0].mean())      # tynnere fletter på små hoder
+                moved = path[owner] + shift[owner] + (v - path[owner]) * size
+            keys[key].extend(tuple(p) for p in moved)
+
+    if name == "braids":
+        for x in (-1, 1):
+            path = B.spline([(x * 0.056, 0.022, 0.806), (x * 0.066, 0.016, 0.782), (x * 0.066, 0.006, 0.745), (x * 0.069, -0.024, 0.712), (x * 0.07, -0.068, 0.675),
+                             (x * 0.068, -0.108, 0.625), (x * 0.067, -0.137, 0.56), (x * 0.067, -0.16, 0.49)])
+            out = np.array([(x * 0.6, -0.8, 0.45)] * len(path))
+            t = np.linspace(0, 1, len(path))[:, None]
+            out = np.array([(x, 0.0, 0.1)]) * np.clip(1 - 3 * t, 0, 1) + out * np.clip(3 * t, 0, 1)
+            add(path, out, False, width=0.0105, pitch=0.05, taper=0.12)
+    else:
+        bm = bmesh.new()
+        vs = [bm.verts.new(v) for v in verts]
+        for f in faces:
+            bm.faces.new([vs[i] for i in f])
+        tree = bvhtree.BVHTree.FromBMesh(bm)
+        bm.free()
+
+        def onto(origin, way):
+            """Ytterst på hårkappa i retningen way fra origin"""
+            hit = tree.ray_cast(origin + way * 0.3, -way, 0.3)
+            return hit[0] if hit[0] is not None else origin + way * 0.08
+        if name == "braid_crown":
+            origin, path, out = Vector((0, -0.052, 0.845)), [], []
+            for k in range(97):
+                a = 2 * math.pi * k / 96
+                lift = 0.90 + 0.07 * math.cos(a)                # høyere foran enn bak
+                way = Vector((math.sin(a) * math.cos(lift), -math.cos(a) * math.cos(lift), math.sin(lift))).normalized()
+                path.append(onto(origin, way) - way * 0.0025)
+                out.append(way)
+            for _ in range(6):
+                path = [(path[(k - 1) % 96] + path[k % 96] * 2 + path[(k + 1) % 96]) / 4 for k in range(97)]
+            path, out = np.array(path), np.array(out)
+            fine = B.resample(path)
+            pick = np.linspace(0, 96, len(fine))
+            out = np.stack([np.interp(pick, range(97), out[:, k]) for k in range(3)], 1)
+            length = float(np.linalg.norm(np.diff(fine, axis=0), axis=1).sum())
+            add(fine, out, True, width=0.0088, pitch=length / round(length / 0.042))
+        else:
+            way = Vector((0, 0.5, 0.87)).normalized()
+            base = onto(Vector((0, -0.035, 0.85)), way)
+            right = Vector((1, 0, 0))
+            up = way.cross(right)
+            raw = []
+            for k in range(161):                                # spiral inn og opp
+                t = k / 160
+                a, r = 2 * math.pi * 2.35 * t, 0.031 * (1 - 0.72 * t)
+                raw.append(base + (right * math.cos(a) + up * math.sin(a)) * r + way * (0.004 + 0.021 * t))
+            path = B.resample(np.array(raw))
+            centre = np.array(base)
+            out = np.array(way)[None] * 0.8 + (path - centre) / 0.031 * 0.6
+            add(path, out, True, width=0.0105, pitch=0.05, taper=0.1)
+    return new_object(name, verts, faces, keys, uvs, None, colours)
+
+
+def build_hat(b):
+    """Rund filthatt rundt skallen; følger skallens form"""
+    at = np.array(b.verts)
+    z0 = 0.884
+    ring = at[abs(at[:, 2] - z0) < 0.008]
+    lo, hi = ring.min(0), ring.max(0)
+    verts, faces = B.hat(((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2 + 0.004), ((hi[0] - lo[0]) / 2 + 0.006, (hi[1] - lo[1]) / 2 + 0.004), z0)
+    skull, v = at[:, 2] > b.marks.ear[2] + 0.02, np.array(verts)
+    keys = {}
+    for key, pos in b.keys.items():
+        m = B.skull_fit(at[skull], np.array(pos)[skull])
+        keys[key] = [tuple(p) for p in v * m[:, 0] + m[:, 1]]
+    return new_object("hat", verts, faces, keys, [[(0, 0)] * len(f) for f in faces])
+
+
 # -- skjegg og skaut: skall over huden --------------------------------------------------------
 
 def region(b, field, margin):
@@ -280,7 +405,7 @@ def build_skaut(b):
 def main():
     only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     b = M.bust()
-    names = ["head"] + sorted(d for d in os.listdir(mhclo.ASSETS) if os.path.isdir(os.path.join(mhclo.ASSETS, d))) + ["beard", "skaut"]
+    names = ["head"] + sorted(d for d in os.listdir(mhclo.ASSETS) if os.path.isdir(os.path.join(mhclo.ASSETS, d))) + ["beard", "skaut", "hat"] + BRAIDS
     for name in names:
         if only and name not in only:
             continue
@@ -291,7 +416,8 @@ def main():
         if name == "head":
             export(build_head(b), os.path.join(OUT, "head.glb"), True)
         else:
-            obj = {"beard": build_beard, "skaut": build_skaut}[name](b) if name in ("beard", "skaut") else build_piece(name, b)
+            own = {"beard": build_beard, "skaut": build_skaut, "hat": build_hat}
+            obj = own[name](b) if name in own else build_braided(name, b) if name in BRAIDS else build_piece(name, b)
             export(obj, os.path.join(OUT, "wear", name + ".glb"), False)
 
 

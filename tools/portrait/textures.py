@@ -20,13 +20,12 @@ SKINS = {f"skin_{s}_{a}": f"skins/{n}_caucasian_{f}/{n}_lightskinned_{f}_diffuse
          for a, n in (("young", "young"), ("middle", "middleage"), ("old", "old"))}
 HAIR = {n: f"hair/{n}/{n}_diffuse.png" for n in
         ("short01", "short02", "short04", "long01", "ponytail01")}
-HAIR["curled"] = "hair/toigo_curled_under_bob/GingerHair.png"
 CLOTH = {"sweater": ("toigo_fisherman_sweater/shirt-knit.png", "toigo_fisherman_sweater/shirt-knit-NORM.png", 1.0),
          "shirt": ("male_casualsuit03/male_casualsuit03_diffuse.png", "male_casualsuit03/male_casualsuit03_normal.png", 0.25),
          "jacket": ("male_casualsuit05/male_casualsuit05_diffuse.png", "male_casualsuit05/male_casualsuit05_normal.png", 0.9),
          "blouse": ("female_elegantsuit01/female_elegantsuit01_diffuse.png", "female_elegantsuit01/female_elegantsuit01_normal.png", 0.25),
-         "cap": ("joepal_xmas_cap/xmascap.png", None, 0.5),
-         "hat": ("fedora01/fedora_diffuse.png", "fedora01/fedora_normal.png", 0.8)}
+         "cap": ("joepal_xmas_cap/xmascap.png", None, 0.5)}
+STRIPED = ("shirt", "jacket", "blouse")      # moderne skjortestriper tas bort
 
 
 def lin(a):
@@ -86,6 +85,10 @@ def main():
             print("MANGLER", path, os.listdir(os.path.dirname(path)))
             continue
         y = lin(load(path, 1024, "RGB")) @ np.array([.3, .5, .2], np.float32)
+        if name in STRIPED:                  # tynne lyse striper forsvinner når hver piksel får det mørkeste i nærheten
+            im = Image.fromarray(np.uint8(np.clip(srgb(y), 0, 1) * 255))
+            im = im.filter(ImageFilter.MinFilter(9)).filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(3))
+            y = lin(np.asarray(im, np.float32) / 255)
         med = float(np.median(y[y > 0.01]))
         save(srgb((1 + (y / med - 1) * keep) * MID), f"cloth_{name}.jpg", quality=90)
         if normal:

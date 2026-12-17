@@ -11,6 +11,7 @@ uniform float contrast = 1.0;
 uniform float shine = 0.16;
 uniform float grey_mix = 0.0;        // grå strå mellom de andre
 uniform vec3 grey : source_color = vec3(0.82, 0.82, 0.8);
+uniform float folds = 0.0;           // fletter: COLOR.g er skyggen mellom strengene
 uniform float above = 9.0;           // høyde (m) der et hodeplagg tar over: håret over er borte
 uniform float tilt = 0.0;            // hodeplaggets helning bakover
 uniform vec3 wrap = vec3(0.35, 0.3, 0.26);
@@ -25,6 +26,10 @@ void vertex() {
 	VERTEX.xz = mix(VERTEX.xz, vec2(0.0, 0.03) + (VERTEX.xz - vec2(0.0, 0.03)) * 0.95, near);
 }
 
+float hash2(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
 void fragment() {
 	vec4 t = texture(tex, UV);
 	float a = t.a;
@@ -37,6 +42,12 @@ void fragment() {
 	float g = smoothstep(0.0, 0.5, grey_mix * 1.5 - 0.5 + 0.55 * (y - 1.0) + 0.25 * grey_mix);
 	vec3 c = mix(hair, grey, g * step(0.01, grey_mix));
 	ALBEDO = c * mix(1.0, y, contrast);
+	if (folds > 0.0 && COLOR.b > 0.5) {                        // teksturen er jevn der flettene henter den: strå på langs av strengen
+		vec2 p = vec2(UV.x * 620.0 + sin(UV.y * 60.0) * 0.8, UV.y * 26.0);
+		vec2 i = floor(p), f = smoothstep(vec2(0.0), vec2(1.0), fract(p));
+		float n = mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x), mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x), f.y);
+		ALBEDO *= (1.0 - folds * COLOR.g) * mix(0.55, 1.4, n);
+	}
 	ALPHA = a * strength;
 	ROUGHNESS = 0.55;
 	SPECULAR = 0.3;

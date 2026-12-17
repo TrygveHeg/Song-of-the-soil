@@ -36,8 +36,11 @@ func _run() -> void:
 			only = a.substr(7)
 	DirAccess.make_dir_recursive_absolute(out)
 	var sheets := {"hair": [], "brows": [], "scarf": [], "beards": [], "ages": [], "moods": [], "clothes": [], "folk": [], "marks": [], "mouths": []}
-	for k in ["short01", "short02", "short04", "long01", "ponytail01", "curled"]:
+	for k in ["short01", "short02", "short04", "long01", "ponytail01", "braids", "braid_crown", "braid_bun"]:
 		sheets["hair"].append([_person(3, "female" if not k.begins_with("short") else "male", 24.0, {}, {"hair_dark": 0.1 if k.ends_with("1") else 0.55}), {"hair": k, "beard": ""}])
+	for k in 8:   # flettene på barn og gamle, under lue og skaut, på smale og brede hoder
+		sheets["hair"].append([_person(70 + k, "female", [5.0, 9.0, 14.0, 40.0, 60.0, 78.0, 25.0, 25.0][k], {}, {"face_width": 0.1 if k % 2 else 0.9, "build": 0.9 if k % 3 == 0 else 0.3, "hair_dark": 0.13 * k}),
+			{"hair": ["braids", "braid_crown", "braid_bun"][k % 3], "headwear": ["", "", "", "", "", "", "cap", "skaut"][k]} if k < 6 else {"hair": "braids", "headwear": "cap" if k == 6 else "skaut"}])
 	for k in ["001", "008", "009", "012", "006", "010"]:
 		sheets["brows"].append([_person(3, "male" if k in ["001", "008", "009", "012"] else "female", 24.0), {"brows": "brow" + k, "beard": "", "hair": "short04" if k in ["001", "008", "009", "012"] else "ponytail01"}])
 	for k in 5:
@@ -61,6 +64,8 @@ func _run() -> void:
 	sheets["moods"].append([_person(9, "female", 33.0, {}, {"cold": 1.0}), {"headwear": ""}])
 	for c in ["shirt", "tunic", "sweater", "jacket"]:
 		sheets["clothes"].append([_person(13, "male", 30.0), {"clothes": c, "beard": ""}])
+	for k in 3:
+		sheets["clothes"].append([_person(16 + k, "male", 25.0 + 22 * k), {"clothes": ["jacket", "shirt", "sweater"][k], "headwear": "hat", "hair": "short02", "head_colour": Color(["#4f3826", "#6b4a30", "#7a5a3c"][k])}])
 	for c in ["blouse", "shift", "sweater"]:
 		sheets["clothes"].append([_person(14, "female", 30.0), {"clothes": c, "hair": "long01"}])
 	sheets["clothes"].append([_person(15, "male", 40.0, {"dress": {"farmer": false}}), {"clothes": "shirt", "headwear": "hat", "patched": 0.22}])

@@ -55,7 +55,8 @@ func _piece(piece: String, hairy: bool) -> MeshInstance3D:
 	if piece == "beard":
 		pass
 	elif hairy:
-		var file := (piece + ".png" if piece == "lashes" or piece.begins_with("brow") else "hair_%s.png" % piece)
+		var file := (piece + ".png" if piece == "lashes" or piece.begins_with("brow") else "hair_%s.png" % ("ponytail01" if piece.begins_with("braid") else piece))
+		m.set_shader_parameter("folds", 0.75 if piece.begins_with("braid") else 0.0)
 		m.set_shader_parameter("tex", load(TEX % file))
 	elif piece in rig["wear"]["textured"]:
 		m.set_shader_parameter("has_tex", true)
@@ -189,7 +190,7 @@ static func wear(person: Dictionary, r: Dictionary) -> Dictionary:
 		if out["recede"] >= float(rc["thin_from"]):      # tynt hår kjemmes flatt
 			out["hair"] = rc["bald_hair"]
 	if out["headwear"] == "skaut":
-		out["hair"] = "ponytail01"
+		out["hair"] = pick.call(w["under_skaut"], "hair")
 	elif out["headwear"] != "" and not male:
 		out["hair"] = pick.call(w["under_cap"], "hair")
 	return out
@@ -238,7 +239,7 @@ func apply(person: Dictionary) -> void:
 			continue
 		m.set_shader_parameter("strength", 0.8 if item[0] == "lashes" else (0.9 if brows else 1.0))
 		m.set_shader_parameter("recede", on["recede"] if scalp else 0.0)
-		m.set_shader_parameter("above", cover[0] if scalp else 9.0)
+		m.set_shader_parameter("above", float(cover[0]) - (0.014 if on["headwear"] == "skaut" else 0.0) if scalp else 9.0)
 		m.set_shader_parameter("tilt", cover[1] if scalp else 0.0)
 	_skin.set_shader_parameter("above", cover[0])
 	_skin.set_shader_parameter("tilt", cover[1])

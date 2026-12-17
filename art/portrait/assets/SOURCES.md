@@ -6,11 +6,12 @@ i de samme pakkene er *ikke* CC0 (AGPL eller CC-BY) – sjekk filhodet før en n
 
 | Del | Opphav |
 |---|---|
-| short01, short02, short04, long01, ponytail01, brow*, lashes, shirt, jacket, blouse, hat | MakeHumans systemdeler, Data Collection AB / Joel Palmius m.fl. (CC0 fra september 2020) |
+| short01, short02, short04, long01, ponytail01, brow*, lashes, shirt, jacket, blouse | MakeHumans systemdeler, Data Collection AB / Joel Palmius m.fl. (CC0 fra september 2020) |
 | cap, shift | Joel Palmius (CC0) |
-| curled, sweater | MRT (CC0) |
+| sweater | MRT (CC0) |
 | tunic | Namuhekam (CC0) |
 
 Teksturene i `game/portrait/textures/` er laget av `tools/portrait/textures.py` fra de samme delene og fra hudteksturene i
 `makehuman_system_assets_cc0` (unge, middelaldrende og gamle menn og kvinner): gjort nøytrale, så fargen kommer fra genene.
-Skjegget og skautet er egne (`tools/blender/build_portrait.py`).
+Skjegget, skautet, hatten og flettene er egne (`tools/blender/build_portrait.py`, `tools/portrait/braid.py`); flettene ligger på
+hårkappa fra ponytail01.
