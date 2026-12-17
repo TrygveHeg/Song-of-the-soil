@@ -69,9 +69,18 @@ def _lips(v: Vec, L: Landmarks) -> float:
     return _ellipse((v[0], 0.0, v[2]), (0.0, 0.0, L.mouth_z), (0.027, 1.0, 0.0105))
 
 
+def _neck_edge(v: Vec, L: Landmarks) -> float:
+    """Above 0 over the beard's lower edge: just under the chin, rising along the jaw to the ear. Half as steep as a true
+    distance, so the beard thins out downwards instead of ending in a line."""
+    x, y, z = v
+    t = _smooth((y - (L.nose[1] + 0.03)) / (L.ear[1] - L.nose[1] - 0.03))
+    low = (L.chin_z - 0.012) + t * ((L.mouth_z - 0.028) - (L.chin_z - 0.012))
+    return 0.5 * (z - low)
+
+
 def _jaw_beard(v: Vec, L: Landmarks) -> float:
     x, y, z = v
-    return min(_cheek_line(y, L) - z, z - (L.chin_z - 0.04), (L.ear[1] + 0.006) - y, -_lips(v, L))
+    return min(_cheek_line(y, L) - z, _neck_edge(v, L), (L.ear[1] + 0.006) - y, -_lips(v, L))
 
 
 def _moustache(v: Vec, L: Landmarks) -> float:

@@ -1,8 +1,8 @@
 extends SceneTree
 ## M58: prøvebenk for portrettene – frisyrer, skjegg, klær, aldre og uttrykk som ark. Trenger vindu.
-## Kjør: godot --path game --script res://tests/portrait_lab.gd -- --out=<mappe> [--only=ages]
+## Kjør: godot --path game --script res://tests/portrait_lab.gd -- --out=<mappe> [--only=ages] [--large]
 
-const SIZE := Vector2i(256, 320)
+var size := Vector2i(256, 320)
 
 
 func _initialize() -> void:
@@ -30,6 +30,8 @@ func _run() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.substr(6)
+		if a == "--large":
+			size = Vector2i(384, 480)
 		if a.begins_with("--only="):
 			only = a.substr(7)
 	DirAccess.make_dir_recursive_absolute(out)
@@ -44,6 +46,9 @@ func _run() -> void:
 	for b in ["beard_full", "beard_short", "moustache", "sideburns", "beard_full"]:
 		n += 1
 		sheets["beards"].append([_person(5, "male", 34.0 if n < 5 else 70.0, {}, {"hair_dark": 0.7 if n % 2 else 0.1}), {"beard": b, "hair": "short04", "headwear": ""}])
+	for k in 4:   # skjegg på ulike kjever og bygninger
+		sheets["beards"].append([_person(40 + k, "male", 30.0 + 12 * k, {}, {"hair_dark": 0.25 * k, "build": 0.1 + 0.27 * k, "chin": 0.9 - 0.25 * k}),
+			{"beard": "beard_short" if k % 2 else "beard_full", "hair": "short04", "headwear": "", "clothes": "tunic"}])
 	for r in [45.0, 58.0, 70.0]:
 		sheets["beards"].append([_person(11, "male", r, {}, {"hairline": 0.2, "hair_dark": 0.5}), {"beard": "", "hair": "short02", "headwear": ""}])
 	for sex in ["male", "female"]:
@@ -72,11 +77,11 @@ func _run() -> void:
 			continue
 		var list: Array = sheets[name]
 		var cols := 8 if list.size() > 10 or list.size() == 8 else mini(list.size(), 5)
-		var sheet := Image.create(cols * (SIZE.x + 4), ceili(list.size() / float(cols)) * (SIZE.y + 4), false, Image.FORMAT_RGB8)
+		var sheet := Image.create(cols * (size.x + 4), ceili(list.size() / float(cols)) * (size.y + 4), false, Image.FORMAT_RGB8)
 		for k in list.size():
 			stage.rig.force = list[k][1]
-			var img: Image = await stage.render(list[k][0], SIZE)
-			sheet.blit_rect(img, Rect2i(Vector2i.ZERO, SIZE), Vector2i((k % cols) * (SIZE.x + 4), (k / cols) * (SIZE.y + 4)))
+			var img: Image = await stage.render(list[k][0], size)
+			sheet.blit_rect(img, Rect2i(Vector2i.ZERO, size), Vector2i((k % cols) * (size.x + 4), (k / cols) * (size.y + 4)))
 		sheet.save_png(out.path_join("lab_%s.png" % name))
 	print("LAB OK")
 	quit(0)
