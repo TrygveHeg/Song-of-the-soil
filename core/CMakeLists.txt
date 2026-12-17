@@ -36,6 +36,7 @@ add_library(sots_core STATIC
   src/settlement_goals.cpp
   src/settlement_fire.cpp
   src/settlement_fishrack.cpp
+  src/settlement_charcoal.cpp
   src/settlement_politics.cpp
   src/settlement_barn.cpp
   src/settlement_weather.cpp

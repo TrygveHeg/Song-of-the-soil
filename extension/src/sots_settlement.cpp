@@ -15,8 +15,8 @@ namespace {
 int option_bit(const String& n) {
     static const char* names[] = {"grunnmur", "stein", "etasjer", "mokkakjeller", "bord", "kjeller", "tak", "steingjerde",
                                   "grofting", "steinrydding", "hoyloft", "lavebro", "rask", "svalgang", "peis", "kove",
-                                  "utedo", "oppgradering", "kalving", "gjodselkum", "treske", "torkeloft", "kornhesje", "pynt"};
-    for (int k = 0; k < 24; ++k)
+                                  "utedo", "oppgradering", "kalving", "gjodselkum", "treske", "torkeloft", "kornhesje", "pynt", "tjaerebredd"};
+    for (int k = 0; k < 25; ++k)
         if (n == names[k]) return 1 << k;
     return 0;
 }
@@ -32,7 +32,7 @@ const char* kSeasonEvents[] = {"Spring has come", "Summer has come", "Autumn has
 // M37: nabodalenes retninger (som kNeighbourDx/Dy)
 const char* kDirNames[] = {"north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"};
 const char* kDeathCauses[] = {"", "hunger", "cold", "hunger and cold", "old age", "moved away", "avalanche", "landslide", "rockfall", "fire"};   // M36, M47   // M16: flyttet, M17: snøskred
-const char* kGoodKeys[] = {"tommer", "ved", "korn", "stein", "hoy", "ost", "gras", "fisk", "mel", "bord", "myrmalm", "jern", "kjott", "lin", "klaer", "ull", "skinn", "glass", "ovn", "slamaskin", "poteter", "torrfisk"};
+const char* kGoodKeys[] = {"tommer", "ved", "korn", "stein", "hoy", "ost", "gras", "fisk", "mel", "bord", "myrmalm", "jern", "kjott", "lin", "klaer", "ull", "skinn", "glass", "ovn", "slamaskin", "poteter", "torrfisk", "kull", "tjaere"};
 // M35: dyreartene (sots::Animal): nøkkel, entall, flertall, unge (entall/flertall), bygg
 const char* kAnimalKeys[] = {"ku", "sau", "geit", "gris", "hest"};
 const char* kAnimalOne[] = {"a cow", "a sheep", "a goat", "a pig", "a horse"};
@@ -730,7 +730,10 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
         t.mill_batch = read_int(b, "mill_batch", 0);
         t.mill_yield = read_int(b, "mill_yield", 0);
         t.mill_in_capacity = read_int(b, "mill_in_capacity", 0);
-        for (const char* key : {"mill_in", "mill_out", "quarry_good", "field_crop", "mill_in2", "mill_in3"}) {   // M27: hva vasshjulet tar inn og gir ut; M28: bruddets vare
+        t.mill_extra_n = read_int(b, "mill_extra_n", 0);   // M49: kull i blesterovnen
+        t.mill_tended = b.get("mill_tended", false);       // M49: kolmila
+        t.pine = b.get("pine", false);                     // M49: tjærebrenneriet
+        for (const char* key : {"mill_in", "mill_out", "quarry_good", "field_crop", "mill_in2", "mill_in3", "mill_extra"}) {   // M27: hva vasshjulet tar inn og gir ut; M28: bruddets vare
             if (!b.has(key)) continue;
             int found = -1;
             for (int g = 0; g < sots::kGoodCount; ++g)
@@ -738,7 +741,8 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
             ERR_FAIL_COND_V_MSG(found < 0, false, "SotsSettlement: ukjent vare i mill_in/mill_out/quarry_good/field_crop");
             const std::string k(key);
             (k == "mill_in" ? t.mill_in : k == "mill_out" ? t.mill_out : k == "quarry_good" ? t.quarry_good
-             : k == "mill_in2" ? t.mill_in2 : k == "mill_in3" ? t.mill_in3 : t.field_crop) = static_cast<sots::Good>(found);
+             : k == "mill_in2" ? t.mill_in2 : k == "mill_in3" ? t.mill_in3 : k == "mill_extra" ? t.mill_extra   // M49
+             : t.field_crop) = static_cast<sots::Good>(found);
             if (k == "mill_in2") t.mill_alt = true;   // M31: vevstua tar også ull
             if (k == "mill_in3") t.mill_alt3 = true;  // M35: og skinn
         }
@@ -1285,6 +1289,7 @@ Array SotsSettlement::get_building_types() const {
         d["thing_hall"] = t.thing_hall;
         d["well"] = t.well;   // M47
         d["fish_rack"] = t.fish_rack;   // M48
+        d["pine"] = t.pine;             // M49
         d["cost_planks"] = t.cost_planks;         // M42
         d["fine"] = t.fine;
         d["turf_roof"] = t.turf_roof;   // M45
@@ -1512,6 +1517,7 @@ Array SotsSettlement::get_buildings() const {
         d["thing_hall"] = t.thing_hall;
         d["well"] = t.well;   // M47
         d["fish_rack"] = t.fish_rack;   // M48
+        d["pine"] = t.pine;             // M49
         d["fine"] = t.fine;           // M42
         d["turf"] = sim_->turf(b);    // M45: torvtak
         d["store_food"] = !t.capacity_per_tile && sim_->is_store(b);   // jordkjeller
@@ -1586,6 +1592,14 @@ Array SotsSettlement::get_buildings() const {
         d["mill_in_capacity"] = t.mill_in_capacity;
         d["mill_stack"] = b.mill_stack;
         d["mill_capacity"] = t.mill ? t.stack_capacity : 0;
+        d["mill_extra"] = kGoodKeys[static_cast<int>(t.mill_extra)];   // M49
+        d["mill_extra_n"] = t.mill ? sim_->mill_extra_of(b) : 0;
+        d["mill_extra_stock"] = b.mill_extra_stock;
+        d["mill_tended"] = t.mill_tended;
+        d["kiln_unattended"] = b.kiln_idle_from >= 0;
+        d["tar"] = b.tar;
+        d["tar_need"] = sim_->tar_need(b);
+        d["boat_tarred"] = b.boat_tarred;
         d["mill_frozen"] = t.mill && sim_->mill_stopped(b);   // M28: blesterovnen stopper ikke
         d["mill_water"] = t.mill && t.mill_water;
         if (t.mill && t.mill_water) {   // retningen til den sterkeste elveruta inntil kvernhuset (der vasshjulet sitter)
@@ -1869,6 +1883,10 @@ Array SotsSettlement::take_events() {
                 text = building_label(e.a) + String::utf8(" burned down") +
                        (e.b > 0 ? String::utf8(" – ") + String::num_int64(e.b) + String::utf8(" died") : String());
                 break;
+            case sots::EventKind::KilnRuined:   // M49
+                text = String::utf8("Nobody tended ") + building_label(e.a) +
+                       String::utf8(" – half the charcoal burned to ash");
+                break;
             case sots::EventKind::FishRotted:   // M48
                 text = String::num_int64(e.b) + String::utf8(" fish on ") + building_label(e.a) +
                        String::utf8(" rotted – it was not dry before summer");
@@ -1993,6 +2011,11 @@ String SotsSettlement::get_place_reason(const String& type_id, int x, int y, int
                Array::make(static_cast<int>(std::lround(pw / sim_->params().mill_min_power * 100)));
     }
     if (!sim_->trade_ok(t, x, y, w, h)) return String::utf8("the trading post must stand by the sea");   // M39
+    if (!sim_->pine_ok(t, x, y, w, h))   // M49
+        return String::utf8("the tar kiln needs pine forest around it (") +
+               String::num_int64(std::lround(sim_->pine_share(x, y, w < 0 ? sim_->building_types()[t].w : w,
+                                                               h < 0 ? sim_->building_types()[t].h : h) * 100.f)) +
+               String::utf8(" % pine, needs 40 %)");
     if (!sim_->fish_rack_ok(t, x, y, w, h))   // M48
         return String::utf8("the drying rack needs open, windy ground (no forest or buildings close by)");
     if (!sim_->quarry_ok(t, x, y))

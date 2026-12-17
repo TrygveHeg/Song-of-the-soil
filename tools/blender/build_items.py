@@ -19,7 +19,7 @@ import numpy as np
 CELL = 64
 METERS = 3.0
 COLS = ["tommer", "ved", "korn", "stein", "hoy", "ost", "fisk", "ku", "mel", "bord", "myrmalm", "jern", "kjott", "lin", "klaer", "ull", "sau",
-        "skinn", "geit", "gris", "hest", "glass", "ovn", "slamaskin", "poteter", "torrfisk"]   # M35, M42, M45, M48
+        "skinn", "geit", "gris", "hest", "glass", "ovn", "slamaskin", "poteter", "torrfisk", "kull", "tjaere"]   # M35, M42, M45, M48, M49
 ROWS = 4
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -692,13 +692,53 @@ def stockfish(level, rng):
         o.data.materials.append(band)
 
 
+def charcoal(level, rng):
+    """M49: kull i en vidjekurv – svarte, kantete biter, høyere haug med mengden"""
+    basket = mat("kurv", (0.40, 0.30, 0.17), (0.58, 0.45, 0.27), 9.0, 0.5)
+    coal = mat("kull", (0.04, 0.04, 0.045), (0.12, 0.12, 0.13), 18.0, 0.35)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.85, depth=0.35, location=(0, 0, 0.18))
+    o = bpy.context.active_object
+    o.data.materials.append(basket)
+    n = [12, 24, 38, 54][level]
+    for i in range(n):
+        a = rng.uniform(0, math.tau)
+        d = 0.68 * math.sqrt(rng.random())
+        z = 0.36 + (1.0 - d / 0.68) * 0.1 * level + rng.uniform(0, 0.06)
+        bpy.ops.mesh.primitive_cube_add(size=0.2, location=(d * math.cos(a), d * math.sin(a), z))
+        o = bpy.context.active_object
+        o.scale = (rng.uniform(0.7, 1.3), rng.uniform(0.6, 1.1), rng.uniform(0.5, 0.9))
+        o.rotation_euler = (rng.uniform(0, 1), rng.uniform(0, 1), rng.uniform(0, math.tau))
+        o.data.materials.append(coal)
+
+
+def tar(level, rng):
+    """M49: tjæretønner – én til fire tønner med jernband og svart tjære i lokket"""
+    wood = mat("tonne", (0.30, 0.20, 0.11), (0.45, 0.31, 0.17), 6.0, 0.5)
+    hoop = mat("band", (0.10, 0.10, 0.11), (0.18, 0.18, 0.19), 10.0, 0.4)
+    pitch = mat("tjaere", (0.02, 0.015, 0.01), (0.05, 0.04, 0.03), 4.0, 0.1)
+    spots = [(0, 0), (-0.45, 0.45), (0.45, -0.45), (0.45, 0.45)][:level + 1]
+    if level == 0:
+        spots = [(0, 0)]
+    for (x, y) in spots:
+        r = 0.42 if level > 0 else 0.55
+        bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=r, depth=0.9, location=(x, y, 0.45))
+        o = bpy.context.active_object
+        o.data.materials.append(wood)
+        for z in (0.2, 0.7):
+            bpy.ops.mesh.primitive_torus_add(major_radius=r * 1.02, minor_radius=0.03, location=(x, y, z))
+            bpy.context.active_object.data.materials.append(hoop)
+        bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=r * 0.88, depth=0.02, location=(x, y, 0.905))
+        bpy.context.active_object.data.materials.append(pitch)
+
+
 BUILD = {"tommer": timber, "ved": firewood, "korn": sacks, "stein": stones, "hoy": hay, "ost": cheese, "fisk": fish,
          "ku": cow, "mel": lambda level, rng: sacks(level, rng, True), "bord": planks, "myrmalm": ore, "jern": iron, "kjott": meat,
          "lin": flax, "klaer": clothes, "ull": wool, "sau": sheep,
          "skinn": hides, "geit": goat, "gris": pig, "hest": horse,   # M35
          "glass": glass, "ovn": stove, "slamaskin": mower,   # M42
          "poteter": potatoes,   # M45
-         "torrfisk": stockfish}   # M48
+         "torrfisk": stockfish,   # M48
+         "kull": charcoal, "tjaere": tar}   # M49
 
 
 def clear_models():

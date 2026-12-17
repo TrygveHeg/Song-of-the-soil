@@ -205,6 +205,8 @@ const std::vector<BuildingType>& default_building_types() {
             o.mill_yield = 1;
             o.mill_in_capacity = 8;
             o.stack_capacity = 20;
+            o.mill_extra = Good::Charcoal;   // M49: 2 myrmalm + 2 kull → 1 jern
+            o.mill_extra_n = 2;
             return o;
         }(),
         [] {   // M29: jegerbu i skog og fjell med vilt
@@ -336,6 +338,8 @@ const std::vector<GoodType>& default_goods() {
         {"slamaskin", "Mower", 8, 1, 50.0f},
         {"poteter", "Potatoes", 1, 5, 0.8f},   // M45
         {"torrfisk", "Stockfish", 1, 6, 8.f},   // M48
+        {"kull", "Charcoal", 1, 6, 1.5f},   // M49
+        {"tjaere", "Tar", 2, 2, 7.f},
     };
     return g;
 }

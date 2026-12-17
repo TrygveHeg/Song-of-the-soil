@@ -20,5 +20,7 @@
 	{"id": "ovn", "name": "Stove", "weight": 8, "carry": 1, "value": 40},
 	{"id": "slamaskin", "name": "Mower", "weight": 8, "carry": 1, "value": 50},
 	{"id": "poteter", "name": "Potatoes", "weight": 1, "carry": 5, "value": 0.8},
-	{"id": "torrfisk", "name": "Stockfish", "weight": 1, "carry": 6, "value": 8}
+	{"id": "torrfisk", "name": "Stockfish", "weight": 1, "carry": 6, "value": 8},
+	{"id": "kull", "name": "Charcoal", "weight": 1, "carry": 6, "value": 1.5},
+	{"id": "tjaere", "name": "Tar", "weight": 2, "carry": 2, "value": 7}
 ]

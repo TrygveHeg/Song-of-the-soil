@@ -9,7 +9,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 40;  // M48: tørrfisk
+constexpr uint32_t kSaveVersion = 41;  // M49: kolmile og tjære
 // 38: M46 mål og scenario
 // 37: v0.68: tomtas form (maske); v0.69: påbygg; M45: byggevalg
                                        // 33:  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
@@ -122,6 +122,8 @@ void put_building(ByteWriter& w, const Building& b) {
     w.f32(b.thresh_acc);   // M45 (versjon 37)
     w.f32(b.fire); w.i32(b.fire_ticks); w.i32(b.fire_water);   // M47 (versjon 39)
     w.i32(b.rack_fish); w.f32(b.rack_dry);   // M48 (versjon 40)
+    w.i32(b.mill_extra_stock); w.i32(b.mill_extra_reserved); w.i32(b.kiln_left); w.i64(b.kiln_idle_from);   // M49 (versjon 41)
+    w.i32(b.tar); w.i32(b.tar_reserved); w.u8(b.boat_tarred ? 1 : 0); w.f32(b.boat_acc);
 }
 Building get_building(ByteReader& r) {
     Building b;
@@ -381,7 +383,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     const uint32_t version = r.u32();
     if (version != kSaveVersion && (version < 12 || version > kSaveVersion)) return fail("different version (" + std::to_string(version) + ")");
     g_file_version = version;
-    g_file_goods = version >= 40 ? kGoodCount : version >= 37 ? 21 : version >= 32 ? 20 : version >= 28 ? 17 : version >= 22 ? 16 : version >= 21 ? 15 : version >= 20 ? 13 : version >= 19 ? 12 : version >= 18 ? 10 : version >= 17 ? 9 : 8;   // M29: kjøtt i 20   // M26 mel 17, M27 bord 18, M28 malm/jern 19
+    g_file_goods = version >= 41 ? kGoodCount : version >= 40 ? 22 : version >= 37 ? 21 : version >= 32 ? 20 : version >= 28 ? 17 : version >= 22 ? 16 : version >= 21 ? 15 : version >= 20 ? 13 : version >= 19 ? 12 : version >= 18 ? 10 : version >= 17 ? 9 : 8;   // M29: kjøtt i 20   // M26 mel 17, M27 bord 18, M28 malm/jern 19
     const int w = r.i32(), h = r.i32();
     const uint64_t ntypes = r.u64();
     if (!r.ok()) return fail("the file is damaged");
@@ -479,6 +481,12 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
         if (version >= 40) {   // M48
             b.rack_fish = br.i32(); b.rack_dry = br.f32();
             if (b.rack_fish < 0 || !(b.rack_dry >= 0.f && b.rack_dry < 1e6f)) br.fail();
+        }
+        if (version >= 41) {   // M49
+            b.mill_extra_stock = br.i32(); b.mill_extra_reserved = br.i32(); b.kiln_left = br.i32(); b.kiln_idle_from = br.i64();
+            b.tar = br.i32(); b.tar_reserved = br.i32(); b.boat_tarred = br.u8() != 0; b.boat_acc = br.f32();
+            if (b.mill_extra_stock < 0 || b.mill_extra_reserved < 0 || b.tar < 0 || b.tar_reserved < 0 ||
+                !(b.boat_acc >= 0.f && b.boat_acc < 10.f)) br.fail();
         }
         return b;
     }, 64);
@@ -665,6 +673,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
             stale_valley = s->objects_[i] != 0 && (v->ocean[i] || v->lake[i] || v->river[i]);
     if (stale_valley) s->rebase_valley();
     s->block_footprints();   // spilletest: kornlåve og stabbur var gåbare før
+    s->rebuild_fish_rack_reservations();   // M48
     s->pf_ = std::make_unique<Pathfinder>(s->cost_, s->min_cost_);
     s->active_search_ = -1;
     s->init_hazards();   // M17: farelagene hører til dalen

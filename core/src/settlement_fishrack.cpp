@@ -202,6 +202,17 @@ void Settlement::release_fish_rack(const Job& j) {
     }
 }
 
+void Settlement::rebuild_fish_rack_reservations() {
+    for (Building& b : buildings_) b.rack_in = b.rack_out = 0;
+    for (const Agent& a : agents_) {
+        if (a.state == AgentState::Dead) continue;
+        const Job& j = a.job;
+        if (j.dest_building < 0 || j.dest_building >= static_cast<int>(buildings_.size())) continue;
+        if (j.kind == JobKind::HangFish) buildings_[j.dest_building].rack_in += j.amount;
+        else if (j.kind == JobKind::TakeDownFish) buildings_[j.dest_building].rack_out += j.amount;
+    }
+}
+
 void Settlement::debug_set_fish_rack(int building, int fish, float dry) {
     Building& b = buildings_[building];
     produced_[gi(Good::Fish)] += fish - b.rack_fish;

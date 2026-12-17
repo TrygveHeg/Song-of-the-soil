@@ -3799,7 +3799,7 @@ static void test_weather_streaks() {
 // ---- M10: gras og hesjer ----------------------------------------------------------------
 static void test_rack_type() {
     const auto& g = default_goods();
-    CHECK(g.size() == 22 && kGoodCount == 22);   // M14: fisk, M26: mel, M27: bord, M28: myrmalm og jern, M29: kjøtt, M30: lin og klær sist
+    CHECK(g.size() == 24 && kGoodCount == 24);   // M14: fisk, M26: mel, M27: bord, M28: myrmalm og jern, M29: kjøtt, M30: lin og klær sist
     CHECK(g[gi(Good::Grass)].id == "gras" && g[6].name == "Grass" && g[6].weight == 2 && g[6].carry == 4);
     const auto& t = default_building_types();
     CHECK(t.size() == 34);   // M29: jegerbu, M30: linåker og vevstue sist; M12: seter etter hesja, M13: bro etter setra, M14: fiskebu, M19: voller, M26: kvernhus, M27: sagbruk, M28: malmgrop og blesterovn sist
@@ -4897,7 +4897,7 @@ static void test_grief() {
 // ---- M14 oppgave 1: varen fisk som mat ----------------------------------------------------
 static void test_fish_good() {
     const auto& g = default_goods();
-    CHECK(g.size() == 22 && g[gi(Good::Fish)].id == "fisk" && g[7].name == "Fish" && g[7].weight == 1 && g[7].carry == 4);
+    CHECK(g.size() == 24 && g[gi(Good::Fish)].id == "fisk" && g[7].name == "Fish" && g[7].weight == 1 && g[7].carry == 4);
 }
 
 // Bare fisk i bygda: ingen sulter i hjel, fisken spises
@@ -5382,6 +5382,7 @@ static void test_ore_and_iron() {
     PeopleData d = test_people_data();
     SettlementParams p = calm_params(10);
     p.start_goods = {40, 40, 300, 20};
+    p.iron_needs_charcoal = false;   // M49: kull testes i test_m49
     Settlement s(share(ore_valley()), d, default_building_types(), 5, p);
     CHECK(s.start(80, 80));
     const int pit = make_done(s, "malmgrop", 106, 80, 3);
@@ -7443,7 +7444,7 @@ static void test_home() {
     p.start_goods = {60, 40, 900};
     Settlement s(vp, d, default_building_types(), 7, p);
     CHECK(s.start(80, 80));
-    CHECK(s.goods().size() == 22 && s.goods()[gi(Good::Stove)].id == "ovn" && s.goods()[gi(Good::Mower)].value == 50.f);
+    CHECK(s.goods().size() == 24 && s.goods()[gi(Good::Stove)].id == "ovn" && s.goods()[gi(Good::Mower)].value == 50.f);
     const int k = s.type_index("vaningshus");
     CHECK(k == 33 && s.building_types()[k].fine && s.building_types()[k].housing > 0);
     // Bord: våningshuset er alltid bordkledd, kirka og handelsbua trenger bord
@@ -7925,7 +7926,7 @@ static void test_build_options_cost() {
     CHECK(same(s.build_cost(barn, 4, 3, kOptManure), 20, 6, 560));
     CHECK(same(s.build_cost(grain, 5, 4, kOptStone), 6, 30, 1200));                   // har grunnmur fra før
     const auto& t = s.building_types();
-    const int auto_opts = kOptRoof | kOptDecor | kOptQuick;   // M45: tak, pynt og rask byggemåte for alle tømmerbygg
+    const int auto_opts = kOptRoof | kOptDecor | kOptQuick | kOptTar;   // M45: tak, pynt og rask byggemåte for alle tømmerbygg; M49 tjære
     CHECK(t[house].allowed_options() == (kOptFoundation | kOptStone | kOptFloors | kOptPlanks | auto_opts));
     CHECK(t[barn].allowed_options() == (kOptFoundation | kOptStone | kOptFloors | kOptManure | auto_opts));
     CHECK(t[grain].allowed_options() == (kOptStone | kOptFloors | auto_opts));
@@ -8706,6 +8707,110 @@ static void test_m48_stockfish() {
     CHECK(s->books_ok());
 }
 
+static std::vector<BuildingType> m49_types() {
+    std::vector<BuildingType> v = m48_types();
+    BuildingType k = v[0];
+    for (const BuildingType& o : v) if (o.id == "blesterovn") k = o;
+    k.id = "kolmile"; k.name = "kolmile"; k.w = k.h = k.min_w = k.max_w = k.min_h = k.max_h = 3;
+    k.cost_timber = 0; k.cost_stone = 0; k.work = 100; k.slots = 1; k.options = 0;
+    k.mill_in = Good::Timber; k.mill_out = Good::Charcoal; k.mill_batch = 6; k.mill_yield = 4; k.mill_ticks = 132;
+    k.mill_in_capacity = 12; k.stack_capacity = 24; k.mill_extra_n = 0; k.mill_tended = true;
+    v.push_back(k);
+    BuildingType t = k;
+    t.id = "tjarebrenneri"; t.name = "tjarebrenneri"; t.cost_stone = 4; t.work = 200; t.mill_tended = false;
+    t.mill_out = Good::Tar; t.mill_batch = 5; t.mill_yield = 1; t.mill_ticks = 198; t.mill_in_capacity = 10; t.stack_capacity = 10;
+    t.pine = true;
+    v.push_back(t);
+    return v;
+}
+
+// M49: blesterovnen står uten kull, 2 malm + 2 kull → 1 jern; mila taper halve batchen ubemannet;
+// tjærebrenneriet krever furuskog; tjærebredd tak gir 1,4 × levetid; tjærebredde båter fanger mer
+static void test_m49_charcoal_tar() {
+    PeopleData d = test_people_data();
+    SettlementParams p = calm_params(12);
+    p.start_goods = {80, 40, 300, 40};
+    {   // Blesterovnen
+        Settlement s(mild_valley(), d, m49_types(), 5, p);
+        CHECK(s.start(80, 80));
+        const int oven = make_sized(s, "blesterovn", s.origin_x() + 12, s.origin_y(), 2, 2, 2);
+        const int store = store_of(s);
+        CHECK(oven >= 0 && store >= 0);
+        if (oven < 0 || store < 0) return;
+        CHECK(s.mill_extra_of(s.buildings()[oven]) == 2);
+        s.debug_add(store, Good::Ore, 8);
+        for (int t = 0; t < 2000; ++t) s.step();
+        CHECK(s.produced(Good::Iron) == 0 && s.buildings()[oven].mill_in_stock > 0);   // malmen er inne, men ingen kull
+        s.debug_add(store, Good::Charcoal, 4);
+        for (int t = 0; t < 4000 && s.produced(Good::Iron) < 2; ++t) s.step();
+        std::printf("kull: %lld jern av %lld malm og %lld kull\n", static_cast<long long>(s.produced(Good::Iron)),
+                    static_cast<long long>(s.consumed(Good::Ore)), static_cast<long long>(s.consumed(Good::Charcoal)));
+        CHECK(s.produced(Good::Iron) == 2 && s.consumed(Good::Ore) == 4 && s.consumed(Good::Charcoal) == 4);
+        CHECK(s.books_ok());
+    }
+    {   // Mila: brenner med kølbrenner, taper halve batchen når hun går
+        Settlement s(mild_valley(), d, m49_types(), 5, p);
+        CHECK(s.start(80, 80));
+        const int kiln = make_sized(s, "kolmile", s.origin_x() + 12, s.origin_y(), 3, 3, 1);
+        CHECK(kiln >= 0);
+        if (kiln < 0) return;
+        // Vent til brenningen er i gang
+        int burner = -1;
+        for (int t = 0; t < 3000 && burner < 0; ++t) {
+            s.step();
+            for (size_t i = 0; i < s.agents().size(); ++i)
+                if (s.agents()[i].job.kind == JobKind::Grind && s.agents()[i].job.building == kiln &&
+                    s.agents()[i].state == AgentState::Working)
+                    burner = static_cast<int>(i);
+        }
+        CHECK(burner >= 0);
+        const int64_t made0 = s.produced(Good::Charcoal);
+        s.command_set_workers(kiln, 0);
+        s.command_all_go(s.origin_x() - 60, s.origin_y());   // alle går fra mila
+        s.take_events();
+        bool ruined = false;
+        for (int t = 0; t < 200 && !ruined; ++t) {
+            s.step();
+            for (const Event& e : s.take_events()) ruined |= e.kind == EventKind::KilnRuined && e.a == kiln;
+        }
+        std::printf("kull: mila ødelagt %d, %lld kull av den halve batchen\n", ruined,
+                    static_cast<long long>(s.produced(Good::Charcoal) - made0));
+        CHECK(ruined && s.produced(Good::Charcoal) - made0 == 2);
+        CHECK(s.books_ok());
+    }
+    {   // Tjærebrenneriet krever furuskog; tjærebredd tak og båter
+        Settlement s(mild_valley(), d, m49_types(), 5, p);
+        CHECK(s.start(80, 80));
+        const int tb = s.type_index("tjarebrenneri");
+        CHECK(s.pine_share(s.origin_x() + 10, s.origin_y(), 3, 3) < 0.4f);
+        CHECK(!s.pine_ok(tb, s.origin_x() + 10, s.origin_y()));
+        Valley pv = make_test_valley(160, 160);
+        pv.t_winter = GridF(160, 160, 2.f);
+        for (auto& g : pv.vegetation.d) g = kVConifer;
+        Settlement sp(share(pv), d, m49_types(), 5, p);
+        CHECK(sp.start(80, 80));
+        CHECK(sp.pine_ok(tb, sp.origin_x() + 10, sp.origin_y()));
+        // Tjærebredd tak: 3×3-hus trenger 1 tjære og får 1,4 × levetid
+        const int plain = make_sized(s, "tommerhus", s.origin_x() + 14, s.origin_y() + 8, 3, 3, 0, 0);
+        const int tarh = make_sized(s, "tommerhus", s.origin_x() + 14, s.origin_y() - 8, 3, 3, 0, kOptTar);
+        CHECK(plain >= 0 && tarh >= 0);
+        if (plain < 0 || tarh < 0) return;
+        CHECK(s.tar_need(s.buildings()[tarh]) == 1 && s.tar_need(s.buildings()[plain]) == 0);
+        CHECK(!s.tarred(s.buildings()[tarh]));
+        s.debug_add(store_of(s), Good::Tar, 3);
+        for (int t = 0; t < 3000 && !s.tarred(s.buildings()[tarh]); ++t) s.step();
+        CHECK(s.tarred(s.buildings()[tarh]));
+        const float ratio = s.life_years(s.buildings()[tarh]) / s.life_years(s.buildings()[plain]);
+        std::printf("tjære: levetid × %.2f\n", ratio);
+        CHECK(std::abs(ratio - 1.4f) < 1e-3f);
+        CHECK(s.books_ok());
+        const std::vector<uint8_t> bytes = s.save();
+        std::string err;
+        auto l = Settlement::load(mild_valley(), d, m49_types(), p, bytes.data(), bytes.size(), &err);
+        CHECK(l && l->state_hash() == s.state_hash() && l->tarred(l->buildings()[tarh]));
+    }
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -8880,6 +8985,7 @@ int main() {
     test_m46_goals();
     test_m47_fire();
     test_m48_stockfish();
+    test_m49_charcoal_tar();
     test_m45_more();
     test_manure_from_barn();
     test_manure_on_field();

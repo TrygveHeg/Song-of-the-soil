@@ -701,6 +701,8 @@ func resources_text() -> String:
 		text += "   Potatoes: %d" % st["poteter"]
 	if int(st.get("torrfisk", 0)) > 0:   # M48
 		text += "   Stockfish: %d" % st["torrfisk"]
+	if int(st.get("kull", 0)) > 0 or int(st.get("tjaere", 0)) > 0:   # M49
+		text += "   Charcoal: %d   Tar: %d" % [st.get("kull", 0), st.get("tjaere", 0)]
 	if int(ov.get("ore", 0)) > 0 or int(ov.get("iron", 0)) > 0:
 		text += "   Ore: %d   Iron: %d" % [st["myrmalm"], st["jern"]]
 	if int(ov.get("flax", 0)) > 0 or int(ov.get("clothes", 0)) > 0:
@@ -922,7 +924,7 @@ static func clothes_text(o: Dictionary) -> String:
 	return "Clothes: no (clothes in store make people get cold 30 % more slowly)"
 
 
-const GOOD_NAMES := {"korn": "Grain", "mel": "Flour", "tommer": "Timber", "bord": "Planks", "myrmalm": "Bog ore", "jern": "Iron", "lin": "Flax", "klaer": "Clothes", "ull": "Wool", "skinn": "Hides", "glass": "Glass", "ovn": "Stove", "slamaskin": "Mower", "poteter": "Potatoes", "torrfisk": "Stockfish"}
+const GOOD_NAMES := {"korn": "Grain", "mel": "Flour", "tommer": "Timber", "bord": "Planks", "myrmalm": "Bog ore", "jern": "Iron", "lin": "Flax", "klaer": "Clothes", "ull": "Wool", "skinn": "Hides", "glass": "Glass", "ovn": "Stove", "slamaskin": "Mower", "poteter": "Potatoes", "torrfisk": "Stockfish", "kull": "Charcoal", "tjaere": "Tar"}
 
 ## Kvernhus (M26), sagbruk (M27) og blesterovn (M28) i byggpanelet: kraften og farten, varen inne og det ferdige i stakken
 static func mill_lines(b: Dictionary) -> Array[String]:
@@ -934,7 +936,12 @@ static func mill_lines(b: Dictionary) -> Array[String]:
 		out.append("Water power: %.2f (%s at %d %% speed)%s" % [float(b["mill_power"]), verb,
 			roundi(float(b["mill_speed"]) * 100.0), ", the stream is frozen" if b["mill_frozen"] else ""])
 	out.append("%s inside: %d/%d" % [GOOD_NAMES.get(in_key, in_key), b["mill_in_stock"], b["mill_in_capacity"]])
+	if int(b.get("mill_extra_n", 0)) > 0:   # M49: kull i blesterovnen
+		var ex_key: String = b.get("mill_extra", "kull")
+		out.append("%s inside: %d (%d per batch)" % [GOOD_NAMES.get(ex_key, ex_key), int(b.get("mill_extra_stock", 0)), int(b["mill_extra_n"])])
 	out.append("%s in the stack: %d/%d" % [GOOD_NAMES.get(out_key, out_key), b["mill_stack"], b["mill_capacity"]])
+	if b.get("kiln_unattended", false):
+		out.append("Burning with nobody tending it!")
 	return out
 
 
@@ -1023,7 +1030,7 @@ func _on_demolish() -> void:
 const BUILD_CATEGORIES := [
 	["Homes and storage", ["lager", "tommerhus", "vaningshus", "vedskjul", "kornlave", "stabbur", "kirke", "skolestue", "tingstue"]],
 	["Food and animals", ["aker", "potetaker", "linaker", "slatteng", "hesje", "fjos", "sauefjos", "geitefjos", "grisehus", "stall", "seter", "fiskebu", "naust", "hjell", "jegerbu", "kvernhus"]],
-	["Raw materials", ["tommerhogst", "steinbrudd", "sagbruk", "malmgrop", "blesterovn", "smie", "vevstue", "utforskerbu", "skjerp"]],
+	["Raw materials", ["tommerhogst", "steinbrudd", "sagbruk", "kolmile", "tjarebrenneri", "malmgrop", "blesterovn", "smie", "vevstue", "utforskerbu", "skjerp"]],
 	["Travel and protection", ["bro", "flomvoll", "skredvoll", "bronn", "handelsbu"]],
 ]
 const BUILD_HELP := {
@@ -1038,6 +1045,8 @@ const BUILD_HELP := {
 	"smie": "The smith tends the iron tools, so they wear out half as fast. Needs stone.",
 	"skolestue": "Children who live within 40 tiles for half a year become handy when they grow up. Needs planks.",
 	"tingstue": "The assembly meets indoors: laws get 15 percentage points more support. Needs planks.",
+	"kolmile": "Charcoal kiln: 6 timber burn slowly into 4 charcoal over two days. The bloomery needs charcoal. Someone must tend the kiln – left alone for half a day, half the charcoal burns to ash.",
+	"tjarebrenneri": "Tar kiln: 5 timber become 1 tar in three days. Needs pine forest around it. Tar makes roofs last longer and boats catch more, and sells well.",
 	"hjell": "Drying rack: fish hung here in late winter dries in the wind into stockfish (2 fish make 1). Stockfish never rots and sells well. Needs open ground.",
 	"bronn": "Well: water close by when a house catches fire. Without water nearby, people can only beat the flames with spruce branches.",
 	"linaker": "Flax: sown and harvested like grain, but gives flax for the weaving house (6 per tile against 16 grain).",
@@ -1369,6 +1378,7 @@ const OPT_THRESHING := 1 << 20
 const OPT_DRYING := 1 << 21
 const OPT_GRAIN_RACK := 1 << 22
 const OPT_DECOR := 1 << 23
+const OPT_TAR := 1 << 24   # M49
 const PLAN_OPTIONS := [
 	[OPT_FOUNDATION, "Foundation", "The building stands on stone: lasts twice as long, and floods do half the damage."],
 	[OPT_STONE, "Stone walls", "Walls of stone instead of timber: little timber, much stone and more work. A foundation comes with it, and the building lasts three times as long."],
@@ -1392,6 +1402,7 @@ const PLAN_OPTIONS := [
 	[OPT_THRESHING, "Threshing barn", "In winter the grain is threshed indoors: 0.2 % more grain per day (6 timber)."],
 	[OPT_DRYING, "Drying loft", "The grain can be cut when 90 % ripe and dry indoors, so the frost takes less (8 timber)."],
 	[OPT_UPGRADE, "Upgrade", ""],
+	[OPT_TAR, "Tarred roof", "The roof is painted with tar when the building is finished: 1 tar per 10 roof tiles, and the building lasts 40 % longer."],
 	[OPT_DECOR, "Decoration and rose painting", "+1 mood for households within 12 tiles (at most +3 in all). Costs planks and work."],
 	[OPT_QUICK, "Quick building", "Half the work, but the building lasts only half as long."],
 ]
@@ -2007,10 +2018,10 @@ const PRIORITY_NAMES := ["Off", "Low", "Normal", "High"]
 
 ## Livshistorie: omtrentlig vekt per enhet (kg), for «tonn båret»
 const GOOD_KG := {"tommer": 150, "ved": 20, "korn": 25, "stein": 60, "hoy": 30, "ost": 5, "gras": 25, "fisk": 4,
-	"mel": 25, "bord": 15, "myrmalm": 40, "jern": 10, "kjott": 10, "lin": 8, "klaer": 3, "ull": 5, "skinn": 5, "poteter": 25, "torrfisk": 2}
+	"mel": 25, "bord": 15, "myrmalm": 40, "jern": 10, "kjott": 10, "lin": 8, "klaer": 3, "ull": 5, "skinn": 5, "poteter": 25, "torrfisk": 2, "kull": 8, "tjaere": 30}
 const GOOD_TITLES := {"tommer": "logs of timber", "ved": "armfuls of firewood", "korn": "sacks of grain", "stein": "stones",
 	"hoy": "loads of hay", "ost": "cheeses", "gras": "loads of grass", "fisk": "fish", "mel": "sacks of flour", "bord": "planks",
-	"myrmalm": "baskets of bog ore", "jern": "iron", "kjott": "meat", "lin": "flax", "klaer": "clothes", "ull": "wool", "skinn": "hides", "poteter": "sacks of potatoes", "torrfisk": "stockfish"}
+	"myrmalm": "baskets of bog ore", "jern": "iron", "kjott": "meat", "lin": "flax", "klaer": "clothes", "ull": "wool", "skinn": "hides", "poteter": "sacks of potatoes", "torrfisk": "stockfish", "kull": "baskets of charcoal", "tjaere": "barrels of tar"}
 
 
 ## Livshistorien (bygges i kode): overskrift, rullbart innhold og «Lukk»
@@ -2628,6 +2639,11 @@ func _update_building_panel() -> void:
 		lines.append_array(rack_lines(b, int(settlement.get_weather()["dry_streak"])))
 	if b.get("fish_rack", false) and b["state"] == "ferdig":   # M48
 		lines.append_array(stockfish_lines(b))
+	if int(b.get("tar_need", 0)) > 0 and b["state"] == "ferdig":   # M49
+		lines.append("Tarred roof (40 % longer life)" if int(b["tar"]) >= int(b["tar_need"])
+			else "Roof waiting for tar: %d/%d" % [int(b["tar"]), int(b["tar_need"])])
+	if b.get("boat", false) and b["state"] == "ferdig":
+		lines.append("Boats tarred this year: 20 % more fish" if b.get("boat_tarred", false) else "Boats not tarred (1 tar from store on day 1 gives 20 % more fish)")
 	if b.has("field") and b["meadow"]:
 		lines.append_array(meadow_lines(b, int(settlement.get_calendar()["day"])))
 	elif b.has("field"):

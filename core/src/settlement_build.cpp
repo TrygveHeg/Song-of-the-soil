@@ -85,6 +85,10 @@ void Settlement::remove_building(int id, bool collapsed, bool burned) {
     lost_[gi(t.quarry ? t.quarry_good : Good::Stone)] += b.stone_stack;   // M28
     lost_[gi(t.catch_good())] += b.fish_stack;   // M14, M29
     lost_[gi(Good::Fish)] += b.rack_fish;   // M48
+    if (t.mill) lost_[gi(t.mill_extra)] += b.mill_extra_stock;   // M49
+    b.mill_extra_stock = b.mill_extra_reserved = 0;
+    b.kiln_left = 0;
+    b.kiln_idle_from = -1;
     b.rack_fish = 0;
     b.rack_dry = 0;
     b.fish_stack = b.fish_stack_reserved = b.fish_reserved = 0;

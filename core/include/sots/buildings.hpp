@@ -20,9 +20,9 @@ enum BuildOption : int {
     kOptHayloft = 1 << 10, kOptBarnBridge = 1 << 11, kOptQuick = 1 << 12, kOptGallery = 1 << 13,
     kOptFireplace = 1 << 14, kOptLoft = 1 << 15, kOptPrivy = 1 << 16, kOptUpgrade = 1 << 17, kOptCalving = 1 << 18,
     kOptManurePit = 1 << 19, kOptThreshing = 1 << 20, kOptDryingLoft = 1 << 21, kOptGrainRack = 1 << 22,
-    kOptDecor = 1 << 23
+    kOptDecor = 1 << 23, kOptTar = 1 << 24   /* M49: tjærebredd tak */
 };
-constexpr int kOptAll = (1 << 24) - 1;
+constexpr int kOptAll = (1 << 25) - 1;
 constexpr int kOptBasic = kOptFoundation | kOptStone | kOptFloors | kOptManure | kOptPlanks;
 constexpr int kOptExtra = kOptAll & ~kOptBasic;   // lagres i Building::extra
 
@@ -88,6 +88,10 @@ struct BuildingType {
     bool mill_alt3 = false;         // M35: tar også mill_in3 (vevstua: skinn) når de to andre mangler
     Good mill_in3 = Good::Grain;
     bool mill_water = true;   // M28: blesterovnen har ikke vasshjul (står hvor som helst, går om vinteren)
+    Good mill_extra = Good::Timber;   // M49: tilleggsvare per batch (blesterovnen: kull), mill_extra_n stk.
+    int mill_extra_n = 0;
+    bool mill_tended = false;         // M49: kolmila – brenningen må passes, ellers går halve batchen tapt
+    bool pine = false;                // M49: tjærebrenneri – krever furuskog rundt
     bool graveyard = false;           // M23: gravplass – én grav per rute
     bool auto_place = false;          // M23: plasseres bare av bygda selv (ikke i byggemenyen, kan ikke rives)
     int guard = 0, guard_reach = 0;   // M19: voll – 1 verner mot flom, 2 mot skred, innen guard_reach ruter
@@ -130,8 +134,8 @@ struct BuildingType {
         if (meadow || field_crop != Good::Grain) o &= ~kOptGrainRack;
         if (upgrade.empty()) o &= ~kOptUpgrade;
         if (!(o & kOptManure)) o &= ~kOptManurePit;
-        if (roofed()) o |= kOptRoof | kOptDecor;
-        else o &= ~(kOptRoof | kOptDecor);
+        if (roofed()) o |= kOptRoof | kOptDecor | kOptTar;   // M49: tjærebredd for trebygg med tak
+        else o &= ~(kOptRoof | kOptDecor | kOptTar);
         if (work > 0) o |= kOptQuick;
         return o;
     }
@@ -228,7 +232,13 @@ struct Building {
     int fire_water = -1;    // M47: ruta folk henter vann ved (-1 = ikke vann i nærheten: granbar)
     int rack_fish = 0;      // M48: fisk på hjellen
     float rack_dry = 0;     // M48: tørkedager (snitt for fisken som henger)
-    int rack_in = 0, rack_out = 0;   // M48: fisk på vei opp / reservert til nedtaking (avledet)
+    int rack_in = 0, rack_out = 0;   // M48: fisk på vei opp / reservert til nedtaking (avledet, regnes om ved lasting)
+    int mill_extra_stock = 0, mill_extra_reserved = 0;   // M49: kull inne i blesterovnen (og på vei)
+    int kiln_left = 0;              // M49: tick igjen av en avbrutt brenning i mila
+    int64_t kiln_idle_from = -1;    // M49: mila brenner uten kølbrenner siden (-1 = nei)
+    int tar = 0, tar_reserved = 0;  // M49: tjære smurt på taket (og på vei)
+    bool boat_tarred = false;       // M49: naustets båter er tjærebredd i år
+    float boat_acc = 0;             // M49: brøkdelen av fangsten (tjærebredde båter tar 20 % mer)
     int milk_ready = 0, milk_reserved = 0, cheese_stack = 0, cheese_stack_reserved = 0, hungry_days = 0;
     // M10: hesje – gras på hesja er hay (og hay_reserved_in på vei), hay_reserved_out reservert for å bæres inn,
     // tørrhet 0–1, påbegynt råte, og om råten i denne regnperioden er meldt

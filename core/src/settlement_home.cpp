@@ -73,6 +73,25 @@ bool Settlement::job_install(int id) {
             return true;
         }
     }
+    // M49: tjære til tak med tjærebredd
+    const int s = nearest_store(a.x, a.y, Good::Tar, 0, true);
+    if (s < 0) return false;
+    Building& st = buildings_[s];
+    const int avail = st.stock[gi(Good::Tar)] - st.stock_reserved_out[gi(Good::Tar)];
+    for (Building& h : buildings_) {
+        if (avail <= 0) break;
+        if (h.state != BuildingState::Done) continue;
+        const int want = tar_need(h) - h.tar - h.tar_reserved;
+        if (want <= 0) continue;
+        const int n = std::min({want, avail, goods_[gi(Good::Tar)].carry});
+        const int tile = store_tile(st, a.x, a.y);
+        if (tile < 0 || access_tile(h, a.x, a.y) < 0) continue;
+        st.stock_reserved_out[gi(Good::Tar)] += n;
+        h.tar_reserved += n;
+        a.job = Job{JobKind::Install, tile, s, h.id, 0, 0, n, Good::Tar};
+        request_path(id, tile);
+        return true;
+    }
     return false;
 }
 

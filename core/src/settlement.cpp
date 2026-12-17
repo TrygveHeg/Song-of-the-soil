@@ -169,7 +169,7 @@ bool Settlement::can_place(int type, int x, int y, int w, int h, const TileMask*
                         t, x, y, w, h, home_region_, mask) &&
            field_ok(type, x, y, w, h, mask) && quarry_ok(type, x, y) && seter_ok(type, x, y, w, h) &&
            fishery_ok(type, x, y, w, h) && guard_ok(type, x, y, w, h) && mill_ok(type, x, y, w, h) &&
-           trade_ok(type, x, y, w, h) && fish_rack_ok(type, x, y, w, h);
+           trade_ok(type, x, y, w, h) && fish_rack_ok(type, x, y, w, h) && pine_ok(type, x, y, w, h);
 }
 
 bool Settlement::seter_ok(int type, int x, int y, int w, int h) const {
@@ -490,6 +490,7 @@ bool Settlement::warm_from_animals(const Building& house) const {
 float Settlement::life_years(const Building& b) const {
     float f = b.opt(kOptQuick) ? p_.quick_life : 1.f;   // M45: rask byggemåte og byttet tak
     if (b.opt(kOptRoof)) f *= turf(b) ? p_.turf_life : p_.shingle_life;
+    if (tarred(b)) f *= p_.tar_life;   // M49: tjærebredd tak
     return f * life_years_base(b);
 }
 
@@ -552,14 +553,18 @@ bool Settlement::type_available(int type) const {
 int Settlement::unavailable_options(int type) const {
     if (type < 0 || type >= static_cast<int>(types_.size())) return 0;
     const BuildingType& t = types_[type];
-    const bool stone = good_obtainable(Good::Stone), planks = good_obtainable(Good::Planks);
-    if (stone && planks) return 0;
+    const bool stone = good_obtainable(Good::Stone), planks = good_obtainable(Good::Planks), tar = good_obtainable(Good::Tar);
+    if (stone && planks && tar) return 0;
     const TileMask m;
     const BuildCost base = build_cost(type, t.w, t.h, 0, m);
     int out = 0;
-    for (int bit = 0; bit < 24; ++bit) {
+    for (int bit = 0; bit < 25; ++bit) {
         const int o = 1 << bit;
         if (!(t.allowed_options() & o)) continue;
+        if (o == kOptTar) {   // M49: tjære smøres på når bygget er ferdig
+            if (!tar) out |= o;
+            continue;
+        }
         const BuildCost c = build_cost(type, t.w, t.h, o, m);
         if ((!stone && c.stone > base.stone) || (!planks && c.planks > base.planks)) out |= o;
     }
@@ -631,6 +636,7 @@ int64_t Settlement::goods_in_world(Good g) const {
         if (b.type >= 0 && types_[b.type].mill) {   // M26: kvernhus, M27: sagbruk
             if (g == b.mill_in_good) n += b.mill_in_stock;   // M31: lin eller ull
             if (g == types_[b.type].mill_out) n += b.mill_stack;
+            if (g == types_[b.type].mill_extra) n += b.mill_extra_stock;   // M49: kull
         }
         if (g == Good::Planks) n += b.planks_delivered;   // M27
         if (b.type >= 0 && types_[b.type].field && types_[b.type].crop_good() == g) n += b.grain_stack;  // åker: korn, slåtteng: høy
@@ -1061,6 +1067,7 @@ void Settlement::step() {
     births_tick();
     burn_tick();
     fire_tick();   // M47
+    kiln_tick();   // M49
     update_needs();
     if (tick_ % p_.assign_interval == 0) assign_workers();
     for (size_t id = 0; id < agents_.size(); ++id) {
@@ -1099,6 +1106,11 @@ void Settlement::step() {
                 if (needs_[id].warmth >= p_.warm_up_done || cold() <= 0 || (fires_ > 0 && can_work(id) && needs_[id].warmth > p_.warm_up_at + 0.2f) ||   // M47
                     !household_heated(founders_.people[id].household))
                     end_job(i);
+            } else if (a.job.kind == JobKind::Grind && types_[buildings_[a.job.building].type].mill_tended && needs_urgent(i)) {
+                // M49: kølbrenneren går fra mila for å spise eller varme seg; mila brenner videre uten tilsyn
+                release_job(a);
+                set_idle(a);
+                a.wait = 0;
             } else {
                 a.job.ticks_left -= 1 + (happy_extra ? 1 : 0) + (tool_extra ? 1 : 0) + (dugnad_extra ? 1 : 0);   // aldri dobbelt finish_work
                 if (a.job.ticks_left <= 0) finish_work(i);
@@ -1240,6 +1252,10 @@ uint64_t Settlement::state_hash() const {
         mix(&b.condition, sizeof b.condition);   // M11
         mix(&b.fire, sizeof b.fire); mix(&b.fire_ticks, sizeof b.fire_ticks);   // M47
         mix(&b.rack_fish, sizeof b.rack_fish); mix(&b.rack_dry, sizeof b.rack_dry);   // M48
+        mix(&b.mill_extra_stock, sizeof b.mill_extra_stock); mix(&b.kiln_left, sizeof b.kiln_left);   // M49
+        mix(&b.kiln_idle_from, sizeof b.kiln_idle_from); mix(&b.tar, sizeof b.tar);
+        { const uint8_t bt = b.boat_tarred ? 1 : 0; mix(&bt, 1); }
+        mix(&b.boat_acc, sizeof b.boat_acc);
         mix(&b.grazed, sizeof b.grazed);         // M12
         mix(&b.rot_acc, sizeof b.rot_acc);
         mix(&b.hay_acc, sizeof b.hay_acc);

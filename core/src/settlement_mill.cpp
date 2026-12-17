@@ -89,8 +89,10 @@ bool Settlement::job_mill(int id, Building& b) {
     Agent& a = agents_[id];
     const BuildingType& t = types_[b.type];
     if (b.state != BuildingState::Done || mill_stopped(b)) return false;
+    const int ex = mill_extra_of(b);   // M49: kull i blesterovnen
     // 1. Male/sage: nok inne som ikke er under arbeid, og plass i stakken
     if (b.mill_in_stock - b.grind_reserved * t.mill_batch >= t.mill_batch &&
+        b.mill_extra_stock - b.grind_reserved * ex >= ex &&
         b.mill_stack + (b.grind_reserved + 1) * mill_yield_of(b) <= t.stack_capacity) {
         const int tile = access_tile(b, a.x, a.y);
         if (tile >= 0) {
@@ -100,15 +102,28 @@ bool Settlement::job_mill(int id, Building& b) {
             return true;
         }
     }
-    // 2. Hente varen fra nærmeste lager (en full bør, eller det som får plass)
+    // 2. Hente varen fra nærmeste lager (en full bør, eller det som får plass). M49: tilleggsvaren (kull) hentes
+    //    når den ligger etter hovedvaren i forholdet batch : ex
     const int room = t.mill_in_capacity - b.mill_in_stock - b.mill_in_reserved;
+    if (ex > 0) {
+        const int ex_room = ex * std::max(1, t.mill_in_capacity / std::max(1, t.mill_batch)) - b.mill_extra_stock - b.mill_extra_reserved;
+        const bool behind = static_cast<int64_t>(b.mill_extra_stock + b.mill_extra_reserved) * t.mill_batch <
+                            static_cast<int64_t>(b.mill_in_stock + b.mill_in_reserved) * ex;
+        if (ex_room > 0 && (behind || room <= 0) &&
+            fetch_to_mill(id, b, t.mill_extra, ex_room, &Building::mill_extra_reserved))
+            return true;
+    }
     if (room <= 0) return false;
     // M31: tom vevstue velger på nytt – lin om det finnes på lager, ellers ull
     if (t.mill_alt && b.mill_in_stock == 0 && b.mill_in_reserved == 0 && b.grind_reserved == 0)
         b.mill_in_good = stock_in_stores(t.mill_in) > 0 ? t.mill_in
                        : stock_in_stores(t.mill_in2) > 0 ? t.mill_in2
                        : t.mill_alt3 && stock_in_stores(t.mill_in3) > 0 ? t.mill_in3 : t.mill_in;   // M35: skinn sist
-    const Good want = b.mill_in_good;
+    return fetch_to_mill(id, b, b.mill_in_good, room, &Building::mill_in_reserved);
+}
+
+bool Settlement::fetch_to_mill(int id, Building& b, Good want, int room, int Building::*reserved) {
+    Agent& a = agents_[id];
     const int g = gi(want);
     const int s = nearest_store(a.x, a.y, want, 0, true);
     if (s < 0) return false;
@@ -117,7 +132,7 @@ bool Settlement::job_mill(int id, Building& b) {
     const int tile = n > 0 ? store_tile(st, a.x, a.y) : -1;
     if (tile < 0 || access_tile(b, a.x, a.y) < 0) return false;
     st.stock_reserved_out[g] += n;
-    b.mill_in_reserved += n;
+    b.*reserved += n;
     a.job = Job{JobKind::FetchToMill, tile, s, b.id, 0, 0, n, want};
     request_path(id, tile);
     return true;

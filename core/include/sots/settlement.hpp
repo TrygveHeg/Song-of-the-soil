@@ -221,7 +221,8 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  GoalReached = 49 /* M46: a = målets indeks */,
                                  FireStarted = 50 /* M47: a = bygg */, FireOut = 51 /* M47: a = bygg */,
                                  BurnedDown = 52 /* M47: a = bygg, b = døde */,
-                                 FishRotted = 53 /* M48: a = hjell, b = fisk */ };
+                                 FishRotted = 53 /* M48: a = hjell, b = fisk */,
+                                 KilnRuined = 54 /* M49: a = kolmile */ };
 
 // M39: handel per vare
 inline constexpr int kTradeOff = 0, kTradeSell = 1, kTradeBuy = 2;
@@ -351,6 +352,14 @@ struct SettlementParams {
     int rack_open_reach = 6;           // hjellen må stå på vind: andel åpne ruter innen så mange ruter
     float rack_open = 0.7f;
     float rack_food_days = 120.f;      // fisk henges bare når resten av maten rekker så mange dager
+    // M49 kolmile og tjære
+    bool iron_needs_charcoal = true;   // blesterovnen trenger kull (testene for M28 slår det av)
+    int kiln_idle_ticks = 33;          // en halv dag uten kølbrenner, så er halve batchen tapt
+    float tar_pine = 0.4f;             // tjærebrenneriet: andel barskog innen tar_reach ruter
+    int tar_reach = 15;
+    int tar_tiles = 10;                // 1 tjære per så mange ruter tak
+    float tar_life = 1.4f;             // levetid med tjærebredd tak
+    float boat_tar_catch = 1.2f;       // fangst med tjærebredde båter
     int decor_reach = 12, decor_max = 3;    // M45: pyntede bygg innen så mange ruter, høyst så mye humør
     float fireplace_smoke = 0.5f;           // M45: peis: røykstraffen (humør og heling) ganges med dette
     float mower_bonus = 1.0f;               // M42: slåmaskin med hest: slåtten går så mye raskere per maskin
@@ -827,6 +836,13 @@ public:
     bool hang_season() const;
     bool rack_ready(const Building& b) const;
     void debug_set_fish_rack(int building, int fish, float dry);
+    // M49 kolmile og tjære
+    int mill_extra_of(const Building& b) const;       // tilleggsvare per batch (0 = ingen)
+    float pine_share(int x, int y, int w, int h) const;
+    bool pine_ok(int type, int x, int y, int w = -1, int h = -1) const;
+    int tar_need(const Building& b) const;            // tjære taket trenger (0 uten tjærebredd)
+    bool tarred(const Building& b) const { return tar_need(b) > 0 && b.tar >= tar_need(b); }
+    void debug_set_iron_needs_charcoal(bool on) { p_.iron_needs_charcoal = on; }
     void debug_set_fire_reach(int r) { p_.fire_reach = r; }
     float restore_of(const Building& b) const;        // M11: tilstand per stokk = 2 / cost_timber(b)
     void debug_set_firewood(int building, int n);     // M11, bare for tester: ved i et hus (føres som produsert)
@@ -1056,6 +1072,10 @@ private:
     bool job_take_down_fish(int id);
     void arrive_fish_rack(int id);
     void release_fish_rack(const Job& j);
+    void rebuild_fish_rack_reservations();   // M48: rack_in/rack_out fra jobbene (etter lasting)
+    void kiln_tick();                // M49: mila som står ubemannet
+    void tar_day();                  // M49: dag 0 – naustene smører båtene
+    bool fetch_to_mill(int id, Building& b, Good g, int room, int Building::*reserved);
     Pcg32 fire_rng_{0, kFireSeq};    // M47 (lagres, hashes; seedes i konstruktøren)
     int fires_ = 0;                  // M47: bygg som brenner (avledet)
     bool goal_met(const Goal& g) const;

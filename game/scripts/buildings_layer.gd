@@ -31,6 +31,7 @@ const OPT_ROOF := 64           # M45: valgbitene (som i SotsSettlement)
 const OPT_FENCE := 128
 const OPT_GALLERY := 8192
 const OPT_DECOR := 1 << 23
+const OPT_TAR := 1 << 24   # M49
 const OPT_UPGRADE := 1 << 17
 const YARD := Color(0.47, 0.42, 0.30, 0.55)
 const SITE := Color(0.95, 0.88, 0.60, 0.95)
@@ -87,7 +88,8 @@ enum Item { TIMBER, FIREWOOD, GRAIN, STONE, HAY, CHEESE, FISH, COW, FLOUR, PLANK
 	HIDE, GOAT, PIG, HORSE,   # M35: skinn og tre nye dyr (kolonne 17–20)
 	GLASS, STOVE, MOWER,       # M42: kjøpte varer (kolonne 21–23)
 	POTATO,                    # M45: poteter (kolonne 24)
-	STOCKFISH }                # M48: tørrfisk (kolonne 25)
+	STOCKFISH,                 # M48: tørrfisk (kolonne 25)
+	CHARCOAL, TAR }            # M49: kull og tjære (kolonne 26–27)
 # Grafikk 5: lange bygg som sømløse striper (tools/blender/build_structures.py), 64 px per rute, 4 ruter langs lengden.
 # <navn>_ns: (bredde + 1) ruter bred, stripa til venstre; <navn>_ew: (bredde + 1) ruter høy, stripa øverst.
 const STRUCT_DIR := "res://assets/structures/"
@@ -247,6 +249,10 @@ func _draw_building(b: Dictionary) -> void:
 				_draw_bloomery(b, r)
 			"kornlave":
 				_draw_house(r, SHINGLE, WALL_DARK)
+			"kolmile":   # M49
+				_draw_kiln(b, r)
+			"tjarebrenneri":
+				_draw_tar_kiln(b, r)
 			"hjell":   # M48
 				_draw_fish_rack(b, r)
 			"bronn":   # M47: steinsatt brønn med vindebom
@@ -376,7 +382,8 @@ func _draw_store(b: Dictionary, r: Rect2) -> void:
 			["fisk", Item.FISH, 20], ["mel", Item.FLOUR, 100], ["bord", Item.PLANKS, 40], ["myrmalm", Item.ORE, 10],
 			["jern", Item.IRON, 20], ["kjott", Item.MEAT, 20], ["lin", Item.FLAX, 50], ["klaer", Item.CLOTHES, 20], ["ull", Item.WOOL, 30],
 			["skinn", Item.HIDE, 30], ["glass", Item.GLASS, 20], ["ovn", Item.STOVE, 2], ["slamaskin", Item.MOWER, 1],
-			["poteter", Item.POTATO, 50], ["torrfisk", Item.STOCKFISH, 30]]:
+			["poteter", Item.POTATO, 50], ["torrfisk", Item.STOCKFISH, 30],
+			["kull", Item.CHARCOAL, 30], ["tjaere", Item.TAR, 10]]:
 		var n: int = st.get(g[0], 0)
 		var full: int = g[2]
 		for i in ceili(n / float(full)):
@@ -425,6 +432,40 @@ func _draw_bloomery(b: Dictionary, r: Rect2) -> void:
 	if hot:
 		_draw_smoke(Rect2(c - Vector2(0.9, 0.0), Vector2(1, 1)))
 	draw_item(Item.IRON, Vector2(r.end.x + 0.05, r.end.y - 1.0), int(b.get("mill_stack", 0)), maxi(1, int(b.get("mill_capacity", 20))))
+
+
+const KILN_EARTH := Color(0.27, 0.22, 0.16)
+const KILN_TURF := Color(0.33, 0.38, 0.2)
+
+## M49: kolmile – en rund haug dekket med torv og jord; ryker når den brenner, rødt glimt når ingen passer den
+func _draw_kiln(b: Dictionary, r: Rect2) -> void:
+	var c := r.get_center()
+	var rad := minf(r.size.x, r.size.y) * 0.42
+	draw_circle(c + Vector2(0.12, 0.12), rad, ROOF_SHADOW)
+	draw_circle(c, rad, KILN_EARTH)
+	draw_circle(c - Vector2(0.15, 0.15), rad * 0.7, KILN_TURF)
+	for i in 6:   # vedkubbene som stikker fram ved foten
+		var a := i * TAU / 6.0 + 0.3
+		draw_line(c + Vector2(cos(a), sin(a)) * rad * 0.85, c + Vector2(cos(a), sin(a)) * rad * 1.05, WALL_DARK, 0.1)
+	var burning: bool = int(b.get("mill_in_stock", 0)) >= 6
+	if burning:
+		_draw_smoke(Rect2(c - Vector2(0.5, 0.9), Vector2(1, 1)))
+	if b.get("kiln_unattended", false):
+		draw_circle(c, 0.18, Color(0.95, 0.35, 0.08))
+	draw_item(Item.CHARCOAL, Vector2(r.end.x + 0.05, r.end.y - 1.0), int(b.get("mill_stack", 0)), maxi(1, int(b.get("mill_capacity", 24))))
+
+
+## M49: tjærebrenneri – en trakt (tjæredal) av stein i skråningen, med tønner ved siden av
+func _draw_tar_kiln(b: Dictionary, r: Rect2) -> void:
+	var c := r.get_center() - Vector2(0.3, 0.0)
+	var rad := minf(r.size.x, r.size.y) * 0.36
+	draw_circle(c + Vector2(0.1, 0.1), rad, ROOF_SHADOW)
+	draw_circle(c, rad, STONE_DARK)
+	draw_circle(c, rad * 0.72, Color(0.14, 0.1, 0.07))
+	if int(b.get("mill_in_stock", 0)) >= 5:
+		_draw_smoke(Rect2(c - Vector2(0.5, 0.9), Vector2(1, 1)))
+	draw_line(c + Vector2(rad * 0.7, 0.2), Vector2(r.end.x - 0.35, r.end.y - 0.5), PIT, 0.12)   # renna
+	draw_item(Item.TAR, Vector2(r.end.x - 0.95, r.end.y - 1.0), int(b.get("mill_stack", 0)), maxi(1, int(b.get("mill_capacity", 10))))
 
 
 ## Steinhaug: opptil ti små steiner i en rute

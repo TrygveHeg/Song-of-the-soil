@@ -130,7 +130,7 @@ void Settlement::release_job(Agent& a) {
         case JobKind::Install: {   // M42
             if (j.stage == 0) buildings_[j.building].stock_reserved_out[gi(j.good)] -= j.amount;
             Building& h = buildings_[j.dest_building];
-            (j.good == Good::Glass ? h.glass_reserved : h.stove_reserved) -= j.amount;
+            (j.good == Good::Glass ? h.glass_reserved : j.good == Good::Tar ? h.tar_reserved : h.stove_reserved) -= j.amount;   // M49
             break;
         }
         case JobKind::Restock:   // bare før hentingen; etterpå er det en vanlig levering
@@ -141,13 +141,24 @@ void Settlement::release_job(Agent& a) {
         case JobKind::TakeDownFish:
             release_fish_rack(j);
             break;
-        case JobKind::FetchToMill:   // M26
+        case JobKind::FetchToMill: {   // M26
             if (j.stage == 0) buildings_[j.building].stock_reserved_out[gi(j.good)] -= j.amount;
-            buildings_[j.dest_building].mill_in_reserved -= j.amount;
+            Building& m = buildings_[j.dest_building];
+            if (mill_extra_of(m) > 0 && j.good == types_[m.type].mill_extra) m.mill_extra_reserved -= j.amount;   // M49
+            else m.mill_in_reserved -= j.amount;
             break;
-        case JobKind::Grind:
-            --buildings_[j.building].grind_reserved;
+        }
+        case JobKind::Grind: {
+            Building& m = buildings_[j.building];
+            --m.grind_reserved;
+            // M49: mila brenner videre uten kølbrenneren – kommer ingen innen en halv dag, går halve batchen tapt
+            if (types_[m.type].mill_tended && a.state == AgentState::Working && j.ticks_left > 0 &&
+                m.state == BuildingState::Done) {
+                m.kiln_left = j.ticks_left;
+                m.kiln_idle_from = tick_;
+            }
             break;
+        }
         case JobKind::FetchHay:
             if (j.stage == 0) {
                 Building& s = buildings_[j.building];
@@ -734,6 +745,7 @@ void Settlement::arrive(int id) {
                 return;
             }
             if (j.good == Good::Glass) { h.glass_reserved -= j.amount; h.glass += a.carry; }
+            else if (j.good == Good::Tar) { h.tar_reserved -= j.amount; h.tar += a.carry; }   // M49
             else { h.stove_reserved -= j.amount; h.stove = true; }
             consumed_[gi(j.good)] += a.carry;
             a.carry = 0;
@@ -1027,8 +1039,13 @@ void Settlement::arrive(int id) {
                 return;
             }
             Building& m = buildings_[j.dest_building];
-            m.mill_in_reserved -= j.amount;
-            m.mill_in_stock += a.carry;
+            if (mill_extra_of(m) > 0 && j.good == types_[m.type].mill_extra) {   // M49: kull
+                m.mill_extra_reserved -= j.amount;
+                m.mill_extra_stock += a.carry;
+            } else {
+                m.mill_in_reserved -= j.amount;
+                m.mill_in_stock += a.carry;
+            }
             a.carry = 0;
             end_job(id);
             return;
@@ -1040,6 +1057,12 @@ void Settlement::arrive(int id) {
             const float speed = std::clamp(b.mill_power / p_.mill_power_ref, p_.mill_slowest, 1.f);
             j.ticks_left = static_cast<int>(std::lround(types_[b.type].mill_ticks / speed /
                                                         upgraded(b, types_[b.type].upgrade_speed)));   // M45
+            if (b.kiln_left > 0) {   // M49: en ny kølbrenner tar over brenningen
+                Building& k = buildings_[j.building];
+                j.ticks_left = k.kiln_left;
+                k.kiln_left = 0;
+                k.kiln_idle_from = -1;
+            }
             return;
         }
         case JobKind::Fish: {   // M14: «sterk» gjelder ikke fiske
@@ -1162,6 +1185,9 @@ void Settlement::finish_work(int id) {
         const BuildingType& t = types_[b.type];
         --b.grind_reserved;
         b.mill_in_stock -= t.mill_batch;
+        const int ex = mill_extra_of(b);   // M49: kull
+        b.mill_extra_stock -= ex;
+        consumed_[gi(t.mill_extra)] += ex;
         const int yield = mill_yield_of(b);   // M45: oppgangssag
         b.mill_stack += yield;
         consumed_[gi(b.mill_in_good)] += t.mill_batch;   // M31

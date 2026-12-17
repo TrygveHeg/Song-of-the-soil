@@ -117,7 +117,11 @@ int Settlement::boat_catch() const {
 
 void Settlement::boat_trip(Building& b) {
     const int cap = types_[b.type].stack_capacity;
-    const int n = std::max(1, std::min(boat_catch(), cap - b.fish_stack - b.fish_reserved));
+    // M49: tjærebredde båter tar boat_tar_catch ganger så mye (brøkdelen samles opp)
+    b.boat_acc += boat_catch() * (b.boat_tarred ? p_.boat_tar_catch : 1.f);
+    const int whole = static_cast<int>(b.boat_acc);
+    b.boat_acc -= whole;
+    const int n = std::max(1, std::min(whole, cap - b.fish_stack - b.fish_reserved));
     b.fish_stack += n;
     produced_[gi(Good::Fish)] += n;
     ++boat_trips_;
