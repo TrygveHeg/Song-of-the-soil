@@ -59,9 +59,13 @@ KEYS: dict[str, tuple[tuple[str, float], ...]] = {
     "shoulders_broad": (("torso-scale-horiz-incr", 1.0), ("torso-vshape-incr", 0.5)),
     "shoulders_narrow": (("torso-scale-horiz-decr", 1.0), ("torso-vshape-decr", 0.5)),
     # the whole body: measured against the base man, held at the eyes
-    "female": (("caucasian-female-young", 1.0),),
-    "child": (("caucasian-male-child", 1.0),),
-    "old": (("caucasian-male-old", 1.0),),
+    "male_baby": (("caucasian-male-baby", 1.0),),
+    "male_child": (("caucasian-male-child", 1.0),),
+    "male_old": (("caucasian-male-old", 1.0),),
+    "female_young": (("caucasian-female-young", 1.0),),
+    "female_baby": (("caucasian-female-baby", 1.0),),
+    "female_child": (("caucasian-female-child", 1.0),),
+    "female_old": (("caucasian-female-old", 1.0),),
     # moods (one at a time), a broken nose, and phase 3's blink and speech
     "smile": (("expression-mouth-corner-puller", 1.0), ("expression-eye-left-slit", 0.25),
               ("expression-eye-right-slit", 0.25)),
@@ -75,12 +79,15 @@ KEYS: dict[str, tuple[tuple[str, float], ...]] = {
              ("expression-mouth-retraction", 0.5)),
     "anger": (("expression-eyebrows-left-down", 1.0), ("expression-eyebrows-right-down", 1.0),
               ("expression-nose-compression", 0.6), ("expression-mouth-compression", 0.6)),
+    "grief": (("expression-eyebrows-left-inner-up", 1.0), ("expression-eyebrows-right-inner-up", 1.0),
+              ("expression-eye-left-closure", 0.22), ("expression-eye-right-closure", 0.22),
+              ("expression-mouth-depression", 0.8)),
     "broken_nose": (("nose-trans-in", 0.7), ("nose-hump-incr", 0.6)),
     "blink": (("expression-eye-left-closure", 1.0), ("expression-eye-right-closure", 1.0)),
     "mouth_open": (("expression-mouth-open", 1.0),),
 }
 #: keys measured against the base man and held at the eye line
-WHOLE_BODY = ("female", "child", "old")
+WHOLE_BODY = ("male_baby", "male_child", "male_old", "female_young", "female_baby", "female_child", "female_old")
 
 #: How much stronger a key is than MakeHuman's targets at weight 1. The card
 #: is about 2 mm a pixel, so a key is drawn at the limit of 5.2 (weight 1 is
@@ -93,7 +100,7 @@ GAIN: dict[str, float] = {
     "mouth_wide": 1.8, "mouth_small": 1.6, "lips_full": 2.0, "lips_thin": 3.0,
     "eyes_apart": 1.5, "eyes_close": 2.0, "eyes_large": 3.0, "eyes_small": 2.0,
     "brow_heavy": 0.8, "brow_light": 2.0, "face_lean": 1.6, "gaunt": 2.0,
-    "smile": 1.5, "frown": 1.5, "weary": 2.5, "fear": 2.6, "anger": 1.6, "broken_nose": 2.5,
+    "smile": 1.5, "frown": 1.5, "weary": 2.0, "grief": 1.7, "fear": 2.6, "anger": 1.6, "broken_nose": 2.5,
 }
 
 
@@ -191,6 +198,10 @@ class Bust:
     masks: dict[str, list[float]]
     #: where the face's parts are on the base man (Blender space, metres)
     marks: "Landmarks"
+    #: the whole base mesh, MakeHuman's own space: the base man, and per key (M58: clothes and hair are fitted to it)
+    body: list = None
+    bodies: dict = None
+    used: list = None               # the base mesh's index of each point of `verts`
 
 
 @dataclass
@@ -240,6 +251,8 @@ def bust(base: Base | None = None) -> Bust:
         return sum(math.dist(vs[i], c) for i in idx) / len(idx)
 
     joints = [sorted(base.groups.get(g, ())) for g in ("joint-l-eye", "joint-r-eye")]
+    # the eyeballs themselves: they shrink far less than the joints in a child
+    balls = [sorted(base.groups.get(g, ())) for g in ("helper-l-eye", "helper-r-eye")]
     # the lids round each eye: skin within 1.8 eye radii of its centre
     rims = []
     for idx in joints:
@@ -248,17 +261,17 @@ def bust(base: Base | None = None) -> Bust:
 
     def eye_centres(vs, by_lids=False):
         out = []
-        for idx, rim in zip(joints, rims):
-            c0, c = centre(man, idx), centre(vs, idx)
+        for idx, rim, ball in zip(joints, rims, balls):
+            c = centre(vs, idx)
             if by_lids:     # a key that sizes the eye moves the lids, not the joint
                 scale = spread(vs, rim, centre(vs, rim)) / spread(man, rim, centre(man, rim))
             else:
-                scale = spread(vs, idx, c) / spread(man, idx, c0)
+                scale = spread(vs, ball, centre(vs, ball)) / spread(man, ball, centre(man, ball))
             out.append((to_blender(c), max(0.6, min(1.6, scale))))
         return out
 
     eye_at = eye_line(man)
-    keys, eye_keys = {}, {}
+    keys, eye_keys, bodies = {}, {}, {}
     for key in KEYS:
         moved = apply(man, offsets(key))
         # a whole-body key (a woman, a child, an old man) moves the head with
@@ -266,6 +279,7 @@ def bust(base: Base | None = None) -> Bust:
         if key in WHOLE_BODY:
             shift = tuple(a - b for a, b in zip(eye_at, eye_line(moved)))
             moved = [(v[0] + shift[0], v[1] + shift[1], v[2] + shift[2]) for v in moved]
+        bodies[key] = moved
         keys[key] = [to_blender(moved[i]) for i in used]
         eye_keys[key] = eye_centres(moved, by_lids=key in EYE_SIZE_KEYS)
     eyes = [c for c, _ in eye_centres(man)]
@@ -279,7 +293,8 @@ def bust(base: Base | None = None) -> Bust:
     return Bust(
         verts=verts, faces=faces, shirt=shirt,
         keys=keys, eyes=eyes, eye_radius=EYE_RADIUS_DM * TO_METRES, eye_keys=eye_keys,
-        masks=masks(verts, eyes, mouth_z, covered), marks=landmarks(verts, eyes, mouth_z))
+        masks=masks(verts, eyes, mouth_z, covered), marks=landmarks(verts, eyes, mouth_z),
+        body=man, bodies=bodies, used=used)
 
 
 #: The skin's masks (Rumours PORTRAIT.md 5.4), in eye half-spacings from the

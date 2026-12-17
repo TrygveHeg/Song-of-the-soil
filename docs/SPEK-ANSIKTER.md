@@ -8,12 +8,19 @@ i Rumours, men raffinert videre. Designdokumentet (v0.74) har en kort oppføring
 **Plass i planen:** M58, men kan kodes før M46–M57: det berører ikke spillbalansen. Det bør komme **før M50
 Bygdebok** (boka viser portrettene), og det gir mest når M51 (sykdom, kopparr) og M47 (brannskader) finnes.
 
-**Status (17. desember 2026): fase 0 er ferdig og venter på Trygves godkjenning.** Arkene er `docs/portrettark_stor.jpg` og
-`docs/portrettark_kort.jpg` (øverst SotS, nederst Rumours, samme personer). Avvik fra teksten under:
-- Kravet til slektslikhet (3.4) er satt til < 0,8, ikke 0,6: med én av to alleler fra hver forelder er forventet
-  avstand mellom søsken √½ ≈ 0,71 av tilfeldige par. Målt: søsken 0,70, barn–forelder 0,71.
-- Studioet har ugjennomsiktig bakgrunn (lys gjennom huden virker ikke ellers); omrisset tas fra detaljmasken.
-- Fortsatt svakt, og planlagt i fase 1: håret leser som en hette (S1), fire- og tiåringen er for like (S4), klærne er Rumours'.
+**Status (17. desember 2026): fase 0 og 1 er ferdige.** Trygve så prøvearket og syntes bildene var bedre *før* malingen:
+**malefilteret og detaljmasken er droppet**, og portrettet er studiobildet slik det er, tegnet i minst dobbel størrelse og
+skalert ned. Arkene er `docs/portrettark_slekt.jpg` (en familie) og `docs/portrettark_folk.jpg` (aldre, skjegg og klær).
+Avvik fra teksten under (som ellers gjelder):
+- 3.4: kravet til slektslikhet er < 0,8, ikke 0,6: med én av to alleler fra hver forelder er forventet avstand mellom
+  søsken √½ ≈ 0,71 av tilfeldige par. Målt: søsken 0,70, barn–forelder 0,71.
+- 4.1: sju kroppsformer (baby, barn, voksen og gammel for hvert kjønn), glidende etter alder. De minste vises litt større.
+- 4.2 og 4.6: hår, bryn, vipper og klær er MakeHuman-deler (bare dem som selv er merket CC0) bundet til hodet, ikke hårkort
+  vi lager selv. Skjegget er huden tegnet i 24 lag med tverrsnitt av strå; skautet er eget.
+- 4.4: porer og rynker kommer fra hudteksturer for ung, middelaldrende og gammel, ikke bakte normalkart.
+- 5.2 og 5.3 (maling, tvilling, referansebilder) utgår. Prøvebenken er `tests/portrait_lab.gd`.
+- 5.4: portrettene ligger bare i minnet (høyst 400): et bilde tar 10–15 ms, så det er ikke raskere å lese PNG fra disk.
+- 5.5 (levende portrett) er flyttet til fase 2.
 
 ---
 

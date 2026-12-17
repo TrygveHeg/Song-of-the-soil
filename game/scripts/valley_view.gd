@@ -177,6 +177,11 @@ var float_button: Button                     # M56: hogsten fløter tømmeret
 var graves_button: Button                     # livshistorie: de gravlagte på gravplassen
 var refit_button: MenuButton                  # v0.86: bygg om (legg til valg)
 var _refit_bits: Array = []                   # valgbitene i refit_button-menyen
+var portraits: PortraitCache                 # M58: tegner og husker portrettene
+var portrait_panel: PortraitPanel            # M58: det store portrettet
+var portrait_picture: TextureRect            # M58: portrettet i personvinduet
+var portrait_text: Label                     # M58: beskrivelsen ved siden av det
+var _portrait_of: Array = []                 # [person, look_key]: beskrivelsen regnes bare ut når bildet endres
 var life_panel: PanelContainer                # livshistorie for én person (eller lista over graver)
 var _life_title: Label
 var _life_box: VBoxContainer
@@ -429,12 +434,13 @@ func _ready() -> void:
 	_make_goals_panel()   # M46
 	_make_book_panel()    # M50
 	_make_life_panel()
+	_make_portraits()     # M58
 	_make_demolish_dialog()
 	_make_plan_panel()
 	for p in [overview_panel, log_panel, priority_panel, family_tree_panel, trade_panel, ting_panel, goals_panel]:
 		_dock_left(p)
 	for p in [$UI/Panel, $UI/Person, $UI/Building, $UI/GameOver, $UI/FamilyTree, $UI/Pause, $UI/Overview, log_panel,
-			priority_panel, plan_panel, trade_panel, ting_panel, goals_panel, book_panel]:
+			priority_panel, plan_panel, trade_panel, ting_panel, goals_panel, book_panel, portrait_panel]:
 		UiDrag.make_draggable(p)
 	_update_info()
 	markers.queue_redraw()
@@ -773,6 +779,8 @@ static func _days(d: float) -> String:
 func _dock_left(panel: Control) -> void:
 	var w := panel.offset_right - panel.offset_left
 	panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	panel.grow_horizontal = Control.GROW_DIRECTION_END
+	panel.grow_vertical = Control.GROW_DIRECTION_END   # slektstreet vokser med portrettene
 	panel.offset_left = 346.0
 	panel.offset_top = 84.0   # under ressurslinja og varslene
 	panel.offset_right = 346.0 + w
@@ -2300,6 +2308,41 @@ func _make_life_panel() -> void:
 	UiDrag.make_draggable(life_panel)
 
 
+## M58: portrettet øverst i personvinduet med beskrivelsen ved siden av; klikk åpner det store portrettet
+func _make_portraits() -> void:
+	portraits = PortraitCache.new()
+	add_child(portraits)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	portrait_picture = TextureRect.new()
+	portrait_picture.custom_minimum_size = Vector2(128, 160)
+	portrait_picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	portrait_picture.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	portrait_picture.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	portrait_picture.mouse_filter = Control.MOUSE_FILTER_STOP
+	portrait_picture.tooltip_text = "Larger portrait"
+	portrait_picture.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			show_portrait(selected))
+	row.add_child(portrait_picture)
+	portrait_text = Label.new()
+	portrait_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	portrait_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	portrait_text.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	row.add_child(portrait_text)
+	person_text.get_parent().add_child(row)
+	person_text.get_parent().move_child(row, 0)
+	portrait_panel = PortraitPanel.new()
+	portrait_panel.portraits = portraits
+	portrait_panel.person_chosen.connect(func(id): select_person(id); show_portrait(id))
+	$UI.add_child(portrait_panel)
+	portrait_panel.position = Vector2(700, 90)
+
+
+func show_portrait(id: int) -> void:
+	portrait_panel.show_person(settlement, id)
+
+
 func _clear_life_box() -> void:
 	for c in _life_box.get_children():
 		_life_box.remove_child(c)
@@ -3213,6 +3256,8 @@ func advance(delta: float) -> void:
 func select_person(id: int) -> void:
 	selected = id
 	person_panel.visible = id >= 0
+	if id < 0 and portrait_panel != null:
+		portrait_panel.show_person(null, -1)
 	if id >= 0 and _selected_building >= 0:
 		select_building(-1)
 	_update_person_panel()
@@ -3383,6 +3428,13 @@ func _update_person_panel() -> void:
 		text += "\n" + "\n".join(mood_lines(p))
 	var first := text.find("\n")
 	person_title.text = text.substr(0, first)
+	var now := [selected, p["look_key"]]   # M58
+	if _portrait_of != now:
+		_portrait_of = now
+		portrait_text.text = settlement.describe_look(selected)
+		portraits.show_in(portrait_picture, &"texture", settlement.get_look(selected), Vector2i(128, 160))
+		if portrait_panel.visible and portrait_panel.person == selected:
+			show_portrait(selected)
 	person_text.text = text.substr(first + 1)
 
 
@@ -3719,7 +3771,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		match event.keycode:
 			KEY_ESCAPE:
-				if family_tree_panel.visible:
+				if portrait_panel.visible:
+					portrait_panel.show_person(null, -1)
+				elif family_tree_panel.visible:
 					show_family_tree(-1)
 				elif _plan_active:
 					discard_plan()
@@ -3892,8 +3946,13 @@ func show_family_tree(id: int) -> void:
 			var b := Button.new()
 			b.text = "%s%s" % [ref["name"], gone_mark(ref)]
 			b.focus_mode = Control.FOCUS_NONE
+			b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP   # M58
+			b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+			b.add_theme_font_size_override("font_size", 13)
+			portraits.show_in(b, &"icon", settlement.get_look(ref["id"]), PortraitPanel.SMALL)
 			if ref["id"] == id:
-				b.modulate = Color(1.0, 0.9, 0.3)
+				b.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))   # uten å farge portrettet
 			elif ref["dead"]:
 				b.modulate = Color(0.7, 0.7, 0.7)
 			var pid: int = ref["id"]

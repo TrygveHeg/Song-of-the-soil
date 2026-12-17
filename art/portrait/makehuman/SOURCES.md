@@ -14,6 +14,8 @@ these files are read by our own script (`tools/portrait/build_head.py`).
 | `targets/chin-width-{incr,decr}.target` | `makehuman/data/targets/chin/` |
 | `targets/nose-scale-vert-{incr,decr}.target` | `makehuman/data/targets/nose/` |
 
+**M58 fase 1 (2026-12-17):** `caucasian-{male,female}-baby`, `caucasian-female-{child,old}` from `macrodetails/`.
+
 **Phase 1 (2026-11-29):** the targets every shape key of PORTRAIT.md 5.2 is
 made of, fetched by `tools/portrait/fetch_makehuman.py` from the same place:
 `head/`, `chin/`, `cheek/`, `nose/`, `mouth/`, `eyes/`, `eyebrows/`, `ears/`,

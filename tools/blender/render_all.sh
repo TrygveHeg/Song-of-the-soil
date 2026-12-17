@@ -35,8 +35,7 @@ if [ "$what" = "tittel" ]; then
 fi
 # «portrett» (M58): hodet med formnøkler, og hår, skjegg og klær, fra MakeHumans CC0-filer i art/portrait/
 if [ "$what" = "portrett" ]; then
-  "$BLENDER" --background --factory-startup --python-exit-code 1 --python tools/blender/portrait_head.py -- \
-    --out game/portrait/models/head.glb || exit 1
-  "$BLENDER" --background --factory-startup --python-exit-code 1 --python tools/blender/portrait_wear.py -- \
-    --out game/portrait/models/wear || exit 1
+  "$BLENDER" --background --factory-startup --python-exit-code 1 --python tools/blender/build_portrait.py || exit 1
+  # Teksturene trenger MPFBs data-mappe (makehuman_system_assets_cc0): MPFB_DATA=... sh tools/blender/render_all.sh portrett
+  if [ -n "$MPFB_DATA" ]; then python tools/portrait/textures.py "$MPFB_DATA" || exit 1; fi
 fi

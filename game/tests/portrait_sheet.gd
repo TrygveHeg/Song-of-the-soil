@@ -1,5 +1,5 @@
 extends SceneTree
-## M58 fase 0: prøvearket – to foreldre, tre barn i ulik alder og én fra en annen region, som kort og stort portrett.
+## M58: prøvearket – to foreldre, tre barn i ulik alder og én fra en annen region, som kort og stort portrett.
 ## Trenger vindu (tegner på skjermkortet).
 ## Kjør: godot --path game --script res://tests/portrait_sheet.gd -- --out=<mappe>
 
@@ -88,7 +88,7 @@ func _run() -> void:
 			break
 	people.append(other.get_look_at_age(brown, 62.0))
 	for p in people:
-		_check((p["look"] as Dictionary).size() == 32, "look mangler verdier: %d" % (p["look"] as Dictionary).size())
+		_check((p["look"] as Dictionary).size() == 35, "look mangler verdier: %d" % (p["look"] as Dictionary).size())
 		p.erase("key")                      # 64 bit, ikke plass i JSON-tall
 		print(p["id"], " ", p["sex"], " ", p["age"], " ", p["region"], " hår ", p["look"].get("hair_dark"), " øyne ", p["look"].get("eye_dark"))
 	var f := FileAccess.open(out.path_join("looks.json"), FileAccess.WRITE)
@@ -99,16 +99,13 @@ func _run() -> void:
 	root.add_child(stage)
 	await process_frame
 	for k in people.size():
-		for step in ["", "raw", "mask"]:
-			stage.size = LARGE
-			var img: Image = await stage.render(people[k], step)
-			img.save_png(out.path_join("ny_%d_stor%s.png" % [k, "" if step == "" else "_" + step]))
-		stage.size = CARD
+		var img: Image = await stage.render(people[k], LARGE)
+		img.save_png(out.path_join("ny_%d_stor.png" % k))
 		var t0 := Time.get_ticks_usec()
-		var card: Image = await stage.render(people[k])
+		var card: Image = await stage.render(people[k], CARD)
 		print("kort ", k, ": ", (Time.get_ticks_usec() - t0) / 1000, " ms")
 		card.save_png(out.path_join("ny_%d_kort.png" % k))
-		var again: Image = await stage.render(people[k])
+		var again: Image = await stage.render(people[k], CARD)
 		_check(card.get_data() == again.get_data(), "samme look ga et annet bilde")
 	print("PORTRETTARK OK" if _fail == 0 else "PORTRETTARK FEILET")
 	quit(0 if _fail == 0 else 1)

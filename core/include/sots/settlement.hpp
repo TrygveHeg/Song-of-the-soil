@@ -910,6 +910,7 @@ public:
     // M58: utseendet (ren funksjon; alder < 0 = nå, for døde alderen ved døden)
     Look build_look(int id, double age = -1) const;
     double look_age(int id) const;
+    std::string describe_look(int id) const;           // på engelsk: hva som skiller personen fra bygda, og slektslikhet
     void debug_set_ice(bool on, int days);             // bare for tester: islegging (days = dager isen har ligget)
     void debug_set_snow(float cm) { snow_cm_ = cm; }   // bare for tester
     int debug_region_at(float x, float y) const { return region_at(x, y); }   // bare for tester

@@ -9956,7 +9956,7 @@ static void test_m58_looks() {
         for (const Person& p : b.people()) {
             CHECK(p.genome.looks.size() == d.looks.size());
             const Look l = b.build_look(p.id);
-            CHECK(l.values.size() == d.looks.size() + 6);
+            CHECK(l.values.size() == d.looks.size() + 9);
             if (p.sex == Sex::Female) CHECK(l.get("beard") == 0.f);
             if (p.mother < 0 || p.father < 0) continue;
             for (size_t k = 0; k < d.looks.size(); ++k) {
@@ -9968,6 +9968,47 @@ static void test_m58_looks() {
             }
         }
         CHECK(total > 100 && from > total * 0.97);
+        // Tilstand og klær, og en nøkkel som følger med
+        const Needs before = b.needs()[2];
+        Needs n = before;
+        n.mood = 0.5f; n.grief = 0; n.hunger = 0; n.warmth = 1; n.health = 1;
+        b.debug_set_needs(2, n);
+        const uint64_t calm = look_key(b.build_look(2));
+        CHECK(std::string(b.build_look(2).mood) == "neutral" && b.build_look(2).get("gaunt") == 0.f);
+        n.mood = 0.52f;
+        b.debug_set_needs(2, n);
+        CHECK(look_key(b.build_look(2)) == calm);      // små endringer gir ikke nytt bilde
+        n.mood = 0.8f;
+        b.debug_set_needs(2, n);
+        CHECK(std::string(b.build_look(2).mood) == "glad" && look_key(b.build_look(2)) != calm);
+        n.grief = 0.8f;
+        b.debug_set_needs(2, n);
+        CHECK(std::string(b.build_look(2).mood) == "grief");
+        n.grief = 0; n.hunger = 0.9f; n.health = 0.2f; n.warmth = 0.1f;
+        b.debug_set_needs(2, n);
+        CHECK(std::string(b.build_look(2).mood) == "weary" && b.build_look(2).get("gaunt") > 0.5f && b.build_look(2).get("cold") == 1.f);
+        CHECK(std::string(b.build_look(2, 30).mood) == "neutral" && b.build_look(2, 30).get("gaunt") == 0.f);
+        b.debug_set_needs(2, before);
+        const int64_t t0 = b.tick();
+        b.debug_set_tick(330LL * kTicksPerYear / 365);
+        CHECK(b.build_look(2).winter);
+        b.debug_set_tick(200LL * kTicksPerYear / 365);
+        CHECK(!b.build_look(2).winter && !b.build_look(2).wool && !b.build_look(2).leather);
+        b.debug_set_tick(t0);
+        const int hh = b.people()[2].household;
+        CHECK(b.build_look(2).farmer == (b.household_class(hh) == HouseholdClass::Farmer));
+        // Beskrivelsen: alltid en grunnsetning, og noen av barna ligner foreldrene
+        int like = 0, born = 0;
+        for (const Person& p : b.people()) {
+            const std::string t = b.describe_look(p.id);
+            CHECK((t.rfind("A ", 0) == 0 || t.rfind("An ", 0) == 0) && t.back() == '.' && t.find(" hair") != std::string::npos);
+            CHECK(t == b.describe_look(p.id));
+            if (p.mother < 0 || p.father < 0) continue;
+            ++born;
+            like += t.find("father's") != std::string::npos || t.find("mother's") != std::string::npos;
+        }
+        std::printf("beskrivelser: %d av %d barn ligner noen; «%s»\n", like, born, b.describe_look(static_cast<int>(b.people().size()) - 1).c_str());
+        CHECK(like * 4 > born && like < born + 1);
         // Lagring, og alder som bare endrer det alderen styrer
         const std::vector<uint8_t> bytes = b.save();
         std::string err;

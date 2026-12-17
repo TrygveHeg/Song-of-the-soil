@@ -122,12 +122,17 @@ float look_value(const LookLocus& l, const std::array<float, 2>& alleles);
 void draw_looks(const PeopleData& d, Genome& g, Pcg32& rng);
 void inherit_looks(Genome& child, const Genome& mother, const Genome& father, double mutation, Pcg32& rng);
 
-// M58: det portrettet får – uttrykte anlegg og avledede farger (hair_dark, hair_red, eye_dark, eye_green, freckles, grey)
+// M58: det portrettet får – uttrykte anlegg, avledede farger (hair_dark, hair_red, eye_dark, eye_green, freckles, grey) og
+// tilstanden nå (gaunt, cold, sick i faste trinn, så bildet ikke tegnes på nytt for hver lille endring)
 struct Look {
     std::vector<std::pair<std::string, float>> values;
     Sex sex = Sex::Male;
     double age = 0;      // leveår
     int region = -1;
+    const char* mood = "neutral";        // neutral, glad, grim, weary, grief
+    bool farmer = false;                 // bonde eller husmann (M40)
+    bool winter = false;
+    bool wool = false, leather = false;  // hva bygda har å kle seg i
     float get(const std::string& id, float missing = 0.5f) const;
 };
 uint64_t look_key(const Look& l);

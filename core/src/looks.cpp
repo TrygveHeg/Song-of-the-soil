@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
 
 namespace sots {
 
@@ -125,6 +126,139 @@ Look Settlement::build_look(int id, double age) const {
     // Fregner: anlegget, mer hos rødhårede; kommer i løpet av de første årene
     add("freckles", clamp01(1.4f * (out.get("freckling") - 0.3f) + 0.35f * red) * clamp01(static_cast<float>(out.age - 2.0) / 4.f));
     add("grey", clamp01(static_cast<float>(out.age - 40.0 + 15.0 * (out.get("greying") - 0.5f)) / 30.f));
+    // Tilstand og klær: bare for bildet av personen nå
+    const bool now = age < 0 && !p.dead && id < static_cast<int>(needs_.size());
+    float gaunt = p.stunted ? 0.3f : 0.f, cold_now = 0.f, sick = 0.f;
+    if (now) {
+        const Needs& n = needs_[id];
+        if (n.hunger > 0.6f) gaunt += 0.25f * std::floor((1.f - n.health) * 4.f + 0.5f);
+        cold_now = n.warmth < p_.warm_up_at ? 1.f : 0.f;
+        sick = sickness_of(id).kind != kSickNone ? 1.f : 0.f;
+        out.mood = n.grief > 0.3f ? "grief" : n.health < 0.5f || sick > 0.f ? "weary" : n.mood >= 0.7f ? "glad" : n.mood <= 0.3f ? "grim" : "neutral";
+    }
+    add("gaunt", clamp01(gaunt));
+    add("cold", cold_now);
+    add("sick", sick);
+    out.farmer = household_class(p.household) == HouseholdClass::Farmer;
+    out.winter = !p.dead && season() == Season::Winter;
+    out.wool = clothes_on_ || sheep_total() > 0;
+    out.leather = cows_total() + animals_total(Animal::Goat) > 0 || has_done(&BuildingType::hunt);
+    return out;
+}
+
+namespace {
+
+struct Feature { const char *id, *high, *low; int group; };   // group: bare ett trekk per del av ansiktet
+constexpr Feature kFeatures[] = {
+    {"face_width", "a broad face", "a narrow face", 0}, {"face_length", "a long face", "a short face", 0},
+    {"jaw", "a wide jaw", "a narrow jaw", 1}, {"chin", "a strong chin", "a weak chin", 1},
+    {"cheekbones", "high cheekbones", "flat cheeks", 2}, {"nose_length", "a long nose", "a short nose", 3},
+    {"nose_width", "a wide nose", "a thin nose", 3}, {"nose_bridge", "a hooked nose", "a snub nose", 3},
+    {"mouth_width", "a wide mouth", "a small mouth", 4}, {"lips", "full lips", "thin lips", 4},
+    {"eye_spacing", "wide-set eyes", "close-set eyes", 5}, {"eye_size", "large eyes", "small eyes", 5},
+    {"brow", "a heavy brow", "a light brow", 6}, {"ears", "large ears", "small ears", 7}};
+
+struct Kinship { const char* name; std::vector<const char*> ids; };
+const std::vector<Kinship>& kin_parts() {
+    static const std::vector<Kinship> k = {{"nose", {"nose_length", "nose_width", "nose_bridge"}},
+                                           {"eyes", {"eye_spacing", "eye_size", "eye_dark"}},
+                                           {"jaw", {"jaw", "chin"}}, {"mouth", {"mouth_width", "lips"}},
+                                           {"hair", {"hair_dark", "hair_red"}}};
+    return k;
+}
+
+double part_distance(const Look& a, const Look& b, const Kinship& part) {
+    double s = 0;
+    for (const char* id : part.ids) s += std::pow(a.get(id) - b.get(id), 2.0);
+    return std::sqrt(s / part.ids.size());
+}
+
+}  // namespace
+
+// «A tall woman with red hair, blue eyes and freckles. She has a hooked nose and full lips – and her father's chin.»
+std::string Settlement::describe_look(int id) const {
+    const Person& p = founders_.people[id];
+    const Look l = build_look(id);
+    if (l.values.empty()) return {};
+    const bool male = p.sex == Sex::Male;
+    auto join = [](const std::vector<std::string>& v) {
+        std::string s;
+        for (size_t k = 0; k < v.size(); ++k) s += (k == 0 ? "" : k + 1 == v.size() ? " and " : ", ") + v[k];
+        return s;
+    };
+    // Grunnsetningen: høyde eller bygning, alder, hår, øyne, fregner
+    auto spread = [&](const char* locus) {
+        for (const LookLocus& q : data_.looks)
+            if (q.id == locus) return std::max(0.05, static_cast<double>(q.std) / std::sqrt(2.0));
+        return 0.15;
+    };
+    std::vector<std::string> first;
+    if (l.age >= 14) {
+        const double tall = (l.get("height") - 0.5) / spread("height"), broad = (l.get("build") - 0.5) / spread("build");
+        if (std::abs(tall) >= 0.9) first.push_back(tall > 0 ? "tall" : "short");
+        if (std::abs(broad) >= 0.9) first.push_back(broad > 0 ? "sturdy" : "slender");
+        if (l.age >= 60) first.push_back("old");
+    }
+    std::string head;
+    for (size_t k = 0; k < first.size(); ++k) head += (k ? ", " : "") + first[k];
+    if (!head.empty()) head += " ";
+    head += l.age < 2 ? "baby" : l.age < 14 ? (male ? "boy" : "girl") : (male ? "man" : "woman");
+    const float grey = l.get("grey"), red = l.get("hair_red"), dark = l.get("hair_dark");
+    std::vector<std::string> with;
+    with.push_back(grey > 0.85f ? "white hair" : grey > 0.4f ? "greying hair" : red > 0.5f ? "red hair"
+                   : dark > 0.62f ? "dark hair" : dark < 0.32f ? "fair hair" : "brown hair");
+    with.push_back(l.get("eye_green") > 0.3f ? "green eyes" : l.get("eye_dark") > 0.5f ? "brown eyes" : "blue eyes");
+    if (l.get("freckles") > 0.45f) with.push_back("freckles");
+    std::string out = std::string(head.compare(0, 3, "old") == 0 ? "An " : "A ") + head + " with " + join(with) + ".";
+    // De to trekkene som skiller seg mest fra dem som lever i bygda
+    std::vector<Look> others;
+    for (const Person& q : founders_.people)
+        if (!q.dead && q.id != id) others.push_back(build_look(q.id));
+    struct Found { double z; const Feature* f; };
+    std::vector<Found> found;
+    for (const Feature& f : kFeatures) {
+        double mean = 0.5;
+        if (others.size() >= 5) {
+            mean = 0;
+            for (const Look& o : others) mean += o.get(f.id);
+            mean /= static_cast<double>(others.size());
+        }
+        found.push_back({(l.get(f.id) - mean) / spread(f.id), &f});
+    }
+    std::stable_sort(found.begin(), found.end(), [](const Found& a, const Found& b) { return std::abs(a.z) > std::abs(b.z); });
+    std::vector<std::string> traits;
+    std::vector<int> used;
+    for (const Found& f : found) {
+        if (std::abs(f.z) < 1.0 || traits.size() >= 2) break;
+        if (std::find(used.begin(), used.end(), f.f->group) != used.end()) continue;
+        used.push_back(f.f->group);
+        traits.push_back(f.z > 0 ? f.f->high : f.f->low);
+    }
+    // Hvem ligner han eller hun på? En del av ansiktet som er nær den ene i slekta og tydelig fra den andre
+    auto known = [&](int q) { return q >= 0 && q < static_cast<int>(founders_.people.size()); };
+    const char* his = male ? "his" : "her";
+    std::vector<std::string> kin;
+    auto compare = [&](int a, int b, const char* name_a, const char* name_b) {
+        if (!known(a) || !known(b)) return;
+        const Look la = build_look(a, 25), lb = build_look(b, 25), me = build_look(id, 25);
+        const Kinship* best[2] = {nullptr, nullptr};
+        double gap[2] = {0.12, 0.12};
+        for (const Kinship& k : kin_parts()) {
+            const double da = part_distance(me, la, k), db = part_distance(me, lb, k);
+            if (da < 0.1 && db - da > gap[0]) { gap[0] = db - da; best[0] = &k; }
+            if (db < 0.1 && da - db > gap[1]) { gap[1] = da - db; best[1] = &k; }
+        }
+        if (best[0]) kin.push_back(std::string(his) + " " + name_a + " " + best[0]->name);
+        if (best[1]) kin.push_back(std::string(his) + " " + name_b + " " + best[1]->name);
+    };
+    compare(p.father, p.mother, "father's", "mother's");
+    if (kin.empty() && known(p.father))
+        compare(founders_.people[p.father].father, founders_.people[p.father].mother, "grandfather's", "grandmother's");
+    if (kin.empty() && known(p.mother))
+        compare(founders_.people[p.mother].father, founders_.people[p.mother].mother, "grandfather's", "grandmother's");
+    const std::string who = male ? "He" : "She";
+    if (!traits.empty()) out += " " + who + " has " + join(traits) + ".";
+    if (!kin.empty()) out += " " + who + " has " + join(kin) + ".";
     return out;
 }
 
@@ -137,6 +271,8 @@ uint64_t look_key(const Look& l) {
     mix(static_cast<int>(l.sex));
     mix(l.region);
     mix(static_cast<int64_t>(std::floor(l.age * 4.0)));
+    for (const char* c = l.mood; *c; ++c) mix(*c);
+    mix(l.farmer | l.winter << 1 | l.wool << 2 | l.leather << 3);
     for (const auto& [k, v] : l.values) mix(std::lround(v * 100.f));
     return h;
 }

@@ -66,6 +66,7 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_mood_reasons", "id"), &SotsSettlement::get_mood_reasons);
     ClassDB::bind_method(D_METHOD("get_family_tree", "id"), &SotsSettlement::get_family_tree);
     ClassDB::bind_method(D_METHOD("get_look", "id"), &SotsSettlement::get_look);
+    ClassDB::bind_method(D_METHOD("describe_look", "id"), &SotsSettlement::describe_look);
     ClassDB::bind_method(D_METHOD("get_look_at_age", "id", "age"), &SotsSettlement::get_look_at_age);
     ClassDB::bind_method(D_METHOD("get_person_at", "x", "y", "radius"), &SotsSettlement::get_person_at);
     ClassDB::bind_method(D_METHOD("get_path", "id"), &SotsSettlement::get_path);
@@ -1241,6 +1242,11 @@ Dictionary SotsSettlement::get_family_tree(int id) const {
 
 Dictionary SotsSettlement::get_look(int id) const { return get_look_at_age(id, -1.0); }
 
+String SotsSettlement::describe_look(int id) const {
+    ERR_FAIL_COND_V_MSG(!ready() || id < 0 || id >= get_person_count(), String(), "SotsSettlement: ukjent person");
+    return String::utf8(sim_->describe_look(id).c_str());
+}
+
 Dictionary SotsSettlement::get_look_at_age(int id, double age) const {
     Dictionary d;
     ERR_FAIL_COND_V_MSG(!ready() || id < 0 || id >= get_person_count(), d, "SotsSettlement: ukjent person");
@@ -1252,6 +1258,13 @@ Dictionary SotsSettlement::get_look_at_age(int id, double age) const {
     d["age"] = l.age;
     d["region"] = l.region >= 0 ? String::utf8(sots::region_names()[l.region].c_str()) : String();
     d["look"] = look;
+    d["mood"] = String(l.mood);
+    Dictionary dress;
+    dress["farmer"] = l.farmer;
+    dress["winter"] = l.winter;
+    dress["wool"] = l.wool;
+    dress["leather"] = l.leather;
+    d["dress"] = dress;
     d["key"] = static_cast<int64_t>(sots::look_key(l));
     return d;
 }

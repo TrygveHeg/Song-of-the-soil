@@ -84,6 +84,7 @@ game/          Godot-prosjektet (åpne game/project.godot)
                  holiday_test.gd – sankthans og jul i klokka, høytidene i tinget (M55), headless
                  float_test.gd – lense ved elva, «Float the logs» på hogsten, stokker driver til lensa (M56), headless
                  ice_test.gd – is i værlinja og terrengshaderen (M57), headless
+                 portrait_test.gd – portrett, beskrivelse, stort portrett og slektstre (M58), headless
 prototype/     mapgen.py – Python-referanse for kartgeneratoren (fasit for formlene)
 tools/
   blender/       build_people.py (folkeatlas), build_ui.py (vindusramme og knapper),
@@ -93,7 +94,7 @@ tools/
                  trees_real.py (hengebjørk og gran med greinverk, nevertekstur med svarte bånd og lenticeller, bladknipper og nålekvister),
                  render_all.sh [folk|ui|bakke|trær|tak|varer|åker|bygg|tittel]
   sound/         build_sounds.py (alle lydene, numpy → game/assets/sound/)
-game/portrait/ portrettet (M58): portrait_rig.gd (look → formnøkler, farger, klær), portrait_stage.gd (studio, maske, maling),
+game/portrait/ portrettet (M58): portrait_rig.gd (look → formnøkler, farger, klær), portrait_stage.gd (studio),
                rig.json, studio.json, shadere, models/ (head.glb, wear/)
 art/portrait/  MakeHumans CC0-filer; tools/portrait/ leser dem, `render_all.sh portrett` bygger modellene
 docs/          designdokument.md, PORTING.md (arbeidsliste), STATUS.md (oppsummering),
@@ -187,7 +188,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M55 (høytider): ferdig – jul med juleøl, sankthans med bål, slåttegilde; fridager og humør, fattig jul.
 - M56 (fløting): ferdig – hogsten fløter tømmeret i vårflommen, stokkene driver nedover, lensa fanger dem.
 - M57 (vintervei): ferdig – is på innsjøer, små elver og myr, usikker is, isgang, slede med hest. M46–M57 er ferdige.
-- M58 (ansikter fra gener): fase 0 ferdig – utseendegener, portrettstudio og prøveark. **Trygve må godkjenne stilen før fase 1** (`docs/SPEK-ANSIKTER.md`).
+- M58 (ansikter fra gener): fase 0 og 1 ferdig – portrett med beskrivelse i personvinduet, stort portrett, slektstreet. Uten malefilter (Trygves valg). Fase 2 (spor av livet, levende portrett, kartfigurens farger, flere steder) gjenstår: `docs/SPEK-ANSIKTER.md`.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -590,9 +591,19 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `look_rng_` (`kLookSeq`, lagres, hashes; endrer aldri annen tilfeldighet), `draw_looks`/`inherit_looks`/`look_value`,
   `fill_looks(fixed)` (start, innflytting; fast per person for eldre lagringer), `build_look(id, age)` (ren funksjon), `look_key`.
   Extension: `get_look(id)`, `get_look_at_age(id, age)` (`look`, `sex`, `age`, `region`, `key`), personen har `look_key`.
-  GDScript: `PortraitStage.render(look, steg)` (await; steg "raw"/"mask" til feilsøking), `PortraitRig`. Studio og maske deler
-  `world_3d` (ikke `own_world_3d`, som lager en kopi); SSS krever ugjennomsiktig bakgrunn. Ark: `tests/portrait_sheet.gd -- --out=<mappe>`
-  (trenger vindu). Lagringsformat 51.
+  Lagringsformat 51.
+  M58 fase 1: `build_look` (alder < 0 = nå) har også `gaunt`/`cold`/`sick` i faste trinn, `mood` (neutral/glad/grim/weary/grief),
+  `farmer`/`winter`/`wool`/`leather`; `look_key` tar med alt, så nye felt må inn der. `describe_look(id)` (engelsk: grunnsetning,
+  to trekk mot bygdas snitt, slektslikhet). Extension: `get_look` har `mood` og `dress`, `describe_look`. Modellene:
+  `tools/blender/build_portrait.py [-- navn …]` (hode, delene i `art/portrait/assets/`, skjegg, skaut), teksturene
+  `tools/portrait/textures.py <mpfb/data>` (nøytrale: 0,4 lineært = snittet, shaderen ganger med 2,5 × fargen). Nye deler må
+  være merket CC0 i egen fil. `PortraitRig.wear()` velger hår og klær fra `rig.json` med fast hash av id; `cover` er planet et
+  hodeplagg dekker (håret over kuttes, skallen trekkes inn; skautets tall står også i build_portrait.py). Skjegget er én hudbit
+  tegnet i `BEARD_LAYERS` lag. GDScript: `PortraitStage.render(person, størrelse)` (await), `PortraitCache.show_in(mål, egenskap,
+  person, størrelse)` (kø, ett om gangen, ingenting headless), `PortraitPanel`, `valley_view.portraits/portrait_panel/
+  portrait_text/show_portrait(id)`. SSS krever ugjennomsiktig bakgrunn. Prøvebenk: `tests/portrait_lab.gd -- --out=<mappe>
+  [--only=beards]` og `tests/portrait_sheet.gd` (trenger vindu); test: `tests/portrait_test.gd` (headless, eller `-- --out=` for
+  skjermbilder).
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
   `kat:<nøkkel>` (`CATEGORY_COLORS`, navnene fra `overlay_names(o)`). `OverlayStyle.material(o, navn)` og `fill_legend(legend, o, navn)`.
   Kodelag må ha `hi` = antall kategorier − 1.
