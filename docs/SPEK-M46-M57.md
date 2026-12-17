@@ -303,6 +303,8 @@ Ingen angrep med trykk 0; vern 0,9 gir nær null; jakt senker trykket; trykket v
 
 ## M53 – Ferdigheter som øves
 
+*Ferdig (v0.83). Avvik: tempoet gis som ekstra tick (opptil en tredjedel ved nivå 100); ferdighetene vises som tall, ikke søyler; ved likt nivå får den nærmeste arbeidsplassen.*
+
 **Hvorfor:** Livshistorien teller allerede arbeidet; la det gjøre folk flinkere. (Pilar 4, 3)
 
 ### Regler

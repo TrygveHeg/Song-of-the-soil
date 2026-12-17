@@ -1033,6 +1033,12 @@ Dictionary SotsSettlement::get_life(int id) const {
             case sots::LifeKind::Workplace: text = String::utf8("Started work at ") + building_label(e.a); break;
             case sots::LifeKind::LostKin: text = String::utf8("Lost ") + name(e.a); break;
             case sots::LifeKind::Widowed: text = String::utf8("Widowed by the death of ") + name(e.a); break;
+            case sots::LifeKind::Skilled: {   // M53
+                static const char* kSkilled[] = {"woodcutter", "farmer", "builder", "craftsman", "hunter and fisher", "stockman"};
+                text = String::utf8(e.a % 100 >= 80 ? "Became a master " : "Became a skilled ") +
+                       String::utf8(kSkilled[std::clamp(e.a / 100, 0, 5)]);
+                break;
+            }
             case sots::LifeKind::Died:
                 text = String::utf8("Died of ") + String::utf8(kDeathCauses[std::clamp(e.a, 0, static_cast<int>(sizeof(kDeathCauses) / sizeof(kDeathCauses[0])) - 1)]);
                 break;
@@ -1087,6 +1093,11 @@ Dictionary SotsSettlement::get_person(int id) const {
     d["sex"] = p.sex == sots::Sex::Male ? "man" : "woman";
     d["age"] = sim_->life_age(id);
     d["pregnant"] = sim_->pregnant(id);
+    {   // M53: ferdighetene (0–100) i rekkefølgen hogst, jordbruk, bygging, håndverk, fangst, stell
+        PackedInt32Array sk;
+        for (int k = 0; k < sots::kSkillCount; ++k) sk.push_back(p.skills[k]);
+        d["skills"] = sk;
+    }
     {   // M51: sykdom
         static const char* kSick[] = {"", "a cold", "pneumonia", "dysentery", "the epidemic"};
         const sots::Sickness& k = sim_->sickness_of(id);

@@ -3079,12 +3079,26 @@ func _update_person_panel() -> void:
 		text += "Hunger: %s\nWarmth: %s\nHealth: %s\nWork:   %s\nDoing:  %s%s" % [
 			_bar(p["hunger"]), _bar(p["warmth"]), _bar(p["health"]), p["job"], p["task"],
 			"  → (%d, %d)" % [t.x, t.y] if p["state"] != "idle" else ""]
+		if p.has("skills"):   # M53
+			text += "\n" + skills_text(p["skills"])
 		if String(p.get("sick", "")) != "":   # M51
 			text += "\n" + sick_line(p)
 		text += "\n" + "\n".join(mood_lines(p))
 	var first := text.find("\n")
 	person_title.text = text.substr(0, first)
 	person_text.text = text.substr(first + 1)
+
+
+## M53: «Skills: wood 34, farm 12, build 20» og «craft 5, catch 0, stock 8» på neste linje (skrifta har ikke søyletegn)
+const SKILL_NAMES := ["Wood", "Farm", "Build", "Craft", "Catch", "Stock"]
+
+
+static func skills_text(sk: PackedInt32Array) -> String:
+	var parts: Array[String] = []
+	for k in mini(sk.size(), SKILL_NAMES.size()):
+		var lvl := sk[k]
+		parts.append("%s %d" % [SKILL_NAMES[k], lvl])
+	return "Skills: " + ", ".join(parts.slice(0, 3)) + "\n        " + ", ".join(parts.slice(3))
 
 
 ## M52: «Predators: wolf high, bear low – protection 30 %»

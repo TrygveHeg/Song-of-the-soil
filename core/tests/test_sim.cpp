@@ -9146,6 +9146,100 @@ static void test_m52_predators() {
     CHECK(l && l->state_hash() == s->state_hash() && std::fabs(l->wolf_pressure() - s->wolf_pressure()) < 1e-6f);
 }
 
+// M53: øving gir nivåer (avtakende); høyt nivå gir raskere arbeid; arv ved 15 år (og skolestua); den flinkeste får
+// arbeidsplassen; ferdighetene følger med lagringen
+static void test_m53_skills() {
+    PeopleData d = test_people_data();
+    SettlementParams p = calm_params(12);
+    auto s = std::make_unique<Settlement>(mild_valley(), d, m52_types(), 5, p);
+    CHECK(s->start(80, 80));
+    // Grunnleggerne får nivåer neste dag (uten tilfeldighet), likt i to bygder
+    auto s2 = std::make_unique<Settlement>(mild_valley(), d, m52_types(), 5, p);
+    CHECK(s2->start(80, 80));
+    s->skills_day(); s2->skills_day();   // ellers neste dag
+    int adults = 0, nonzero = 0;
+    for (const Person& pr : s->people()) {
+        if (!pr.came_of_age) continue;
+        ++adults;
+        for (int k = 0; k < kSkillCount; ++k) nonzero += pr.skills[k] > 0;
+        CHECK(pr.skills == s2->people()[pr.id].skills);
+    }
+    CHECK(adults > 0 && nonzero > 0);
+    // Øving: 10 poeng til nivå 1, så 11 til nivå 2
+    Person& a = s->debug_person(0);
+    a.skills.fill(0); a.skill_xp.fill(0);
+    for (int k = 0; k < 10; ++k) s->practice(0, kSkillFarm);
+    CHECK(a.skills[kSkillFarm] == 1);
+    for (int k = 0; k < 10; ++k) s->practice(0, kSkillFarm);
+    CHECK(a.skills[kSkillFarm] == 1);
+    s->practice(0, kSkillFarm);
+    CHECK(a.skills[kSkillFarm] == 2);
+    // Nivå 50 gir en linje i livshistorien
+    a.skills[kSkillFarm] = 49; a.skill_xp[kSkillFarm] = 58;
+    s->practice(0, kSkillFarm);
+    bool skilled = false;
+    for (const LifeEvent& e : s->life_log(0).events) skilled |= e.kind == LifeKind::Skilled && e.a == kSkillFarm * 100 + 50;
+    CHECK(a.skills[kSkillFarm] == 50 && skilled);
+    // Tempo: nivå 100 gir ca. 1/3 ekstra arbeid, nivå 50 1/5, nivå 0 ingenting
+    auto extra = [&](int lvl) {
+        s->debug_person(1).skills[kSkillWood] = static_cast<uint8_t>(lvl);
+        const int64_t t0 = s->tick();
+        int n = 0;
+        for (int t = 0; t < 3000; ++t) { s->debug_set_tick(t0 + t); n += s->skill_extra(1, JobKind::Fell); }
+        s->debug_set_tick(t0);
+        return n;
+    };
+    const int e0 = extra(0), e50 = extra(50), e100 = extra(100);
+    std::printf("ferdigheter: ekstra arbeid på 3000 tick – nivå 0: %d, 50: %d, 100: %d\n", e0, e50, e100);
+    CHECK(e0 == 0 && e50 == 600 && e100 == 1000);
+    // Hele kjeden: tømmerhogger med nivå 100 feller mer enn med nivå 0
+    auto felled = [&](int lvl) {
+        auto t = std::make_unique<Settlement>(share(forest_valley(160, 0.3, 8, 21)), d, m52_types(), 56, p);
+        CHECK(t->start(60, 60));
+        t->skills_day();
+        for (const Person& pr : t->people()) t->debug_person(pr.id).skills[kSkillWood] = static_cast<uint8_t>(lvl);
+        make_done(*t, "tommerhogst", 100, 100, 4);
+        for (int k = 0; k < 6000; ++k) t->step();
+        return t->timber_felled();
+    };
+    const int64_t f0 = felled(0), f100 = felled(100);
+    std::printf("ferdigheter: felte trær på 6000 tick – nivå 0: %lld, nivå 100: %lld\n", static_cast<long long>(f0),
+                static_cast<long long>(f100));
+    CHECK(f100 > f0);
+    // Arv: barnet får 25 % av den flinkeste forelderen; skolestua gir +10 i håndverk og bygging
+    const int child = 6;
+    Person& c = s->debug_person(child);
+    s->debug_person(2).skills.fill(0);
+    s->debug_person(3).skills.fill(0);
+    s->debug_person(2).skills[kSkillWood] = 80;
+    s->debug_person(3).skills[kSkillWood] = 40;
+    s->debug_person(3).skills[kSkillCraft] = 60;
+    c.mother = 2; c.father = 3; c.birth_tick = 1; c.came_of_age = false; c.school_days = 1 << 20;
+    s->debug_set_age(child, p.work_age_min + 0.1);
+    s->skills_day();
+    std::printf("ferdigheter: arv hogst %d, håndverk %d, bygging %d\n", c.skills[kSkillWood], c.skills[kSkillCraft], c.skills[kSkillBuild]);
+    CHECK(c.came_of_age && c.skills[kSkillWood] == 20 && c.skills[kSkillCraft] == 15 + 10 && c.skills[kSkillBuild] == 10);
+    // Arbeidsfordeling: den flinkeste i jordbruk får åkeren
+    int best = -1;
+    for (const Person& pr : s->people()) {
+        if (pr.dead || !s->can_work(pr.id)) continue;
+        s->debug_person(pr.id).skills[kSkillFarm] = 5;
+        if (best < 0 && pr.id > 4) best = pr.id;
+    }
+    CHECK(best >= 0);
+    s->debug_person(best).skills[kSkillFarm] = 90;
+    const int field = make_sized(*s, "aker", s->origin_x() + 14, s->origin_y() + 8, 4, 4, 1);
+    CHECK(field >= 0);
+    if (field < 0) return;
+    for (int t = 0; t < 200 && s->buildings()[field].workers.empty(); ++t) s->step();
+    CHECK(s->buildings()[field].workers.size() == 1 && s->buildings()[field].workers[0] == best);
+    // Lagring
+    const std::vector<uint8_t> bytes = s->save();
+    std::string err;
+    auto l = Settlement::load(mild_valley(), d, m52_types(), p, bytes.data(), bytes.size(), &err);
+    CHECK(l && l->state_hash() == s->state_hash() && l->people()[child].skills == c.skills);
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -9325,6 +9419,7 @@ int main() {
     test_m51_sickness();
     test_m51_balance();
     test_m52_predators();
+    test_m53_skills();
     test_m45_more();
     test_manure_from_barn();
     test_manure_on_field();

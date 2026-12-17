@@ -365,6 +365,7 @@ void Settlement::new_day() {
     trade_day();   // M39
     ting_day();    // M40
     school_day();  // M45
+    skills_day();  // M53
     const int d = day_of_year();
     if (d == 0 || d == 60 || d == 150 || d == 210)
         events_.push_back({tick_, EventKind::NewSeason, static_cast<int>(season()), 0});

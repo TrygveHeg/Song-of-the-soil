@@ -9,7 +9,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 44;  // M52: rovdyr
+constexpr uint32_t kSaveVersion = 45;  // M53: ferdigheter
 // 38: M46 mål og scenario
 // 37: v0.68: tomtas form (maske); v0.69: påbygg; M45: byggevalg
                                        // 33:  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
@@ -185,6 +185,8 @@ void put_person(ByteWriter& w, const Person& p) {
     w.i64(p.childhood_hunger_ticks);
     w.u8(p.stunted);
     w.i32(p.school_days);   // M45 (versjon 37)
+    for (int k = 0; k < kSkillCount; ++k) { w.u8(p.skills[k]); w.i32(p.skill_xp[k]); }   // M53 (versjon 45)
+    w.u8(p.came_of_age ? 1 : 0);
 }
 Person get_person(ByteReader& r) {
     Person p;
@@ -208,6 +210,13 @@ Person get_person(ByteReader& r) {
     p.childhood_hunger_ticks = r.i64();
     p.stunted = r.u8() != 0;
     if (g_file_version >= 37) p.school_days = r.i32();
+    if (g_file_version >= 45) {   // M53 (eldre lagringer: alle får grunnlaget sitt neste dag)
+        for (int k = 0; k < kSkillCount; ++k) {
+            p.skills[k] = std::min<uint8_t>(r.u8(), 100);
+            p.skill_xp[k] = static_cast<uint16_t>(std::clamp(r.i32(), 0, 1000));
+        }
+        p.came_of_age = r.u8() != 0;
+    }
     return p;
 }
 

@@ -476,6 +476,7 @@ void Settlement::build_tick(int id) {
     Building& b = buildings_[a.job.dest_building];
     if (b.state != BuildingState::Site) { end_job(id); return; }
     ++logs_[id].build_ticks;   // livshistorie
+    if (logs_[id].build_ticks % p_.skill_build_ticks == 0) practice(id, kSkillBuild);   // M53
     ++b.work_done;
     if (has_trait(id, t_handy_) && (tick_ + id) % p_.handy_every == 0 && b.work_done < work_of(b)) ++b.work_done;
     check_complete(b);
@@ -1122,6 +1123,7 @@ void Settlement::finish_work(int id) {
     Agent& a = agents_[id];
     Job& j = a.job;
     ++logs_[id].done[static_cast<int>(j.kind)];   // livshistorie
+    practice(id, skill_of_job(j.kind));            // M53
     if (j.kind == JobKind::FightFire) { finish_fire(id); end_job(id); return; }   // M47
     if (j.kind == JobKind::Clear && object_kind(objects_[j.target]) == kOBoulder) {
         // M8: steinblokk på et steinbrudds tomt: borte, gir ingenting
@@ -1279,15 +1281,17 @@ void Settlement::assign_workers() {
         // For få: nærmeste arbeidsføre uten arbeidsplass. En arbeidsfolk-jobb avbrytes (som i SoS); den som
         // spiser eller varmer seg, får være i fred. Det hun bærer, leverer hun først.
         const float cx = b.x + b.w * 0.5f, cy = b.y + b.h * 0.5f;
+        const int skill = skill_of_building(types_[b.type]);   // M53: den flinkeste først, så den nærmeste
         while (static_cast<int>(b.workers.size()) < b.workers_wanted) {
-            int best = -1;
+            int best = -1, best_lvl = -1;
             float best_d = 0;
             for (size_t k = 0; k < agents_.size(); ++k) {
                 const Agent& a = agents_[k];
                 if (workplace_[k] >= 0 || a.job.kind == JobKind::Eat || a.job.kind == JobKind::WarmUp) continue;
                 if (!can_work(static_cast<int>(k))) continue;
+                const int lvl = skill >= 0 ? founders_.people[k].skills[skill] : 0;
                 float dx = a.x - cx, dy = a.y - cy, d = dx * dx + dy * dy;
-                if (best < 0 || d < best_d) { best = static_cast<int>(k); best_d = d; }
+                if (best < 0 || lvl > best_lvl || (lvl == best_lvl && d < best_d)) { best = static_cast<int>(k); best_d = d; best_lvl = lvl; }
             }
             if (best < 0) break;
             workplace_[best] = b.id;

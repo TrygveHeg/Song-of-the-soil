@@ -52,13 +52,15 @@ enum class JobKind : uint8_t { None, Deliver, PickupGround, Fell, HaulToSite, Bu
                                HangFish /* M48: building = kilden, dest_building = hjellen */,
                                TakeDownFish /* M48: dest_building = hjellen */ };
 inline constexpr int kJobKindCount = static_cast<int>(JobKind::TakeDownFish) + 1;
+int skill_of_job(JobKind k);   // M53: ferdigheten arbeidet øver (-1 = ingen)
 
 // Livshistorie (spilletest, Trygves ønske): tellere og hendelser per person. Bare for visning – påvirker ikke
 // simuleringen og hashes ikke, men lagres.
 enum class LifeKind : uint8_t { Arrived = 0 /* grunnlegger */, Born = 1 /* a = mor */, Married = 2 /* a = partner */,
                                 Child = 3 /* a = barnet */, Workplace = 4 /* a = bygg */, LostKin = 5 /* a = den døde */,
                                 Died = 6 /* a = DeathCause */, Funeral = 7 /* a = følget */, Emigrated = 8,
-                                Immigrated = 9, Widowed = 10 /* a = partneren */ };
+                                Immigrated = 9, Widowed = 10 /* a = partneren */,
+                                Skilled = 11 /* M53: a = ferdighet × 100 + nivå (50 eller 80) */ };
 struct LifeEvent { int64_t tick = 0; LifeKind kind = LifeKind::Arrived; int32_t a = -1; };
 struct PersonLog {
     std::array<int32_t, kJobKindCount> done{};   // fullførte arbeidsøkter per JobKind (finish_work)
@@ -385,6 +387,9 @@ struct SettlementParams {
     int healer_reach = 60;
     float healer_severity = 0.7f, healer_speed = 1.3f;
     int mood_sick = -5;
+    // M53: ferdigheter
+    float skill_speed = 0.4f;          // arbeidstempo × (1 + skill_speed × nivå / 100)
+    int skill_inherit = 25, skill_school = 10, skill_build_ticks = 60;   // arv i prosent, skolestua, byggetick per øving
     // M52: rovdyr
     bool predators = true;             // av i testenes no_needs_params og barn_params
     float predator_summer = 0.02f, predator_winter = 0.003f;   // angrep per dag × trykk × (1 − vern)
@@ -819,6 +824,11 @@ public:
 
     // Arbeid
     int workplace(int person) const { return workplace_[person]; }   // bygg-id eller -1
+    int skill_of_building(const BuildingType& t) const;             // M53: -1 = ingen
+    bool skill_extra(int id, JobKind k) const;                      // M53: ekstra arbeid denne ticken
+    void practice(int id, int skill);                               // M53: ett poeng øving
+    void skills_day();                                              // M53 (public for testene)
+    Person& debug_person(int id) { return founders_.people[id]; }   // bare for tester
     float wolf_pressure() const { return wolf_pressure_; }          // M52
     float bear_pressure() const { return bear_pressure_; }
     float wolf_base() const { return wolf_base_; }

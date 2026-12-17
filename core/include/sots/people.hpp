@@ -47,6 +47,10 @@ inline constexpr uint8_t kGeneRanked = 2;      // utseende: det laveste anlegget
 
 struct Genome { std::vector<std::array<uint8_t, 2>> genes; };  // to alleler per gen, én fra hver forelder
 
+// M53: seks ferdigheter som øves
+enum SkillKind : int { kSkillWood = 0, kSkillFarm = 1, kSkillBuild = 2, kSkillCraft = 3, kSkillCatch = 4, kSkillHusbandry = 5,
+                       kSkillCount = 6 };
+
 struct Person {
     int id = -1;
     std::string first_name, patronym;
@@ -65,6 +69,9 @@ struct Person {
     int64_t childhood_hunger_ticks = 0;   // tick med sterk sult før 15 år (samlet)
     bool stunted = false;                 // sultet i oppveksten: sterk og frisk kommer ikke til uttrykk
     int school_days = 0;                  // M45: dager som barn nær en skolestue
+    std::array<uint8_t, kSkillCount> skills{};     // M53: 0–100
+    std::array<uint16_t, kSkillCount> skill_xp{};  // M53: øving mot neste nivå (10 + nivå)
+    bool came_of_age = false;             // M53: har fått arv og grunnlag som voksen
 };
 
 struct Household {

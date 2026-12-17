@@ -1105,6 +1105,7 @@ void Settlement::step() {
             // M40: dugnad – bygging, reparasjon og rydding går raskere (eget mønster)
             const bool dugnad_extra = policy_ == Policy::Dugnad && (tick_ + i + 5) % p_.dugnad_every == 0 &&
                                       (a.job.kind == JobKind::Build || a.job.kind == JobKind::Repair || a.job.kind == JobKind::Clear);
+            const bool skilled_extra = paced && skill_extra(i, a.job.kind);   // M53: øvd arbeid går raskere
             if (sad_skip) {
                 // hun står og henger med hodet
             } else if (a.job.kind == JobKind::Build) {
@@ -1112,6 +1113,7 @@ void Settlement::step() {
                 if (happy_extra && a.state == AgentState::Working && a.job.kind == JobKind::Build) build_tick(i);
                 if (tool_extra && a.state == AgentState::Working && a.job.kind == JobKind::Build) build_tick(i);
                 if (dugnad_extra && a.state == AgentState::Working && a.job.kind == JobKind::Build) build_tick(i);
+                if (skilled_extra && a.state == AgentState::Working && a.job.kind == JobKind::Build) build_tick(i);
             } else if (a.job.kind == JobKind::WarmUp) {
                 if (needs_[id].warmth >= p_.warm_up_done || cold() <= 0 || (fires_ > 0 && can_work(id) && needs_[id].warmth > p_.warm_up_at + 0.2f) ||   // M47
                     !household_heated(founders_.people[id].household))
@@ -1122,7 +1124,8 @@ void Settlement::step() {
                 set_idle(a);
                 a.wait = 0;
             } else {
-                a.job.ticks_left -= 1 + (happy_extra ? 1 : 0) + (tool_extra ? 1 : 0) + (dugnad_extra ? 1 : 0);   // aldri dobbelt finish_work
+                a.job.ticks_left -= 1 + (happy_extra ? 1 : 0) + (tool_extra ? 1 : 0) + (dugnad_extra ? 1 : 0) +
+                                    (skilled_extra ? 1 : 0);   // aldri dobbelt finish_work
                 if (a.job.ticks_left <= 0) finish_work(i);
             }
         }
@@ -1226,6 +1229,8 @@ uint64_t Settlement::state_hash() const {
         mix(&p.childhood_hunger_ticks, sizeof p.childhood_hunger_ticks);
         mix(&p.stunted, sizeof p.stunted);
         mix(&p.school_days, sizeof p.school_days);   // M45
+        mix(p.skills.data(), p.skills.size()); mix(p.skill_xp.data(), p.skill_xp.size() * 2);   // M53
+        mix(&p.came_of_age, sizeof p.came_of_age);
         for (int t : p.traits) mix(&t, sizeof t);
     }
     for (int w : workplace_) mix(&w, sizeof w);
