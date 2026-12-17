@@ -114,6 +114,9 @@ public:
     Dictionary get_trade() const;                           // M39: {relation, credit, visits, post, next_day, goods: [...]}
     void set_trade(int good, int mode, int level);          // M39: 0 av, 1 selg over nivået, 2 kjøp opp til nivået
     Array get_goals() const;                                // M46: [{id, name, kind, target, value, done, tick, progress}]
+    Array get_chronicle() const;                            // M50: [{tick, year, day, kind, a, b}]
+    Array get_roster() const;                               // M50: alle som har bodd i bygda, lett (til bygdeboka)
+    String farm_name_of(int building) const;                // M50: «Øvre Haugen» (tom = ikke et hus)
     String get_scenario_id() const;
     Dictionary get_politics() const;                        // M40: {policy, policy_name, support, ting_day, church, farmers, cottars, …}
     bool was_rebased() const;                               // lastet i en dal som lages annerledes nå
@@ -151,6 +154,8 @@ private:
     std::vector<PackedStringArray> gene_phenotypes_;  // M32: utseendet per anlegg for rangerte gener
     String load_error_;
     Dictionary goal_names_;   // M46: målets id → navn (fra data["goals"])
+    std::vector<PackedStringArray> farm_names_;   // M50: gårdsnavn per slag (ved vann, i li, høyt, flatt, ellers)
+    PackedStringArray farm_prefixes_;
     void apply_goals(const Dictionary& data);           // M46: data["goals"] inn i bygda (beholder det som er nådd)
     static void apply_scenario(const Dictionary& data, sots::SettlementParams& p, const std::vector<sots::GoodType>& goods);
 };

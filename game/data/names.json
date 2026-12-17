@@ -190,5 +190,13 @@
   "Valborg",
   "Åslaug",
   "Øydis"
- ]
+ ],
+ "farms": {
+  "water": ["Vik", "Strand", "Nes", "Sjøtun"],
+  "slope": ["Li", "Bakken", "Brekke", "Kleiva"],
+  "high": ["Haugen", "Rud", "Lia", "Høgda"],
+  "flat": ["Moen", "Vollen", "Jordet", "Sletta"],
+  "other": ["Tun", "Gard", "Bøen"]
+ },
+ "farm_prefixes": ["", "Øvre", "Nedre", "Søndre", "Nordre", "Vestre", "Østre"]
 }

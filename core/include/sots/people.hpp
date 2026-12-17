@@ -35,6 +35,8 @@ struct PeopleData {
     std::vector<std::vector<float>> gene_freq;
     std::vector<std::vector<std::vector<float>>> gene_region_freq;
     int region = -1;
+    // M50: antall gårdsnavn per slag (ved vann, i li, høyt, flatt, ellers), fra names.json «farms»
+    std::array<int, 5> farm_counts{3, 3, 3, 3, 2};
 };
 
 // M32: hvordan et gen uttrykkes

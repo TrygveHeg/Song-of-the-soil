@@ -222,7 +222,9 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  FireStarted = 50 /* M47: a = bygg */, FireOut = 51 /* M47: a = bygg */,
                                  BurnedDown = 52 /* M47: a = bygg, b = døde */,
                                  FishRotted = 53 /* M48: a = hjell, b = fisk */,
-                                 KilnRuined = 54 /* M49: a = kolmile */ };
+                                 KilnRuined = 54 /* M49: a = kolmile */,
+                                 Founded = 55 /* M50, bare i krøniken: a = personer, b = husstander */,
+                                 BuildingDone = 56 /* M50, bare i krøniken: a = bygg, b = type (første av typen, alle hus) */ };
 
 // M39: handel per vare
 inline constexpr int kTradeOff = 0, kTradeSell = 1, kTradeBuy = 2;
@@ -353,6 +355,7 @@ struct SettlementParams {
     float rack_open = 0.7f;
     float rack_food_days = 120.f;      // fisk henges bare når resten av maten rekker så mange dager
     // M49 kolmile og tjære
+    int chronicle_cap = 20000;         // M50: krønikens tak (vanlige hendelser kuttes først)
     bool iron_needs_charcoal = true;   // blesterovnen trenger kull (testene for M28 slår det av)
     int kiln_idle_ticks = 33;          // en halv dag uten kølbrenner, så er halve batchen tapt
     float tar_pine = 0.4f;             // tjærebrenneriet: andel barskog innen tar_reach ruter
@@ -843,6 +846,13 @@ public:
     int tar_need(const Building& b) const;            // tjære taket trenger (0 uten tjærebredd)
     bool tarred(const Building& b) const { return tar_need(b) > 0 && b.tar >= tar_need(b); }
     void debug_set_iron_needs_charcoal(bool on) { p_.iron_needs_charcoal = on; }
+    // M50 bygdebok: varig krønike og gårdsnavn
+    const std::vector<Event>& chronicle() const { return chronicle_; }
+    static bool chronicle_kind(EventKind k);
+    static bool chronicle_protected(EventKind k);   // kuttes aldri (grunnleggelse, dødsfall, mål)
+    void debug_set_chronicle_cap(int n) { p_.chronicle_cap = n; }
+    void debug_chronicle_add(EventKind k, int a, int b) { chronicle_add({tick_, k, a, b}); }
+    int farm_category(int x, int y, int w, int h) const;   // 0 ved vann, 1 i li, 2 høyt, 3 flatt, 4 ellers
     void debug_set_fire_reach(int r) { p_.fire_reach = r; }
     float restore_of(const Building& b) const;        // M11: tilstand per stokk = 2 / cost_timber(b)
     void debug_set_firewood(int building, int n);     // M11, bare for tester: ved i et hus (føres som produsert)
@@ -1075,6 +1085,11 @@ private:
     void rebuild_fish_rack_reservations();   // M48: rack_in/rack_out fra jobbene (etter lasting)
     void kiln_tick();                // M49: mila som står ubemannet
     void tar_day();                  // M49: dag 0 – naustene smører båtene
+    std::vector<Event> chronicle_;   // M50 (lagres, hashes ikke)
+    size_t chronicle_seen_ = 0;      // M50: hendelser i events_ som er sett (avledet)
+    void chronicle_collect();        // M50: nye hendelser fra events_ til krøniken
+    void chronicle_add(const Event& e);
+    void name_farm(Building& b);     // M50: gårdsnavn når huset er ferdig
     bool fetch_to_mill(int id, Building& b, Good g, int room, int Building::*reserved);
     Pcg32 fire_rng_{0, kFireSeq};    // M47 (lagres, hashes; seedes i konstruktøren)
     int fires_ = 0;                  // M47: bygg som brenner (avledet)

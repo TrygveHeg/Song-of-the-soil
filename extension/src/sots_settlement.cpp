@@ -126,6 +126,9 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_trade"), &SotsSettlement::get_trade);   // M39
     ClassDB::bind_method(D_METHOD("get_politics"), &SotsSettlement::get_politics);   // M40
     ClassDB::bind_method(D_METHOD("get_goals"), &SotsSettlement::get_goals);   // M46
+    ClassDB::bind_method(D_METHOD("get_chronicle"), &SotsSettlement::get_chronicle);   // M50
+    ClassDB::bind_method(D_METHOD("get_roster"), &SotsSettlement::get_roster);
+    ClassDB::bind_method(D_METHOD("farm_name_of", "building"), &SotsSettlement::farm_name_of);
     ClassDB::bind_method(D_METHOD("get_scenario_id"), &SotsSettlement::get_scenario_id);
     ClassDB::bind_method(D_METHOD("set_policy", "policy"), &SotsSettlement::set_policy);
     ClassDB::bind_method(D_METHOD("set_trade", "good", "mode", "level"), &SotsSettlement::set_trade);
@@ -209,6 +212,66 @@ void SotsSettlement::apply_goals(const Dictionary& data) {
         return;
     }
     sim_->set_goals(std::move(goals));
+}
+
+Array SotsSettlement::get_chronicle() const {
+    Array out;
+    if (!ready()) return out;
+    for (const sots::Event& e : sim_->chronicle()) {
+        Dictionary d;
+        d["tick"] = e.tick;
+        d["year"] = static_cast<int>(e.tick / sots::kTicksPerYear) + 1;
+        d["day"] = static_cast<int>(e.tick % sots::kTicksPerYear * 365 / sots::kTicksPerYear) + 1;
+        d["kind"] = static_cast<int>(e.kind);
+        d["a"] = e.a;
+        d["b"] = e.b;
+        out.push_back(d);
+    }
+    return out;
+}
+
+Array SotsSettlement::get_roster() const {
+    Array out;
+    if (!ready()) return out;
+    const int64_t now = sim_->tick();
+    for (const sots::Person& p : sim_->people()) {
+        Dictionary d;
+        d["id"] = p.id;
+        d["name"] = gstr(p.first_name + " " + p.patronym);
+        d["first_name"] = gstr(p.first_name);
+        d["sex"] = p.sex == sots::Sex::Female ? "woman" : "man";
+        const int64_t born = p.birth_tick;
+        d["born_year"] = static_cast<int>(std::floor(static_cast<double>(born) / sots::kTicksPerYear)) + 1;
+        d["founder"] = born < 0;
+        const bool moved = p.dead && p.death_cause == sots::DeathCause::MovedAway;
+        d["dead"] = p.dead && !moved;
+        d["moved"] = moved;
+        const int64_t end = p.dead && p.death_tick >= 0 ? p.death_tick : now;
+        d["age"] = static_cast<int>((end - born) / sots::kTicksPerLifeYear);
+        d["died_year"] = p.dead && p.death_tick >= 0 ? static_cast<int>(p.death_tick / sots::kTicksPerYear) + 1 : -1;
+        d["cause"] = p.dead ? String(kDeathCauses[std::clamp(static_cast<int>(p.death_cause), 0, 9)]) : String();
+        d["household"] = p.household;
+        d["mother"] = p.mother;
+        d["father"] = p.father;
+        d["partner"] = p.partner;
+        PackedInt32Array ch;
+        for (int c : p.children) ch.push_back(c);
+        d["children"] = ch;
+        out.push_back(d);
+    }
+    return out;
+}
+
+String SotsSettlement::farm_name_of(int building) const {
+    if (!ready() || building < 0 || building >= static_cast<int>(sim_->buildings().size())) return String();
+    const sots::Building& b = sim_->buildings()[building];
+    if (b.farm_name < 0) return String();
+    const int cat = b.farm_name / 16, idx = b.farm_name % 16;
+    String name;
+    if (cat < static_cast<int>(farm_names_.size()) && idx < farm_names_[cat].size()) name = farm_names_[cat][idx];
+    else name = String("Farm ") + String::num_int64(b.farm_name);
+    if (b.farm_prefix > 0 && b.farm_prefix < farm_prefixes_.size()) name = farm_prefixes_[b.farm_prefix] + String(" ") + name;
+    return name;
 }
 
 Array SotsSettlement::get_goals() const {
@@ -620,6 +683,16 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
     }
     PackedStringArray female = data.get("female", PackedStringArray());
     for (int i = 0; i < female.size(); ++i) pd.female.push_back(utf8(female[i]));
+    {   // M50: gårdsnavn
+        const Dictionary farms = data.get("farms", Dictionary());
+        farm_names_.assign(5, PackedStringArray());
+        const char* cats[] = {"water", "slope", "high", "flat", "other"};
+        for (int c = 0; c < 5; ++c) {
+            farm_names_[c] = PackedStringArray(farms.get(cats[c], PackedStringArray()));
+            if (farm_names_[c].size() > 0) pd.farm_counts[c] = std::min(16, static_cast<int>(farm_names_[c].size()));
+        }
+        farm_prefixes_ = data.get("farm_prefixes", PackedStringArray());
+    }
     Array traits = data.get("traits", Array());
     trait_names_.clear();
     for (int i = 0; i < traits.size(); ++i) {
@@ -1495,6 +1568,7 @@ Array SotsSettlement::get_buildings() const {
         d["condition"] = b.condition;
         d["fire"] = b.fire;   // M47: 0 = ingen brann, 1 = nedbrent
         d["fire_water"] = b.fire_water >= 0;
+        d["farm"] = farm_name_of(b.id);   // M50
         if (t.fish_rack) {   // M48: hjell
             d["rack_fish"] = b.rack_fish;
             d["rack_capacity"] = sim_->rack_capacity(b);

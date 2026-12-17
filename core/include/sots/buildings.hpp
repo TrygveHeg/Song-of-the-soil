@@ -239,6 +239,8 @@ struct Building {
     int tar = 0, tar_reserved = 0;  // M49: tjære smurt på taket (og på vei)
     bool boat_tarred = false;       // M49: naustets båter er tjærebredd i år
     float boat_acc = 0;             // M49: brøkdelen av fangsten (tjærebredde båter tar 20 % mer)
+    int farm_name = -1;             // M50: gårdsnavn = slag × 16 + indeks (-1 = ikke et hus)
+    int farm_prefix = 0;            // M50: 0 ingen, 1 Øvre, 2 Nedre, 3 Søndre, 4 Nordre, 5 Vestre, 6 Østre
     int milk_ready = 0, milk_reserved = 0, cheese_stack = 0, cheese_stack_reserved = 0, hungry_days = 0;
     // M10: hesje – gras på hesja er hay (og hay_reserved_in på vei), hay_reserved_out reservert for å bæres inn,
     // tørrhet 0–1, påbegynt råte, og om råten i denne regnperioden er meldt

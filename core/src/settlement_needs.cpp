@@ -27,8 +27,10 @@ int Settlement::alive_count() const {
 }
 
 std::vector<Event> Settlement::take_events() {
+    chronicle_collect();   // M50: krøniken får hendelsene før de forsvinner
     std::vector<Event> out;
     out.swap(events_);
+    chronicle_seen_ = 0;
     return out;
 }
 

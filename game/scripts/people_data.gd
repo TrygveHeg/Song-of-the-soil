@@ -32,4 +32,6 @@ static func load_all() -> Dictionary:
 		"buildings": _read("res://data/buildings.json"),
 		"goods": _read("res://data/goods.json"),
 		"goals": Scenarios.all_goals(),   # M46
+		"farms": names.get("farms", {}),   # M50: gårdsnavn etter terrenget
+		"farm_prefixes": PackedStringArray(names.get("farm_prefixes", [])),
 	}

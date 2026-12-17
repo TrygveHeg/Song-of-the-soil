@@ -37,7 +37,8 @@ core/          Ren C++17, ingen Godot-avhengighet. All simulering og kartgenerer
                  settlement_burial.cpp (lik og gravplass, M23), settlement_mill.cpp (kvernhus og sagbruk, M26–M27),
                  settlement_daughter.cpp (M38), settlement_trade.cpp (M39), settlement_politics.cpp (M40),
                  settlement_home.cpp (glass, ovn, hester, M42), settlement_goals.cpp (mål, M46), settlement_fire.cpp (husbrann, M47),
-                 settlement_fishrack.cpp (hjell og tørrfisk, M48), settlement_charcoal.cpp (kolmile og tjære, M49)
+                 settlement_fishrack.cpp (hjell og tørrfisk, M48), settlement_charcoal.cpp (kolmile og tjære, M49),
+                 settlement_book.cpp (krønike og gårdsnavn, M50)
   tools/         mapgen_cli.cpp – genererer kart fra kommandolinjen og skriver PPM-bilder
   tests/         test_core.cpp (kart) og test_sim.cpp (M3–M18) – enkle tester uten rammeverk (ctest)
 extension/     GDExtension: tynt lag mellom core og Godot
@@ -70,6 +71,7 @@ game/          Godot-prosjektet (åpne game/project.godot)
                  fire_test.gd – husbrann og slukking (M47), headless
                  stockfish_test.gd – hjell og tørrfisk (M48), headless
                  charcoal_test.gd – kolmile, tjærebrenneri og tjærebredd tak (M49), headless
+                 book_test.gd – gårdsnavn, krønike og bygdebok (M50), headless
 prototype/     mapgen.py – Python-referanse for kartgeneratoren (fasit for formlene)
 tools/
   blender/       build_people.py (folkeatlas), build_ui.py (vindusramme og knapper),
@@ -161,7 +163,8 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M46 (mål og scenarier): ferdig – åtte mål, fem startscenarier, vinduet «Goals» (O).
 - M47 (husbrann): ferdig – fyrte tømmerhus kan brenne, brannen sprer seg, folk slukker, brønn.
 - M48 (tørrfisk): ferdig – hjell på åpen mark, fisk henges om vinteren, tørker til tørrfisk.
-- M49 (kolmile og tjære): ferdig – kull til blesterovnen, mila må passes, tjære fra furuskog til tak og båter. Neste: M50–M57 i `docs/SPEK-M46-M57.md`.
+- M49 (kolmile og tjære): ferdig – kull til blesterovnen, mila må passes, tjære fra furuskog til tak og båter.
+- M50 (bygdebok): ferdig – varig krønike, gårdsnavn etter terrenget, bygdeboka med seks kapitler og eksport. Neste: M51–M57 i `docs/SPEK-M46-M57.md`.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -484,6 +487,14 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `boat_tarred`, og `boat_trip` samler fangsten i `boat_acc`. Extension: bygg `mill_extra/mill_extra_n/mill_extra_stock/mill_tended/
   kiln_unattended/tar/tar_need/boat_tarred`, typer `pine`. GDScript: `OPT_TAR`, `_draw_kiln`, `_draw_tar_kiln`, `Item.CHARCOAL/TAR`
   (kolonne 26–27). Test: `tests/charcoal_test.gd`. Lagringsformat 41 (40 lastes med 22 varer).
+  M50: `settlement_book.cpp` – `chronicle_` (`std::vector<Event>`, lagres, hashes ikke) fylles av `chronicle_collect()` (etter hvert
+  `step`, i `take_events` og i `start`) med slagene i `chronicle_kind`; `chronicle_add` kutter over `chronicle_cap` (aldri
+  `chronicle_protected`). Krønikeslagene 55 `Founded` og 56 `BuildingDone` legges bare i krøniken (aldri i `events_`); `MerchantCame`
+  får a = besøkets nummer. Hus får `farm_name` (slag × 16 + indeks) og `farm_prefix` i `complete` via `name_farm`/`farm_category`;
+  `PeopleData::farm_counts` fra names.json `farms`. Extension: `get_chronicle()`, `get_roster()` (lett personliste), `farm_name_of(id)`,
+  bygg `farm`. GDScript: `scripts/village_book.gd` (`VillageBook.build/line/to_text/to_html/to_bbcode/export`), malene i
+  `data/book.json`, `valley_view.book_panel`/`show_book`/`export_book` (testene skriver til `user://test_bygdebok/`).
+  Test: `tests/book_test.gd`. Lagringsformat 42 (eldre: hus får navn ved lasting, krøniken starter med grunnleggelsen).
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
   `kat:<nøkkel>` (`CATEGORY_COLORS`, navnene fra `overlay_names(o)`). `OverlayStyle.material(o, navn)` og `fill_legend(legend, o, navn)`.
   Kodelag må ha `hi` = antall kategorier − 1.

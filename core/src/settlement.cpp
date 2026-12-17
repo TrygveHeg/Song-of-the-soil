@@ -120,6 +120,11 @@ bool Settlement::start(int origin_x, int origin_y) {
     tick_ = 0;
     year_day();   // M46: det første året (dag 0 kjøres ellers ikke ved start)
     place_start_store();
+    chronicle_.clear();   // M50: krøniken begynner med grunnleggelsen
+    chronicle_seen_ = 0;
+    chronicle_add({0, EventKind::Founded, static_cast<int>(founders_.people.size()),
+                   static_cast<int>(founders_.households.size())});
+    chronicle_collect();
     return true;
 }
 
@@ -1119,6 +1124,7 @@ void Settlement::step() {
     }
     process_paths();
     count_carry();   // livshistorie
+    chronicle_collect();   // M50
     ++tick_;
 }
 
@@ -1256,6 +1262,7 @@ uint64_t Settlement::state_hash() const {
         mix(&b.kiln_idle_from, sizeof b.kiln_idle_from); mix(&b.tar, sizeof b.tar);
         { const uint8_t bt = b.boat_tarred ? 1 : 0; mix(&bt, 1); }
         mix(&b.boat_acc, sizeof b.boat_acc);
+        mix(&b.farm_name, sizeof b.farm_name); mix(&b.farm_prefix, sizeof b.farm_prefix);   // M50
         mix(&b.grazed, sizeof b.grazed);         // M12
         mix(&b.rot_acc, sizeof b.rot_acc);
         mix(&b.hay_acc, sizeof b.hay_acc);

@@ -9,7 +9,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 41;  // M49: kolmile og tjære
+constexpr uint32_t kSaveVersion = 42;  // M50: bygdebok
 // 38: M46 mål og scenario
 // 37: v0.68: tomtas form (maske); v0.69: påbygg; M45: byggevalg
                                        // 33:  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
@@ -124,6 +124,7 @@ void put_building(ByteWriter& w, const Building& b) {
     w.i32(b.rack_fish); w.f32(b.rack_dry);   // M48 (versjon 40)
     w.i32(b.mill_extra_stock); w.i32(b.mill_extra_reserved); w.i32(b.kiln_left); w.i64(b.kiln_idle_from);   // M49 (versjon 41)
     w.i32(b.tar); w.i32(b.tar_reserved); w.u8(b.boat_tarred ? 1 : 0); w.f32(b.boat_acc);
+    w.i32(b.farm_name); w.i32(b.farm_prefix);   // M50 (versjon 42)
 }
 Building get_building(ByteReader& r) {
     Building b;
@@ -340,6 +341,9 @@ std::vector<uint8_t> Settlement::save() const {
     w.f32(snow_cm_);   // v0.56 (versjon 23)
     w.u64(gene_rng_.raw_state()); w.u64(gene_rng_.raw_inc());   // M32 (versjon 24)
     w.u64(fire_rng_.raw_state()); w.u64(fire_rng_.raw_inc());   // M47 (versjon 39)
+    put_list(w, chronicle_, [](ByteWriter& bw, const Event& e) {   // M50 (versjon 42)
+        bw.i64(e.tick); bw.u8(static_cast<uint8_t>(e.kind)); bw.i32(e.a); bw.i32(e.b);
+    });
     // Livshistorie (versjon 25): JobKind-tellere, varer, bygging, strekning og hendelser per person
     w.u32(static_cast<uint32_t>(logs_.size()));
     for (const PersonLog& lg : logs_) {
@@ -488,6 +492,10 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
             if (b.mill_extra_stock < 0 || b.mill_extra_reserved < 0 || b.tar < 0 || b.tar_reserved < 0 ||
                 !(b.boat_acc >= 0.f && b.boat_acc < 10.f)) br.fail();
         }
+        if (version >= 42) {   // M50
+            b.farm_name = br.i32(); b.farm_prefix = br.i32();
+            if (b.farm_name < -1 || b.farm_name >= 5 * 16 || b.farm_prefix < 0 || b.farm_prefix > 6) br.fail();
+        }
         return b;
     }, 64);
     s->ground_ = get_map<int, int>(r);
@@ -564,6 +572,19 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     if (version >= 39) {   // M47: brannens generator
         const uint64_t fs = r.u64(), fi = r.u64();
         s->fire_rng_.set_raw(fs, fi);
+    }
+    if (version >= 42)   // M50: krøniken (eldre lagringer: tom)
+        s->chronicle_ = get_list<Event>(r, [](ByteReader& br) {
+            Event e;
+            e.tick = br.i64(); e.kind = static_cast<EventKind>(br.u8()); e.a = br.i32(); e.b = br.i32();
+            return e;
+        }, 17);
+    s->chronicle_seen_ = s->events_.size();   // hendelsene som venter, er alt i krøniken
+    if (version < 42) {   // M50: eldre bygder får gårdsnavn på husene og en krønike som begynner med grunnleggelsen
+        s->chronicle_.push_back({0, EventKind::Founded, static_cast<int>(s->founders_.people.size()),
+                                 static_cast<int>(s->founders_.households.size())});
+        for (Building& b : s->buildings_)
+            if (b.state == BuildingState::Done && s->types_[b.type].housing > 0 && !s->types_[b.type].seter) s->name_farm(b);
     }
     s->logs_.assign(s->founders_.people.size(), PersonLog{});
     if (version >= 25) {   // livshistorie (eldre lagringer: tom historie)

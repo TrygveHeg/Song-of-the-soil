@@ -304,6 +304,15 @@ void Settlement::complete(Building& b) {
     }
     b.state = BuildingState::Done;
     b.condition = 1.f;   // M11
+    {   // M50: gårdsnavn på husene; krøniken får alle hus og det første bygget av hver type
+        const BuildingType& bt = types_[b.type];
+        bool first = true;
+        for (const Building& o : buildings_)
+            if (o.id != b.id && o.type == b.type && o.state == BuildingState::Done) first = false;
+        if (bt.housing > 0 && !bt.seter) name_farm(b);
+        if ((bt.housing > 0 && !bt.seter) || (first && !bt.auto_place))
+            chronicle_add({tick_, EventKind::BuildingDone, b.id, b.type});
+    }
     if (b.opt(kOptClear))   // M45: steinen fra ryddingen havner på lager
         store_direct(Good::Stone, std::max(1, b.area() / 4), b.x + b.w * 0.5f, b.y + b.h * 0.5f);
     if (types_[b.type].bridge) {

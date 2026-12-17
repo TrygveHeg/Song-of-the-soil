@@ -194,6 +194,11 @@ var trade_panel: PanelContainer      # M39: handel med nabolandet
 var windows_row2: HBoxContainer      # M39: andre knapperad (Prioriteter, Handel, Tinget)
 var ting_panel: PanelContainer       # M40: bygdeloven og tinget
 var goals_panel: PanelContainer      # M46: målene
+var book_panel: PanelContainer       # M50: bygdeboka
+var book: Dictionary = {}            # M50: boka som vises nå (VillageBook.build)
+var _book_tabs: TabContainer
+var _book_status: Label
+var _book_title: Label
 var _goals_text: Label
 var _ting_text: Label
 var _policy_buttons: Array = []
@@ -391,13 +396,14 @@ func _ready() -> void:
 	_make_trade_panel()   # M39
 	_make_ting_panel()    # M40
 	_make_goals_panel()   # M46
+	_make_book_panel()    # M50
 	_make_life_panel()
 	_make_demolish_dialog()
 	_make_plan_panel()
 	for p in [overview_panel, log_panel, priority_panel, family_tree_panel, trade_panel, ting_panel, goals_panel]:
 		_dock_left(p)
 	for p in [$UI/Panel, $UI/Person, $UI/Building, $UI/GameOver, $UI/FamilyTree, $UI/Pause, $UI/Overview, log_panel,
-			priority_panel, plan_panel, trade_panel, ting_panel, goals_panel]:
+			priority_panel, plan_panel, trade_panel, ting_panel, goals_panel, book_panel]:
 		UiDrag.make_draggable(p)
 	_update_info()
 	markers.queue_redraw()
@@ -2327,6 +2333,91 @@ func _make_goals_panel() -> void:
 	windows_row2.add_child(open)
 
 
+## M50: bygdeboka – kapittelfaner med tekst, eksport til HTML og tekst
+func _make_book_panel() -> void:
+	book_panel = PanelContainer.new()
+	book_panel.visible = false
+	book_panel.anchor_left = 0.5
+	book_panel.anchor_right = 0.5
+	book_panel.anchor_top = 0.5
+	book_panel.anchor_bottom = 0.5
+	book_panel.offset_left = -400.0
+	book_panel.offset_right = 400.0
+	book_panel.offset_top = -320.0
+	book_panel.offset_bottom = 320.0
+	var box := VBoxContainer.new()
+	book_panel.add_child(box)
+	_book_title = Label.new()
+	_book_title.text = "Village book"
+	_book_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_book_title)
+	_book_tabs = TabContainer.new()
+	_book_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(_book_tabs)
+	var row := HBoxContainer.new()
+	box.add_child(row)
+	var export := Button.new()
+	export.text = "Export (HTML and text)"
+	export.focus_mode = Control.FOCUS_NONE
+	export.pressed.connect(export_book)
+	row.add_child(export)
+	_book_status = Label.new()
+	_book_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_book_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	row.add_child(_book_status)
+	var close := Button.new()
+	close.text = "Close"
+	close.focus_mode = Control.FOCUS_NONE
+	close.pressed.connect(func(): show_book(false))
+	row.add_child(close)
+	$UI.add_child(book_panel)
+	var open := Button.new()   # i bygdeoversikten
+	open.name = "BookButton"
+	open.text = "Village book"
+	open.tooltip_text = "The story of the settlement: farms, families, years and the dead"
+	open.focus_mode = Control.FOCUS_NONE
+	open.pressed.connect(func(): show_book(true))
+	$UI/Overview/VBox.add_child(open)
+
+
+func book_title() -> String:
+	var region: String = valley.get_info().get("region", "") if valley != null else ""
+	return "The Village Book" + (" of the valley in " + region if region != "" else "")
+
+
+func show_book(on: bool) -> void:
+	if book_panel == null:
+		return
+	book_panel.visible = on and settlement != null
+	if not book_panel.visible:
+		return
+	var region: String = valley.get_info().get("region", "") if valley != null else ""
+	book = VillageBook.build(settlement, book_title(), "a valley in " + region if region != "" else "the valley")
+	_book_title.text = "%s – year %d" % [book["title"], book["year"]]
+	for c in _book_tabs.get_children():
+		_book_tabs.remove_child(c)
+		c.queue_free()
+	for ch in book["chapters"]:
+		var text := RichTextLabel.new()
+		text.name = String(ch["title"])
+		text.bbcode_enabled = true
+		text.text = VillageBook.to_bbcode(ch)
+		text.selection_enabled = true
+		_book_tabs.add_child(text)
+	_book_status.text = ""
+
+
+## Skriver boka til user://bygdebok/ (testene: user://test_bygdebok/); gir HTML-stien
+func export_book() -> String:
+	if book.is_empty():
+		return ""
+	var dir := "user://test_bygdebok" if SaveGame.testing() else "user://bygdebok"
+	var name := save_name.text.strip_edges() if save_name != null and save_name.text.strip_edges() != "" else "settlement"
+	var path := VillageBook.export(book, name, dir)
+	_book_status.text = ("Written to " + ProjectSettings.globalize_path(path)) if path != "" else "Could not write the book"
+	return path
+
+
 func show_goals(on: bool) -> void:
 	if goals_panel == null:
 		return
@@ -2588,6 +2679,8 @@ func _update_building_panel() -> void:
 	var hz := hazard_text(settlement.get_hazard(b["x"], b["y"], b["w"], b["h"]))   # M17
 	if hz != "":
 		lines.append(hz)
+	if String(b.get("farm", "")) != "":   # M50: gårdsnavnet
+		lines.append("Farm: %s" % b["farm"])
 	lines.append_array(guard_lines(b))   # M19
 	if b["timber_cost"] > 0:
 		lines.append("Timber: %d/%d" % [b["timber_delivered"], b["timber_cost"]])

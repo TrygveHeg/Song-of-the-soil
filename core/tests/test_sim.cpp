@@ -8811,6 +8811,68 @@ static void test_m49_charcoal_tar() {
     }
 }
 
+// M50: krøniken begynner med grunnleggelsen, får fødsler og dødsfall, overlever lagring, og kuttet tar aldri
+// dødsfall; gårdsnavnene er like for samme bygd og unike i bygda
+static void test_m50_book() {
+    PeopleData d = test_people_data();
+    SettlementParams p = calm_params(12);
+    auto run = [&](std::unique_ptr<Settlement>& s, std::vector<int>& houses) {
+        s = std::make_unique<Settlement>(mild_valley(), d, m49_types(), 5, p);
+        CHECK(s->start(80, 80));
+        const int ox = s->origin_x(), oy = s->origin_y();
+        const int spots[][2] = {{14, 0}, {-14, 0}, {0, 14}, {0, -14}, {14, 14}, {-14, -14}, {20, -10}, {-20, 10}};
+        for (auto& sp : spots) {
+            const int h = make_sized(*s, "tommerhus", ox + sp[0], oy + sp[1], 3, 3, 0, 0);
+            CHECK(h >= 0);
+            if (h >= 0) houses.push_back(h);
+        }
+    };
+    std::unique_ptr<Settlement> s, s2;
+    std::vector<int> houses, houses2;
+    run(s, houses);
+    run(s2, houses2);
+    CHECK(!s->chronicle().empty() && s->chronicle()[0].kind == EventKind::Founded);
+    std::set<std::pair<int, int>> names;
+    for (size_t k = 0; k < houses.size(); ++k) {
+        const Building& a = s->buildings()[houses[k]];
+        const Building& b = s2->buildings()[houses2[k]];
+        CHECK(a.farm_name >= 0 && a.farm_name == b.farm_name && a.farm_prefix == b.farm_prefix);
+        names.insert({a.farm_name, a.farm_prefix});
+    }
+    std::printf("bygdebok: %zu hus, %zu ulike gårdsnavn\n", houses.size(), names.size());
+    CHECK(names.size() == houses.size());
+    int done_events = 0;
+    for (const Event& e : s->chronicle()) done_events += e.kind == EventKind::BuildingDone;
+    CHECK(done_events >= static_cast<int>(houses.size()));
+    // Et dødsfall kommer med (også om take_events tømmer meldingene først)
+    s->kill(1, DeathCause::OldAge);
+    s->step();
+    s->take_events();
+    bool death = false;
+    for (const Event& e : s->chronicle()) death |= e.kind == EventKind::Death && e.a == 1;
+    CHECK(death);
+    // Lagring
+    {
+        const std::vector<uint8_t> bytes = s->save();
+        std::string err;
+        auto l = Settlement::load(mild_valley(), d, m49_types(), p, bytes.data(), bytes.size(), &err);
+        CHECK(l && l->chronicle().size() == s->chronicle().size() && l->state_hash() == s->state_hash());
+        CHECK(l && l->buildings()[houses[0]].farm_name == s->buildings()[houses[0]].farm_name);
+    }
+    // Taket: vanlige hendelser kuttes, dødsfall og grunnleggelsen aldri
+    s->debug_set_chronicle_cap(50);
+    for (int k = 0; k < 40; ++k) s->debug_chronicle_add(EventKind::Death, 1000 + k, 1);
+    for (int k = 0; k < 200; ++k) s->debug_chronicle_add(EventKind::Birth, k, k);
+    int deaths = 0;
+    bool founded = false;
+    for (const Event& e : s->chronicle()) {
+        deaths += e.kind == EventKind::Death && e.a >= 1000;
+        founded |= e.kind == EventKind::Founded;
+    }
+    std::printf("bygdebok: %zu i krøniken etter kuttet, %d av 40 dødsfall\n", s->chronicle().size(), deaths);
+    CHECK(deaths == 40 && founded && s->chronicle().size() <= 50);
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -8986,6 +9048,7 @@ int main() {
     test_m47_fire();
     test_m48_stockfish();
     test_m49_charcoal_tar();
+    test_m50_book();
     test_m45_more();
     test_manure_from_barn();
     test_manure_on_field();

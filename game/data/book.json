@@ -1,0 +1,82 @@
+{
+ "chapters": {
+  "founding": "The Founding",
+  "farms": "The Farms",
+  "families": "The Families",
+  "years": "Year by Year",
+  "disasters": "Disasters and Hard Times",
+  "buried": "The Buried"
+ },
+ "seasons": ["spring", "summer", "autumn", "winter"],
+ "policies": ["no law", "dugnad (shared work)", "poor relief", "church duty"],
+ "directions": ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"],
+ "year_kinds": ["a good year", "a normal year", "a bad year"],
+ "lines": {
+  "founded": [
+   "In the spring of year 1, {households} households – {people} people in all – came up the valley and settled in {place}.",
+   "It was spring in year 1 when {households} households, {people} souls, made their home in {place}."
+  ],
+  "birth": [
+   "{child} was born to {mother} and {father}.",
+   "In the {season} {mother} gave birth to {child}.",
+   "A child came into the world: {child}, the child of {mother}."
+  ],
+  "marriage": [
+   "{woman} and {man} were married.",
+   "{man} took {woman} as his wife.",
+   "There was a wedding: {woman} and {man}."
+  ],
+  "death": [
+   "{person} died of {cause}, {age} years old.",
+   "In the {season} {person} died ({cause}), {age} years old.",
+   "{person} passed away at the age of {age} ({cause})."
+  ],
+  "emigrated": [
+   "The household of {person} – {count} people – left the valley.",
+   "{person} and the household, {count} people, packed up and moved away."
+  ],
+  "immigrated": [
+   "Newcomers arrived: the household of {person}, {count} people.",
+   "{count} people came to settle, led by {person}."
+  ],
+  "flood": [
+   "The {season} flood came and took {count} tiles of field.",
+   "In the {season} the river rose and drowned {count} tiles of field."
+  ],
+  "slide": [
+   "{what} came down and {loss}.",
+   "In the {season} {what_lower} came down the slope and {loss}."
+  ],
+  "year_kind": [
+   "The signs said it would be {kind}.",
+   "Year {year} looked to be {kind}."
+  ],
+  "building_first": [
+   "The first {type} was finished.",
+   "{type_cap} – the first in the valley – stood ready."
+  ],
+  "house": [
+   "The house at {farm} was finished.",
+   "A new farm was built: {farm}."
+  ],
+  "collapsed": ["{building} fell down from age and neglect."],
+  "burned": [
+   "{building} burned down{victims}.",
+   "Fire took {building}{victims}."
+  ],
+  "graveyard": ["A graveyard was laid out."],
+  "discovery": ["A deposit was found in the valley."],
+  "bank": ["The boats found the fishing bank out at sea."],
+  "neighbour": ["The explorer came back from the valley to the {dir}."],
+  "settlers": ["{count} people set out to found a new settlement."],
+  "merchant": [
+   "The merchant from across the sea came (visit number {visits}).",
+   "The merchant's ship lay in the bay – visit number {visits}."
+  ],
+  "horses": ["The merchant brought {count} horses."],
+  "policy_set": ["A new law was set: {policy}."],
+  "ting": ["The assembly kept the law of {policy} ({pct} % in favour)."],
+  "repealed": ["The assembly repealed the law of {policy} (only {pct} % in favour)."],
+  "goal": ["A goal was reached: {goal}."]
+ }
+}
