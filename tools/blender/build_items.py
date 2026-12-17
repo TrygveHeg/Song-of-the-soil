@@ -19,7 +19,7 @@ import numpy as np
 CELL = 64
 METERS = 3.0
 COLS = ["tommer", "ved", "korn", "stein", "hoy", "ost", "fisk", "ku", "mel", "bord", "myrmalm", "jern", "kjott", "lin", "klaer", "ull", "sau",
-        "skinn", "geit", "gris", "hest", "glass", "ovn", "slamaskin", "poteter", "torrfisk", "kull", "tjaere"]   # M35, M42, M45, M48, M49
+        "skinn", "geit", "gris", "hest", "glass", "ovn", "slamaskin", "poteter", "torrfisk", "kull", "tjaere", "hund"]   # M35, M42, M45, M48, M49, M52
 ROWS = 4
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -731,6 +731,45 @@ def tar(level, rng):
         bpy.context.active_object.data.materials.append(pitch)
 
 
+DOG_COLORS = [((0.12, 0.10, 0.08), (0.85, 0.82, 0.76)), ((0.45, 0.30, 0.16), (0.80, 0.66, 0.46)),
+              ((0.30, 0.28, 0.26), (0.62, 0.60, 0.56))]
+
+
+def dog(level, rng):
+    """Gjeterhund (M52) sett ovenfra: liggende hunder med lys bringe, spisse ører og bøyd hale (1, 1, 2 eller 3)"""
+    n = [1, 1, 2, 3][level]
+    spots = [(0.0, 0.0)] if n == 1 else [(-0.05, -0.42), (0.05, 0.42)] if n == 2 else [(-0.1, -0.55), (0.1, 0.0), (-0.1, 0.55)]
+    for i, (x, y) in enumerate(spots[:n]):
+        dark, light = DOG_COLORS[(i + level) % len(DOG_COLORS)]
+        rot = rng.uniform(-0.3, 0.3)
+        c, sn = math.cos(rot), math.sin(rot)
+        def at(dx, dy, z):
+            return (x + dx * c - dy * sn, y + dx * sn + dy * c, z)
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=0.32, location=at(-0.08, 0, 0.22))
+        body = bpy.context.active_object
+        body.scale = (1.45, 0.75, 0.6)
+        body.rotation_euler = (0, 0, rot)
+        smooth(body, mat("hund%d" % i, dark, light, 25.0, 0.6))
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=6, radius=0.13, location=at(0.32, 0, 0.3))
+        chest = bpy.context.active_object
+        chest.scale = (1.0, 1.1, 0.8)
+        smooth(chest, mat("hundebringe%d" % i, light))
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=8, radius=0.14, location=at(0.5, 0, 0.32))
+        head = bpy.context.active_object
+        head.scale = (1.5, 0.95, 0.85)
+        head.rotation_euler = (0, 0, rot)
+        smooth(head, mat("hundehode%d" % i, dark))
+        for sd in (-1, 1):
+            bpy.ops.mesh.primitive_cone_add(vertices=6, radius1=0.06, radius2=0.0, depth=0.14, location=at(0.44, sd * 0.09, 0.45))
+            ear = bpy.context.active_object
+            ear.rotation_euler = (0, -0.3, rot)
+            ear.data.materials.append(mat("hundehode%d" % i, dark))
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.14, minor_radius=0.045, location=at(-0.55, 0.08, 0.18))
+        tail = bpy.context.active_object
+        tail.scale = (1, 1, 0.5)
+        tail.data.materials.append(mat("hund%d" % i, dark, light, 25.0, 0.6))
+
+
 BUILD = {"tommer": timber, "ved": firewood, "korn": sacks, "stein": stones, "hoy": hay, "ost": cheese, "fisk": fish,
          "ku": cow, "mel": lambda level, rng: sacks(level, rng, True), "bord": planks, "myrmalm": ore, "jern": iron, "kjott": meat,
          "lin": flax, "klaer": clothes, "ull": wool, "sau": sheep,
@@ -738,7 +777,8 @@ BUILD = {"tommer": timber, "ved": firewood, "korn": sacks, "stein": stones, "hoy
          "glass": glass, "ovn": stove, "slamaskin": mower,   # M42
          "poteter": potatoes,   # M45
          "torrfisk": stockfish,   # M48
-         "kull": charcoal, "tjaere": tar}   # M49
+         "kull": charcoal, "tjaere": tar,   # M49
+         "hund": dog}   # M52
 
 
 def clear_models():

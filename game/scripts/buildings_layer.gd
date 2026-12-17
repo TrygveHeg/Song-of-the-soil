@@ -89,7 +89,8 @@ enum Item { TIMBER, FIREWOOD, GRAIN, STONE, HAY, CHEESE, FISH, COW, FLOUR, PLANK
 	GLASS, STOVE, MOWER,       # M42: kjøpte varer (kolonne 21–23)
 	POTATO,                    # M45: poteter (kolonne 24)
 	STOCKFISH,                 # M48: tørrfisk (kolonne 25)
-	CHARCOAL, TAR }            # M49: kull og tjære (kolonne 26–27)
+	CHARCOAL, TAR,             # M49: kull og tjære (kolonne 26–27)
+	DOG }                      # M52: gjeterhund (kolonne 28)
 # Grafikk 5: lange bygg som sømløse striper (tools/blender/build_structures.py), 64 px per rute, 4 ruter langs lengden.
 # <navn>_ns: (bredde + 1) ruter bred, stripa til venstre; <navn>_ew: (bredde + 1) ruter høy, stripa øverst.
 const STRUCT_DIR := "res://assets/structures/"
@@ -255,6 +256,12 @@ func _draw_building(b: Dictionary) -> void:
 				_draw_tar_kiln(b, r)
 			"hjell":   # M48
 				_draw_fish_rack(b, r)
+			"ulvegrav":   # M52: steinsatt grav med et lokk av kvister
+				draw_rect(r.grow(-0.15), STONE)
+				draw_rect(r.grow(-0.4), Color(0.1, 0.08, 0.06))
+				for k in 5:
+					var y := r.position.y + 0.5 + k * (r.size.y - 1.0) / 4.0
+					draw_line(Vector2(r.position.x + 0.4, y), Vector2(r.end.x - 0.4, y + 0.15), Color(0.45, 0.36, 0.22), 0.07)
 			"urtebu":   # M51: lita bu med torvtak og urter til tørk
 				_draw_herb_hut(r)
 			"bronn":   # M47: steinsatt brønn med vindebom
@@ -385,7 +392,7 @@ func _draw_store(b: Dictionary, r: Rect2) -> void:
 			["jern", Item.IRON, 20], ["kjott", Item.MEAT, 20], ["lin", Item.FLAX, 50], ["klaer", Item.CLOTHES, 20], ["ull", Item.WOOL, 30],
 			["skinn", Item.HIDE, 30], ["glass", Item.GLASS, 20], ["ovn", Item.STOVE, 2], ["slamaskin", Item.MOWER, 1],
 			["poteter", Item.POTATO, 50], ["torrfisk", Item.STOCKFISH, 30],
-			["kull", Item.CHARCOAL, 30], ["tjaere", Item.TAR, 10]]:
+			["kull", Item.CHARCOAL, 30], ["tjaere", Item.TAR, 10], ["hund", Item.DOG, 3]]:
 		var n: int = st.get(g[0], 0)
 		var full: int = g[2]
 		for i in ceili(n / float(full)):

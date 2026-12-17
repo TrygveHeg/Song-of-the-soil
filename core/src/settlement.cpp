@@ -18,6 +18,7 @@ Settlement::Settlement(std::shared_ptr<const Valley> v, const PeopleData& data, 
     data_.region = v_ ? v_->region : -1;   // M32: regionens allelfrekvenser
     fire_rng_ = Pcg32(seed, kFireSeq);     // M47
     sick_rng_ = Pcg32(seed, kSickSeq);     // M51
+    predator_rng_ = Pcg32(seed, kPredatorSeq);   // M52
 }
 
 bool Settlement::passable(int x, int y) const { return cost_.inside(x, y) && !std::isinf(cost_(x, y)); }
@@ -121,6 +122,8 @@ bool Settlement::start(int origin_x, int origin_y) {
     last_day_ = 0;
     tick_ = 0;
     year_day();   // M46: det første året (dag 0 kjøres ellers ikke ved start)
+    predator_base_from_valley();   // M52
+    predator_taken_year_ = 0;
     place_start_store();
     chronicle_.clear();   // M50: krøniken begynner med grunnleggelsen
     chronicle_seen_ = 0;
@@ -1333,6 +1336,9 @@ uint64_t Settlement::state_hash() const {
         mix(&sk.severity, sizeof sk.severity); mix(sk.immune_until, sizeof sk.immune_until);
     }
     mix(&epidemic_until_, sizeof epidemic_until_); mix(&last_epidemic_year_, sizeof last_epidemic_year_);
+    const uint64_t pr = predator_rng_.raw_state();   // M52
+    mix(&pr, sizeof pr);
+    for (float f : {wolf_pressure_, bear_pressure_, wolf_base_, bear_base_}) mix(&f, sizeof f);
     for (const Household& hh : founders_.households) mix(&hh.burned_until, sizeof hh.burned_until);
     mix(&year_kind_, sizeof year_kind_);
     return h;

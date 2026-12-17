@@ -21,6 +21,7 @@ bool Settlement::chronicle_kind(EventKind k) {
         case EventKind::GoalReached: case EventKind::BurnedDown:
         case EventKind::Founded: case EventKind::BuildingDone:
         case EventKind::EpidemicStarted: case EventKind::EpidemicEnded:
+        case EventKind::PredatorAttack: case EventKind::PredatorKilled:
             return true;
         default:
             return false;

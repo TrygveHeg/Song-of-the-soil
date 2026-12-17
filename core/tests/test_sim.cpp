@@ -800,6 +800,7 @@ static SettlementParams no_needs_params() {
     p.start_goods = {0, 0, 0};
     p.hunger_days = 1e9f;
     p.sickness = false;   // M51: syke arbeider ikke
+    p.predators = false;  // M52
     return p;
 }
 
@@ -2859,6 +2860,7 @@ static SettlementParams barn_params() {
     p.hunger_days = 100000;
     p.grain_spoil_per_day = 0;
     p.slaughter_day = -1;   // M35: fjøstestene gjelder vinterfôringen uten høstslakt
+    p.predators = false;    // M52: rovdyr tar ikke dyr i fjøstestene
     return p;
 }
 
@@ -3802,7 +3804,7 @@ static void test_weather_streaks() {
 // ---- M10: gras og hesjer ----------------------------------------------------------------
 static void test_rack_type() {
     const auto& g = default_goods();
-    CHECK(g.size() == 24 && kGoodCount == 24);   // M14: fisk, M26: mel, M27: bord, M28: myrmalm og jern, M29: kjøtt, M30: lin og klær sist
+    CHECK(g.size() == 25 && kGoodCount == 25);   // M14: fisk, M26: mel, M27: bord, M28: myrmalm og jern, M29: kjøtt, M30: lin og klær sist
     CHECK(g[gi(Good::Grass)].id == "gras" && g[6].name == "Grass" && g[6].weight == 2 && g[6].carry == 4);
     const auto& t = default_building_types();
     CHECK(t.size() == 34);   // M29: jegerbu, M30: linåker og vevstue sist; M12: seter etter hesja, M13: bro etter setra, M14: fiskebu, M19: voller, M26: kvernhus, M27: sagbruk, M28: malmgrop og blesterovn sist
@@ -4900,7 +4902,7 @@ static void test_grief() {
 // ---- M14 oppgave 1: varen fisk som mat ----------------------------------------------------
 static void test_fish_good() {
     const auto& g = default_goods();
-    CHECK(g.size() == 24 && g[gi(Good::Fish)].id == "fisk" && g[7].name == "Fish" && g[7].weight == 1 && g[7].carry == 4);
+    CHECK(g.size() == 25 && g[gi(Good::Fish)].id == "fisk" && g[7].name == "Fish" && g[7].weight == 1 && g[7].carry == 4);
 }
 
 // Bare fisk i bygda: ingen sulter i hjel, fisken spises
@@ -7447,7 +7449,7 @@ static void test_home() {
     p.start_goods = {60, 40, 900};
     Settlement s(vp, d, default_building_types(), 7, p);
     CHECK(s.start(80, 80));
-    CHECK(s.goods().size() == 24 && s.goods()[gi(Good::Stove)].id == "ovn" && s.goods()[gi(Good::Mower)].value == 50.f);
+    CHECK(s.goods().size() == 25 && s.goods()[gi(Good::Stove)].id == "ovn" && s.goods()[gi(Good::Mower)].value == 50.f);
     const int k = s.type_index("vaningshus");
     CHECK(k == 33 && s.building_types()[k].fine && s.building_types()[k].housing > 0);
     // Bord: våningshuset er alltid bordkledd, kirka og handelsbua trenger bord
@@ -9042,6 +9044,108 @@ static void test_m51_balance() {
     CHECK(epidemics <= 2);
 }
 
+// M52: ulvegrava (sist, så de andre typene beholder indeksen)
+static std::vector<BuildingType> m52_types() {
+    std::vector<BuildingType> v = m51_types();
+    BuildingType t = v.back();   // urtebua
+    t.id = "ulvegrav"; t.name = "ulvegrav"; t.healer = false; t.wolf_trap = true;
+    t.cost_timber = 0; t.cost_stone = 3; t.work = 300;
+    v.push_back(t);
+    return v;
+}
+
+// M52: ingen angrep uten rovdyr; vern 0,9 gir nær null; dyretallet går ikke under 0; jakt senker trykket, som vokser
+// tilbake; trykket regnes fra dalen og følger med lagringen
+static void test_m52_predators() {
+    PeopleData d = test_people_data();
+    SettlementParams p = barn_params();
+    p.predators = true;
+    p.guard_dog = 0.6f;   // hund + ulvegrav = 0,9
+    auto make = [&]() {
+        auto s = std::make_unique<Settlement>(mild_valley(), d, m52_types(), 21, p);
+        CHECK(s->start(80, 80));
+        return s;
+    };
+    auto s = make();
+    CHECK(s->wolf_base() >= 0.f && s->wolf_base() <= 1.f && s->bear_base() >= 0.f && s->bear_base() <= 1.f);
+    const int f = fold_with_sheep(*s, 12);
+    CHECK(f >= 0);
+    if (f < 0) return;
+    while (s->buy_cow_problem(f) == 0) { s->command_buy_cow(f); s->step(); }
+    const int sheep = s->buildings()[f].cows;
+    CHECK(sheep >= 10 && s->pastured(s->buildings()[f]));
+    s->debug_set_tick(tick_of_day(0, 100));   // sommer: dyrene er på beite
+    // Uten rovdyr: ingen angrep
+    s->debug_set_predators(0.f, 0.f);
+    for (int k = 0; k < 300; ++k) s->predator_day();
+    CHECK(s->buildings()[f].cows == sheep && s->predator_taken_year() == 0);
+    // Fullt trykk uten vern: dyr tas, men aldri under 0
+    auto open = make();
+    const int f2 = fold_with_sheep(*open, 12);
+    while (open->buy_cow_problem(f2) == 0) { open->command_buy_cow(f2); open->step(); }
+    open->debug_set_tick(tick_of_day(0, 100));
+    open->debug_set_predators(1.f, 1.f);
+    int attacks = 0;
+    for (int k = 0; k < 200; ++k) {
+        open->predator_day();
+        CHECK(open->buildings()[f2].cows >= 0);
+        for (const Event& e : open->take_events()) attacks += e.kind == EventKind::PredatorAttack;
+    }
+    // Vern 0,9: hund på lageret og ulvegrav i nærheten
+    const int store = store_of(*s);
+    CHECK(store >= 0);
+    s->debug_add(store, Good::Dog, 1);
+    const Building& fb = s->buildings()[f];
+    const int trap = make_sized(*s, "ulvegrav", fb.x + fb.w + 2, fb.y, 2, 2, 0, 0);
+    CHECK(trap >= 0);
+    std::printf("rovdyr: vern %.2f\n", s->predator_protection(f));
+    CHECK(std::fabs(s->predator_protection(f) - 0.9f) < 1e-5f);
+    s->debug_set_tick(tick_of_day(0, 100));
+    s->debug_set_predators(1.f, 1.f);
+    int guarded = 0;
+    for (int k = 0; k < 1000; ++k) {
+        s->predator_day();
+        for (const Event& e : s->take_events()) guarded += e.kind == EventKind::PredatorAttack;
+    }
+    std::printf("rovdyr: fullt trykk – %d angrep på 200 sommerdager uten vern (%d dyr tatt), %d på 1000 dager med vern 0,9\n",
+                attacks, open->predator_taken_year(), guarded);
+    CHECK(attacks >= 3 && open->buildings()[f2].cows >= 0);
+    CHECK(guarded <= 12);   // uten vern ventes ca. 40 angrep på 1000 dager
+    // Jakt senker trykket; uten jegere vokser det tilbake mot utgangsverdien. Elgskog gir mer ulv.
+    {
+        SettlementParams q = calm_params(10);
+        q.predators = true;
+        Settlement h(share(hunt_valley()), d, m52_types(), 5, q);
+        CHECK(h.start(80, 80));
+        Settlement plain(share(make_test_valley(160, 160)), d, m52_types(), 5, q);
+        CHECK(plain.start(80, 80));
+        std::printf("rovdyr: utgangstrykk ulv %.3f med elgskog, %.3f uten\n", h.wolf_base(), plain.wolf_base());
+        CHECK(h.wolf_base() > plain.wolf_base());
+        const int hut = make_done(h, "jegerbu", 108, 80, 2);
+        CHECK(hut >= 0);
+        if (hut < 0) return;
+        for (int t = 0; t < 600 && h.buildings()[hut].workers.size() < 2; ++t) h.step();
+        CHECK(h.buildings()[hut].workers.size() == 2);
+        h.debug_set_predators(0.5f, 0.5f);
+        for (int k = 0; k < 100; ++k) h.predator_day();
+        const float hunted = h.wolf_pressure();
+        CHECK(hunted < 0.5f - 0.1f);
+        plain.debug_set_predators(0.5f, 0.5f);   // uten jegere: fra 0,2 tilbake mot 0,5
+        plain.debug_set_pressure(0.2f, 0.2f);
+        for (int k = 0; k < 100; ++k) plain.predator_day();
+        std::printf("rovdyr: trykk 0,5 → %.3f etter 100 dager med 2 jegere; 0,2 → %.3f etter 100 dager uten\n", hunted,
+                    plain.wolf_pressure());
+        CHECK(std::fabs(plain.wolf_pressure() - 0.25f) < 1e-4f);
+        CHECK(h.books_ok());
+    }
+    CHECK(s->books_ok());
+    // Lagring
+    const std::vector<uint8_t> bytes = s->save();
+    std::string err;
+    auto l = Settlement::load(mild_valley(), d, m52_types(), p, bytes.data(), bytes.size(), &err);
+    CHECK(l && l->state_hash() == s->state_hash() && std::fabs(l->wolf_pressure() - s->wolf_pressure()) < 1e-6f);
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -9220,6 +9324,7 @@ int main() {
     test_m50_book();
     test_m51_sickness();
     test_m51_balance();
+    test_m52_predators();
     test_m45_more();
     test_manure_from_barn();
     test_manure_on_field();

@@ -809,6 +809,7 @@ func overview_text() -> String:
 			o["moved_in_year"], o["moved_out_year"]],
 		"Sick now: %d%s, died of sickness this year: %d" % [o.get("sick", 0),   # M51
 			" (epidemic)" if o.get("epidemic", false) else "", o.get("sick_deaths_year", 0)],
+		"Animals taken by predators this year: %d" % o.get("predator_taken_year", 0),   # M52
 	]
 	return "\n".join(lines)
 
@@ -932,7 +933,7 @@ static func clothes_text(o: Dictionary) -> String:
 	return "Clothes: no (clothes in store make people get cold 30 % more slowly)"
 
 
-const GOOD_NAMES := {"korn": "Grain", "mel": "Flour", "tommer": "Timber", "bord": "Planks", "myrmalm": "Bog ore", "jern": "Iron", "lin": "Flax", "klaer": "Clothes", "ull": "Wool", "skinn": "Hides", "glass": "Glass", "ovn": "Stove", "slamaskin": "Mower", "poteter": "Potatoes", "torrfisk": "Stockfish", "kull": "Charcoal", "tjaere": "Tar"}
+const GOOD_NAMES := {"korn": "Grain", "mel": "Flour", "tommer": "Timber", "bord": "Planks", "myrmalm": "Bog ore", "jern": "Iron", "lin": "Flax", "klaer": "Clothes", "ull": "Wool", "skinn": "Hides", "glass": "Glass", "ovn": "Stove", "slamaskin": "Mower", "poteter": "Potatoes", "torrfisk": "Stockfish", "kull": "Charcoal", "tjaere": "Tar", "hund": "Herding dog"}
 
 ## Kvernhus (M26), sagbruk (M27) og blesterovn (M28) i byggpanelet: kraften og farten, varen inne og det ferdige i stakken
 static func mill_lines(b: Dictionary) -> Array[String]:
@@ -1039,7 +1040,7 @@ const BUILD_CATEGORIES := [
 	["Homes and storage", ["lager", "tommerhus", "vaningshus", "vedskjul", "kornlave", "stabbur", "kirke", "skolestue", "tingstue"]],
 	["Food and animals", ["aker", "potetaker", "linaker", "slatteng", "hesje", "fjos", "sauefjos", "geitefjos", "grisehus", "stall", "seter", "fiskebu", "naust", "hjell", "jegerbu", "kvernhus"]],
 	["Raw materials", ["tommerhogst", "steinbrudd", "sagbruk", "kolmile", "tjarebrenneri", "malmgrop", "blesterovn", "smie", "vevstue", "utforskerbu", "skjerp"]],
-	["Travel and protection", ["bro", "flomvoll", "skredvoll", "bronn", "urtebu", "handelsbu"]],
+	["Travel and protection", ["bro", "flomvoll", "skredvoll", "bronn", "urtebu", "ulvegrav", "handelsbu"]],
 ]
 const BUILD_HELP := {
 	"lager": "Stores timber, firewood, grain, stone and food.",
@@ -1056,6 +1057,7 @@ const BUILD_HELP := {
 	"kolmile": "Charcoal kiln: 6 timber burn slowly into 4 charcoal over two days. The bloomery needs charcoal. Someone must tend the kiln – left alone for half a day, half the charcoal burns to ash.",
 	"tjarebrenneri": "Tar kiln: 5 timber become 1 tar in three days. Needs pine forest around it. Tar makes roofs last longer and boats catch more, and sells well.",
 	"hjell": "Drying rack: fish hung here in late winter dries in the wind into stockfish (2 fish make 1). Stockfish never rots and sells well. Needs open ground.",
+	"ulvegrav": "Wolf pit: a deep pit with a stone lining. Animals grazing within 80 tiles are safer from wolves and bears (+30 % protection).",
 	"urtebu": "Herb hut: the wise woman keeps herbs here. Sick people living within 60 tiles get milder sickness and recover faster.",
 	"bronn": "Well: water close by when a house catches fire, and clean water – no dysentery in summer for houses near a well. Without water nearby, people can only beat the flames with spruce branches.",
 	"linaker": "Flax: sown and harvested like grain, but gives flax for the weaving house (6 per tile against 16 grain).",
@@ -2027,10 +2029,10 @@ const PRIORITY_NAMES := ["Off", "Low", "Normal", "High"]
 
 ## Livshistorie: omtrentlig vekt per enhet (kg), for «tonn båret»
 const GOOD_KG := {"tommer": 150, "ved": 20, "korn": 25, "stein": 60, "hoy": 30, "ost": 5, "gras": 25, "fisk": 4,
-	"mel": 25, "bord": 15, "myrmalm": 40, "jern": 10, "kjott": 10, "lin": 8, "klaer": 3, "ull": 5, "skinn": 5, "poteter": 25, "torrfisk": 2, "kull": 8, "tjaere": 30}
+	"mel": 25, "bord": 15, "myrmalm": 40, "jern": 10, "kjott": 10, "lin": 8, "klaer": 3, "ull": 5, "skinn": 5, "poteter": 25, "torrfisk": 2, "kull": 8, "tjaere": 30, "hund": 20}
 const GOOD_TITLES := {"tommer": "logs of timber", "ved": "armfuls of firewood", "korn": "sacks of grain", "stein": "stones",
 	"hoy": "loads of hay", "ost": "cheeses", "gras": "loads of grass", "fisk": "fish", "mel": "sacks of flour", "bord": "planks",
-	"myrmalm": "baskets of bog ore", "jern": "iron", "kjott": "meat", "lin": "flax", "klaer": "clothes", "ull": "wool", "skinn": "hides", "poteter": "sacks of potatoes", "torrfisk": "stockfish", "kull": "baskets of charcoal", "tjaere": "barrels of tar"}
+	"myrmalm": "baskets of bog ore", "jern": "iron", "kjott": "meat", "lin": "flax", "klaer": "clothes", "ull": "wool", "skinn": "hides", "poteter": "sacks of potatoes", "torrfisk": "stockfish", "kull": "baskets of charcoal", "tjaere": "barrels of tar", "hund": "dogs"}
 
 
 ## Livshistorien (bygges i kode): overskrift, rullbart innhold og «Lukk»
@@ -2724,6 +2726,8 @@ func _update_building_panel() -> void:
 		lines.append("Grain spoilage: %s" % ("none" if f <= 0.0 else "low" if f < 1.0 else "normal"))
 	if b.get("seter", false):
 		lines.append_array(seter_lines(b))
+		if b.get("pastured", false):   # M52
+			lines.append(predator_line(b))
 	elif b["cows_capacity"] > 0:
 		var animal_b: String = b.get("animal", "ku")   # M31, M35
 		lines.append("%s: %d/%d" % [ANIMAL_MANY.get(animal_b, "Cows"), b["cows"], b["cows_capacity"]])
@@ -2735,6 +2739,8 @@ func _update_building_panel() -> void:
 				lines.append(ANIMAL_NOTE[animal_b])
 			if b["hungry_days"] > 0:
 				lines.append("Starving: %d days" % b["hungry_days"])
+			if b.get("pastured", false) and animal_b in ["ku", "sau", "geit"]:   # M52
+				lines.append(predator_line(b))
 	if b["hay_rack"]:
 		lines.append_array(rack_lines(b, int(settlement.get_weather()["dry_streak"])))
 	if b.get("fish_rack", false) and b["state"] == "ferdig":   # M48
@@ -3079,6 +3085,17 @@ func _update_person_panel() -> void:
 	var first := text.find("\n")
 	person_title.text = text.substr(0, first)
 	person_text.text = text.substr(first + 1)
+
+
+## M52: «Predators: wolf high, bear low – protection 30 %»
+static func pressure_word(v: float) -> String:
+	return "none" if v < 0.02 else ("low" if v < 0.15 else ("some" if v < 0.35 else "high"))
+
+
+func predator_line(b: Dictionary) -> String:
+	var pr: Dictionary = settlement.get_predators()
+	return "Predators: wolf %s, bear %s – protection %d %%" % [pressure_word(pr["wolf"]), pressure_word(pr["bear"]),
+		roundi(float(b.get("predator_guard", 0.0)) * 100.0)]
 
 
 ## M51: «Sick: pneumonia (day 4 of about 9)»

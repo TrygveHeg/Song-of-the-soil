@@ -347,6 +347,7 @@ void Settlement::new_day() {
     hazard_day();  // M17
     fire_day();    // M47
     sickness_day();   // M51
+    predator_day();   // M52
     fish_rack_day();   // M48
     if (day_of_year() == 0) tar_day();   // M49
     old_age_day();

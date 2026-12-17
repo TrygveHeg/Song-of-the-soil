@@ -28,6 +28,7 @@ inline constexpr uint64_t kYearSeq = 0x5eedfea77eULL;     // M18: egen sekvens f
 inline constexpr uint64_t kGeneSeq = 0x5eed9e9e5eULL;     // M32: egen sekvens for mutasjoner
 inline constexpr uint64_t kFireSeq = 0x5eedf12e00ULL;     // M47: egen sekvens for husbrann
 inline constexpr uint64_t kSickSeq = 0x5eed51c400ULL;     // M51: egen sekvens for sykdom
+inline constexpr uint64_t kPredatorSeq = 0x5eedb0a100ULL; // M52: egen sekvens for rovdyr
 
 enum class AgentState : uint8_t { Idle = 0, WaitingForPath = 1, Walking = 2, Working = 3, Dead = 4 };
 
@@ -236,7 +237,9 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  KilnRuined = 54 /* M49: a = kolmile */,
                                  Founded = 55 /* M50, bare i krøniken: a = personer, b = husstander */,
                                  BuildingDone = 56 /* M50, bare i krøniken: a = bygg, b = type (første av typen, alle hus) */,
-                                 EpidemicStarted = 57 /* M51: a = dager */, EpidemicEnded = 58 /* M51: a = døde av farsotten */ };
+                                 EpidemicStarted = 57 /* M51: a = dager */, EpidemicEnded = 58 /* M51: a = døde av farsotten */,
+                                 PredatorAttack = 59 /* M52: a = dyreslag × 2 + (1 bjørn), b = antall */,
+                                 PredatorKilled = 60 /* M52: a = 0 ulv, 1 bjørn */ };
 
 // M39: handel per vare
 inline constexpr int kTradeOff = 0, kTradeSell = 1, kTradeBuy = 2;
@@ -382,6 +385,14 @@ struct SettlementParams {
     int healer_reach = 60;
     float healer_severity = 0.7f, healer_speed = 1.3f;
     int mood_sick = -5;
+    // M52: rovdyr
+    bool predators = true;             // av i testenes no_needs_params og barn_params
+    float predator_summer = 0.02f, predator_winter = 0.003f;   // angrep per dag × trykk × (1 − vern)
+    float guard_milkmaid = 0.3f, guard_dog = 0.4f, guard_trap = 0.3f, guard_home = 0.3f, guard_max = 0.9f;   // home: folk nær fjøset
+    int wolf_trap_reach = 80, wolf_winter_reach = 30;
+    float hunt_predator = 0.001f, predator_regrow = 0.0005f;   // per jegerdag, per dag mot utgangsverdien
+    float predator_kill_chance = 0.01f, predator_kill_drop = 0.05f;
+    int bear_hides = 3, bear_meat = 4, wolf_hides = 1;
     int kiln_idle_ticks = 33;          // en halv dag uten kølbrenner, så er halve batchen tapt
     float tar_pine = 0.4f;             // tjærebrenneriet: andel barskog innen tar_reach ruter
     int tar_reach = 15;
@@ -808,6 +819,16 @@ public:
 
     // Arbeid
     int workplace(int person) const { return workplace_[person]; }   // bygg-id eller -1
+    float wolf_pressure() const { return wolf_pressure_; }          // M52
+    float bear_pressure() const { return bear_pressure_; }
+    float wolf_base() const { return wolf_base_; }
+    float bear_base() const { return bear_base_; }
+    int predator_taken_year() const { return predator_taken_year_; }
+    float predator_protection(int building) const;                  // M52: vernet 0..guard_max for dyr på beite
+    bool pastured(const Building& b) const;                         // M52: dyr ute (setrer, fjøs med dyr)
+    void debug_set_predators(float wolf, float bear) { wolf_pressure_ = wolf_base_ = wolf; bear_pressure_ = bear_base_ = bear; }
+    void debug_set_pressure(float wolf, float bear) { wolf_pressure_ = wolf; bear_pressure_ = bear; }
+    void predator_day();                                            // M52 (public for testene)
     bool sick(int person) const { return person >= 0 && person < static_cast<int>(sick_.size()) && sick_[person].kind != kSickNone; }
     const Sickness& sickness_of(int person) const { return sick_[person]; }
     int sick_count() const;                                         // M51: syke nå
@@ -1106,6 +1127,10 @@ private:
     void goals_day();                // M46: sjekk målene (etter mood_day)
     void fire_day();                 // M47: fyrte hus kan ta fyr
     void sickness_day();             // M51: smitte, forløp, død og farsottens slutt
+    void predator_base_from_valley();// M52: utgangstrykket fra dalen (ved start)
+    float predator_guard(const Building& b) const;   // M52: budeie og ulvegrav (uten hunder)
+    bool people_near(const Building& b, int reach) const;
+    int predator_take(Building& b, bool bear);
     void fire_tick();                // M47: brannene vokser, sprer seg og brenner ned
     void ignite(int building);
     void burn_down(int building);
@@ -1134,6 +1159,9 @@ private:
     int last_epidemic_year_ = -1000; // M51
     int64_t epidemic_check_day_ = -1;// M51: skipene en dag teller som ett besøk
     int epidemic_deaths_ = 0;        // M51: døde under farsotten som pågår
+    Pcg32 predator_rng_{0, kPredatorSeq};   // M52 (lagres, hashes)
+    float wolf_pressure_ = 0, bear_pressure_ = 0, wolf_base_ = 0, bear_base_ = 0;   // M52 (lagres, hashes)
+    int predator_taken_year_ = 0;    // M52: dyr tatt i år (lagres)
     int fires_ = 0;                  // M47: bygg som brenner (avledet)
     bool goal_met(const Goal& g) const;
     std::string scenario_id_;        // M46 (lagres)

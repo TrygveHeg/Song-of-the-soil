@@ -32,7 +32,7 @@ const char* kSeasonEvents[] = {"Spring has come", "Summer has come", "Autumn has
 // M37: nabodalenes retninger (som kNeighbourDx/Dy)
 const char* kDirNames[] = {"north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"};
 const char* kDeathCauses[] = {"", "hunger", "cold", "hunger and cold", "old age", "moved away", "avalanche", "landslide", "rockfall", "fire", "sickness"};   // M36, M47   // M16: flyttet, M17: snøskred
-const char* kGoodKeys[] = {"tommer", "ved", "korn", "stein", "hoy", "ost", "gras", "fisk", "mel", "bord", "myrmalm", "jern", "kjott", "lin", "klaer", "ull", "skinn", "glass", "ovn", "slamaskin", "poteter", "torrfisk", "kull", "tjaere"};
+const char* kGoodKeys[] = {"tommer", "ved", "korn", "stein", "hoy", "ost", "gras", "fisk", "mel", "bord", "myrmalm", "jern", "kjott", "lin", "klaer", "ull", "skinn", "glass", "ovn", "slamaskin", "poteter", "torrfisk", "kull", "tjaere", "hund"};
 // M35: dyreartene (sots::Animal): nøkkel, entall, flertall, unge (entall/flertall), bygg
 const char* kAnimalKeys[] = {"ku", "sau", "geit", "gris", "hest"};
 const char* kAnimalOne[] = {"a cow", "a sheep", "a goat", "a pig", "a horse"};
@@ -126,6 +126,8 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_work_priorities"), &SotsSettlement::get_work_priorities);   // M24
     ClassDB::bind_method(D_METHOD("get_trade"), &SotsSettlement::get_trade);   // M39
     ClassDB::bind_method(D_METHOD("get_politics"), &SotsSettlement::get_politics);   // M40
+    ClassDB::bind_method(D_METHOD("get_predators"), &SotsSettlement::get_predators);   // M52
+    ClassDB::bind_method(D_METHOD("debug_set_predators", "wolf", "bear"), &SotsSettlement::debug_set_predators);
     ClassDB::bind_method(D_METHOD("get_goals"), &SotsSettlement::get_goals);   // M46
     ClassDB::bind_method(D_METHOD("get_chronicle"), &SotsSettlement::get_chronicle);   // M50
     ClassDB::bind_method(D_METHOD("get_roster"), &SotsSettlement::get_roster);
@@ -434,6 +436,19 @@ Dictionary SotsSettlement::get_trade() const {
 }
 
 // M40: bygdeloven, klassene og tinget
+// M52: rovdyrtrykket i dalen (0..1) og utgangsverdien, dyr tatt i år, hunder på lager
+Dictionary SotsSettlement::get_predators() const {
+    Dictionary d;
+    if (!ready()) return d;
+    d["wolf"] = sim_->wolf_pressure();
+    d["bear"] = sim_->bear_pressure();
+    d["wolf_base"] = sim_->wolf_base();
+    d["bear_base"] = sim_->bear_base();
+    d["taken_year"] = sim_->predator_taken_year();
+    d["dogs"] = static_cast<int64_t>(sim_->stock_in_stores(sots::Good::Dog));
+    return d;
+}
+
 Dictionary SotsSettlement::get_politics() const {
     Dictionary d;
     if (!ready()) return d;
@@ -551,6 +566,7 @@ Dictionary SotsSettlement::get_overview() const {
     d["sick"] = sim_->sick_count();                       // M51
     d["sick_deaths_year"] = sim_->sick_deaths_year();
     d["epidemic"] = sim_->epidemic_active();
+    d["predator_taken_year"] = sim_->predator_taken_year();   // M52
     d["stone"] = o.stone;
     d["spoiled_year"] = o.spoiled_year;
     d["cows"] = o.cows;                   // M9
@@ -811,6 +827,7 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
         t.mill_tended = b.get("mill_tended", false);       // M49: kolmila
         t.pine = b.get("pine", false);                     // M49: tjærebrenneriet
         t.healer = b.get("healer", false);                 // M51: urtebua
+        t.wolf_trap = b.get("wolf_trap", false);           // M52: ulvegrava
         for (const char* key : {"mill_in", "mill_out", "quarry_good", "field_crop", "mill_in2", "mill_in3", "mill_extra"}) {   // M27: hva vasshjulet tar inn og gir ut; M28: bruddets vare
             if (!b.has(key)) continue;
             int found = -1;
@@ -1379,6 +1396,7 @@ Array SotsSettlement::get_building_types() const {
         d["fish_rack"] = t.fish_rack;   // M48
         d["pine"] = t.pine;             // M49
         d["healer"] = t.healer;         // M51
+        d["wolf_trap"] = t.wolf_trap;   // M52
         d["cost_planks"] = t.cost_planks;         // M42
         d["fine"] = t.fine;
         d["turf_roof"] = t.turf_roof;   // M45
@@ -1594,6 +1612,8 @@ Array SotsSettlement::get_buildings() const {
             d["hang_season"] = sim_->hang_season();
         }
         d["repairing"] = b.repairing;
+        d["pastured"] = sim_->pastured(b);   // M52: dyr på beite, og vernet mot rovdyr
+        d["predator_guard"] = sim_->predator_protection(b.id);
         d["seter"] = t.seter;   // M12
         d["bridge"] = t.bridge;   // M13
         d["fishery"] = t.fishery;   // M14
@@ -1609,6 +1629,7 @@ Array SotsSettlement::get_buildings() const {
         d["fish_rack"] = t.fish_rack;   // M48
         d["pine"] = t.pine;             // M49
         d["healer"] = t.healer;         // M51
+        d["wolf_trap"] = t.wolf_trap;   // M52
         d["fine"] = t.fine;           // M42
         d["turf"] = sim_->turf(b);    // M45: torvtak
         d["store_food"] = !t.capacity_per_tile && sim_->is_store(b);   // jordkjeller
@@ -1974,6 +1995,18 @@ Array SotsSettlement::take_events() {
             case sots::EventKind::BurnedDown:
                 text = building_label(e.a) + String::utf8(" burned down") +
                        (e.b > 0 ? String::utf8(" – ") + String::num_int64(e.b) + String::utf8(" died") : String());
+                break;
+            case sots::EventKind::PredatorAttack: {   // M52
+                static const char* kOne[] = {"cow", "sheep", "goat", "pig", "horse"};
+                static const char* kMany[] = {"cows", "sheep", "goats", "pigs", "horses"};
+                const int animal = std::clamp(e.a / 2, 0, 4);
+                text = String::utf8(e.a % 2 ? "A bear" : "Wolves") + String::utf8(" took ") + String::num_int64(e.b) +
+                       String::utf8(" ") + String::utf8(e.b == 1 ? kOne[animal] : kMany[animal]);
+                break;
+            }
+            case sots::EventKind::PredatorKilled:
+                text = e.a == 1 ? String::utf8("The hunters felled a bear – hides and meat to the stores")
+                                : String::utf8("The hunters shot a wolf");
                 break;
             case sots::EventKind::EpidemicStarted:   // M51
                 text = String::utf8("An epidemic has come with the strangers – keep the sick apart and bury the dead");

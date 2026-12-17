@@ -118,6 +118,8 @@ public:
     Array get_roster() const;                               // M50: alle som har bodd i bygda, lett (til bygdeboka)
     String farm_name_of(int building) const;                // M50: «Øvre Haugen» (tom = ikke et hus)
     String get_scenario_id() const;
+    Dictionary get_predators() const;                       // M52: {wolf, bear, wolf_base, bear_base, taken_year, dogs}
+    void debug_set_predators(float wolf, float bear) { if (ready()) sim_->debug_set_predators(wolf, bear); }
     Dictionary get_politics() const;                        // M40: {policy, policy_name, support, ting_day, church, farmers, cottars, …}
     bool was_rebased() const;                               // lastet i en dal som lages annerledes nå
     void set_horse_order(int n);                            // M42: hester kjøpmannen skal ha med

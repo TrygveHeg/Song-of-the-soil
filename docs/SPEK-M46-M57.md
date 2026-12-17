@@ -274,6 +274,8 @@ forkorter forløpet; farsott kommer ikke før 30 innbyggere og ikke oftere enn h
 
 ## M52 – Rovdyr
 
+*Ferdig (v0.82). Avvik: hendelsene er 59/60; folk nær fjøset verner også (30 %); ulvehylet er ikke laget.*
+
 **Hvorfor:** Naturen som motstander også i utmarka; gir jakta og seterlivet en ny side. (Pilar 1, 3)
 
 ### Regler

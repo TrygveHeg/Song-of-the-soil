@@ -38,7 +38,8 @@ core/          Ren C++17, ingen Godot-avhengighet. All simulering og kartgenerer
                  settlement_daughter.cpp (M38), settlement_trade.cpp (M39), settlement_politics.cpp (M40),
                  settlement_home.cpp (glass, ovn, hester, M42), settlement_goals.cpp (mål, M46), settlement_fire.cpp (husbrann, M47),
                  settlement_fishrack.cpp (hjell og tørrfisk, M48), settlement_charcoal.cpp (kolmile og tjære, M49),
-                 settlement_book.cpp (krønike og gårdsnavn, M50), settlement_sickness.cpp (sykdom og farsott, M51)
+                 settlement_book.cpp (krønike og gårdsnavn, M50), settlement_sickness.cpp (sykdom og farsott, M51),
+                 settlement_predators.cpp (ulv og bjørn, M52)
   tools/         mapgen_cli.cpp – genererer kart fra kommandolinjen og skriver PPM-bilder
   tests/         test_core.cpp (kart) og test_sim.cpp (M3–M18) – enkle tester uten rammeverk (ctest)
 extension/     GDExtension: tynt lag mellom core og Godot
@@ -73,6 +74,7 @@ game/          Godot-prosjektet (åpne game/project.godot)
                  charcoal_test.gd – kolmile, tjærebrenneri og tjærebredd tak (M49), headless
                  book_test.gd – gårdsnavn, krønike og bygdebok (M50), headless
                  sickness_test.gd – sykdom, urtebu og farsott i boka (M51), headless
+                 predator_test.gd – rovdyrtrykk, vern og ulvegrav (M52), headless
 prototype/     mapgen.py – Python-referanse for kartgeneratoren (fasit for formlene)
 tools/
   blender/       build_people.py (folkeatlas), build_ui.py (vindusramme og knapper),
@@ -166,7 +168,8 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M48 (tørrfisk): ferdig – hjell på åpen mark, fisk henges om vinteren, tørker til tørrfisk.
 - M49 (kolmile og tjære): ferdig – kull til blesterovnen, mila må passes, tjære fra furuskog til tak og båter.
 - M50 (bygdebok): ferdig – varig krønike, gårdsnavn etter terrenget, bygdeboka med seks kapitler og eksport.
-- M51 (sykdom og farsott): ferdig – smitte etter trangboddhet, kulde og lik, fire sykdommer, urtebu, farsott med skip og kjøpmann. Neste: M52–M57 i `docs/SPEK-M46-M57.md`.
+- M51 (sykdom og farsott): ferdig – smitte etter trangboddhet, kulde og lik, fire sykdommer, urtebu, farsott med skip og kjøpmann.
+- M52 (rovdyr): ferdig – ulve- og bjørnetrykk per dal, angrep på dyr på beite, budeie/hund/ulvegrav verner, jegerne felle rovdyr. Neste: M53–M57 i `docs/SPEK-M46-M57.md`.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -507,6 +510,14 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `sick`/`sick_day`/`sick_days`/`sick_severity`/`healer_near`, `get_needs` bit 16, oversikten `sick`/`sick_deaths_year`/`epidemic`,
   `debug_make_sick`. GDScript: `sick_line`, blek figur (`custom.w` i `people.gdshader`), «N sick» i `warnings_text`,
   `_draw_herb_hut`. Test: `tests/sickness_test.gd`. Lagringsformat 43.
+  M52: `settlement_predators.cpp` – `wolf_pressure_`/`bear_pressure_` og `wolf_base_`/`bear_base_` (fra `predator_base_from_valley()` i
+  `start` og ved lasting av eldre lagringer), `predator_rng_` (`kPredatorSeq`), `predator_taken_year_` (alt lagres, trykket og generatoren
+  hashes). `predator_day` i `new_day` etter `sickness_day`: tilbakevekst, jegerne (`hunt` med arbeidere), angrep. `pastured(b)`,
+  `predator_guard(b)` (budeie, `guard_home` når folk er innen 30 ruter, ulvegrav), `predator_protection(id)` (med hundene, i id-rekkefølge),
+  `predator_take` (dyretallet går aldri under 0). `Good::Dog` (`hund`, `kGoodCount` 25), typen `ulvegrav` nr. 43 (`wolf_trap`). Hendelser
+  59 `PredatorAttack` (a = dyreslag × 2 + bjørn, b = antall) og 60 `PredatorKilled`. `SettlementParams::predators` (av i `no_needs_params`
+  og `barn_params`). Extension: `get_predators()`, `debug_set_predators`, bygg `pastured`/`predator_guard`, oversikten `predator_taken_year`.
+  GDScript: `predator_line(b)`, `pressure_word`, `Item.DOG` (kolonne 28). Test: `tests/predator_test.gd`. Lagringsformat 44 (43 lastes med 24 varer).
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
   `kat:<nøkkel>` (`CATEGORY_COLORS`, navnene fra `overlay_names(o)`). `OverlayStyle.material(o, navn)` og `fill_legend(legend, o, navn)`.
   Kodelag må ha `hi` = antall kategorier − 1.

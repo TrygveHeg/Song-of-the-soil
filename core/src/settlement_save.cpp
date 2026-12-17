@@ -9,7 +9,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 43;  // M51: sykdom
+constexpr uint32_t kSaveVersion = 44;  // M52: rovdyr
 // 38: M46 mål og scenario
 // 37: v0.68: tomtas form (maske); v0.69: påbygg; M45: byggevalg
                                        // 33:  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
@@ -350,6 +350,8 @@ std::vector<uint8_t> Settlement::save() const {
         bw.u8(k.kind); bw.f32(k.progress); bw.f32(k.length); bw.f32(k.severity);
         for (int d : k.immune_until) bw.i32(d);
     });
+    w.u64(predator_rng_.raw_state()); w.u64(predator_rng_.raw_inc());   // M52 (versjon 44)
+    w.f32(wolf_pressure_); w.f32(bear_pressure_); w.f32(wolf_base_); w.f32(bear_base_); w.i32(predator_taken_year_);
     // Livshistorie (versjon 25): JobKind-tellere, varer, bygging, strekning og hendelser per person
     w.u32(static_cast<uint32_t>(logs_.size()));
     for (const PersonLog& lg : logs_) {
@@ -393,7 +395,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     const uint32_t version = r.u32();
     if (version != kSaveVersion && (version < 12 || version > kSaveVersion)) return fail("different version (" + std::to_string(version) + ")");
     g_file_version = version;
-    g_file_goods = version >= 41 ? kGoodCount : version >= 40 ? 22 : version >= 37 ? 21 : version >= 32 ? 20 : version >= 28 ? 17 : version >= 22 ? 16 : version >= 21 ? 15 : version >= 20 ? 13 : version >= 19 ? 12 : version >= 18 ? 10 : version >= 17 ? 9 : 8;   // M29: kjøtt i 20   // M26 mel 17, M27 bord 18, M28 malm/jern 19
+    g_file_goods = version >= 44 ? kGoodCount : version >= 41 ? 24 : version >= 40 ? 22 : version >= 37 ? 21 : version >= 32 ? 20 : version >= 28 ? 17 : version >= 22 ? 16 : version >= 21 ? 15 : version >= 20 ? 13 : version >= 19 ? 12 : version >= 18 ? 10 : version >= 17 ? 9 : 8;   // M29: kjøtt i 20   // M26 mel 17, M27 bord 18, M28 malm/jern 19
     const int w = r.i32(), h = r.i32();
     const uint64_t ntypes = r.u64();
     if (!r.ok()) return fail("the file is damaged");
@@ -599,6 +601,16 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
         }, 33);
     } else {
         s->sick_.assign(s->founders_.people.size(), Sickness{});
+    }
+    if (version >= 44) {   // M52: rovdyr (eldre lagringer: trykket regnes fra dalen)
+        const uint64_t ps = r.u64(), pi = r.u64();
+        s->predator_rng_.set_raw(ps, pi);
+        s->wolf_pressure_ = r.f32(); s->bear_pressure_ = r.f32(); s->wolf_base_ = r.f32(); s->bear_base_ = r.f32();
+        s->predator_taken_year_ = r.i32();
+        for (float f : {s->wolf_pressure_, s->bear_pressure_, s->wolf_base_, s->bear_base_})
+            if (!(f >= 0.f && f <= 1.f)) r.fail();
+    } else {
+        s->predator_base_from_valley();
     }
     s->chronicle_seen_ = s->events_.size();   // hendelsene som venter, er alt i krøniken
     if (version < 42) {   // M50: eldre bygder får gårdsnavn på husene og en krønike som begynner med grunnleggelsen
