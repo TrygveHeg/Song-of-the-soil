@@ -9,7 +9,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 47;  // v0.86: ombygging av ferdige bygg
+constexpr uint32_t kSaveVersion = 48;  // M55: høytider
 // 38: M46 mål og scenario
 // 37: v0.68: tomtas form (maske); v0.69: påbygg; M45: byggevalg
                                        // 33:  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
@@ -367,6 +367,8 @@ std::vector<uint8_t> Settlement::save() const {
     w.u64(predator_rng_.raw_state()); w.u64(predator_rng_.raw_inc());   // M52 (versjon 44)
     w.f32(wolf_pressure_); w.f32(bear_pressure_); w.f32(wolf_base_); w.f32(bear_base_); w.i32(predator_taken_year_);
     w.u8(heir_rule_);   // M54 (versjon 46)
+    w.u8(holidays_on_); w.u8(holiday_today_); w.i32(holiday_mood_); w.i32(holiday_mood_hold_);   // M55 (versjon 48)
+    w.u8(yule_ale_ ? 1 : 0); w.u8(yule_poor_ ? 1 : 0); w.i32(feast_year_);
     // Livshistorie (versjon 25): JobKind-tellere, varer, bygging, strekning og hendelser per person
     w.u32(static_cast<uint32_t>(logs_.size()));
     for (const PersonLog& lg : logs_) {
@@ -636,6 +638,17 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
         s->predator_base_from_valley();
     }
     if (version >= 46) s->heir_rule_ = r.u8() == kHeirEldestSon ? kHeirEldestSon : kHeirEldestChild;   // M54
+    if (version >= 48) {   // M55
+        s->holidays_on_ = r.u8() & kHolidayAll;
+        s->holiday_today_ = r.u8();
+        s->holiday_mood_ = r.i32();
+        s->holiday_mood_hold_ = r.i32();
+        s->yule_ale_ = r.u8() != 0;
+        s->yule_poor_ = r.u8() != 0;
+        s->feast_year_ = r.i32();
+        if (s->holiday_today_ > 3 || s->holiday_mood_ < -100 || s->holiday_mood_ > 100 || s->holiday_mood_hold_ < 0)
+            return fail("bad holidays");
+    }
     s->chronicle_seen_ = s->events_.size();   // hendelsene som venter, er alt i krøniken
     if (version < 42) {   // M50: eldre bygder får gårdsnavn på husene og en krønike som begynner med grunnleggelsen
         s->chronicle_.push_back({0, EventKind::Founded, static_cast<int>(s->founders_.people.size()),

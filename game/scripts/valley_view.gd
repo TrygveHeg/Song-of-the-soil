@@ -207,6 +207,13 @@ var _goals_text: Label
 var _ting_text: Label
 var _policy_buttons: Array = []
 var _heir_button: Button   # M54
+var _holiday_checks: Array = []   # M55: jul, sankthans, slåttegilde
+const HOLIDAY_NAMES := ["Yule", "Midsummer bonfire", "Haymaking feast"]
+const HOLIDAY_HELP := [
+	"Days 263–269: seven days of rest – only food, firewood, animals and funerals. Ale needs 2 grain per adult (brewed on day 256) and food for 30 days, or it is a poor Yule (−8 mood for 20 days). A good Yule gives +15 mood that fades after.",
+	"Day 79: a day off with a bonfire by the water, +6 mood.",
+	"The first dry day after all the hay is in (from day 131): a day off and +8 mood. Costs 1 cheese or meat per household.",
+]
 const POLICY_NAMES := ["No law", "Dugnad", "Poor relief", "Church duty"]
 const POLICY_HELP := [
 	"No law: no effect.",
@@ -2474,6 +2481,17 @@ func _make_ting_panel() -> void:
 		b.pressed.connect(func(): set_policy(i))
 		row.add_child(b)
 		_policy_buttons.append(b)
+	var hrow := HBoxContainer.new()   # M55: høytidene som sedvane
+	box.add_child(hrow)
+	for i in 3:
+		var c := CheckBox.new()
+		c.text = HOLIDAY_NAMES[i]
+		c.tooltip_text = HOLIDAY_HELP[i]
+		c.focus_mode = Control.FOCUS_NONE
+		var bit := 1 << i
+		c.toggled.connect(func(on: bool): set_holiday(bit, on))
+		hrow.add_child(c)
+		_holiday_checks.append(c)
 	_heir_button = Button.new()   # M54: arveregelen
 	_heir_button.focus_mode = Control.FOCUS_NONE
 	_heir_button.tooltip_text = "Who inherits the farm: the eldest child, or (by old custom) the eldest son, if there is one."
@@ -2652,6 +2670,17 @@ func show_ting(on: bool) -> void:
 	_ting_text.text = ting_text(pol, int(settlement.get_calendar()["day"]))
 	_show_policy(int(pol["policy"]))
 	_heir_button.text = heir_rule_text(settlement.get_heir_rule())
+	var hol_on := int(settlement.get_holidays().get("on", 7))
+	for i in _holiday_checks.size():
+		_holiday_checks[i].set_pressed_no_signal((hol_on & (1 << i)) != 0)
+
+
+## M55: slå en høytid av eller på (sedvane i tinget)
+func set_holiday(bit: int, on: bool) -> void:
+	if settlement == null:
+		return
+	var bits := int(settlement.get_holidays().get("on", 7))
+	settlement.set_holidays_on((bits | bit) if on else (bits & ~bit))
 
 
 static func heir_rule_text(rule: int) -> String:   # M54
@@ -3232,8 +3261,9 @@ func _update_clock() -> void:
 	var season: String = cal["season"]
 	var yk: String = settlement.get_year()["kind"]   # M18: «, uår» / «, godt år»
 	var wx := settlement.get_weather()
-	clock.text = "%s, day %d – year %d%s   (%s)   %s" % [season.capitalize(), cal["season_day"] + 1, cal["year"] + 1,
-		"" if yk == "normal year" else ", " + yk, fart, weather_text(wx)]
+	var hol: String = cal.get("holiday", "")   # M55
+	clock.text = "%s%s, day %d – year %d%s   (%s)   %s" % ["%s – " % hol if hol != "" else "", season.capitalize(),
+		cal["season_day"] + 1, cal["year"] + 1, "" if yk == "normal year" else ", " + yk, fart, weather_text(wx)]
 	_update_snow(float(wx.get("snow_cm", 0.0)))
 	if animals_layer != null:
 		animals_layer.speed = speed

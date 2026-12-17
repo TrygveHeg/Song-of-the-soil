@@ -801,6 +801,7 @@ static SettlementParams no_needs_params() {
     p.hunger_days = 1e9f;
     p.sickness = false;   // M51: syke arbeider ikke
     p.predators = false;  // M52
+    p.holidays = false;   // M55: fridager stopper arbeidet
     return p;
 }
 
@@ -1249,6 +1250,7 @@ static SettlementParams uniform_needs(SettlementParams p) {
     p.fertility_per_year = 0.f;
     p.old_age_base = 0.f;
     p.sickness = false;   // M51: dødsårsakene skal være sult og kulde
+    p.holidays = false;   // M55: julemat og juleøl
     return p;
 }
 
@@ -2861,6 +2863,7 @@ static SettlementParams barn_params() {
     p.grain_spoil_per_day = 0;
     p.slaughter_day = -1;   // M35: fjøstestene gjelder vinterfôringen uten høstslakt
     p.predators = false;    // M52: rovdyr tar ikke dyr i fjøstestene
+    p.holidays = false;     // M55
     return p;
 }
 
@@ -9462,6 +9465,80 @@ static void test_m54_odel() {
     CHECK(l && l->state_hash() == s->state_hash() && l->people()[head].kaar);
 }
 
+// M55: juleøl, jul med humør, fattig jul uten korn, høytider av, lagring
+static void test_m55_holidays() {
+    PeopleData d = test_people_data();
+    SettlementParams p = calm_params(12);
+    p.holidays = true;
+    p.start_goods = {30, 40, 900, 0, 0, 0};
+    auto v = mild_valley();
+    {
+        auto s = std::make_unique<Settlement>(v, d, default_building_types(), 7, p);
+        CHECK(s->start(80, 80));
+        run_to_day(*s, 254);
+        const int64_t before = s->goods_in_world(Good::Grain);
+        run_to_day(*s, 255);
+        CHECK(s->goods_in_world(Good::Grain) < before);   // juleølet er brygget
+        run_to_day(*s, 263);
+        CHECK(s->holiday_today() == 1 + kHolidayKindYule);
+        CHECK(s->holiday_mood() > 0);
+        bool reason = false;
+        for (const MoodPart& m : s->mood_parts(0))
+            if (m.reason == MoodReason::Holiday && m.value > 0) reason = true;
+        CHECK(reason);
+        bool started = false;
+        for (const Event& e : s->take_events())
+            if (e.kind == EventKind::HolidayStarted && e.a == kHolidayKindYule) started = true;
+        CHECK(started);
+        CHECK(s->books_ok());
+        // Lagring midt i julen
+        const std::vector<uint8_t> bytes = s->save();
+        std::string err;
+        auto a = load_bytes(v, bytes, &err), b = load_bytes(v, bytes, &err);
+        CHECK(a && b);
+        if (a && b) {
+            CHECK(a->holiday_today() == 1 + kHolidayKindYule);
+            CHECK(a->holiday_mood() == s->holiday_mood());
+            for (int t = 0; t < 300; ++t) { a->step(); b->step(); }
+            CHECK(a->state_hash() == b->state_hash());
+        }
+        run_to_day(*s, 290);
+        CHECK(s->holiday_today() == 0);
+    }
+    {
+        // Ingen korn: fattig jul med minus i humøret
+        auto s = std::make_unique<Settlement>(v, d, default_building_types(), 7, p);
+        CHECK(s->start(80, 80));
+        run_to_day(*s, 250);
+        s->take_from_stores(Good::Grain, 1 << 30);
+        run_to_day(*s, 262);
+        bool poor = false;
+        for (const Event& e : s->take_events())
+            if (e.kind == EventKind::PoorHoliday) poor = true;
+        CHECK(poor);
+        CHECK(s->holiday_today() == 0);
+        CHECK(s->holiday_mood() < 0);
+    }
+    {
+        // Tinget har tatt bort høytidene
+        auto s = std::make_unique<Settlement>(v, d, default_building_types(), 7, p);
+        CHECK(s->start(80, 80));
+        s->set_holidays_on(0);
+        run_to_day(*s, 263);
+        CHECK(s->holiday_today() == 0);
+        CHECK(s->holiday_mood() == 0);
+    }
+    {
+        // Sankthans
+        auto s = std::make_unique<Settlement>(v, d, default_building_types(), 7, p);
+        CHECK(s->start(80, 80));
+        run_to_day(*s, p.midsummer_day);
+        CHECK(s->holiday_today() == 1 + kHolidayKindMidsummer);
+        const auto [bx, by] = s->bonfire_spot();
+        CHECK(bx >= 0 && by >= 0);
+    }
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -9643,6 +9720,7 @@ int main() {
     test_m52_predators();
     test_m53_skills();
     test_m54_odel();
+    test_m55_holidays();
     test_refit();
     test_m45_more();
     test_manure_from_barn();

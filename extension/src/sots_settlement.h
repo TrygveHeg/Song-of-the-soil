@@ -127,6 +127,8 @@ public:
     bool was_rebased() const;                               // lastet i en dal som lages annerledes nå
     void set_horse_order(int n);                            // M42: hester kjøpmannen skal ha med
     void debug_add_goods(int good, int n);                  // M42: varer rett i lageret (tester)
+    Dictionary get_holidays() const;                        // M55
+    void set_holidays_on(int bits);                         // M55: 1 jul, 2 sankthans, 4 slåttegilde
     void set_heir_rule(int rule);                           // M54: 0 eldste barn, 1 eldste sønn
     int get_heir_rule() const;
     void set_policy(int policy);                            // M40: 0 ingen, 1 dugnad, 2 fattigkasse, 3 kirkeplikt

@@ -370,6 +370,7 @@ bool Settlement::choose_job(int id) {
     Agent& a = agents_[id];
     if (a.carry > 0) return job_deliver(id);
     if (job_fight_fire(id)) return true;   // M47: brann går foran alt annet arbeid
+    if (holiday_today_ != 0) return holiday_job(id);   // M55: fri – bare ved, dyrestell og gravferd
     // M24: fellesarbeid på høy prioritet går foran arbeidsplassen (begravelse står på høy fra start)
     if (job_labourer(id, true)) return true;
     // Arbeidsplassen først; har den ingenting å gjøre, tar hun arbeidsfolk-jobber og beholder plassen

@@ -1351,6 +1351,8 @@ uint64_t Settlement::state_hash() const {
     mix(&pr, sizeof pr);
     for (float f : {wolf_pressure_, bear_pressure_, wolf_base_, bear_base_}) mix(&f, sizeof f);
     mix(&heir_rule_, sizeof heir_rule_);   // M54
+    mix(&holidays_on_, sizeof holidays_on_); mix(&holiday_today_, sizeof holiday_today_);   // M55
+    mix(&holiday_mood_, sizeof holiday_mood_); mix(&holiday_mood_hold_, sizeof holiday_mood_hold_);
     for (const Household& hh : founders_.households) mix(&hh.burned_until, sizeof hh.burned_until);
     mix(&year_kind_, sizeof year_kind_);
     return h;

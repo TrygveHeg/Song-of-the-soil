@@ -114,6 +114,8 @@ var _loose_cows := 0
 var _corpses: Array = []   # M23
 var _weather := "dry"
 var _year := 0
+var _holiday := ""                   # M55: dagens høytid ("Yule", "Midsummer" …)
+var _bonfire := Vector2i(-1, -1)     # M55: bålplassen ved sankthans
 var map_size := Vector2.ZERO   # settes av dalvisningen (for værsløret)
 var _veil: Node2D
 
@@ -139,6 +141,9 @@ func refresh(s: SotsSettlement) -> void:
 	_corpses = s.get_corpses()
 	_weather = s.get_weather()["weather"]
 	_year = int(s.get_calendar()["year"])
+	_holiday = String(s.get_calendar().get("holiday", ""))
+	if _holiday == "Midsummer" and _bonfire.x < 0:
+		_bonfire = s.get_holidays()["bonfire"]
 	queue_redraw()
 	_veil.queue_redraw()
 
@@ -153,6 +158,34 @@ func _draw() -> void:
 	# Kyr og sauer tegnes av animals_layer.gd (de rusler rundt)
 	for c in _corpses:
 		_draw_corpse(c)
+	if _holiday == "Yule":   # M55: lys i vinduene i hus med glass
+		for b in _buildings:
+			if b["state"] == "ferdig" and b.get("windows", false) and int(b.get("household", -1)) >= 0:
+				_draw_yule_lights(b)
+	if _holiday == "Midsummer" and _bonfire.x >= 0:
+		_draw_bonfire(Vector2(_bonfire) + Vector2(0.5, 0.5))
+
+
+## M55: gult skjær i vinduene langs langveggene
+func _draw_yule_lights(b: Dictionary) -> void:
+	var r := Rect2(b["x"], b["y"], b["w"], b["h"])
+	var n := maxi(1, int(r.size.x) - 1)
+	for k in n:
+		var x := r.position.x + (k + 1) * r.size.x / (n + 1)
+		for y in [r.position.y, r.end.y]:
+			draw_circle(Vector2(x, y), 0.32, Color(1.0, 0.8, 0.35, 0.35))
+			draw_rect(Rect2(x - 0.12, y - 0.06, 0.24, 0.12), Color(1.0, 0.86, 0.45, 0.95))
+
+
+## M55: sankthansbål – stabel med flammer og glød
+func _draw_bonfire(p: Vector2) -> void:
+	draw_circle(p, 1.4, Color(1.0, 0.55, 0.15, 0.18))
+	draw_circle(p, 0.8, Color(1.0, 0.6, 0.2, 0.3))
+	for k in 6:
+		var a := TAU * k / 6.0
+		draw_line(p + Vector2(cos(a), sin(a)) * 0.55, p - Vector2(cos(a), sin(a)) * 0.15, Color(0.35, 0.24, 0.14), 0.12)
+	draw_circle(p, 0.35, Color(1.0, 0.45, 0.1))
+	draw_circle(p + Vector2(0, -0.1), 0.2, Color(1.0, 0.85, 0.35))
 
 
 ## M10: lett blått slør når det regner, hvite prikker (fast mønster) når det snør

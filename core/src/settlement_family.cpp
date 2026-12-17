@@ -143,7 +143,7 @@ void Settlement::move_to_household(int person, int household) {
 }
 
 void Settlement::pair_day() {
-    const double chance = per_day(p_.pair_per_year);
+    const double chance = per_day(p_.pair_per_year) * (holiday_today_ != 0 ? p_.holiday_pair : 1.f);   // M55
     const int64_t gap = static_cast<int64_t>(p_.pair_age_gap) * kTicksPerLifeYear;
     for (size_t wi = 0; wi < founders_.people.size(); ++wi) {
         const Person& w = founders_.people[wi];

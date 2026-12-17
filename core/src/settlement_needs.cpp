@@ -70,6 +70,7 @@ std::vector<MoodPart> Settlement::mood_parts(int id) const {
             out.push_back({MoodReason::Kaar, -p_.mood_kaar});
         }
     }
+    if (holiday_mood_ != 0) out.push_back({MoodReason::Holiday, holiday_mood_});   // M55
     for (int m : founders_.households[founders_.people[id].household].members)   // M51: syke i husstanden
         if (!founders_.people[m].dead && sick(m)) { out.push_back({MoodReason::Sickness, p_.mood_sick}); break; }
     return out;
@@ -194,6 +195,7 @@ float Settlement::hunger_rate(int id) const {
     float r = 1.f / (p_.hunger_days * static_cast<float>(ticks_per_day()));
     if (life_age(id) < p_.work_age_min) r *= p_.child_hunger_factor;
     if (has_trait(id, t_frugal_)) r *= p_.frugal_factor;
+    if (holiday_today_ == 1 + kHolidayKindYule) r *= p_.yule_eat;   // M55: julemat
     return r;
 }
 
@@ -350,6 +352,7 @@ void Settlement::new_day() {
     if (day_of_year() == 0) moved_in_year_ = moved_out_year_ = 0;
     if (day_of_year() == 0) year_day();   // M18: før været og åkrene
     weather_day();
+    if (p_.holidays) holiday_day();   // M55: etter været (slåttegildet krever en tørr dag)
     hay_day();
     spoil_day();
     barn_day();

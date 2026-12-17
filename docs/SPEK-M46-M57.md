@@ -369,6 +369,8 @@ kårfolk flytter til kårstue; arv ved dødsfall; søsken blir husmenn.
 (gult skjær i `buildings_layer` for hus med glass), bål ved sankthans. Tester: arbeidet stopper i julen men dyra stelles;
 korn trekkes; fattig jul gir minus; av i tinget gir ingen høytid.
 
+*Ferdig (v0.87). Avvik: hendelsene er 63 `HolidayStarted` og 64 `PoorHoliday` (58/59 var tatt), lagringsformat 48; slåttegildet godtar en blanding av ost og kjøtt; høytidene slås av direkte fra tinget-vinduet (ikke som kommando).*
+
 ---
 
 ## M56 – Fløting

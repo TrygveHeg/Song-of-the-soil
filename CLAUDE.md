@@ -40,7 +40,7 @@ core/          Ren C++17, ingen Godot-avhengighet. All simulering og kartgenerer
                  settlement_fishrack.cpp (hjell og tørrfisk, M48), settlement_charcoal.cpp (kolmile og tjære, M49),
                  settlement_book.cpp (krønike og gårdsnavn, M50), settlement_sickness.cpp (sykdom og farsott, M51),
                  settlement_predators.cpp (ulv og bjørn, M52), settlement_skills.cpp (ferdigheter, M53), settlement_odel.cpp (odel og kår, M54),
-                 settlement_refit.cpp (ombygging av ferdige bygg, v0.86)
+                 settlement_refit.cpp (ombygging av ferdige bygg, v0.86), settlement_holiday.cpp (høytider, M55)
   tools/         mapgen_cli.cpp – genererer kart fra kommandolinjen og skriver PPM-bilder
   tests/         test_core.cpp (kart) og test_sim.cpp (M3–M18) – enkle tester uten rammeverk (ctest)
 extension/     GDExtension: tynt lag mellom core og Godot
@@ -79,6 +79,7 @@ game/          Godot-prosjektet (åpne game/project.godot)
                  skills_test.gd – ferdigheter i personvinduet (M53), headless
                  odel_test.gd – eier, arving, kårstue og arveregel (M54), headless
                  refit_test.gd – «Improve …» legger steingjerde til en ferdig åker (v0.86), headless
+                 holiday_test.gd – sankthans og jul i klokka, høytidene i tinget (M55), headless
 prototype/     mapgen.py – Python-referanse for kartgeneratoren (fasit for formlene)
 tools/
   blender/       build_people.py (folkeatlas), build_ui.py (vindusramme og knapper),
@@ -175,7 +176,8 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M51 (sykdom og farsott): ferdig – smitte etter trangboddhet, kulde og lik, fire sykdommer, urtebu, farsott med skip og kjøpmann.
 - M52 (rovdyr): ferdig – ulve- og bjørnetrykk per dal, angrep på dyr på beite, budeie/hund/ulvegrav verner, jegerne feller rovdyr.
 - M53 (ferdigheter): ferdig – seks ferdigheter som øves, gjør arbeidet raskere, arves delvis og styrer hvem som får arbeidsplassen.
-- M54 (odel og kår): ferdig – arving per hus, generasjonsskifte, kårfolk og kårstue. Neste: M55–M57 i `docs/SPEK-M46-M57.md`.
+- M54 (odel og kår): ferdig – arving per hus, generasjonsskifte, kårfolk og kårstue.
+- M55 (høytider): ferdig – jul med juleøl, sankthans med bål, slåttegilde; fridager og humør, fattig jul. Neste: M56–M57 i `docs/SPEK-M46-M57.md`.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -548,6 +550,13 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `arrive_refit` (leverer til `*_delivered` og arbeider, stage 2), `finish_refit_work`, `release_refit`. Hendelse 62
   `Refitted`. Extension `get_refit_options/refit/cancel_refit`, bygg `refit/refit_need/refit_got/refit_progress`.
   GDScript: `refit_button` (MenuButton), `_fill_refit_menu`, `start_refit`, `refit_line`, `option_label`. Lagringsformat 47.
+  M55: `settlement_holiday.cpp` – `holiday_day` (i `new_day` etter `weather_day`, når `SettlementParams::holidays`; av i
+  `no_needs_params`/`uniform_needs`/`barn_params`), `holidays_on_` (`HolidayBit`), `holiday_today_` (slag + 1, `HolidayKind`),
+  `holiday_mood_`/`holiday_mood_hold_`, `yule_ale_`/`yule_poor_`/`feast_year_` (lagres). Fridag: `choose_job` bruker
+  `holiday_job` (fjøs, vedskjul, gravferd, ved); julemat × `yule_eat` i `hunger_rate`; partnervalg × `holiday_pair`. `MoodReason::Holiday` 18,
+  hendelser 63 `HolidayStarted` (a = slag) og 64 `PoorHoliday` (i krøniken), `bonfire_spot()`. Extension: kalenderen `holiday`,
+  `get_holidays()` (`on/today/mood/bonfire/…`), `set_holidays_on(bits)`. GDScript: klokka får «Yule – », `_holiday_checks` i tinget
+  (`HOLIDAY_NAMES`/`set_holiday`), `buildings_layer._draw_yule_lights`/`_draw_bonfire`, `VillageBook.K_POOR_YULE`. Test: `tests/holiday_test.gd`. Lagringsformat 48.
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
   `kat:<nøkkel>` (`CATEGORY_COLORS`, navnene fra `overlay_names(o)`). `OverlayStyle.material(o, navn)` og `fill_legend(legend, o, navn)`.
   Kodelag må ha `hi` = antall kategorier − 1.

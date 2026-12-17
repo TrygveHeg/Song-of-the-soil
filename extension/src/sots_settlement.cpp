@@ -138,6 +138,8 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_scenario_id"), &SotsSettlement::get_scenario_id);
     ClassDB::bind_method(D_METHOD("set_policy", "policy"), &SotsSettlement::set_policy);
     ClassDB::bind_method(D_METHOD("set_heir_rule", "rule"), &SotsSettlement::set_heir_rule);
+    ClassDB::bind_method(D_METHOD("get_holidays"), &SotsSettlement::get_holidays);   // M55
+    ClassDB::bind_method(D_METHOD("set_holidays_on", "bits"), &SotsSettlement::set_holidays_on);
     ClassDB::bind_method(D_METHOD("get_heir_rule"), &SotsSettlement::get_heir_rule);
     ClassDB::bind_method(D_METHOD("set_trade", "good", "mode", "level"), &SotsSettlement::set_trade);
     ClassDB::bind_method(D_METHOD("set_horse_order", "n"), &SotsSettlement::set_horse_order);
@@ -962,7 +964,31 @@ Dictionary SotsSettlement::get_calendar() const {
     const int season = ready() ? static_cast<int>(sim_->season()) : 0;
     d["season"] = String::utf8(kSeasonNames[season]);
     d["season_day"] = c.day - kSeasonStart[season];
+    static const char* kHolidayNames[] = {"", "Yule", "Midsummer", "Haymaking feast"};   // M55
+    d["holiday"] = String::utf8(kHolidayNames[ready() ? std::clamp(sim_->holiday_today(), 0, 3) : 0]);
     return d;
+}
+
+// M55: høytidene – hvilke som holdes (bitsett 1 jul, 2 sankthans, 4 slåttegilde), dagens, humøret og bålplassen
+Dictionary SotsSettlement::get_holidays() const {
+    Dictionary d;
+    if (!ready()) return d;
+    d["on"] = sim_->holidays_on();
+    d["today"] = sim_->holiday_today();
+    d["mood"] = sim_->holiday_mood();
+    const auto [bx, by] = sim_->bonfire_spot();
+    d["bonfire"] = Vector2i(bx, by);
+    const sots::SettlementParams& p = sim_->params();
+    d["yule_first"] = p.yule_first;
+    d["yule_last"] = p.yule_last;
+    d["yule_ale_day"] = p.yule_ale_day;
+    d["midsummer_day"] = p.midsummer_day;
+    d["ale_grain"] = p.yule_ale_grain;
+    return d;
+}
+
+void SotsSettlement::set_holidays_on(int bits) {
+    if (ready()) sim_->set_holidays_on(bits);
 }
 
 Vector2i SotsSettlement::get_origin() const { return ready() ? Vector2i(sim_->origin_x(), sim_->origin_y()) : Vector2i(-1, -1); }
@@ -1246,6 +1272,9 @@ PackedStringArray SotsSettlement::get_mood_reasons(int id) const {
             case sots::MoodReason::Decor: reasons.push_back(String::utf8("decoration and rose painting nearby")); break;
             case sots::MoodReason::Fire: reasons.push_back(String::utf8("the house burned down")); break;   // M47
             case sots::MoodReason::Sickness: reasons.push_back(String::utf8("someone at home is sick")); break;   // M51
+            case sots::MoodReason::Holiday:   // M55
+                reasons.push_back(String::utf8(m.value > 0 ? "the holiday" : "a poor Yule"));
+                break;
             case sots::MoodReason::Kaar:   // M54
                 reasons.push_back(String::utf8(m.value > 0 ? "a good retirement in their own cottage"
                                                                : "retired without a cottage of their own"));
@@ -2084,6 +2113,16 @@ Array SotsSettlement::take_events() {
                        String::utf8(" ") + String::utf8(e.b == 1 ? kOne[animal] : kMany[animal]);
                 break;
             }
+            case sots::EventKind::HolidayStarted: {   // M55
+                static const char* kText[] = {"Yule has come – seven days of rest, ale and good food",
+                                              "Midsummer – a bonfire by the water and a day off",
+                                              "The hay is in – a haymaking feast and a day off"};
+                text = String::utf8(kText[std::clamp(e.a, 0, 2)]);
+                break;
+            }
+            case sots::EventKind::PoorHoliday:
+                text = String::utf8("A poor Yule – not enough grain for the ale or food for the winter");
+                break;
             case sots::EventKind::Refitted:   // v0.86
                 text = String::utf8("Finished improving ") + building_label(e.a);
                 break;

@@ -60,6 +60,10 @@
    "A new farm was built: {farm}."
   ],
   "collapsed": ["{building} fell down from age and neglect."],
+  "poor_yule": [
+   "That winter it was a poor Yule – there was no grain for the ale.",
+   "Yule came, but the stores were thin and nobody brewed."
+  ],
   "farm_taken": [
    "{heir} took over {farm}, and the old folk retired.",
    "The old couple handed {farm} over to {heir}."

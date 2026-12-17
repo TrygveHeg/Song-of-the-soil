@@ -28,6 +28,9 @@ inline constexpr uint64_t kYearSeq = 0x5eedfea77eULL;     // M18: egen sekvens f
 inline constexpr uint64_t kGeneSeq = 0x5eed9e9e5eULL;     // M32: egen sekvens for mutasjoner
 inline constexpr uint64_t kFireSeq = 0x5eedf12e00ULL;     // M47: egen sekvens for husbrann
 enum HeirRule : uint8_t { kHeirEldestChild = 0, kHeirEldestSon = 1 };   // M54
+// M55: høytidene (bitsett holidays_on_) og slagene i hendelsene
+enum HolidayBit : uint8_t { kHolidayYule = 1, kHolidayMidsummer = 2, kHolidayHayFeast = 4, kHolidayAll = 7 };
+enum HolidayKind : int { kHolidayKindYule = 0, kHolidayKindMidsummer = 1, kHolidayKindHayFeast = 2 };
 inline constexpr uint64_t kSickSeq = 0x5eed51c400ULL;     // M51: egen sekvens for sykdom
 inline constexpr uint64_t kPredatorSeq = 0x5eedb0a100ULL; // M52: egen sekvens for rovdyr
 
@@ -185,7 +188,8 @@ enum class MoodReason : uint8_t { House = 0, NoHouse = 1, Hungry = 2, Cold = 3, 
                                   Decor = 14 /* M45: pyntede bygg i nærheten */,
                                   Fire = 15 /* M47: huset brant */,
                                   Sickness = 16 /* M51: noen i husstanden er syke */,
-                                  Kaar = 17 /* M54: kårfolk med eller uten kårstue */ };
+                                  Kaar = 17 /* M54: kårfolk med eller uten kårstue */,
+                                  Holiday = 18 /* M55: høytid (minus etter fattig jul) */ };
 // M40: bygdeloven og husstandens klasse (avledet av boligen)
 enum class Policy : uint8_t { None = 0, Dugnad = 1, PoorRelief = 2, ChurchDuty = 3 };
 enum class HouseholdClass : uint8_t { Farmer = 0 /* bonde: eget hus */, Cottar = 1 /* husmann: innerst eller uten hus */ };
@@ -246,7 +250,9 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  PredatorAttack = 59 /* M52: a = dyreslag × 2 + (1 bjørn), b = antall */,
                                  PredatorKilled = 60 /* M52: a = 0 ulv, 1 bjørn */,
                                  FarmTaken = 61 /* M54: a = huset, b = arvingen */,
-                                 Refitted = 62 /* v0.86: a = bygg, b = valgene som kom til */ };
+                                 Refitted = 62 /* v0.86: a = bygg, b = valgene som kom til */,
+                                 HolidayStarted = 63 /* M55: a = 0 jul, 1 sankthans, 2 slåttegilde */,
+                                 PoorHoliday = 64 /* M55: a = 0 (fattig jul) */ };
 
 // M39: handel per vare
 inline constexpr int kTradeOff = 0, kTradeSell = 1, kTradeBuy = 2;
@@ -398,6 +404,13 @@ struct SettlementParams {
     // M54: odel og kår
     int retire_age = 55, kaar_reach = 20, mood_kaar = 6, kaar_food_days = 20;
     int refit_min_work = 120;   // v0.86: minste arbeid for en ombygging (tick)
+    // M55: høytider (dagene er årets dag, 0-basert)
+    int yule_ale_day = 255, yule_first = 262, yule_last = 268, yule_ale_grain = 2, yule_food_days = 30;
+    int mood_yule = 15, mood_poor_yule = 8, poor_yule_days = 20;
+    int midsummer_day = 78, mood_midsummer = 6;
+    int hay_feast_first = 130, hay_feast_last = 210, mood_hay_feast = 8;
+    float yule_eat = 1.5f, holiday_pair = 3.f;
+    bool holidays = true;   // av i testenes no_needs_params
     // M52: rovdyr
     bool predators = true;             // av i testenes no_needs_params og barn_params
     float predator_summer = 0.02f, predator_winter = 0.003f;   // angrep per dag × trykk × (1 − vern)
@@ -840,6 +853,15 @@ public:
     int heir_rule() const { return heir_rule_; }
     void set_heir_rule(int r) { heir_rule_ = static_cast<uint8_t>(r == kHeirEldestSon ? kHeirEldestSon : kHeirEldestChild); }
     void odel_day();                                                // M54 (public for testene)
+    // M55: høytider
+    void holiday_day();                                             // (public for testene)
+    int holiday_today() const { return holiday_today_; }            // 0 ingen, ellers slag + 1
+    int holiday_mood() const { return holiday_mood_; }
+    int holidays_on() const { return holidays_on_; }
+    void set_holidays_on(int bits) { holidays_on_ = static_cast<uint8_t>(bits & kHolidayAll); }
+    bool haymaking_done() const;
+    std::pair<int, int> bonfire_spot() const;
+    double food_days_now() const;
     // v0.86: ombygging av ferdige bygg
     int refit_allowed(const Building& b) const;                     // valgbiter som kan legges til
     BuildCost refit_cost(const Building& b, int add) const;
@@ -1024,6 +1046,10 @@ private:
                                        SetTrade /* M39: a = vare, b = mode, c = nivå */, SetPolicy /* M40: a = Policy */,
                                        SetHorseOrder /* M42: a = antall */,
                                        Refit /* v0.86: a = bygg, b = valg */, CancelRefit /* v0.86: a = bygg */ };
+    void start_holiday(int kind);                     // M55
+    bool holiday_job(int id);
+    int adults_count() const;
+    int households_living() const;
     void refit(int building, int add);                // v0.86
     void start_refit(Building& b, int add);
     void finish_refit(Building& b);
@@ -1212,6 +1238,11 @@ private:
     float wolf_pressure_ = 0, bear_pressure_ = 0, wolf_base_ = 0, bear_base_ = 0;   // M52 (lagres, hashes)
     int predator_taken_year_ = 0;    // M52: dyr tatt i år (lagres)
     uint8_t heir_rule_ = kHeirEldestChild;   // M54 (lagres, hashes)
+    uint8_t holidays_on_ = kHolidayAll;      // M55 (lagres, hashes)
+    uint8_t holiday_today_ = 0;              // M55: 0 ingen, ellers slag + 1 (lagres, hashes)
+    int holiday_mood_ = 0, holiday_mood_hold_ = 0;   // M55: humøret fra høytiden og dagene det holdes (lagres, hashes)
+    bool yule_ale_ = false, yule_poor_ = false;      // M55: juleølet er brygget / fattig jul i år (lagres)
+    int feast_year_ = -1;                    // M55: året slåttegildet ble holdt (lagres)
     int fires_ = 0;                  // M47: bygg som brenner (avledet)
     bool goal_met(const Goal& g) const;
     std::string scenario_id_;        // M46 (lagres)
