@@ -26,7 +26,7 @@ int Settlement::household_mood(int household) const {
 
 int Settlement::free_house() const {
     for (const Building& b : buildings_)
-        if (b.state == BuildingState::Done && types_[b.type].housing > 0 && b.household < 0) return b.id;
+        if (b.state == BuildingState::Done && types_[b.type].housing > 0 && !types_[b.type].retire_house && b.household < 0) return b.id;
     return -1;
 }
 

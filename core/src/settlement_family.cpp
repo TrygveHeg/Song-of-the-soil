@@ -181,7 +181,7 @@ void Settlement::marry(int woman, int man) {
     // 1. Ledig hus: ny husholdning der
     for (Building& b : buildings_) {
         const BuildingType& t = types_[b.type];
-        if (b.state != BuildingState::Done || t.housing <= 0 || b.household >= 0) continue;
+        if (b.state != BuildingState::Done || t.housing <= 0 || t.retire_house || b.household >= 0) continue;   // M54
         const int id = static_cast<int>(founders_.households.size());
         Household h{id, {}, b.x + b.w / 2, b.y + b.h / 2};
         const int home = access_tile(b, b.x + b.w * 0.5f, b.y + b.h * 0.5f, -1);

@@ -32,6 +32,7 @@ const K_GOAL := 49
 const K_BURNED := 52
 const K_EPIDEMIC := 57   # M51
 const K_EPIDEMIC_END := 58
+const K_FARM_TAKEN := 61   # M54
 const K_FOUNDED := 55
 const K_BUILDING_DONE := 56
 const DISASTERS := [K_SPRING_FLOOD, K_RAIN_FLOOD, K_AVALANCHE, K_SURGE, K_LANDSLIDE, K_ROCKFALL, K_BURNED, K_EPIDEMIC, K_EPIDEMIC_END]
@@ -163,6 +164,8 @@ static func line(ctx: Dictionary, e: Dictionary) -> String:
 			return _pick(ctx, "epidemic", e, {"season": season})
 		K_EPIDEMIC_END:
 			return _pick(ctx, "epidemic_end", e, {"victims": (", and %d had died of it" % a) if a > 0 else ", and nobody had died of it"})
+		K_FARM_TAKEN:
+			return _pick(ctx, "farm_taken", e, {"heir": _name(ctx, b), "farm": _building(ctx, a)})
 		K_GRAVEYARD:
 			return _pick(ctx, "graveyard", e, {})
 		K_DISCOVERY:
@@ -245,7 +248,7 @@ static func _farms(ctx: Dictionary, chron: Array) -> Array[String]:
 			if names.size() > 0:
 				out.append("    Living there now: %s." % ", ".join(names))
 		for e in chron:   # ulykker på garden
-			if int(e["a"]) == id and int(e["kind"]) in [K_BURNED, K_COLLAPSED, K_AVALANCHE, K_LANDSLIDE, K_ROCKFALL]:
+			if int(e["a"]) == id and int(e["kind"]) in [K_BURNED, K_COLLAPSED, K_AVALANCHE, K_LANDSLIDE, K_ROCKFALL, K_FARM_TAKEN]:
 				out.append("    Year %d: %s" % [e["year"], line(ctx, e)])
 	if out.is_empty():
 		out.append("No farms have been built yet.")

@@ -9,7 +9,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 45;  // M53: ferdigheter
+constexpr uint32_t kSaveVersion = 46;  // M54: odel og kår
 // 38: M46 mål og scenario
 // 37: v0.68: tomtas form (maske); v0.69: påbygg; M45: byggevalg
                                        // 33:  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
@@ -187,6 +187,7 @@ void put_person(ByteWriter& w, const Person& p) {
     w.i32(p.school_days);   // M45 (versjon 37)
     for (int k = 0; k < kSkillCount; ++k) { w.u8(p.skills[k]); w.i32(p.skill_xp[k]); }   // M53 (versjon 45)
     w.u8(p.came_of_age ? 1 : 0);
+    w.u8(p.kaar ? 1 : 0);   // M54 (versjon 46)
 }
 Person get_person(ByteReader& r) {
     Person p;
@@ -217,6 +218,7 @@ Person get_person(ByteReader& r) {
         }
         p.came_of_age = r.u8() != 0;
     }
+    if (g_file_version >= 46) p.kaar = r.u8() != 0;   // M54
     return p;
 }
 
@@ -361,6 +363,7 @@ std::vector<uint8_t> Settlement::save() const {
     });
     w.u64(predator_rng_.raw_state()); w.u64(predator_rng_.raw_inc());   // M52 (versjon 44)
     w.f32(wolf_pressure_); w.f32(bear_pressure_); w.f32(wolf_base_); w.f32(bear_base_); w.i32(predator_taken_year_);
+    w.u8(heir_rule_);   // M54 (versjon 46)
     // Livshistorie (versjon 25): JobKind-tellere, varer, bygging, strekning og hendelser per person
     w.u32(static_cast<uint32_t>(logs_.size()));
     for (const PersonLog& lg : logs_) {
@@ -621,6 +624,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     } else {
         s->predator_base_from_valley();
     }
+    if (version >= 46) s->heir_rule_ = r.u8() == kHeirEldestSon ? kHeirEldestSon : kHeirEldestChild;   // M54
     s->chronicle_seen_ = s->events_.size();   // hendelsene som venter, er alt i krøniken
     if (version < 42) {   // M50: eldre bygder får gårdsnavn på husene og en krønike som begynner med grunnleggelsen
         s->chronicle_.push_back({0, EventKind::Founded, static_cast<int>(s->founders_.people.size()),

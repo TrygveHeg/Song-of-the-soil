@@ -309,7 +309,7 @@ void Settlement::complete(Building& b) {
         bool first = true;
         for (const Building& o : buildings_)
             if (o.id != b.id && o.type == b.type && o.state == BuildingState::Done) first = false;
-        if (bt.housing > 0 && !bt.seter) name_farm(b);
+        if (bt.housing > 0 && !bt.seter && !bt.retire_house) name_farm(b);
         if ((bt.housing > 0 && !bt.seter) || (first && !bt.auto_place))
             chronicle_add({tick_, EventKind::BuildingDone, b.id, b.type});
     }
@@ -427,7 +427,7 @@ void Settlement::house_homeless() {
         bool main = false;
         int best_free = -1;
         for (Building& b : buildings_) {
-            if (b.state != BuildingState::Done || types_[b.type].housing <= 0) continue;
+            if (b.state != BuildingState::Done || types_[b.type].housing <= 0 || types_[b.type].retire_house) continue;   // M54
             if (b.household < 0) { target = &b; main = true; break; }
             const int free = house_beds_free(b);
             if (free >= size && free > best_free) { target = &b; best_free = free; }
@@ -485,7 +485,9 @@ void Settlement::vacate_if_empty(int household) {
         if (!founders_.people[m].dead) return;
     bool changed = false;
     for (Building& b : buildings_) {
-        if (b.household == household) {   // M21: første innerst blir hovedhusstand
+        if (b.household == household && !types_[b.type].retire_house && inherit_house(b, household)) {   // M54: arvingen
+            changed = true;
+        } else if (b.household == household) {   // M21: første innerst blir hovedhusstand
             b.household = b.lodgers.empty() ? -1 : b.lodgers.front();
             if (!b.lodgers.empty()) b.lodgers.erase(b.lodgers.begin());
             changed = true;

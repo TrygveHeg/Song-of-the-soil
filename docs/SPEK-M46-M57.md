@@ -327,6 +327,8 @@ Format 45 (`skills` og poeng). Personvinduet: seks små søyler; livshistorien: 
 
 ## M54 – Odel og kår
 
+*Ferdig (v0.84). Avvik: hendelsen er 61 (57 var tatt); skiftet krever også at arvingens ektefelle bor i huset; arveregelen settes direkte (ikke som kommando) fra tinget-vinduet; kårfolk kan ha arbeid ved fjøs og dyr (stell), ellers bare egne gjøremål.*
+
 **Hvorfor:** Garden går i arv, de gamle får kår – slekt (pilar 4) blir synlig i hvem som bor hvor.
 
 ### Regler

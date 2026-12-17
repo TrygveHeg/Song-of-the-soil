@@ -60,6 +60,16 @@ std::vector<MoodPart> Settlement::mood_parts(int id) const {
     home_mood(id, out);       // M42: vinduer, røyk og fint hus
     if (founders_.households[founders_.people[id].household].burned_until > tick_)   // M47: huset brant
         out.push_back({MoodReason::Fire, p_.mood_fire});
+    if (founders_.people[id].kaar) {   // M54: kår
+        const int hb = house_of(founders_.people[id].household);
+        if (hb >= 0 && buildings_[hb].household == founders_.people[id].household && types_[buildings_[hb].type].retire_house) {
+            double food = 0;
+            for (Good g : kFoodGoods) food += static_cast<double>(goods_in_world(g));
+            if (food >= p_.kaar_food_days * grain_per_day()) out.push_back({MoodReason::Kaar, p_.mood_kaar});
+        } else {
+            out.push_back({MoodReason::Kaar, -p_.mood_kaar});
+        }
+    }
     for (int m : founders_.households[founders_.people[id].household].members)   // M51: syke i husstanden
         if (!founders_.people[m].dead && sick(m)) { out.push_back({MoodReason::Sickness, p_.mood_sick}); break; }
     return out;
@@ -352,6 +362,7 @@ void Settlement::new_day() {
     if (day_of_year() == 0) tar_day();   // M49
     old_age_day();
     pair_day();
+    odel_day();    // M54
     pregnancy_day();
     decay_day();   // M11
     mood_day();    // M15

@@ -905,7 +905,7 @@ void Settlement::update_idle(int id) {
     if (!can_work(id) && a.carry > 0 && job_deliver(id)) return;
     // M23: følg den døde til graven (alle aldre)
     if (a.carry == 0 && job_mourn(id)) return;
-    if (can_work(id) && choose_job(id)) return;
+    if (can_work(id) && (!founders_.people[id].kaar || workplace_[id] >= 0) && choose_job(id)) return;   // M54: kår
     const Household& h = founders_.households[founders_.people[id].household];
     int hx = h.home_x, hy = h.home_y, rmin = p_.wander_min, rmax = p_.wander_max;
     if (workplace_[id] >= 0) {  // tømmerhogger uten noe å gjøre: vent nær bua
@@ -1231,6 +1231,7 @@ uint64_t Settlement::state_hash() const {
         mix(&p.school_days, sizeof p.school_days);   // M45
         mix(p.skills.data(), p.skills.size()); mix(p.skill_xp.data(), p.skill_xp.size() * 2);   // M53
         mix(&p.came_of_age, sizeof p.came_of_age);
+        mix(&p.kaar, sizeof p.kaar);   // M54
         for (int t : p.traits) mix(&t, sizeof t);
     }
     for (int w : workplace_) mix(&w, sizeof w);
@@ -1344,6 +1345,7 @@ uint64_t Settlement::state_hash() const {
     const uint64_t pr = predator_rng_.raw_state();   // M52
     mix(&pr, sizeof pr);
     for (float f : {wolf_pressure_, bear_pressure_, wolf_base_, bear_base_}) mix(&f, sizeof f);
+    mix(&heir_rule_, sizeof heir_rule_);   // M54
     for (const Household& hh : founders_.households) mix(&hh.burned_until, sizeof hh.burned_until);
     mix(&year_kind_, sizeof year_kind_);
     return h;

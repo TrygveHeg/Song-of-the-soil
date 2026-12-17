@@ -39,7 +39,7 @@ core/          Ren C++17, ingen Godot-avhengighet. All simulering og kartgenerer
                  settlement_home.cpp (glass, ovn, hester, M42), settlement_goals.cpp (mål, M46), settlement_fire.cpp (husbrann, M47),
                  settlement_fishrack.cpp (hjell og tørrfisk, M48), settlement_charcoal.cpp (kolmile og tjære, M49),
                  settlement_book.cpp (krønike og gårdsnavn, M50), settlement_sickness.cpp (sykdom og farsott, M51),
-                 settlement_predators.cpp (ulv og bjørn, M52), settlement_skills.cpp (ferdigheter, M53)
+                 settlement_predators.cpp (ulv og bjørn, M52), settlement_skills.cpp (ferdigheter, M53), settlement_odel.cpp (odel og kår, M54)
   tools/         mapgen_cli.cpp – genererer kart fra kommandolinjen og skriver PPM-bilder
   tests/         test_core.cpp (kart) og test_sim.cpp (M3–M18) – enkle tester uten rammeverk (ctest)
 extension/     GDExtension: tynt lag mellom core og Godot
@@ -76,6 +76,7 @@ game/          Godot-prosjektet (åpne game/project.godot)
                  sickness_test.gd – sykdom, urtebu og farsott i boka (M51), headless
                  predator_test.gd – rovdyrtrykk, vern og ulvegrav (M52), headless
                  skills_test.gd – ferdigheter i personvinduet (M53), headless
+                 odel_test.gd – eier, arving, kårstue og arveregel (M54), headless
 prototype/     mapgen.py – Python-referanse for kartgeneratoren (fasit for formlene)
 tools/
   blender/       build_people.py (folkeatlas), build_ui.py (vindusramme og knapper),
@@ -171,7 +172,8 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M50 (bygdebok): ferdig – varig krønike, gårdsnavn etter terrenget, bygdeboka med seks kapitler og eksport.
 - M51 (sykdom og farsott): ferdig – smitte etter trangboddhet, kulde og lik, fire sykdommer, urtebu, farsott med skip og kjøpmann.
 - M52 (rovdyr): ferdig – ulve- og bjørnetrykk per dal, angrep på dyr på beite, budeie/hund/ulvegrav verner, jegerne feller rovdyr.
-- M53 (ferdigheter): ferdig – seks ferdigheter som øves, gjør arbeidet raskere, arves delvis og styrer hvem som får arbeidsplassen. Neste: M54–M57 i `docs/SPEK-M46-M57.md`.
+- M53 (ferdigheter): ferdig – seks ferdigheter som øves, gjør arbeidet raskere, arves delvis og styrer hvem som får arbeidsplassen.
+- M54 (odel og kår): ferdig – arving per hus, generasjonsskifte, kårfolk og kårstue. Neste: M55–M57 i `docs/SPEK-M46-M57.md`.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -525,6 +527,13 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `practice(id, skill)` i `finish_work` og hvert `skill_build_ticks`-te byggetick, `skills_day` i `new_day` (arv når en forelder har
   `came_of_age`, ellers hash etter alderen). `assign_workers` velger høyest nivå, så nærmest. `LifeKind::Skilled` 11 (a = ferdighet × 100 + nivå).
   Extension: personen har `skills` (PackedInt32Array). GDScript: `skills_text`, `SKILL_NAMES`. Test: `tests/skills_test.gd`. Lagringsformat 45.
+  M54: `settlement_odel.cpp` – `household_head(h)`, `heir_of(h)` (`heir_rule_`: `kHeirEldestChild`/`kHeirEldestSon`, lagres, hashes),
+  `odel_day` (i `new_day` etter `pair_day`), `new_household`, `set_home`, `inherit_house` (fra `vacate_if_empty`), `Person::kaar` (lagres).
+  Typen `karstue` nr. 44 (`retire_house`): bruk `is_kaar_house(b)` – den hoppes over i `marry`, `house_homeless`, `free_house` og `name_farm`.
+  `kaar_can_work_at` (bare husdyrbygg), `MoodReason::Kaar` 17, `LifeKind` 12 `TookFarm`/13 `Retired`, hendelse 61 `FarmTaken` (a = hus,
+  b = arving, i krøniken). Testhjelpere `debug_person`/`debug_marry`/`debug_move`. Extension: `set_heir_rule`/`get_heir_rule`, personen
+  `retired`, hus `owner/owner_name/heir/heir_name/heir_age`, typer/bygg `retire_house`. GDScript: `odel_line`, `heir_rule_text`,
+  `_heir_button` i tinget, `VillageBook.K_FARM_TAKEN`. Test: `tests/odel_test.gd`. Lagringsformat 46.
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
   `kat:<nøkkel>` (`CATEGORY_COLORS`, navnene fra `overlay_names(o)`). `OverlayStyle.material(o, navn)` og `fill_legend(legend, o, navn)`.
   Kodelag må ha `hi` = antall kategorier − 1.

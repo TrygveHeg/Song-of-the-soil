@@ -27,6 +27,7 @@ inline constexpr uint64_t kHazardSeq = 0x5eedf100d5ULL;   // M17: egen sekvens f
 inline constexpr uint64_t kYearSeq = 0x5eedfea77eULL;     // M18: egen sekvens for årets karakter
 inline constexpr uint64_t kGeneSeq = 0x5eed9e9e5eULL;     // M32: egen sekvens for mutasjoner
 inline constexpr uint64_t kFireSeq = 0x5eedf12e00ULL;     // M47: egen sekvens for husbrann
+enum HeirRule : uint8_t { kHeirEldestChild = 0, kHeirEldestSon = 1 };   // M54
 inline constexpr uint64_t kSickSeq = 0x5eed51c400ULL;     // M51: egen sekvens for sykdom
 inline constexpr uint64_t kPredatorSeq = 0x5eedb0a100ULL; // M52: egen sekvens for rovdyr
 
@@ -60,7 +61,8 @@ enum class LifeKind : uint8_t { Arrived = 0 /* grunnlegger */, Born = 1 /* a = m
                                 Child = 3 /* a = barnet */, Workplace = 4 /* a = bygg */, LostKin = 5 /* a = den døde */,
                                 Died = 6 /* a = DeathCause */, Funeral = 7 /* a = følget */, Emigrated = 8,
                                 Immigrated = 9, Widowed = 10 /* a = partneren */,
-                                Skilled = 11 /* M53: a = ferdighet × 100 + nivå (50 eller 80) */ };
+                                Skilled = 11 /* M53: a = ferdighet × 100 + nivå (50 eller 80) */,
+                                TookFarm = 12 /* M54: a = huset */, Retired = 13 /* M54: a = kårstua (−1 = innerst) */ };
 struct LifeEvent { int64_t tick = 0; LifeKind kind = LifeKind::Arrived; int32_t a = -1; };
 struct PersonLog {
     std::array<int32_t, kJobKindCount> done{};   // fullførte arbeidsøkter per JobKind (finish_work)
@@ -182,7 +184,8 @@ enum class MoodReason : uint8_t { House = 0, NoHouse = 1, Hungry = 2, Cold = 3, 
                                   Gallery = 12 /* M45: svalgang */, Privy = 13 /* M45: utedo */,
                                   Decor = 14 /* M45: pyntede bygg i nærheten */,
                                   Fire = 15 /* M47: huset brant */,
-                                  Sickness = 16 /* M51: noen i husstanden er syke */ };
+                                  Sickness = 16 /* M51: noen i husstanden er syke */,
+                                  Kaar = 17 /* M54: kårfolk med eller uten kårstue */ };
 // M40: bygdeloven og husstandens klasse (avledet av boligen)
 enum class Policy : uint8_t { None = 0, Dugnad = 1, PoorRelief = 2, ChurchDuty = 3 };
 enum class HouseholdClass : uint8_t { Farmer = 0 /* bonde: eget hus */, Cottar = 1 /* husmann: innerst eller uten hus */ };
@@ -241,7 +244,8 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  BuildingDone = 56 /* M50, bare i krøniken: a = bygg, b = type (første av typen, alle hus) */,
                                  EpidemicStarted = 57 /* M51: a = dager */, EpidemicEnded = 58 /* M51: a = døde av farsotten */,
                                  PredatorAttack = 59 /* M52: a = dyreslag × 2 + (1 bjørn), b = antall */,
-                                 PredatorKilled = 60 /* M52: a = 0 ulv, 1 bjørn */ };
+                                 PredatorKilled = 60 /* M52: a = 0 ulv, 1 bjørn */,
+                                 FarmTaken = 61 /* M54: a = huset, b = arvingen */ };
 
 // M39: handel per vare
 inline constexpr int kTradeOff = 0, kTradeSell = 1, kTradeBuy = 2;
@@ -390,6 +394,8 @@ struct SettlementParams {
     // M53: ferdigheter
     float skill_speed = 0.4f;          // arbeidstempo × (1 + skill_speed × nivå / 100)
     int skill_inherit = 25, skill_school = 10, skill_build_ticks = 60;   // arv i prosent, skolestua, byggetick per øving
+    // M54: odel og kår
+    int retire_age = 55, kaar_reach = 20, mood_kaar = 6, kaar_food_days = 20;
     // M52: rovdyr
     bool predators = true;             // av i testenes no_needs_params og barn_params
     float predator_summer = 0.02f, predator_winter = 0.003f;   // angrep per dag × trykk × (1 − vern)
@@ -825,10 +831,19 @@ public:
     // Arbeid
     int workplace(int person) const { return workplace_[person]; }   // bygg-id eller -1
     int skill_of_building(const BuildingType& t) const;             // M53: -1 = ingen
+    int household_head(int household) const;                        // M54: eldste voksne medlem
+    int heir_of(int household) const;                               // M54: -1 = ingen arving i bygda
+    bool is_kaar_house(const Building& b) const;
+    bool kaar_can_work_at(int person, const BuildingType& t) const;
+    int heir_rule() const { return heir_rule_; }
+    void set_heir_rule(int r) { heir_rule_ = static_cast<uint8_t>(r == kHeirEldestSon ? kHeirEldestSon : kHeirEldestChild); }
+    void odel_day();                                                // M54 (public for testene)
     bool skill_extra(int id, JobKind k) const;                      // M53: ekstra arbeid denne ticken
     void practice(int id, int skill);                               // M53: ett poeng øving
     void skills_day();                                              // M53 (public for testene)
     Person& debug_person(int id) { return founders_.people[id]; }   // bare for tester
+    void debug_marry(int woman, int man) { marry(woman, man); }        // bare for tester (M54)
+    void debug_move(int person, int household) { move_to_household(person, household); }   // bare for tester (M54)
     float wolf_pressure() const { return wolf_pressure_; }          // M52
     float bear_pressure() const { return bear_pressure_; }
     float wolf_base() const { return wolf_base_; }
@@ -1138,6 +1153,9 @@ private:
     void fire_day();                 // M47: fyrte hus kan ta fyr
     void sickness_day();             // M51: smitte, forløp, død og farsottens slutt
     void predator_base_from_valley();// M52: utgangstrykket fra dalen (ved start)
+    int new_household(int x, int y);                 // M54
+    void set_home(int household, const Building& b);
+    bool inherit_house(Building& b, int household);  // M54: arv ved dødsfall
     float predator_guard(const Building& b) const;   // M52: budeie og ulvegrav (uten hunder)
     bool people_near(const Building& b, int reach) const;
     int predator_take(Building& b, bool bear);
@@ -1172,6 +1190,7 @@ private:
     Pcg32 predator_rng_{0, kPredatorSeq};   // M52 (lagres, hashes)
     float wolf_pressure_ = 0, bear_pressure_ = 0, wolf_base_ = 0, bear_base_ = 0;   // M52 (lagres, hashes)
     int predator_taken_year_ = 0;    // M52: dyr tatt i år (lagres)
+    uint8_t heir_rule_ = kHeirEldestChild;   // M54 (lagres, hashes)
     int fires_ = 0;                  // M47: bygg som brenner (avledet)
     bool goal_met(const Goal& g) const;
     std::string scenario_id_;        // M46 (lagres)

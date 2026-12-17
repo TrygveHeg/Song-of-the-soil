@@ -60,6 +60,10 @@
    "A new farm was built: {farm}."
   ],
   "collapsed": ["{building} fell down from age and neglect."],
+  "farm_taken": [
+   "{heir} took over {farm}, and the old folk retired.",
+   "The old couple handed {farm} over to {heir}."
+  ],
   "burned": [
    "{building} burned down{victims}.",
    "Fire took {building}{victims}."

@@ -202,6 +202,7 @@ var _book_title: Label
 var _goals_text: Label
 var _ting_text: Label
 var _policy_buttons: Array = []
+var _heir_button: Button   # M54
 const POLICY_NAMES := ["No law", "Dugnad", "Poor relief", "Church duty"]
 const POLICY_HELP := [
 	"No law: no effect.",
@@ -1037,7 +1038,7 @@ func _on_demolish() -> void:
 ## Én knapp per byggtype, i to kolonner (M22: 17 typer). Størrelsen vises når bygget plasseres.
 ## Byggelinja nederst til venstre: kategorier øverst, faste knapper (navn og kostnad) under
 const BUILD_CATEGORIES := [
-	["Homes and storage", ["lager", "tommerhus", "vaningshus", "vedskjul", "kornlave", "stabbur", "kirke", "skolestue", "tingstue"]],
+	["Homes and storage", ["lager", "tommerhus", "vaningshus", "vedskjul", "kornlave", "stabbur", "karstue", "kirke", "skolestue", "tingstue"]],
 	["Food and animals", ["aker", "potetaker", "linaker", "slatteng", "hesje", "fjos", "sauefjos", "geitefjos", "grisehus", "stall", "seter", "fiskebu", "naust", "hjell", "jegerbu", "kvernhus"]],
 	["Raw materials", ["tommerhogst", "steinbrudd", "sagbruk", "kolmile", "tjarebrenneri", "malmgrop", "blesterovn", "smie", "vevstue", "utforskerbu", "skjerp"]],
 	["Travel and protection", ["bro", "flomvoll", "skredvoll", "bronn", "urtebu", "ulvegrav", "handelsbu"]],
@@ -1058,6 +1059,7 @@ const BUILD_HELP := {
 	"tjarebrenneri": "Tar kiln: 5 timber become 1 tar in three days. Needs pine forest around it. Tar makes roofs last longer and boats catch more, and sells well.",
 	"hjell": "Drying rack: fish hung here in late winter dries in the wind into stockfish (2 fish make 1). Stockfish never rots and sells well. Needs open ground.",
 	"ulvegrav": "Wolf pit: a deep pit with a stone lining. Animals grazing within 80 tiles are safer from wolves and bears (+30 % protection).",
+	"karstue": "Retirement cottage: when the heir marries and takes over the farm, the old couple move here (within 20 tiles of the farm). With their own cottage and enough food they are content; without one they live on as lodgers and grumble.",
 	"urtebu": "Herb hut: the wise woman keeps herbs here. Sick people living within 60 tiles get milder sickness and recover faster.",
 	"bronn": "Well: water close by when a house catches fire, and clean water – no dysentery in summer for houses near a well. Without water nearby, people can only beat the flames with spruce branches.",
 	"linaker": "Flax: sown and harvested like grain, but gives flax for the weaving house (6 per tile against 16 grain).",
@@ -2288,6 +2290,11 @@ func _make_ting_panel() -> void:
 		b.pressed.connect(func(): set_policy(i))
 		row.add_child(b)
 		_policy_buttons.append(b)
+	_heir_button = Button.new()   # M54: arveregelen
+	_heir_button.focus_mode = Control.FOCUS_NONE
+	_heir_button.tooltip_text = "Who inherits the farm: the eldest child, or (by old custom) the eldest son, if there is one."
+	_heir_button.pressed.connect(func(): set_heir_rule(1 - settlement.get_heir_rule()) if settlement != null else null)
+	box.add_child(_heir_button)
 	_ting_text = Label.new()
 	_ting_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_ting_text.custom_minimum_size = Vector2(480, 0)
@@ -2460,6 +2467,20 @@ func show_ting(on: bool) -> void:
 	var pol: Dictionary = settlement.get_politics()
 	_ting_text.text = ting_text(pol, int(settlement.get_calendar()["day"]))
 	_show_policy(int(pol["policy"]))
+	_heir_button.text = heir_rule_text(settlement.get_heir_rule())
+
+
+static func heir_rule_text(rule: int) -> String:   # M54
+	return "Inheritance: %s (click to change)" % ("eldest son" if rule == 1 else "eldest child")
+
+
+## M54: arveregelen (0 eldste barn, 1 eldste sønn)
+func set_heir_rule(rule: int) -> void:
+	if settlement == null:
+		return
+	settlement.set_heir_rule(rule)
+	if _heir_button != null:
+		_heir_button.text = heir_rule_text(settlement.get_heir_rule())
 
 
 func _show_policy(k: int) -> void:
@@ -2765,6 +2786,10 @@ func _update_building_panel() -> void:
 			lines.append("Heated: %s" % ("yes" if b["heated"] else "no"))
 		if int(b.get("glass_need", 0)) > 0:   # M42
 			lines.append_array(home_lines(b))
+	if b.get("owner", -1) >= 0 and b["state"] == "ferdig":   # M54: odel
+		lines.append(odel_line(b))
+	if b.get("retire_house", false) and b["state"] == "ferdig" and int(b["household"]) < 0:
+		lines.append("Empty – waiting for an old couple to hand over their farm")
 	var hhs: Array = b.get("households", [])   # M21: hovedhusstanden og innerstene
 	if not hhs.is_empty():
 		var by_hh := {}
@@ -3071,6 +3096,8 @@ func _update_person_panel() -> void:
 	var text := "%s\n%s, %d years%s\nTraits: %s\nGenes: %s\nHousehold %d (%s)\n" % [
 		p["name"], p["sex"], p["age"], ", pregnant" if p["pregnant"] else "",
 		", ".join(p["traits"]) if p["traits"].size() > 0 else "none", genes_text(p), p["household"], p.get("class", "")]
+	if p.get("retired", false):   # M54
+		text += "Retired – has handed over the farm\n"
 	if p["moved"]:
 		text += "Moved away from the settlement"
 	elif p["dead"]:
@@ -3104,6 +3131,14 @@ static func skills_text(sk: PackedInt32Array) -> String:
 ## M52: «Predators: wolf high, bear low – protection 30 %»
 static func pressure_word(v: float) -> String:
 	return "none" if v < 0.02 else ("low" if v < 0.15 else ("some" if v < 0.35 else "high"))
+
+
+## M54: «The farm of X. Heir: Y (14 years)»
+static func odel_line(b: Dictionary) -> String:
+	var who := "The farm of %s" % b.get("owner_name", "?")
+	if int(b.get("heir", -1)) < 0:
+		return who + ". No heir in the settlement"
+	return who + ". Heir: %s (%d years)" % [b["heir_name"], int(b["heir_age"])]
 
 
 func predator_line(b: Dictionary) -> String:

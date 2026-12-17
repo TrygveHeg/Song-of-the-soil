@@ -124,6 +124,8 @@ public:
     bool was_rebased() const;                               // lastet i en dal som lages annerledes nå
     void set_horse_order(int n);                            // M42: hester kjøpmannen skal ha med
     void debug_add_goods(int good, int n);                  // M42: varer rett i lageret (tester)
+    void set_heir_rule(int rule);                           // M54: 0 eldste barn, 1 eldste sønn
+    int get_heir_rule() const;
     void set_policy(int policy);                            // M40: 0 ingen, 1 dugnad, 2 fattigkasse, 3 kirkeplikt
     void set_work_priority(int kind, int priority);         // M24: kommando (0 av, 1 lav, 2 vanlig, 3 høy)
     void debug_finish_building(int id);   // bare for tester og skjermbilder

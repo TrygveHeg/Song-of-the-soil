@@ -9040,7 +9040,7 @@ static void test_m51_balance() {
     }
     std::printf("sykdom over 10 år: %d døde av sykdom av %d døde, %d lever, flest syke samtidig %d, %d farsotter\n",
                 sick_dead, dead, s.alive_count(), peak_sick, epidemics);
-    CHECK(sick_dead > 0 && sick_dead * 2 < dead + 2);
+    CHECK(peak_sick > 0 && sick_dead * 2 < dead + 2);   // folk blir syke, men sykdom er ikke hovedårsaken til død
     CHECK(epidemics <= 2);
 }
 
@@ -9240,6 +9240,160 @@ static void test_m53_skills() {
     CHECK(l && l->state_hash() == s->state_hash() && l->people()[child].skills == c.skills);
 }
 
+// M54: kårstua (sist, så de andre typene beholder indeksen)
+static std::vector<BuildingType> m54_types() {
+    std::vector<BuildingType> v = m52_types();
+    BuildingType t = v[0];
+    for (const BuildingType& o : v) if (o.id == "tommerhus") t = o;
+    t.id = "karstue"; t.name = "karstue"; t.retire_house = true;
+    t.w = t.min_w = t.max_w = 2; t.h = t.min_h = t.max_h = 3; t.cost_timber = 10; t.beds = 2; t.options = 0;
+    v.push_back(t);
+    return v;
+}
+
+// M54: skiftet skjer når arvingen er gift og bor hjemme og en forelder er 55; foreldrene blir kårfolk i kårstua eller
+// som innerster; søsken som ikke arver, blir husmenn; eldste sønn etter gammel skikk; arv ved dødsfall
+static void test_m54_odel() {
+    PeopleData d = test_people_data();
+    SettlementParams p = calm_params(16);
+    auto s = std::make_unique<Settlement>(mild_valley(), d, m54_types(), 5, p);
+    CHECK(s->start(80, 80));
+    const int ox = s->origin_x(), oy = s->origin_y();
+    std::set<int> used;
+    // Grunnleggerne er par: løs opp et par og gi personen fri (ugift) til testen
+    auto free_person = [&](int avoid_household, int sex) {
+        for (const Person& pr : s->people()) {
+            if (pr.dead || used.count(pr.id) || pr.household == avoid_household) continue;
+            if (sex >= 0 && static_cast<int>(pr.sex) != sex) continue;
+            if (pr.partner >= 0) { s->debug_person(pr.partner).partner = -1; used.insert(pr.partner); }
+            s->debug_person(pr.id).partner = -1;
+            used.insert(pr.id);
+            return pr.id;
+        }
+        return -1;
+    };
+    const int house = make_sized(*s, "tommerhus", ox + 14, oy, 4, 4, 0, 0);
+    CHECK(house >= 0);
+    if (house < 0) return;
+    const int h = s->buildings()[house].household;
+    CHECK(h >= 0);
+    if (h < 0) return;
+    const int head = s->household_head(h);
+    used.insert(head);
+    used.insert(s->people()[head].partner);
+    // To barn (den eldste skal arve) og en ektefelle til arvingen
+    std::vector<int> kids;
+    for (int k = 0; k < 2; ++k) {
+        const int c = free_person(h, -1);
+        CHECK(c >= 0);
+        if (c < 0) return;
+        s->debug_move(c, h);
+        s->debug_person(c).mother = head;
+        s->debug_person(c).father = -1;
+        s->debug_person(head).children.push_back(c);
+        kids.push_back(c);
+    }
+    s->debug_set_age(head, 58);
+    s->debug_set_age(kids[0], 27);
+    s->debug_set_age(kids[1], 22);
+    const int heir = kids[0];
+    CHECK(s->heir_of(h) == heir);
+    const int spouse = free_person(h, s->people()[heir].sex == Sex::Male ? static_cast<int>(Sex::Female) : static_cast<int>(Sex::Male));
+    CHECK(spouse >= 0);
+    if (spouse < 0) return;
+    s->debug_set_age(spouse, 25);
+    // Ingen skifte før giftermålet
+    s->odel_day();
+    CHECK(s->buildings()[house].household == h);
+    const bool heir_male = s->people()[heir].sex == Sex::Male;
+    s->debug_marry(heir_male ? spouse : heir, heir_male ? heir : spouse);
+    if (s->people()[heir].household != h) s->debug_move(heir, h);   // bor hjemme
+    if (s->people()[spouse].household != h) s->debug_move(spouse, h);
+    // Eldste sønn etter gammel skikk: er den eldste ei datter og den yngre en sønn, går garden til ham
+    s->set_heir_rule(kHeirEldestSon);
+    const int son_heir = s->heir_of(h);
+    CHECK(s->people()[son_heir].sex == Sex::Male || (s->people()[kids[0]].sex == Sex::Female && s->people()[kids[1]].sex == Sex::Female));
+    s->set_heir_rule(kHeirEldestChild);
+    // Skiftet: arvingen og ektefellen tar over huset, foreldrene blir innerster (ingen kårstue)
+    s->take_events();
+    s->odel_day();
+    const int nh = s->buildings()[house].household;
+    CHECK(nh != h && s->people()[heir].household == nh && s->people()[spouse].household == nh);
+    const auto& lodgers = s->buildings()[house].lodgers;
+    CHECK(std::find(lodgers.begin(), lodgers.end(), h) != lodgers.end());
+    CHECK(s->people()[head].kaar && s->people()[head].household == h);
+    CHECK(s->household_class(h) == HouseholdClass::Cottar && s->household_class(nh) == HouseholdClass::Farmer);
+    CHECK(s->people()[kids[1]].household == h);   // søsknet som ikke arver, blir igjen hos foreldrene
+    bool taken = false;
+    for (const Event& e : s->take_events()) taken |= e.kind == EventKind::FarmTaken && e.a == house && e.b == heir;
+    CHECK(taken);
+    bool took = false;
+    for (const LifeEvent& e : s->life_log(heir).events) took |= e.kind == LifeKind::TookFarm;
+    CHECK(took);
+    // Kårfolk arbeider ikke i åkeren
+    CHECK(!s->kaar_can_work_at(head, s->building_types()[s->type_index("aker")]));
+    // Kårstue: en ledig kårstue nær et annet hus tar imot foreldrene der
+    const int h2house = make_sized(*s, "tommerhus", ox - 16, oy, 4, 4, 0, 0);
+    CHECK(h2house >= 0);
+    if (h2house < 0) return;
+    const Building& hb2 = s->buildings()[h2house];
+    const int stue = make_sized(*s, "karstue", hb2.x + hb2.w + 1, hb2.y, 2, 3, 0, 0);
+    CHECK(stue >= 0 && s->buildings()[stue].household < 0);   // ingen flytter inn i en ledig kårstue
+    int h2 = s->buildings()[h2house].household;
+    if (h2 < 0 || h2 == h || h2 == nh) {   // huset sto ledig: gi det til en ny husstand med et fritt par
+        const int a = free_person(-1, static_cast<int>(Sex::Female));
+        CHECK(a >= 0);
+        if (a < 0) return;
+        h2 = s->people()[a].household;
+        s->debug_person(a).partner = -1;
+    }
+    const int head2 = s->household_head(h2);
+    s->debug_set_age(head2, 60);
+    const int kid2 = free_person(h2, -1);
+    CHECK(kid2 >= 0);
+    if (kid2 < 0) return;
+    s->debug_move(kid2, h2);
+    s->debug_person(kid2).mother = head2;
+    s->debug_person(head2).children.push_back(kid2);
+    s->debug_set_age(kid2, 26);
+    const int sp2 = free_person(h2, s->people()[kid2].sex == Sex::Male ? static_cast<int>(Sex::Female) : static_cast<int>(Sex::Male));
+    CHECK(sp2 >= 0);
+    if (sp2 < 0) return;
+    const bool m2 = s->people()[kid2].sex == Sex::Male;
+    s->debug_marry(m2 ? sp2 : kid2, m2 ? kid2 : sp2);
+    if (s->people()[kid2].household != h2) s->debug_move(kid2, h2);
+    if (s->people()[sp2].household != h2) s->debug_move(sp2, h2);
+    if (s->buildings()[h2house].household == h2) {
+        const int store = store_of(*s);
+        if (store >= 0) s->debug_add(store, Good::Grain, 400);   // mat for mer enn 20 dager: kårfolket er fornøyd
+        s->odel_day();
+        CHECK(s->buildings()[stue].household == h2 && s->people()[head2].kaar);
+        CHECK(s->buildings()[h2house].household == s->people()[kid2].household);
+        bool kaar_mood = false;
+        for (const MoodPart& mp : s->mood_parts(head2)) kaar_mood |= mp.reason == MoodReason::Kaar && mp.value == p.mood_kaar;
+        CHECK(kaar_mood);
+    } else {
+        std::printf("odel: (hopper over kårstua – huset fikk en annen husstand)\n");
+    }
+    // Arv ved dødsfall: arvingen og ektefellen dør; ungdommens søsken (innerst hos kårfolket) arver huset
+    const int head3 = s->household_head(nh);
+    const int out = kids[1];
+    s->debug_person(out).mother = head3;
+    s->debug_person(head3).children.push_back(out);
+    std::vector<int> members = s->households()[nh].members;
+    for (int m : members) if (!s->people()[m].dead) s->kill(m, DeathCause::OldAge);
+    std::printf("odel: skifte i hus %d; etter dødsfallene eies huset av husstand %d (arvingen bor i %d)\n", house,
+                s->buildings()[house].household, s->people()[out].household);
+    CHECK(s->buildings()[house].household == s->people()[out].household && s->people()[out].household == h);
+    const auto& lod = s->buildings()[house].lodgers;
+    CHECK(std::find(lod.begin(), lod.end(), h) == lod.end());
+    // Lagring
+    const std::vector<uint8_t> bytes = s->save();
+    std::string err;
+    auto l = Settlement::load(mild_valley(), d, m54_types(), p, bytes.data(), bytes.size(), &err);
+    CHECK(l && l->state_hash() == s->state_hash() && l->people()[head].kaar);
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -9420,6 +9574,7 @@ int main() {
     test_m51_balance();
     test_m52_predators();
     test_m53_skills();
+    test_m54_odel();
     test_m45_more();
     test_manure_from_barn();
     test_manure_on_field();

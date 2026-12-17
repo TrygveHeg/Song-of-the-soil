@@ -72,6 +72,7 @@ struct Person {
     std::array<uint8_t, kSkillCount> skills{};     // M53: 0–100
     std::array<uint16_t, kSkillCount> skill_xp{};  // M53: øving mot neste nivå (10 + nivå)
     bool came_of_age = false;             // M53: har fått arv og grunnlag som voksen
+    bool kaar = false;                    // M54: kårfolk – har gitt fra seg garden
 };
 
 struct Household {

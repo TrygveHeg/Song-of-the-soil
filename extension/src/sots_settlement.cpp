@@ -134,6 +134,8 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("farm_name_of", "building"), &SotsSettlement::farm_name_of);
     ClassDB::bind_method(D_METHOD("get_scenario_id"), &SotsSettlement::get_scenario_id);
     ClassDB::bind_method(D_METHOD("set_policy", "policy"), &SotsSettlement::set_policy);
+    ClassDB::bind_method(D_METHOD("set_heir_rule", "rule"), &SotsSettlement::set_heir_rule);
+    ClassDB::bind_method(D_METHOD("get_heir_rule"), &SotsSettlement::get_heir_rule);
     ClassDB::bind_method(D_METHOD("set_trade", "good", "mode", "level"), &SotsSettlement::set_trade);
     ClassDB::bind_method(D_METHOD("set_horse_order", "n"), &SotsSettlement::set_horse_order);
     ClassDB::bind_method(D_METHOD("was_rebased"), &SotsSettlement::was_rebased);
@@ -471,6 +473,12 @@ Dictionary SotsSettlement::get_politics() const {
     d["cottar_households"] = cottar_hh;
     return d;
 }
+
+void SotsSettlement::set_heir_rule(int rule) {   // M54: 0 eldste barn, 1 eldste sønn
+    if (ready()) sim_->set_heir_rule(rule);
+}
+
+int SotsSettlement::get_heir_rule() const { return ready() ? sim_->heir_rule() : 0; }
 
 void SotsSettlement::set_policy(int policy) {   // M40: kommando, gjelder fra neste tick
     if (ready()) sim_->command_set_policy(policy);
@@ -828,6 +836,7 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
         t.pine = b.get("pine", false);                     // M49: tjærebrenneriet
         t.healer = b.get("healer", false);                 // M51: urtebua
         t.wolf_trap = b.get("wolf_trap", false);           // M52: ulvegrava
+        t.retire_house = b.get("retire_house", false);     // M54: kårstua
         for (const char* key : {"mill_in", "mill_out", "quarry_good", "field_crop", "mill_in2", "mill_in3", "mill_extra"}) {   // M27: hva vasshjulet tar inn og gir ut; M28: bruddets vare
             if (!b.has(key)) continue;
             int found = -1;
@@ -1039,6 +1048,11 @@ Dictionary SotsSettlement::get_life(int id) const {
                        String::utf8(kSkilled[std::clamp(e.a / 100, 0, 5)]);
                 break;
             }
+            case sots::LifeKind::TookFarm: text = String::utf8("Took over the farm ") + building_label(e.a); break;   // M54
+            case sots::LifeKind::Retired:
+                text = e.a >= 0 ? String::utf8("Handed over the farm and moved to ") + building_label(e.a)
+                                : String::utf8("Handed over the farm and stayed on as a retired lodger");
+                break;
             case sots::LifeKind::Died:
                 text = String::utf8("Died of ") + String::utf8(kDeathCauses[std::clamp(e.a, 0, static_cast<int>(sizeof(kDeathCauses) / sizeof(kDeathCauses[0])) - 1)]);
                 break;
@@ -1141,6 +1155,7 @@ Dictionary SotsSettlement::get_person(int id) const {
     d["job"] = job_text(id);
     d["task"] = task_text(id);
     d["class"] = String::utf8(sim_->household_class(p.household) == sots::HouseholdClass::Farmer ? "farmer" : "cottar");   // M40
+    d["retired"] = p.kaar;   // M54: kårfolk
     d["carrying"] = a.carry;
     d["carrying_good"] = a.carry > 0 ? good_name(static_cast<int>(a.carry_good)) : String();
     d["target"] = Vector2i(a.tx, a.ty);
@@ -1200,6 +1215,10 @@ PackedStringArray SotsSettlement::get_mood_reasons(int id) const {
             case sots::MoodReason::Decor: reasons.push_back(String::utf8("decoration and rose painting nearby")); break;
             case sots::MoodReason::Fire: reasons.push_back(String::utf8("the house burned down")); break;   // M47
             case sots::MoodReason::Sickness: reasons.push_back(String::utf8("someone at home is sick")); break;   // M51
+            case sots::MoodReason::Kaar:   // M54
+                reasons.push_back(String::utf8(m.value > 0 ? "a good retirement in their own cottage"
+                                                               : "retired without a cottage of their own"));
+                break;
             case sots::MoodReason::Policy:
                 reasons.push_back(String::utf8("settlement law: ") + String::utf8(sots::policy_name(sim_->policy())) +
                                   String::utf8(m.value > 0 ? " (gains from it)" : " (loses from it)"));
@@ -1408,6 +1427,7 @@ Array SotsSettlement::get_building_types() const {
         d["pine"] = t.pine;             // M49
         d["healer"] = t.healer;         // M51
         d["wolf_trap"] = t.wolf_trap;   // M52
+        d["retire_house"] = t.retire_house;   // M54
         d["cost_planks"] = t.cost_planks;         // M42
         d["fine"] = t.fine;
         d["turf_roof"] = t.turf_roof;   // M45
@@ -1641,6 +1661,7 @@ Array SotsSettlement::get_buildings() const {
         d["pine"] = t.pine;             // M49
         d["healer"] = t.healer;         // M51
         d["wolf_trap"] = t.wolf_trap;   // M52
+        d["retire_house"] = t.retire_house;   // M54
         d["fine"] = t.fine;           // M42
         d["turf"] = sim_->turf(b);    // M45: torvtak
         d["store_food"] = !t.capacity_per_tile && sim_->is_store(b);   // jordkjeller
@@ -1763,6 +1784,15 @@ Array SotsSettlement::get_buildings() const {
             for (int h : b.lodgers) hh.push_back(h);
             d["households"] = hh;
         }
+        if (b.household >= 0 && sim_->building_types()[b.type].housing > 0 && !sim_->is_kaar_house(b)) {   // M54: odel
+            const int owner = sim_->household_head(b.household), heir = sim_->heir_of(b.household);
+            d["owner"] = owner;
+            d["owner_name"] = owner >= 0 ? gstr(sim_->people()[owner].first_name + " " + sim_->people()[owner].patronym) : String();
+            d["heir"] = heir;
+            d["heir_name"] = heir >= 0 ? gstr(sim_->people()[heir].first_name + " " + sim_->people()[heir].patronym) : String();
+            d["heir_age"] = heir >= 0 ? sim_->life_age(heir) : 0;
+        }
+        d["retire_house"] = sim_->building_types()[b.type].retire_house;
         d["beds"] = sim_->building_types()[b.type].housing > 0 ? sim_->beds_of(b) : 0;
         d["beds_free"] = sim_->building_types()[b.type].housing > 0 ? sim_->house_beds_free(b) : 0;
         d["unreachable"] = sim_->unreachable(b);
@@ -2013,6 +2043,12 @@ Array SotsSettlement::take_events() {
                 const int animal = std::clamp(e.a / 2, 0, 4);
                 text = String::utf8(e.a % 2 ? "A bear" : "Wolves") + String::utf8(" took ") + String::num_int64(e.b) +
                        String::utf8(" ") + String::utf8(e.b == 1 ? kOne[animal] : kMany[animal]);
+                break;
+            }
+            case sots::EventKind::FarmTaken: {   // M54
+                const sots::Person& p = sim_->people()[std::clamp(e.b, 0, get_person_count() - 1)];
+                text = gstr(p.first_name + " " + p.patronym) + String::utf8(" took over ") + building_label(e.a) +
+                       String::utf8(" – the old folk have retired");
                 break;
             }
             case sots::EventKind::PredatorKilled:

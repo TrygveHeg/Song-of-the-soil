@@ -1251,7 +1251,7 @@ void Settlement::assign_workers() {
         // M6: den som ikke lenger er i arbeidsalder (blitt for gammel), slutter
         for (size_t k = 0; k < b.workers.size();) {
             const int pid = b.workers[k];
-            if (can_work(pid)) { ++k; continue; }
+            if (can_work(pid) && kaar_can_work_at(pid, types_[b.type])) { ++k; continue; }
             b.workers.erase(b.workers.begin() + static_cast<long>(k));
             workplace_[pid] = -1;
             Agent& a = agents_[pid];
@@ -1288,7 +1288,7 @@ void Settlement::assign_workers() {
             for (size_t k = 0; k < agents_.size(); ++k) {
                 const Agent& a = agents_[k];
                 if (workplace_[k] >= 0 || a.job.kind == JobKind::Eat || a.job.kind == JobKind::WarmUp) continue;
-                if (!can_work(static_cast<int>(k))) continue;
+                if (!can_work(static_cast<int>(k)) || !kaar_can_work_at(static_cast<int>(k), types_[b.type])) continue;
                 const int lvl = skill >= 0 ? founders_.people[k].skills[skill] : 0;
                 float dx = a.x - cx, dy = a.y - cy, d = dx * dx + dy * dy;
                 if (best < 0 || lvl > best_lvl || (lvl == best_lvl && d < best_d)) { best = static_cast<int>(k); best_d = d; best_lvl = lvl; }

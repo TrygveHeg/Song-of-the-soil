@@ -94,6 +94,7 @@ struct BuildingType {
     bool pine = false;                // M49: tjærebrenneri – krever furuskog rundt
     bool healer = false;              // M51: urtebu – syke innen healer_reach blir raskere og mildere syke
     bool wolf_trap = false;           // M52: ulvegrav – verner dyr på beite innen wolf_trap_reach
+    bool retire_house = false;        // M54: kårstue – bare for kårfolk
     bool graveyard = false;           // M23: gravplass – én grav per rute
     bool auto_place = false;          // M23: plasseres bare av bygda selv (ikke i byggemenyen, kan ikke rives)
     int guard = 0, guard_reach = 0;   // M19: voll – 1 verner mot flom, 2 mot skred, innen guard_reach ruter
