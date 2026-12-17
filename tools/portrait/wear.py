@@ -66,7 +66,13 @@ def _cheek_line(y: float, L: Landmarks) -> float:
 
 
 def _lips(v: Vec, L: Landmarks) -> float:
-    return _ellipse((v[0], 0.0, v[2]), (0.0, 0.0, L.mouth_z), (0.027, 1.0, 0.0105))
+    """Above 0 on the lips, as they are painted in the skin textures (measured there): 19 mm high in the middle, the corners
+    26.5 mm out and a little under the middle. Below 0 it is about the distance to them."""
+    x, z = abs(v[0]), v[2] - L.mouth_z
+    if x > 0.0265:
+        return -math.hypot(x - 0.0265, z + 0.0067)
+    t = x / 0.0265
+    return min(0.0035 - 0.01 * t * t - z, z + 0.016 - 0.009 * t ** 3)
 
 
 def _neck_edge(v: Vec, L: Landmarks) -> float:
@@ -80,13 +86,14 @@ def _neck_edge(v: Vec, L: Landmarks) -> float:
 
 def _jaw_beard(v: Vec, L: Landmarks) -> float:
     x, y, z = v
-    return min(_cheek_line(y, L) - z, _neck_edge(v, L), (L.ear[1] + 0.006) - y, -_lips(v, L))
+    return min(_cheek_line(y, L) - z, _neck_edge(v, L), (L.ear[1] + 0.006) - y, -_lips(v, L) - 0.002)
 
 
 def _moustache(v: Vec, L: Landmarks) -> float:
     x, y, z = v
-    lip = _ellipse((x, 0.0, z), (0.0, 0.0, L.mouth_z + 0.0115), (0.036, 1.0, 0.0105))
-    return min(lip, -_lips(v, L), L.nose[1] + 0.035 - y)
+    sag = 0.009 * min(1.0, abs(x) / 0.036) ** 2          # it follows the upper lip down towards the corners
+    lip = _ellipse((x, 0.0, z + sag), (0.0, 0.0, L.mouth_z + 0.0115), (0.036, 1.0, 0.0105))
+    return min(lip, -_lips(v, L) - 0.002, L.nose[1] + 0.035 - y)
 
 
 def _sideburns(v: Vec, L: Landmarks) -> float:

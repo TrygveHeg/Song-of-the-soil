@@ -35,7 +35,7 @@ func _run() -> void:
 		if a.begins_with("--only="):
 			only = a.substr(7)
 	DirAccess.make_dir_recursive_absolute(out)
-	var sheets := {"hair": [], "brows": [], "scarf": [], "beards": [], "ages": [], "moods": [], "clothes": [], "folk": [], "marks": []}
+	var sheets := {"hair": [], "brows": [], "scarf": [], "beards": [], "ages": [], "moods": [], "clothes": [], "folk": [], "marks": [], "mouths": []}
 	for k in ["short01", "short02", "short04", "long01", "ponytail01", "curled"]:
 		sheets["hair"].append([_person(3, "female" if not k.begins_with("short") else "male", 24.0, {}, {"hair_dark": 0.1 if k.ends_with("1") else 0.55}), {"hair": k, "beard": ""}])
 	for k in ["001", "008", "009", "012", "006", "010"]:
@@ -76,6 +76,10 @@ func _run() -> void:
 	sheets["marks"].append([_person(7, "male", 9.0, {"marks": ["scar", "pox"]}), {"headwear": ""}])
 	for k in 5:
 		sheets["marks"].append([_person(30, "male", 45.0, {}, {"weathered": 0.25 * k}), {"headwear": "", "beard": ""}])
+	for k in 10:   # skjegg rundt munnen: leppeformer, aldre, uttrykk
+		sheets["mouths"].append([_person(60 + k, "male", [25.0, 34.0, 48.0, 62.0, 80.0][k % 5], {"mood": ["neutral", "glad", "grim", "weary", "grief"][k % 5]},
+			{"lips": [0.1, 0.9][k % 2], "mouth_width": [0.1, 0.5, 0.9][k % 3], "hair_dark": 0.2 * (k % 5)}),
+			{"beard": ["beard_full", "beard_short", "moustache"][k % 3], "hair": "short04", "headwear": ""}])
 	var stage := PortraitStage.new()
 	root.add_child(stage)
 	await process_frame
