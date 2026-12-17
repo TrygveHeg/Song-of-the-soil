@@ -172,6 +172,19 @@ def ship_horn():
     return normalize(lowpass_fast(x, 900), 0.5)
 
 
+def goal_horn():
+    """M46: et mål er nådd – tre stigende toner på et bukkehorn (lys, litt hes)."""
+    out = []
+    for f, d in [(392, 0.22), (494, 0.22), (587, 0.7)]:
+        m = int(d * RATE)
+        t = np.arange(m) / RATE
+        ff = f * (1 + 0.006 * np.sin(2 * np.pi * 5.5 * t))
+        phase = 2 * np.pi * np.cumsum(ff) / RATE
+        x = sum(np.sin(k * phase) * (0.7 ** k) for k in range(1, 6))
+        out.append(x * np.minimum(1.0, t / 0.03) * np.minimum(1.0, (d - t) / 0.12))
+    return normalize(lowpass_fast(np.concatenate(out), 2200), 0.45)
+
+
 def main():
     save("vind", wind(16, 380, 0.45, 4.0))
     save("vinter", wind(16, 650, 0.6, 3.0) * 1.0 + wind(16, 160, 0.3, 7.0) * 0.6)
@@ -185,6 +198,7 @@ def main():
     save("varsel", alert())
     save("klikk", click())
     save("skip", ship_horn())
+    save("maal", goal_horn())   # M46 (uten tilfeldighet: de andre filene blir like)
 
 
 if __name__ == "__main__":

@@ -31,4 +31,5 @@ static func load_all() -> Dictionary:
 		"genes": genes,
 		"buildings": _read("res://data/buildings.json"),
 		"goods": _read("res://data/goods.json"),
+		"goals": Scenarios.all_goals(),   # M46
 	}

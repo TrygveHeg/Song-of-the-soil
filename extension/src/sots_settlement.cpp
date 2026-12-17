@@ -123,6 +123,8 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_work_priorities"), &SotsSettlement::get_work_priorities);   // M24
     ClassDB::bind_method(D_METHOD("get_trade"), &SotsSettlement::get_trade);   // M39
     ClassDB::bind_method(D_METHOD("get_politics"), &SotsSettlement::get_politics);   // M40
+    ClassDB::bind_method(D_METHOD("get_goals"), &SotsSettlement::get_goals);   // M46
+    ClassDB::bind_method(D_METHOD("get_scenario_id"), &SotsSettlement::get_scenario_id);
     ClassDB::bind_method(D_METHOD("set_policy", "policy"), &SotsSettlement::set_policy);
     ClassDB::bind_method(D_METHOD("set_trade", "good", "mode", "level"), &SotsSettlement::set_trade);
     ClassDB::bind_method(D_METHOD("set_horse_order", "n"), &SotsSettlement::set_horse_order);
@@ -140,12 +142,94 @@ bool SotsSettlement::start(const Ref<SotsValley>& valley, int x, int y, const Di
     std::vector<sots::BuildingType> types;
     std::vector<sots::GoodType> goods;
     if (!parse_data(data, pd, types, goods)) return false;
+    sots::SettlementParams p;
+    apply_scenario(data, p, goods);   // M46
     auto sim = std::make_unique<sots::Settlement>(valley->get_shared(), pd, std::move(types), static_cast<uint64_t>(seed),
-                                                  sots::SettlementParams(), std::move(goods));
+                                                  p, std::move(goods));
     if (!sim->start(x, y)) return false;
+    if (data.has("scenario")) sim->set_scenario_id(String(Dictionary(data["scenario"]).get("id", "")).utf8().get_data());
     sim_ = std::move(sim);
+    apply_goals(data);
     return true;
 }
+
+// M46: scenariet (data["scenario"]): antall nybyggere, startvarer, kyr og det første året
+void SotsSettlement::apply_scenario(const Dictionary& data, sots::SettlementParams& p, const std::vector<sots::GoodType>& goods) {
+    (void)goods;
+    if (!data.has("scenario")) return;
+    const Dictionary sc = data["scenario"];
+    if (sc.has("founders")) p.settler_count = std::clamp(int(sc["founders"]), 2, 200);
+    if (sc.has("cows")) p.start_cows = std::clamp(int(sc["cows"]), 0, 40);
+    if (sc.has("goods")) {
+        const Dictionary g = sc["goods"];
+        const Array keys = g.keys();
+        for (int i = 0; i < keys.size(); ++i)
+            for (int k = 0; k < sots::kGoodCount; ++k)
+                if (String(keys[i]) == kGoodKeys[k] && k < static_cast<int>(p.start_goods.size()))
+                    p.start_goods[k] = std::max(0, int(g[keys[i]]));
+    }
+    if (sc.has("goods_factor")) {   // «Etter uåret»: halve lagre
+        const double f = std::clamp(double(sc["goods_factor"]), 0.0, 4.0);
+        for (int& n : p.start_goods) n = static_cast<int>(n * f);
+    }
+    const String fy = sc.get("first_year", "");
+    p.forced_first_year = fy == "bad" ? static_cast<int>(sots::YearKind::Bad)
+                        : fy == "good" ? static_cast<int>(sots::YearKind::Good) : -1;
+}
+
+// M46: målene i data["goals"]: [{id, name, kind, target, type}]
+void SotsSettlement::apply_goals(const Dictionary& data) {
+    if (!ready() || !data.has("goals")) return;
+    const Array arr = data["goals"];
+    std::vector<sots::Goal> goals;
+    for (int i = 0; i < arr.size(); ++i) {
+        const Dictionary d = arr[i];
+        sots::Goal g;
+        g.id = String(d.get("id", "")).utf8().get_data();
+        g.kind = sots::goal_kind_from(String(d.get("kind", "")).utf8().get_data());
+        if (g.id.empty() || g.kind == sots::GoalKind::Count) continue;
+        const String only = d.get("scenario", "");   // scenarioets ekstra mål gjelder bare der
+        if (!only.is_empty()) {
+            goal_names_[d["id"]] = d.get("name", d["id"]);
+            if (only != String::utf8(sim_->scenario_id().c_str())) continue;
+        }
+        g.target = int(d.get("target", 0));
+        if (d.has("type")) g.type = sim_->type_index(String(d["type"]).utf8().get_data());
+        if (g.kind == sots::GoalKind::Built && g.type < 0) continue;
+        goal_names_[d["id"]] = d.get("name", d["id"]);
+        goals.push_back(std::move(g));
+    }
+    if (!sim_->goals().empty() && !sim_->scenario_id().empty()) {   // scenarioets mål står i lagringen
+        for (const sots::Goal& g : sim_->goals())
+            for (int i = 0; i < arr.size(); ++i)
+                if (String(Dictionary(arr[i]).get("id", "")) == String::utf8(g.id.c_str()))
+                    goal_names_[Dictionary(arr[i])["id"]] = Dictionary(arr[i]).get("name", "");
+        return;
+    }
+    sim_->set_goals(std::move(goals));
+}
+
+Array SotsSettlement::get_goals() const {
+    Array out;
+    if (!ready()) return out;
+    static const char* kinds[] = {"winters", "alive", "built", "generation", "trade_relation", "daughters", "winter_stock", "fine_house"};
+    for (const sots::Goal& g : sim_->goals()) {
+        Dictionary d;
+        const String id = String::utf8(g.id.c_str());
+        d["id"] = id;
+        d["name"] = goal_names_.get(id, id);
+        d["kind"] = kinds[static_cast<int>(g.kind)];
+        d["target"] = g.target;
+        d["value"] = sim_->goal_value(g);
+        d["done"] = g.done >= 0;
+        d["tick"] = g.done;
+        d["progress"] = sim_->goal_progress(g);
+        out.append(d);
+    }
+    return out;
+}
+
+String SotsSettlement::get_scenario_id() const { return ready() ? String::utf8(sim_->scenario_id().c_str()) : String(); }
 
 // M38: datterbygd – nybyggerne (hele husstander) og startlageret kommer fra morbygda. Dalen prøves først med en
 // vanlig oppstart, så ingen flytter ut om bygda ikke kan ligge der.
@@ -175,6 +259,7 @@ bool SotsSettlement::found_daughter(const Ref<SotsValley>& valley, int x, int y,
     sim->set_start_cows(0);
     if (!sim->start(x, y)) return false;   // skjer ikke: prøvd over
     sim_ = std::move(sim);
+    apply_goals(data);   // M46
     return true;
 }
 
@@ -520,6 +605,7 @@ bool SotsSettlement::load_state(const Ref<SotsValley>& valley, const Dictionary&
         return false;
     }
     sim_ = std::move(sim);
+    apply_goals(data);   // M46: eldre lagringer får målene; scenarioets mål står i lagringen
     return true;
 }
 
@@ -1751,6 +1837,12 @@ Array SotsSettlement::take_events() {
             case sots::EventKind::PolicyRepealed:
                 text = String::utf8("The assembly repealed the law on ") + String::utf8(sots::policy_name(static_cast<sots::Policy>(e.a))) +
                        String::utf8(" (only ") + String::num_int64(e.b) + String::utf8(" % in favour)");
+                break;
+            case sots::EventKind::GoalReached:   // M46
+                if (e.a >= 0 && e.a < static_cast<int>(sim_->goals().size())) {
+                    const String id = String::utf8(sim_->goals()[e.a].id.c_str());
+                    text = String::utf8("Goal reached: ") + String(goal_names_.get(id, id));
+                }
                 break;
             case sots::EventKind::Extended:   // v0.69
                 text = String::utf8("The extension is finished: ") + building_label(e.a) + String::utf8(" is larger now");

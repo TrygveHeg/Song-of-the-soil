@@ -94,6 +94,7 @@ Founders Settlement::send_settlers(int min_people, int keep) {
     }
     for (int id : going) leave(id);
     events_.push_back({tick_, EventKind::SettlersLeft, static_cast<int>(going.size()), 0});
+    ++daughters_sent_;   // M46
     return out;
 }
 

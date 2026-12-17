@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v0.75
+# Song Of The Soil – Designdokument v0.76
 
 *Sist oppdatert: 16. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -355,7 +355,7 @@ Etter MVP:
     - **Gjenbruk:** et bygg med grunnmur gir tre firedeler av materialene tilbake når det rives (ellers halvparten).
 
 47. **M46–M57 – Nye spillelementer (planlagt, v0.73).** Fra gjennomgangen 16. desember 2026. Full spesifikasjon med regler, tall, data, lagring, grensesnitt og tester i `docs/SPEK-M46-M57.md`. Anbefalt rekkefølge M46–M50 først.
-    - **M46 Mål og scenarier:** frivillige mål fra `goals.json` (ti vintre, hundre sjeler, kirke, tre generasjoner …) og fem startscenarier fra `scenarios.json`.
+    - **M46 Mål og scenarier (ferdig, v0.76):** frivillige mål fra `goals.json` (ti vintre, hundre sjeler, kirke, tre generasjoner …) og fem startscenarier fra `scenarios.json`. Scenariet velges på siden «New map» i hovedmenyen. Et scenario med region, hav eller kjennetegn velger startdalen selv ut fra kontinentkartet (vannføring for Flomdalen, helning for Brattlendt fjordgard) og åpner den straks; spilleren velger bare stedet i dalen. Brattlendt fjordgard har ekstramålet «seter» i stedet for steingjerder (steingjerde er et byggevalg, ikke et bygg).
     - **M47 Husbrann:** fyrte tømmerhus kan ta fyr om vinteren, brannen sprer seg til trebygg innen 3 ruter, folk slukker med vann; ny brønn. Steinvegger brenner ikke.
     - **M48 Tørrfisk:** hjell; fisk henges i skreisesongen og tørker i 70 dager; 2 fisk → 1 tørrfisk, mat som aldri råtner og dyr handelsvare.
     - **M49 Kolmile og tjære:** blesterovnen trenger kull fra kolmila; tjærebrenneri i furuskog gir tjære til eksport, tjærebredde tak og båter.
@@ -441,6 +441,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.65:** M40 klasser, kirke og bygdelov: bønder og husmenn, kirke med humør, tre lover og et årlig ting.
 - **v0.66:** M41 lyd: syntetiserte lyder for bakgrunn, arbeid og hendelser; M slår av og på.
 - **v0.67:** M42 bord til finere bygg (kirke, handelsbu, våningshus), glass og vedovn kjøpt av kjøpmannen, penger, hester og slåmaskin.
+- **v0.76:** M46 mål og scenarier: vinduet «Goals» (O), lyd når et mål nås, fem scenarier i hovedmenyen, tapsvinduet viser år og mål. Startstedet for scenarier velges fra kontinentlagene (raskt), ikke ved å lage daler. Matdagene i oversikten tar nå med poteter.
 - **v0.75:** All spilltekst på engelsk (Trygve): nytt kapittel *Språk* og `docs/ORDLISTE.md`. Fem norske ord beholdes (seter, stabbur, hesje, skrei, dugnad). Regionene heter Fjordland, Lowlands og North Coast i spillet.
 - **v0.74:** M58 ansikter fra gener planlagt (fra Rumours, raffinert), spesifisert i `docs/SPEK-ANSIKTER.md`. Ny hovedmeny med malt tittelbilde fra Blender (`tools/blender/build_title.py`): høstmorgen i en vestlandsdal med gard, fjord og bjørk, skyer, tåke, røyk og fallende løv.
 - **v0.73:** Gjennomgang 16. desember 2026 (`docs/INNSPILL.md`): tolv nye spillelementer planlagt som M46–M57, spesifisert i `docs/SPEK-M46-M57.md`.

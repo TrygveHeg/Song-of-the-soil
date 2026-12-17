@@ -8491,6 +8491,57 @@ static void test_m45_field_options() {
     CHECK(s.books_ok());
 }
 
+// M46: mål nås én gang, overlever lagring, og scenariet kan tvinge det første året
+static void test_m46_goals() {
+    PeopleData d = test_people_data();
+    auto v = mild_valley();
+    SettlementParams p = calm_params(10);
+    p.forced_first_year = static_cast<int>(YearKind::Bad);
+    Settlement s(v, d, default_building_types(), 5, p);
+    CHECK(s.start(80, 80));
+    auto goal = [](const char* id, GoalKind k, int target, int type = -1) { Goal g; g.id = id; g.kind = k; g.target = target; g.type = type; return g; };
+    s.set_scenario_id("test");
+    s.set_goals({goal("fem", GoalKind::Alive, 5), goal("tusen", GoalKind::Alive, 1000),
+                 goal("hus", GoalKind::Built, 0, s.type_index("tommerhus")), goal("datter", GoalKind::Daughters, 1),
+                 goal("vinter", GoalKind::Winters, 1), goal("ledd", GoalKind::Generation, 2),
+                 goal("handel", GoalKind::TradeRelation, 101), goal("storgard", GoalKind::FineHouse, 0),
+                 goal("lager", GoalKind::WinterStock, 1)});
+    CHECK(goal_kind_from("winter_stock") == GoalKind::WinterStock && goal_kind_from("tull") == GoalKind::Count);
+    s.step();
+    CHECK(s.year_kind() == YearKind::Bad);   // tvunget uår det første året
+    int reached = 0;
+    auto count = [&](Settlement& st) { for (const Event& e : st.take_events()) reached += e.kind == EventKind::GoalReached; };
+    for (int t = 0; t < 200; ++t) { s.step(); count(s); }
+    CHECK(s.goals()[0].done >= 0 && s.goals()[1].done < 0 && reached == 1);
+    CHECK(s.generation_max() == 1 && s.goal_progress(s.goals()[5]) == 0.5f);
+    const int h = make_done(s, "tommerhus", s.origin_x() + 12, s.origin_y(), 3);
+    CHECK(h >= 0);
+    for (int t = 0; t < 200; ++t) { s.step(); count(s); }
+    CHECK(s.goals()[2].done >= 0 && reached == 2);
+    // Lagring beholder målene og når de ble nådd
+    const std::vector<uint8_t> bytes = s.save();
+    std::string err;
+    auto l = Settlement::load(v, d, default_building_types(), p, bytes.data(), bytes.size(), &err);
+    CHECK(l != nullptr);
+    if (!l) return;
+    CHECK(l->state_hash() == s.state_hash() && l->save() == bytes && l->scenario_id() == "test");
+    CHECK(l->goals().size() == 9 && l->goals()[2].done == s.goals()[2].done);
+    // set_goals på nytt beholder det som er nådd
+    std::vector<Goal> again = s.goals();
+    for (Goal& g : again) g.done = -1;
+    s.set_goals(again);
+    CHECK(s.goals()[0].done >= 0);
+    // Datterbygd
+    Founders f = s.send_settlers(2, 2);
+    CHECK(!f.people.empty() && s.daughters_sent() == 1);
+    while (s.day_of_year() < 230) { s.step(); count(s); }
+    CHECK(s.goals()[3].done >= 0);
+    CHECK(s.goals()[8].done >= 0);   // på vinterdagen var det mat og ved til minst én dag
+    while (s.tick() < kTicksPerYear + 200) { s.step(); count(s); }
+    CHECK(s.goals()[4].done >= 0 && s.goals()[6].done < 0 && s.goals()[7].done < 0);
+    CHECK(reached == 5);   // hvert mål bare én gang
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -8662,6 +8713,7 @@ int main() {
     test_joined_farm();
     test_m45_options_basic();
     test_m45_field_options();
+    test_m46_goals();
     test_m45_more();
     test_manure_from_barn();
     test_manure_on_field();

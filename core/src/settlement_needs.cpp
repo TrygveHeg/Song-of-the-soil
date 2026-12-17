@@ -242,7 +242,11 @@ Overview Settlement::overview() const {
             if (!p.dead && life_age(p.id) >= p_.work_age_min) ++adults;
         o.iron_per_day = adults * p_.tool_wear;
     }
-    if (o.grain_per_day > 0) o.food_days = (o.grain + o.cheese + o.fish + o.flour + o.meat) / o.grain_per_day;   // M9: ost, M14: fisk, M26: mel
+    if (o.grain_per_day > 0) {   // all mat (M45: også poteter)
+        double food = 0;
+        for (Good g : kFoodGoods) food += goods_in_world(g);
+        o.food_days = static_cast<float>(food / o.grain_per_day);
+    }
     if (o.firewood_per_day > 0) o.firewood_days = o.firewood / o.firewood_per_day;
     o.births_year = births_year_;
     o.deaths_year = deaths_year_;
@@ -341,6 +345,7 @@ void Settlement::new_day() {
     decay_day();   // M11
     mood_day();    // M15
     migrate_day(); // M16
+    goals_day();   // M46
     house_homeless();   // M21: husløse inn der det er senger
     corpse_day();  // M23
     tools_day();   // M28

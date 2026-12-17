@@ -5,7 +5,11 @@
 namespace sots {
 
 void Settlement::year_day() {
-    if (tick_ < kTicksPerYear) { year_kind_ = YearKind::Normal; return; }   // første året
+    if (tick_ < kTicksPerYear) {   // første året (M46: scenariet kan bestemme det)
+        year_kind_ = p_.forced_first_year >= 0 ? static_cast<YearKind>(p_.forced_first_year) : YearKind::Normal;
+        if (year_kind_ != YearKind::Normal) events_.push_back({tick_, EventKind::YearOmen, static_cast<int>(year_kind_), 0});
+        return;
+    }
     const double u = year_rng_.uniform();
     year_kind_ = u < p_.good_year_chance ? YearKind::Good
                : u < p_.good_year_chance + p_.bad_year_chance ? YearKind::Bad

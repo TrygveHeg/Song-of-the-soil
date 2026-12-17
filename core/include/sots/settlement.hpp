@@ -212,7 +212,8 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  TingHeld = 45 /* M40: tinget beholdt loven, a = Policy, b = oppslutning i % */,
                                  PolicyRepealed = 46 /* M40: tinget opphevet loven, a = Policy, b = oppslutning i % */,
                                  HorsesCame = 47 /* M42: kjøpmannen hadde med bestilte hester, a = antall, b = pris i alt */,
-                                 Extended = 48 /* v0.69: påbygget er ferdig, a = bygget, b = påbygget */ };
+                                 Extended = 48 /* v0.69: påbygget er ferdig, a = bygget, b = påbygget */,
+                                 GoalReached = 49 /* M46: a = målets indeks */ };
 
 // M39: handel per vare
 inline constexpr int kTradeOff = 0, kTradeSell = 1, kTradeBuy = 2;
@@ -229,8 +230,21 @@ enum class Weather : uint8_t { Dry = 0, Rain = 1, Snow = 2 };
 // M18: årets karakter
 enum class YearKind : uint8_t { Good = 0, Normal = 1, Bad = 2 };
 
+// M46: frivillige mål (goals.json). Ingen virkning i simuleringen; bare sjekk og hendelse 49.
+enum class GoalKind : uint8_t { Winters = 0, Alive, Built, Generation, TradeRelation, Daughters, WinterStock, FineHouse, Count };
+struct Goal {
+    std::string id;
+    GoalKind kind = GoalKind::Winters;
+    int target = 0;
+    int type = -1;          // Built: byggtypen
+    int64_t done = -1;      // tick målet ble nådd, -1 = ikke nådd
+};
+GoalKind goal_kind_from(const std::string& s);   // "winters" … ; Count = ukjent
+
 struct SettlementParams {
     int settler_count = 50;
+    int forced_first_year = -1;     // M46: scenario: YearKind for det første året (-1 = vanlig)
+    int goal_winter_day = 210;      // M46: dagen målet «godt forberedt» sjekkes (vinterens første dag)
     int path_budget = 6000;         // utvidede ruter per tick, alle søk til sammen (≈ 1 ms)
     int max_expansions = 400000;    // tak for ett søk
     float speed = 0.2f;             // ruter per tick på kostnad 1 (4 ruter per spillsekund)
@@ -499,6 +513,17 @@ public:
     void set_start_founders(Founders f);              // før start(): disse i stedet for nye nybyggere
     void set_start_goods(const Goods& g) { p_.start_goods = g; }
     void set_start_cows(int n) { p_.start_cows = n; }
+    // M46: mål og scenario (settlement_goals.cpp)
+    void set_settler_count(int n) { p_.settler_count = n; }
+    void set_forced_first_year(int k) { p_.forced_first_year = k; }
+    void set_scenario_id(std::string id) { scenario_id_ = std::move(id); }
+    const std::string& scenario_id() const { return scenario_id_; }
+    void set_goals(std::vector<Goal> g);              // beholder `done` for mål med samme id
+    const std::vector<Goal>& goals() const { return goals_; }
+    float goal_progress(const Goal& g) const;         // 0–1
+    int goal_value(const Goal& g) const;              // tallet som sammenlignes med target
+    int generation_max() const;                       // høyeste generasjon blant de levende (grunnleggere = 1)
+    int daughters_sent() const { return daughters_sent_; }
     int take_from_stores(Good g, int n);              // fra lagrene (føres som brukt); gir antallet
     bool has_harbour() const;                         // ferdig naust
     void receive_ship(Good g, int n);                 // til lageret nærmest naustet (hendelse 41)
@@ -969,6 +994,12 @@ private:
     Pcg32 gene_rng_;                 // M32: mutasjoner (lagres, hashes)
     YearKind year_kind_ = YearKind::Normal;
     void year_day();                 // M18: dag 0: trekk årets karakter
+    void goals_day();                // M46: sjekk målene (etter mood_day)
+    bool goal_met(const Goal& g) const;
+    std::string scenario_id_;        // M46 (lagres)
+    std::vector<Goal> goals_;        // M46 (lagres, hashes)
+    int daughters_sent_ = 0;         // M46: datterbygder grunnlagt fra denne (lagres, hashes)
+    int winter_days_ = -1;           // M46: dager med mat og ved på vinterdagen (bare under goals_day)
     void init_hazards();
     void init_explored();                             // M22: nærområdet kjent, resten ukjent
     void explore_cells(int cx, int cy, int r);        // M22: gjør cellene kjent; funn gir hendelser

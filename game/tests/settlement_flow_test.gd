@@ -167,7 +167,7 @@ func _initialize() -> void:
 	var uid := s.get_building_at(hut_tile.x, hut_tile.y)
 	assert(hid >= 0 and uid >= 0)
 	assert(s.get_buildings()[hid].has("wait") and s.get_buildings()[hid]["wait"] != 0)   # tomta venter på noe
-	assert(view.site_wait_lines(12)[0].contains("steinbrudd") and view.site_wait_lines(0).is_empty())
+	assert(view.site_wait_lines(12)[0].contains("quarry") and view.site_wait_lines(0).is_empty())
 	s.set_workers(uid, 2)
 	var ticks := 0
 	while s.get_buildings()[hid]["state"] != "ferdig" and ticks < 30000:
@@ -386,7 +386,7 @@ func _initialize() -> void:
 	assert(view.get_place_reason_text("fiskebu", o + Vector2i(5, 0)).begins_with("too little fishing water here"))
 	assert(view.overview_text().contains("Fish: "), view.overview_text())
 	assert(view.resources_text().contains("Fish: "), view.resources_text())
-	assert(view.overview_text().contains("Mel: ") and view.resources_text().contains("Mel: "))   # M26
+	assert(view.overview_text().contains("Flour: ") and view.resources_text().contains("Flour: "))   # M26
 	var ml: Array[String] = view.mill_lines({"mill_power": 0.5, "mill_speed": 0.5, "mill_frozen": false, "mill_in_stock": 5,
 		"mill_in_capacity": 20, "mill_stack": 6, "mill_capacity": 30})
 	assert(ml.size() == 3 and ml[0].contains("50 %") and ml[2] == "Flour in the stack: 6/30", str(ml))
@@ -445,7 +445,7 @@ func _initialize() -> void:
 	assert(view.hazard_text({"flood": 0.6, "avalanche": 0.3}) == "Flood risk 60 %, avalanche risk 30 %")
 	assert(view.hazard_text({"flood": 0.0, "avalanche": 0.2}) == "Avalanche risk 20 %")
 	assert(view.hazard_text({"flood": 0.01, "avalanche": 0.0}) == "")
-	assert(view.hazard_text({"surge": 0.5, "rock": 0.2}) == "Stormflofare 50 %, steinskredfare 20 %")   # M36
+	assert(view.hazard_text({"surge": 0.5, "rock": 0.2}) == "Storm surge risk 50 %, rockfall risk 20 %")   # M36
 	# M39: handelsvinduet – sett korn til «selg over 300», gjelder fra neste tick
 	view.show_trade(true)
 	assert(view.trade_panel.visible and view._trade_rows.size() == 20)   # M42: glass, ovn, slåmaskin; M45: poteter
@@ -476,7 +476,7 @@ func _initialize() -> void:
 	view.set_policy(0)
 	view.show_ting(false)
 	# M41: lyden – bakgrunn etter årstid, lyd ved hendelser, M slår av
-	assert(view.sound != null and view.sound._fx.size() == 7 and view.sound._fx["klokke"] != null)
+	assert(view.sound != null and view.sound._fx.size() == 8 and view.sound._fx["klokke"] != null)
 	var amb: Dictionary = view.sound.ambience_target()
 	assert(amb.values().max() == 1.0)
 	view.sound.on_event(0)
@@ -512,7 +512,7 @@ func _initialize() -> void:
 	assert(rid >= 0)
 	view.select_building(rid)
 	var rack_text: String = view.building_text.text
-	assert(rack_text.contains("Gras: 0/40"), rack_text)
+	assert(rack_text.contains("Grass: 0/40"), rack_text)
 	view.select_building(-1)
 	var ready_rack := {"hay": 40, "hay_capacity": 40, "dryness": 1.0, "ready": true}
 	var wet_rack := {"hay": 40, "hay_capacity": 40, "dryness": 0.6, "ready": false}
@@ -671,7 +671,7 @@ func _initialize() -> void:
 	for i in t_pts.size() - 1:
 		view.add_wall(t_pts[i], t_pts[i + 1])
 	assert(view.is_planning(), view.status.text)
-	assert(view.plan_text.text.contains("T-form"), view.plan_text.text)
+	assert(view.plan_text.text.contains("T shape"), view.plan_text.text)
 	await _press(KEY_ENTER)
 	view.cancel_placement()
 	s.step(1)

@@ -29,7 +29,7 @@ func _run() -> void:
 	# Retningstekst
 	assert(map.dir_text(Vector2i(10, 10), Vector2i(7, 10)) == "west")
 	assert(map.dir_text(Vector2i(10, 10), Vector2i(13, 7)) == "northeast")
-	assert(map.dir_text(Vector2i(10, 10), Vector2i(10, 10)) == "her")
+	assert(map.dir_text(Vector2i(10, 10), Vector2i(10, 10)) == "here")
 	# Utenfor kartet eller bare hav: ingen nabodal
 	assert(not map.neighbour_ok(Vector2i(-5, -5)))
 	var starts: Array = w.get_start_sites()

@@ -9,7 +9,8 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 37;  // v0.68: tomtas form (maske); v0.69: påbygg; M45: byggevalg
+constexpr uint32_t kSaveVersion = 38;  // M46: mål og scenario
+// 37: v0.68: tomtas form (maske); v0.69: påbygg; M45: byggevalg
                                        // 33:  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
                                        // M11: størrelse, grunnmur, tilstand og vedlikehold; M12: beite (seter bruker fjøsets felt); M13: bro; M14: fisk; M15: humør og sorg;
                                        // M16: flytting (generator, årstall, misfornøyde dager); M17: farenes generator;
@@ -355,6 +356,10 @@ std::vector<uint8_t> Settlement::save() const {
     w.u8(static_cast<uint8_t>(policy_));   // M40 (versjon 31)
     w.i32(horse_order_);   // M42 (versjon 32)
     w.u64(valley_fingerprint(*v_));   // feilliste (versjon 33): dalen bygda ble lagret i
+    w.str(scenario_id_);   // M46 (versjon 38)
+    w.i32(daughters_sent_);
+    w.u32(static_cast<uint32_t>(goals_.size()));
+    for (const Goal& g : goals_) { w.str(g.id); w.u8(static_cast<uint8_t>(g.kind)); w.i32(g.target); w.i32(g.type); w.i64(g.done); }
     return w.take();
 }
 
@@ -593,6 +598,21 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     }
     bool stale_valley = false;   // feilliste: lagret i en dal som nå lages annerledes
     if (version >= 33) stale_valley = r.u64() != valley_fingerprint(*v);
+    if (version >= 38) {   // M46
+        s->scenario_id_ = r.str();
+        s->daughters_sent_ = r.i32();
+        const uint32_t n = r.u32();
+        if (n > 1000) return fail("the file is damaged");
+        for (uint32_t i = 0; i < n && r.ok(); ++i) {
+            Goal g;
+            g.id = r.str();
+            const int k = r.u8();
+            if (k >= static_cast<int>(GoalKind::Count)) return fail("the file is damaged");
+            g.kind = static_cast<GoalKind>(k);
+            g.target = r.i32(); g.type = r.i32(); g.done = r.i64();
+            s->goals_.push_back(std::move(g));
+        }
+    }
     if (version < 22)   // M31: eldre lagringer har typens vare inne
         for (Building& b : s->buildings_)
             if (b.type >= 0 && b.type < static_cast<int>(s->types_.size())) b.mill_in_good = s->types_[b.type].mill_in;

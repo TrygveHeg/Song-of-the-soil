@@ -47,6 +47,8 @@ var world_seed := 42               # seed og valg for kartet (settes av hovedmen
 var world_options := {}
 var pending_load := {}             # settes av hovedmenyen før scenen legges inn: lagring som åpnes straks
 var given_world: SotsWorld = null  # ferdig generert kart fra hovedmenyen (ellers lages det her)
+var scenario := {}                 # M46: scenariet fra hovedmenyen ({} = fri bygd); gjelder den første bygda
+var scenario_site := Vector2i(-1, -1)   # M46: startstedet scenariet valgte
 var load_ok := false               # om pending_load ble åpnet (hovedmenyen sjekker etter add_child)
 var load_error := ""
 var _dragging := false
@@ -131,6 +133,19 @@ func _ready() -> void:
 		_show_world(0)
 	else:
 		generate_world(world_seed, world_options)
+	_start_scenario()
+
+
+## M46: et scenario som velger startstedet selv, åpner den dalen straks
+func _start_scenario() -> void:
+	if scenario.is_empty() or not Scenarios.picks_site(scenario):
+		return
+	scenario_site = Scenarios.find_site(world, scenario)
+	if scenario_site.x < 0:
+		hover.text = "No valley on this map fits «%s». Choose a valley yourself." % scenario["name"]
+		return
+	camera.position = cell_center(scenario_site)
+	open_cell_bg.call_deferred(scenario_site)
 
 
 ## Lager kontinentet (bare ved start og når en lagring fra et annet kart lastes)
@@ -751,6 +766,8 @@ func _make_valley_view(v: SotsValley) -> Node:
 	var view := VALLEY_SCENE.instantiate()
 	view.setup(v)
 	view.world_meta = {"seed": world_seed, "options": world_options}
+	if live_villages().is_empty() and _home_view == null:   # M46: scenariet gjelder bare den første bygda
+		view.scenario = scenario
 	view.closed.connect(_close_valley)
 	view.to_map.connect(_park_valley)
 	view.to_main_menu.connect(func(): get_tree().change_scene_to_file(MAIN_MENU))

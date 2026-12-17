@@ -15,6 +15,8 @@ var new_page: PanelContainer        # siden for nytt kart (bygges i kode)
 var seed_box: SpinBox
 var shape_pick: OptionButton
 var lofoten_pick: OptionButton
+var scenario_pick: OptionButton     # M46: startscenario
+var scenario_info: Label
 var preview: TextureRect
 var preview_info: Label
 var _world: SotsWorld = null        # kartet i forhåndsvisningen
@@ -98,6 +100,17 @@ func _make_new_page() -> void:
 	lofoten_pick.add_item("Island chain: yes")
 	lofoten_pick.add_item("Island chain: no")
 	left.add_child(lofoten_pick)
+	scenario_pick = OptionButton.new()   # M46
+	for sc in Scenarios.scenarios():
+		scenario_pick.add_item("Scenario: " + String(sc["name"]))
+		scenario_pick.set_item_metadata(scenario_pick.item_count - 1, sc["id"])
+	scenario_pick.item_selected.connect(func(_i): _show_scenario())
+	left.add_child(scenario_pick)
+	scenario_info = Label.new()
+	scenario_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	scenario_info.add_theme_font_size_override("font_size", 13)
+	left.add_child(scenario_info)
+	_show_scenario()
 	var make := Button.new()
 	make.text = "Make map (preview)"
 	make.pressed.connect(make_preview_bg)
@@ -124,6 +137,24 @@ func _make_new_page() -> void:
 	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	row.add_child(preview)
+
+
+## M46: scenariet som er valgt ({} = fri bygd)
+func chosen_scenario() -> Dictionary:
+	if scenario_pick == null or scenario_pick.item_count == 0:
+		return {}
+	var id := String(scenario_pick.get_item_metadata(scenario_pick.selected))
+	return {} if id == "fri" else Scenarios.scenario(id)
+
+
+func _show_scenario() -> void:
+	var id := String(scenario_pick.get_item_metadata(scenario_pick.selected)) if scenario_pick.item_count > 0 else ""
+	var sc := Scenarios.scenario(id)
+	var names: Array[String] = []
+	for g in Scenarios.goals_for(sc):
+		names.append(String(g["name"]))
+	scenario_info.text = "%s
+Goals: %s" % [sc.get("text", ""), ", ".join(names)]
 
 
 ## Valgene på siden: {seed, options} slik kontinentkartet og lagringen bruker dem
@@ -183,6 +214,7 @@ func start_new() -> void:
 	map.given_world = _world
 	map.world_seed = c["seed"]
 	map.world_options = c["options"]
+	map.scenario = chosen_scenario()   # M46
 	var tree := get_tree()
 	tree.root.add_child(map)
 	tree.current_scene = map

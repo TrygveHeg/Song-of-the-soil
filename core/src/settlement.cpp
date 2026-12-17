@@ -117,6 +117,7 @@ bool Settlement::start(int origin_x, int origin_y) {
     year_kind_ = YearKind::Normal;          // M18: det første året er vanlig
     last_day_ = 0;
     tick_ = 0;
+    year_day();   // M46: det første året (dag 0 kjøres ellers ikke ved start)
     place_start_store();
     return true;
 }
@@ -1157,6 +1158,8 @@ uint64_t Settlement::state_hash() const {
     mix(&trade_credit_, sizeof trade_credit_); mix(&trade_relation_, sizeof trade_relation_); mix(&trade_visits_, sizeof trade_visits_);
     mix(&policy_, sizeof policy_);   // M40
     mix(&horse_order_, sizeof horse_order_);   // M42
+    mix(&daughters_sent_, sizeof daughters_sent_);   // M46
+    for (const Goal& g : goals_) { mix(&g.kind, sizeof g.kind); mix(&g.target, sizeof g.target); mix(&g.done, sizeof g.done); }
     mix(&boat_trips_, sizeof boat_trips_); mix(&bank_found_, sizeof bank_found_); mix(&skrei_year_, sizeof skrei_year_);   // M34
     // M10: vær
     const uint64_t wr = weather_rng_.raw_state();

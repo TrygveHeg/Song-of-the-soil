@@ -113,6 +113,8 @@ public:
     Array get_work_priorities() const;                      // M24: [{id, name, priority}] i fast rekkefølge
     Dictionary get_trade() const;                           // M39: {relation, credit, visits, post, next_day, goods: [...]}
     void set_trade(int good, int mode, int level);          // M39: 0 av, 1 selg over nivået, 2 kjøp opp til nivået
+    Array get_goals() const;                                // M46: [{id, name, kind, target, value, done, tick, progress}]
+    String get_scenario_id() const;
     Dictionary get_politics() const;                        // M40: {policy, policy_name, support, ting_day, church, farmers, cottars, …}
     bool was_rebased() const;                               // lastet i en dal som lages annerledes nå
     void set_horse_order(int n);                            // M42: hester kjøpmannen skal ha med
@@ -144,6 +146,9 @@ private:
     std::vector<PackedStringArray> gene_alleles_;  // «A», «a» per gen
     std::vector<PackedStringArray> gene_phenotypes_;  // M32: utseendet per anlegg for rangerte gener
     String load_error_;
+    Dictionary goal_names_;   // M46: målets id → navn (fra data["goals"])
+    void apply_goals(const Dictionary& data);           // M46: data["goals"] inn i bygda (beholder det som er nådd)
+    static void apply_scenario(const Dictionary& data, sots::SettlementParams& p, const std::vector<sots::GoodType>& goods);
 };
 
 }  // namespace godot

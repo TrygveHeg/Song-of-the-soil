@@ -147,6 +147,7 @@ var plan_checks := {}              # valg-bit → CheckBox
 var _events: Array = []            # [{text, left}] siste hendelser, nyeste sist
 var _game_over_shown := false
 var world_meta := {}               # {seed, options} fra kartvisningen, lagres med bygda
+var scenario := {}                 # M46: scenariet for den første bygda ({} = fri bygd)
 var last_load_error := ""
 var _saved_tick := -1              # tick ved siste lagring
 var _autosaved_year := -1
@@ -192,6 +193,8 @@ var _priority_grid: GridContainer
 var trade_panel: PanelContainer      # M39: handel med nabolandet
 var windows_row2: HBoxContainer      # M39: andre knapperad (Prioriteter, Handel, Tinget)
 var ting_panel: PanelContainer       # M40: bygdeloven og tinget
+var goals_panel: PanelContainer      # M46: målene
+var _goals_text: Label
 var _ting_text: Label
 var _policy_buttons: Array = []
 const POLICY_NAMES := ["No law", "Dugnad", "Poor relief", "Church duty"]
@@ -387,13 +390,14 @@ func _ready() -> void:
 	_make_priority_panel()
 	_make_trade_panel()   # M39
 	_make_ting_panel()    # M40
+	_make_goals_panel()   # M46
 	_make_life_panel()
 	_make_demolish_dialog()
 	_make_plan_panel()
-	for p in [overview_panel, log_panel, priority_panel, family_tree_panel, trade_panel, ting_panel]:
+	for p in [overview_panel, log_panel, priority_panel, family_tree_panel, trade_panel, ting_panel, goals_panel]:
 		_dock_left(p)
 	for p in [$UI/Panel, $UI/Person, $UI/Building, $UI/GameOver, $UI/FamilyTree, $UI/Pause, $UI/Overview, log_panel,
-			priority_panel, plan_panel, trade_panel, ting_panel]:
+			priority_panel, plan_panel, trade_panel, ting_panel, goals_panel]:
 		UiDrag.make_draggable(p)
 	_update_info()
 	markers.queue_redraw()
@@ -508,7 +512,11 @@ func _update_object_detail() -> void:
 ## Starter en bosetting ved ruta (eller nærmeste egnede rute). false om det ikke går.
 func settle_at(tile: Vector2i) -> bool:
 	var s := SotsSettlement.new()
-	if not s.start(valley, tile.x, tile.y, PeopleData.load_all(), int(valley.get_info()["seed"])):
+	var data := PeopleData.load_all()
+	if not scenario.is_empty():   # M46: folk, varer, første år og målene
+		data["scenario"] = scenario
+		data["goals"] = Scenarios.goals_for(scenario)
+	if not s.start(valley, tile.x, tile.y, data, int(valley.get_info()["seed"])):
 		status.text = "Cannot settle here: too little connected land nearby."
 		return false
 	_begin(s)
@@ -727,7 +735,10 @@ func _dock_left(panel: Control) -> void:
 
 
 func _side_opened(panel: Control) -> void:
-	for p in [overview_panel, log_panel, priority_panel, family_tree_panel, life_panel, trade_panel, ting_panel]:
+	var main_end: float = $UI/Panel.get_rect().end.x + 4.0   # hovedpanelet kan være bredere enn 346 px
+	if panel.position.x < main_end:
+		panel.position.x = main_end
+	for p in [overview_panel, log_panel, priority_panel, family_tree_panel, life_panel, trade_panel, ting_panel, goals_panel]:
 		if p != panel and p != null and p.visible:
 			if p == family_tree_panel:
 				show_family_tree(-1)
@@ -2249,6 +2260,46 @@ func _make_ting_panel() -> void:
 	windows_row2.add_child(open)
 
 
+## M46: vinduet «Goals» – målene med hake og framdrift (tast O)
+func _make_goals_panel() -> void:
+	goals_panel = PanelContainer.new()
+	goals_panel.visible = false
+	goals_panel.offset_right = 460.0
+	var box := VBoxContainer.new()
+	goals_panel.add_child(box)
+	var title := Label.new()
+	title.text = "Goals"
+	box.add_child(title)
+	_goals_text = Label.new()
+	_goals_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_goals_text.custom_minimum_size = Vector2(420, 0)
+	box.add_child(_goals_text)
+	var close := Button.new()
+	close.text = "Close"
+	close.focus_mode = Control.FOCUS_NONE
+	close.pressed.connect(func(): show_goals(false))
+	box.add_child(close)
+	$UI.add_child(goals_panel)
+	var open := Button.new()
+	open.name = "GoalsButton"
+	open.text = "Goals"
+	open.tooltip_text = "The goals of the settlement (O)"
+	open.focus_mode = Control.FOCUS_NONE
+	open.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	open.pressed.connect(func(): show_goals(not goals_panel.visible))
+	windows_row2.add_child(open)
+
+
+func show_goals(on: bool) -> void:
+	if goals_panel == null:
+		return
+	goals_panel.visible = on and settlement != null
+	if not goals_panel.visible:
+		return
+	_side_opened(goals_panel)
+	_goals_text.text = Scenarios.goals_text(settlement.get_goals(), 24000)
+
+
 ## M40: teksten i tingvinduet
 static func ting_text(pol: Dictionary, today: int) -> String:
 	var k := int(pol.get("policy", 0))
@@ -2440,6 +2491,15 @@ func warnings_text() -> String:
 func show_game_over() -> void:
 	_game_over_shown = true
 	game_over_panel.visible = true
+	var lbl := game_over_panel.get_node_or_null("VBox/Text") as Label
+	if lbl != null and settlement != null:   # M46: hvor lenge bygda levde og målene som ble nådd
+		var reached: Array[String] = []
+		for g in settlement.get_goals():
+			if g["done"]:
+				reached.append(String(g["name"]))
+		var years := int(settlement.get_tick()) / 24000
+		lbl.text = "The settlement is empty: everyone has died or moved away.\nIt lived for %d %s.\nGoals reached: %s" % [
+			years, "year" if years == 1 else "years", ", ".join(reached) if reached.size() > 0 else "none"]
 	set_speed(0)
 
 
@@ -3127,6 +3187,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				show_log(not log_panel.visible)
 			KEY_P:
 				show_priorities(not priority_panel.visible)
+			KEY_O:   # M46
+				show_goals(not goals_panel.visible)
 			KEY_M:   # M41: lyd av/på
 				status.text = "Sound is off." if SOUND_PLAYER.toggle_mute() else "Sound is on." 
 			KEY_F1:
@@ -3191,6 +3253,8 @@ func _process(delta: float) -> void:
 				show_trade(true)
 			if ting_panel != null and ting_panel.visible:   # M40
 				show_ting(true)
+			if goals_panel != null and goals_panel.visible:   # M46
+				show_goals(true)
 			if selected >= 0:
 				_update_person_panel()
 			if _debug:

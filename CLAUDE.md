@@ -48,7 +48,7 @@ game/          Godot-prosjektet (åpne game/project.godot)
   bin/           sots.gdextension + kompilerte biblioteker (ikke i git)
   scenes/        main_menu.tscn – hovedmeny og hovedscene (M7), map_view.tscn – kontinentkart (M1),
                  valley_view.tscn – dalkart (M2)
-  scripts/       main_menu.gd, map_view.gd, valley_view.gd, people_data.gd (leser data/*.json),
+  scripts/       scenarios.gd (mål og scenarier, M46), main_menu.gd, map_view.gd, valley_view.gd, people_data.gd (leser data/*.json),
                  save_game.gd (lagringsfiler i user://saves/, M7), ui_drag.gd (flyttbare vinduer), sound_player.gd (lyd, M41),
                  title_art.gd (tittelbildet bak hovedmenyen: lag, skyer, tåke, røyk, løv, parallakse),
                  buildings_layer.gd (tegner bygg, tomter, stabler, stokker, åker og ved, M4–M5)
@@ -65,6 +65,7 @@ game/          Godot-prosjektet (åpne game/project.godot)
                  settlement_flow_test.gd – bosetting og bygging av et hus i dalvisningen, headless
                  map_return_test.gd – tilbake til bygda fra kontinentkartet (markør, lagrede bygder), headless
                  neighbour_test.gd – nabodaler fra kanten av dalen (M20), headless
+                 goals_test.gd – mål og scenarier (M46), headless
 prototype/     mapgen.py – Python-referanse for kartgeneratoren (fasit for formlene)
 tools/
   blender/       build_people.py (folkeatlas), build_ui.py (vindusramme og knapper),
@@ -153,6 +154,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M43 (tomt med vegger): ferdig – vegg for vegg som i SoS; åker og eng i fri form, hus som rektangel, L eller T.
 - M44 (påbygg): ferdig – en tomt inntil et ferdig bygg av samme type blir en del av det når den er ferdig.
 - M45 (flere byggevalg og nye bygg): ferdig – bolig, tak, åker, fjøs, kornlåve, én oppgradering per bygg, rask byggemåte, pynt, potetåker, smie, skolestue, tingstue og gjenbruk.
+- M46 (mål og scenarier): ferdig – åtte mål, fem startscenarier, vinduet «Goals» (O). Neste: M47–M57 i `docs/SPEK-M46-M57.md`.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -443,6 +445,13 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   (full byggekostnad), `unavailable_options(type)`. Extension `is_type_available`, `get_unavailable_options`; GDScript
   `refresh_build_availability()` (fra `refresh_buildings`) skjuler knapper, og `plan_options()` masker bort valg som mangler materiale.
   Testbygdas lager er fullt: tester som gir varer med `debug_add_goods`, må ha et lager med plass.
+  M46: `Goal`/`GoalKind` (settlement.hpp), `goals_` (lagres, hashes; `set_goals` beholder `done` per id), `goals_day` i `new_day`
+  (etter `migrate_day`), hendelse 49 `GoalReached` (a = indeks), `daughters_sent_`, `scenario_id_`, `forced_first_year` (brukt av
+  `year_day`, som nå også kjøres i `start`). Extension: `data["goals"]` (alle fra `Scenarios.all_goals()`, ekstramål med `scenario`
+  tas bare med i sitt scenario) og `data["scenario"]` (`founders`, `goods`, `goods_factor`, `cows`, `first_year`) i `start`;
+  `get_goals()`, `get_scenario_id()`. GDScript: `scripts/scenarios.gd` (`find_site` fra kontinentlagene, `goals_text`),
+  `map_view.scenario`/`scenario_site`/`_start_scenario`, `valley_view.scenario`/`show_goals`/`goals_panel`, `main_menu.chosen_scenario`.
+  Test: `tests/goals_test.gd`. Lagringsformat 38.
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
   `kat:<nøkkel>` (`CATEGORY_COLORS`, navnene fra `overlay_names(o)`). `OverlayStyle.material(o, navn)` og `fill_legend(legend, o, navn)`.
   Kodelag må ha `hi` = antall kategorier − 1.

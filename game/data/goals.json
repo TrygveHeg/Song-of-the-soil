@@ -1,0 +1,10 @@
+[
+  {"id": "ti_vintre", "name": "Ten winters", "text": "The settlement has lived through ten winters.", "kind": "winters", "target": 10},
+  {"id": "hundre", "name": "A hundred souls", "text": "100 people living at once.", "kind": "alive", "target": 100},
+  {"id": "kirke", "name": "A church of our own", "text": "The settlement has raised a church.", "kind": "built", "type": "kirke"},
+  {"id": "tre_ledd", "name": "Three generations", "text": "A grandchild of a founder lives in the settlement.", "kind": "generation", "target": 3},
+  {"id": "handel", "name": "Friends across the border", "text": "Relations with the neighbouring land are at least 60.", "kind": "trade_relation", "target": 60},
+  {"id": "datter", "name": "The settlement grows", "text": "The settlement has founded a daughter settlement.", "kind": "daughters", "target": 1},
+  {"id": "godt_forberedt", "name": "Well prepared", "text": "Food and firewood for 200 days when winter comes.", "kind": "winter_stock", "target": 200},
+  {"id": "storgard", "name": "The big farm", "text": "A farmhouse with glass windows and a stove.", "kind": "fine_house"}
+]

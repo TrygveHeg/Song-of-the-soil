@@ -6,7 +6,7 @@ extends Node
 
 const DIR := "res://assets/sound/"
 const AMBIENT := ["vind", "vinter", "sommer", "regn"]
-const EFFECTS := ["oks", "hammer", "klokke", "skred", "varsel", "klikk", "skip"]
+const EFFECTS := ["oks", "hammer", "klokke", "skred", "varsel", "klikk", "skip", "maal"]
 const AMBIENT_DB := -14.0    # full bakgrunn
 const FADE_PER_S := 0.35     # så fort bakgrunnen glir over (andel per sekund)
 const WORK_EVERY := 0.4      # sekunder mellom hver mulige arbeidslyd
@@ -18,6 +18,7 @@ const EVENT_SOUNDS := {
 	11: "varsel", 16: "varsel", 17: "varsel", 36: "varsel",   # sammenfall, flom, stormflo
 	41: "skip", 43: "skip",                          # skipet, kjøpmannen
 	45: "klokke", 46: "klokke",                      # tinget
+	49: "maal",                                      # M46: et mål er nådd
 }
 ## Jobbslag (JobKind) → arbeidslyd
 const WORK_SOUNDS := {3: "oks", 14: "oks", 5: "hammer", 20: "hammer", 16: "hammer"}
