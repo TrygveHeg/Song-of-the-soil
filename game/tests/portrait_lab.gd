@@ -35,7 +35,7 @@ func _run() -> void:
 		if a.begins_with("--only="):
 			only = a.substr(7)
 	DirAccess.make_dir_recursive_absolute(out)
-	var sheets := {"hair": [], "brows": [], "scarf": [], "beards": [], "ages": [], "moods": [], "clothes": [], "folk": [], "marks": [], "mouths": []}
+	var sheets := {"hair": [], "brows": [], "scarf": [], "beards": [], "ages": [], "moods": [], "clothes": [], "folk": [], "marks": [], "mouths": [], "recede": []}
 	for k in ["short01", "short02", "short04", "long01", "ponytail01", "braids", "braid_crown", "braid_bun"]:
 		sheets["hair"].append([_person(3, "female" if not k.begins_with("short") else "male", 24.0, {}, {"hair_dark": 0.1 if k.ends_with("1") else 0.55}), {"hair": k, "beard": ""}])
 	for k in 8:   # flettene på barn og gamle, under lue og skaut, på smale og brede hoder
@@ -53,7 +53,7 @@ func _run() -> void:
 		sheets["beards"].append([_person(40 + k, "male", 30.0 + 12 * k, {}, {"hair_dark": 0.25 * k, "build": 0.1 + 0.27 * k, "chin": 0.9 - 0.25 * k}),
 			{"beard": "beard_short" if k % 2 else "beard_full", "hair": "short04", "headwear": "", "clothes": "tunic"}])
 	for r in [45.0, 58.0, 70.0]:
-		sheets["beards"].append([_person(11, "male", r, {}, {"hairline": 0.2, "hair_dark": 0.5}), {"beard": "", "hair": "short02", "headwear": ""}])
+		sheets["beards"].append([_person(11, "male", r, {}, {"hairline": 0.2, "hair_dark": 0.5}), {"beard": "", "headwear": ""}])
 	for sex in ["male", "female"]:
 		for age in [1.0, 4.0, 8.0, 12.0, 17.0, 30.0, 50.0, 78.0]:
 			sheets["ages"].append([_person(7, sex, age), {"headwear": "", "clothes": "shift" if sex == "female" else "tunic"}])
@@ -65,7 +65,7 @@ func _run() -> void:
 	for c in ["shirt", "tunic", "sweater", "jacket"]:
 		sheets["clothes"].append([_person(13, "male", 30.0), {"clothes": c, "beard": ""}])
 	for k in 3:
-		sheets["clothes"].append([_person(16 + k, "male", 25.0 + 22 * k), {"clothes": ["jacket", "shirt", "sweater"][k], "headwear": "hat", "hair": "short02", "head_colour": Color(["#4f3826", "#6b4a30", "#7a5a3c"][k])}])
+		sheets["clothes"].append([_person(16 + k, "male", 25.0 + 22 * k), {"clothes": ["jacket", "shirt", "sweater"][k], "headwear": "hat", "head_colour": Color(["#4f3826", "#6b4a30", "#7a5a3c"][k])}])
 	for c in ["blouse", "shift", "sweater"]:
 		sheets["clothes"].append([_person(14, "female", 30.0), {"clothes": c, "hair": "long01"}])
 	sheets["clothes"].append([_person(15, "male", 40.0, {"dress": {"farmer": false}}), {"clothes": "shirt", "headwear": "hat", "patched": 0.22}])
@@ -85,6 +85,9 @@ func _run() -> void:
 		sheets["mouths"].append([_person(60 + k, "male", [25.0, 34.0, 48.0, 62.0, 80.0][k % 5], {"mood": ["neutral", "glad", "grim", "weary", "grief"][k % 5]},
 			{"lips": [0.1, 0.9][k % 2], "mouth_width": [0.1, 0.5, 0.9][k % 3], "hair_dark": 0.2 * (k % 5)}),
 			{"beard": ["beard_full", "beard_short", "moustache"][k % 3], "hair": "short04", "headwear": ""}])
+	for k in 10:   # viker: alder, frisyre, hårfeste, med og uten hatt
+		sheets["recede"].append([_person(80 + k, "male", [44.0, 52.0, 60.0, 68.0, 76.0][k % 5], {}, {"hairline": [0.2, 0.5, 0.8][k % 3], "hair_dark": 0.15 * (k % 6)}),
+			{"beard": "", "headwear": "" if k < 5 else "hat"}])
 	var stage := PortraitStage.new()
 	root.add_child(stage)
 	await process_frame

@@ -14,6 +14,7 @@ const BEARD := preload("res://portrait/beard.gdshader")
 const CLOTH := preload("res://portrait/cloth.gdshader")
 
 const BEARD_LAYERS := 24
+const SHELLS := ["beard", "fringe"]      # hår på huden, tegnet i BEARD_LAYERS lag
 
 var rig: Dictionary = {}
 var mesh: MeshInstance3D
@@ -51,8 +52,8 @@ func _piece(piece: String, hairy: bool) -> MeshInstance3D:
 		return _pieces[piece]
 	var mi := _load_mesh(WEAR % piece)
 	var m := ShaderMaterial.new()
-	m.shader = BEARD if piece == "beard" else (HAIR if hairy else CLOTH)
-	if piece == "beard":
+	m.shader = BEARD if piece in SHELLS else (HAIR if hairy else CLOTH)
+	if piece in SHELLS:
 		pass
 	elif hairy:
 		var file := (piece + ".png" if piece == "lashes" or piece.begins_with("brow") else "hair_%s.png" % ("ponytail01" if piece.begins_with("braid") else piece))
@@ -68,7 +69,7 @@ func _piece(piece: String, hairy: bool) -> MeshInstance3D:
 	m.set_shader_parameter("scarf", piece == "skaut")
 	mi.set_surface_override_material(0, m)
 	_pieces[piece] = mi
-	if piece == "beard":                     # samme hud i mange lag utenpå hverandre
+	if piece in SHELLS:                      # samme hud i mange lag utenpå hverandre
 		for k in range(1, BEARD_LAYERS):
 			var lag := MeshInstance3D.new()
 			lag.mesh = mi.mesh
@@ -185,10 +186,13 @@ static func wear(person: Dictionary, r: Dictionary) -> Dictionary:
 		var rc: Dictionary = w["recede"]
 		out["recede"] = clampf((age - float(rc["from"])) / float(rc["over"]), 0.0, 1.0) \
 			* clampf(1.6 * (1.0 - float(look.get("hairline", 0.5))), 0.0, 1.2) * float(rc["most"])
-		if out["recede"] >= float(rc["bald_from"]):      # bare kransen er igjen, tettklipt
+		if out["recede"] >= float(rc["bald_from"]):      # bare kransen er igjen, tettklipt: den tegnes på huden
 			out["recede"] = 0.86
+			out["fringe"] = true
 		if out["recede"] >= float(rc["thin_from"]):      # tynt hår kjemmes flatt
 			out["hair"] = rc["bald_hair"]
+	if out.get("fringe", false):
+		out["hair"] = ""
 	if out["headwear"] == "skaut":
 		out["hair"] = pick.call(w["under_skaut"], "hair")
 	elif out["headwear"] != "" and not male:
@@ -201,9 +205,12 @@ func apply(person: Dictionary) -> void:
 	var age := float(person["age"])
 	var on := wear(person, rig)
 	on.merge(force, true)
+	if on["headwear"] in ["hat", "cap"] and on["hair"] in ["short01", "short02"] and not force.has("hair"):
+		on["hair"] = "short04"            # de piggete frisyrene blir trappetrinn der hodeplagget kutter
 	var cols := colours(person, rig)
 	var grey := clampf(float(look.get("grey", 0.0)), 0.0, 1.0)
-	var worn: Array = [[on["hair"], true], [on["brows"], true], ["lashes", true], ["beard" if on["beard"] != "" else "", true], [on["clothes"], false], [on["headwear"], false]]
+	var worn: Array = [[on["hair"], true], [on["brows"], true], ["lashes", true], ["beard" if on["beard"] != "" else "", true],
+		["fringe" if on.get("fringe", false) else "", true], [on["clothes"], false], [on["headwear"], false]]
 	for mi in _pieces.values():
 		mi.visible = false
 	var shown: Array = [mesh]
@@ -226,8 +233,8 @@ func apply(person: Dictionary) -> void:
 		m.set_shader_parameter("hair", (cols["hair"] as Color).darkened(0.25) if brows else (Color(0.12, 0.09, 0.07).lerp(cols["hair"], 0.35) if item[0] == "lashes" else cols["hair"]))
 		m.set_shader_parameter("grey", cols["grey"])
 		m.set_shader_parameter("grey_mix", grey * (0.5 if brows else 1.0) if item[0] != "lashes" else 0.0)
-		if item[0] == "beard":
-			var kind: Dictionary = rig["wear"]["beard"]["kinds"][on["beard"]]
+		if item[0] in SHELLS:
+			var kind: Dictionary = rig["wear"]["fringe"] if item[0] == "fringe" else rig["wear"]["beard"]["kinds"][on["beard"]]
 			var parts: Array = kind["parts"]
 			for lag: MeshInstance3D in [mi] + mi.get_children():
 				var lm: ShaderMaterial = lag.get_surface_override_material(0)
@@ -290,6 +297,8 @@ func _apply_skin(person: Dictionary, cols: Dictionary, on: Dictionary, age: floa
 	var worn := clampf(float(look.get("weathered", 0.0)), 0.0, 1.0)
 	var marks: Array = Array(person.get("marks", []))
 	_skin.set_shader_parameter("weathered", worn)
+	# Hudteksturen har hår malt på sidene av hodet; på en skallet mann dempes den fra tinningene og opp
+	_skin.set_shader_parameter("scalp", float(s["scalp_bald"]) if on.get("fringe", false) else 0.9)
 	for k in ["scar", "burn", "pox", "frost"]:
 		_skin.set_shader_parameter(k, 1.0 if k in marks else 0.0)
 	age += worn * float(s["weathered_years"])          # rynkene kommer tidligere hos dem som er ute

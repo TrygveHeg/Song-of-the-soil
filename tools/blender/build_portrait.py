@@ -349,6 +349,25 @@ def build_beard(b):
     return obj
 
 
+def build_fringe(b):
+    """Kransen av kortklipt hår som er igjen på en skallet mann, på huden som skjegget (samme shader, feltet i COLOR.r).
+    Den ligger der vikene (recede_pattern) lar håret stå og der ponytail01-kappa dekker hodet."""
+    c = mhclo.read("short04")
+    hair = bvhtree.BVHTree.FromPolygons([Vector(M.to_blender(v)) for v in mhclo.fit(c, b.body)], [tuple(i for i, _ in f) for f in c.faces])
+
+    def field(v, m):
+        near = hair.find_nearest(Vector(v), 0.05)
+        covered = 0.012 - (near[3] if near[0] is not None else 0.05)
+        return min(0.03 * (W.recede_pattern(v, m)[0] - 0.8), covered, W._ear_clear(v, m, 0.002))
+    used, faces, normals = region(b, field, 0.004)
+    verts = [Vector(b.verts[i]) for i in used]
+    colours = [(W._clamp(0.5 + field(b.verts[i], b.marks) / 0.04), 0.0, 0.0, 1.0) for i in used]
+    keys = {key: [tuple(pos[i]) for i in used] for key, pos in b.keys.items()}
+    obj = new_object("fringe", verts, faces, keys, [[(0, 0)] * len(f) for f in faces], None, colours)
+    obj.data.normals_split_custom_set_from_vertices([normals[i] for i in used])
+    return obj
+
+
 def build_skaut(b):
     """Et skaut knyttet i nakken: hodet løftet og glattet, så ørene og håret blir borte under det. COLOR.r er feltet
     (0,5 ved kanten); shaderen klipper der, så kanten blir en jevn linje."""
@@ -405,7 +424,7 @@ def build_skaut(b):
 def main():
     only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     b = M.bust()
-    names = ["head"] + sorted(d for d in os.listdir(mhclo.ASSETS) if os.path.isdir(os.path.join(mhclo.ASSETS, d))) + ["beard", "skaut", "hat"] + BRAIDS
+    names = ["head"] + sorted(d for d in os.listdir(mhclo.ASSETS) if os.path.isdir(os.path.join(mhclo.ASSETS, d))) + ["beard", "fringe", "skaut", "hat"] + BRAIDS
     for name in names:
         if only and name not in only:
             continue
@@ -416,7 +435,7 @@ def main():
         if name == "head":
             export(build_head(b), os.path.join(OUT, "head.glb"), True)
         else:
-            own = {"beard": build_beard, "skaut": build_skaut, "hat": build_hat}
+            own = {"beard": build_beard, "fringe": build_fringe, "skaut": build_skaut, "hat": build_hat}
             obj = own[name](b) if name in own else build_braided(name, b) if name in BRAIDS else build_piece(name, b)
             export(obj, os.path.join(OUT, "wear", name + ".glb"), False)
 

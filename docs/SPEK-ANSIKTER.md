@@ -20,6 +20,9 @@ Avvik fra teksten under (som ellers gjelder):
 - Kvinnene har egne flettefrisyrer (v0.92): to fletter over skuldrene, kronflette og oppsatt knute, laget som tre strenger
   langs en bane (`tools/portrait/braid.py`) oppå hårkappa fra ponytail01. Den runde filthatten er også egen. Krøllene og
   stråhatten fra MakeHuman så moderne ut og er tatt ut, og stripene er fjernet fra skjorta, jakka og blusen.
+- En skallet mann har ikke hårflater: kransen av kortklipt hår er tegnet på huden som skjegget (delen `fringe`), og den malte
+  hårskyggen i hudteksturen er dempet fra tinningene. Hårflatene til frisyrene hadde et indre lag som ble flekkete og
+  blåhvitt der vikene skar gjennom. Menn med hatt eller lue har den flate frisyren short04, og håret går opp under hatten.
 - 4.4: porer og rynker kommer fra hudteksturer for ung, middelaldrende og gammel, ikke bakte normalkart.
 - 5.2 og 5.3 (maling, tvilling, referansebilder) utgår. Prøvebenken er `tests/portrait_lab.gd`.
 - 5.4: portrettene ligger bare i minnet (høyst 600): et bilde tar 10–15 ms, så det er ikke raskere å lese PNG fra disk.

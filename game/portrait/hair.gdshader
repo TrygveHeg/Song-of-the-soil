@@ -23,6 +23,8 @@ void vertex() {
 	rest = VERTEX;
 	// Håret klemmes inn mot hodet like under et hodeplagg
 	float near = smoothstep(above - 0.03, above, VERTEX.y + VERTEX.z * tilt);
+	// … og ved vikene, så kanten ligger inntil skallen og ikke står ut som et flak
+	near = max(near, recede > 0.0 ? 1.0 - smoothstep(recede, recede + 0.12, COLOR.r) : 0.0);
 	VERTEX.xz = mix(VERTEX.xz, vec2(0.0, 0.03) + (VERTEX.xz - vec2(0.0, 0.03)) * 0.95, near);
 }
 
@@ -33,7 +35,8 @@ float hash2(vec2 p) {
 void fragment() {
 	vec4 t = texture(tex, UV);
 	float a = t.a;
-	a *= recede > 0.0 ? smoothstep(recede - 0.02, recede + 0.14, COLOR.r) : 1.0;
+	// Vikene tynnes strå for strå: de lyse stråene i teksturen holder lengst
+	a *= recede > 0.0 ? smoothstep(recede - 0.03, recede + 0.1, COLOR.r + 0.05 * (t.r * 2.5 - 1.0)) : 1.0;
 	if (rest.y + rest.z * tilt > above) {
 		discard;
 	}
@@ -48,9 +51,17 @@ void fragment() {
 		float n = mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x), mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x), f.y);
 		ALBEDO *= (1.0 - folds * COLOR.g) * mix(0.55, 1.4, n);
 	}
+	// Der vikene eller et hodeplagg har tatt det ytre laget, ses baksiden av det indre: den ligger i skygge
+	if (!FRONT_FACING && (recede > 0.0 || above < 5.0)) {
+		ALBEDO *= 0.45;
+	}
 	ALPHA = a * strength;
 	ROUGHNESS = 0.55;
 	SPECULAR = 0.3;
+	if (!FRONT_FACING) {         // ellers speiler baksiden bakgrunnen og blir blåhvit
+		SPECULAR = 0.0;
+		ROUGHNESS = 1.0;
+	}
 }
 
 void light() {

@@ -600,7 +600,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `tools/portrait/textures.py <mpfb/data>` (nøytrale: 0,4 lineært = snittet, shaderen ganger med 2,5 × fargen). Nye deler må
   være merket CC0 i egen fil. `PortraitRig.wear()` velger hår og klær fra `rig.json` med fast hash av id; `cover` er planet et
   hodeplagg dekker (håret over kuttes, skallen trekkes inn; skautets tall står også i build_portrait.py); hår under lue/hatt og skaut velges
-  fra `under_cap`/`under_skaut`. Skjegget er én hudbit
+  fra `under_cap`/`under_skaut`. Skjegget og kransen til skallede menn (`fringe`, `SHELLS` i portrait_rig.gd) er hudbiter
   tegnet i `BEARD_LAYERS` lag. GDScript: `PortraitStage.render(person, størrelse)` (await), `PortraitCache.show_in(mål, egenskap,
   person, størrelse)` (kø, ett om gangen, ingenting headless), `PortraitPanel`, `valley_view.portraits/portrait_panel/
   portrait_text/show_portrait(id)`. SSS krever ugjennomsiktig bakgrunn. Prøvebenk: `tests/portrait_lab.gd -- --out=<mappe>

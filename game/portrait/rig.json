@@ -28,7 +28,7 @@
     "eye_white": "#e4ddd0", "pupil": "#0e0c0b", "ruddy": "#c2463c"
   },
   "frame": {"_comment": "hvor mye større babyer og barn vises, om øynene", "eyes": [0.0, 0.822, 0.13], "baby": 0.46, "child": 0.1},
-  "skin": {"ruddy_strength": 0.45, "lip_strength": 0.35, "freckle_cells": 420, "freckle_share": 0.5,
+  "skin": {"scalp_bald": 0.855, "ruddy_strength": 0.45, "lip_strength": 0.35, "freckle_cells": 420, "freckle_share": 0.5,
     "ao": 0.75, "ao_least": 0.4, "sss": 0.2, "bump": 0.35, "tuck": 0.012, "stubble": 0.75, "weathered_years": 10,
     "texture_ages": [28.0, 48.0, 68.0]},
   "eye": {"iris_r": 0.4, "pupil_r": 0.15, "ao": 0.5, "glint_r": 0.07},
@@ -54,6 +54,7 @@
       ["", "", "moustache", "beard_short"],
       ["beard_full", "beard_short", "moustache", "beard_short", "", "sideburns"],
       ["beard_full", "beard_full", "beard_short", "moustache", "sideburns"]]},
+    "fringe": {"parts": [1, 0, 0], "reach": 0.004, "density": 0.85},
     "clothes": {
       "baby": ["shift", "tunic"],
       "man": {"summer": ["shirt", "tunic", "shirt"], "winter": ["sweater", "jacket", "sweater"], "cold": ["shirt", "tunic"]},
@@ -67,7 +68,7 @@
       "boy": {"summer": [""], "winter": ["cap", ""]},
       "girl": {"summer": [""], "winter": ["cap", ""]}
     },
-    "cover": {"hat": [0.884, 0.0], "cap": [0.872, 0.1], "skaut": [0.782, -0.6]},
+    "cover": {"hat": [0.896, 0.0], "cap": [0.872, 0.1], "skaut": [0.782, -0.6]},
     "linen": ["#bdb096", "#aa9c80", "#c6bca6"],
     "wool_plain": ["#8d8578", "#6d6459", "#a89d8a", "#57504a"],
     "wool_dyed": ["#2f4a6b", "#7c2d26", "#3f5a3a", "#8a6a2c", "#3a3f55"],
