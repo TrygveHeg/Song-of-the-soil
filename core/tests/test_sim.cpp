@@ -7035,6 +7035,52 @@ static void test_explore_job() {
 }
 
 
+// v0.93: utforskere langt hjemmefra sultet i hjel med fullt lager, og de som hentet dem etterpå, også
+// (dalen er flat, så gangfarten settes ned til den i ulendt terreng: ≈ 5 ruter per dag)
+static int starved_far_away(bool fix) {
+    PeopleData d = test_people_data();
+    SettlementParams p = uniform_needs(SettlementParams{});
+    p.settler_count = 12;
+    p.start_goods = {60, 400, 1200};
+    p.speed = 0.08f;
+    const int pack = fix ? 1 : 0;
+    p.pack_meals = pack;
+    p.pack_meals_explorer = 2 * pack;
+    if (!fix) p.eat_far_tiles_per_day = 0;
+    p.predators = false;
+    const auto vp = share(make_test_valley(700, 700));
+    Settlement s(vp, d, default_building_types(), 7, p);
+    CHECK(s.start(60, 60));
+    const int hut = make_done(s, "utforskerbu", 66, 60, 2);
+    CHECK(hut >= 0);
+    int starved = 0;
+    bool books = true;
+    for (int i = 0; i < 2 * kTicksPerYear; ++i) {
+        s.step();
+        if (i % 100 == 0) books = books && s.books_ok();
+        for (const Event& e : s.take_events())
+            starved += e.kind == EventKind::Death && (e.b == static_cast<int>(DeathCause::Hunger) || e.b == static_cast<int>(DeathCause::Both));
+    }
+    CHECK(books);
+    CHECK(s.stock_in_stores(Good::Grain) > 0);
+    if (fix) {   // nista lagres
+        int packed = 0;
+        for (const Needs& n : s.needs()) packed += n.packed;
+        CHECK(packed > 0);
+        const auto bytes = s.save();
+        std::string err;
+        auto l = Settlement::load(vp, d, default_building_types(), p, bytes.data(), bytes.size(), &err);
+        CHECK(l != nullptr && l->state_hash() == s.state_hash());
+    }
+    return starved;
+}
+
+static void test_packed_food() {
+    const int without = starved_far_away(false), with = starved_far_away(true);
+    std::printf("niste: %d sultet i hjel uten, %d med\n", without, with);
+    CHECK(without > 0 && with == 0);
+}
+
 // ---- M23: lik, gravplass og gravferd --------------------------------------------------------
 static int count_events(std::vector<Event>& log, EventKind k) {
     int n = 0;
@@ -10370,6 +10416,7 @@ int main() {
     test_site_wait();
     test_explore_start();
     test_explore_job();
+    test_packed_food();
     test_burial();
     test_corpse_rot();
     test_work_priority();

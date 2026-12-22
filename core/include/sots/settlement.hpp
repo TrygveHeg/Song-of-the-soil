@@ -177,7 +177,7 @@ struct Needs {
     float mood = 0.6f, grief = 0;
     int grief_for = -1;
     int mourn_for = -1;          // M23: liket (indeks) hun er invitert til å følge til graven
-    int reserved_ = 0;           // fyll: Needs hashes som rå bytes, så strukturen skal ikke ha hull
+    int packed = 0;              // v0.93: niste – måltider hun har med seg (Needs hashes som rå bytes: ingen hull)
     int64_t mourn_until = 0;     // M23: invitasjonen gjelder til dette ticket
 };
 
@@ -562,6 +562,15 @@ struct SettlementParams {
     float eat_at = 0.6f, start_hunger_max = 0.3f;
     float snack_at = 0.3f;   // M26: møllere som henter korn i et lager, spiser der fra denne sulten
     int eat_ticks = 30;
+    // v0.93: niste. Den som spiser ved et lager, tar med mat til én gang til (utforskeren til to) når det er minst ett
+    // måltid per innbygger igjen, og spiser den der hun er når sulten når pack_eat_at
+    int pack_meals = 1, pack_meals_explorer = 2;
+    float pack_eat_at = 0.85f;
+    // v0.93: langt fra maten går hun for å spise når sulten + hjemveien (rett linje / eat_far_tiles_per_day dager) når
+    // eat_far_margin (nista legger til pack_eat_at hver), men aldri før eat_early_min. 0 ruter per dag = av
+    float eat_far_tiles_per_day = 5.f, eat_far_margin = 0.9f, eat_early_min = 0.15f;
+    int eat_far_poll = 16;               // vandrende og ventende sjekker avstanden hvert 16. tick (jobbvalget alltid)
+    float pack_visit_hunger = 0.35f;     // nista fylles ved lagerbesøk fra denne sulten (over start_hunger_max)
     float cold_out_days = 4, cold_heated_days = 20, warm_up_days = 1, warm_mild_days = 2;
     float warm_up_at = 0.5f, warm_up_done = 0.95f;
     float starve_days = 8, freeze_days = 3, heal_days = 10;   // helse 1 → 0 (sult, kulde), 0 → 1
@@ -1161,6 +1170,9 @@ private:
     // Behov (settlement_needs.cpp)
     void update_needs();                              // hvert tick før agentene, i id-rekkefølge
     bool needs_urgent(int id) const;                  // sulten med mat tilgjengelig, eller kald med varmt hus
+    void pack_meal(int id, Building& st);             // v0.93: niste fra lageret hun nettopp spiste ved
+    float eat_threshold(int id, int store) const;     // v0.93: sulten hun går for å spise ved, etter avstanden til lageret
+    bool time_to_eat(int id, bool poll = false) const;   // v0.93: sulten nok til å gå til lageret nå
     bool job_needs(int id);                           // Spis eller Varm deg; false om ingen
     std::pair<int, Good> food_store(float x, float y) const;   // M9: nærmeste lager med korn eller ost (-1 om ingen)
     void new_day();                                   // kalles når dagen skifter

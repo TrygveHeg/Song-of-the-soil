@@ -617,6 +617,10 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `export_book_with_pictures` (knappen; venter på bildene) og `export_book` (straks, testene). Kartfolk: `_figure_of(id)` → instansfargen
   (hår i rgb, hudtone i a) og barhodet; atlaset har radene 6–9 (voksne barhodet) og maska `people_mask.png` (rød hår, grønn hud), begge fra
   `build_people.py`. Lagringsformat 52.
+  v0.93 niste: `Needs::packed` (tidligere fyllfeltet `reserved_`), `pack_meal(id, lager)` fra `finish_work` (Eat) når maten på lager
+  er minst ett måltid per innbygger; `update_needs` spiser nista ved `pack_eat_at`. Nista er ført som spist når den pakkes.
+  `SettlementParams::pack_meals`/`pack_meals_explorer`. Balansebot: `tests/balance_bot.gd -- --seed=42 --years=10 [--sites=] [--out=] [--debug=1]`.
+  Lagringsformat 53.
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
   `kat:<nøkkel>` (`CATEGORY_COLORS`, navnene fra `overlay_names(o)`). `OverlayStyle.material(o, navn)` og `fill_legend(legend, o, navn)`.
   Kodelag må ha `hi` = antall kategorier − 1.

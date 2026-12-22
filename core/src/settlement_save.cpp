@@ -9,7 +9,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 52;  // M58 fase 2: merker
+constexpr uint32_t kSaveVersion = 53;  // v0.93: niste
 // 38: M46 mål og scenario
 // 37: v0.68: tomtas form (maske); v0.69: påbygg; M45: byggevalg
                                        // 33:  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
@@ -343,6 +343,7 @@ std::vector<uint8_t> Settlement::save() const {
         bw.f32(n.hunger); bw.f32(n.warmth); bw.f32(n.health);
         bw.f32(n.mood); bw.f32(n.grief); bw.i32(n.grief_for);   // M15
         bw.i32(n.mourn_for); bw.i64(n.mourn_until);              // M23
+        bw.i32(n.packed);   // v0.93 (versjon 53)
     });
     put_ints(w, workplace_);
     w.pod_vec(std::vector<int>(tree_reserved_.begin(), tree_reserved_.end()));
@@ -573,6 +574,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
         nd.hunger = br.f32(); nd.warmth = br.f32(); nd.health = br.f32();
         nd.mood = br.f32(); nd.grief = br.f32(); nd.grief_for = br.i32();   // M15
         if (version >= 15) { nd.mourn_for = br.i32(); nd.mourn_until = br.i64(); }   // M23
+        if (version >= 53) nd.packed = std::clamp(br.i32(), 0, 9);   // v0.93: niste
         return nd;
     }, 24);
     s->workplace_ = get_ints(r);

@@ -715,6 +715,12 @@ bool Settlement::job_labourer(int id, bool only_high) {
 void Settlement::arrive(int id) {
     Agent& a = agents_[id];
     Job& j = a.job;
+    {   // v0.93: den som henter eller leverer ved et lager og begynner å bli sulten, fyller på nista (lange bæreturer)
+        const int at = j.kind == JobKind::Deliver ? j.dest_building : j.stage == 0 ? j.building : -1;
+        if (j.kind != JobKind::Eat && needs_[id].hunger >= p_.pack_visit_hunger && at >= 0 && at < static_cast<int>(buildings_.size()) &&
+            buildings_[at].state == BuildingState::Done && is_store(buildings_[at]))
+            pack_meal(id, buildings_[at]);
+    }
     switch (j.kind) {
         case JobKind::PickupGround: {
             auto r = ground_reserved_.find(j.target);
@@ -1250,6 +1256,7 @@ void Settlement::finish_work(int id) {
         --st.stock[gi(j.good)];
         ++consumed_[gi(j.good)];
         needs_[id].hunger = 0;
+        pack_meal(id, st);   // v0.93
     }
     end_job(id);
 }

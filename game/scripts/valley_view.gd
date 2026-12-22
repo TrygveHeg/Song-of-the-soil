@@ -3581,6 +3581,8 @@ func _update_person_panel() -> void:
 		text += "Hunger: %s\nWarmth: %s\nHealth: %s\nWork:   %s\nDoing:  %s%s" % [
 			_bar(p["hunger"]), _bar(p["warmth"]), _bar(p["health"]), p["job"], p["task"],
 			"  → (%d, %d)" % [t.x, t.y] if p["state"] != "idle" else ""]
+		if p.get("packed", 0) > 0:   # v0.93
+			text += "\nPacked food: %d meal%s" % [p["packed"], "" if p["packed"] == 1 else "s"]
 		if p.has("skills"):   # M53
 			text += "\n" + skills_text(p["skills"])
 		if String(p.get("sick", "")) != "":   # M51

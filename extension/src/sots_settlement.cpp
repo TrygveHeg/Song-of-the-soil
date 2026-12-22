@@ -1349,6 +1349,7 @@ Dictionary SotsSettlement::get_person(int id) const {
     d["target"] = Vector2i(a.tx, a.ty);
     const sots::Needs& n = sim_->needs()[id];
     d["hunger"] = n.hunger;
+    d["packed"] = n.packed;   // v0.93: niste
     d["warmth"] = n.warmth;
     d["health"] = n.health;
     d["dead"] = p.dead;

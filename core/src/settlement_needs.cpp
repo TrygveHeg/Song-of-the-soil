@@ -1,6 +1,7 @@
 // Behov og årstider (M5): kalender og kulde, sult/varme/helse, spising, varme seg, død og hendelser.
 // Alt i person-id-rekkefølge, så forløpet er deterministisk.
 #include <algorithm>
+#include <cmath>
 
 #include "sots/settlement.hpp"
 
@@ -407,6 +408,10 @@ void Settlement::update_needs() {
         if (away(static_cast<int>(id))) continue;   // M37: på langtur lever han av det han finner
         const bool child = life_age(static_cast<int>(id)) < p_.work_age_min;
         n.hunger = std::min(1.f, n.hunger + hunger_rate(static_cast<int>(id)));
+        if (n.packed > 0 && n.hunger >= p_.pack_eat_at) {   // v0.93: niste (allerede ført som spist)
+            --n.packed;
+            n.hunger = 0;
+        }
         if (child && n.hunger >= 0.9f) {  // sult i oppveksten: sterk og frisk kommer ikke til uttrykk
             Person& pr = founders_.people[id];
             if (!pr.stunted && ++pr.childhood_hunger_ticks >= static_cast<int64_t>(p_.childhood_hunger_days * tpd)) {
@@ -443,11 +448,50 @@ void Settlement::update_needs() {
     }
 }
 
+void Settlement::pack_meal(int id, Building& st) {
+    if (!can_work(id)) return;   // barn og gamle er aldri langt hjemmefra
+    const int w = workplace_[id];
+    const int want = w >= 0 && types_[buildings_[w].type].explorer ? p_.pack_meals_explorer : p_.pack_meals;
+    Needs& n = needs_[id];
+    if (n.packed >= want) return;
+    int64_t food = 0;   // i knappe tider spares maten til dem som er sultne nå
+    for (Good f : kFoodGoods) food += stock_in_stores(f);
+    for (Good f : kFoodGoods)
+        while (n.packed < want && food > alive_count() && st.stock[gi(f)] - st.stock_reserved_out[gi(f)] > 0) {
+            --st.stock[gi(f)];
+            ++consumed_[gi(f)];
+            ++n.packed;
+            --food;
+        }
+}
+
+// v0.93: langt hjemmefra går hun for å spise før: grensen senkes med sulten hjemveien koster (rett linje til lageret
+// med en forsiktig gangfart), og nista hun har med, gir henne lenger tid
+float Settlement::eat_threshold(int id, int store) const {
+    if (store < 0 || p_.eat_far_tiles_per_day <= 0) return p_.eat_at;
+    const Building& st = buildings_[store];
+    const Agent& a = agents_[id];
+    const float dx = st.x + st.w * 0.5f - a.x, dy = st.y + st.h * 0.5f - a.y;
+    const float days = std::sqrt(dx * dx + dy * dy) / p_.eat_far_tiles_per_day;
+    const float per_day = hunger_rate(id) * static_cast<float>(ticks_per_day());
+    const float t = p_.eat_far_margin + needs_[id].packed * p_.pack_eat_at - days * per_day;
+    return std::clamp(t, p_.eat_early_min, p_.eat_at);
+}
+
+bool Settlement::time_to_eat(int id, bool poll) const {
+    const float h = needs_[id].hunger;
+    if (h >= p_.eat_at) return true;
+    if (h < p_.eat_early_min || p_.eat_far_tiles_per_day <= 0) return false;
+    if (poll && (tick_ + id) % p_.eat_far_poll != 0) return false;   // vandring og venting: ikke hvert tick
+    const Agent& a = agents_[id];
+    return h >= eat_threshold(id, food_store(a.x, a.y).first);
+}
+
 bool Settlement::needs_urgent(int id) const {
     const Needs& n = needs_[id];
     const Agent& a = agents_[id];
     if (a.need_cooldown > 0) return false;
-    if (n.hunger >= p_.eat_at && food_store(a.x, a.y).first >= 0) return true;
+    if (time_to_eat(id, true) && food_store(a.x, a.y).first >= 0) return true;
     return n.warmth <= p_.warm_up_at && cold() > 0 && household_heated(founders_.people[id].household);
 }
 
@@ -469,8 +513,8 @@ bool Settlement::job_needs(int id) {
     Agent& a = agents_[id];
     const Needs& n = needs_[id];
     if (a.need_cooldown > 0) return false;
-    // 1. Spis: nærmeste lager med korn eller ost som ikke er reservert
-    if (n.hunger >= p_.eat_at) {
+    // 1. Spis: nærmeste lager med korn eller ost som ikke er reservert (v0.93: tidligere langt hjemmefra)
+    if (time_to_eat(id)) {
         const auto [s, food] = food_store(a.x, a.y);
         int tile = s >= 0 ? store_tile(buildings_[s], a.x, a.y) : -1;
         if (tile >= 0) {
