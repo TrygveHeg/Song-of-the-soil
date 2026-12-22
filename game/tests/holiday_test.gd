@@ -30,8 +30,8 @@ func _run() -> void:
 	# Tinget: tre avkrysninger, alle på
 	view.show_ting(true)
 	await process_frame
-	assert(view._holiday_checks.size() == 3)
-	for c in view._holiday_checks:
+	assert(view.ting_panel.holiday_checks.size() == 3)
+	for c in view.ting_panel.holiday_checks:
 		assert(c.button_pressed)
 	# Sankthans: klokka viser høytiden og bålet har en plass
 	_to_day(s, 78)
@@ -57,9 +57,9 @@ func _run() -> void:
 	if yule_ok:
 		assert(int(s.get_holidays()["mood"]) > 0)
 	# Slå av jul i tinget
-	view._holiday_checks[0].button_pressed = false
+	view.ting_panel.holiday_checks[0].button_pressed = false
 	assert(int(s.get_holidays()["on"]) == 6)
-	view._holiday_checks[0].button_pressed = true
+	view.ting_panel.holiday_checks[0].button_pressed = true
 	assert(int(s.get_holidays()["on"]) == 7)
 	print("HØYTIDSTEST OK")
 	quit(0)

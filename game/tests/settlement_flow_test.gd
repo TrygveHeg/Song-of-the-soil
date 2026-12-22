@@ -239,8 +239,8 @@ func _initialize() -> void:
 	# Hendelsesloggen (H): hendelsene fra byggingen er med, med dato, og panelet åpnes og lukkes
 	view.refresh_buildings()
 	await _press(KEY_H)
-	assert(view.log_panel.visible and view.log_text().contains("Year 1"), view.log_text().left(300))
-	assert(view.log_text().begins_with("No one has died") or view.log_text().begins_with("Gone from the settlement"))
+	assert(view.log_panel.visible and view.log_panel.log_text().contains("Year 1"), view.log_panel.log_text().left(300))
+	assert(view.log_panel.log_text().begins_with("No one has died") or view.log_panel.log_text().begins_with("Gone from the settlement"))
 	await _press(KEY_H)
 	assert(not view.log_panel.visible)
 
@@ -479,32 +479,32 @@ func _initialize() -> void:
 	assert(view.hazard_text({"surge": 0.5, "rock": 0.2}) == "Storm surge risk 50 %, rockfall risk 20 %")   # M36
 	# M39: handelsvinduet – sett korn til «selg over 300», gjelder fra neste tick
 	view.show_trade(true)
-	assert(view.trade_panel.visible and view._trade_rows.size() == 24)   # M52: hund; M42: glass, ovn, slåmaskin; M45: poteter; M48: tørrfisk; M49: kull, tjære
-	view.set_horse_order(2)   # M42: bestill hester
-	view.set_trade(2, 1, 300)
+	assert(view.trade_panel.visible and view.trade_panel.rows.size() == 24)   # M52: hund; M42: glass, ovn, slåmaskin; M45: poteter; M48: tørrfisk; M49: kull, tjære
+	view.trade_panel.set_horse_order(2)   # M42: bestill hester
+	view.trade_panel.set_trade(2, 1, 300)
 	view.settlement.step(1)
 	var tr: Dictionary = view.settlement.get_trade()
 	assert(int(tr["goods"][2]["mode"]) == 1 and int(tr["goods"][2]["level"]) == 300 and tr["goods"][2]["id"] == "korn")
-	assert(view.trade_head_text(tr, 0).begins_with("Build a trading post"))
-	assert(int(tr["horse_order"]) == 2 and view.horse_order_text(tr).contains("build a stable first"))
+	assert(TradeWindow.head_text(tr, 0).begins_with("Build a trading post"))
+	assert(int(tr["horse_order"]) == 2 and TradeWindow.horse_order_text(tr).contains("build a stable first"))
 	var home_l: Array[String] = view.home_lines({"glass": 1, "glass_need": 3, "windows": false, "stove": false})
 	assert(home_l[0].contains("shutters") and home_l[0].contains("1/3") and home_l[1].contains("open fireplace"))
 	assert(view.home_text({"houses_done": 2, "houses_windows": 1, "houses_stove": 0}) == "Houses with glass: 1 of 2, with a stove: 0")
-	view.set_horse_order(0)
-	assert(view.trade_head_text({"post": 3, "next_day": 109, "capacity": 120, "relation": 12.0, "credit": 4.0, "visits": 1}, 100)
+	view.trade_panel.set_horse_order(0)
+	assert(TradeWindow.head_text({"post": 3, "next_day": 109, "capacity": 120, "relation": 12.0, "credit": 4.0, "visits": 1}, 100)
 		.begins_with("The merchant comes on day 110 (in 9 days)"))
 	view.show_trade(false)
 	# M40: tinget – sett loven fattigkasse, gjelder fra neste tick
 	view.show_ting(true)
-	assert(view.ting_panel.visible and not view.trade_panel.visible and view._policy_buttons.size() == 4)
-	view.set_policy(2)
+	assert(view.ting_panel.visible and not view.trade_panel.visible and view.ting_panel.policy_buttons.size() == 4)
+	view.ting_panel.set_policy(2)
 	view.settlement.step(1)
 	var pol: Dictionary = view.settlement.get_politics()
 	assert(int(pol["policy"]) == 2 and pol["policy_name"] == "poor relief")
 	assert(int(pol["farmers"]) + int(pol["cottars"]) == view.settlement.get_alive_count())
-	assert(view.ting_text(pol, 0).contains("The assembly meets on day 171"))
+	assert(TingWindow.ting_text(pol, 0).contains("The assembly meets on day 171"))
 	assert(view.settlement.get_person(0)["class"] in ["farmer", "cottar"])
-	view.set_policy(0)
+	view.ting_panel.set_policy(0)
 	view.show_ting(false)
 	# M41: lyden – bakgrunn etter årstid, lyd ved hendelser, M slår av
 	assert(view.sound != null and view.sound._fx.size() == 8 and view.sound._fx["klokke"] != null)
@@ -862,8 +862,8 @@ func _initialize() -> void:
 	assert(view.priority_panel.visible, "P åpnet ikke prioritetene")
 	var pr: Array = view.settlement.get_work_priorities()
 	assert(pr.size() == 9 and pr[0]["name"] == "Burials" and pr[0]["priority"] == 3 and pr[3]["priority"] == 2)
-	view._priority_buttons[3][3].emit_signal("pressed")
-	assert(view._priority_buttons[3][3].button_pressed and not view._priority_buttons[3][2].button_pressed)
+	view.priority_panel.buttons[3][3].emit_signal("pressed")
+	assert(view.priority_panel.buttons[3][3].button_pressed and not view.priority_panel.buttons[3][2].button_pressed)
 	view.settlement.step(1)
 	assert(view.settlement.get_work_priorities()[3]["priority"] == 3)
 	await _press(KEY_ESCAPE)

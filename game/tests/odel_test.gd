@@ -65,9 +65,9 @@ func _run() -> void:
 	# Arveregelen i tinget
 	view.show_ting(true)
 	await process_frame
-	assert(s.get_heir_rule() == 0 and "eldest child" in view._heir_button.text)
-	view._heir_button.emit_signal("pressed")
-	assert(s.get_heir_rule() == 1 and "eldest son" in view._heir_button.text)
+	assert(s.get_heir_rule() == 0 and "eldest child" in view.ting_panel.heir_button.text)
+	view.ting_panel.heir_button.emit_signal("pressed")
+	assert(s.get_heir_rule() == 1 and "eldest son" in view.ting_panel.heir_button.text)
 	var saved: PackedByteArray = s.save_state()
 	var s2 := SotsSettlement.new()
 	assert(s2.load_state(view.valley, PeopleData.load_all(), saved))

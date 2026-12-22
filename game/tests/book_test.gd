@@ -70,8 +70,8 @@ func _run() -> void:
 	assert(text2 == text, "samme lagring ga en annen bok")
 	# Vinduet og eksporten
 	view.show_book(true)
-	assert(view.book_panel.visible and view._book_tabs.get_child_count() == 6)
-	var path: String = view.export_book()
+	assert(view.book_panel.visible and view.book_panel.tabs.get_child_count() == 6)
+	var path: String = view.book_panel.export_book()
 	assert(path.begins_with("user://test_bygdebok/"))
 	assert(FileAccess.file_exists(path) and FileAccess.file_exists(path.replace(".html", ".txt")))
 	assert("<h2>The Families</h2>" in FileAccess.get_file_as_string(path))

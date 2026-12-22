@@ -64,8 +64,8 @@ func _life(view: Node, out: String, child: int, parent: int) -> void:
 			row = k
 	assert(row >= 0)
 	assert(view._event_faces.get_child_count() >= 1)
-	assert(view._log_rows.get_child_count() == mini(view.event_log.size(), 200))
-	assert(view._log_rows.get_child(row).get_child_count() == 2 and view._log_rows.get_child(row).get_child(0).has_meta(&"portrait"))
+	assert(view.log_panel.rows.get_child_count() == mini(view.event_log.size(), 200))
+	assert(view.log_panel.rows.get_child(row).get_child_count() == 2 and view.log_panel.rows.get_child(row).get_child(0).has_meta(&"portrait"))
 	view._update_person_panel()
 	assert(view.portrait_live._person.is_empty())        # døde er stillbilder
 	await _shot(view, out, "log")
@@ -78,9 +78,9 @@ func _life(view: Node, out: String, child: int, parent: int) -> void:
 			if b.get("graveyard", false) and b["graves"].size() > 0:
 				yard = int(b["id"])
 		if yard >= 0:
-			view.show_graves(yard)
+			view.life_panel.show_graves(yard)
 			break
-	assert(view.life_panel.visible and view._life_box.get_child(0).has_meta(&"portrait"))
+	assert(view.life_panel.visible and view.life_panel.box.get_child(0).has_meta(&"portrait"))
 	await _shot(view, out, "graves")
 	view.life_panel.visible = false
 	# Boka: portretter over gardene og slektene, i vinduet og i HTML-fila
@@ -89,15 +89,15 @@ func _life(view: Node, out: String, child: int, parent: int) -> void:
 	s.step(200)
 	view.show_book(true)
 	var faces := 0
-	for ch in view.book["chapters"]:
+	for ch in view.book_panel.book["chapters"]:
 		assert((ch["id"] in ["farms", "families"]) or ch["faces"].is_empty())
 		faces += ch["faces"].size()
 	assert(faces > 2)
 	await _shot(view, out, "book_first")
-	view._book_tabs.current_tab = 2
+	view.book_panel.tabs.current_tab = 2
 	await _shot(view, out, "book")
-	await view.export_book_with_pictures()
-	var path: String = view._book_status.text.trim_prefix("Written to ")
+	await view.book_panel.export_book_with_pictures()
+	var path: String = view.book_panel.status.text.trim_prefix("Written to ")
 	var html := FileAccess.get_file_as_string(path)
 	assert(("data:image/png;base64," in html) == (out != ""))
 	if out != "":

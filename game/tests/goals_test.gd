@@ -79,7 +79,7 @@ func _run() -> void:
 	var got: Array = s.get_goals()
 	assert(got.size() == 3 and got[2]["name"] == "Out to sea" and not got[0]["done"])
 	view.show_goals(true)
-	assert(view.goals_panel.visible and view._goals_text.text.begins_with("0 of 3 goals reached."))
+	assert(view.goals_panel.visible and view.goals_panel.text.text.begins_with("0 of 3 goals reached."))
 	view.show_goals(false)
 	# Lagring og lasting: målene står i lagringen, også navnet på ekstramålet
 	var bytes: PackedByteArray = s.save_state()
