@@ -417,6 +417,21 @@ func _initialize() -> void:
 		view.stats_panel.show_tab(ti)
 	for ri in view.stats_panel.RANGES.size():
 		view.stats_panel.set_range(ri)
+	# v0.99: det som er laget og handelen per år, og tallene til CSV
+	assert(hist.has("made_grain") and hist.has("sold") and hist.has("spent") and hist["made_timber"].size() == hist["day"].size())
+	view.stats_panel.show_tab("Production")
+	assert(view.stats_panel.bars["harvest"].stacks.size() == 4 and view.stats_panel.bars["made_mat"].labels.size() >= 1)
+	view.stats_panel.show_tab("Trade")
+	assert(view.stats_panel.bars["trade_year"].stacks.size() == 2)
+	var py := StatsWindow.per_year({"day": PackedInt32Array([10, 364, 370, 729, 740]), "x": PackedFloat32Array([1, 5, 6, 12, 13])},
+		"x", Vector2i(1, 3))
+	assert(py == [5.0, 7.0, 1.0], str(py))
+	var pyn := StatsWindow.per_year({"day": PackedInt32Array([364, 729]), "x": PackedFloat32Array([NAN, 12])}, "x", Vector2i(1, 2))
+	assert(pyn == [0.0, 0.0], str(pyn))   # eldre lagring: første kjente år har ikke noe år før seg
+	var csv_path: String = view.stats_panel.export_csv()
+	var csv := FileAccess.get_file_as_string(csv_path)
+	assert(csv_path.begins_with("user://test_statistikk/") and csv.begins_with("year,day,people,"), csv.left(200))
+	assert(csv.count("\n") == hist["day"].size() + 1 and view.stats_panel.export_note.text.begins_with("Written to"))
 	view.stats_panel.show_tab("Deaths")
 	assert(view.stats_panel.bars["causes"].rows.size() == 5)
 	view.stats_panel.show_tab("Work")

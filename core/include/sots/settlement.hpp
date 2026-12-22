@@ -154,8 +154,13 @@ enum class HistStat : uint8_t {
     Firewood, FirewoodDays, FirewoodPerDay, Timber, Stone, Planks, Ore, Iron, Charcoal, Tar, Flax, Clothes, Wool, Hides,
     Cows, Sheep, Goats, Pigs, Horses, Animals, Hay, HayDays,
     Buildings, Worn, Explored, Money, Temperature, Snow, Workers, BirthsYear, DeathsYear, MovedInYear, MovedOutYear,
+    // v0.99: laget i bygda fra grunnleggelsen (produsert minus kjøpt og kom med skip) og handelen – tall som bare vokser,
+    // så året er forskjellen mellom to årsslutter. Eldre lagringer har NaN for dem (ukjent).
+    MadeGrain, MadePotatoes, MadeFlax, MadeHay, MadeCheese, MadeFish, MadeMeat, MadeTimber, MadeFirewood, MadeStone,
+    MadePlanks, MadeIron, MadeClothes, MadeWool, Sold, Bought, Income, Spent,
     Count
 };
+inline constexpr int kHistFirstCumulative = static_cast<int>(HistStat::MadeGrain);   // v0.99: NaN i eldre lagringer
 inline constexpr int kHistStats = static_cast<int>(HistStat::Count);
 const char* hist_stat_name(int i);   // nøkkelen i extension (engelsk, f.eks. "food_days")
 struct HistoryPoint {
@@ -714,6 +719,12 @@ public:
     float trade_credit() const { return trade_credit_; }
     float trade_relation() const { return trade_relation_; }
     int trade_visits() const { return trade_visits_; }
+    // v0.99: statistikken for handelen fra grunnleggelsen (lagres, hashes)
+    int64_t trade_sold(Good g) const { return sold_[gi(g)]; }
+    int64_t trade_bought(Good g) const { return bought_[gi(g)]; }
+    float trade_income() const { return trade_income_; }
+    float trade_spent() const { return trade_spent_; }
+    int64_t made(Good g) const { return produced_[gi(g)] - bought_[gi(g)] - shipped_in_[gi(g)]; }   // laget i bygda
     int trade_post() const;                           // ferdig handelsbu (id), ellers -1
     float trade_sell_price(Good g) const;             // det kjøpmannen betaler per vare
     float trade_buy_price(Good g) const;              // det han tar per vare
@@ -1443,6 +1454,9 @@ private:
                                                     12, 2, 1};   // M42: glass, ovn, slåmaskin
     float trade_credit_ = 0.f, trade_relation_ = 0.f;
     int32_t trade_visits_ = 0;
+    // v0.99: solgt og kjøpt per vare, varer som kom med skip, penger inn og ut (kjøpmannen og hestene) – bare statistikk
+    std::array<int64_t, kGoodCount> sold_{}, bought_{}, shipped_in_{};
+    float trade_income_ = 0.f, trade_spent_ = 0.f;
     Policy policy_ = Policy::None;   // M40 (lagres, hashes)
     int32_t horse_order_ = 0;        // M42: bestilte hester (lagres, hashes)
     bool rebased_ = false;           // feilliste: trær og veikart laget på nytt ved lasting (lagres ikke)

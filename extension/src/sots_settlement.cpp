@@ -466,6 +466,8 @@ Dictionary SotsSettlement::get_trade() const {
         d["has_stall"] = stall;
     }
     d["capacity"] = sim_->params().trade_capacity;
+    d["income"] = sim_->trade_income();   // v0.99: penger inn og ut fra grunnleggelsen
+    d["spent"] = sim_->trade_spent();
     Array goods;
     for (int k = 0; k < sots::kGoodCount; ++k) {
         const sots::Good g = static_cast<sots::Good>(k);
@@ -480,6 +482,9 @@ Dictionary SotsSettlement::get_trade() const {
         r["value"] = sim_->goods()[k].value;
         r["sell"] = sim_->trade_sell_price(g);
         r["buy"] = sim_->trade_buy_price(g);
+        r["sold_total"] = sim_->trade_sold(g);       // v0.99: fra grunnleggelsen
+        r["bought_total"] = sim_->trade_bought(g);
+        r["made_total"] = sim_->made(g);
         goods.push_back(r);
     }
     d["goods"] = goods;

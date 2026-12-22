@@ -108,6 +108,7 @@ void Settlement::receive_ship(Good g, int n) {
     for (const Building& b : buildings_)
         if (b.state == BuildingState::Done && types_[b.type].boat) { x = b.x + 0.5f; y = b.y + 0.5f; break; }
     store_direct(g, n, x, y);
+    shipped_in_[gi(g)] += n;   // v0.99: ikke laget i bygda
     events_.push_back({tick_, EventKind::ShipArrived, gi(g), n});
     const int64_t today = tick_ / ticks_per_day();   // M51: ett skip om dagen kan ta med farsott
     if (today != epidemic_check_day_) { epidemic_check_day_ = today; maybe_epidemic(); }

@@ -88,6 +88,15 @@ func _index_at(p: Vector2) -> int:
 	return clampi(int((p.y - r.position.y) / _row_h(r, n)), 0, n - 1) if p.y - r.position.y < _row_h(r, n) * n else -1
 
 
+## Alle søylene er null (f.eks. ingen handel ennå)
+func all_zero() -> bool:
+	for st in stacks:
+		for v in st["values"]:
+			if float(v) > 0.0:
+				return false
+	return true
+
+
 func _row_h(r: Rect2, n: int) -> float:
 	return clampf(r.size.y / maxf(1, n), 10.0, 22.0)
 
@@ -97,7 +106,7 @@ func _draw() -> void:
 		draw_string(font, Vector2(4, 15), title, HORIZONTAL_ALIGNMENT_LEFT, -1, FS + 2, Color(0.95, 0.88, 0.7))
 	var r := _plot_rect()
 	draw_rect(r, Color(0, 0, 0, 0.25))
-	if _count() == 0:
+	if _count() == 0 or (vertical and not pyramid and all_zero()):   # v0.99: søyler med bare nuller er også tomme
 		draw_string(font, r.position + Vector2(10, r.size.y * 0.5), empty_text, HORIZONTAL_ALIGNMENT_LEFT, -1, FS, Color(1, 1, 1, 0.7))
 		return
 	if vertical:
@@ -171,6 +180,11 @@ func _draw_rows(r: Rect2) -> void:
 			top = maxf(top, float(row["value"]))
 	var rh := _row_h(r, n)
 	var label_w := minf(170.0, r.size.x * 0.38)
+	var note_w := 50.0   # plass til det lengste notatet etter søyla (v0.99: «sold 720, bought 0»)
+	for row in rows:
+		var note := str(row.get("note", StatsGraph.short(float(row["value"]))))
+		note_w = maxf(note_w, font.get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, FS - 1).x + 8.0)
+	note_w = minf(note_w, r.size.x * 0.35)
 	for i in n:
 		var row: Dictionary = rows[i]
 		var y := r.position.y + i * rh
@@ -179,7 +193,7 @@ func _draw_rows(r: Rect2) -> void:
 		var c: Color = row.get("color", Color(0.75, 0.7, 0.55))
 		draw_string(font, Vector2(r.position.x + 4, y + rh * 0.5 + 5), str(row["label"]), HORIZONTAL_ALIGNMENT_LEFT, label_w - 8, FS,
 			Color(1, 1, 1, 0.85))
-		var w := (r.size.x - label_w - 50) * clampf(float(row["value"]) / top, 0.0, 1.0)
+		var w := (r.size.x - label_w - note_w) * clampf(float(row["value"]) / top, 0.0, 1.0)
 		draw_rect(Rect2(r.position.x + label_w, y + 2, maxf(1.0, w), rh - 4), c if hover != i else c.lightened(0.25))
 		draw_string(font, Vector2(r.position.x + label_w + w + 4, y + rh * 0.5 + 5), str(row.get("note", StatsGraph.short(float(row["value"])))),
 			HORIZONTAL_ALIGNMENT_LEFT, -1, FS - 1, Color(1, 1, 1, 0.75))

@@ -7211,7 +7211,8 @@ static void test_history() {
     bool days_up = true, totals_up = true, parts_ok = true;
     for (size_t i = 1; i < h.size(); ++i) {
         days_up = days_up && h[i].day > h[i - 1].day;
-        totals_up = totals_up && h[i][S::Births] >= h[i - 1][S::Births] && h[i][S::Deaths] >= h[i - 1][S::Deaths];
+        totals_up = totals_up && h[i][S::Births] >= h[i - 1][S::Births] && h[i][S::Deaths] >= h[i - 1][S::Deaths] &&
+                    h[i][S::MadeTimber] >= h[i - 1][S::MadeTimber] && h[i][S::Sold] >= h[i - 1][S::Sold];   // v0.99
     }
     for (const HistoryPoint& q : h)   // v0.97: delene går opp i helheten
         parts_ok = parts_ok && q[S::Men] + q[S::Women] == q[S::People] && q[S::Adults] + q[S::Children] + q[S::Elders] == q[S::People];
@@ -7228,6 +7229,10 @@ static void test_history() {
     CHECK(days_up && totals_up && parts_ok);
     CHECK(!h.empty() && last[S::Births] == births && last[S::Deaths] == deaths && deaths > 0 && last[S::People] == s.alive_count());
     CHECK(by_cause <= deaths && last[S::Houses] >= 0 && last[S::Households] > 0);
+    std::printf("historie: laget %.0f tømmer og %.0f ved (nå %lld og %lld)\n", last[S::MadeTimber], last[S::MadeFirewood],
+                static_cast<long long>(s.made(Good::Timber)), static_cast<long long>(s.made(Good::Firewood)));
+    CHECK(last[S::MadeTimber] >= 0.f && last[S::MadeTimber] <= static_cast<float>(s.made(Good::Timber)));   // v0.99
+    CHECK(std::string(hist_stat_name(static_cast<int>(S::Spent))) == "spent");
     CHECK(std::string(hist_stat_name(static_cast<int>(S::FoodDays))) == "food_days" && std::string(hist_stat_name(kHistStats)) == "");
     const auto bytes = s.save();
     std::string err;
@@ -7242,11 +7247,21 @@ static void test_history() {
     CHECK(l55->history().size() == h.size() && o.day == last.day && o[S::People] == last[S::People] &&
           o[S::Births] == last[S::Births] && o[S::Deaths] == last[S::Deaths] && o[S::Mood] == last[S::Mood] &&
           o[S::FoodDays] == last[S::FoodDays] && o[S::Grain] == 0.f && o[S::DiedCold] == 0.f);
+    CHECK(std::isnan(o[S::MadeGrain]) && std::isnan(o[S::Spent]));   // v0.99: tall som bare vokser, er ukjente i eldre lagringer
     CHECK(l55->state_hash() == s.state_hash());   // historikken hashes ikke: bygda er den samme
     // Og den kan lagres igjen i dagens format og lastes
     const auto again = l55->save();
     CHECK(Settlement::load(vp, d, default_building_types(), p, again.data(), again.size(), &err) != nullptr);
     std::printf("versjon 55 lastet: %zu punkter, %.0f folk\n", l55->history().size(), o[S::People]);
+    // v0.99: tynningen beholder årsslutten (dag 364), så tallene per år er nøyaktige
+    SettlementParams pc = p;
+    pc.history_cap = 12;
+    Settlement c(vp, d, default_building_types(), 77, pc);
+    CHECK(c.start(80, 80));
+    while (c.tick() < kTicksPerYear * 5 / 2) c.step();
+    int year_ends = 0;
+    for (const HistoryPoint& q : c.history()) year_ends += q.day % 365 == 364;
+    CHECK(year_ends == 2 && c.history().size() <= static_cast<size_t>(pc.history_cap) + 4);
 }
 
 // ---- M23: lik, gravplass og gravferd --------------------------------------------------------
@@ -7600,6 +7615,10 @@ static void test_trade() {
     CHECK(s.stock_in_stores(Good::Iron) == 3);
     CHECK(std::abs(s.trade_credit() - (48.f - 3 * 12.8f)) < 1e-3f);
     CHECK(s.trade_relation() > 0.f && s.trade_visits() == 1 && s.books_ok());
+    // v0.99: statistikken – solgt, kjøpt, penger inn og ut; kjøpt jern er ikke laget i bygda
+    CHECK(s.trade_sold(Good::Grain) == 120 && s.trade_bought(Good::Iron) == 3 && s.trade_bought(Good::Grain) == 0);
+    CHECK(std::abs(s.trade_income() - 48.f) < 1e-3f && std::abs(s.trade_spent() - 3 * 12.8f) < 1e-3f);
+    CHECK(s.made(Good::Iron) == 0 && s.produced(Good::Iron) == 3);
     bool ev = false;
     for (const Event& e : s.take_events()) ev = ev || (e.kind == EventKind::MerchantCame && e.a == 120 && e.b == 3);
     CHECK(ev);
@@ -7620,6 +7639,8 @@ static void test_trade() {
     auto l = Settlement::load(vp, d, default_building_types(), p, bytes.data(), bytes.size(), &err);
     CHECK(l != nullptr);
     if (l) CHECK(l->state_hash() == s.state_hash() && l->trade_mode(Good::Grain) == kTradeSell && l->trade_visits() == s.trade_visits());
+    if (l) CHECK(l->trade_sold(Good::Grain) == s.trade_sold(Good::Grain) && l->trade_income() == s.trade_income() &&
+                 l->trade_spent() == s.trade_spent() && l->trade_bought(Good::Iron) == s.trade_bought(Good::Iron));
 }
 
 // ---- M40: klasser, kirke og bygdelov ---------------------------------------------------------

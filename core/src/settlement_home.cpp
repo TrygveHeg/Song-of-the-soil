@@ -117,6 +117,7 @@ void Settlement::deliver_horses() {
             }
         if (!stall) break;
         ++stall->cows;
+        trade_spent_ += std::min(trade_credit_, price);   // v0.99: statistikken
         trade_credit_ = std::max(0.f, trade_credit_ - price);
         trade_relation_ = std::min(100.f, trade_relation_ + p_.horse_money * p_.trade_relation_gain);
         paid += price;

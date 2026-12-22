@@ -66,6 +66,8 @@ void Settlement::merchant_visit() {
         if (surplus <= 0) continue;
         const int n = take_from_stores(g, static_cast<int>(std::min<int64_t>(surplus, left)));
         trade_credit_ += n * trade_sell_price(g);
+        trade_income_ += n * trade_sell_price(g);   // v0.99: statistikken
+        sold_[k] += n;
         value += n * goods_[k].value;
         sold += n;
         left -= n;
@@ -80,6 +82,8 @@ void Settlement::merchant_visit() {
         const int n = static_cast<int>(std::min<int64_t>({need, static_cast<int64_t>(left), static_cast<int64_t>(afford)}));
         if (n <= 0) continue;
         store_direct(g, n, post.x + 0.5f, post.y + 0.5f);
+        trade_spent_ += std::min(trade_credit_, n * price);   // v0.99: statistikken
+        bought_[k] += n;
         trade_credit_ = std::max(0.f, trade_credit_ - n * price);
         value += n * goods_[k].value;
         bought += n;

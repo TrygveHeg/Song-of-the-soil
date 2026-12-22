@@ -16,7 +16,23 @@ const CAUSES := [["Hunger", ["hunger", "hunger and cold"], Color(0.9, 0.7, 0.3)]
 	["Old age", ["old age"], Color(0.7, 0.7, 0.7)], ["Sickness", ["sickness"], Color(0.6, 0.85, 0.45)],
 	["Accident", ["avalanche", "landslide", "rockfall", "fire", "drowning"], Color(0.95, 0.45, 0.4)]]
 const RANGES := [["All years", 0], ["Last 20 years", 20], ["Last 5 years", 5], ["Last year", 1]]
-const TABS := ["Overview", "People", "Deaths", "Food", "Materials", "Animals", "Work", "Weather"]
+const TABS := ["Overview", "People", "Deaths", "Food", "Production", "Materials", "Animals", "Trade", "Work", "Weather"]
+## v0.99: det som er laget i bygda per år (fra tall som bare vokser i historikken): [overskrift, nøkkel, [[navn, kolonne, farge]]]
+const MADE_BARS := [
+	["Harvest per year", "harvest", [["Grain", "made_grain", Color(0.95, 0.8, 0.45)], ["Potatoes", "made_potatoes",
+		Color(0.95, 0.5, 0.65)], ["Flax", "made_flax", Color(0.6, 0.75, 0.95)], ["Hay", "made_hay", Color(0.85, 0.8, 0.4)]]],
+	["Food from animals, fishing and hunting per year", "made_food", [["Cheese", "made_cheese", Color(0.55, 0.85, 0.45)],
+		["Fish", "made_fish", Color(0.45, 0.7, 0.95)], ["Meat", "made_meat", Color(0.95, 0.55, 0.35)]]],
+	["Timber, firewood, stone and planks per year", "made_mat", [["Timber", "made_timber", Color(0.75, 0.55, 0.35)],
+		["Firewood", "made_firewood", Color(0.95, 0.55, 0.3)], ["Stone", "made_stone", Color(0.7, 0.7, 0.75)],
+		["Planks", "made_planks", Color(0.95, 0.8, 0.55)]]],
+	["Iron, wool and clothes per year", "made_craft", [["Iron", "made_iron", Color(0.65, 0.7, 0.8)], ["Wool", "made_wool",
+		Color(0.95, 0.95, 0.85)], ["Clothes", "made_clothes", Color(0.85, 0.55, 0.85)]]],
+	["Goods traded with the merchant per year", "trade_year", [["Sold", "sold", Color(0.95, 0.8, 0.45)],
+		["Bought", "bought", Color(0.55, 0.7, 0.95)]]],
+	["Money from the merchant per year", "money_year", [["Earned", "income", Color(0.95, 0.85, 0.4)],
+		["Spent", "spent", Color(0.95, 0.5, 0.4)]]],
+]
 
 var view: Node                  # valley_view (settlement kan byttes ved lasting)
 var tabs: TabContainer
@@ -28,6 +44,7 @@ var _defs := {}                 # graf → [[navn, nøkkel, farge, skala], …]
 var _last_day := -2
 var _last_tab := -1
 var _range := 0
+var export_note: Label          # v0.99: hvor CSV-fila ble skrevet
 
 
 static func create(owner_view: Node) -> StatsWindow:
@@ -69,6 +86,12 @@ func _build() -> void:
 		range_pick.add_item(r[0])
 	range_pick.item_selected.connect(func(i: int): set_range(i))
 	head.add_child(range_pick)
+	var export := Button.new()   # v0.99: tallene til et regneark
+	export.text = "Export CSV"
+	export.tooltip_text = "Write all the numbers (one row every ten days) to a CSV file for a spreadsheet"
+	export.focus_mode = Control.FOCUS_NONE
+	export.pressed.connect(func(): export_csv())
+	head.add_child(export)
 	var close := Button.new()
 	close.text = "Close"
 	close.focus_mode = Control.FOCUS_NONE
@@ -84,6 +107,10 @@ func _build() -> void:
 	hint.add_theme_font_size_override("font_size", 12)
 	hint.modulate = Color(1, 1, 1, 0.6)
 	box.add_child(hint)
+	export_note = Label.new()
+	export_note.add_theme_font_size_override("font_size", 12)
+	export_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(export_note)
 
 	var g := _tab("Overview")
 	summary_label = Label.new()
@@ -127,6 +154,10 @@ func _build() -> void:
 	_graph(g, "food_all", "All food", false, [["Food", "food", C_FOOD], ["Days it lasts", "food_days", C_PEOPLE]])
 	_graph(g, "food_use", "Eaten per day", false, [["Food a day", "food_per_day", C_FOOD], ["People", "people", C_PEOPLE]])
 
+	g = _tab("Production")
+	for mb in MADE_BARS.slice(0, 4):
+		_bars(g, mb[1], mb[0])
+
 	g = _tab("Materials")
 	_graph(g, "wood", "Firewood", false, [["Firewood", "firewood", C_WOOD], ["Days it lasts", "firewood_days", C_PEOPLE],
 		["Burnt a day (winter)", "firewood_per_day", Color(0.8, 0.8, 0.8)]])
@@ -141,6 +172,15 @@ func _build() -> void:
 	_graph(g, "animals", "Animals", true, [["Cows", "cows", Color(0.75, 0.55, 0.4)], ["Sheep", "sheep", Color(0.95, 0.95, 0.85)],
 		["Goats", "goats", Color(0.7, 0.65, 0.5)], ["Pigs", "pigs", Color(0.95, 0.65, 0.7)], ["Horses", "horses", Color(0.55, 0.45, 0.35)]])
 	_graph(g, "hay", "Hay", false, [["Hay", "hay", C_HAY], ["Days it lasts", "hay_days", Color(0.8, 0.85, 1.0)]])
+
+	g = _tab("Trade")
+	_bars(g, "trade_year", MADE_BARS[4][0])
+	_bars(g, "money_year", MADE_BARS[5][0])
+	_graph(g, "trade_money", "Money since the founding", true, [["Money now", "money", Color(0.95, 0.85, 0.4)],
+		["Earned in all", "income", Color(0.55, 0.85, 0.45)], ["Spent in all", "spent", Color(0.95, 0.5, 0.4)]])
+	_bars(g, "trade_goods", "Sold and bought since the founding, by good")
+	for k in ["trade_year", "money_year", "trade_goods"]:
+		bars[k].empty_text = "Nothing traded yet – build a trading post by the sea, and set what to sell and buy in «Trade»."
 
 	g = _tab("Work")
 	_bars(g, "jobs", "Who works where (now)")
@@ -234,6 +274,11 @@ func refresh(force := false) -> void:
 			_fill_people(s, years)
 		"Deaths":
 			_fill_deaths(s, years)
+		"Production":
+			_fill_made(h, s, years, 0, 4)
+		"Trade":
+			_fill_made(h, s, years, 4, 6)
+			_fill_trade_goods(s)
 		"Work":
 			_fill_work(s)
 
@@ -247,6 +292,95 @@ static func column(h: Dictionary, key: String, from: int, scale := 1.0) -> Packe
 		var v := float(src[i])
 		out.append(NAN if days_key and v < 0.0 else v * scale)
 	return out
+
+
+## v0.99: et tall som bare vokser (made_*, sold, income …) per år: verdien ved årsslutt minus året før. Året som går, teller
+## til siste punkt. NaN (eldre lagringer) er ukjent: et år uten et kjent år før seg gir 0 (unntatt det første året).
+static func per_year(h: Dictionary, key: String, span: Vector2i) -> Array:
+	var days: PackedInt32Array = h.get("day", PackedInt32Array())
+	var col = h.get(key, PackedFloat32Array())
+	var end_of := {}   # år (1-basert) → siste kjente verdi det året
+	for i in mini(days.size(), col.size()):
+		var v := float(col[i])
+		if not is_nan(v):
+			end_of[days[i] / 365 + 1] = v
+	var out: Array = []
+	for y in range(span.x, span.y + 1):
+		var v := 0.0
+		if end_of.has(y):
+			if y == 1:
+				v = end_of[y]
+			elif end_of.has(y - 1):
+				v = maxf(0.0, end_of[y] - float(end_of[y - 1]))
+		out.append(v)
+	return out
+
+
+func _fill_made(h: Dictionary, s: SotsSettlement, years: int, first: int, last: int) -> void:
+	var now_year := int(s.get_tick() / 24000) + 1
+	var span := year_span(now_year, years)
+	var labels: Array = []
+	for y in range(span.x, span.y + 1):
+		labels.append("Y%d" % y)
+	for mb in MADE_BARS.slice(first, last):
+		var stacks: Array = []
+		for d in mb[2]:
+			stacks.append({"name": d[0], "color": d[2], "values": per_year(h, d[1], span)})
+		bars[mb[1]].set_stacks(labels, stacks)
+
+
+## v0.99: solgt og kjøpt per vare fra grunnleggelsen (bare varer det er handlet med)
+func _fill_trade_goods(s: SotsSettlement) -> void:
+	var rows: Array = []
+	for g in s.get_trade().get("goods", []):
+		var sold := int(g.get("sold_total", 0))
+		var bought := int(g.get("bought_total", 0))
+		if sold + bought > 0:
+			rows.append({"label": g["name"], "value": sold + bought, "color": Color(0.95, 0.8, 0.45) if sold >= bought
+				else Color(0.55, 0.7, 0.95), "note": "sold %d, bought %d" % [sold, bought]})
+	rows.sort_custom(func(a, b): return a["value"] > b["value"])
+	bars["trade_goods"].set_rows(rows)
+
+
+## v0.99: hele historikken som CSV (én rad per punkt, år og dag først); gir stien, "" ved feil.
+## Fila heter som lagringen (navnefeltet i pausemenyen) og legges i user://statistikk/ (testene: user://test_statistikk/).
+func export_csv() -> String:
+	var s := _settlement()
+	if s == null:
+		return ""
+	var text := csv_text(s.get_history())
+	var dir := "user://test_statistikk" if SaveGame.testing() else "user://statistikk"
+	DirAccess.make_dir_recursive_absolute(dir)
+	var base := "settlement"
+	if view != null and view.save_name != null and view.save_name.text.strip_edges() != "":
+		base = view.save_name.text.strip_edges().validate_filename()
+	var path := "%s/%s_year%d.csv" % [dir, base, int(s.get_tick() / 24000) + 1]
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		export_note.text = "Could not write the file."
+		return ""
+	f.store_string(text)
+	f.close()
+	export_note.text = "Written to " + ProjectSettings.globalize_path(path)
+	return path
+
+
+## Historikken som CSV-tekst: kolonnene year, day og alle tallene i historikken (punktum som desimaltegn, tomt = ukjent)
+static func csv_text(h: Dictionary) -> String:
+	var days: PackedInt32Array = h.get("day", PackedInt32Array())
+	var keys: Array = []
+	for k in h.keys():
+		if k != "day":
+			keys.append(k)
+	var lines: Array[String] = [",".join(PackedStringArray(["year", "day"] + keys))]
+	for i in days.size():
+		var row := PackedStringArray([str(days[i] / 365 + 1), str(days[i] % 365 + 1)])
+		for k in keys:
+			var col = h[k]
+			var v := float(col[i]) if i < col.size() else NAN
+			row.append("" if is_nan(v) else (str(roundi(v)) if absf(v - roundf(v)) < 0.0001 else String.num(v, 3)))
+		lines.append(",".join(row))
+	return "\n".join(lines) + "\n"
 
 
 ## Årene som vises i søylene (1-basert): de siste «years» årene, eller alle

@@ -1442,6 +1442,8 @@ uint64_t Settlement::state_hash() const {
     }
     for (const FloatGroup& g : floating_) { mix(&g.tile, sizeof g.tile); mix(&g.count, sizeof g.count); }
     if (!regrow_.empty()) mix(regrow_.data(), regrow_.size() * sizeof regrow_[0]);   // v0.95 (ingen hull: pad_ = 0)
+    mix(sold_.data(), sizeof sold_); mix(bought_.data(), sizeof bought_); mix(shipped_in_.data(), sizeof shipped_in_);   // v0.99
+    mix(&trade_income_, sizeof trade_income_); mix(&trade_spent_, sizeof trade_spent_);
     for (const Household& hh : founders_.households) mix(&hh.burned_until, sizeof hh.burned_until);
     mix(&year_kind_, sizeof year_kind_);
     return h;

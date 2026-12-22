@@ -139,7 +139,9 @@ const char* const kHistStatNames[] = {
     "food_per_day", "firewood", "firewood_days", "firewood_per_day", "timber", "stone", "planks", "ore", "iron", "charcoal",
     "tar", "flax", "clothes", "wool", "hides", "cows", "sheep", "goats", "pigs", "horses", "animals", "hay", "hay_days",
     "buildings", "worn", "explored", "money", "temperature", "snow", "workers", "births_year", "deaths_year",
-    "moved_in_year", "moved_out_year"};
+    "moved_in_year", "moved_out_year",
+    "made_grain", "made_potatoes", "made_flax", "made_hay", "made_cheese", "made_fish", "made_meat", "made_timber",
+    "made_firewood", "made_stone", "made_planks", "made_iron", "made_clothes", "made_wool", "sold", "bought", "income", "spent"};
 static_assert(sizeof(kHistStatNames) / sizeof(kHistStatNames[0]) == kHistStats, "et navn per HistStat");
 }  // namespace
 
@@ -234,12 +236,21 @@ void Settlement::history_day() {
     h[S::Money] = trade_credit_;
     h[S::Temperature] = temperature(0);
     h[S::Snow] = snow_cm_;
+    // v0.99: laget i bygda og handelen fra grunnleggelsen
+    const std::pair<S, Good> made[] = {{S::MadeGrain, Good::Grain}, {S::MadePotatoes, Good::Potato}, {S::MadeFlax, Good::Flax},
+        {S::MadeHay, Good::Hay}, {S::MadeCheese, Good::Cheese}, {S::MadeFish, Good::Fish}, {S::MadeMeat, Good::Meat},
+        {S::MadeTimber, Good::Timber}, {S::MadeFirewood, Good::Firewood}, {S::MadeStone, Good::Stone},
+        {S::MadePlanks, Good::Planks}, {S::MadeIron, Good::Iron}, {S::MadeClothes, Good::Clothes}, {S::MadeWool, Good::Wool}};
+    for (const auto& [stat, g] : made) h[stat] = static_cast<float>(this->made(g));
+    for (int g = 0; g < kGoodCount; ++g) { h[S::Sold] += static_cast<float>(sold_[g]); h[S::Bought] += static_cast<float>(bought_[g]); }
+    h[S::Income] = trade_income_;
+    h[S::Spent] = trade_spent_;
     history_.push_back(h);
     if (history_.size() > static_cast<size_t>(p_.history_cap)) {   // lang historie: hvert annet punkt av den eldste halvdelen
         std::vector<HistoryPoint> thin;
         const size_t half = history_.size() / 2;
         for (size_t i = 0; i < history_.size(); ++i)
-            if (i >= half || i % 2 == 0) thin.push_back(history_[i]);
+            if (i >= half || i % 2 == 0 || history_[i].day % 365 == 364) thin.push_back(history_[i]);   // årsslutt blir
         history_.swap(thin);
     }
 }

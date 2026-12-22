@@ -1,6 +1,8 @@
 // Lagring og lasting av en bosetting (M7). All endrbar tilstand skrives felt for felt i fast rekkefølge,
 // også rutenett som endres underveis, så en lastet bosetting er bit-lik den som ble lagret. Pågående
 // veisøk lagres ikke: den som søkte, legges først i køen og søker på nytt.
+#include <cmath>
+
 #include "sots/serialize.hpp"
 #include "sots/objects.hpp"
 #include "sots/settlement.hpp"
@@ -10,7 +12,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 56;  // v0.97: statistikken med mange tall
+constexpr uint32_t kSaveVersion = 57;  // v0.97: statistikken med mange tall; v0.99: handelen og det som er laget
 // 38: M46 mål og scenario
 // 37: v0.68: tomtas form (maske); v0.69: påbygg; M45: byggevalg
                                        // 33:  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
@@ -396,6 +398,11 @@ std::vector<uint8_t> Settlement::save(uint32_t as_version) const {
     w.u64(look_rng_.raw_state()); w.u64(look_rng_.raw_inc());   // M58 (versjon 51)
     w.u64(regrow_.size());   // v0.95 (versjon 54)
     for (const Regrow& g : regrow_) { w.i32(g.tile); w.i32(g.day); w.u8(g.kind); w.u8(g.stage); w.u8(g.max_size); }
+    if (!v55) {   // v0.99 (versjon 57): handelen og varene som kom med skip
+        w.u8(static_cast<uint8_t>(kGoodCount));
+        for (int g = 0; g < kGoodCount; ++g) { w.i64(sold_[g]); w.i64(bought_[g]); w.i64(shipped_in_[g]); }
+        w.f32(trade_income_); w.f32(trade_spent_);
+    }
     w.u64(history_.size());   // v0.96 (versjon 55); v0.97 (versjon 56): antallet tall, så tallene
     if (v55) {   // versjon 55: fjorten faste tall
         using S = HistStat;
@@ -730,6 +737,12 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
             s->regrow_.push_back(g);
         }
     }
+    if (version >= 57) {   // v0.99: handelen (eldre lagringer: fra null)
+        const int goods = r.u8();
+        if (goods > kGoodCount) return fail("the file is damaged");
+        for (int g = 0; g < goods; ++g) { s->sold_[g] = r.i64(); s->bought_[g] = r.i64(); s->shipped_in_[g] = r.i64(); }
+        s->trade_income_ = r.f32(); s->trade_spent_ = r.f32();
+    }
     if (version >= 55) {   // v0.96: statistikken (eldre lagringer: begynner på nytt)
         const uint64_t n = r.u64();
         if (n > 100000) return fail("the file is damaged");
@@ -740,6 +753,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
         for (uint64_t k = 0; k < n; ++k) {
             HistoryPoint h;
             h[S::FoodDays] = h[S::FirewoodDays] = h[S::HayDays] = -1.f;
+            for (int i = kHistFirstCumulative; i < kHistStats; ++i) h.v[i] = NAN;   // v0.99: ukjent i eldre lagringer
             if (version >= 56) {
                 h.day = r.i32();
                 for (uint32_t i = 0; i < stats; ++i) {

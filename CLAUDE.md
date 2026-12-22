@@ -655,6 +655,12 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `relabel_regions` velger hjemmeområdet med `village_region(regs, allowed)` (ferdige hus og lagre, så ruteandel); extension
   `debug_region_at`, `get_home_region`. `reachable_after_thaw(x, y, w, h)` (områdene uten is, mellomlagret i `thaw_regions_`,
   nullstilt i `relabel_regions`/`new_day`) → `get_hazard` har `ice_only`, planlinja `ICE_ONLY_TEXT`.
+  v0.99 statistikk per år: `HistStat` har fått `MadeGrain` … `MadeWool`, `Sold`, `Bought`, `Income`, `Spent` (alle fra
+  `kHistFirstCumulative`: summer siden start, NAN i historikk fra eldre lagringer). `made(g)` = `produced_` − `bought_` − `shipped_in_`;
+  `sold_`/`bought_`/`shipped_in_`, `trade_income_`/`trade_spent_` (lagres, hashes; `merchant_visit`, `deliver_horses`, `receive_ship`).
+  Tynningen av `history_` beholder dag 364. Extension: `get_trade()` har `income`/`spent`, varene `sold_total/bought_total/made_total`.
+  GDScript: fanene «Production» og «Trade» (`MADE_BARS`, `per_year(h, nøkkel, span)` = forskjellen mellom årsskiftene),
+  `StatsBars.all_zero()`/`empty_text`, `export_csv()`/`csv_text(h)` (`user://statistikk/`, testene `user://test_statistikk/`). Lagringsformat 57.
   Alle tester: `sh tools/test_all.sh [--quick] [--no-build]` (kjernen, 18 Godot-tester, balansesjekken; exit 1 ved feil).
   Balansebot: `--save=<mappe>` (lagring per bygd, `<seed>_<sted>.bin`), `--trace=<år>` (tall hver 20. dag), `--campstore=1`.
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
