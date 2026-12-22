@@ -621,6 +621,11 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   er minst ett måltid per innbygger; `update_needs` spiser nista ved `pack_eat_at`. Nista er ført som spist når den pakkes.
   `SettlementParams::pack_meals`/`pack_meals_explorer`. Balansebot: `tests/balance_bot.gd -- --seed=42 --years=10 [--sites=] [--out=] [--debug=1]`.
   Lagringsformat 53.
+  v0.94 kulde: `warmth_loss_per_day` (full kulde fra dag 180), `warm_threshold`/`time_to_warm(id, poll)` (som for sulten),
+  `trip_too_cold(id)` etter `choose_job` i `update_idle` og før spiseturen i `job_needs` (slipper jobben, `job_warm_up`),
+  `warm_house(x, y, eget)` (nærmeste fyrte hus, `house_warm(b)`); WarmUp slutter når *det* huset ikke er fyrt. `Mourn`
+  avbrytes av `needs_urgent` (gående og ventende). Parametre `warm_far_margin`, `warm_trip`. `trees_in_reach(b)` → byggets
+  `trees_left` (-1 = ikke hogst), «Trees in reach» og varselet i `warnings_text`. Testene `test_packed_food`, `test_cold_trip`.
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
   `kat:<nøkkel>` (`CATEGORY_COLORS`, navnene fra `overlay_names(o)`). `OverlayStyle.material(o, navn)` og `fill_legend(legend, o, navn)`.
   Kodelag må ha `hi` = antall kategorier − 1.

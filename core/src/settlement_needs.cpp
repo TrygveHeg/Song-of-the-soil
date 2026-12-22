@@ -488,11 +488,66 @@ bool Settlement::time_to_eat(int id, bool poll) const {
 }
 
 bool Settlement::needs_urgent(int id) const {
-    const Needs& n = needs_[id];
     const Agent& a = agents_[id];
     if (a.need_cooldown > 0) return false;
     if (time_to_eat(id, true) && food_store(a.x, a.y).first >= 0) return true;
-    return n.warmth <= p_.warm_up_at && cold() > 0 && household_heated(founders_.people[id].household);
+    return time_to_warm(id, true);
+}
+
+// v0.94: varmetapet ute per dag. Fra dag 180 regnes full vinterkulde, for den kommer dag 210
+float Settlement::warmth_loss_per_day(int id) const {
+    const float c = day_of_year() >= 180 ? base_cold_ : cold();
+    const bool heated = household_heated(founders_.people[id].household);
+    return c * (clothes_on_ ? p_.clothes_cold : 1.f) / (heated ? p_.cold_heated_days : p_.cold_out_days);
+}
+
+float Settlement::warm_threshold(int id, int house) const {
+    if (house < 0 || p_.eat_far_tiles_per_day <= 0) return p_.warm_up_at;
+    const Building& b = buildings_[house];
+    const Agent& a = agents_[id];
+    const float dx = b.x + b.w * 0.5f - a.x, dy = b.y + b.h * 0.5f - a.y;
+    const float days = std::sqrt(dx * dx + dy * dy) / p_.eat_far_tiles_per_day;
+    return std::clamp(p_.warm_far_margin + days * warmth_loss_per_day(id), p_.warm_up_at, p_.warm_up_done - 0.05f);
+}
+
+bool Settlement::time_to_warm(int id, bool poll) const {
+    const float w = needs_[id].warmth;
+    if (cold() <= 0 || w >= p_.warm_up_done - 0.05f) return false;
+    const int hh = founders_.people[id].household;
+    if (!household_heated(hh)) return false;
+    if (w <= p_.warm_up_at) return true;
+    if (p_.eat_far_tiles_per_day <= 0 || (poll && (tick_ + id) % p_.eat_far_poll != 0)) return false;
+    const Agent& a = agents_[id];
+    return w <= warm_threshold(id, warm_house(a.x, a.y, house_of(hh)));
+}
+
+// v0.94: rekker varmen turen jobben hun nettopp har valgt gir? Fra der hun står til målet, videre til bygget
+// varene skal til, og hjem. Bare i kulde og med fyrt hus (uten fyrt hus hjelper det ikke å bli hjemme)
+bool Settlement::trip_too_cold(int id) const {
+    if (!p_.warm_trip || p_.eat_far_tiles_per_day <= 0 || cold() <= 0) return false;
+    const int hh = founders_.people[id].household;
+    if (!household_heated(hh)) return false;
+    const int house = house_of(hh);
+    if (house < 0) return false;
+    const Agent& a = agents_[id];
+    const Job& j = a.job;
+    if (j.kind == JobKind::None || j.kind == JobKind::WarmUp || j.kind == JobKind::FightFire)
+        return false;
+    auto dist = [](float x0, float y0, float x1, float y1) { return std::sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)); };
+    float px = a.tx + 0.5f, py = a.ty + 0.5f;
+    float tiles = dist(a.x, a.y, px, py);
+    if (j.dest_building >= 0 && j.dest_building < static_cast<int>(buildings_.size()) && j.kind != JobKind::Explore &&
+        j.kind != JobKind::Bury && j.kind != JobKind::Mourn) {
+        const Building& d = buildings_[j.dest_building];
+        const float dx = d.x + d.w * 0.5f, dy = d.y + d.h * 0.5f;
+        tiles += dist(px, py, dx, dy);
+        px = dx;
+        py = dy;
+    }
+    const Building& h = buildings_[warm_house(px, py, house)];   // hjem, eller nærmeste fyrte hus der turen ender
+    tiles += dist(px, py, h.x + h.w * 0.5f, h.y + h.h * 0.5f);
+    const float need = p_.warm_far_margin + tiles / p_.eat_far_tiles_per_day * warmth_loss_per_day(id);
+    return needs_[id].warmth < need;
 }
 
 std::pair<int, Good> Settlement::food_store(float x, float y) const {
@@ -511,7 +566,6 @@ std::pair<int, Good> Settlement::food_store(float x, float y) const {
 
 bool Settlement::job_needs(int id) {
     Agent& a = agents_[id];
-    const Needs& n = needs_[id];
     if (a.need_cooldown > 0) return false;
     // 1. Spis: nærmeste lager med korn eller ost som ikke er reservert (v0.93: tidligere langt hjemmefra)
     if (time_to_eat(id)) {
@@ -521,22 +575,40 @@ bool Settlement::job_needs(int id) {
             ++buildings_[s].stock_reserved_out[gi(food)];
             a.job = Job{JobKind::Eat, tile, s, -1, 0, 0};
             a.job.good = food;
+            a.tx = tile % cost_.w;   // målet for turkontrollen
+            a.ty = tile / cost_.w;
+            // v0.94: rekker ikke varmen turen til lageret, varmer hun seg først (sulten har ennå noen dager å gå på)
+            if (needs_[id].hunger < 1.f && needs_[id].warmth < p_.warm_up_done - 0.05f && trip_too_cold(id)) {
+                release_job(a);
+                a.job = Job{};
+                if (job_warm_up(id)) return true;
+                ++buildings_[s].stock_reserved_out[gi(food)];
+                a.job = Job{JobKind::Eat, tile, s, -1, 0, 0};
+                a.job.good = food;
+            }
             request_path(id, tile);
             return true;
         }
     }
-    // 2. Varm deg: gå til husets dør og bli der til varmen er tilbake
-    const int hh = founders_.people[id].household;
-    if (n.warmth <= p_.warm_up_at && cold() > 0 && household_heated(hh)) {
-        int house = house_of(hh);
-        int tile = house >= 0 ? access_tile(buildings_[house], a.x, a.y) : -1;
-        if (tile >= 0) {
-            a.job = Job{JobKind::WarmUp, tile, -1, house, 0, 1};
-            request_path(id, tile);
-            return true;
-        }
-    }
+    // 2. Varm deg: gå til husets dør og bli der til varmen er tilbake (v0.94: tidligere langt hjemmefra)
+    if (time_to_warm(id)) return job_warm_up(id);
     return false;
+}
+
+bool Settlement::job_warm_up(int id) {
+    Agent& a = agents_[id];
+    const int hh = founders_.people[id].household;
+    if (cold() <= 0 || !household_heated(hh)) return false;
+    int house = warm_house(a.x, a.y, house_of(hh));
+    int tile = house >= 0 ? access_tile(buildings_[house], a.x, a.y) : -1;
+    if (tile < 0) {   // naboens dør kan ikke nås: hjem
+        house = house_of(hh);
+        tile = house >= 0 ? access_tile(buildings_[house], a.x, a.y) : -1;
+    }
+    if (tile < 0) return false;
+    a.job = Job{JobKind::WarmUp, tile, -1, house, 0, 1};
+    request_path(id, tile);
+    return true;
 }
 
 }  // namespace sots

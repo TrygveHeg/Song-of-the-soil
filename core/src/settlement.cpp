@@ -919,7 +919,16 @@ void Settlement::update_idle(int id) {
     if (!can_work(id) && a.carry > 0 && job_deliver(id)) return;
     // M23: følg den døde til graven (alle aldre)
     if (a.carry == 0 && job_mourn(id)) return;
-    if (can_work(id) && (!founders_.people[id].kaar || workplace_[id] >= 0) && choose_job(id)) return;   // M54: kår
+    if (can_work(id) && (!founders_.people[id].kaar || workplace_[id] >= 0) && choose_job(id)) {   // M54: kår
+        // v0.94: rekker ikke varmen turen, slippes jobben: hun varmer seg først, eller blir hjemme (full varme)
+        if (a.carry == 0 && trip_too_cold(id)) {
+            release_job(a);
+            a.job = Job{};
+            set_idle(a);
+            if (needs_[id].warmth < p_.warm_up_done - 0.05f) job_warm_up(id);
+        }
+        return;
+    }
     const Household& h = founders_.households[founders_.people[id].household];
     int hx = h.home_x, hy = h.home_y, rmin = p_.wander_min, rmax = p_.wander_max;
     if (workplace_[id] >= 0) {  // tømmerhogger uten noe å gjøre: vent nær bua
@@ -1108,8 +1117,10 @@ void Settlement::step() {
         const int i = static_cast<int>(id);
         if (a.state == AgentState::Idle) update_idle(i);
         else if (a.state == AgentState::Walking) {
-            // Vandring avbrytes når hun trenger mat eller varme
-            if (a.job.kind == JobKind::None && needs_urgent(i)) {
+            // Vandring avbrytes når hun trenger mat eller varme (v0.94: også veien til en gravferd)
+            if ((a.job.kind == JobKind::None || a.job.kind == JobKind::Mourn) && needs_urgent(i)) {
+                if (a.job.kind == JobKind::Mourn) needs_[id].mourn_for = -1;
+                a.job = Job{};
                 set_idle(a);
                 a.wait = 0;
             } else {
@@ -1139,8 +1150,14 @@ void Settlement::step() {
                 if (skilled_extra && a.state == AgentState::Working && a.job.kind == JobKind::Build) build_tick(i);
             } else if (a.job.kind == JobKind::WarmUp) {
                 if (needs_[id].warmth >= p_.warm_up_done || cold() <= 0 || (fires_ > 0 && can_work(id) && needs_[id].warmth > p_.warm_up_at + 0.2f) ||   // M47
-                    !household_heated(founders_.people[id].household))
+                    !house_warm(buildings_[a.job.dest_building]))   // v0.94: huset hun varmer seg i
                     end_job(i);
+            } else if (a.job.kind == JobKind::Mourn && needs_urgent(i)) {
+                // v0.94: følget går fra graven for å spise eller varme seg (før frøs de i hjel mens de ventet)
+                needs_[id].mourn_for = -1;
+                a.job = Job{};
+                set_idle(a);
+                a.wait = 0;
             } else if (a.job.kind == JobKind::Grind && types_[buildings_[a.job.building].type].mill_tended && needs_urgent(i)) {
                 // M49: kølbrenneren går fra mila for å spise eller varme seg; mila brenner videre uten tilsyn
                 release_job(a);

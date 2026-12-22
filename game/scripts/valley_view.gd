@@ -3051,6 +3051,9 @@ func set_work_priority(kind: int, priority: int) -> void:
 
 
 ## «3 sulter, 2 fryser» og de siste hendelsene; "" når alt er rolig
+const TREES_LOW := 40   # v0.94: «running out» i byggvinduet til tømmerhogsten
+
+
 func warnings_text() -> String:
 	if settlement == null:
 		return ""
@@ -3077,6 +3080,13 @@ func warnings_text() -> String:
 		parts.append(", ".join(who))
 	if ill > 0:   # M51
 		parts.append("%d sick%s" % [ill, " – epidemic" if settlement.get_overview().get("epidemic", false) else ""])
+	var bare := 0   # v0.94: tømmerhogster uten trær igjen
+	for b in settlement.get_buildings():
+		if int(b.get("trees_left", -1)) == 0:
+			bare += 1
+	if bare > 0:
+		parts.append("%s no trees left – build a new camp in the forest" % ("A woodcutter's camp has" if bare == 1
+			else "%d woodcutter's camps have" % bare))
 	for e in _events:
 		parts.append(e["text"])
 	return "   ·   ".join(parts)
@@ -3169,6 +3179,10 @@ func _update_building_panel() -> void:
 		lines.append(trade_head_text(settlement.get_trade(), int(settlement.get_calendar()["day"])))
 	if b.get("graveyard", false):   # M23
 		lines.append_array(graveyard_lines(b))
+	if int(b.get("trees_left", -1)) >= 0:   # v0.94: skogen rundt hogsten
+		var left := int(b["trees_left"])
+		lines.append("Trees in reach: %d%s" % [left, "  – cut down: build a new camp in the forest" if left == 0
+			else "  – running out" if left < TREES_LOW else ""])
 	if b["quarry"]:
 		var ore: bool = b.get("quarry_good", "stein") == "myrmalm"   # M28: malmgrop
 		lines.append("%s: %d %%" % ["Ore richness" if ore else "Stone richness", roundi(b["quarry_richness"] * 100.0)])

@@ -7081,6 +7081,41 @@ static void test_packed_food() {
     CHECK(without > 0 && with == 0);
 }
 
+// v0.94: utforskeren og de andre gikk så langt fra det fyrte huset om høsten at de frøs i hjel på hjemveien
+static int frozen_far_away(bool fix) {
+    PeopleData d = test_people_data();
+    SettlementParams p = uniform_needs(SettlementParams{});
+    p.settler_count = 12;
+    p.start_goods = {200, 600, 1200};
+    p.speed = 0.08f;
+    p.predators = false;
+    if (!fix) { p.warm_trip = false; p.warm_far_margin = -10.f; }   // bare den gamle grensen (warm_up_at)
+    Valley v = make_test_valley(500, 500);
+    v.t_winter = GridF(500, 500, -15.f);
+    const auto vp = share(std::move(v));
+    Settlement s(vp, d, default_building_types(), 9, p);
+    CHECK(s.start(60, 60));
+    for (int i = 0; i < 6; ++i) CHECK(make_done(s, "tommerhus", 70 + 8 * (i % 3), 50 + 10 * (i / 3), 0) >= 0);
+    CHECK(make_done(s, "utforskerbu", 52, 70, 2) >= 0);
+    s.debug_set_tick(tick_for_day(120));
+    int frozen = 0;
+    bool books = true;
+    while (s.day_of_year() < 300) {
+        s.step();
+        if (s.tick() % 100 == 0) books = books && s.books_ok();
+        for (const Event& e : s.take_events())
+            frozen += e.kind == EventKind::Death && (e.b == static_cast<int>(DeathCause::Cold) || e.b == static_cast<int>(DeathCause::Both));
+    }
+    CHECK(books);
+    return frozen;
+}
+
+static void test_cold_trip() {
+    const int without = frozen_far_away(false), with = frozen_far_away(true);
+    std::printf("kulde langt hjemmefra: %d frøs i hjel uten, %d med\n", without, with);
+    CHECK(without > 0 && with == 0);
+}
+
 // ---- M23: lik, gravplass og gravferd --------------------------------------------------------
 static int count_events(std::vector<Event>& log, EventKind k) {
     int n = 0;
@@ -10417,6 +10452,7 @@ int main() {
     test_explore_start();
     test_explore_job();
     test_packed_food();
+    test_cold_trip();
     test_burial();
     test_corpse_rot();
     test_work_priority();

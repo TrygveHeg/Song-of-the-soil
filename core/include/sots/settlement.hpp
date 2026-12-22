@@ -571,6 +571,11 @@ struct SettlementParams {
     float eat_far_tiles_per_day = 5.f, eat_far_margin = 0.9f, eat_early_min = 0.15f;
     int eat_far_poll = 16;               // vandrende og ventende sjekker avstanden hvert 16. tick (jobbvalget alltid)
     float pack_visit_hunger = 0.35f;     // nista fylles ved lagerbesøk fra denne sulten (over start_hunger_max)
+    // v0.94: kulde etter avstand. Hun går hjem for å varme seg når varmen ikke rekker hjemveien + warm_far_margin
+    // (gangfarten eat_far_tiles_per_day; fra dag 180 regnes full vinterkulde), og en jobb tas bare når varmen rekker
+    // hele turen (ut, videre og hjem) – ellers varmer hun seg først, eller blir hjemme. warm_trip = false: av
+    float warm_far_margin = 0.15f;
+    bool warm_trip = true;
     float cold_out_days = 4, cold_heated_days = 20, warm_up_days = 1, warm_mild_days = 2;
     float warm_up_at = 0.5f, warm_up_done = 0.95f;
     float starve_days = 8, freeze_days = 3, heal_days = 10;   // helse 1 → 0 (sult, kulde), 0 → 1
@@ -1173,6 +1178,13 @@ private:
     void pack_meal(int id, Building& st);             // v0.93: niste fra lageret hun nettopp spiste ved
     float eat_threshold(int id, int store) const;     // v0.93: sulten hun går for å spise ved, etter avstanden til lageret
     bool time_to_eat(int id, bool poll = false) const;   // v0.93: sulten nok til å gå til lageret nå
+    float warmth_loss_per_day(int id) const;          // v0.94: varmetap ute per dag, full vinterkulde fra dag 180
+    float warm_threshold(int id, int house) const;    // v0.94: varmen hun går hjem ved, etter avstanden til huset
+    bool time_to_warm(int id, bool poll = false) const;  // v0.94: kald nok til å gå hjem nå (huset er fyrt)
+    bool job_warm_up(int id);                         // Varm deg: gå til døra i nærmeste fyrte hus; false om ikke fyrt hjem
+    bool house_warm(const Building& b) const;         // v0.94: ferdig hus med ved eller som brant siste dag
+    int warm_house(float x, float y, int own) const;  // v0.94: nærmeste fyrte hus (også naboens), ellers eget (own)
+    bool trip_too_cold(int id) const;                 // v0.94: varmen rekker ikke turen den valgte jobben gir
     bool job_needs(int id);                           // Spis eller Varm deg; false om ingen
     std::pair<int, Good> food_store(float x, float y) const;   // M9: nærmeste lager med korn eller ost (-1 om ingen)
     void new_day();                                   // kalles når dagen skifter
@@ -1245,6 +1257,9 @@ private:
     void assign_workers();
     bool choose_job(int id);                          // velger jobb og ber om sti; false om ingen
     bool job_woodcutter(int id, const Building& wp);
+public:
+    int trees_in_reach(const Building& b) const;      // v0.94: trær tømmerhogsten kan felle (radius, ikke på tomter); -1 = ingen hogst
+private:
     bool job_labourer(int id, bool only_high);                        // arbeidsfolk: bære til tomt → bygge → rydde → stokker til lager
     bool site_open(const Building& b) const;
     void mark_unreachable(int building);              // «Kan ikke nås» i unreachable_ticks          // byggetomt som ikke er merket utilgjengelig

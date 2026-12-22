@@ -187,9 +187,28 @@ void Settlement::burn_tick() {
 
 bool Settlement::household_heated(int household) const {
     const int h = house_of(household);
-    if (h < 0) return false;
-    const Building& b = buildings_[h];
+    return h >= 0 && house_warm(buildings_[h]);
+}
+
+bool Settlement::house_warm(const Building& b) const {
     return b.firewood > 0 || (b.last_burn_tick >= 0 && tick_ - b.last_burn_tick <= static_cast<int64_t>(ticks_per_day()));
+}
+
+// v0.94: bygdefolk slipper hverandre inn for å varme seg: nærmeste ferdige, fyrte hus (lik avstand: lavest id)
+int Settlement::warm_house(float x, float y, int own) const {
+    int best = own;
+    float best_d = 0;
+    if (own >= 0) {
+        const Building& b = buildings_[own];
+        const float dx = b.x + b.w * 0.5f - x, dy = b.y + b.h * 0.5f - y;
+        best_d = dx * dx + dy * dy;
+    }
+    for (const Building& b : buildings_) {
+        if (b.state != BuildingState::Done || types_[b.type].housing <= 0 || b.id == own || !house_warm(b)) continue;
+        const float dx = b.x + b.w * 0.5f - x, dy = b.y + b.h * 0.5f - y, d = dx * dx + dy * dy;
+        if (best < 0 || d < best_d) { best = b.id; best_d = d; }
+    }
+    return best;
 }
 
 bool Settlement::job_chopper(int id, Building& b) {

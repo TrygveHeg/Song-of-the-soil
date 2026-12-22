@@ -316,6 +316,22 @@ bool Settlement::job_deliver(int id) {
     return true;
 }
 
+// v0.94: så spilleren ser når skogen rundt hogsten er hogd ut (bare visning og varsel)
+int Settlement::trees_in_reach(const Building& b) const {
+    const BuildingType& t = types_[b.type];
+    if (t.radius <= 0) return -1;
+    const float cx = b.x + b.w * 0.5f, cy = b.y + b.h * 0.5f, R = static_cast<float>(t.radius) + 0.5f;
+    const int x0 = std::max(0, static_cast<int>(std::floor(cx - R))), x1 = std::min(cost_.w - 1, static_cast<int>(std::floor(cx + R)));
+    const int y0 = std::max(0, static_cast<int>(std::floor(cy - R))), y1 = std::min(cost_.h - 1, static_cast<int>(std::floor(cy + R)));
+    int n = 0;
+    for (int y = y0; y <= y1; ++y)
+        for (int x = x0; x <= x1; ++x) {
+            const int i = y * cost_.w + x;
+            if (is_tree(objects_[i]) && occupied_[i] < 0 && std::max(std::fabs(x + 0.5f - cx), std::fabs(y + 0.5f - cy)) <= R) ++n;
+        }
+    return n;
+}
+
 bool Settlement::job_woodcutter(int id, const Building& wp) {
     Agent& a = agents_[id];
     const BuildingType& t = types_[wp.type];

@@ -12,6 +12,8 @@ var v: SotsValley
 var o := Vector2i.ZERO
 var taken: Array[Rect2i] = []
 var fert: Image
+var forest: Image           # tettheten av skog da dalen ble laget
+var cut: Array[Vector2i] = []   # hogster som er hogd ut (ny hogst legges langt unna)
 var out_lines := PackedStringArray()
 var debug := false
 var failed := {}            # typer uten plass -> dagen de ble prøvd sist
@@ -53,6 +55,8 @@ func _play(w: SotsWorld, wseed: int, index: int, site: Dictionary, years: int) -
 	taken.clear()
 	failed.clear()
 	fert = v.get_layer_image("fertility")
+	forest = v.get_layer_image("tree_density")
+	cut.clear()
 	taken.append(Rect2i(o - Vector2i(4, 4), Vector2i(9, 9)))   # plass rundt opphavet
 	for b in s.get_buildings():
 		taken.append(Rect2i(b["x"], b["y"], b["w"], b["h"]))
@@ -144,6 +148,9 @@ func _dump() -> void:
 		if b["state"] != "ferdig":
 			print("   tomt %s (%d,%d) venter %s tømmer %d/%d stein %d/%d" % [b["type"], b["x"], b["y"], b.get("wait"), b["timber_delivered"],
 				b["timber_cost"], b["stone_delivered"], b["stone_cost"]])
+		elif b["type"] in ["tommerhogst", "vedskjul"]:
+			print("   %s (%d,%d) trær %d arb %s ved %d tømmer %d" % [b["type"], b["x"], b["y"], b.get("trees_left", -1), b.get("workers"),
+				b.get("firewood", 0), b.get("timber", b.get("stock", {}).get("tommer", 0)) if b.get("stock") is Dictionary else 0])
 		elif b["type"] in ["fjos", "sauefjos", "steinbrudd", "slatteng", "hesje"]:
 			print("   %s kyr %d høy %d stein %d arb %s" % [b["type"], b["cows"], b["hay"], b["stone_stack"], b.get("workers")])
 	print("   lager ", s.get_stock_totals())
@@ -164,6 +171,13 @@ func _plan(year: int, day: int) -> void:
 		if b["state"] != "ferdig":
 			open += 1
 	_staff(day, ov, stock)
+	# Uthogd hogst: rives, og en ny legges i skogen (som en spiller gjør når byggvinduet sier «cut down»)
+	for b in s.get_buildings():
+		if b["type"] == "tommerhogst" and b["state"] == "ferdig" and int(b.get("trees_left", -1)) >= 0 and int(b["trees_left"]) < 15 \
+				and s.get_demolish_reason(b["id"]) == "":
+			cut.append(Vector2i(b["x"], b["y"]))
+			s.demolish(b["id"])
+			n["tommerhogst"] = n.get("tommerhogst", 1) - 1
 	var today := year * 365 + day
 	var want: Array = []   # [type, antall, w, h, valg]
 	want.append(["tommerhogst", 2 if pop > 30 else 1])
@@ -261,12 +275,13 @@ func _build(type: String, w: int, h: int) -> bool:
 				w = t["w"]
 				h = t["h"]
 	var field := type in ["aker", "slatteng", "potetaker"]
+	var camp := type == "tommerhogst"
 	var safe := type in ["tommerhus", "fjos", "sauefjos", "kornlave", "stabbur", "kirke", "lager"]
 	var reach := 110 if type in ["fiskebu", "naust", "handelsbu", "kvernhus", "sagbruk", "steinbrudd", "tommerhogst"] else REACH
 	var best := Vector2i(-1, -1)
 	var best_score := -1e9
 	for r in range(5, reach, 2):
-		if best.x >= 0 and not field:
+		if best.x >= 0 and not field and not camp:
 			break
 		if best.x >= 0 and best_score > 1.0 - (r + 2) * 0.008:
 			break
@@ -285,6 +300,10 @@ func _build(type: String, w: int, h: int) -> bool:
 			var score := -r * 0.008
 			if field:
 				score += _fertility(rect)
+			if camp:
+				if _near_cut(p):
+					continue
+				score += _forest(p)
 			if score > best_score:
 				best_score = score
 				best = p
@@ -293,6 +312,26 @@ func _build(type: String, w: int, h: int) -> bool:
 	s.place_building(type, best.x, best.y, w, h)
 	taken.append(Rect2i(best, Vector2i(w, h)))
 	return true
+
+
+## Skogen rundt en hogst (radius 40), som snitt av tettheten i et grovt rutenett
+func _forest(p: Vector2i) -> float:
+	var sum := 0.0
+	var n := 0
+	for dy in range(-36, 37, 8):
+		for dx in range(-36, 37, 8):
+			var q := p + Vector2i(dx, dy)
+			if q.x >= 0 and q.y >= 0 and q.x < forest.get_width() and q.y < forest.get_height():
+				sum += forest.get_pixel(q.x, q.y).r
+			n += 1
+	return sum / n
+
+
+func _near_cut(p: Vector2i) -> bool:
+	for c in cut:
+		if absi(c.x - p.x) < 60 and absi(c.y - p.y) < 60:
+			return true
+	return false
 
 
 func _ring(r: int) -> Array:

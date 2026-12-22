@@ -1806,6 +1806,7 @@ Array SotsSettlement::get_buildings() const {
         d["quarry"] = t.quarry;
         d["quarry_good"] = kGoodKeys[static_cast<int>(t.quarry_good)];   // M28
         d["quarry_richness"] = b.quarry_richness;
+        d["trees_left"] = b.state == sots::BuildingState::Done ? sim_->trees_in_reach(b) : -1;   // v0.94
         d["quarry_capacity"] = t.quarry ? t.stack_capacity : 0;
         d["meadow"] = t.meadow;   // M9
         d["cows"] = b.cows;
