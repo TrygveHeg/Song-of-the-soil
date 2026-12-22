@@ -94,6 +94,7 @@ public:
     int get_stock_total() const;
     PackedByteArray get_carrying() const;
     PackedInt32Array take_object_changes();
+    int get_object(int i) const;   // v0.95
 
     // M5: varer, behov, årstider, åker og ved
     Dictionary get_stock_totals() const;                   // {tommer, ved, korn} i ferdige lagre

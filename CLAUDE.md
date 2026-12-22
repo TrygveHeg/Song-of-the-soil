@@ -42,7 +42,7 @@ core/          Ren C++17, ingen Godot-avhengighet. All simulering og kartgenerer
                  settlement_predators.cpp (ulv og bjørn, M52), settlement_skills.cpp (ferdigheter, M53), settlement_odel.cpp (odel og kår, M54),
                  settlement_refit.cpp (ombygging av ferdige bygg, v0.86), settlement_holiday.cpp (høytider, M55),
                  settlement_float.cpp (fløting og lense, M56), settlement_ice.cpp (vintervei: is og slede, M57),
-                 looks.cpp (utseendegener og `look`, M58)
+                 looks.cpp (utseendegener og `look`, M58), settlement_forest.cpp (skogen vokser igjen, v0.95)
   tools/         mapgen_cli.cpp – genererer kart fra kommandolinjen og skriver PPM-bilder
   tests/         test_core.cpp (kart) og test_sim.cpp (M3–M18) – enkle tester uten rammeverk (ctest)
 extension/     GDExtension: tynt lag mellom core og Godot
@@ -626,6 +626,14 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `warm_house(x, y, eget)` (nærmeste fyrte hus, `house_warm(b)`); WarmUp slutter når *det* huset ikke er fyrt. `Mourn`
   avbrytes av `needs_urgent` (gående og ventende). Parametre `warm_far_margin`, `warm_trip`. `trees_in_reach(b)` → byggets
   `trees_left` (-1 = ikke hogst), «Trees in reach» og varselet i `warnings_text`. Testene `test_packed_food`, `test_cold_trip`.
+  v0.95 skogen vokser igjen: `settlement_forest.cpp` – `Regrow` {rute, dag, slag, stage 0 stubbe/1 vokser, full størrelse} i
+  `regrow_` (lagres, hashes), `add_stump` fra fellingen (Fell/Clear) i `finish_work`, `forest_day` i `new_day` etter `float_day`,
+  `regrow_ok` (ledig skogrute), fast hash i stedet for RNG, `day_number()`. `young_` (avledet, `rebuild_young` ved start/lasting/
+  `rebase_valley`): ungskog under `fell_min_size` – `job_woodcutter` og `trees_in_reach` hopper over den, rydding tar den. Bruk
+  `young_tree(i)`, aldri størrelsen alene (små trær i urskogen kan felles). `seed_regrowth_from_valley` for lagringer før 54.
+  `young_trees_in_reach(b)` → byggets `trees_young`; extension `get_object(i)` (valley_view tegner ungskogen i objektbildet).
+  Koie: `house_warm(b)` er sann for ferdig hogst (`radius > 0`), og `warm_house(id, x, y, eget)` tar med personens egen hogst.
+  Test `test_forest_regrowth`. Lagringsformat 54.
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
   `kat:<nøkkel>` (`CATEGORY_COLORS`, navnene fra `overlay_names(o)`). `OverlayStyle.material(o, navn)` og `fill_legend(legend, o, navn)`.
   Kodelag må ha `hi` = antall kategorier − 1.

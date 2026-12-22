@@ -149,7 +149,8 @@ func _dump() -> void:
 			print("   tomt %s (%d,%d) venter %s tømmer %d/%d stein %d/%d" % [b["type"], b["x"], b["y"], b.get("wait"), b["timber_delivered"],
 				b["timber_cost"], b["stone_delivered"], b["stone_cost"]])
 		elif b["type"] in ["tommerhogst", "vedskjul"]:
-			print("   %s (%d,%d) trær %d arb %s ved %d tømmer %d" % [b["type"], b["x"], b["y"], b.get("trees_left", -1), b.get("workers"),
+			print("   %s (%d,%d) trær %d unge %d arb %d ved %d tømmer %d" % [b["type"], b["x"], b["y"], b.get("trees_left", -1),
+				b.get("trees_young", -1), b.get("workers", []).size(),
 				b.get("firewood", 0), b.get("timber", b.get("stock", {}).get("tommer", 0)) if b.get("stock") is Dictionary else 0])
 		elif b["type"] in ["fjos", "sauefjos", "steinbrudd", "slatteng", "hesje"]:
 			print("   %s kyr %d høy %d stein %d arb %s" % [b["type"], b["cows"], b["hay"], b["stone_stack"], b.get("workers")])
@@ -174,15 +175,18 @@ func _plan(year: int, day: int) -> void:
 	# Uthogd hogst: rives, og en ny legges i skogen (som en spiller gjør når byggvinduet sier «cut down»)
 	for b in s.get_buildings():
 		if b["type"] == "tommerhogst" and b["state"] == "ferdig" and int(b.get("trees_left", -1)) >= 0 and int(b["trees_left"]) < 15 \
+				and int(b.get("trees_young", 0)) < 200 \
 				and s.get_demolish_reason(b["id"]) == "":
 			cut.append(Vector2i(b["x"], b["y"]))
 			s.demolish(b["id"])
 			n["tommerhogst"] = n.get("tommerhogst", 1) - 1
 	var today := year * 365 + day
 	var want: Array = []   # [type, antall, w, h, valg]
-	want.append(["tommerhogst", 2 if pop > 30 else 1])
+	# Veden holder ikke: flere hogster og vedskjul (som en spiller som ser veddagene falle)
+	var short := 0 if ov["firewood_days"] >= 250 else 1 if ov["firewood_days"] >= 150 else 2
+	want.append(["tommerhogst", (2 if pop > 30 else 1) + short])
 	want.append(["aker", ceili(pop / 25.0), 8, 8])
-	want.append(["vedskjul", 1 + pop / 45])
+	want.append(["vedskjul", 1 + pop / 45 + short])
 	want.append(["tommerhus", 2])
 	want.append(["slatteng", 1, 8, 8])
 	want.append(["hesje", 3])

@@ -2,6 +2,7 @@
 // også rutenett som endres underveis, så en lastet bosetting er bit-lik den som ble lagret. Pågående
 // veisøk lagres ikke: den som søkte, legges først i køen og søker på nytt.
 #include "sots/serialize.hpp"
+#include "sots/objects.hpp"
 #include "sots/settlement.hpp"
 
 namespace sots {
@@ -9,7 +10,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 53;  // v0.93: niste
+constexpr uint32_t kSaveVersion = 54;  // v0.95: skogen vokser igjen
 // 38: M46 mål og scenario
 // 37: v0.68: tomtas form (maske); v0.69: påbygg; M45: byggevalg
                                        // 33:  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
@@ -392,6 +393,8 @@ std::vector<uint8_t> Settlement::save() const {
     w.i32(ice_days_); w.i32(cold_streak_); w.i32(warm_streak_);
     w.u64(ice_rng_.raw_state()); w.u64(ice_rng_.raw_inc());
     w.u64(look_rng_.raw_state()); w.u64(look_rng_.raw_inc());   // M58 (versjon 51)
+    w.u64(regrow_.size());   // v0.95 (versjon 54)
+    for (const Regrow& g : regrow_) { w.i32(g.tile); w.i32(g.day); w.u8(g.kind); w.u8(g.stage); w.u8(g.max_size); }
     // Livshistorie (versjon 25): JobKind-tellere, varer, bygging, strekning og hendelser per person
     w.u32(static_cast<uint32_t>(logs_.size()));
     for (const PersonLog& lg : logs_) {
@@ -699,6 +702,17 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
         const uint64_t ls = r.u64(), li = r.u64();
         s->look_rng_.set_raw(ls, li);
     }
+    if (version >= 54) {   // v0.95: skogen som vokser
+        const uint64_t n = r.u64();
+        if (n > s->objects_.size()) return fail("the file is damaged");
+        for (uint64_t k = 0; k < n; ++k) {
+            Regrow g;
+            g.tile = r.i32(); g.day = r.i32(); g.kind = r.u8(); g.stage = r.u8(); g.max_size = r.u8();
+            if (g.tile < 0 || static_cast<size_t>(g.tile) >= s->objects_.size() || g.stage > 1 || g.kind < kODeciduous ||
+                g.kind > kOBirch || g.max_size > 15) return fail("the file is damaged");
+            s->regrow_.push_back(g);
+        }
+    }
     s->fill_looks(true);   // M58: eldre lagringer får et fast utseende per person
     s->chronicle_seen_ = s->events_.size();   // hendelsene som venter, er alt i krøniken
     if (version < 42) {   // M50: eldre bygder får gårdsnavn på husene og en krønike som begynner med grunnleggelsen
@@ -814,6 +828,8 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
         for (size_t i = 0; i < s->objects_.size() && !stale_valley; ++i)
             stale_valley = s->objects_[i] != 0 && (v->ocean[i] || v->lake[i] || v->river[i]);
     if (stale_valley) s->rebase_valley();
+    if (version < 54) s->seed_regrowth_from_valley();   // v0.95: skogen som er hogd, begynner å vokse til
+    s->rebuild_young();
     s->block_footprints();   // spilletest: kornlåve og stabbur var gåbare før
     s->rebuild_fish_rack_reservations();   // M48
     s->compute_float_receivers();          // M56

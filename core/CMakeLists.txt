@@ -47,6 +47,7 @@ add_library(sots_core STATIC
   src/settlement_float.cpp
   src/settlement_ice.cpp
   src/looks.cpp
+  src/settlement_forest.cpp
   src/settlement_politics.cpp
   src/settlement_barn.cpp
   src/settlement_weather.cpp

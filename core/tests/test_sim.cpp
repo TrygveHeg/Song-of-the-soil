@@ -7116,6 +7116,59 @@ static void test_cold_trip() {
     CHECK(without > 0 && with == 0);
 }
 
+// v0.95: skogen vokser igjen der den er hogd; hoggerne lar ungskogen stå
+static void test_forest_regrowth() {
+    PeopleData d = test_people_data();
+    Valley v = forest_valley(200, 0.3, 12, 31);
+    v.tree_density = GridF(200, 200, 0.5f);
+    const auto vp = share(std::move(v));
+    SettlementParams p = calm_params(12);
+    p.old_age_base = 0.f;
+    Settlement s(vp, d, default_building_types(), 31, p);
+    CHECK(s.start(100, 100));
+    const int store = make_done(s, "lager", 112, 100, 0);
+    const int hut = make_done(s, "tommerhogst", 110, 110, 4);
+    CHECK(store >= 0 && hut >= 0);
+    const int trees0 = count_trees(s.objects());
+    bool books = true, small_felled = false;
+    int sprouted_max = 0, young_max = 0;
+    while (s.tick() < 2 * kTicksPerYear) {
+        s.step();
+        if (s.tick() % 200 == 0) books = books && s.books_ok();
+        for (const Agent& a : s.agents())   // ingen tømmerhogger tar et tre som er for lite
+            if (a.job.kind == JobKind::Fell && s.young_tree(a.job.target)) small_felled = true;
+        if (s.tick() % 500 == 0) {
+            int growing = 0;
+            for (const auto& r : s.regrowth()) growing += r.stage == 1;
+            sprouted_max = std::max(sprouted_max, growing);
+            young_max = std::max(young_max, s.young_trees_in_reach(s.buildings()[hut]));
+        }
+    }
+    // Trær som er felt og har vokst opp igjen til de kan felles: var borte, står nå med full nok størrelse
+    int grown_back = 0, saplings = 0;
+    for (const auto& r : s.regrowth()) saplings += r.stage == 1 && object_size(s.objects()[r.tile]) < p.fell_min_size;
+    for (const auto& r : s.regrowth()) grown_back += r.stage == 1 && object_size(s.objects()[r.tile]) >= p.fell_min_size;
+    std::printf("skog: %d trær -> %d, felt %lld tømmer, høyst %d spirer, %d ungtrær nå, %d store nok igjen, ungskog i rekkevidde høyst %d\n",
+                trees0, count_trees(s.objects()), static_cast<long long>(s.timber_felled()), sprouted_max, saplings, grown_back, young_max);
+    CHECK(books);
+    CHECK(!small_felled);
+    CHECK(sprouted_max > 0 && young_max > 0);
+    CHECK(grown_back > 0);
+    // Lagring: skogen som vokser, kommer med
+    const auto bytes = s.save();
+    std::string err;
+    auto l = Settlement::load(vp, d, default_building_types(), p, bytes.data(), bytes.size(), &err);
+    CHECK(l != nullptr && l->state_hash() == s.state_hash() && l->regrowth().size() == s.regrowth().size());
+    // Uten gjenvekst: ingen stubber
+    SettlementParams q = p;
+    q.regrow = false;
+    Settlement n(vp, d, default_building_types(), 31, q);
+    CHECK(n.start(100, 100));
+    make_done(n, "tommerhogst", 110, 110, 4);
+    for (int t = 0; t < 3000; ++t) n.step();
+    CHECK(n.timber_felled() > 0 && n.regrowth().empty());
+}
+
 // ---- M23: lik, gravplass og gravferd --------------------------------------------------------
 static int count_events(std::vector<Event>& log, EventKind k) {
     int n = 0;
@@ -10453,6 +10506,7 @@ int main() {
     test_explore_job();
     test_packed_food();
     test_cold_trip();
+    test_forest_regrowth();
     test_burial();
     test_corpse_rot();
     test_work_priority();

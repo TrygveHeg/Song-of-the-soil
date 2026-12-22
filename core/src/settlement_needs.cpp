@@ -365,6 +365,7 @@ void Settlement::new_day() {
     predator_day();   // M52
     fish_rack_day();   // M48
     float_day();       // M56
+    forest_day();      // v0.95
     if (day_of_year() == 0) tar_day();   // M49
     old_age_day();
     pair_day();
@@ -518,7 +519,7 @@ bool Settlement::time_to_warm(int id, bool poll) const {
     if (w <= p_.warm_up_at) return true;
     if (p_.eat_far_tiles_per_day <= 0 || (poll && (tick_ + id) % p_.eat_far_poll != 0)) return false;
     const Agent& a = agents_[id];
-    return w <= warm_threshold(id, warm_house(a.x, a.y, house_of(hh)));
+    return w <= warm_threshold(id, warm_house(id, a.x, a.y, house_of(hh)));
 }
 
 // v0.94: rekker varmen turen jobben hun nettopp har valgt gir? Fra der hun står til målet, videre til bygget
@@ -544,7 +545,7 @@ bool Settlement::trip_too_cold(int id) const {
         px = dx;
         py = dy;
     }
-    const Building& h = buildings_[warm_house(px, py, house)];   // hjem, eller nærmeste fyrte hus der turen ender
+    const Building& h = buildings_[warm_house(id, px, py, house)];   // hjem, eller nærmeste fyrte hus der turen ender
     tiles += dist(px, py, h.x + h.w * 0.5f, h.y + h.h * 0.5f);
     const float need = p_.warm_far_margin + tiles / p_.eat_far_tiles_per_day * warmth_loss_per_day(id);
     return needs_[id].warmth < need;
@@ -599,7 +600,7 @@ bool Settlement::job_warm_up(int id) {
     Agent& a = agents_[id];
     const int hh = founders_.people[id].household;
     if (cold() <= 0 || !household_heated(hh)) return false;
-    int house = warm_house(a.x, a.y, house_of(hh));
+    int house = warm_house(id, a.x, a.y, house_of(hh));
     int tile = house >= 0 ? access_tile(buildings_[house], a.x, a.y) : -1;
     if (tile < 0) {   // naboens dør kan ikke nås: hjem
         house = house_of(hh);

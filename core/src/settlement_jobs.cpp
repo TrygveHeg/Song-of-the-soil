@@ -327,7 +327,8 @@ int Settlement::trees_in_reach(const Building& b) const {
     for (int y = y0; y <= y1; ++y)
         for (int x = x0; x <= x1; ++x) {
             const int i = y * cost_.w + x;
-            if (is_tree(objects_[i]) && occupied_[i] < 0 && std::max(std::fabs(x + 0.5f - cx), std::fabs(y + 0.5f - cy)) <= R) ++n;
+            if (is_tree(objects_[i]) && !young_tree(static_cast<int>(i)) && occupied_[i] < 0 &&
+                std::max(std::fabs(x + 0.5f - cx), std::fabs(y + 0.5f - cy)) <= R) ++n;
         }
     return n;
 }
@@ -367,6 +368,7 @@ bool Settlement::job_woodcutter(int id, const Building& wp) {
         for (int x = x0; x <= x1; ++x) {
             int i = y * cost_.w + x;
             if (!is_tree(objects_[i]) || occupied_[i] >= 0 || tree_reserved_.count(i) || tile_unreachable(i)) continue;
+            if (young_tree(i)) continue;   // v0.95: ungskogen får stå
             if (!in_radius(i)) continue;
             float d = dist2(a.x, a.y, i, cost_.w);
             if (best >= 0 && d >= best_d) continue;
@@ -1164,6 +1166,8 @@ void Settlement::finish_work(int id) {
     } else if (j.kind == JobKind::Fell || j.kind == JobKind::Clear) {
         int size = object_size(objects_[j.target]);
         int yield = timber_yield(size);
+        add_stump(j.target, objects_[j.target]);   // v0.95: skogen vokser igjen
+        if (!young_.empty()) young_[j.target] = 0;
         remove_object(static_cast<size_t>(j.target));
         produced_[gi(Good::Timber)] += yield;
         int x = static_cast<int>(std::floor(a.x)), y = static_cast<int>(std::floor(a.y));

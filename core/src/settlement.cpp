@@ -33,6 +33,7 @@ int Settlement::region_at(float x, float y) const {
 bool Settlement::start(int origin_x, int origin_y) {
     const Valley& v = *v_;
     objects_ = v.objects.size() == static_cast<size_t>(v.w) * v.h ? v.objects : Grid<uint8_t>(v.w, v.h, 0);
+    young_.assign(objects_.size(), 0);   // v0.95
     cost_ = sots::build_cost(v, objects_, p_.cost);
     regions_ = label_regions(cost_);
     region_sizes_ = region_sizes(regions_);
@@ -702,6 +703,7 @@ uint64_t valley_fingerprint(const Valley& v) {
 void Settlement::rebase_valley() {
     const Valley& v = *v_;
     objects_ = v.objects.size() == static_cast<size_t>(v.w) * v.h ? v.objects : Grid<uint8_t>(v.w, v.h, 0);
+    rebuild_young();   // v0.95: stubbene på nye trær slippes i forest_day
     for (const Building& b : buildings_) {
         if (b.state == BuildingState::Removed) continue;
         if (b.state == BuildingState::Done)
@@ -1403,6 +1405,7 @@ uint64_t Settlement::state_hash() const {
             if (!p.genome.looks.empty()) mix(p.genome.looks.data(), p.genome.looks.size() * sizeof p.genome.looks[0]);
     }
     for (const FloatGroup& g : floating_) { mix(&g.tile, sizeof g.tile); mix(&g.count, sizeof g.count); }
+    if (!regrow_.empty()) mix(regrow_.data(), regrow_.size() * sizeof regrow_[0]);   // v0.95 (ingen hull: pad_ = 0)
     for (const Household& hh : founders_.households) mix(&hh.burned_until, sizeof hh.burned_until);
     mix(&year_kind_, sizeof year_kind_);
     return h;

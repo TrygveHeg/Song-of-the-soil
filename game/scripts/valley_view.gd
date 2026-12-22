@@ -3085,7 +3085,7 @@ func warnings_text() -> String:
 		if int(b.get("trees_left", -1)) == 0:
 			bare += 1
 	if bare > 0:
-		parts.append("%s no trees left – build a new camp in the forest" % ("A woodcutter's camp has" if bare == 1
+		parts.append("%s no trees left to fell – build a new camp in the forest" % ("A woodcutter's camp has" if bare == 1
 			else "%d woodcutter's camps have" % bare))
 	for e in _events:
 		parts.append(e["text"])
@@ -3181,8 +3181,11 @@ func _update_building_panel() -> void:
 		lines.append_array(graveyard_lines(b))
 	if int(b.get("trees_left", -1)) >= 0:   # v0.94: skogen rundt hogsten
 		var left := int(b["trees_left"])
-		lines.append("Trees in reach: %d%s" % [left, "  – cut down: build a new camp in the forest" if left == 0
-			else "  – running out" if left < TREES_LOW else ""])
+		var young := int(b.get("trees_young", 0))   # v0.95: ungskog som vokser opp
+		lines.append("Trees in reach: %d%s" % [left, ("  – cut down: wait for the young trees or build a new camp" if young > 0
+			else "  – cut down: build a new camp in the forest") if left == 0 else "  – running out" if left < TREES_LOW else ""])
+		if young > 0:
+			lines.append("Young trees growing: %d" % young)
 	if b["quarry"]:
 		var ore: bool = b.get("quarry_good", "stein") == "myrmalm"   # M28: malmgrop
 		lines.append("%s: %d %%" % ["Ore richness" if ore else "Stone richness", roundi(b["quarry_richness"] * 100.0)])
@@ -3372,14 +3375,14 @@ func _draw_carry() -> void:
 				carry_layer.draw_circle(p + Vector2(0.3, -0.1), 0.25, COLOR_GRAIN)
 
 
-## Felte trær: oppdater objektbildet og teksturen
+## Felte trær og ungskog som spirer og vokser (v0.95): oppdater objektbildet og teksturen
 func _apply_object_changes() -> void:
 	var changes := settlement.take_object_changes()
 	if changes.is_empty() or _object_image == null:
 		return
 	var w := _object_image.get_width()
 	for i in changes:
-		_object_image.set_pixel(i % w, i / w, Color(0, 0, 0))
+		_object_image.set_pixel(i % w, i / w, Color(settlement.get_object(i) / 255.0, 0, 0))
 	(objects.texture as ImageTexture).update(_object_image)
 
 

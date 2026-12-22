@@ -107,6 +107,7 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_stock_total"), &SotsSettlement::get_stock_total);
     ClassDB::bind_method(D_METHOD("get_carrying"), &SotsSettlement::get_carrying);
     ClassDB::bind_method(D_METHOD("take_object_changes"), &SotsSettlement::take_object_changes);
+    ClassDB::bind_method(D_METHOD("get_object", "index"), &SotsSettlement::get_object);
     ClassDB::bind_method(D_METHOD("get_stock_totals"), &SotsSettlement::get_stock_totals);
     ClassDB::bind_method(D_METHOD("get_carrying_goods"), &SotsSettlement::get_carrying_goods);
     ClassDB::bind_method(D_METHOD("get_needs"), &SotsSettlement::get_needs);
@@ -1807,6 +1808,7 @@ Array SotsSettlement::get_buildings() const {
         d["quarry_good"] = kGoodKeys[static_cast<int>(t.quarry_good)];   // M28
         d["quarry_richness"] = b.quarry_richness;
         d["trees_left"] = b.state == sots::BuildingState::Done ? sim_->trees_in_reach(b) : -1;   // v0.94
+        d["trees_young"] = b.state == sots::BuildingState::Done ? sim_->young_trees_in_reach(b) : -1;   // v0.95
         d["quarry_capacity"] = t.quarry ? t.stack_capacity : 0;
         d["meadow"] = t.meadow;   // M9
         d["cows"] = b.cows;
@@ -2460,6 +2462,12 @@ PackedInt32Array SotsSettlement::take_object_changes() {
     if (!ready()) return a;
     for (int i : sim_->take_object_changes()) a.push_back(i);
     return a;
+}
+
+// v0.95: objektet i ruta (type << 4 | størrelse), for ruter som har endret seg (ungskog vokser)
+int SotsSettlement::get_object(int i) const {
+    if (!ready() || i < 0 || static_cast<size_t>(i) >= sim_->objects().size()) return 0;
+    return sim_->objects()[static_cast<size_t>(i)];
 }
 
 }  // namespace godot

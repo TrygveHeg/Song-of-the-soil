@@ -191,11 +191,12 @@ bool Settlement::household_heated(int household) const {
 }
 
 bool Settlement::house_warm(const Building& b) const {
+    if (types_[b.type].radius > 0) return b.state == BuildingState::Done;   // v0.95: koia på hogsten fyres med kvist
     return b.firewood > 0 || (b.last_burn_tick >= 0 && tick_ - b.last_burn_tick <= static_cast<int64_t>(ticks_per_day()));
 }
 
 // v0.94: bygdefolk slipper hverandre inn for å varme seg: nærmeste ferdige, fyrte hus (lik avstand: lavest id)
-int Settlement::warm_house(float x, float y, int own) const {
+int Settlement::warm_house(int id, float x, float y, int own) const {
     int best = own;
     float best_d = 0;
     if (own >= 0) {
@@ -203,8 +204,10 @@ int Settlement::warm_house(float x, float y, int own) const {
         const float dx = b.x + b.w * 0.5f - x, dy = b.y + b.h * 0.5f - y;
         best_d = dx * dx + dy * dy;
     }
+    const int camp = id >= 0 ? workplace_[id] : -1;   // v0.95: tømmerhoggerne varmer seg i koia på hogsten
     for (const Building& b : buildings_) {
-        if (b.state != BuildingState::Done || types_[b.type].housing <= 0 || b.id == own || !house_warm(b)) continue;
+        const bool koie = b.id == camp && types_[b.type].radius > 0;
+        if (b.state != BuildingState::Done || (types_[b.type].housing <= 0 && !koie) || b.id == own || !house_warm(b)) continue;
         const float dx = b.x + b.w * 0.5f - x, dy = b.y + b.h * 0.5f - y, d = dx * dx + dy * dy;
         if (best < 0 || d < best_d) { best = b.id; best_d = d; }
     }

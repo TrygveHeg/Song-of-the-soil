@@ -440,6 +440,10 @@ struct SettlementParams {
     double look_mutation = 0.002;      // M58: per allel ved fødsel (± 0,25)
     // M52: rovdyr
     bool predators = true;             // av i testenes no_needs_params og barn_params
+    // v0.95: skogen vokser igjen. Stubben spirer etter regrow_sprout_days + 0…regrow_sprout_spread dager, treet vokser ett
+    // trinn per regrow_grow_days; tømmerhoggerne feller bare trær fra fell_min_size (rydding av tomter tar alt)
+    bool regrow = true;
+    int regrow_sprout_days = 180, regrow_sprout_spread = 90, regrow_grow_days = 60, fell_min_size = 6;
     float predator_summer = 0.02f, predator_winter = 0.003f;   // angrep per dag × trykk × (1 − vern)
     float guard_milkmaid = 0.3f, guard_dog = 0.4f, guard_trap = 0.3f, guard_home = 0.3f, guard_max = 0.9f;   // home: folk nær fjøset
     int wolf_trap_reach = 80, wolf_winter_reach = 30;
@@ -1183,7 +1187,8 @@ private:
     bool time_to_warm(int id, bool poll = false) const;  // v0.94: kald nok til å gå hjem nå (huset er fyrt)
     bool job_warm_up(int id);                         // Varm deg: gå til døra i nærmeste fyrte hus; false om ikke fyrt hjem
     bool house_warm(const Building& b) const;         // v0.94: ferdig hus med ved eller som brant siste dag
-    int warm_house(float x, float y, int own) const;  // v0.94: nærmeste fyrte hus (også naboens), ellers eget (own)
+    int warm_house(int id, float x, float y, int own) const;  // v0.94: nærmeste fyrte hus (også naboens, v0.95: koia på
+                                                      // egen tømmerhogst), ellers eget (own)
     bool trip_too_cold(int id) const;                 // v0.94: varmen rekker ikke turen den valgte jobben gir
     bool job_needs(int id);                           // Spis eller Varm deg; false om ingen
     std::pair<int, Good> food_store(float x, float y) const;   // M9: nærmeste lager med korn eller ost (-1 om ingen)
@@ -1259,6 +1264,13 @@ private:
     bool job_woodcutter(int id, const Building& wp);
 public:
     int trees_in_reach(const Building& b) const;      // v0.94: trær tømmerhogsten kan felle (radius, ikke på tomter); -1 = ingen hogst
+    int young_trees_in_reach(const Building& b) const;   // v0.95: stubber og ungskog som ikke kan felles ennå
+    // v0.95: skogen vokser igjen (settlement_forest.cpp)
+    struct Regrow { int32_t tile = -1, day = 0; uint8_t kind = 0, stage = 0, max_size = 0, pad_ = 0; };   // stage 0 stubbe, 1 vokser
+    const std::vector<Regrow>& regrowth() const { return regrow_; }
+    int day_number() const;                           // dager siden tick 0
+    void forest_day();                                // i new_day: stubber spirer, ungskogen vokser
+    bool young_tree(int tile) const { return !young_.empty() && young_[tile] != 0; }   // ungskog: hoggerne lar den stå
 private:
     bool job_labourer(int id, bool only_high);                        // arbeidsfolk: bære til tomt → bygge → rydde → stokker til lager
     bool site_open(const Building& b) const;
@@ -1342,6 +1354,12 @@ private:
     bool yule_ale_ = false, yule_poor_ = false;      // M55: juleølet er brygget / fattig jul i år (lagres)
     int feast_year_ = -1;                    // M55: året slåttegildet ble holdt (lagres)
     std::vector<FloatGroup> floating_;       // M56: stokker i elva (lagres, hashes)
+    std::vector<Regrow> regrow_;             // v0.95: stubber og ungskog (lagres, hashes)
+    std::vector<uint8_t> young_;             // v0.95: 1 = ungskog som ikke kan felles ennå (avledet av regrow_)
+    void rebuild_young();
+    bool regrow_ok(int tile) const;
+    void add_stump(int tile, uint8_t old_object);     // et tre er felt eller ryddet
+    void seed_regrowth_from_valley();                 // eldre lagringer: skogen som er borte, vokser til
     bool float_season_ = false;              // M56: fløtingstid i dag (lagres, hashes)
     bool float_forced_ = false, float_force_on_ = false;   // M56: testene styrer fløtingstida
     int float_arrived_ = 0, float_lost_ = 0; // M56: i denne fløtingstida (lagres)
