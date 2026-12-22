@@ -544,6 +544,7 @@ World generate(const GenParams& p) {
 
     // ---- 6–10. Jordsmonn, vegetasjon, geologi, fiske, regioner, startsteder ----
     detail::finish_world(wd, rng, nz, F, wd.lofoten ? &chain : nullptr, lof_y);
+    place_towns(wd);   // M62: egen generator, sist
     return wd;
 }
 

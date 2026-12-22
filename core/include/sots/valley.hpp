@@ -77,6 +77,11 @@ struct Valley {
 
     std::vector<DepositSite> deposits;
     std::vector<RiverEntry> river_entries;
+
+    // M62: landeveien gjennom dalen (rute-indekser, også over elv og innsjø: bru) og veiene til tettstedene. Hører
+    // ikke til valley_fingerprint: eldre bygder får veien lagt på ledige ruter ved lasting
+    std::vector<int> road;
+    std::vector<TownLink> links;
 };
 
 // M17: naturfarer (stup over release_max_slope holder ikke på snøen). Flom: elver med vannføring ≥ flood_min_flow og innsjøer stiger rise meter (elv: min–max etter

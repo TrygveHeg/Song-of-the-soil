@@ -802,6 +802,7 @@ static SettlementParams no_needs_params() {
     p.sickness = false;   // M51: syke arbeider ikke
     p.predators = false;  // M52
     p.holidays = false;   // M55: fridager stopper arbeidet
+    p.tracks = false;   // M60: stiene endrer hvor lenge turene tar; de har egne tester
     return p;
 }
 
@@ -3479,6 +3480,7 @@ static void test_quarry_stack_drains() {
     SettlementParams p;
     p.start_goods = {0, 0, 0, 0};
     p.hunger_days = 100000;
+    p.tracks = false;
     Settlement s(std::make_shared<const Valley>(valley42()), d, 42, p);
     CHECK(s.start(500, 500));
     s.command_demolish(0);  // ingen lager mens stakken fylles
@@ -3835,7 +3837,7 @@ static void test_weather_streaks() {
 // ---- M10: gras og hesjer ----------------------------------------------------------------
 static void test_rack_type() {
     const auto& g = default_goods();
-    CHECK(g.size() == 25 && kGoodCount == 25);   // M14: fisk, M26: mel, M27: bord, M28: myrmalm og jern, M29: kjøtt, M30: lin og klær sist
+    CHECK(g.size() == 27 && kGoodCount == 27);   // M14: fisk, M26: mel, M27: bord, M28: myrmalm og jern, M29: kjøtt, M30: lin og klær sist
     CHECK(g[gi(Good::Grass)].id == "gras" && g[6].name == "Grass" && g[6].weight == 2 && g[6].carry == 4);
     const auto& t = default_building_types();
     CHECK(t.size() == 34);   // M29: jegerbu, M30: linåker og vevstue sist; M12: seter etter hesja, M13: bro etter setra, M14: fiskebu, M19: voller, M26: kvernhus, M27: sagbruk, M28: malmgrop og blesterovn sist
@@ -4933,7 +4935,7 @@ static void test_grief() {
 // ---- M14 oppgave 1: varen fisk som mat ----------------------------------------------------
 static void test_fish_good() {
     const auto& g = default_goods();
-    CHECK(g.size() == 25 && g[gi(Good::Fish)].id == "fisk" && g[7].name == "Fish" && g[7].weight == 1 && g[7].carry == 4);
+    CHECK(g.size() == 27 && g[gi(Good::Fish)].id == "fisk" && g[7].name == "Fish" && g[7].weight == 1 && g[7].carry == 4);
 }
 
 // Bare fisk i bygda: ingen sulter i hjel, fisken spises
@@ -7690,7 +7692,7 @@ static void test_home() {
     p.start_goods = {60, 40, 900};
     Settlement s(vp, d, default_building_types(), 7, p);
     CHECK(s.start(80, 80));
-    CHECK(s.goods().size() == 25 && s.goods()[gi(Good::Stove)].id == "ovn" && s.goods()[gi(Good::Mower)].value == 50.f);
+    CHECK(s.goods().size() == 27 && s.goods()[gi(Good::Stove)].id == "ovn" && s.goods()[gi(Good::Mower)].value == 50.f);
     const int k = s.type_index("vaningshus");
     CHECK(k == 33 && s.building_types()[k].fine && s.building_types()[k].housing > 0);
     // Bord: våningshuset er alltid bordkledd, kirka og handelsbua trenger bord
@@ -10447,6 +10449,7 @@ static void test_disaster() {
     };
     {   // Farsotten: farsott i 90 dager, smitter mer og er verre
         SettlementParams p;
+        p.tracks = false;
         auto s = strike(0, p);
         bool ev = false;
         for (const Event& e : s->take_events()) ev |= e.kind == EventKind::Disaster && e.a == 0;
@@ -10517,6 +10520,231 @@ static void test_disaster() {
         CHECK(l != nullptr && l->disaster_struck_kind() == 2 && l->disaster_struck_tick() == s->disaster_struck_tick() &&
               l->state_hash() == s->state_hash());
     }
+}
+
+// ---- M60–M62: stier, veier, kløv og vogn, og tettstedene --------------------------------------
+static int count_track(const Settlement& s, int level) {
+    int n = 0;
+    for (uint8_t t : s.tracks().d) n += t == level;
+    return n;
+}
+
+static void test_m60_tracks() {
+    PeopleData d = test_people_data();
+    // Folk som går på jobb, sliter opp stier; uten regelen blir det ingen
+    for (const bool on : {true, false}) {
+        SettlementParams p = calm_params(20);
+        p.tracks = on;
+        p.start_goods = {20, 40, 200};
+        Settlement s(share(forest_valley(160, 0.15, 4, 3)), d, default_building_types(), 5, p);
+        CHECK(s.start(80, 80));
+        CHECK(make_done(s, "lager", 84, 90, 0) >= 0);
+        s.debug_drop_timber(115, 84, 90);
+        for (int k = 0; k < 66 * 60; ++k) s.step();
+        if (on) std::printf("stier: %d ruter tråkk og %d ruter sti etter 60 dager\n", count_track(s, kTrackTrodden), count_track(s, kTrackPath));
+        CHECK(on ? count_track(s, kTrackPath) > 5 : count_track(s, kTrackPath) + count_track(s, kTrackTrodden) == 0);
+        CHECK(s.books_ok());
+    }
+    // Stien er billigere, gror igjen når ingen går der, og folk går en omvei for å følge veien
+    SettlementParams p = calm_params(10);
+    Settlement s(share(make_test_valley(160, 160)), d, default_building_types(), 5, p);
+    CHECK(s.start(80, 80));
+    const float plain = s.cost()(20, 20);
+    s.debug_set_track(20, 20, kTrackPath);
+    s.debug_set_track(21, 20, kTrackTrodden);
+    CHECK(s.cost()(20, 20) < s.cost()(21, 20) && s.cost()(21, 20) < plain);
+    for (int k = 0; k < 66 * 130; ++k) s.step();
+    CHECK(s.track_at(20, 20) == kTrackNone && s.track_at(21, 20) == kTrackNone && s.cost()(20, 20) == plain);
+    // Veien: 60 ruter i luftlinje over eng (kostnad 1,1), eller 72 ruter langs veien (0,5)
+    for (int y = 100; y <= 106; ++y) { s.debug_set_track(40, y, kTrackRoad); s.debug_set_track(100, y, kTrackRoad); }
+    for (int x = 40; x <= 100; ++x) s.debug_set_track(x, 106, kTrackRoad);
+    CHECK(s.road_tiles() == 73 && s.cost()(70, 106) == p.road_cost);
+    const auto route = s.road_route(40, 100, 100, 100);
+    int on_road = 0;
+    for (int i : route) on_road += s.track_at(i % 160, i / 160) == kTrackRoad;
+    CHECK(!route.empty() && on_road == static_cast<int>(route.size()));
+    CHECK(s.road_work(route) == 0);
+    // Ingen tomt på veien; fjernet vei blir sti
+    CHECK(!s.can_place(s.type_index("tommerhus"), 60, 105) && s.can_place(s.type_index("tommerhus"), 60, 110));
+    s.command_remove_road(40, 106, 61, 1);
+    s.step();
+    CHECK(s.track_at(70, 106) == kTrackPath && s.track_at(40, 103) == kTrackRoad);
+}
+
+static void test_m61_roads() {
+    PeopleData d = test_people_data();
+    const auto vp = share(forest_valley(160, 0.15, 4, 3));
+    SettlementParams p = calm_params(20);
+    p.tracks = true;
+    p.start_goods = {80, 40, 900};
+    Settlement s(vp, d, default_building_types(), 5, p);
+    CHECK(s.start(80, 80));
+    const auto route = s.road_route(60, 95, 110, 95);
+    CHECK(route.size() >= 51);
+    s.command_build_road(route);
+    s.step();
+    CHECK(s.road_plan().size() == route.size());
+    bool done = false, books = true, saved = false;
+    int ticks = 0;
+    for (; ticks < 66 * 120 && !done; ++ticks) {
+        s.step();
+        books = books && s.books_ok();
+        for (const Event& e : s.take_events()) done = done || (e.kind == EventKind::RoadDone && e.a == static_cast<int>(route.size()));
+        if (!saved && s.road_plan().size() < route.size() / 2) {   // midt i arbeidet: lagret og lastet er likt, og fortsetter likt
+            saved = true;
+            const auto bytes = s.save();
+            std::string err;
+            auto l = Settlement::load(vp, d, default_building_types(), p, bytes.data(), bytes.size(), &err);
+            CHECK(l != nullptr && l->state_hash() == s.state_hash());
+            if (l) {
+                for (int k = 0; k < 300; ++k) { s.step(); l->step(); }
+                CHECK(l->state_hash() == s.state_hash());
+            }
+        }
+    }
+    std::printf("vei: %zu ruter bygd på %d dager\n", route.size(), ticks / 66);
+    CHECK(done && books && saved && s.road_plan().empty());
+    bool all = true;
+    for (int i : route) all = all && s.track_at(i % 160, i / 160) == kTrackRoad;
+    CHECK(all && s.road_component(60.5f, 95.5f, 1) >= 0 && s.road_component(60.5f, 95.5f, 1) == s.road_component(110.5f, 95.5f, 1));
+
+    // Redskapen: ingen hest eller ingen sal → bæres; kløvsal over alt; vogn bare når begge endene har samme vei
+    const float x0 = 61, y0 = 96, x1 = 109, y1 = 96;
+    const int base = s.goods()[gi(Good::Timber)].carry;
+    int store = -1;
+    for (const Building& b : s.buildings()) if (b.state == BuildingState::Done && s.building_types()[b.type].capacity_per_tile > 0) store = b.id;
+    CHECK(store >= 0);
+    s.debug_add(store, Good::Cart, 1);
+    s.debug_add(store, Good::PackSaddle, 1);
+    CHECK(s.haul_for(Good::Timber, x0, y0, x1, y1).vehicle == kVehicleNone);
+    const int stall = make_done(s, "stall", 80, 110, 0);
+    CHECK(stall >= 0);
+    s.command_buy_cow(stall);
+    s.command_buy_cow(stall);
+    s.step();
+    CHECK(s.animals_total(Animal::Horse) == 2);
+    s.debug_set_hay(stall, 40);
+    const auto cart = s.haul_for(Good::Timber, x0, y0, x1, y1), pack = s.haul_for(Good::Timber, x0, 30, x1, y1);
+    CHECK(cart.vehicle == kVehicleCart && cart.carry == base * p.cart_carry);
+    CHECK(pack.vehicle == kVehiclePack && pack.carry == base * p.pack_carry);
+    // En haug stokker ved veien kjøres til lageret ved den andre enden
+    const int depot = make_done(s, "lager", 106, 97, 0);
+    CHECK(depot >= 0);
+    s.debug_drop_timber(62, 97, 40);
+    int most = 0;
+    books = true;
+    for (int k = 0; k < 66 * 40; ++k) {
+        s.step();
+        books = books && s.books_ok() && s.vehicles_in_use(kVehicleCart) <= 1 && s.vehicles_in_use(kVehiclePack) <= 1;
+        for (const Agent& a : s.agents()) if (a.job.vehicle != kVehicleNone) most = std::max(most, a.carry);
+    }
+    std::printf("vogn: største lass %d stokker\n", most);
+    CHECK(books && most > base);
+}
+
+static Valley market_valley() {
+    Valley v = make_test_valley(160, 160);
+    TownLink l;
+    l.town = 4;
+    l.info.name = "Testheim";
+    l.info.wants = 1u << gi(Good::Grain);
+    l.info.makes = 1u << gi(Good::Iron);
+    l.info.services = kServicePost | kServiceDoctor;
+    l.cost = 20;
+    l.exit_x = 1.f;
+    l.exit_y = 0.5f;
+    v.links.push_back(l);
+    return v;
+}
+
+static void test_m62_market() {
+    PeopleData d = test_people_data();
+    const auto vp = share(market_valley());
+    SettlementParams p = calm_params(10);
+    p.start_goods = {60, 40, 900};
+    Settlement s(vp, d, default_building_types(), 5, p);
+    CHECK(s.start(80, 80));
+    const int k = s.type_index("handelsbu");
+    CHECK(!s.trade_ok(k, 90, 90));   // ingen vei ennå
+    for (int x = 85; x < 160; ++x) s.debug_set_track(x, 95, kTrackRoad);
+    CHECK(s.trade_ok(k, 90, 96) && !s.trade_ok(k, 90, 110));
+    CHECK(s.trade_partner(false) == 0 && s.trade_partner(true) == -1);
+    s.command_place(k, 90, 96);
+    s.step();
+    const int post = s.building_at(90, 96);
+    CHECK(post >= 0);
+    if (post < 0) return;
+    s.debug_finish_building(post);
+    CHECK(s.trade_post_of(false) == post && s.trade_post_of(true) < 0 && s.market_road());
+    CHECK(std::abs(s.trade_sell_price(Good::Grain, s.price_link()) - 0.4f * p.town_wants) < 1e-4f);
+    CHECK(s.market_capacity() == p.market_foot);
+    s.command_set_trade(gi(Good::Grain), kTradeSell, 400);
+    int trips = 0, sold = 0;
+    bool books = true, compared = false, starved = false;
+    for (int t = 0; t < 66 * 90; ++t) {
+        s.step();
+        books = books && s.books_ok();
+        for (const Event& e : s.take_events()) if (e.kind == EventKind::MarketTrip) { ++trips; sold += e.a; }
+        const int who = s.market_traveller();
+        if (who >= 0 && !compared && s.agents()[who].job.stage == 2) {   // lagring midt i reisen
+            compared = true;
+            const auto bytes = s.save();
+            std::string err;
+            auto l = Settlement::load(vp, d, default_building_types(), p, bytes.data(), bytes.size(), &err);
+            CHECK(l != nullptr && l->state_hash() == s.state_hash());
+            if (l) {
+                for (int q = 0; q < 300; ++q) { s.step(); l->step(); }
+                CHECK(l->state_hash() == s.state_hash());
+            }
+        }
+        for (const Person& pr : s.people()) starved = starved || pr.dead;
+    }
+    std::printf("tettsted: %d turer, %d korn solgt, forhold %.2f\n", trips, sold, s.trade_relation());
+    CHECK(books && compared && !starved && trips >= 2 && sold == trips * p.market_foot);
+    CHECK(s.town_services() == (kServicePost | kServiceDoctor) && mood_part(s, 0, MoodReason::News) == p.mood_news);
+    // Hest og vogn gir større lass
+    int store = -1;
+    for (const Building& b : s.buildings()) if (b.state == BuildingState::Done && s.building_types()[b.type].capacity_per_tile > 0) store = b.id;
+    const int stall = make_done(s, "stall", 80, 110, 0);
+    s.command_buy_cow(stall);
+    s.command_buy_cow(stall);
+    s.step();
+    CHECK(s.animals_total(Animal::Horse) == 2);
+    s.debug_add(store, Good::Cart, 1);
+    s.debug_add(store, Good::PackSaddle, 1);
+    CHECK(s.market_capacity() == p.market_foot + p.market_cart + p.market_pack);
+}
+
+static void test_m62_towns() {
+    GenParams gp;
+    gp.seed = 42;
+    const World a = generate(gp), b = generate(gp);
+    CHECK(a.towns.size() >= 20 && a.towns.size() == b.towns.size() && !a.roads.empty() && !a.sea_lanes.empty());
+    bool same = a.towns.size() == b.towns.size();
+    for (size_t i = 0; same && i < a.towns.size(); ++i)
+        same = a.towns[i].x == b.towns[i].x && a.towns[i].y == b.towns[i].y && a.towns[i].name == b.towns[i].name && a.towns[i].wants == b.towns[i].wants;
+    CHECK(same && a.road.d == b.road.d);
+    int admin[4] = {0, 0, 0, 0};
+    for (const Town& t : a.towns) {
+        CHECK(a.land(t.x, t.y) && (t.wants & t.makes) == 0 && !t.name.empty());
+        if (t.kind == kTownAdmin) ++admin[t.region];
+        for (const StartSite& st : a.starts) CHECK(std::max(std::abs(st.x - t.x), std::abs(st.y - t.y)) >= 6);
+    }
+    CHECK(admin[1] == 1 && admin[2] == 1 && admin[3] == 1);
+    int road_start = -1;
+    for (size_t i = 0; i < a.starts.size(); ++i) {
+        const auto links = town_links(a, a.starts[i].x, a.starts[i].y);
+        CHECK(!links.empty());
+        for (const TownLink& l : links) if (l.road) road_start = static_cast<int>(i);
+    }
+    CHECK(road_start >= 0);
+    if (road_start < 0) return;
+    // Landeveien går fra kant til kant i dalen
+    const Valley v = generate_valley(a, a.starts[road_start].x, a.starts[road_start].y);
+    int edge = 0;
+    for (int i : v.road) edge += i % v.w == 0 || i / v.w == 0 || i % v.w == v.w - 1 || i / v.w == v.h - 1;
+    std::printf("tettsteder: %zu, landevei i startdal %d: %zu ruter, %d på kanten\n", a.towns.size(), road_start, v.road.size(), edge);
+    CHECK(v.road.size() > 500 && edge >= 2 && !v.links.empty());
 }
 
 int main() {
@@ -10822,6 +11050,10 @@ int main() {
     test_buy_cow_needs_grain();
     test_flood_guard();
     test_avalanche_guard();
+    test_m60_tracks();
+    test_m61_roads();
+    test_m62_market();
+    test_m62_towns();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;

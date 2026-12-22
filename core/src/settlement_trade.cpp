@@ -16,6 +16,12 @@ bool Settlement::trade_ok(int type, int x, int y, int w, int h) const {
     for (int yy = y - r; yy < y + h + r; ++yy)
         for (int xx = x - r; xx < x + w + r; ++xx)
             if (v_->ocean.inside(xx, yy) && v_->ocean(xx, yy)) return true;
+    // M62: i innlandet ved en vei, når det finnes et tettsted å reise til
+    if (trade_partner(false) < 0) return false;
+    const int q = p_.trade_road_reach;
+    for (int yy = y - q; yy < y + h + q; ++yy)
+        for (int xx = x - q; xx < x + w + q; ++xx)
+            if (track_at(xx, yy) == kTrackRoad) return true;
     return false;
 }
 
@@ -25,12 +31,12 @@ int Settlement::trade_post() const {
     return -1;
 }
 
-float Settlement::trade_sell_price(Good g) const {
-    return goods_[gi(g)].value * (p_.trade_sell_base + p_.trade_sell_gain * trade_relation_);
+float Settlement::trade_sell_price(Good g, const TownLink* l) const {
+    return town_price(g, true, l) * goods_[gi(g)].value * (p_.trade_sell_base + p_.trade_sell_gain * trade_relation_);
 }
 
-float Settlement::trade_buy_price(Good g) const {
-    return goods_[gi(g)].value * (p_.trade_buy_base - p_.trade_buy_gain * trade_relation_);
+float Settlement::trade_buy_price(Good g, const TownLink* l) const {
+    return town_price(g, false, l) * goods_[gi(g)].value * (p_.trade_buy_base - p_.trade_buy_gain * trade_relation_);
 }
 
 bool Settlement::trade_season(int day) const {
@@ -49,34 +55,38 @@ int Settlement::next_merchant_day() const {
 void Settlement::trade_day() {
     const int d = day_of_year();
     if (!trade_season(d) || (d - p_.trade_season_start) % p_.trade_every_days != 0) return;
-    if (trade_post() < 0) return;
+    if (trade_post_of(true) < 0) return;
     merchant_visit();
 }
 
-void Settlement::merchant_visit() {
-    maybe_epidemic();   // M51
-    const Building& post = buildings_[trade_post()];
-    int sold = 0, bought = 0;
+// Det som er over nivået, så mye som får plass. Gir antallet og verdien (for forholdet).
+std::pair<int, float> Settlement::sell_surplus(int capacity, const TownLink* l) {
+    int sold = 0, left = capacity;
     float value = 0;
-    int left = p_.trade_capacity;
-    for (int k = 0; k < kGoodCount && left > 0; ++k) {   // selg: det som er over nivået
+    for (int k = 0; k < kGoodCount && left > 0; ++k) {
         if (trade_mode_[k] != kTradeSell) continue;
         const Good g = static_cast<Good>(k);
         const int64_t surplus = stock_in_stores(g) - trade_level_[k];
         if (surplus <= 0) continue;
         const int n = take_from_stores(g, static_cast<int>(std::min<int64_t>(surplus, left)));
-        trade_credit_ += n * trade_sell_price(g);
-        trade_income_ += n * trade_sell_price(g);   // v0.99: statistikken
+        trade_credit_ += n * trade_sell_price(g, l);
+        trade_income_ += n * trade_sell_price(g, l);   // v0.99: statistikken
         sold_[k] += n;
         value += n * goods_[k].value;
         sold += n;
         left -= n;
     }
-    left = p_.trade_capacity;
-    for (int k = 0; k < kGoodCount && left > 0; ++k) {   // kjøp: opp til nivået, så langt pengene rekker
+    return {sold, value};
+}
+
+// Opp til nivået, så langt pengene rekker
+std::pair<int, float> Settlement::buy_wanted(int capacity, const Building& post, const TownLink* l) {
+    int bought = 0, left = capacity;
+    float value = 0;
+    for (int k = 0; k < kGoodCount && left > 0; ++k) {
         if (trade_mode_[k] != kTradeBuy) continue;
         const Good g = static_cast<Good>(k);
-        const float price = trade_buy_price(g);
+        const float price = trade_buy_price(g, l);
         const int64_t need = trade_level_[k] - stock_in_stores(g);
         const int afford = price > 0 ? static_cast<int>(std::floor(trade_credit_ / price + 1e-4f)) : left;
         const int n = static_cast<int>(std::min<int64_t>({need, static_cast<int64_t>(left), static_cast<int64_t>(afford)}));
@@ -89,7 +99,25 @@ void Settlement::merchant_visit() {
         bought += n;
         left -= n;
     }
-    trade_relation_ = std::min(100.f, trade_relation_ + value * p_.trade_relation_gain);
+    return {bought, value};
+}
+
+void Settlement::grow_relation(float value) {
+    const float court = (town_services() & kServiceCourt) ? p_.court_gain : 1.f;   // M62: avtalene tinglyses
+    trade_relation_ = std::min(100.f, trade_relation_ + value * p_.trade_relation_gain * court);
+}
+
+// Skipet ved handelsbua: M39 kjøpmannen, M62 dampskipet fra havnebyen spilleren handler med
+void Settlement::merchant_visit() {
+    maybe_epidemic();   // M51
+    int post = trade_post_of(true);
+    if (post < 0) post = trade_post();
+    const int k = trade_partner(true);
+    const TownLink* l = k >= 0 ? &v_->links[k] : nullptr;
+    const auto [sold, sold_value] = sell_surplus(p_.trade_capacity, l);
+    const auto [bought, bought_value] = buy_wanted(p_.trade_capacity, buildings_[post], l);
+    grow_relation(sold_value + bought_value);
+    note_town(l);
     ++trade_visits_;
     events_.push_back({tick_, EventKind::MerchantCame, sold, bought});
     deliver_horses();   // M42

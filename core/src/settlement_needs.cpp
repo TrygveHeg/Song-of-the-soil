@@ -59,6 +59,7 @@ std::vector<MoodPart> Settlement::mood_parts(int id) const {
     if (rot > 0) out.push_back({MoodReason::Corpses, -rot});
     politics_mood(id, out);   // M40: kirke og bygdelov
     home_mood(id, out);       // M42: vinduer, røyk og fint hus
+    if (town_services() & kServicePost) out.push_back({MoodReason::News, p_.mood_news});   // M62
     if (founders_.households[founders_.people[id].household].burned_until > tick_)   // M47: huset brant
         out.push_back({MoodReason::Fire, p_.mood_fire});
     if (founders_.people[id].kaar) {   // M54: kår
@@ -383,6 +384,8 @@ void Settlement::new_day() {
     hunt_day();    // M29
     clothes_day(); // M30
     trade_day();   // M39
+    track_day();   // M60
+    vehicle_day(); // M61
     ting_day();    // M40
     school_day();  // M45
     skills_day();  // M53
@@ -410,7 +413,7 @@ void Settlement::update_needs() {
         Needs& n = needs_[id];
         Agent& a = agents_[id];
         if (a.need_cooldown > 0) --a.need_cooldown;
-        if (away(static_cast<int>(id))) continue;   // M37: på langtur lever han av det han finner
+        if (away(static_cast<int>(id)) || on_market_trip(static_cast<int>(id))) continue;   // M62: handelsreisen har alt med   // M37: på langtur lever han av det han finner
         const bool child = life_age(static_cast<int>(id)) < p_.work_age_min;
         n.hunger = std::min(1.f, n.hunger + hunger_rate(static_cast<int>(id)));
         if (n.packed > 0 && n.hunger >= p_.pack_eat_at) {   // v0.93: niste (allerede ført som spist)

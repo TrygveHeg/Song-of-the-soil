@@ -98,6 +98,9 @@ void Settlement::release_job(Agent& a) {
         case JobKind::Clear:
             tree_reserved_.erase(j.target);
             break;
+        case JobKind::BuildRoad:   // M61
+            road_reserved_.erase(j.target);
+            break;
         case JobKind::Deliver:
             if (j.dest_building >= 0) buildings_[j.dest_building].stock_reserved_in -= j.amount;
             break;
@@ -273,6 +276,9 @@ void Settlement::job_failed(int id) {
             break;
         case JobKind::Mourn:
             needs_[id].mourn_for = -1;
+            break;
+        case JobKind::Market:   // M62: kommer ikke fram – prøv igjen om noen dager
+            market_next_ = day_number() + 5;
             break;
         case JobKind::Explore:   // M22: målet kan ikke nås – velg et annet neste gang
             if (j.dest_building >= 0 && j.dest_building < static_cast<int>(explore_blocked_.size()))
@@ -548,10 +554,12 @@ bool Settlement::job_supply(int id) {
             const int missing = best_good == Good::Stone    ? cost_stone(site) - site.stone_delivered - site.stone_reserved
                               : best_good == Good::Planks ? cost_planks(site) - site.planks_delivered - site.planks_reserved
                                                           : cost_timber(site) - site.timber_delivered - site.timber_reserved;
-            const int n = std::min({carry_of(best_good), missing, st.stock[k] - st.stock_reserved_out[k]});   // M57: slede
+            const Haul haul = haul_for(best_good, st.x + st.w * 0.5f, st.y + st.h * 0.5f, site.x + site.w * 0.5f, site.y + site.h * 0.5f);   // M61
+            const int n = std::min({haul.carry, missing, st.stock[k] - st.stock_reserved_out[k]});   // M57: slede
             st.stock_reserved_out[k] += n;
             (best_good == Good::Stone ? site.stone_reserved : best_good == Good::Planks ? site.planks_reserved : site.timber_reserved) += n;
             a.job = Job{JobKind::HaulToSite, best_tile, store, best, 0, 0, n, best_good};
+            if (n > goods_[k].carry) a.job.vehicle = haul.vehicle;
             request_path(id, best_tile);
             return true;
         }
@@ -698,8 +706,8 @@ bool Settlement::try_work(int id, WorkKind w) {
         case WorkKind::Firewood: return season != Season::Spring && season != Season::Summer && job_firewood_house(id);
         case WorkKind::Field: return job_from_field(id);
         case WorkKind::Hay: return season != Season::Winter && job_from_rack(id);
-        case WorkKind::Supply: return job_supply(id);
-        case WorkKind::Build: return job_build(id) || job_install(id) || job_refit(id);   // M42: glass og ovn; v0.86: ombygging
+        case WorkKind::Supply: return job_market(id) || job_supply(id);   // M62: turen til tettstedet
+        case WorkKind::Build: return job_build(id) || job_install(id) || job_refit(id) || job_road(id);   // M42: glass og ovn; v0.86: ombygging
         case WorkKind::Repair: return job_repair(id);
         case WorkKind::Clear: return job_clear(id);
         case WorkKind::Haul: return job_haul(id);
@@ -755,9 +763,22 @@ void Settlement::arrive(int id) {
             if (g == ground_.end()) { end_job(id); return; }
             a.carry = 1;
             a.carry_good = Good::Timber;
-            if (--g->second <= 0) ground_.erase(g);
+            Haul haul;
+            if (g->second > 1) {   // M61: med hest tas flere stokker fra samme haug
+                const int s = nearest_store(a.x, a.y, Good::Timber, goods_[gi(Good::Timber)].weight, false);
+                const auto rr = ground_reserved_.find(j.target);
+                const int others = rr == ground_reserved_.end() ? 0 : rr->second;
+                if (s >= 0) {
+                    const Building& st = buildings_[s];
+                    haul = haul_for(Good::Timber, a.x, a.y, st.x + st.w * 0.5f, st.y + st.h * 0.5f);
+                    const int room = store_free(st) / std::max(1, goods_[gi(Good::Timber)].weight);
+                    if (haul.vehicle != kVehicleNone) a.carry = std::max(1, std::min({haul.carry, g->second - others, room}));
+                }
+            }
+            if ((g->second -= a.carry) <= 0) ground_.erase(g);
             j = Job{};
-            if (!job_deliver(id)) end_job(id);
+            if (!job_deliver(id)) { end_job(id); return; }
+            if (a.carry > 1) a.job.vehicle = haul.vehicle;
             return;
         }
         case JobKind::FightFire:   // M47
@@ -765,6 +786,16 @@ void Settlement::arrive(int id) {
             return;
         case JobKind::DropLogs:    // M56
             arrive_drop_logs(id);
+            return;
+        case JobKind::BuildRoad: {   // M61
+            auto it = road_plan_.find(j.target);
+            if (it == road_plan_.end()) { release_job(a); end_job(id); return; }
+            a.state = AgentState::Working;
+            j.ticks_left = it->second;
+            return;
+        }
+        case JobKind::Market:      // M62
+            arrive_market(id);
             return;
         case JobKind::HangFish:      // M48
         case JobKind::TakeDownFish:
@@ -880,8 +911,10 @@ void Settlement::arrive(int id) {
             a.carry = j.amount;
             // Plassen i lageret ble holdt; slipp den rett før leveringen reserverer på nytt
             if (j.dest_building >= 0) buildings_[j.dest_building].stock_reserved_in -= a.carry * goods_[gi(a.carry_good)].weight;
+            const uint8_t vehicle = j.vehicle;   // M61
             j = Job{};
             if (!job_deliver(id)) end_job(id);
+            else a.job.vehicle = vehicle;
             return;
         }
         case JobKind::FetchTimber: {
@@ -1173,6 +1206,8 @@ void Settlement::finish_work(int id) {
     ++logs_[id].done[static_cast<int>(j.kind)];   // livshistorie
     practice(id, skill_of_job(j.kind));            // M53
     if (j.kind == JobKind::FightFire) { finish_fire(id); end_job(id); return; }   // M47
+    if (j.kind == JobKind::BuildRoad) { finish_road(id); end_job(id); return; }   // M61
+    if (j.kind == JobKind::Market) { finish_market(id); return; }                  // M62
     if (j.kind == JobKind::Install && is_refit_good(j.good)) { finish_refit_work(id); end_job(id); return; }   // v0.86
     if (j.kind == JobKind::Clear && object_kind(objects_[j.target]) == kOBoulder) {
         // M8: steinblokk på et steinbrudds tomt: borte, gir ingenting

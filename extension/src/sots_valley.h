@@ -40,6 +40,7 @@ public:
     Ref<Image> get_layer_preview(const String& name, double lo, double hi) const;  // RGB8
     Dictionary get_layer_range(const String& name) const;   // v0.85: {min, max, p99} – p99 av verdiene over min
     double get_value(const String& name, int x, int y) const;
+    Ref<Image> get_road_image() const;    // M62: FORMAT_R8, 3 = landevei (som SotsSettlement.get_track_image)
     Ref<Image> get_object_image() const;  // FORMAT_R8: type << 4 | størrelse (sots/objects.hpp)
 
 protected:

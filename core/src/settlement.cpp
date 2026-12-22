@@ -36,10 +36,14 @@ bool Settlement::start(int origin_x, int origin_y) {
     objects_ = v.objects.size() == static_cast<size_t>(v.w) * v.h ? v.objects : Grid<uint8_t>(v.w, v.h, 0);
     young_.assign(objects_.size(), 0);   // v0.95
     cost_ = sots::build_cost(v, objects_, p_.cost);
+    occupied_ = GridI(v.w, v.h, -1);
+    track_ = Grid<uint8_t>(v.w, v.h, 0);   // M60
+    wear_ = Grid<uint16_t>(v.w, v.h, 0);
+    road_plan_.clear();
+    lay_valley_road();   // M62: landeveien, med bruer
     regions_ = label_regions(cost_);
     region_sizes_ = region_sizes(regions_);
     const std::vector<int>& sizes = region_sizes_;
-    occupied_ = GridI(v.w, v.h, -1);
     buildings_.clear();
     object_changes_.clear();
     ground_.clear();
@@ -68,6 +72,7 @@ bool Settlement::start(int origin_x, int origin_y) {
     float min_cost = kImpassable;
     for (size_t i = 0; i < cost_.size(); ++i) min_cost = std::min(min_cost, cost_[i]);
     if (std::isinf(min_cost)) return false;
+    min_cost = std::max(min_cost, p_.track_min_cost);   // M61: se set_track
 
     // Nærmeste egnede rute: ringer utover (Chebyshev), innenfor en ring laveste indeks
     ox_ = oy_ = -1;
@@ -185,6 +190,9 @@ bool Settlement::can_place(int type, int x, int y, int w, int h, const TileMask*
     // v0.69: et påbygg trenger ikke typens minste størrelse alene – bygget og påbygget sammen må holde reglene
     if (!t.size_ok(w, h) && extension_target(type, x, y, w, h, mask) < 0) return false;
     if (t.bridge) return bridge_ok(type, x, y, w, h);   // M13: egen regel for bro
+    for (int yy = y; yy < y + h; ++yy)   // M61: ikke på en vei (den må fjernes først)
+        for (int xx = x; xx < x + w; ++xx)
+            if (track_at(xx, yy) == kTrackRoad && (!mask || mask->empty() || mask_has(w, h, *mask, xx - x, yy - y))) return false;
     return placement_ok(*v_, objects_, occupied_, regions_, region_sizes_, p_.min_region, p_.max_build_slope,
                         t, x, y, w, h, home_region_, mask) &&
            field_ok(type, x, y, w, h, mask) && quarry_ok(type, x, y) && seter_ok(type, x, y, w, h) &&
@@ -748,6 +756,12 @@ void Settlement::rebase_valley() {
     float min_cost = kImpassable;
     for (size_t i = 0; i < cost_.size(); ++i) min_cost = std::min(min_cost, cost_[i]);
     min_cost_ = min_cost;
+    for (size_t i = 0; i < track_.size(); ++i) {   // M60: stier og veier blir liggende
+        if (track_[i] == kTrackNone && wear_[i] == 0) continue;
+        if (track_[i] == kTrackRoad) objects_[i] = 0;
+        cost_[i] = ground_cost(i);
+        min_cost_ = std::min(min_cost_, p_.track_min_cost);
+    }
     for (const Building& b : buildings_) {
         if (b.state == BuildingState::Removed) continue;
         const BuildingType& t = types_[b.type];
@@ -799,6 +813,8 @@ bool Settlement::place_building(int type, int x, int y, int w, int h, int option
         for (int xx = x; xx < x + b.w; ++xx) {
             if (!b.covers(xx, yy)) continue;
             size_t i = static_cast<size_t>(yy) * v_->w + xx;
+            if (track_[i] != kTrackNone && track_[i] != kTrackRoad) set_track(static_cast<int>(i), kTrackNone);   // M60
+            wear_[i] = 0;
             occupied_[i] = b.id;
             trees = trees || is_tree(objects_[i]) || object_kind(objects_[i]) == kOBoulder;
             if (!t.walkable && !t.bridge) {   // M13: brotomta beholder vannet (ferdig bro blir vei)
@@ -999,7 +1015,8 @@ void Settlement::update_idle(int id) {
 
 void Settlement::move(int id) {
     Agent& a = agents_[id];
-    float remaining = p_.speed * (has_trait(id, t_enduring_) ? p_.enduring_speed : 1.f);   // M32: utholdende
+    float remaining = p_.speed * (has_trait(id, t_enduring_) ? p_.enduring_speed : 1.f) *
+                      (a.job.kind == JobKind::Market && a.job.vehicle != kVehicleNone ? p_.market_ride : 1.f);   // M32: utholdende
     const float x0 = a.x, y0 = a.y;   // livshistorie: strekningen telles etterpå
     while (remaining > 0 && a.path_i < a.path.size()) {
         int ix = static_cast<int>(std::floor(a.x)), iy = static_cast<int>(std::floor(a.y));
@@ -1021,6 +1038,7 @@ void Settlement::move(int id) {
             a.y = wy;
             remaining -= dist * c;
             ++a.path_i;
+            if (a.job.kind != JobKind::None) tread(wp);   // M60: stier dannes der folk går på jobb
         } else {
             a.x += dx / dist * reach;
             a.y += dy / dist * reach;
@@ -1105,6 +1123,12 @@ void Settlement::apply_command(const Command& c) {
         case CommandKind::Demolish: demolish(c.a); return;
         case CommandKind::BuyCow: buy_cow(c.a); return;   // M21
         case CommandKind::SetTrade: set_trade(c.a, c.b, c.c); return;   // M39
+        case CommandKind::BuildRoad: build_road(c.tiles); return;       // M61
+        case CommandKind::RemoveRoad: remove_road(c.a, c.b, c.c, c.d); return;
+        case CommandKind::SetPartner:                                  // M62
+            if (c.a >= 0 && c.a < static_cast<int>(v_->links.size()))
+                (v_->links[c.a].sea ? partner_sea_ : partner_land_) = v_->links[c.a].town;
+            return;
         case CommandKind::SetPolicy: set_policy(c.a); return;           // M40
         case CommandKind::SetHorseOrder: horse_order_ = std::clamp(c.a, 0, 20); return;   // M42
         case CommandKind::Refit: refit(c.a, c.b); return;   // v0.86
@@ -1257,6 +1281,12 @@ uint64_t Settlement::state_hash() const {
     mix(&home_region_, sizeof home_region_);   // M13: bro endrer bygdas område
     mix(work_priority_.data(), work_priority_.size());   // M24
     mix(&tools_on_, sizeof tools_on_);   // M28
+    if (track_.size()) mix(track_.d.data(), track_.size());   // M60
+    if (wear_.size()) mix(wear_.d.data(), wear_.size() * sizeof(uint16_t));
+    for (const auto& [i, t] : road_plan_) { mix(&i, sizeof i); mix(&t, sizeof t); }   // M61
+    mix(&partner_land_, sizeof partner_land_); mix(&partner_sea_, sizeof partner_sea_);   // M62
+    mix(&market_next_, sizeof market_next_);
+    for (const auto& [i, t] : town_visits_) { mix(&i, sizeof i); mix(&t, sizeof t); }
     mix(&tool_wear_acc_, sizeof tool_wear_acc_);
     mix(&clothes_on_, sizeof clothes_on_);   // M30
     mix(&clothes_wear_acc_, sizeof clothes_wear_acc_);
@@ -1299,6 +1329,8 @@ uint64_t Settlement::state_hash() const {
         mix(&a.job.ticks_left, sizeof a.job.ticks_left);
         mix(&a.job.amount, sizeof a.job.amount);
         mix(&a.job.good, sizeof a.job.good);
+        mix(&a.job.vehicle, sizeof a.job.vehicle);   // M61
+        mix(&a.job.team, sizeof a.job.team);
         mix(&a.need_cooldown, sizeof a.need_cooldown);
     }
     for (const Needs& n : needs_) mix(&n, sizeof n);

@@ -14,11 +14,12 @@ bool Settlement::iced_water(int tile) const {
 
 float Settlement::tile_cost_now(size_t i) const {
     const float c = tile_cost(*v_, objects_, i, p_.cost);
-    if (!ice_) return c;
+    if (track_.size() && track_[i] == kTrackRoad) return with_track(i, c);   // M61: veien (og bruene) er lik hele året
+    if (!ice_) return with_track(i, c);
     if (iced_water(static_cast<int>(i))) return p_.cost.base * (ice_unsafe_ ? p_.ice_unsafe_cost : p_.ice_cost);
     // Frossen myr er som vanlig mark; steinblokker og bratte ruter stenger fortsatt
-    if (v_->ground[i] == kGBog && !std::isinf(c)) return std::min(c, p_.cost.base + p_.cost.forest_per_density * v_->tree_density[i]);
-    return c;
+    if (v_->ground[i] == kGBog && !std::isinf(c)) return with_track(i, std::min(c, p_.cost.base + p_.cost.forest_per_density * v_->tree_density[i]));
+    return with_track(i, c);
 }
 
 // Kostnadskartet med eller uten is: islagt vann og frossen myr blir gåbare, usikker is unngås. Områdene merkes på nytt
@@ -75,7 +76,7 @@ bool Settlement::reachable_after_thaw(int x, int y, int w, int h) const {
                 const BuildingType& t = types_[b.type];
                 if (!t.walkable && !(t.bridge && b.state == BuildingState::Site)) continue;
             }
-            c[i] = tile_cost(*v_, objects_, static_cast<size_t>(i), p_.cost);
+            c[i] = ground_cost(static_cast<size_t>(i));
         }
         thaw_regions_ = label_regions(c);
         thaw_home_ = village_region(thaw_regions_, nullptr);
@@ -154,7 +155,7 @@ int Settlement::carry_of(Good g) const {
     if ((g != Good::Timber && g != Good::Firewood && g != Good::Stone) || !sled_on()) return base;
     int users = 0;
     for (const Agent& a : agents_)
-        if (a.carry > goods_[gi(a.carry_good)].carry) ++users;
+        if (a.job.vehicle == kVehicleNone && a.carry > goods_[gi(a.carry_good)].carry) ++users;
     return users < animals_total(Animal::Horse) * p_.sled_per_horse ? base * 2 : base;
 }
 

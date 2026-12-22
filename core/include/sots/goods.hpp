@@ -14,8 +14,9 @@ enum class Good : uint8_t { Timber = 0, Firewood = 1, Grain = 2, Stone = 3, Hay 
                           Potato = 20 /* M45: poteter fra potetåkeren */,
                           Stockfish = 21 /* M48: tørrfisk fra hjellen */,
                           Charcoal = 22 /* M49: kull fra kolmila */, Tar = 23 /* M49: tjære */,
-                          Dog = 24 /* M52: gjeterhund, kjøpes */ };
-inline constexpr int kGoodCount = 25;
+                          Dog = 24 /* M52: gjeterhund, kjøpes */,
+                          Cart = 25, PackSaddle = 26 /* M61: vogn og kløvsal til hesten */ };
+inline constexpr int kGoodCount = 27;
 // All mat, i rekkefølgen folk velger ved lik avstand (M29: én liste i stedet for mange)
 inline constexpr Good kFoodGoods[] = {Good::Grain, Good::Flour, Good::Cheese, Good::Fish, Good::Meat, Good::Potato,
                                        Good::Stockfish /* M48: sist, spises sist */};

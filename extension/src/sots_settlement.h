@@ -143,6 +143,18 @@ public:
     void debug_add_goods(int good, int n);                  // M42: varer rett i lageret (tester)
     Dictionary get_holidays() const;                        // M55
     void set_holidays_on(int bits);                         // M55: 1 jul, 2 sankthans, 4 slåttegilde
+    // M60–M62: stier, veier, redskap og tettsteder
+    Ref<Image> get_track_image() const;                     // FORMAT_R8: 0 ingen, 1 tråkk, 2 sti, 3 vei
+    PackedInt32Array take_track_changes();                  // rutene (y × bredde + x) som er endret
+    int get_track(int x, int y) const;
+    PackedInt32Array get_road_route(int ax, int ay, int bx, int by) const;   // trasé, tom = ingen vei fram
+    int get_road_work(const PackedInt32Array& tiles) const; // tick arbeid
+    void build_road(const PackedInt32Array& tiles);         // kommando
+    void remove_road(int x, int y, int w, int h);           // kommando
+    PackedInt32Array get_road_plan() const;
+    PackedByteArray get_vehicles() const;                   // per person: 0 ingen, 1 kløvhest, 2 vogn
+    void set_trade_partner(int link);                       // indeks i get_trade().partners
+    void debug_set_track(int x, int y, int level);
     void set_float_logs(int id, bool on);                   // M56: hogsten fløter tømmeret (kommando)
     Array get_floating() const;                             // M56: [Vector3i(x, y, stokker)] i elva
     Dictionary get_float_info() const;                      // M56: season, floating, arrived, lost

@@ -1,4 +1,5 @@
 // Dalkart (M2). Se docs/designdokument.md, kapittel «Dalkartet».
+#include "sots/pathfinding.hpp"
 #include "sots/valley.hpp"
 
 #include "sots/objects.hpp"
@@ -83,6 +84,76 @@ uint64_t mix_seed(uint64_t s, int cx, int cy) {
 }
 
 }  // namespace
+
+// M62: landeveien gjennom dalen. Hvert stykke av en kontinentvei i de 3×3 rutene går fra der den kommer inn over
+// kanten til der den går ut (midt mellom rutene, så naboene møtes), med A* over dalrutene.
+static void lay_country_road(Valley& v, const World& w) {
+    if (w.roads.empty()) return;
+    const int N = v.w, S = 3;
+    const float per = static_cast<float>(N) / S;
+    auto inside = [&](int c) { return std::abs(c % w.w - v.cx) <= 1 && std::abs(c / w.w - v.cy) <= 1; };
+    auto point = [&](float x, float y) {   // kontinentposisjon → dalrute
+        return std::pair<int, int>{std::clamp(static_cast<int>((x - (v.cx - 1)) * per), 0, N - 1),
+                                   std::clamp(static_cast<int>((y - (v.cy - 1)) * per), 0, N - 1)};
+    };
+    auto centre = [&](int c) { return std::pair<float, float>{c % w.w + 0.5f, c / w.w + 0.5f}; };
+    struct Piece { std::pair<int, int> a, b; };
+    std::vector<Piece> pieces;
+    for (const TownRoute& r : w.roads) {
+        const int n = static_cast<int>(r.cells.size());
+        for (int i = 0; i < n; ++i) {
+            if (!inside(r.cells[i]) || (i > 0 && inside(r.cells[i - 1]))) continue;
+            int j = i;
+            while (j + 1 < n && inside(r.cells[j + 1])) ++j;
+            auto end = [&](int in, int out) {
+                auto p = centre(r.cells[in]);
+                if (out >= 0 && out < n) {
+                    const auto q = centre(r.cells[out]);
+                    p = {(p.first + q.first) * 0.5f, (p.second + q.second) * 0.5f};
+                }
+                return point(p.first, p.second);
+            };
+            const Piece pc{end(i, i - 1), end(j, j + 1)};
+            bool known = pc.a == pc.b;
+            for (const Piece& o : pieces) known = known || (o.a == pc.a && o.b == pc.b) || (o.a == pc.b && o.b == pc.a);
+            if (!known) pieces.push_back(pc);
+        }
+    }
+    if (pieces.empty()) return;
+    GridF cost(N, N);
+    for (size_t i = 0; i < cost.size(); ++i) {
+        const float s = v.slope[i];
+        float c = 1.f + 10.f * s + (s > 0.6f ? 30.f * (s - 0.6f) : 0.f) + (v.ground[i] == kGBog ? 1.f : 0.f);
+        if (v.ocean[i]) c = kImpassable;
+        else if (v.lake[i]) c = 40.f;
+        else if (v.river[i]) c = 6.f + std::min(20.f, v.flow[i] * 0.2f);
+        cost[i] = c;
+    }
+    auto dry = [&](std::pair<int, int> p) {   // nærmeste rute på land langs kanten eller innover
+        for (int r = 0; r < N / 3; ++r)
+            for (int y = p.second - r; y <= p.second + r; ++y)
+                for (int x = p.first - r; x <= p.first + r; ++x) {
+                    if (std::max(std::abs(x - p.first), std::abs(y - p.second)) != r || !cost.inside(x, y)) continue;
+                    const size_t i = static_cast<size_t>(y) * N + x;
+                    if (!v.ocean[i] && !v.lake[i]) return std::pair<int, int>{x, y};
+                }
+        return p;
+    };
+    Pathfinder pf(cost, 0.5f);
+    GridB on(N, N, 0);
+    for (const Piece& pc : pieces) {
+        const auto a = dry(pc.a), b = dry(pc.b);
+        pf.begin(a.first, a.second, b.first, b.second, N * N);
+        int budget = N * N;
+        if (pf.run(budget) != Pathfinder::Status::Found) continue;
+        for (int i : pf.path()) {
+            if (on[i]) continue;
+            on[i] = 1;
+            v.road.push_back(i);
+            cost[i] = 0.5f;   // det neste stykket følger veien som alt ligger der
+        }
+    }
+}
 
 Valley generate_valley(const World& w, int cx, int cy, const ValleyParams& p) {
     const int N = p.tiles, S = p.size_cells;
@@ -513,6 +584,8 @@ Valley generate_valley(const World& w, int cx, int cy, const ValleyParams& p) {
     }
     generate_objects(v);  // egen RNG: endrer ikke lagene over
     compute_hazards(v);   // M17: flom- og rasfare (uten tilfeldighet)
+    lay_country_road(v, w);   // M62 (uten tilfeldighet)
+    v.links = town_links(w, cx, cy);
     return v;
 }
 

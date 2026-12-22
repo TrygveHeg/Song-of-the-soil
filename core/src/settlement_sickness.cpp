@@ -93,6 +93,7 @@ void Settlement::maybe_epidemic() {
 }
 
 void Settlement::sickness_day() {
+    const bool doctor = (town_services() & kServiceDoctor) != 0;   // M62
     if (sick_.size() < founders_.people.size()) sick_.resize(founders_.people.size());
     if (epidemic_until_ >= 0 && tick_ >= epidemic_until_) {
         events_.push_back({tick_, EventKind::EpidemicEnded, epidemic_deaths_, 0});
@@ -108,7 +109,8 @@ void Settlement::sickness_day() {
         Sickness& k = sick_[i];
         if (k.kind == kSickNone || founders_.people[i].dead || away(id)) continue;
         const bool healer = healer_near(id);
-        float loss = k.severity * p_.sick_health * (healer ? p_.healer_severity : 1.f);
+        float loss = k.severity * p_.sick_health * (healer ? p_.healer_severity : 1.f) *
+                     (doctor ? p_.town_doctor : 1.f);   // M62: distriktslegen
         if (k.kind == kSickPneumonia) loss *= p_.sick_pneumonia;
         if (k.kind == kSickEpidemic) loss *= p_.sick_epidemic * (plague_now() ? p_.plague_severity : 1.f);   // M59
         if (k.kind == kSickDysentery) loss *= p_.sick_dysentery;

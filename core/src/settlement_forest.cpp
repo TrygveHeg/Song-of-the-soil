@@ -24,7 +24,7 @@ int Settlement::day_number() const { return static_cast<int>(tick_ * 365 / kTick
 
 // Ruta kan få ungskog: dalen har skog av et slag der, og ingen bygg, åker eller tomt står på den
 bool Settlement::regrow_ok(int tile) const {
-    return occupied_[tile] < 0 && objects_[tile] == 0 && !std::isinf(cost_[tile]) && v_->tree_density[tile] > 0;
+    return occupied_[tile] < 0 && track_[tile] < kTrackPath && objects_[tile] == 0 && !std::isinf(cost_[tile]) && v_->tree_density[tile] > 0;
 }
 
 void Settlement::add_stump(int tile, uint8_t old_object) {

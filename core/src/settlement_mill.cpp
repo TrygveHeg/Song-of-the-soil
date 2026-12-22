@@ -72,6 +72,14 @@ void Settlement::clothes_day() {
     clothes_on_ = on;
 }
 
+// M61: vogner og kløvsaler slites av å være i bruk
+void Settlement::vehicle_day() {
+    cart_wear_acc_ += vehicles_in_use(kVehicleCart) * p_.cart_wear;
+    pack_wear_acc_ += vehicles_in_use(kVehiclePack) * p_.pack_wear;
+    wear_out(buildings_, Good::Cart, cart_wear_acc_, consumed_);
+    wear_out(buildings_, Good::PackSaddle, pack_wear_acc_, consumed_);
+}
+
 void Settlement::tools_day() {
     if (tools_on_) {
         int adults = 0;
@@ -90,6 +98,10 @@ bool Settlement::job_mill(int id, Building& b) {
     const BuildingType& t = types_[b.type];
     if (b.state != BuildingState::Done || mill_stopped(b)) return false;
     const int ex = mill_extra_of(b);   // M49: kull i blesterovnen
+    // M61: vognmakeren og salmakeren lager ikke mer enn én per hest (og én på lager), utenom det som selges
+    if ((t.mill_out == Good::Cart || t.mill_out == Good::PackSaddle) && trade_mode_[gi(t.mill_out)] != kTradeSell &&
+        goods_in_world(t.mill_out) + b.grind_reserved >= std::max(1, animals_total(Animal::Horse)))
+        return false;
     // 1. Male/sage: nok inne som ikke er under arbeid, og plass i stakken
     if (b.mill_in_stock - b.grind_reserved * t.mill_batch >= t.mill_batch &&
         b.mill_extra_stock - b.grind_reserved * ex >= ex &&
@@ -128,12 +140,14 @@ bool Settlement::fetch_to_mill(int id, Building& b, Good want, int room, int Bui
     const int s = nearest_store(a.x, a.y, want, 0, true);
     if (s < 0) return false;
     Building& st = buildings_[s];
-    const int n = std::min({goods_[g].carry, room, st.stock[g] - st.stock_reserved_out[g]});
+    const Haul haul = haul_for(want, st.x + st.w * 0.5f, st.y + st.h * 0.5f, b.x + b.w * 0.5f, b.y + b.h * 0.5f);   // M61
+    const int n = std::min({haul.vehicle ? haul.carry : goods_[g].carry, room, st.stock[g] - st.stock_reserved_out[g]});
     const int tile = n > 0 ? store_tile(st, a.x, a.y) : -1;
     if (tile < 0 || access_tile(b, a.x, a.y) < 0) return false;
     st.stock_reserved_out[g] += n;
     b.*reserved += n;
     a.job = Job{JobKind::FetchToMill, tile, s, b.id, 0, 0, n, want};
+    if (n > goods_[g].carry) a.job.vehicle = haul.vehicle;
     request_path(id, tile);
     return true;
 }

@@ -1,5 +1,7 @@
 #include "sots_settlement.h"
 
+#include "town_dict.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -32,7 +34,7 @@ const char* kSeasonEvents[] = {"Spring has come", "Summer has come", "Autumn has
 // M37: nabodalenes retninger (som kNeighbourDx/Dy)
 const char* kDirNames[] = {"north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"};
 const char* kDeathCauses[] = {"", "hunger", "cold", "hunger and cold", "old age", "moved away", "avalanche", "landslide", "rockfall", "fire", "sickness", "drowning"};   // M57: gjennom isen   // M36, M47   // M16: flyttet, M17: snøskred
-const char* kGoodKeys[] = {"tommer", "ved", "korn", "stein", "hoy", "ost", "gras", "fisk", "mel", "bord", "myrmalm", "jern", "kjott", "lin", "klaer", "ull", "skinn", "glass", "ovn", "slamaskin", "poteter", "torrfisk", "kull", "tjaere", "hund"};
+const char* kGoodKeys[] = {"tommer", "ved", "korn", "stein", "hoy", "ost", "gras", "fisk", "mel", "bord", "myrmalm", "jern", "kjott", "lin", "klaer", "ull", "skinn", "glass", "ovn", "slamaskin", "poteter", "torrfisk", "kull", "tjaere", "hund", "vogn", "klovsal"};
 // M35: dyreartene (sots::Animal): nøkkel, entall, flertall, unge (entall/flertall), bygg
 const char* kAnimalKeys[] = {"ku", "sau", "geit", "gris", "hest"};
 const char* kAnimalOne[] = {"a cow", "a sheep", "a goat", "a pig", "a horse"};
@@ -146,6 +148,17 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("set_heir_rule", "rule"), &SotsSettlement::set_heir_rule);
     ClassDB::bind_method(D_METHOD("get_holidays"), &SotsSettlement::get_holidays);   // M55
     ClassDB::bind_method(D_METHOD("set_holidays_on", "bits"), &SotsSettlement::set_holidays_on);
+    ClassDB::bind_method(D_METHOD("get_track_image"), &SotsSettlement::get_track_image);   // M60
+    ClassDB::bind_method(D_METHOD("take_track_changes"), &SotsSettlement::take_track_changes);
+    ClassDB::bind_method(D_METHOD("get_track", "x", "y"), &SotsSettlement::get_track);
+    ClassDB::bind_method(D_METHOD("get_road_route", "ax", "ay", "bx", "by"), &SotsSettlement::get_road_route);   // M61
+    ClassDB::bind_method(D_METHOD("get_road_work", "tiles"), &SotsSettlement::get_road_work);
+    ClassDB::bind_method(D_METHOD("build_road", "tiles"), &SotsSettlement::build_road);
+    ClassDB::bind_method(D_METHOD("remove_road", "x", "y", "w", "h"), &SotsSettlement::remove_road);
+    ClassDB::bind_method(D_METHOD("get_road_plan"), &SotsSettlement::get_road_plan);
+    ClassDB::bind_method(D_METHOD("get_vehicles"), &SotsSettlement::get_vehicles);
+    ClassDB::bind_method(D_METHOD("set_trade_partner", "link"), &SotsSettlement::set_trade_partner);   // M62
+    ClassDB::bind_method(D_METHOD("debug_set_track", "x", "y", "level"), &SotsSettlement::debug_set_track);
     ClassDB::bind_method(D_METHOD("set_float_logs", "id", "on"), &SotsSettlement::set_float_logs);   // M56
     ClassDB::bind_method(D_METHOD("get_floating"), &SotsSettlement::get_floating);
     ClassDB::bind_method(D_METHOD("get_float_info"), &SotsSettlement::get_float_info);
@@ -475,6 +488,35 @@ Dictionary SotsSettlement::get_trade() const {
         d["has_stall"] = stall;
     }
     d["capacity"] = sim_->params().trade_capacity;
+    // M62: tettstedene bygda kan handle med
+    const sots::TownLink* link = sim_->price_link();
+    const int land = sim_->trade_partner(false), sea = sim_->trade_partner(true);
+    Array partners;
+    for (size_t i = 0; i < sim_->town_links().size(); ++i) {
+        const sots::TownLink& l = sim_->town_links()[i];
+        Dictionary r = town_dict(l.info);
+        r["index"] = static_cast<int64_t>(i);
+        r["sea"] = l.sea;
+        r["road"] = l.road;
+        r["km"] = l.cost;
+        r["chosen"] = static_cast<int>(i) == (l.sea ? sea : land);
+        partners.push_back(r);
+    }
+    d["partners"] = partners;
+    d["price_town"] = link ? gstr(link->info.name) : String();
+    d["sea_post"] = sim_->trade_post_of(true);
+    d["land_post"] = sim_->trade_post_of(false);
+    if (sim_->trade_post_of(false) >= 0) {
+        int carts = 0, packs = 0;
+        d["trip_capacity"] = sim_->market_capacity(&carts, &packs);
+        d["trip_carts"] = carts;
+        d["trip_packs"] = packs;
+        d["trip_days"] = sim_->market_days();
+        d["trip_road"] = sim_->market_road();
+        d["trip_in"] = std::max(0, sim_->next_market_day() - sim_->day_number());
+        d["traveller"] = sim_->market_traveller();
+    }
+    d["services"] = sim_->town_services();
     d["income"] = sim_->trade_income();   // v0.99: penger inn og ut fra grunnleggelsen
     d["spent"] = sim_->trade_spent();
     Array goods;
@@ -489,8 +531,10 @@ Dictionary SotsSettlement::get_trade() const {
         r["level"] = sim_->trade_level(g);
         r["stock"] = static_cast<int64_t>(sim_->stock_in_stores(g));
         r["value"] = sim_->goods()[k].value;
-        r["sell"] = sim_->trade_sell_price(g);
-        r["buy"] = sim_->trade_buy_price(g);
+        r["sell"] = sim_->trade_sell_price(g, link);
+        r["buy"] = sim_->trade_buy_price(g, link);
+        r["wanted"] = link && (link->info.wants >> k & 1);   // M62
+        r["plenty"] = link && (link->info.makes >> k & 1);
         r["sold_total"] = sim_->trade_sold(g);       // v0.99: fra grunnleggelsen
         r["bought_total"] = sim_->trade_bought(g);
         r["made_total"] = sim_->made(g);
@@ -700,6 +744,13 @@ Dictionary SotsSettlement::get_overview() const {
         d["houses_stove"] = stoves;
         d["mowers"] = sim_->mowers_in_use();
         d["money"] = sim_->trade_credit();
+        d["roads"] = sim_->road_tiles();   // M61
+        d["road_plan"] = static_cast<int64_t>(sim_->road_plan().size());
+        d["carts"] = static_cast<int64_t>(sim_->stock_in_stores(sots::Good::Cart));
+        d["pack_saddles"] = static_cast<int64_t>(sim_->stock_in_stores(sots::Good::PackSaddle));
+        d["carts_used"] = sim_->vehicles_in_use(sots::kVehicleCart);
+        d["pack_used"] = sim_->vehicles_in_use(sots::kVehiclePack);
+        d["town_services"] = sim_->town_services();   // M62
     }
     d["unburied"] = o.unburied;   // M23
     d["rotting"] = o.rotting;
@@ -1050,6 +1101,55 @@ Dictionary SotsSettlement::get_holidays() const {
     return d;
 }
 
+// ---- M60–M62: stier, veier, redskap og tettsteder ----
+Ref<Image> SotsSettlement::get_track_image() const {
+    ERR_FAIL_COND_V_MSG(!ready(), Ref<Image>(), "SotsSettlement: kall start() først");
+    const auto& g = sim_->tracks();
+    PackedByteArray bytes;
+    bytes.resize(static_cast<int64_t>(g.size()));
+    memcpy(bytes.ptrw(), g.d.data(), g.size());
+    return Image::create_from_data(g.w, g.h, false, Image::FORMAT_R8, bytes);
+}
+
+PackedInt32Array SotsSettlement::take_track_changes() {
+    PackedInt32Array a;
+    if (ready()) for (int i : sim_->take_track_changes()) a.push_back(i);
+    return a;
+}
+
+int SotsSettlement::get_track(int x, int y) const { return ready() ? sim_->track_at(x, y) : 0; }
+
+PackedInt32Array SotsSettlement::get_road_route(int ax, int ay, int bx, int by) const {
+    PackedInt32Array a;
+    if (ready()) for (int i : sim_->road_route(ax, ay, bx, by)) a.push_back(i);
+    return a;
+}
+
+static std::vector<int> to_tiles(const PackedInt32Array& tiles) {
+    std::vector<int> v;
+    for (int64_t k = 0; k < tiles.size(); ++k) v.push_back(tiles[k]);
+    return v;
+}
+
+int SotsSettlement::get_road_work(const PackedInt32Array& tiles) const { return ready() ? sim_->road_work(to_tiles(tiles)) : 0; }
+void SotsSettlement::build_road(const PackedInt32Array& tiles) { if (ready()) sim_->command_build_road(to_tiles(tiles)); }
+void SotsSettlement::remove_road(int x, int y, int w, int h) { if (ready()) sim_->command_remove_road(x, y, w, h); }
+
+PackedInt32Array SotsSettlement::get_road_plan() const {
+    PackedInt32Array a;
+    if (ready()) for (const auto& kv : sim_->road_plan()) a.push_back(kv.first);
+    return a;
+}
+
+PackedByteArray SotsSettlement::get_vehicles() const {
+    PackedByteArray a;
+    if (ready()) for (const auto& ag : sim_->agents()) a.push_back(ag.job.vehicle);
+    return a;
+}
+
+void SotsSettlement::set_trade_partner(int link) { if (ready()) sim_->command_set_partner(link); }
+void SotsSettlement::debug_set_track(int x, int y, int level) { if (ready()) sim_->debug_set_track(x, y, level); }
+
 void SotsSettlement::set_float_logs(int id, bool on) {   // M56
     if (ready()) sim_->command_set_float(id, on);
 }
@@ -1167,7 +1267,8 @@ Dictionary SotsSettlement::get_life(int id) const {
         "Loads of manure to the fields", "Loads to mill, saw and loom", "Times milled, sawed, smelted or wove",
         "Loads of grain moved to the granary", "Window panes and stoves fitted",
         "Times fought a fire", "Loads of fish hung on the drying rack", "Loads of stockfish taken down",   // M47, M48
-        "Logs put in the river"};   // M56
+        "Logs put in the river",   // M56
+        "Road tiles built", "Trade trips to town"};   // M61, M62
     static_assert(sizeof(kWork) / sizeof(kWork[0]) == sots::kJobKindCount, "ett navn per JobKind");
     Array work;
     for (int k = 1; k < sots::kJobKindCount; ++k) {
@@ -1425,6 +1526,7 @@ PackedStringArray SotsSettlement::get_mood_reasons(int id) const {
             case sots::MoodReason::Decor: reasons.push_back(String::utf8("decoration and rose painting nearby")); break;
             case sots::MoodReason::Fire: reasons.push_back(String::utf8("the house burned down")); break;   // M47
             case sots::MoodReason::Sickness: reasons.push_back(String::utf8("someone at home is sick")); break;   // M51
+            case sots::MoodReason::News: reasons.push_back(String::utf8("letters and news from town")); break;   // M62
             case sots::MoodReason::Holiday:   // M55
                 reasons.push_back(String::utf8(m.value > 0 ? "the holiday" : "a poor Yule"));
                 break;
@@ -1584,6 +1686,16 @@ String SotsSettlement::task_text(int id) const {
         case sots::JobKind::FetchManure:   // M25
             return j.stage == 0 ? String::utf8("fetching manure at ") + building_label(j.building)
                                 : String::utf8("spreading manure on ") + building_label(j.dest_building);
+        case sots::JobKind::BuildRoad:   // M61
+            return String::utf8("building the road");
+        case sots::JobKind::Market: {   // M62
+            const int k = sim_->trade_partner(false);
+            const String town = k >= 0 ? gstr(sim_->town_links()[k].info.name) : String("town");
+            return j.stage == 0 ? String::utf8("loading goods at the trading post for the trip to ") + town
+                 : j.stage == 1 ? String::utf8("travelling to ") + town + String::utf8(" with goods")
+                 : j.stage == 2 ? String::utf8("away trading in ") + town
+                                : String::utf8("coming home from ") + town;
+        }
         case sots::JobKind::DropLogs:   // M56
             return String::utf8("carrying a log to the river for log driving");
         case sots::JobKind::Mourn: {
@@ -2306,6 +2418,15 @@ Array SotsSettlement::take_events() {
                 text = String::utf8(kText[std::clamp(e.a, 0, sots::kDisasterKinds - 1)]);
                 break;
             }
+            case sots::EventKind::RoadDone:   // M61
+                text = String::utf8("The road is finished (%d tiles)") % Array::make(e.a);
+                break;
+            case sots::EventKind::MarketTrip: {   // M62
+                const int k = sim_->trade_partner(false);
+                text = String::utf8("Back from ") + (k >= 0 ? gstr(sim_->town_links()[k].info.name) : String("town")) +
+                       String::utf8(": %d goods sold and %d bought") % Array::make(e.a, e.b);
+                break;
+            }
             case sots::EventKind::IceSafe:   // M57
                 text = String::utf8("The ice is safe now – the lakes and bogs are winter roads");
                 break;
@@ -2359,7 +2480,9 @@ Array SotsSettlement::take_events() {
                        String::utf8(" coins)");
                 break;
             case sots::EventKind::MerchantCame:   // M39
-                text = String::utf8("The merchant from the neighbouring land was here: bought ") + String::num_int64(e.a) +
+                text = (sim_->trade_partner(true) >= 0   // M62: dampskipet fra havnebyen
+                            ? String::utf8("The steamship from ") + gstr(sim_->town_links()[sim_->trade_partner(true)].info.name)
+                            : String::utf8("The merchant from the neighbouring land")) + String::utf8(" was here: bought ") + String::num_int64(e.a) +
                        String::utf8(" goods and sold ") + String::num_int64(e.b) + String::utf8(" (relations ") +
                        String::num_int64(std::lround(sim_->trade_relation())) + ")";
                 break;
@@ -2472,7 +2595,10 @@ String SotsSettlement::get_place_reason(const String& type_id, int x, int y, int
         return String::utf8("too little fall in the stream here (%d %% of what is needed)") %
                Array::make(static_cast<int>(std::lround(pw / sim_->params().mill_min_power * 100)));
     }
-    if (!sim_->trade_ok(t, x, y, w, h)) return String::utf8("the trading post must stand by the sea");   // M39
+    if (!sim_->trade_ok(t, x, y, w, h)) return String::utf8("the trading post must stand by the sea, or right beside a road inland");   // M39, M62
+    for (int yy = y; yy < y + h; ++yy)   // M61
+        for (int xx = x; xx < x + w; ++xx)
+            if (sim_->track_at(xx, yy) == sots::kTrackRoad) return String::utf8("a road runs here – remove it first");
     if (!sim_->boom_ok(t, x, y, w, h))   // M56
         return String::utf8("the log boom must stand on the bank of a river big enough for log driving");
     if (!sim_->pine_ok(t, x, y, w, h))   // M49

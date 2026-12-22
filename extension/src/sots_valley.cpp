@@ -51,12 +51,21 @@ void SotsValley::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_vegetation_names"), &SotsValley::get_vegetation_names);
     ClassDB::bind_method(D_METHOD("get_deposit_names"), &SotsValley::get_deposit_names);
     ClassDB::bind_method(D_METHOD("get_object_names"), &SotsValley::get_object_names);
+    ClassDB::bind_method(D_METHOD("get_road_image"), &SotsValley::get_road_image);
     ClassDB::bind_method(D_METHOD("get_object_image"), &SotsValley::get_object_image);
     ClassDB::bind_method(D_METHOD("get_terrain_image"), &SotsValley::get_terrain_image);
     ClassDB::bind_method(D_METHOD("get_layer_image", "name"), &SotsValley::get_layer_image);
     ClassDB::bind_method(D_METHOD("get_layer_preview", "name", "lo", "hi"), &SotsValley::get_layer_preview);
     ClassDB::bind_method(D_METHOD("get_layer_range", "name"), &SotsValley::get_layer_range);
     ClassDB::bind_method(D_METHOD("get_value", "name", "x", "y"), &SotsValley::get_value);
+}
+
+Ref<Image> SotsValley::get_road_image() const {
+    PackedByteArray bytes;
+    bytes.resize(static_cast<int64_t>(valley_->w) * valley_->h);
+    bytes.fill(0);
+    for (int i : valley_->road) bytes.set(i, 3);
+    return Image::create_from_data(valley_->w, valley_->h, false, Image::FORMAT_R8, bytes);
 }
 
 Dictionary SotsValley::get_check(int x, int y) const {

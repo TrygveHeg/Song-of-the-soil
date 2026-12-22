@@ -192,11 +192,19 @@ bool Settlement::job_from_stack(int id, bool stone_only) {
         const int more = std::min(bridge_carry(buildings_[s], carry), *st.stack - *st.reserved);
         if (more > n && store_free(buildings_[s]) >= more * weight) n = more;
     }
+    const Building& to = buildings_[s];
+    const Haul haul = haul_for(st.good, b.x + b.w * 0.5f, b.y + b.h * 0.5f, to.x + to.w * 0.5f, to.y + to.h * 0.5f);   // M61
+    bool hauled = false;
+    if (haul.vehicle != kVehicleNone) {
+        const int more = std::min({haul.carry, *st.stack - *st.reserved, store_free(to) / std::max(1, weight)});
+        if (more > n) { n = more; hauled = true; }
+    }
     const int tile = access_tile(b, a.x, a.y);
     if (tile < 0) return false;
     *st.reserved += n;
     buildings_[s].stock_reserved_in += n * weight;  // plassen holdes til hun er fremme
     a.job = Job{JobKind::HaulFromStack, tile, b.id, s, 0, 0, n};
+    if (hauled) a.job.vehicle = haul.vehicle;
     request_path(id, tile);
     return true;
 }

@@ -16,6 +16,9 @@ add_library(sots_core STATIC
   src/world_resources.cpp
   src/render.cpp
   src/valley.cpp
+  src/towns.cpp
+  src/settlement_roads.cpp
+  src/settlement_market.cpp
   src/hazards.cpp
   src/objects.cpp
   src/pathfinding.cpp

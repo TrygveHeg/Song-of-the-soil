@@ -42,6 +42,21 @@ int main(int argc, char** argv) {
 
     std::string base = out + "/seed" + std::to_string(p.seed);
     write_ppm(base + "_terreng.ppm", w.w, w.h, render_terrain(w));
+    {   // M62: tettsteder, landeveier og dampskipsleder
+        auto rgb = render_terrain(w);
+        auto dot = [&](int x, int y, int r, int g, int b) {
+            if (x < 0 || y < 0 || x >= w.w || y >= w.h) return;
+            const size_t i = (static_cast<size_t>(y) * w.w + x) * 3;
+            rgb[i] = static_cast<uint8_t>(r); rgb[i + 1] = static_cast<uint8_t>(g); rgb[i + 2] = static_cast<uint8_t>(b);
+        };
+        for (const TownRoute& t : w.sea_lanes) for (int c : t.cells) if (c % 2) dot(c % w.w, c / w.w, 255, 255, 255);
+        for (const TownRoute& t : w.roads) for (int c : t.cells) dot(c % w.w, c / w.w, 200, 120, 40);
+        for (const StartSite& s : w.starts) for (int d = -2; d <= 2; ++d) { dot(s.x + d, s.y, 255, 255, 0); dot(s.x, s.y + d, 255, 255, 0); }
+        for (const Town& t : w.towns)
+            for (int dy = -2; dy <= 2; ++dy) for (int dx = -2; dx <= 2; ++dx)
+                dot(t.x + dx, t.y + dy, t.kind == kTownAdmin ? 220 : 0, 0, t.port ? 220 : 0);
+        write_ppm(base + "_tettsteder.ppm", w.w, w.h, rgb);
+    }
     write_ppm(base + "_hoyde.ppm", w.w, w.h, render_gray(w, w.elev_m, 0, 2000));
     write_ppm(base + "_nedbor.ppm", w.w, w.h, render_gray(w, w.precip, 0, 1));
     write_ppm(base + "_vekstsesong.ppm", w.w, w.h, render_gray(w, w.grow_days, 0, 200));
@@ -69,6 +84,12 @@ int main(int argc, char** argv) {
         std::printf("  %-18s (%3d,%3d) r=%.1f kvalitet %.2f  %s\n", f.type.c_str(), f.x, f.y, f.radius, f.quality, f.season.c_str());
     for (auto& s : w.starts)
         std::printf("  startsted (%3d,%3d) score %.3f  %s\n", s.x, s.y, s.score, region_names()[s.region].c_str());
+    for (auto& t : w.towns) std::printf("  tettsted (%3d,%3d) %-14s %s\n", t.x, t.y, t.name.c_str(), town_kind_name(t.kind));
+    for (auto& s : w.starts) {
+        std::printf("  fra (%d,%d):", s.x, s.y);
+        for (auto& l : town_links(w, s.x, s.y)) std::printf(" %s%s %.0f km%s;", l.sea ? "~" : "", l.info.name.c_str(), l.cost, l.road ? " vei" : "");
+        std::printf("\n");
+    }
     std::printf("  bilder skrevet til %s_*.ppm\n", base.c_str());
 
     if (vx == -2 && vy >= 1 && vy <= static_cast<int>(w.starts.size())) { int k = vy - 1; vx = w.starts[k].x; vy = w.starts[k].y; }

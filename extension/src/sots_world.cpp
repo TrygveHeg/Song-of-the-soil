@@ -1,5 +1,7 @@
 #include "sots_world.h"
 
+#include "town_dict.h"
+
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/packed_float32_array.hpp>
@@ -122,6 +124,10 @@ void SotsWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_value", "name", "x", "y"), &SotsWorld::get_value);
     ClassDB::bind_method(D_METHOD("get_stats"), &SotsWorld::get_stats);
     ClassDB::bind_method(D_METHOD("get_fish_features"), &SotsWorld::get_fish_features);
+    ClassDB::bind_method(D_METHOD("get_towns"), &SotsWorld::get_towns);   // M62
+    ClassDB::bind_method(D_METHOD("get_roads"), &SotsWorld::get_roads);
+    ClassDB::bind_method(D_METHOD("get_sea_lanes"), &SotsWorld::get_sea_lanes);
+    ClassDB::bind_method(D_METHOD("town_at", "x", "y", "r"), &SotsWorld::town_at, DEFVAL(1));
     ClassDB::bind_method(D_METHOD("get_start_sites"), &SotsWorld::get_start_sites);
     ClassDB::bind_method(D_METHOD("get_biome_names"), &SotsWorld::get_biome_names);
     ClassDB::bind_method(D_METHOD("get_region_names"), &SotsWorld::get_region_names);
@@ -275,6 +281,30 @@ Array SotsWorld::get_fish_features() const {
     }
     return a;
 }
+
+Array SotsWorld::get_towns() const {
+    Array a;
+    for (size_t i = 0; i < world_.towns.size(); ++i) {
+        Dictionary d = town_dict(world_.towns[i]);
+        d["index"] = static_cast<int64_t>(i);
+        a.push_back(d);
+    }
+    return a;
+}
+
+static Array route_lines(const std::vector<sots::TownRoute>& routes, int w) {
+    Array a;
+    for (const sots::TownRoute& r : routes) {
+        PackedVector2Array line;
+        for (int c : r.cells) line.push_back(Vector2(c % w + 0.5f, c / w + 0.5f));
+        a.push_back(line);
+    }
+    return a;
+}
+
+Array SotsWorld::get_roads() const { return route_lines(world_.roads, world_.w); }
+Array SotsWorld::get_sea_lanes() const { return route_lines(world_.sea_lanes, world_.w); }
+int SotsWorld::town_at(int x, int y, int r) const { return sots::town_near(world_, x, y, r); }
 
 Array SotsWorld::get_start_sites() const {
     Array a;

@@ -12,7 +12,8 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 58;  // M59: slutten og katastrofen
+constexpr uint32_t kSaveVersion = 59;  // M60–M62: stier, veier, redskap og tettsteder
+// 58: M59: slutten og katastrofen
 // 57: v0.97: statistikken med mange tall; v0.99: handelen og det som er laget
 // 38: M46 mål og scenario
 // 37: v0.68: tomtas form (maske); v0.69: påbygg; M45: byggevalg
@@ -23,10 +24,11 @@ constexpr uint32_t kSaveVersion = 58;  // M59: slutten og katastrofen
                                        // M26: mel og kvernhus; M27: bord, sagbruk og bordkledning (versjon 12–17 kan fortsatt lastes, med 8–9 varer)
 
 int g_file_goods = kGoodCount;
+int g_save_goods = kGoodCount;   // antall varer i fila som skrives (25 når testen skriver versjon 55)
 uint32_t g_file_version = 0;     // M45: versjonen som lastes (personfelt)   // M26: antall varer i fila som lastes (8 før versjon 17, 9 i versjon 17)
 
 void put_goods(ByteWriter& w, const Goods& g) {
-    for (int v : g) w.i32(v);
+    for (int k = 0; k < g_save_goods; ++k) w.i32(g[k]);
 }
 Goods get_goods(ByteReader& r) {
     Goods g{};
@@ -62,6 +64,7 @@ void put_job(ByteWriter& w, const Job& j) {
     w.i32(j.stage);
     w.i32(j.amount);
     w.u8(static_cast<uint8_t>(j.good));
+    if (g_save_goods > 25) { w.u8(j.vehicle); w.u8(j.team); }   // M61 (versjon 59)
 }
 Job get_job(ByteReader& r) {
     Job j;
@@ -75,6 +78,7 @@ Job get_job(ByteReader& r) {
     const uint8_t g = r.u8();
     if (g >= kGoodCount) r.fail();
     j.good = static_cast<Good>(g < kGoodCount ? g : 0);
+    if (g_file_version >= 59) { j.vehicle = r.u8(); j.team = r.u8(); }   // M61
     return j;
 }
 
@@ -302,6 +306,7 @@ std::vector<T> get_list(ByteReader& r, F get, size_t min_bytes) {
 
 std::vector<uint8_t> Settlement::save(uint32_t as_version) const {
     const bool v55 = as_version == 55;
+    g_save_goods = v55 ? 25 : kGoodCount;
     ByteWriter w;
     w.raw(kMagic, 4);
     w.u32(v55 ? 55u : kSaveVersion);
@@ -333,7 +338,7 @@ std::vector<uint8_t> Settlement::save(uint32_t as_version) const {
     put_ints(w, region_sizes_);
     put_list(w, buildings_, put_building);
     put_map(w, ground_);
-    for (int g = 0; g < kGoodCount; ++g) { w.i64(produced_[g]); w.i64(consumed_[g]); w.i64(lost_[g]); }
+    for (int g = 0; g < g_save_goods; ++g) { w.i64(produced_[g]); w.i64(consumed_[g]); w.i64(lost_[g]); }
     put_list(w, founders_.people, put_person);
     put_list(w, founders_.households, [](ByteWriter& bw, const Household& h) {
         bw.i32(h.id);
@@ -400,8 +405,8 @@ std::vector<uint8_t> Settlement::save(uint32_t as_version) const {
     w.u64(regrow_.size());   // v0.95 (versjon 54)
     for (const Regrow& g : regrow_) { w.i32(g.tile); w.i32(g.day); w.u8(g.kind); w.u8(g.stage); w.u8(g.max_size); }
     if (!v55) {   // v0.99 (versjon 57): handelen og varene som kom med skip
-        w.u8(static_cast<uint8_t>(kGoodCount));
-        for (int g = 0; g < kGoodCount; ++g) { w.i64(sold_[g]); w.i64(bought_[g]); w.i64(shipped_in_[g]); }
+        w.u8(static_cast<uint8_t>(g_save_goods));
+        for (int g = 0; g < g_save_goods; ++g) { w.i64(sold_[g]); w.i64(bought_[g]); w.i64(shipped_in_[g]); }
         w.f32(trade_income_); w.f32(trade_spent_);
         // M59 (versjon 58): slutten og katastrofen
         w.u8(static_cast<uint8_t>(ending_mode_)); w.u8(ending_ack_);
@@ -409,6 +414,18 @@ std::vector<uint8_t> Settlement::save(uint32_t as_version) const {
         w.i32(disaster_kind_); w.i64(disaster_tick_); w.i64(disaster_struck_); w.i64(disaster_until_);
         w.i32(famine_left_);
         w.u64(disaster_rng_.raw_state()); w.u64(disaster_rng_.raw_inc());
+        // M60–M62 (versjon 59): bare rutene med slitasje eller vei
+        uint32_t used = 0;
+        for (size_t i = 0; i < track_.size(); ++i) used += track_[i] != 0 || wear_[i] != 0;
+        w.u32(used);
+        for (size_t i = 0; i < track_.size(); ++i)
+            if (track_[i] != 0 || wear_[i] != 0) { w.i32(static_cast<int32_t>(i)); w.u8(track_[i]); w.i32(wear_[i]); }
+        w.u32(static_cast<uint32_t>(road_plan_.size()));
+        for (const auto& [i, t] : road_plan_) { w.i32(i); w.i32(t); }
+        w.i32(road_built_); w.f32(cart_wear_acc_); w.f32(pack_wear_acc_);
+        w.i32(partner_land_); w.i32(partner_sea_); w.i32(market_next_);
+        w.u32(static_cast<uint32_t>(town_visits_.size()));
+        for (const auto& [t, d] : town_visits_) { w.i32(t); w.i32(d); }
     }
     w.u64(history_.size());   // v0.96 (versjon 55); v0.97 (versjon 56): antallet tall, så tallene
     if (v55) {   // versjon 55: fjorten faste tall
@@ -431,8 +448,8 @@ std::vector<uint8_t> Settlement::save(uint32_t as_version) const {
     for (const PersonLog& lg : logs_) {
         w.u8(static_cast<uint8_t>(kJobKindCount));
         for (int32_t v : lg.done) w.i32(v);
-        w.u8(static_cast<uint8_t>(kGoodCount));
-        for (int32_t v : lg.carried) w.i32(v);
+        w.u8(static_cast<uint8_t>(g_save_goods));
+        for (int k = 0; k < g_save_goods; ++k) w.i32(lg.carried[k]);
         w.i32(lg.build_ticks);
         w.f32(lg.walked);
         w.u32(static_cast<uint32_t>(lg.events.size()));
@@ -443,8 +460,8 @@ std::vector<uint8_t> Settlement::save(uint32_t as_version) const {
     w.i32(boat_trips_); w.u8(bank_found_ ? 1 : 0); w.i32(skrei_year_);   // M34 (versjon 27)
     w.i32(hunt_meat_count_);   // M35 (versjon 28)
     w.u8(neighbour_dirs_); w.u8(neighbours_explored_);   // M37 (versjon 29)
-    w.u8(static_cast<uint8_t>(kGoodCount));   // M39 (versjon 30): handel
-    for (int k = 0; k < kGoodCount; ++k) { w.u8(trade_mode_[k]); w.i32(trade_level_[k]); }
+    w.u8(static_cast<uint8_t>(g_save_goods));   // M39 (versjon 30): handel
+    for (int k = 0; k < g_save_goods; ++k) { w.u8(trade_mode_[k]); w.i32(trade_level_[k]); }
     w.f32(trade_credit_); w.f32(trade_relation_); w.i32(trade_visits_);
     w.u8(static_cast<uint8_t>(policy_));   // M40 (versjon 31)
     w.i32(horse_order_);   // M42 (versjon 32)
@@ -469,7 +486,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     const uint32_t version = r.u32();
     if (version != kSaveVersion && (version < 12 || version > kSaveVersion)) return fail("different version (" + std::to_string(version) + ")");
     g_file_version = version;
-    g_file_goods = version >= 44 ? kGoodCount : version >= 41 ? 24 : version >= 40 ? 22 : version >= 37 ? 21 : version >= 32 ? 20 : version >= 28 ? 17 : version >= 22 ? 16 : version >= 21 ? 15 : version >= 20 ? 13 : version >= 19 ? 12 : version >= 18 ? 10 : version >= 17 ? 9 : 8;   // M29: kjøtt i 20   // M26 mel 17, M27 bord 18, M28 malm/jern 19
+    g_file_goods = version >= 59 ? kGoodCount : version >= 44 ? 25 : version >= 41 ? 24 : version >= 40 ? 22 : version >= 37 ? 21 : version >= 32 ? 20 : version >= 28 ? 17 : version >= 22 ? 16 : version >= 21 ? 15 : version >= 20 ? 13 : version >= 19 ? 12 : version >= 18 ? 10 : version >= 17 ? 9 : 8;   // M29: kjøtt i 20   // M26 mel 17, M27 bord 18, M28 malm/jern 19
     const int w = r.i32(), h = r.i32();
     const uint64_t ntypes = r.u64();
     if (!r.ok()) return fail("the file is damaged");
@@ -762,6 +779,31 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
         s->disaster_rng_.set_raw(ds, di);
         if (s->disaster_kind_ < -1 || s->disaster_kind_ >= kDisasterKinds) return fail("the file is damaged");
     }
+    s->track_ = Grid<uint8_t>(w, h, 0);   // M60
+    s->wear_ = Grid<uint16_t>(w, h, 0);
+    if (version >= 59) {
+        const int cells = w * h;
+        const uint32_t used = r.u32();
+        if (used > static_cast<uint32_t>(cells)) return fail("the file is damaged");
+        for (uint32_t k = 0; k < used; ++k) {
+            const int i = r.i32(), t = r.u8(), wr = r.i32();
+            if (i < 0 || i >= cells || t > kTrackRoad || wr < 0 || wr > 65535) return fail("the file is damaged");
+            s->track_[i] = static_cast<uint8_t>(t);
+            s->wear_[i] = static_cast<uint16_t>(wr);
+        }
+        const uint32_t plan = r.u32();
+        if (plan > static_cast<uint32_t>(cells)) return fail("the file is damaged");
+        for (uint32_t k = 0; k < plan; ++k) {
+            const int i = r.i32(), t = r.i32();
+            if (i < 0 || i >= cells) return fail("the file is damaged");
+            s->road_plan_[i] = t;
+        }
+        s->road_built_ = r.i32(); s->cart_wear_acc_ = r.f32(); s->pack_wear_acc_ = r.f32();
+        s->partner_land_ = r.i32(); s->partner_sea_ = r.i32(); s->market_next_ = r.i32();
+        const uint32_t visits = r.u32();
+        if (visits > 10000) return fail("the file is damaged");
+        for (uint32_t k = 0; k < visits; ++k) { const int t = r.i32(); s->town_visits_[t] = r.i32(); }
+    }
     if (version >= 55) {   // v0.96: statistikken (eldre lagringer: begynner på nytt)
         const uint64_t n = r.u64();
         if (n > 100000) return fail("the file is damaged");
@@ -921,6 +963,12 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     s->compute_float_receivers();          // M56
     s->pf_ = std::make_unique<Pathfinder>(s->cost_, s->min_cost_);
     s->active_search_ = -1;
+    for (const Agent& a : s->agents_)   // M61: rutene noen bygger vei på
+        if (a.job.kind == JobKind::BuildRoad) s->road_reserved_.insert(a.job.target);
+    if (version < 59 && !v->road.empty()) {   // M62: landeveien legges i eldre bygder, der det er ledig
+        s->lay_valley_road();
+        s->relabel_regions();
+    }
     s->init_hazards();   // M17: farelagene hører til dalen
     {   // M22: kjent-kartet må passe dalen
         const int c = s->p_.explore_cell, cw = (w + c - 1) / c, ch = (h + c - 1) / c;

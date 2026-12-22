@@ -390,11 +390,27 @@ Etter MVP:
       - *Storbrannen:* tre hus tar fyr på én tørr sommerdag.
       - Flom og ras trekkes bare når dalen har vann eller bratte lier nær bygda. Ville flommen eller raset ikke truffet et eneste bygg når dagen kommer, kommer det andre av dem, ellers farsotten; mangler husene for brannen, kommer farsotten. Målene er «Ten winters» og «Through the dark times» (bygda lever ett år etter katastrofen). Katastrofen trekkes ved start fra en egen generator, så annen tilfeldighet endres ikke. De vanlige naturfarene er uendret.
 
+50. **M60 – Stier (ønske fra Trygve).** Der folk går mye, blir det først *tråkk* og så en *sti*. En sti er billigere å gå på, så veisøket velger den, og da slites den enda mer: folk følger stien når den først er der.
+    - Hvert steg på vei til eller fra en jobb sliter ruta (+10); slitasjen gror bort med 2 % per dag. Tråkk (kostnad × 0,88) og sti (× 0,7) har hver sin grense for å komme og en lavere grense for å forsvinne.
+    - Ikke på vann, åker eller under bygg. Skogen vokser ikke igjen på en sti.
+51. **M61 – Veier, kløv og vogn (ønske fra Trygve).** Spilleren trekker opp en vei fra punkt til punkt; spillet finner traseen rundt bratter, vann og hus. Arbeidsfolk bygger den rute for rute («Bygging» i prioriteringene): rydder trær og legger grus de graver på stedet. Vei gir dobbel gangfart (kostnad 0,5). Over større vann trengs en bro først. Veier står til de fjernes, og det kan ikke bygges på dem.
+    - **Kløvsal** (Pack saddle) og hest: bæreren tar dobbelt så mye, overalt. **Vogn** (Cart) og hest: fem ganger så mye, men bare når både henting og levering ligger ved samme veinett. Én hest per bærer; hest, sal og vogn må være ledige.
+    - **Vognmaker** (6 bord + 1 jern → vogn) og **salmaker** (3 skinn → kløvsal), eller kjøp dem. De stopper når bygda har én per hest. Utstyret slites sakte når det brukes.
+52. **M62 – Handelssteder på kontinentet (ønske fra Trygve).** Kartgeneratoren legger ut navngitte tettsteder etter at terrenget er ferdig, med egen generator, så terreng og startsteder er uendret:
+    - *Havnebyer* langs kysten, *markedsbygder* i innlandet og ett *administrasjonssted* per region. Hvert startsted får minst ett innen rekkevidde når terrenget tillater det.
+    - **Landeveier** binder stedene i innlandet sammen og til nærmeste havn, og går gjennom dalene de krysser (med bruer). **Dampskipsleder** binder havnene sammen.
+    - Hvert sted trenger noen varer (betaler 35 % mer) og har overflod av andre (25 % billigere), etter region og slag.
+    - **Sjøveien:** handelsbua ved sjøen får besøk av dampskipet fra havnebyen spilleren har valgt (som kjøpmannen i M39).
+    - **Landeveien:** en handelsbu ved en vei sender egne turer til stedet spilleren har valgt. En voksen laster ved bua, går eller kjører til dalkanten, er borte noen dager og kommer hjem med det som ble kjøpt. Uten hest tar han 10 varer; hver kløvhest gir 25, hver vogn 80 (høyst 3 hester). Vogn krever vei hele veien fra bua til dalkanten; beina og kløvhesten klarer seg uten. Derfor lønner det seg å bygge vei dit.
+    - **Tjenester:** distriktslege (sykdom tar 15 % mindre), postkontor (+3 humør), sorenskriver (forholdet vokser 50 % raskere) og bank (5 % bedre pris ved salg). De virker når bygda har handlet med stedet de siste 90 dagene.
+    - Et tettsted er ikke en dal man kan bosette seg i; et klikk viser hva stedet handler med.
+
 ## Regel for endringer
 
 Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før** de kodes, sammen med en kort begrunnelse. Nye ideer går til listen over parkerte ting, ikke rett inn i koden.
 
 ### Endringslogg
+- **v1.01 (M60–M62, ønske fra Trygve):** stier der folk går, veier spilleren bygger, kløvsal og vogn til hesten, tettsteder med landeveier og dampskipsleder på kontinentet, og handel over land. Grunnen: veiene får et mål, innlandet får handel (før bare ved sjøen), og hesten får en rolle utenom åkeren. Lagringsformat 59.
 - **v0.2:** Kamera og tidsskala som i Songs of Syx. Navn, egenskaper, familie og gensystem lagt inn (ny pilar 4). Kontinent med tre regioner og skipstrafikk beskrevet.
 - **v0.3:** Kartgenerator fra starten i stedet for håndlaget dal – den er grunnmuren alt annet bygger på. Nytt kapittel om kartgenerering. Milepælene starter med kontinent- og dalgenerator uten folk. Ingen kode eller systemer hentes fra Rumours.
 - **v0.4:** Hav bare i vest og nord, riksgrense i øst og sør med nabolandet utenfor. Flatbygdene er innland uten kyst og havfiske. Regionene følger vannskillet. Eget fiskeressurskart med tilfeldige fiskebanker (med kvalitet), gyteplasser for skrei i nord, fjordfiske og lakseelver.

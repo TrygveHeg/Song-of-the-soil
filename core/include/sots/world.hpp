@@ -53,6 +53,28 @@ struct FishFeature {
 };
 struct StartSite { int x, y; float score; uint8_t region; };
 
+// M62: tettsteder med handel og administrasjon. wants/makes: bitsett over sots::Good (1 << vare)
+enum TownKind : uint8_t { kTownMarket = 0 /* markedsbygd i innlandet */, kTownHarbour = 1 /* havneby */,
+                          kTownAdmin = 2 /* administrasjonssted, ett per region */ };
+enum TownService : uint8_t { kServiceDoctor = 1, kServicePost = 2, kServiceCourt = 4, kServiceBank = 8 };
+struct Town {
+    int x = 0, y = 0;
+    std::string name;
+    uint8_t kind = kTownMarket, region = 0, services = 0;
+    bool port = false;          // ligger ved havet (dampskipet legger til)
+    uint32_t wants = 0, makes = 0;
+};
+// Landevei (kontinentruter fra tettsted a til b) eller dampskipsled
+struct TownRoute { int a = -1, b = -1; std::vector<int> cells; };
+// Veien fra en dal til et tettsted. sea: med dampskip. exit: der landveien forlater dalen (0..1 av dalens sider)
+struct TownLink {
+    int town = -1;
+    Town info;
+    bool sea = false, road = false;   // road: landevei helt fram fra dalkanten
+    float cost = 0;                   // ca. km flat vei
+    float exit_x = 0, exit_y = 0;
+};
+
 
 struct World {
     int w = 0, h = 0;
@@ -102,6 +124,11 @@ struct World {
     Grid<uint8_t> region;          // se Region
     GridF farmable;                // fruktbarhet × sesong, 0 i bratt terreng
     std::vector<StartSite> starts;
+
+    // Trinn 11 (M62): tettsteder, landeveier og dampskipsleder. Egen generator; endrer ingen av lagene over
+    std::vector<Town> towns;
+    std::vector<TownRoute> roads, sea_lanes;
+    GridB road;                    // rutene med landevei
 };
 
 enum Biome : uint8_t {
@@ -127,5 +154,11 @@ struct WorldStats {
 WorldStats compute_stats(const World& w);
 
 World generate(const GenParams& p);
+
+void place_towns(World& w);        // M62: kalles sist i generate
+int town_near(const World& w, int cx, int cy, int r = 1);   // tettstedet innen r ruter (Chebyshev), -1 = ingen
+// De nærmeste tettstedene fra dalen rundt (cx, cy): høyst tre over land og tre havner (når dalen har hav), nærmest først
+std::vector<TownLink> town_links(const World& w, int cx, int cy);
+const char* town_kind_name(int kind);
 
 }  // namespace sots

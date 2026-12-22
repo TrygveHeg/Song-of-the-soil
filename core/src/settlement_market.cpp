@@ -1,0 +1,203 @@
+// M62: handel med tettstedene på kontinentet. Sjøveien går med dampskipet til handelsbua ved havet (merchant_visit i
+// settlement_trade.cpp); her er landeveien: en voksen laster ved bua, reiser til dalkanten, er borte noen dager og
+// kommer hjem med det som ble kjøpt. Prisene avhenger av hva stedet trenger og har mye av.
+#include <algorithm>
+#include <cmath>
+
+#include "sots/settlement.hpp"
+
+namespace sots {
+
+int Settlement::trade_partner(bool sea) const {
+    const int want = sea ? partner_sea_ : partner_land_;
+    int first = -1;
+    for (size_t i = 0; i < v_->links.size(); ++i) {
+        if (v_->links[i].sea != sea) continue;
+        if (v_->links[i].town == want) return static_cast<int>(i);
+        if (first < 0) first = static_cast<int>(i);
+    }
+    return first;
+}
+
+void Settlement::command_set_partner(int link) { commands_.push_back({CommandKind::SetPartner, link, 0, 0}); }
+
+bool Settlement::land_post(const Building& b) const {
+    if (!types_[b.type].trade) return false;
+    const int r = p_.trade_sea_reach;
+    for (int y = b.y - r; y < b.y + b.h + r; ++y)
+        for (int x = b.x - r; x < b.x + b.w + r; ++x)
+            if (v_->ocean.inside(x, y) && v_->ocean(x, y)) return false;
+    return true;
+}
+
+int Settlement::trade_post_of(bool sea) const {
+    for (const Building& b : buildings_)
+        if (b.state == BuildingState::Done && types_[b.type].trade && land_post(b) != sea) return b.id;
+    return -1;
+}
+
+const TownLink* Settlement::price_link() const {
+    bool sea = trade_post_of(true) >= 0;
+    if (!sea && trade_post_of(false) < 0) sea = trade_partner(false) < 0;   // ingen bu ennå: det bygda kan nå
+    const int l = trade_partner(sea);
+    return l >= 0 ? &v_->links[l] : nullptr;
+}
+
+float Settlement::town_price(Good g, bool selling, const TownLink* l) const {
+    if (!l) return 1.f;
+    const uint32_t b = 1u << gi(g);
+    float f = (l->info.wants & b) ? p_.town_wants : (l->info.makes & b) ? p_.town_makes : 1.f;
+    if (selling && (l->info.services & kServiceBank)) f *= p_.bank_bonus;
+    return f;
+}
+
+void Settlement::note_town(const TownLink* l) {
+    if (l) town_visits_[l->town] = day_number();
+}
+
+int Settlement::town_services() const {
+    int s = 0;
+    for (const TownLink& l : v_->links) {
+        auto it = town_visits_.find(l.town);
+        if (it != town_visits_.end() && day_number() - it->second <= p_.service_days) s |= l.info.services;
+    }
+    return s;
+}
+
+// Framkommelig rute på dalkanten i bygdas område, nærmest der veien til stedet går ut; helst en rute med vei
+int Settlement::market_exit_tile() const {
+    const int k = trade_partner(false);
+    if (k < 0) return -1;
+    const TownLink& l = v_->links[k];
+    const int W = cost_.w, H = cost_.h;
+    const float ex = l.exit_x * (W - 1), ey = l.exit_y * (H - 1);
+    int best = -1;
+    float best_d = 0;
+    auto consider = [&](int x, int y) {
+        if (!passable(x, y) || regions_(x, y) != home_region_) return;
+        const float dx = x - ex, dy = y - ey;
+        const float d = std::sqrt(dx * dx + dy * dy) - (track_(x, y) == kTrackRoad ? 60.f : 0.f);
+        if (best < 0 || d < best_d) { best = y * W + x; best_d = d; }
+    };
+    for (int x = 0; x < W; ++x) { consider(x, 0); consider(x, H - 1); }
+    for (int y = 0; y < H; ++y) { consider(0, y); consider(W - 1, y); }
+    return best;
+}
+
+bool Settlement::market_road() const {
+    const int post = trade_post_of(false), exit = market_exit_tile();
+    if (post < 0 || exit < 0) return false;
+    const Building& b = buildings_[post];
+    const int a = road_component(b.x + b.w * 0.5f, b.y + b.h * 0.5f, p_.trade_road_reach + std::max(b.w, b.h) / 2 + 1);
+    return a >= 0 && a == road_component(exit % cost_.w + 0.5f, exit / cost_.w + 0.5f, p_.cart_reach);
+}
+
+int Settlement::market_capacity(int* carts, int* packs) const {
+    const int horses = std::min(p_.market_horses, horses_free());
+    const int c = market_road() ? std::clamp(static_cast<int>(stock_in_stores(Good::Cart)) - vehicles_in_use(kVehicleCart), 0, horses) : 0;
+    const int s = std::clamp(static_cast<int>(stock_in_stores(Good::PackSaddle)) - vehicles_in_use(kVehiclePack), 0, horses - c);
+    if (carts) *carts = c;
+    if (packs) *packs = s;
+    return p_.market_foot + c * p_.market_cart + s * p_.market_pack;
+}
+
+int Settlement::market_days() const {
+    const int k = trade_partner(false);
+    if (k < 0) return 0;
+    return std::min(p_.market_days_max, static_cast<int>(std::lround(p_.market_days_base + p_.market_days_per_km * v_->links[k].cost)));
+}
+
+int Settlement::market_traveller() const {
+    for (size_t i = 0; i < agents_.size(); ++i)
+        if (agents_[i].job.kind == JobKind::Market) return static_cast<int>(i);
+    return -1;
+}
+
+bool Settlement::on_market_trip(int id) const {
+    const Job& j = agents_[id].job;
+    return j.kind == JobKind::Market && j.stage >= 1;
+}
+
+// Verdt en tur: nok å selge, noe å kjøpe for pengene, eller hester bestilt og betalt
+bool Settlement::market_wanted() const {
+    const int k = trade_partner(false);
+    if (k < 0) return false;
+    int64_t surplus = 0;
+    for (int g = 0; g < kGoodCount; ++g) {
+        const int64_t stock = stock_in_stores(static_cast<Good>(g));
+        if (trade_mode_[g] == kTradeSell) surplus += std::max<int64_t>(0, stock - trade_level_[g]);
+        if (trade_mode_[g] == kTradeBuy && stock < trade_level_[g] &&
+            trade_credit_ >= trade_buy_price(static_cast<Good>(g), &v_->links[k]))
+            return true;
+    }
+    return surplus >= p_.market_min_goods || (horse_order_ > 0 && trade_credit_ >= horse_buy_price());
+}
+
+bool Settlement::job_market(int id) {
+    if (day_number() < market_next_) return false;
+    const int p = trade_post_of(false);
+    if (p < 0 || market_traveller() >= 0) return false;
+    if (pregnant(id) || sick(id) || !market_wanted()) return false;
+    Agent& a = agents_[id];
+    const Building& post = buildings_[p];
+    const int tile = access_tile(post, a.x, a.y);
+    if (tile < 0 || market_exit_tile() < 0 || region_at(a.x, a.y) != home_region_) {
+        market_next_ = day_number() + 2;   // prøv igjen om litt
+        return false;
+    }
+    a.job = Job{JobKind::Market, tile, post.id, -1, 0, 0};
+    request_path(id, tile);
+    return true;
+}
+
+void Settlement::arrive_market(int id) {
+    Agent& a = agents_[id];
+    Job& j = a.job;
+    const int k = trade_partner(false);
+    if (j.stage == 0) {   // ved bua: lass på (varene regnes som solgt når de forlater bygda)
+        const int exit = market_exit_tile();
+        if (buildings_[j.building].state != BuildingState::Done || k < 0 || exit < 0) { end_job(id); return; }
+        int carts = 0, packs = 0;
+        j.amount = market_capacity(&carts, &packs);
+        j.vehicle = carts > 0 ? kVehicleCart : packs > 0 ? kVehiclePack : kVehicleNone;
+        j.team = static_cast<uint8_t>(carts + 16 * packs);
+        const auto [n, value] = sell_surplus(j.amount, &v_->links[k]);
+        grow_relation(value);
+        j.dest_building = n;   // antallet solgt, til meldingen
+        j.stage = 1;
+        j.target = exit;
+        request_path(id, exit);
+    } else if (j.stage == 1) {   // ute av dalen
+        j.stage = 2;
+        a.state = AgentState::Working;
+        j.ticks_left = static_cast<int>(std::lround(market_days() * ticks_per_day() / (j.vehicle ? p_.market_ride : 1.f)));
+    } else {   // hjemme igjen
+        const int sold = j.dest_building;
+        const TownLink* l = k >= 0 ? &v_->links[k] : nullptr;
+        const auto [n, value] = buy_wanted(j.amount, buildings_[j.building], l);
+        grow_relation(value);
+        note_town(l);
+        ++trade_visits_;
+        events_.push_back({tick_, EventKind::MarketTrip, sold, n});
+        deliver_horses();
+        maybe_epidemic();   // M51: smitten kan følge med hjem
+        market_next_ = day_number() + p_.market_every_days;
+        end_job(id);
+    }
+}
+
+// Borte-tida er over: hjem fra dalkanten
+void Settlement::finish_market(int id) {
+    Agent& a = agents_[id];
+    Job& j = a.job;
+    const int tile = access_tile(buildings_[j.building], a.x, a.y);
+    j.stage = 3;
+    if (tile < 0) {   // bua er borte eller stengt inne: handelen gjøres opp ved dalkanten
+        arrive_market(id);
+        return;
+    }
+    j.target = tile;
+    request_path(id, tile);
+}
+
+}  // namespace sots

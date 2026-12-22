@@ -42,6 +42,10 @@ public:
     // Statistikk, fiskeplasser og foreslåtte startsteder
     Dictionary get_stats() const;
     Array get_fish_features() const;   // [{type, x, y, radius, quality, season}]
+    Array get_towns() const;           // M62: se town_dict.h, med index
+    Array get_roads() const;           // PackedVector2Array per vei (rutemidter)
+    Array get_sea_lanes() const;
+    int town_at(int x, int y, int r) const;   // tettstedet innen r ruter, -1 = ingen
     Array get_start_sites() const;     // [{x, y, score, region}]
     PackedStringArray get_biome_names() const;
     PackedStringArray get_region_names() const;

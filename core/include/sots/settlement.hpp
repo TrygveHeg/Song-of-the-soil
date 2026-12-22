@@ -58,8 +58,14 @@ enum class JobKind : uint8_t { None, Deliver, PickupGround, Fell, HaulToSite, Bu
                                FightFire /* M47: dest_building = brannen; stage 0 til vannet, 1 med spann, 2 granbar */,
                                HangFish /* M48: building = kilden, dest_building = hjellen */,
                                TakeDownFish /* M48: dest_building = hjellen */,
-                               DropLogs /* M56: building = hogsten, dest_building = elveruta */ };
-inline constexpr int kJobKindCount = static_cast<int>(JobKind::DropLogs) + 1;
+                               DropLogs /* M56: building = hogsten, dest_building = elveruta */,
+                               BuildRoad /* M61: target = ruta */,
+                               Market /* M62: building = handelsbua, amount = plass til varer, dest_building = solgt;
+                                         stage 0 til bua, 1 til dalkanten, 2 borte, 3 hjem */ };
+inline constexpr int kJobKindCount = static_cast<int>(JobKind::Market) + 1;
+// M61: hva bæreren har med seg, og hva ruta er
+enum Vehicle : uint8_t { kVehicleNone = 0, kVehiclePack = 1 /* hest med kløvsal */, kVehicleCart = 2 /* hest og vogn */ };
+enum Track : uint8_t { kTrackNone = 0, kTrackTrodden = 1 /* tråkk */, kTrackPath = 2 /* sti */, kTrackRoad = 3 /* vei */ };
 int skill_of_job(JobKind k);   // M53: ferdigheten arbeidet øver (-1 = ingen)
 
 // Livshistorie (spilletest, Trygves ønske): tellere og hendelser per person. Bare for visning – påvirker ikke
@@ -87,6 +93,7 @@ struct Job {
     int stage = 0;   // 0 = på vei for å hente, 1 = på vei for å levere / arbeide
     int amount = 0;  // Deliver: vektenheter reservert i lageret; HaulToSite: stk.
     Good good = Good::Timber;  // M8: HaulToSite: tømmer eller stein
+    uint8_t vehicle = kVehicleNone, team = 1;   // M61: redskapen; M62 (Market): vogner + 16 × kløvhester
 };
 
 // Bevegelsestilstand for én nybygger (indeks = person-id).
@@ -221,7 +228,8 @@ enum class MoodReason : uint8_t { House = 0, NoHouse = 1, Hungry = 2, Cold = 3, 
                                   Fire = 15 /* M47: huset brant */,
                                   Sickness = 16 /* M51: noen i husstanden er syke */,
                                   Kaar = 17 /* M54: kårfolk med eller uten kårstue */,
-                                  Holiday = 18 /* M55: høytid (minus etter fattig jul) */ };
+                                  Holiday = 18 /* M55: høytid (minus etter fattig jul) */,
+                                  News = 19 /* M62: post og nytt fra tettstedet */ };
 // M40: bygdeloven og husstandens klasse (avledet av boligen)
 enum class Policy : uint8_t { None = 0, Dugnad = 1, PoorRelief = 2, ChurchDuty = 3 };
 enum class HouseholdClass : uint8_t { Farmer = 0 /* bonde: eget hus */, Cottar = 1 /* husmann: innerst eller uten hus */ };
@@ -287,7 +295,9 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  PoorHoliday = 64 /* M55: a = 0 (fattig jul) */,
                                  FloatingDone = 65 /* M56: a = kom fram, b = tapt */,
                                  IceSafe = 66 /* M57: isen bærer */, IceBreaking = 67 /* M57: isgang om få dager */,
-                                 Disaster = 68 /* M59: katastrofen kom, a = DisasterKind */ };
+                                 Disaster = 68 /* M59: katastrofen kom, a = DisasterKind */,
+                                 RoadDone = 69 /* M61: a = ruter bygd */,
+                                 MarketTrip = 70 /* M62: hjemme fra tettstedet, a = solgt, b = kjøpt */ };
 
 // M39: handel per vare
 inline constexpr int kTradeOff = 0, kTradeSell = 1, kTradeBuy = 2;
@@ -502,6 +512,28 @@ struct SettlementParams {
     float great_slide_slope = 0.55f, great_slide_hit = 0.85f;
     float great_slide_people = 0.45f;  // folk rekker ofte unna: treffsjansen for folk × dette
     int great_slide_near = 300, great_slide_runout = 45;
+    // M60: stier. Et steg på en jobb sliter ruta tread_wear; hver dag gror 1/wear_decay av slitasjen bort
+    bool tracks = true;
+    int tread_wear = 10, wear_cap = 2000, wear_decay = 50;
+    int trodden_on = 30, trodden_off = 15, path_on = 120, path_off = 50;   // grensene for å bli og slutte å være
+    float path_factor = 0.7f, track_min_cost = 0.7f;   // kostnaden glir fra 1 til path_factor med slitasjen, aldri under min
+    // M61: veier og redskap
+    float road_cost = 0.5f;                 // kostnad per rute på vei (dobbel gangfart)
+    int road_ticks = 30, road_tree_ticks = 40, road_bog_ticks = 30;   // arbeid per rute, og i tillegg for tre og myr
+    int road_max = 600;                     // største avstand i én trasé
+    int cart_carry = 5, pack_carry = 2;     // bæring ganges med dette
+    int cart_reach = 5;                     // veien må gå så nær der det hentes og leveres
+    float cart_wear = 0.004f, pack_wear = 0.002f;   // slitasje per redskap i bruk og dag
+    // M62: handel over land med tettstedene
+    int market_every_days = 12, market_min_goods = 8;
+    int market_horses = 3, market_foot = 10, market_pack = 25, market_cart = 80;   // plass til varer
+    float market_days_base = 4.f, market_days_per_km = 0.35f;   // borte så lenge (etter kostnaden til stedet)
+    int market_days_max = 40;
+    float market_ride = 1.6f;               // med hest går turen så mye fortere
+    int trade_road_reach = 2;               // handelsbua i innlandet: så nær en vei
+    float town_wants = 1.35f, town_makes = 0.75f, bank_bonus = 1.05f, court_gain = 1.5f;
+    int service_days = 90, mood_news = 3;
+    float town_doctor = 0.85f;
     float famine_yield = 0.5f;         // årene uten sommer: avlingen × dette i tillegg til uåret
     int famine_years = 2, disaster_fires = 3;
     int survive_days = 365;            // målet «Through the dark times»
@@ -779,9 +811,41 @@ public:
     float trade_income() const { return trade_income_; }
     float trade_spent() const { return trade_spent_; }
     int64_t made(Good g) const { return produced_[gi(g)] - bought_[gi(g)] - shipped_in_[gi(g)]; }   // laget i bygda
+    // M60–M61: stier og veier (settlement_roads.cpp)
+    int track_at(int x, int y) const { return track_.inside(x, y) ? track_(x, y) : 0; }
+    const Grid<uint8_t>& tracks() const { return track_; }
+    std::vector<int> take_track_changes();
+    const std::map<int, int32_t>& road_plan() const { return road_plan_; }   // rute → tick arbeid igjen
+    std::vector<int> road_route(int ax, int ay, int bx, int by) const;       // trasé; tom = ingen
+    int road_work(const std::vector<int>& tiles) const;                      // tick for rutene som ikke er vei
+    void command_build_road(std::vector<int> tiles);
+    void command_remove_road(int x, int y, int w, int h);
+    int road_tiles() const;
+    int road_component(float x, float y, int reach) const;   // veinettet innen reach ruter, -1 = ingen
+    struct Haul { uint8_t vehicle = kVehicleNone; int carry = 1; };
+    Haul haul_for(Good g, float x0, float y0, float x1, float y1) const;     // beste ledige redskap for turen
+    int vehicles_in_use(uint8_t vehicle) const;
+    int horses_free() const;
+    void debug_set_track(int x, int y, int level);
+    // M62: handel over land (settlement_market.cpp)
+    const std::vector<TownLink>& town_links() const { return v_->links; }
+    int trade_partner(bool sea) const;                 // indeks i town_links, -1 = ingen
+    void command_set_partner(int link);
+    bool land_post(const Building& b) const;           // handelsbu uten sjø ved seg
+    int trade_post_of(bool sea) const;                 // ferdig handelsbu ved sjøen eller i innlandet
+    int market_exit_tile() const;                      // der turen forlater dalen
+    bool market_road() const;                          // sammenhengende vei fra bua til dalkanten
+    int market_capacity(int* carts = nullptr, int* packs = nullptr) const;
+    int market_days() const;
+    int next_market_day() const { return market_next_; }   // dagnummer
+    bool on_market_trip(int id) const;                 // har niste og klær for hele turen
+    int market_traveller() const;                      // person-id på tur, -1 = ingen
+    int town_services() const;                         // TownService fra stedene handlet med de siste service_days
+    float town_price(Good g, bool selling, const TownLink* l) const;   // faktor fra tettstedet
+    const TownLink* price_link() const;                // stedet prisene i handelsvinduet gjelder
     int trade_post() const;                           // ferdig handelsbu (id), ellers -1
-    float trade_sell_price(Good g) const;             // det kjøpmannen betaler per vare
-    float trade_buy_price(Good g) const;              // det han tar per vare
+    float trade_sell_price(Good g, const TownLink* l = nullptr) const;             // det kjøpmannen betaler per vare
+    float trade_buy_price(Good g, const TownLink* l = nullptr) const;              // det han tar per vare
     int next_merchant_day() const;                    // dagen i året han kommer neste gang
     bool trade_ok(int type, int x, int y, int w = -1, int h = -1) const;
     void merchant_visit();                            // public for testene
@@ -1219,7 +1283,32 @@ private:
                                        SetTrade /* M39: a = vare, b = mode, c = nivå */, SetPolicy /* M40: a = Policy */,
                                        SetHorseOrder /* M42: a = antall */,
                                        Refit /* v0.86: a = bygg, b = valg */, CancelRefit /* v0.86: a = bygg */,
-                                       SetFloat /* M56: a = bygg, b = på */ };
+                                       SetFloat /* M56: a = bygg, b = på */,
+                                       BuildRoad /* M61: tiles */, RemoveRoad /* M61: a, b, c, d = x, y, w, h */,
+                                       SetPartner /* M62: a = indeks i town_links */ };
+    void tread(int tile);                             // M60: et steg på ruta
+    void set_track(int tile, uint8_t level);
+    void lower_min_cost();
+    void track_day();
+    float with_track(size_t i, float c) const;        // kostnaden c for ruta med sti eller vei
+    float ground_cost(size_t i) const;                // uten is, med sti og vei
+    void lay_valley_road();                           // M62: landeveien som alt går gjennom dalen
+    bool road_ok(int tile) const;
+    int road_tile_work(int tile) const;
+    void build_road(const std::vector<int>& tiles);
+    void remove_road(int x, int y, int w, int h);
+    bool job_road(int id);
+    void finish_road(int id);
+    void label_roads() const;
+    void vehicle_day();
+    std::pair<int, float> sell_surplus(int capacity, const TownLink* l);   // antall og verdi
+    std::pair<int, float> buy_wanted(int capacity, const Building& post, const TownLink* l);
+    void grow_relation(float value);
+    void note_town(const TownLink* l);
+    bool market_wanted() const;
+    bool job_market(int id);
+    void arrive_market(int id);
+    void finish_market(int id);
     void start_holiday(int kind);                     // M55
     void compute_float_receivers();                   // M56 (avledet fra dalen)
     void float_day();
@@ -1256,7 +1345,7 @@ private:
     void trade_day();                                 // M39
     bool trade_season(int day) const;
     void set_trade(int good, int mode, int level);
-    struct Command { CommandKind kind; int a, b, c, d = -1, e = -1, f = 0; TileMask mask{}; };   // v0.68: tomtas form   // M11: Place: d, e = størrelse, f = valg (M25)
+    struct Command { CommandKind kind; int a, b, c, d = -1, e = -1, f = 0; TileMask mask{}; std::vector<int> tiles{}; };   // v0.68: tomtas form   // M11: Place: d, e = størrelse, f = valg (M25)
 
     int region_at(float x, float y) const;
     void update_idle(int id);
@@ -1491,6 +1580,20 @@ private:
     void great_slide();
     std::vector<uint8_t> guarded_flood_cache_;      // M59: bare under great_flood
     Pcg32 disaster_rng_{0, kDisasterSeq};
+    // M60–M61 (lagres, hashes)
+    Grid<uint8_t> track_;                 // Track per rute
+    Grid<uint16_t> wear_;                 // slitasje
+    std::map<int, int32_t> road_plan_;    // planlagt vei: rute → tick arbeid igjen
+    int32_t road_built_ = 0;              // ruter bygd siden sist melding
+    float cart_wear_acc_ = 0.f, pack_wear_acc_ = 0.f;
+    std::set<int> road_reserved_;         // avledet av jobbene
+    std::vector<int> track_changes_;      // for visningen
+    mutable GridI road_comp_;             // avledet: veinettene
+    mutable bool road_comp_ok_ = false;
+    // M62 (lagres, hashes)
+    int32_t partner_land_ = -1, partner_sea_ = -1;   // tettstedet (TownLink::town), -1 = det nærmeste
+    int32_t market_next_ = 0;             // dagnummer for neste tur
+    std::map<int, int32_t> town_visits_;  // tettsted → dagnummer sist handlet
     int winter_days_ = -1;           // M46: dager med mat og ved på vinterdagen (bare under goals_day)
     void init_hazards();
     void init_explored();                             // M22: nærområdet kjent, resten ukjent
@@ -1525,7 +1628,7 @@ private:
     // M39: handel (lagres, hashes)
     std::array<uint8_t, kGoodCount> trade_mode_{};
     std::array<int32_t, kGoodCount> trade_level_ = {100, 200, 400, 50, 200, 100, 0, 100, 100, 50, 50, 20, 100, 30, 20, 30, 20,
-                                                    12, 2, 1};   // M42: glass, ovn, slåmaskin
+                                                    12, 2, 1, 0, 0, 0, 0, 0, 1, 1};   // M42: glass, ovn, slåmaskin
     float trade_credit_ = 0.f, trade_relation_ = 0.f;
     int32_t trade_visits_ = 0;
     // v0.99: solgt og kjøpt per vare, varer som kom med skip, penger inn og ut (kjøpmannen og hestene) – bare statistikk
