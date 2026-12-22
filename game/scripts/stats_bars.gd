@@ -137,7 +137,7 @@ func _draw_vertical(r: Rect2) -> void:
 		draw_string(font, Vector2(2, yy + 4), StatsGraph.short(tv), HORIZONTAL_ALIGNMENT_RIGHT, 40, FS - 1, Color(1, 1, 1, 0.7))
 		tv += ax.z
 	var bw := r.size.x / n
-	var step := maxi(1, int(ceil(n / 14.0)))
+	var step := maxi(1, int(ceil(n / maxf(1.0, r.size.x / 36.0))))   # etikettene går ikke i hverandre
 	for i in n:
 		var y := r.end.y
 		for s in stacks:

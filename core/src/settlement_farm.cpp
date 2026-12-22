@@ -238,6 +238,28 @@ bool Settlement::job_chopper(int id, Building& b) {
             request_path(id, tile);
             return true;
         }
+        // v0.97: ingen stokker på lager (f.eks. fulle lagre, så hoggerne legger tømmeret fra seg): hent fra bakken nær
+        // skjulet. building = -1 betyr bakken; amount er ruta (reservert i ground_reserved_ til stokken er tatt)
+        if (s < 0 && access_tile(b, a.x, a.y) >= 0) {
+            const float cx = b.x + b.w * 0.5f, cy = b.y + b.h * 0.5f, reach2 = p_.chop_ground_reach * p_.chop_ground_reach;
+            int best = -1;
+            float best_d = 0;
+            for (auto& [g, count] : ground_) {
+                auto r = ground_reserved_.find(g);
+                if (count - (r == ground_reserved_.end() ? 0 : r->second) <= 0 || tile_unreachable(g)) continue;
+                const float dx = g % cost_.w + 0.5f - cx, dy = g / cost_.w + 0.5f - cy, d = dx * dx + dy * dy;
+                if (d > reach2 || (best >= 0 && d >= best_d)) continue;
+                best = g;
+                best_d = d;
+            }
+            if (best >= 0) {
+                ++ground_reserved_[best];
+                ++b.timber_reserved_in;
+                a.job = Job{JobKind::FetchTimber, best, -1, b.id, 0, 0, best};
+                request_path(id, best);
+                return true;
+            }
+        }
     }
     return false;  // 3. arbeidsfolk-jobber
 }

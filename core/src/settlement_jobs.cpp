@@ -178,7 +178,11 @@ void Settlement::release_job(Agent& a) {
                 buildings_[j.dest_building].hay_reserved_in -= j.amount;
             break;
         case JobKind::FetchTimber:
-            if (j.stage == 0) --buildings_[j.building].stock_reserved_out[gi(Good::Timber)];
+            if (j.stage == 0 && j.building >= 0) --buildings_[j.building].stock_reserved_out[gi(Good::Timber)];
+            if (j.stage == 0 && j.building < 0) {   // v0.97: fra bakken
+                auto it = ground_reserved_.find(j.amount);
+                if (it != ground_reserved_.end() && --it->second <= 0) ground_reserved_.erase(it);
+            }
             --buildings_[j.dest_building].timber_reserved_in;
             break;
         case JobKind::Repair:   // M11: i steg 1 bærer hun stokken og leverer den til lager senere
@@ -287,6 +291,10 @@ void Settlement::job_failed(int id) {
         case JobKind::Install:        // M42
         case JobKind::HangFish:       // M48
         case JobKind::TakeDownFish:
+            if (j.kind == JobKind::FetchTimber && j.stage == 0 && j.building < 0) {   // v0.97: stokken på bakken
+                unreachable_tiles_[j.target] = tick_ + p_.unreachable_ticks;
+                break;
+            }
             mark_unreachable(j.stage == 0 ? j.building : j.dest_building);
             break;
         default:
@@ -877,10 +885,18 @@ void Settlement::arrive(int id) {
             return;
         }
         case JobKind::FetchTimber: {
-            if (j.stage == 0) {  // ved lageret: ta én stokk og gå til vedskjulet
+            if (j.stage == 0 && j.building < 0) {   // v0.97: stokken på bakken
+                auto r = ground_reserved_.find(j.amount);
+                if (r != ground_reserved_.end() && --r->second <= 0) ground_reserved_.erase(r);
+                auto g = ground_.find(j.amount);
+                if (g == ground_.end()) { --buildings_[j.dest_building].timber_reserved_in; end_job(id); return; }
+                if (--g->second <= 0) ground_.erase(g);
+            } else if (j.stage == 0) {  // ved lageret: ta én stokk og gå til vedskjulet
                 Building& st = buildings_[j.building];
                 --st.stock_reserved_out[gi(Good::Timber)];
                 --st.stock[gi(Good::Timber)];
+            }
+            if (j.stage == 0) {
                 a.carry = 1;
                 a.carry_good = Good::Timber;
                 j.stage = 1;

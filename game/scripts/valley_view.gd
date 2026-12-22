@@ -3177,16 +3177,43 @@ func warnings_text() -> String:
 	var ov := settlement.get_overview()
 	parts.append_array(season_warnings(int(cal["day"]), float(ov["food_days"]), float(ov["firewood_days"])))   # v0.96
 	var bare := 0   # v0.94: tømmerhogster uten trær igjen
+	var timber_room := 0   # v0.97: plass til stokker i lagrene (vektenheter)
 	for b in settlement.get_buildings():
 		if int(b.get("trees_left", -1)) == 0:
 			bare += 1
 			warning_targets.append(Vector2(b["x"] + b["w"] * 0.5, b["y"] + b["h"] * 0.5))
+		var acc: PackedStringArray = b.get("accepts", PackedStringArray())
+		if b["state"] == "ferdig" and int(b.get("capacity", 0)) > 0 and int(b.get("beds", 0)) == 0 and (acc.is_empty() or acc.has("tommer")):   # ikke jordkjeller
+			timber_room += maxi(0, int(b["capacity"]) - int(b["used"]))
+	parts.append_array(ground_logs_warning(timber_room))
 	if bare > 0:
 		parts.append("%s no trees left to fell – build a new camp in the forest" % ("A woodcutter's camp has" if bare == 1
 			else "%d woodcutter's camps have" % bare))
 	for e in _events:
 		parts.append(e["text"])
 	return "   ·   ".join(parts)
+
+
+# v0.97: stokker blir liggende på bakken når lagrene er fulle (vedskjulene henter bare dem som ligger nær).
+# Varselet kommer når det ligger minst GROUND_LOGS_WARN stokker og det ikke er plass til én stokk til.
+const GROUND_LOGS_WARN := 20
+
+
+func ground_logs_warning(timber_room: int) -> Array[String]:
+	var out: Array[String] = []
+	if settlement == null or timber_room >= 4:
+		return out
+	var total := 0
+	var biggest := {}
+	for g in settlement.get_ground_items():
+		total += int(g["count"])
+		if biggest.is_empty() or int(g["count"]) > int(biggest["count"]):
+			biggest = g
+	if total < GROUND_LOGS_WARN:
+		return out
+	warning_targets.append(Vector2(biggest["x"] + 0.5, biggest["y"] + 0.5))
+	out.append("%d logs lie on the ground – the stores are full: build a stockpile" % total)
+	return out
 
 
 func show_game_over() -> void:

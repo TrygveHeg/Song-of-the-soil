@@ -140,7 +140,7 @@ func _build() -> void:
 	g = _tab("Animals")
 	_graph(g, "animals", "Animals", true, [["Cows", "cows", Color(0.75, 0.55, 0.4)], ["Sheep", "sheep", Color(0.95, 0.95, 0.85)],
 		["Goats", "goats", Color(0.7, 0.65, 0.5)], ["Pigs", "pigs", Color(0.95, 0.65, 0.7)], ["Horses", "horses", Color(0.55, 0.45, 0.35)]])
-	_graph(g, "hay", "Hay", false, [["Hay", "hay", C_HAY], ["Days it lasts", "hay_days", C_PEOPLE]])
+	_graph(g, "hay", "Hay", false, [["Hay", "hay", C_HAY], ["Days it lasts", "hay_days", Color(0.8, 0.85, 1.0)]])
 
 	g = _tab("Work")
 	_bars(g, "jobs", "Who works where (now)")

@@ -582,7 +582,8 @@ struct SettlementParams {
     int manure_capacity = 200, manure_tiles = 4, manure_last_day = 120, manure_carry = 5;
     int fell_base = 60, fell_per_size = 8, assign_interval = 20;
     int unreachable_ticks = 2000, job_max_expansions = 100000, start_store_search = 30;
-    float start_store_max_risk = 0.02f;   // v0.96: startlageret legges helst der ingen naturfare når det
+    float start_store_max_risk = 0.02f;
+    float chop_ground_reach = 60.f;        // v0.97: vedskjulet henter stokker fra bakken så langt unna når lagrene er tomme   // v0.96: startlageret legges helst der ingen naturfare når det
     float max_build_slope = 0.3f;
     int work_age_min = 15, work_age_max = 60;
     // M5: behov (dager = spilldager à 24000/365 tick)
@@ -650,7 +651,8 @@ public:
                std::vector<GoodType> goods = default_goods());
     Settlement(const Settlement&) = delete;
     // M7: lagring (settlement_save.cpp). load gir nullptr og en norsk feilmelding om bytene ikke passer.
-    std::vector<uint8_t> save() const;
+    // v0.97: as_version 55 skriver historikken slik versjon 55 gjorde (bare for testen av lasting av eldre lagringer)
+    std::vector<uint8_t> save(uint32_t as_version = 0) const;
     static std::unique_ptr<Settlement> load(std::shared_ptr<const Valley> v, const PeopleData& data,
                                             std::vector<BuildingType> types, const SettlementParams& p,
                                             const uint8_t* bytes, size_t n, std::string* error,

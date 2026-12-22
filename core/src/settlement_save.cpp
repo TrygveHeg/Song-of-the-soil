@@ -297,10 +297,11 @@ std::vector<T> get_list(ByteReader& r, F get, size_t min_bytes) {
 
 }  // namespace
 
-std::vector<uint8_t> Settlement::save() const {
+std::vector<uint8_t> Settlement::save(uint32_t as_version) const {
+    const bool v55 = as_version == 55;
     ByteWriter w;
     w.raw(kMagic, 4);
-    w.u32(kSaveVersion);
+    w.u32(v55 ? 55u : kSaveVersion);
     w.i32(v_->w);
     w.i32(v_->h);
     w.u64(types_.size());
@@ -396,10 +397,20 @@ std::vector<uint8_t> Settlement::save() const {
     w.u64(regrow_.size());   // v0.95 (versjon 54)
     for (const Regrow& g : regrow_) { w.i32(g.tile); w.i32(g.day); w.u8(g.kind); w.u8(g.stage); w.u8(g.max_size); }
     w.u64(history_.size());   // v0.96 (versjon 55); v0.97 (versjon 56): antallet tall, så tallene
-    w.u32(static_cast<uint32_t>(kHistStats));
-    for (const HistoryPoint& h : history_) {
-        w.i32(h.day);
-        for (float v : h.v) w.f32(v);
+    if (v55) {   // versjon 55: fjorten faste tall
+        using S = HistStat;
+        for (const HistoryPoint& h : history_) {
+            w.i32(h.day);
+            for (S k : {S::People, S::Homeless, S::Food, S::Firewood, S::Animals, S::Births, S::Deaths, S::BirthsYear, S::DeathsYear})
+                w.i32(static_cast<int32_t>(h[k]));
+            for (S k : {S::FoodDays, S::FirewoodDays, S::HayDays, S::Mood}) w.f32(h[k]);
+        }
+    } else {
+        w.u32(static_cast<uint32_t>(kHistStats));
+        for (const HistoryPoint& h : history_) {
+            w.i32(h.day);
+            for (float v : h.v) w.f32(v);
+        }
     }
     // Livshistorie (versjon 25): JobKind-tellere, varer, bygging, strekning og hendelser per person
     w.u32(static_cast<uint32_t>(logs_.size()));

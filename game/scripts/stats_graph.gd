@@ -184,7 +184,12 @@ func _draw() -> void:
 	var span := maxf(1.0, d1 - d0)
 	# Årslinjer (hvert år, eller sjeldnere når det er mange)
 	var years := int(span / DAYS_PER_YEAR) + 1
-	var step := maxi(1, int(ceil(years / 12.0)))
+	var fit := maxi(1, int(r.size.x / 58.0))   # så mange årstall får plass uten å gå i hverandre
+	var step := 1
+	for m in [1, 2, 5, 10, 20, 50, 100]:
+		step = m
+		if years / m <= fit:
+			break
 	for y in range(int(ceil(d0 / float(DAYS_PER_YEAR))), int(d1 / float(DAYS_PER_YEAR)) + 1):
 		if y % step != 0:
 			continue

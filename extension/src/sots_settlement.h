@@ -142,6 +142,8 @@ public:
     void debug_set_float_season(bool on);
     bool is_floatable(int x, int y) const;
     void debug_set_ice(bool on, int days);                  // M57: bare for tester
+    int debug_region_at(float x, float y) const;            // v0.98: bare for tester
+    int get_home_region() const;
     void debug_set_snow(float cm);
     void set_heir_rule(int rule);                           // M54: 0 eldste barn, 1 eldste sønn
     int get_heir_rule() const;

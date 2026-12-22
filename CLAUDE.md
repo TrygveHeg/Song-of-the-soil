@@ -645,7 +645,12 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   ALLTID sist i `HistStat` og `kHistStatNames`, lagringen skriver antallet). `get_history()` gir én kolonne per nøkkel.
   GDScript: `StatsWindow` (stats_window.gd, `create(view)`, faner `TABS`, `graphs`/`bars`, `refresh(force)`, `show_tab`,
   `set_range`, `summary(h)`), `StatsGraph` (linjer, `shared`, NAN = hull, `range_of`/`axis`), `StatsBars` (stablede søyler
-  per år, rader, `pyramid`). Lagringsformat 56.
+  per år, rader, `pyramid`). Lagringsformat 56. `save(55)` skriver det gamle formatet (bare for testen av lasting).
+  v0.98: `job_chopper` henter stokker fra bakken (`chop_ground_reach`) når ingen lager har tømmer: `FetchTimber` med
+  `building` = -1 og `amount` = ruta (reservert i `ground_reserved_`). Husk feltrekkefølgen i `Job{kind, target, building,
+  dest_building, ticks_left, stage, amount}`. GDScript: `ground_logs_warning(timber_room)` i `warnings_text`.
+  `relabel_regions` velger hjemmeområdet etter ferdige hus og lagre (så ruteandel); extension `debug_region_at`, `get_home_region`.
+  Balansebot: `--save=<mappe>` (lagring per bygd, `<seed>_<sted>.bin`), `--trace=<år>` (tall hver 20. dag), `--campstore=1`.
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
   `kat:<nøkkel>` (`CATEGORY_COLORS`, navnene fra `overlay_names(o)`). `OverlayStyle.material(o, navn)` og `fill_legend(legend, o, navn)`.
   Kodelag må ha `hi` = antall kategorier − 1.

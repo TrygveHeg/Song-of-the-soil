@@ -2,7 +2,7 @@ extends SceneTree
 ## Balansebot: spiller bygda som en vanlig spiller over flere år på startstedene i alle regionene, uten grafikk.
 ## Skriver en tabell (ett år per linje) og en oppsummering per seed. Med --check=1 avslutter den med kode 1 når
 ## balansekravene under ikke holder (balansesjekken, se docs/STATUS.md).
-## Kjør: godot --headless --path game --script res://tests/balance_bot.gd -- --seed=42 --years=10 [--sites=0,1] [--out=fil.csv]
+## Kjør: godot --headless --path game --script res://tests/balance_bot.gd -- --seed=42 --years=10 [--sites=0,1] [--out=fil.csv] [--save=mappe]
 ##       … -- --seeds=42,7,2026 --years=12 --check=1     (balansesjekken, ca. 2 min per seed og 10 år)
 ## Som en spiller: grunnlegger bygda der jorda er god og skogen nær (_origins), bygger grunnmur når det er stein,
 ## flytter uthogde hogster (men aldri den siste uten tømmer på lager), og når veden ikke rekker vinteren, får ved
@@ -29,6 +29,9 @@ var failed := {}            # typer uten plass -> dagen de ble prøvd sist
 var watch := -1             # --watch=id: følg én person dag for dag (sammen med --debug=1)
 var cur := {}               # bygda som spilles nå: år, sult og kulde (til oppsummeringen)
 var results: Array[Dictionary] = []
+var trace_from := -1        # --trace=år: hver 20. dag fra det året: ved, tømmer, hogstene og hva folk gjør
+var store_near_camps := false   # --campstore=1: et lager ved hver hogst (hjalp ikke i seed 2026, derfor av)
+var save_dir := ""          # --save=mappe: bygda lagres når den er spilt (seed_sted.bin), til feilsøking og skjermbilder
 
 
 func _initialize() -> void:
@@ -39,6 +42,9 @@ func _initialize() -> void:
 			args[kv[0]] = kv[1]
 	debug = args.get("debug", "") == "1"
 	watch = int(args.get("watch", "-1"))
+	save_dir = args.get("save", "")
+	store_near_camps = args.get("campstore", "0") != "0"
+	trace_from = int(args.get("trace", "-1"))
 	var seeds: Array = [int(args["seed"])]
 	if args.has("seeds"):
 		seeds = Array(args["seeds"].split(",")).map(func(t): return int(t))
@@ -171,12 +177,16 @@ func _play(w: SotsWorld, wseed: int, index: int, site: Dictionary, years: int) -
 	while true:
 		s.step(66)   # omtrent en dag
 		var c := s.get_calendar()
+		if trace_from >= 0 and c["year"] >= trace_from and c["day"] % 20 == 0:
+			_trace(c)
 		if debug:
 			_watch_hunger(c)
 			if c["day"] >= 170 and c["day"] <= 240 and c["day"] % 5 == 0:
 				_houses(c)
 		for e in s.take_events():
 			_count(tally, e)
+			if trace_from >= 0 and c["year"] >= trace_from:
+				print("   HENDELSE år %d dag %d: %s" % [c["year"], c["day"], e.get("text", "")])
 		var day: int = c["year"] * 365 + c["day"]
 		if c["year"] != last_year or s.is_game_over():
 			_report(wseed, index, site, last_year, kind, tally, winter)
@@ -194,6 +204,11 @@ func _play(w: SotsWorld, wseed: int, index: int, site: Dictionary, years: int) -
 	if s.is_game_over():
 		print("%d,%d,%s: bygda døde ut i år %d" % [wseed, index, site["region"], last_year + 1])
 	cur["died"] = s.is_game_over()
+	if save_dir != "":   # lastes med valley_view.load_settlement i dalen fra samme startsted
+		DirAccess.make_dir_recursive_absolute(save_dir)
+		var f := FileAccess.open(save_dir.path_join("%d_%d.bin" % [wseed, index]), FileAccess.WRITE)
+		if f != null:
+			f.store_buffer(s.save_state())
 	cur["people"] = s.get_alive_count()
 	results.append(cur)
 
@@ -247,6 +262,64 @@ func _report(wseed: int, index: int, site: Dictionary, year: int, kind: String, 
 	cur["cold"] += cold
 	if debug:
 		_dump()
+
+
+## --trace=år: ved og tømmer, vedlikehold og tomter, hogstene (trær som kan felles, ungskog, arbeidere) og oppgavene
+func _trace(c: Dictionary) -> void:
+	var cut: Array[String] = []   # bygg folk ikke når (lager, hus)
+	for b in s.get_buildings():
+		if b["state"] == "ferdig" and b.get("unreachable", false):
+			cut.append("%s(%d,%d)" % [b["type"], b["x"], b["y"]])
+	if not cut.is_empty():
+		print("   KAN IKKE NÅS: ", " ".join(cut))
+	var regs := {}   # område → [folk, hus, lagre]
+	var pos := s.get_positions()
+	var nd := s.get_needs()
+	for i in pos.size():
+		if int(nd[i]) & 12 == 0:
+			var r: int = s.debug_region_at(pos[i].x, pos[i].y)
+			if not regs.has(r): regs[r] = [0, 0, 0]
+			regs[r][0] += 1
+	for b in s.get_buildings():
+		if b["state"] == "ferdig" and b["type"] in ["tommerhus", "lager"]:
+			var r: int = s.debug_region_at(b["x"] - 0.5, b["y"] + 0.5)
+			if not regs.has(r): regs[r] = [0, 0, 0]
+			regs[r][1 if b["type"] == "tommerhus" else 2] += 1
+	print("   OMRÅDER (hjem %d): %s" % [s.get_home_region(), regs])
+	var rep := 0
+	var sites := 0
+	var camps: Array[String] = []
+	for b in s.get_buildings():
+		if b["state"] == "ferdig" and b.get("repairing", false): rep += 1
+		if b["state"] == "tomt": sites += 1
+		if b["type"] == "tommerhogst" and b["state"] == "ferdig":
+			camps.append("(%d,%d) %d/%d/%d" % [b["x"], b["y"], b.get("trees_left", -1), b.get("trees_young", -1), b.get("workers", []).size()])
+		if b["type"] in ["lager", "vedskjul"] and b["state"] == "ferdig":
+			camps.append("%s(%d,%d)" % [b["type"], b["x"], b["y"]])
+	var tasks := {}
+	for i in s.get_person_count():
+		var pp: Dictionary = s.get_person(i)
+		if pp.is_empty() or pp.get("dead", true): continue
+		var w := String(pp.get("task", "")).split(" ")
+		var tk := w[0] + (" " + w[1] if w.size() > 1 else "")
+		tasks[tk] = tasks.get(tk, 0) + 1
+	var work := {}   # livsloggen: hva alle har gjort så langt (felt, til vedskjulet, kløyvd, i elva, reparert)
+	for i in s.get_person_count():
+		for wk in s.get_life(i).get("work", []):
+			if wk["text"] in ["Trees felled", "Logs fetched to the woodshed", "Times split firewood", "Logs put in the river", "Repairs",
+					"Loads to building sites", "Loads delivered to store"]:
+				work[wk["text"]] = work.get(wk["text"], 0) + int(wk["n"])
+	tasks["LOGG"] = work
+	var ground := 0
+	for g in s.get_ground_items():
+		ground += int(g["count"])
+	tasks["BAKKE"] = ground
+	tasks["ELV"] = s.get_float_info()
+	tasks["BÅRET"] = s.get_carrying_goods() if s.has_method("get_carrying_goods") else {}
+	var ov := s.get_overview()
+	var st := s.get_stock_totals()
+	print("TRACE år %d dag %d: tømmer %d ved %d veddager %.0f ved/dag %.2f vedlikehold %d tomter %d hogster(trær/unge/arb) %s %s" % [
+		c["year"], c["day"], st["tommer"], st["ved"], ov["firewood_days"], ov["firewood_per_day"], rep, sites, " ".join(camps), tasks])
 
 
 ## --debug=1: tomtene som venter, fjøsene og lagrene ved årsskiftet
@@ -313,7 +386,9 @@ func _plan(year: int, day: int) -> void:
 	want.append(["tommerhus", ceili((pop + 4) / 8.0)])
 	want.append(["fjos", 1])
 	want.append(["fiskebu", 1])
-	want.append(["lager", 2 + pop / 60, 6, 6])
+	# Fulle lagre: stokkene blir liggende på bakken (seed 2026 sted 7: over 5000), så flere lagre
+	var stores_full := _stores_full()
+	want.append(["lager", maxi(2 + pop / 60, n.get("lager", 0) + 1) if stores_full else 2 + pop / 60, 6, 6])
 	want.append(["steinbrudd", 1])
 	want.append(["potetaker", 1 + pop / 80, 6, 6])
 	want.append(["stabbur", 1 + pop / 50, 3, 3])
@@ -340,11 +415,26 @@ func _plan(year: int, day: int) -> void:
 	s.set_work_priority(1, 3 if wood_low else 2)   # ved
 	s.set_work_priority(4, 1 if wood_low else 2)   # forsyning av tomtene
 	s.set_work_priority(6, 1 if wood_low else 2)   # vedlikehold
+	# Et lager ved hver hogst som ikke har et innen 20 ruter (ellers bæres hver stokk helt hjem)
+	if store_near_camps:
+		var stores: Array[Vector2i] = []
+		for b in s.get_buildings():
+			if b["type"] == "lager" and b["state"] != "revet":
+				stores.append(Vector2i(b["x"] + b["w"] / 2, b["y"] + b["h"] / 2))
+		for b in s.get_buildings():
+			if b["type"] != "tommerhogst" or b["state"] != "ferdig":
+				continue
+			var cp := Vector2i(b["x"], b["y"])
+			var near := false
+			for st in stores:
+				near = near or maxi(absi(st.x - cp.x), absi(st.y - cp.y)) <= 20
+			if not near and _build("lager", 4, 4, cp):
+				stores.append(cp)
 	for r in want:
 		if open >= 4:
 			break
 		var type: String = r[0]
-		if wood_low and not type in ["tommerhogst", "vedskjul", "tommerhus"]:
+		if wood_low and not type in ["tommerhogst", "vedskjul", "tommerhus"] and not (type == "lager" and stores_full):
 			continue
 		if n.get(type, 0) >= int(r[1]):
 			continue
@@ -368,6 +458,22 @@ func _plan(year: int, day: int) -> void:
 			if g["id"] == "korn" and ov["food_days"] > 400: s.set_trade(g["index"], 1, int(ov["grain"] * 0.7))
 			elif g["id"] == "korn": s.set_trade(g["index"], 0, 0)
 			elif g["id"] in ["ovn", "glass"]: s.set_trade(g["index"], 2, 1 if g["id"] == "ovn" else 6)
+
+
+## Lagrene er (nesten) fulle og det ligger stokker på bakken – som spilleren ser i varsellinja
+func _stores_full() -> bool:
+	var cap := 0
+	var used := 0
+	for b in s.get_buildings():
+		if b["type"] == "lager" and b["state"] == "tomt":
+			return false   # et nytt lager er alt på vei
+		if b["type"] in ["lager", "kornlave", "stabbur"] and b["state"] == "ferdig":
+			cap += int(b["capacity"])
+			used += int(b["used"])
+	var ground := 0
+	for g in s.get_ground_items():
+		ground += int(g["count"])
+	return ground >= 20 and used >= cap * 0.9
 
 
 ## Arbeidsplassene etter årstid og lager: åkrene i sesongen, ved og tømmer bare når det trengs. Hvert bygg får først
@@ -398,7 +504,8 @@ func _staff(day: int, ov: Dictionary, stock: Dictionary) -> void:
 		s.set_workers(id, give[id])
 
 
-func _build(type: String, w: int, h: int) -> bool:
+func _build(type: String, w: int, h: int, center := Vector2i(-1, -1)) -> bool:
+	var c0 := o if center.x < 0 else center
 	if w < 0:
 		for t in s.get_building_types():
 			if t["id"] == type:
@@ -416,7 +523,7 @@ func _build(type: String, w: int, h: int) -> bool:
 		if best.x >= 0 and best_score > 1.0 - (r + 2) * 0.008:
 			break
 		for q in _ring(r):
-			var p: Vector2i = o + q - Vector2i(w / 2, h / 2)
+			var p: Vector2i = c0 + q - Vector2i(w / 2, h / 2)
 			var rect := Rect2i(p, Vector2i(w, h))
 			if _clash(rect) or not s.can_place(type, p.x, p.y, w, h):
 				continue

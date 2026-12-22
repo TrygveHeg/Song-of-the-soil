@@ -215,9 +215,27 @@ void Settlement::relabel_regions() {
     std::vector<int> share(region_sizes_.size(), 0);
     for (size_t i = 0; i < regions_.size(); ++i)
         if (old[i] == old_home && regions_[i] >= 0) ++share[regions_[i]];
+    // v0.98: men først der bygda står – ferdige hus og lagre (ruta rett utenfor veggen). Når isen går, er det gamle
+    // området begge breddene; den største biten kan være den andre siden, og da ble alle flyttet bort fra maten
+    std::vector<int> village(region_sizes_.size(), 0);
+    for (const Building& b : buildings_) {
+        if (b.state != BuildingState::Done || (types_[b.type].housing <= 0 && !is_store(b))) continue;
+        int found = -1;
+        for (int y = b.y - 1; y <= b.y + b.h && found < 0; ++y)
+            for (int x = b.x - 1; x <= b.x + b.w; ++x) {
+                if (!regions_.inside(x, y)) continue;
+                const bool ring = x < b.x || x >= b.x + b.w || y < b.y || y >= b.y + b.h;
+                if ((ring || b.covers(x, y)) && passable(x, y) && regions_(x, y) >= 0) { found = regions_(x, y); break; }
+            }
+        if (found >= 0 && share[found] > 0) ++village[found];
+    }
     home_region_ = -1;
-    for (size_t r = 0; r < share.size(); ++r)
-        if (share[r] > 0 && (home_region_ < 0 || share[r] > share[home_region_])) home_region_ = static_cast<int>(r);
+    for (size_t r = 0; r < share.size(); ++r) {
+        if (share[r] <= 0) continue;
+        const bool better = home_region_ < 0 || village[r] > village[home_region_] ||
+                            (village[r] == village[home_region_] && share[r] > share[home_region_]);
+        if (better) home_region_ = static_cast<int>(r);
+    }
     // Ingen gamle ruter igjen: nærmeste fremkommelige rute rundt opphavet
     const int rmax = std::max(cost_.w, cost_.h);
     for (int r = 0; r <= rmax && home_region_ < 0; ++r)

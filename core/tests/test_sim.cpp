@@ -1544,6 +1544,34 @@ static void test_firewood() {
     CHECK(store_wood_max > 40);  // ved fra skjulet er båret til lageret
 }
 
+// v0.97: fullt lager uten tømmer, stokker på bakken: vedskjulet henter dem fra bakken (før ble veden borte)
+static void test_firewood_from_ground() {
+    PeopleData d = test_people_data();
+    SettlementParams p;
+    p.start_goods = {0, 40, 3000};   // lageret er fullt av korn: stokkene får ikke plass
+    Settlement s(share(make_test_valley(160, 160)), d, default_building_types(), 19, p);
+    CHECK(s.start(80, 80));
+    const int shed = make_done(s, "vedskjul", 92, 80, 2);
+    CHECK(shed >= 0);
+    if (shed < 0) return;
+    s.debug_drop_timber(100, 84, 12);
+    s.debug_drop_timber(70, 90, 12);
+    bool books = true, from_ground = false;
+    for (int t = 0; t < 3000; ++t) {
+        s.step();
+        books = books && s.books_ok();
+        for (const Agent& a : s.agents())
+            from_ground = from_ground || (a.job.kind == JobKind::FetchTimber && a.job.building < 0);
+    }
+    int ground = 0;
+    for (auto& [tile, n] : s.ground_items()) ground += n;
+    std::printf("vedskjul fra bakken: hugget %lld ved av %lld tømmer, %d stokker igjen på bakken\n",
+                static_cast<long long>(s.produced(Good::Firewood)), static_cast<long long>(s.consumed(Good::Timber)), ground);
+    CHECK(books && from_ground);
+    CHECK(s.consumed(Good::Timber) >= 8 && ground < 24);
+    CHECK(s.reservation_count() >= 0);
+}
+
 // Første husholdning uten hus (lavest id) og dens medlemmer
 static std::vector<int> members(const Settlement& s, int household) { return s.households()[household].members; }
 
@@ -7205,6 +7233,20 @@ static void test_history() {
     std::string err;
     auto l = Settlement::load(vp, d, default_building_types(), p, bytes.data(), bytes.size(), &err);
     CHECK(l != nullptr && l->history().size() == h.size() && l->history().back().v == last.v);
+    // v0.97: en lagring i versjon 55 (fjorten tall) lastes; de faste tallene er med, de nye er 0
+    const auto old = s.save(55);
+    auto l55 = Settlement::load(vp, d, default_building_types(), p, old.data(), old.size(), &err);
+    CHECK(l55 != nullptr);
+    if (!l55) { std::printf("versjon 55: %s\n", err.c_str()); return; }
+    const HistoryPoint& o = l55->history().back();
+    CHECK(l55->history().size() == h.size() && o.day == last.day && o[S::People] == last[S::People] &&
+          o[S::Births] == last[S::Births] && o[S::Deaths] == last[S::Deaths] && o[S::Mood] == last[S::Mood] &&
+          o[S::FoodDays] == last[S::FoodDays] && o[S::Grain] == 0.f && o[S::DiedCold] == 0.f);
+    CHECK(l55->state_hash() == s.state_hash());   // historikken hashes ikke: bygda er den samme
+    // Og den kan lagres igjen i dagens format og lastes
+    const auto again = l55->save();
+    CHECK(Settlement::load(vp, d, default_building_types(), p, again.data(), again.size(), &err) != nullptr);
+    std::printf("versjon 55 lastet: %zu punkter, %.0f folk\n", l55->history().size(), o[S::People]);
 }
 
 // ---- M23: lik, gravplass og gravferd --------------------------------------------------------
@@ -9898,6 +9940,28 @@ static void test_m57_winter_road() {
             if (ag.state != AgentState::Dead) CHECK(s->debug_region_at(ag.x, ag.y) == s->debug_region_at(30.5f, 40.5f));
     }
     {
+        // v0.98: bygda på den minste bredden (øst, 57 kolonner mot 60 i vest). Etter isgangen er den fortsatt hjemme:
+        // før ble hjemmeområdet den største biten av det islagte området, og alle ble flyttet bort fra lageret
+        auto v = share(lake_band_valley(-4.f));
+        SettlementParams q = p;
+        q.ice_drown = 0.f;
+        auto s = std::make_unique<Settlement>(v, d, default_building_types(), 5, q);
+        CHECK(s->start(90, 40));
+        const int east = s->debug_region_at(90.5f, 40.5f);
+        CHECK(s->home_region() == east);
+        s->debug_set_ice(true, 10);
+        for (int k = 0; k < 200; ++k) s->step();
+        s->debug_set_ice(false, 0);
+        const int after = s->debug_region_at(90.5f, 40.5f);
+        CHECK(s->home_region() == after);
+        CHECK(after != s->debug_region_at(30.5f, 40.5f));
+        int moved = 0;
+        for (const Agent& ag : s->agents())
+            if (ag.state != AgentState::Dead && s->debug_region_at(ag.x, ag.y) != after) ++moved;
+        CHECK(moved == 0);
+        std::printf("isgang på den minste bredden: hjemme i område %d, %d folk på feil side\n", after, moved);
+    }
+    {
         // Usikker is kan ta liv (sjansen satt til 1 i testen)
         auto v = share(lake_band_valley(-4.f));
         SettlementParams q = p;
@@ -10295,6 +10359,7 @@ int main() {
     test_assign_busy_labourers();
     test_field_workers_idle_in_winter();
     test_firewood();
+    test_firewood_from_ground();
     test_heating();
     test_vacant_house();
     test_hash_m5();

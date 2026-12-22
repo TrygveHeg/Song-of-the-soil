@@ -153,6 +153,8 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("debug_set_float_season", "on"), &SotsSettlement::debug_set_float_season);
     ClassDB::bind_method(D_METHOD("is_floatable", "x", "y"), &SotsSettlement::is_floatable);
     ClassDB::bind_method(D_METHOD("debug_set_ice", "on", "days"), &SotsSettlement::debug_set_ice);   // M57
+    ClassDB::bind_method(D_METHOD("debug_region_at", "x", "y"), &SotsSettlement::debug_region_at);   // v0.98: bare for tester
+    ClassDB::bind_method(D_METHOD("get_home_region"), &SotsSettlement::get_home_region);
     ClassDB::bind_method(D_METHOD("debug_set_snow", "cm"), &SotsSettlement::debug_set_snow);
     ClassDB::bind_method(D_METHOD("get_heir_rule"), &SotsSettlement::get_heir_rule);
     ClassDB::bind_method(D_METHOD("set_trade", "good", "mode", "level"), &SotsSettlement::set_trade);
@@ -1068,6 +1070,9 @@ bool SotsSettlement::is_floatable(int x, int y) const {
     if (!ready() || x < 0 || y < 0 || x >= sim_->valley().w || y >= sim_->valley().h) return false;
     return sim_->floatable(y * sim_->valley().w + x);
 }
+
+int SotsSettlement::debug_region_at(float x, float y) const { return ready() ? sim_->debug_region_at(x, y) : -1; }
+int SotsSettlement::get_home_region() const { return ready() ? sim_->home_region() : -1; }
 
 void SotsSettlement::debug_set_ice(bool on, int days) {   // M57
     if (ready()) sim_->debug_set_ice(on, days);
