@@ -217,6 +217,12 @@ var _book_tabs: TabContainer
 var _book_status: Label
 var _book_title: Label
 var _goals_text: Label
+var stats_panel: PanelContainer       # v0.96: statistikken (T)
+var stats_graph: StatsGraph
+var _stats_checks: Array[CheckBox] = []
+var _stats_text: Label
+var _stats_last_day := -1
+var _stats_on := [true, true, true, false, false, false, false]   # STATS_SERIES som vises
 var _ting_text: Label
 var _policy_buttons: Array = []
 var _heir_button: Button   # M54
@@ -442,15 +448,18 @@ func _ready() -> void:
 	_make_trade_panel()   # M39
 	_make_ting_panel()    # M40
 	_make_goals_panel()   # M46
+	_make_stats_panel()   # v0.96
+	warnings.mouse_filter = Control.MOUSE_FILTER_STOP   # v0.96: klikk går til stedet
+	warnings.gui_input.connect(_on_warnings_input)
 	_make_book_panel()    # M50
 	_make_life_panel()
 	_make_portraits()     # M58
 	_make_demolish_dialog()
 	_make_plan_panel()
-	for p in [overview_panel, log_panel, priority_panel, family_tree_panel, trade_panel, ting_panel, goals_panel]:
+	for p in [overview_panel, log_panel, priority_panel, family_tree_panel, trade_panel, ting_panel, goals_panel, stats_panel]:
 		_dock_left(p)
 	for p in [$UI/Panel, $UI/Person, $UI/Building, $UI/GameOver, $UI/FamilyTree, $UI/Pause, $UI/Overview, log_panel,
-			priority_panel, plan_panel, trade_panel, ting_panel, goals_panel, book_panel, portrait_panel]:
+			priority_panel, plan_panel, trade_panel, ting_panel, goals_panel, stats_panel, book_panel, portrait_panel]:
 		UiDrag.make_draggable(p)
 	_update_info()
 	markers.queue_redraw()
@@ -750,32 +759,38 @@ func _begin(s: SotsSettlement) -> void:
 func resources_text() -> String:
 	var st: Dictionary = settlement.get_stock_totals()
 	var ov: Dictionary = settlement.get_overview()
-	# v0.85: all maten samlet først (dagene gjelder all mat), så resten
+	# v0.96: linja er delt i grupper – folk, mat (all mat samlet først, dagene gjelder all mat), brensel, byggevarer,
+	# håndverk og dyr; varer bygda ikke har noe av, vises ikke utenom de faste
 	var food := 0
 	for k in FOOD_KEYS:
 		food += int(st.get(k[0], 0))
-	var text := "People: %d   Food: %d%s (grain %d, potatoes %d, flour %d, cheese %d, fish %d, meat %d" % [
-		settlement.get_alive_count(), food, _days(ov["food_days"]), st["korn"], st["poteter"], st["mel"], st["ost"], st["fisk"], st["kjott"]]
+	var groups: Array[String] = []
+	groups.append("People: %d" % settlement.get_alive_count())
+	var fd := "Food: %d%s (grain %d, potatoes %d, flour %d, cheese %d, fish %d, meat %d" % [
+		food, _days(ov["food_days"]), st["korn"], st["poteter"], st["mel"], st["ost"], st["fisk"], st["kjott"]]
 	if int(st.get("torrfisk", 0)) > 0:   # M48
-		text += ", stockfish %d" % st["torrfisk"]
-	text += ")   Firewood: %d%s   Timber: %d   Stone: %d   Planks: %d   Hay: %d   Cows: %d" % [
-		st["ved"], _days(ov["firewood_days"]), st["tommer"], st["stein"], st["bord"], st["hoy"], ov["cows"]]
-	# M28: malm og jern, M30: lin og klær – først når bygda har noe (linja er lang)
-	if int(st.get("kull", 0)) > 0 or int(st.get("tjaere", 0)) > 0:   # M49
-		text += "   Charcoal: %d   Tar: %d" % [st.get("kull", 0), st.get("tjaere", 0)]
-	if int(ov.get("ore", 0)) > 0 or int(ov.get("iron", 0)) > 0:
-		text += "   Ore: %d   Iron: %d" % [st["myrmalm"], st["jern"]]
-	if int(ov.get("flax", 0)) > 0 or int(ov.get("clothes", 0)) > 0:
-		text += "   Flax: %d   Clothes: %d" % [st["lin"], st["klaer"]]
-	if int(ov.get("sheep", 0)) > 0 or int(ov.get("wool", 0)) > 0:   # M31
-		text += "   Sheep: %d   Wool: %d" % [ov["sheep"], st["ull"]]
-	# M35: geiter, griser, hester og skinn når bygda har noen
-	for pair in [["goats", "Goats"], ["pigs", "Pigs"], ["horses", "Horses"]]:
+		fd += ", stockfish %d" % st["torrfisk"]
+	groups.append(fd + ")")
+	var fuel := "Firewood: %d%s" % [st["ved"], _days(ov["firewood_days"])]
+	if int(st.get("kull", 0)) > 0:   # M49
+		fuel += "  Charcoal: %d" % st["kull"]
+	groups.append(fuel)
+	var mat := "Timber: %d  Stone: %d  Planks: %d" % [st["tommer"], st["stein"], st["bord"]]
+	if int(st.get("tjaere", 0)) > 0:
+		mat += "  Tar: %d" % st["tjaere"]
+	groups.append(mat)
+	var craft: Array[String] = []   # M28, M30, M31, M35
+	for pair in [["myrmalm", "Ore"], ["jern", "Iron"], ["lin", "Flax"], ["klaer", "Clothes"], ["ull", "Wool"], ["skinn", "Hides"]]:
+		if int(st.get(pair[0], 0)) > 0:
+			craft.append("%s: %d" % [pair[1], st[pair[0]]])
+	if not craft.is_empty():
+		groups.append("  ".join(craft))
+	var animals := "Cows: %d  Hay: %d" % [ov["cows"], st["hoy"]]
+	for pair in [["sheep", "Sheep"], ["goats", "Goats"], ["pigs", "Pigs"], ["horses", "Horses"]]:
 		if int(ov.get(pair[0], 0)) > 0:
-			text += "   %s: %d" % [pair[1], ov[pair[0]]]
-	if int(ov.get("hides", 0)) > 0:
-		text += "   Hides: %d" % st["skinn"]
-	return text
+			animals += "  %s: %d" % [pair[1], ov[pair[0]]]
+	groups.append(animals)
+	return "   |   ".join(groups)
 
 
 ## « (12 dager)», tom når forbruket er 0
@@ -804,7 +819,8 @@ func _side_opened(panel: Control) -> void:
 	var main_end: float = $UI/Panel.get_rect().end.x + 4.0   # hovedpanelet kan være bredere enn 346 px
 	if panel.position.x < main_end:
 		panel.position.x = main_end
-	for p in [overview_panel, log_panel, priority_panel, family_tree_panel, life_panel, trade_panel, ting_panel, goals_panel]:
+	for p in [overview_panel, log_panel, priority_panel, family_tree_panel, life_panel, trade_panel, ting_panel, goals_panel,
+			stats_panel]:
 		if p != panel and p != null and p.visible:
 			if p == family_tree_panel:
 				show_family_tree(-1)
@@ -2177,9 +2193,12 @@ func refresh_buildings() -> void:
 	_fit_resources()
 	if overview_panel.visible:
 		_refresh_overview()
+	_refresh_stats()   # v0.96 (bare når vinduet er åpent og det er et nytt punkt)
 	_collect_events()
 	warnings.text = warnings_text()
 	warnings.modulate = COLOR_WARN if warnings.text != "" else Color.WHITE
+	warnings.tooltip_text = "Click to go to the next person or place the warnings are about" if not warning_targets.is_empty() else ""
+	warnings.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if not warning_targets.is_empty() else Control.CURSOR_ARROW
 	if _selected_building >= 0:
 		_update_building_panel()
 	if settlement.is_game_over() and not _game_over_shown:
@@ -2736,6 +2755,135 @@ func _make_goals_panel() -> void:
 	windows_row2.add_child(open)
 
 
+## v0.96: statistikkvinduet – bygdas historie som grafer (tast T). [navn, nøkkel i get_history(), farge]
+const STATS_SERIES := [
+	["People", "people", Color(0.95, 0.85, 0.55)],
+	["Food (days)", "food_days", Color(0.55, 0.85, 0.45)],
+	["Firewood (days)", "firewood_days", Color(0.95, 0.55, 0.3)],
+	["Mood", "mood", Color(0.6, 0.75, 1.0)],
+	["Born (total)", "births", Color(0.85, 0.6, 0.95)],
+	["Died (total)", "deaths", Color(0.8, 0.8, 0.8)],
+	["Animals", "animals", Color(0.75, 0.6, 0.4)],
+]
+
+
+func _make_stats_panel() -> void:
+	stats_panel = PanelContainer.new()
+	stats_panel.visible = false
+	stats_panel.offset_right = 620.0
+	var box := VBoxContainer.new()
+	stats_panel.add_child(box)
+	var title := Label.new()
+	title.text = "Statistics"
+	box.add_child(title)
+	var grid := GridContainer.new()
+	grid.columns = 4
+	box.add_child(grid)
+	for i in STATS_SERIES.size():
+		var c := CheckBox.new()
+		c.text = STATS_SERIES[i][0]
+		c.button_pressed = _stats_on[i]
+		c.focus_mode = Control.FOCUS_NONE
+		c.add_theme_color_override("font_color", STATS_SERIES[i][2])
+		c.add_theme_color_override("font_pressed_color", STATS_SERIES[i][2])
+		c.toggled.connect(func(on: bool):
+			_stats_on[i] = on
+			_stats_last_day = -1
+			_refresh_stats())
+		grid.add_child(c)
+		_stats_checks.append(c)
+	stats_graph = StatsGraph.new()
+	box.add_child(stats_graph)
+	_stats_text = Label.new()
+	_stats_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_stats_text.custom_minimum_size = Vector2(580, 0)
+	_stats_text.add_theme_font_size_override("font_size", 13)
+	box.add_child(_stats_text)
+	var close := Button.new()
+	close.text = "Close"
+	close.focus_mode = Control.FOCUS_NONE
+	close.pressed.connect(func(): show_stats(false))
+	box.add_child(close)
+	$UI.add_child(stats_panel)
+	var open := Button.new()
+	open.name = "StatsButton"
+	open.text = "Statistics"
+	open.tooltip_text = "The history of the settlement as graphs: people, food, firewood, mood (T)"
+	open.focus_mode = Control.FOCUS_NONE
+	open.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	open.pressed.connect(func(): show_stats(not stats_panel.visible))
+	windows_row2.add_child(open)
+
+
+## v0.96: et klikk på varsellinja flytter kameraet til neste sted varslene gjelder
+func _on_warnings_input(e: InputEvent) -> void:
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+		jump_to_warning()
+
+
+func jump_to_warning() -> bool:
+	if warning_targets.is_empty():
+		return false
+	_warning_next = _warning_next % warning_targets.size()
+	camera.position = warning_targets[_warning_next]
+	_warning_next += 1
+	return true
+
+
+func show_stats(on: bool) -> void:
+	if stats_panel == null:
+		return
+	stats_panel.visible = on and settlement != null
+	if not stats_panel.visible:
+		return
+	_side_opened(stats_panel)
+	_stats_last_day = -1
+	_refresh_stats()
+
+
+## Grafene og en kort tekst om de siste årene (bare når det har kommet et nytt punkt)
+func _refresh_stats() -> void:
+	if stats_panel == null or not stats_panel.visible or settlement == null:
+		return
+	var h: Dictionary = settlement.get_history()
+	var days: PackedInt32Array = h.get("day", PackedInt32Array())
+	var last := days[days.size() - 1] if days.size() > 0 else -1
+	if last == _stats_last_day:
+		return
+	_stats_last_day = last
+	var series: Array = []
+	for i in STATS_SERIES.size():
+		if not _stats_on[i]:
+			continue
+		var vals := PackedFloat32Array()
+		for v in h.get(STATS_SERIES[i][1], []):
+			vals.append(maxf(0.0, float(v)) * (100.0 if STATS_SERIES[i][1] == "mood" else 1.0))
+		series.append({"name": STATS_SERIES[i][0], "color": STATS_SERIES[i][2], "values": vals})
+	stats_graph.set_data(days, series)
+	_stats_text.text = stats_summary(h)
+
+
+## Kort sammendrag: folketall nå og for et år siden, fødte og døde det siste året
+static func stats_summary(h: Dictionary) -> String:
+	var days: PackedInt32Array = h.get("day", PackedInt32Array())
+	if days.size() == 0:
+		return "The first point is recorded after 10 days."
+	var n := days.size() - 1
+	var back := n
+	while back > 0 and days[n] - days[back - 1] <= 365:
+		back -= 1
+	var people: PackedInt32Array = h["people"]
+	var births: PackedInt32Array = h["births"]
+	var deaths: PackedInt32Array = h["deaths"]
+	var lines: Array[String] = []
+	lines.append("Now %d people%s. Born since the founding: %d, died: %d." % [people[n],
+		" (%+d in the last year)" % (people[n] - people[back]) if back < n else "", births[n], deaths[n]])
+	if back < n:
+		lines.append("The last year: %d born, %d died." % [births[n] - births[back], deaths[n] - deaths[back]])
+	lines.append("Each graph has its own scale; the numbers on the left belong to the first one. Point at a graph to read the values.")
+	return "\n".join(lines)
+
+
 ## M50: bygdeboka – kapittelfaner med tekst, eksport til HTML og tekst
 func _make_book_panel() -> void:
 	book_panel = PanelContainer.new()
@@ -3054,16 +3202,50 @@ func set_work_priority(kind: int, priority: int) -> void:
 const TREES_LOW := 40   # v0.94: «running out» i byggvinduet til tømmerhogsten
 
 
+## v0.96: stedene varslene gjelder (folk som sulter eller fryser, uthogde hogster); et klikk på varsellinja går til neste
+var warning_targets: Array[Vector2] = []
+var _warning_next := 0
+
+
+## v0.96: dager med full vinterkulde som er igjen (dag 180–209 halv kulde, 210–364 full, ellers ingen)
+static func winter_days_left(day: int) -> float:
+	if day >= 210:
+		return 365.0 - day
+	if day >= 180:
+		return (210.0 - day) * 0.5 + 155.0
+	return 170.0
+
+
+## v0.96: forvarsel – veden for resten av vinteren (fra dag 120) og maten til neste skurd (rundt dag 140)
+static func season_warnings(day: int, food_days: float, firewood_days: float) -> Array[String]:
+	var out: Array[String] = []
+	if day >= 120 and firewood_days >= 0.0:
+		var need := winter_days_left(day)
+		if firewood_days < need:
+			out.append("Firewood lasts %d of about %d winter days – fell more timber and chop more firewood" % [floori(firewood_days), ceili(need)])
+	if food_days >= 0.0:
+		var to_harvest := 140 - day if day < 140 else 365 - day + 140
+		if day >= 150 and food_days < to_harvest * 0.9:
+			out.append("Food lasts %d days – about %d until the next harvest" % [floori(food_days), to_harvest])
+	return out
+
+
 func warnings_text() -> String:
 	if settlement == null:
 		return ""
 	var hungry := 0
 	var cold := 0
 	var ill := 0
-	for n in settlement.get_needs():
+	warning_targets.clear()
+	var pos := settlement.get_positions()
+	var needs := settlement.get_needs()
+	for i in needs.size():
+		var n: int = needs[i]
 		hungry += 1 if n & 1 else 0
 		cold += 1 if n & 2 else 0
 		ill += 1 if n & 16 and not n & 12 else 0   # M51
+		if n & 3 and not n & 12 and i < pos.size():
+			warning_targets.append(pos[i])
 	var parts: Array[String] = []
 	var cal := settlement.get_calendar()   # M21: folk uten hus fryser i hjel om vinteren
 	if int(cal["day"]) >= 150:
@@ -3080,10 +3262,13 @@ func warnings_text() -> String:
 		parts.append(", ".join(who))
 	if ill > 0:   # M51
 		parts.append("%d sick%s" % [ill, " – epidemic" if settlement.get_overview().get("epidemic", false) else ""])
+	var ov := settlement.get_overview()
+	parts.append_array(season_warnings(int(cal["day"]), float(ov["food_days"]), float(ov["firewood_days"])))   # v0.96
 	var bare := 0   # v0.94: tømmerhogster uten trær igjen
 	for b in settlement.get_buildings():
 		if int(b.get("trees_left", -1)) == 0:
 			bare += 1
+			warning_targets.append(Vector2(b["x"] + b["w"] * 0.5, b["y"] + b["h"] * 0.5))
 	if bare > 0:
 		parts.append("%s no trees left to fell – build a new camp in the forest" % ("A woodcutter's camp has" if bare == 1
 			else "%d woodcutter's camps have" % bare))
@@ -3964,6 +4149,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					status.text = ""
 				elif overview_panel.visible:
 					show_overview(false)
+				elif stats_panel != null and stats_panel.visible:   # v0.96
+					show_stats(false)
 				elif log_panel.visible:
 					show_log(false)
 				elif priority_panel.visible:
@@ -3984,6 +4171,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				show_priorities(not priority_panel.visible)
 			KEY_O:   # M46
 				show_goals(not goals_panel.visible)
+			KEY_T:   # v0.96
+				show_stats(not stats_panel.visible)
 			KEY_M:   # M41: lyd av/på
 				status.text = "Sound is off." if SOUND_PLAYER.toggle_mute() else "Sound is on." 
 			KEY_F1:

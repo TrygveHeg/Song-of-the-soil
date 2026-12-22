@@ -10,7 +10,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 54;  // v0.95: skogen vokser igjen
+constexpr uint32_t kSaveVersion = 55;  // v0.96: statistikken
 // 38: M46 mål og scenario
 // 37: v0.68: tomtas form (maske); v0.69: påbygg; M45: byggevalg
                                        // 33:  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
@@ -395,6 +395,12 @@ std::vector<uint8_t> Settlement::save() const {
     w.u64(look_rng_.raw_state()); w.u64(look_rng_.raw_inc());   // M58 (versjon 51)
     w.u64(regrow_.size());   // v0.95 (versjon 54)
     for (const Regrow& g : regrow_) { w.i32(g.tile); w.i32(g.day); w.u8(g.kind); w.u8(g.stage); w.u8(g.max_size); }
+    w.u64(history_.size());   // v0.96 (versjon 55)
+    for (const HistoryPoint& h : history_) {
+        w.i32(h.day); w.i32(h.people); w.i32(h.homeless); w.i32(h.food); w.i32(h.firewood); w.i32(h.animals);
+        w.i32(h.births); w.i32(h.deaths); w.i32(h.births_year); w.i32(h.deaths_year);
+        w.f32(h.food_days); w.f32(h.firewood_days); w.f32(h.hay_days); w.f32(h.mood);
+    }
     // Livshistorie (versjon 25): JobKind-tellere, varer, bygging, strekning og hendelser per person
     w.u32(static_cast<uint32_t>(logs_.size()));
     for (const PersonLog& lg : logs_) {
@@ -711,6 +717,18 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
             if (g.tile < 0 || static_cast<size_t>(g.tile) >= s->objects_.size() || g.stage > 1 || g.kind < kODeciduous ||
                 g.kind > kOBirch || g.max_size > 15) return fail("the file is damaged");
             s->regrow_.push_back(g);
+        }
+    }
+    if (version >= 55) {   // v0.96: statistikken (eldre lagringer: begynner på nytt)
+        const uint64_t n = r.u64();
+        if (n > 100000) return fail("the file is damaged");
+        s->history_.reserve(n);
+        for (uint64_t k = 0; k < n; ++k) {
+            HistoryPoint h;
+            h.day = r.i32(); h.people = r.i32(); h.homeless = r.i32(); h.food = r.i32(); h.firewood = r.i32(); h.animals = r.i32();
+            h.births = r.i32(); h.deaths = r.i32(); h.births_year = r.i32(); h.deaths_year = r.i32();
+            h.food_days = r.f32(); h.firewood_days = r.f32(); h.hay_days = r.f32(); h.mood = r.f32();
+            s->history_.push_back(h);
         }
     }
     s->fill_looks(true);   // M58: eldre lagringer får et fast utseende per person

@@ -634,6 +634,13 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `young_trees_in_reach(b)` → byggets `trees_young`; extension `get_object(i)` (valley_view tegner ungskogen i objektbildet).
   Koie: `house_warm(b)` er sann for ferdig hogst (`radius > 0`), og `warm_house(id, x, y, eget)` tar med personens egen hogst.
   Test `test_forest_regrowth`. Lagringsformat 54.
+  v0.96 balansesjekk og lesbarhet: `history_` (`HistoryPoint`, lagres, hashes ikke) fra `history_day()` sist i `new_day`
+  (hver 10. dag og dag 364, tynnes over `history_cap`); extension `get_history()` (kolonner). GDScript: `StatsGraph`
+  (stats_graph.gd, `set_data(dager, serier)`), `stats_panel`/`show_stats` (T), `STATS_SERIES`, `stats_summary`;
+  `season_warnings(dag, matdager, veddager)`, `winter_days_left`, `warning_targets` + `jump_to_warning()` (klikk på
+  varsellinja); `resources_text` i grupper skilt med «|». `place_start_store` prøver først ruter med fare ≤
+  `start_store_max_risk`. Balansesjekk: `balance_bot.gd -- --seeds=42,7,2026 --years=12 --check=1` (exit 1 når den
+  ikke består; kravene `CHECK_*` øverst i skriptet, ca. 10 min). Lagringsformat 55.
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
   `kat:<nøkkel>` (`CATEGORY_COLORS`, navnene fra `overlay_names(o)`). `OverlayStyle.material(o, navn)` og `fill_legend(legend, o, navn)`.
   Kodelag må ha `hi` = antall kategorier − 1.

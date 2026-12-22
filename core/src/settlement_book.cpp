@@ -130,4 +130,43 @@ void Settlement::name_farm(Building& b) {
     b.farm_prefix = 0;
 }
 
+// v0.96: statistikken. Leser bare tilstanden (endrer ingenting), så forløpet er det samme med og uten.
+void Settlement::history_day() {
+    const int day = day_number();
+    if (day % 10 != 0 && day_of_year() != 364) return;
+    if (!history_.empty() && history_.back().day == day) return;
+    const Overview o = overview();
+    HistoryPoint h;
+    h.day = day;
+    h.people = alive_count();
+    h.homeless = o.homeless;
+    for (Good f : kFoodGoods) h.food += static_cast<int32_t>(stock_in_stores(f));
+    h.firewood = o.firewood;
+    h.animals = o.cows + o.sheep + o.goats + o.pigs + o.horses;
+    h.births_year = o.births_year;
+    h.deaths_year = o.deaths_year;
+    // Fra grunnleggelsen: forrige punkt i samme år teller med årets tall, et nytt år legger til hele årets
+    if (!history_.empty()) {
+        const HistoryPoint& p = history_.back();
+        const bool same_year = p.day / 365 == day / 365;
+        h.births = (same_year ? p.births - p.births_year : p.births) + o.births_year;
+        h.deaths = (same_year ? p.deaths - p.deaths_year : p.deaths) + o.deaths_year;
+    } else {
+        h.births = o.births_year;
+        h.deaths = o.deaths_year;
+    }
+    h.food_days = o.food_days;
+    h.firewood_days = o.firewood_days;
+    h.hay_days = o.hay_days;
+    h.mood = o.mood_avg;
+    history_.push_back(h);
+    if (history_.size() > static_cast<size_t>(p_.history_cap)) {   // lang historie: hvert annet punkt av den eldste halvdelen
+        std::vector<HistoryPoint> thin;
+        const size_t half = history_.size() / 2;
+        for (size_t i = 0; i < history_.size(); ++i)
+            if (i >= half || i % 2 == 0) thin.push_back(history_[i]);
+        history_.swap(thin);
+    }
+}
+
 }  // namespace sots

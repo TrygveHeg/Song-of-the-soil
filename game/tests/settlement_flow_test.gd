@@ -270,7 +270,7 @@ func _initialize() -> void:
 	view.refresh_buildings()
 	var st: Dictionary = s.get_stock_totals()
 	var res_text: String = view.get_node("UI/Resources").text
-	assert(res_text.begins_with("People: %d   Food: " % s.get_alive_count()), res_text)   # v0.85: all mat samlet først
+	assert(res_text.begins_with("People: %d   |   Food: " % s.get_alive_count()), res_text)   # v0.85: all mat samlet først (v0.96: grupper)
 	assert(res_text.contains("(grain %d, potatoes" % st["korn"]) and res_text.contains("days)"), res_text)
 	assert(res_text.contains("Firewood: %d" % st["ved"]) and res_text.contains("Timber: %d" % st["tommer"]), res_text)
 	view._update_clock()
@@ -386,6 +386,19 @@ func _initialize() -> void:
 	assert(view.get_place_reason_text("fiskebu", o + Vector2i(5, 0)).begins_with("too little fishing water here"))
 	assert(view.overview_text().contains("Fish: "), view.overview_text())
 	assert(view.resources_text().contains("fish "), view.resources_text())
+	# v0.96: ressurslinja i grupper, vintervarsel, klikk på varslene og statistikkvinduet
+	assert(view.resources_text().contains("   |   Firewood: ") and view.resources_text().begins_with("People: "), view.resources_text())
+	assert(view.season_warnings(100, 50.0, 10.0).is_empty())
+	assert(view.season_warnings(215, 900.0, 80.0)[0].begins_with("Firewood lasts 80 of about 150"), str(view.season_warnings(215, 900.0, 80.0)))
+	assert(view.season_warnings(300, 30.0, 900.0)[0] == "Food lasts 30 days – about 205 until the next harvest", str(view.season_warnings(300, 30.0, 900.0)))
+	view.warning_targets.assign([Vector2(12, 34), Vector2(56, 78)])
+	assert(view.jump_to_warning() and view.jump_to_warning() and view.camera.position == Vector2(56, 78))
+	view.show_stats(true)
+	assert(view.stats_panel.visible and view.stats_graph != null)
+	var hist: Dictionary = view.settlement.get_history()
+	assert(hist.has("day") and hist.has("people") and hist["day"].size() == hist["people"].size(), str(hist.keys()))
+	assert(view.stats_summary(hist) != "")
+	view.show_stats(false)
 	assert(view.overview_text().contains("Flour: ") and view.resources_text().contains("flour "))   # M26
 	var ml: Array[String] = view.mill_lines({"mill_power": 0.5, "mill_speed": 0.5, "mill_frozen": false, "mill_in_stock": 5,
 		"mill_in_capacity": 20, "mill_stack": 6, "mill_capacity": 30})

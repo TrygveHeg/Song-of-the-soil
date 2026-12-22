@@ -108,6 +108,7 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_carrying"), &SotsSettlement::get_carrying);
     ClassDB::bind_method(D_METHOD("take_object_changes"), &SotsSettlement::take_object_changes);
     ClassDB::bind_method(D_METHOD("get_object", "index"), &SotsSettlement::get_object);
+    ClassDB::bind_method(D_METHOD("get_history"), &SotsSettlement::get_history);
     ClassDB::bind_method(D_METHOD("get_stock_totals"), &SotsSettlement::get_stock_totals);
     ClassDB::bind_method(D_METHOD("get_carrying_goods"), &SotsSettlement::get_carrying_goods);
     ClassDB::bind_method(D_METHOD("get_needs"), &SotsSettlement::get_needs);
@@ -2462,6 +2463,24 @@ PackedInt32Array SotsSettlement::take_object_changes() {
     if (!ready()) return a;
     for (int i : sim_->take_object_changes()) a.push_back(i);
     return a;
+}
+
+// v0.96: statistikken – kolonner (PackedInt32Array/PackedFloat32Array) i stedet for én ordbok per punkt
+Dictionary SotsSettlement::get_history() const {
+    Dictionary d;
+    if (!ready()) return d;
+    PackedInt32Array day, people, homeless, food, firewood, animals, births, deaths;
+    PackedFloat32Array food_days, firewood_days, hay_days, mood;
+    for (const sots::HistoryPoint& h : sim_->history()) {
+        day.push_back(h.day); people.push_back(h.people); homeless.push_back(h.homeless); food.push_back(h.food);
+        firewood.push_back(h.firewood); animals.push_back(h.animals); births.push_back(h.births); deaths.push_back(h.deaths);
+        food_days.push_back(h.food_days); firewood_days.push_back(h.firewood_days); hay_days.push_back(h.hay_days);
+        mood.push_back(h.mood);
+    }
+    d["day"] = day; d["people"] = people; d["homeless"] = homeless; d["food"] = food; d["firewood"] = firewood;
+    d["animals"] = animals; d["births"] = births; d["deaths"] = deaths; d["food_days"] = food_days;
+    d["firewood_days"] = firewood_days; d["hay_days"] = hay_days; d["mood"] = mood;
+    return d;
 }
 
 // v0.95: objektet i ruta (type << 4 | størrelse), for ruter som har endret seg (ungskog vokser)

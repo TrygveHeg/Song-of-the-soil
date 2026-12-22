@@ -143,6 +143,13 @@ struct Overview {
     int unburied = 0, rotting = 0, buried = 0;   // M23: lik som ligger ute, av dem som råtner, og gravlagte
 };
 
+// v0.96: ett punkt i bygdas historie (statistikkvinduet), hver 10. dag og siste dag i året. Bare visning.
+struct HistoryPoint {
+    int32_t day = 0, people = 0, homeless = 0, food = 0, firewood = 0, animals = 0;
+    int32_t births = 0, deaths = 0, births_year = 0, deaths_year = 0;   // births/deaths: fra grunnleggelsen
+    float food_days = -1, firewood_days = -1, hay_days = -1, mood = 0;
+};
+
 // M24: slag av fellesarbeid med prioritet satt av spilleren (0 av, 1 lav, 2 vanlig, 3 høy). Rekkefølgen er fast.
 enum class WorkKind : uint8_t { Bury, Firewood, Field, Hay, Supply, Build, Repair, Clear, Haul, Count };
 inline constexpr int kWorkKinds = static_cast<int>(WorkKind::Count);
@@ -443,6 +450,7 @@ struct SettlementParams {
     // v0.95: skogen vokser igjen. Stubben spirer etter regrow_sprout_days + 0…regrow_sprout_spread dager, treet vokser ett
     // trinn per regrow_grow_days; tømmerhoggerne feller bare trær fra fell_min_size (rydding av tomter tar alt)
     bool regrow = true;
+    int history_cap = 3000;   // v0.96: høyst så mange punkter i statistikken (≈ 80 år)
     int regrow_sprout_days = 180, regrow_sprout_spread = 90, regrow_grow_days = 60, fell_min_size = 6;
     float predator_summer = 0.02f, predator_winter = 0.003f;   // angrep per dag × trykk × (1 − vern)
     float guard_milkmaid = 0.3f, guard_dog = 0.4f, guard_trap = 0.3f, guard_home = 0.3f, guard_max = 0.9f;   // home: folk nær fjøset
@@ -559,6 +567,7 @@ struct SettlementParams {
     int manure_capacity = 200, manure_tiles = 4, manure_last_day = 120, manure_carry = 5;
     int fell_base = 60, fell_per_size = 8, assign_interval = 20;
     int unreachable_ticks = 2000, job_max_expansions = 100000, start_store_search = 30;
+    float start_store_max_risk = 0.02f;   // v0.96: startlageret legges helst der ingen naturfare når det
     float max_build_slope = 0.3f;
     int work_age_min = 15, work_age_max = 60;
     // M5: behov (dager = spilldager à 24000/365 tick)
@@ -1036,6 +1045,8 @@ public:
     void debug_set_iron_needs_charcoal(bool on) { p_.iron_needs_charcoal = on; }
     // M50 bygdebok: varig krønike og gårdsnavn
     const std::vector<Event>& chronicle() const { return chronicle_; }
+    const std::vector<HistoryPoint>& history() const { return history_; }   // v0.96
+    void history_day();                               // v0.96: i new_day (sist), hver 10. dag og dag 364
     static bool chronicle_kind(EventKind k);
     static bool chronicle_protected(EventKind k);   // kuttes aldri (grunnleggelse, dødsfall, mål)
     void debug_set_chronicle_cap(int n) { p_.chronicle_cap = n; }
@@ -1332,6 +1343,7 @@ private:
     void kiln_tick();                // M49: mila som står ubemannet
     void tar_day();                  // M49: dag 0 – naustene smører båtene
     std::vector<Event> chronicle_;   // M50 (lagres, hashes ikke)
+    std::vector<HistoryPoint> history_;   // v0.96: statistikken (lagres, hashes ikke)
     size_t chronicle_seen_ = 0;      // M50: hendelser i events_ som er sett (avledet)
     void chronicle_collect();        // M50: nye hendelser fra events_ til krøniken
     void chronicle_add(const Event& e);

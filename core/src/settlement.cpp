@@ -878,10 +878,18 @@ bool Settlement::place_start_store() {
     if (store < 0) return false;
     const BuildingType& t = types_[store];
     int x0 = ox_ - t.w / 2, y0 = oy_ - t.h / 2;
+    // v0.96: første runde bare der ingen naturfare når lageret (et skred tok en gang all maten første vår);
+    // finnes ingen slik plass innen søket, tas den nærmeste lovlige som før
+    auto safe = [&](int x, int y) {
+        const Hazard hz = hazard_at(x, y, t.w, t.h);
+        return std::max({hz.flood, hz.avalanche, hz.surge, hz.slide, hz.rock}) <= p_.start_store_max_risk;
+    };
+    for (int pass = 0; pass < 2; ++pass)
     for (int r = 0; r <= p_.start_store_search; ++r)
         for (int y = y0 - r; y <= y0 + r; ++y)
             for (int x = x0 - r; x <= x0 + r; ++x) {
                 if (std::max(std::abs(x - x0), std::abs(y - y0)) != r || !can_place(store, x, y)) continue;
+                if (pass == 0 && !safe(x, y)) continue;
                 // Startlageret ryddes ved oppstart (uten stokker) og er ferdig fra første tick
                 for (int yy = y; yy < y + t.h; ++yy)
                     for (int xx = x; xx < x + t.w; ++xx) {

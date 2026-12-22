@@ -7169,6 +7169,38 @@ static void test_forest_regrowth() {
     CHECK(n.timber_felled() > 0 && n.regrowth().empty());
 }
 
+// v0.96: statistikken – et punkt hver 10. dag og siste dag i året, fødte og døde regnes fra grunnleggelsen
+static void test_history() {
+    PeopleData d = test_people_data();
+    SettlementParams p = no_needs_params();
+    p.fertility_per_year = 2.f;
+    const auto vp = mild_valley();
+    Settlement s(vp, d, default_building_types(), 77, p);
+    CHECK(s.start(80, 80));
+    while (s.tick() < kTicksPerYear * 3 / 2) s.step();
+    const auto& h = s.history();
+    bool days_up = true, totals_up = true;
+    for (size_t i = 1; i < h.size(); ++i) {
+        days_up = days_up && h[i].day > h[i - 1].day;
+        totals_up = totals_up && h[i].births >= h[i - 1].births && h[i].deaths >= h[i - 1].deaths;
+    }
+    int births = 0, deaths = 0;
+    for (const Person& pr : s.people()) {
+        births += pr.mother >= 0 && pr.birth_tick > 0;
+        deaths += pr.dead && pr.death_cause != DeathCause::MovedAway;
+    }
+    std::printf("historie: %zu punkter, siste dag %d, %d folk, %d fødte (%d), %d døde (%d)\n", h.size(), h.empty() ? -1 : h.back().day,
+                h.empty() ? -1 : h.back().people, h.empty() ? -1 : h.back().births, births, h.empty() ? -1 : h.back().deaths, deaths);
+    CHECK(h.size() >= 54 && h.size() <= 56);   // 547 dager: dag 0, 10 … 540 og dag 364
+    CHECK(days_up && totals_up);
+    CHECK(!h.empty() && h.back().births == births && h.back().deaths == deaths && deaths > 0 && h.back().people == s.alive_count());
+    const auto bytes = s.save();
+    std::string err;
+    auto l = Settlement::load(vp, d, default_building_types(), p, bytes.data(), bytes.size(), &err);
+    CHECK(l != nullptr && l->history().size() == h.size() && l->history().back().births == h.back().births &&
+          l->history().back().mood == h.back().mood);
+}
+
 // ---- M23: lik, gravplass og gravferd --------------------------------------------------------
 static int count_events(std::vector<Event>& log, EventKind k) {
     int n = 0;
@@ -10507,6 +10539,7 @@ int main() {
     test_packed_food();
     test_cold_trip();
     test_forest_regrowth();
+    test_history();
     test_burial();
     test_corpse_rot();
     test_work_priority();

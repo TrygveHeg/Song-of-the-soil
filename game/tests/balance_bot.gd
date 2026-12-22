@@ -1,11 +1,20 @@
 extends SceneTree
 ## Balansebot: spiller bygda som en vanlig spiller over flere år på startstedene i alle regionene, uten grafikk.
-## Ingen bestått/ikke bestått – den skriver en tabell å lese balansen av.
+## Skriver en tabell (ett år per linje) og en oppsummering per seed. Med --check=1 avslutter den med kode 1 når
+## balansekravene under ikke holder (balansesjekken, se docs/STATUS.md).
 ## Kjør: godot --headless --path game --script res://tests/balance_bot.gd -- --seed=42 --years=10 [--sites=0,1] [--out=fil.csv]
+##       … -- --seeds=42,7,2026 --years=12 --check=1     (balansesjekken, ca. 2 min per seed og 10 år)
+## Som en spiller: grunnlegger bygda der jorda er god og skogen nær (_origins), bygger grunnmur når det er stein,
+## flytter uthogde hogster (men aldri den siste uten tømmer på lager), og når veden ikke rekker vinteren, får ved
+## forrang foran tomtene og vedlikeholdet, og bare hogster, vedskjul og hus bygges.
 
 const PLAN_DAYS := 4        # hvor ofte boten ser over bygda
 const REACH := 60           # hvor langt fra opphavet den bygger
 const RISK_MAX := 0.15      # hus og fjøs legges ikke der faren er større
+# Balansekravene (--check=1)
+const CHECK_EARLIEST_END := 5     # ingen bygd dør ut før dette året
+const CHECK_SURVIVE := 0.75       # minst denne andelen av bygdene lever ved slutten
+const CHECK_NEED_DEATHS := 1.5    # høyst så mange døde av sult og kulde per bygd og år (snitt over alle)
 
 var s: SotsSettlement
 var v: SotsValley
@@ -18,6 +27,8 @@ var out_lines := PackedStringArray()
 var debug := false
 var failed := {}            # typer uten plass -> dagen de ble prøvd sist
 var watch := -1             # --watch=id: følg én person dag for dag (sammen med --debug=1)
+var cur := {}               # bygda som spilles nå: år, sult og kulde (til oppsummeringen)
+var results: Array[Dictionary] = []
 
 
 func _initialize() -> void:
@@ -28,29 +39,121 @@ func _initialize() -> void:
 			args[kv[0]] = kv[1]
 	debug = args.get("debug", "") == "1"
 	watch = int(args.get("watch", "-1"))
-	var w := SotsWorld.new()
-	w.generate(int(args["seed"]), {})
-	var sites := w.get_start_sites()
-	var pick: Array = range(sites.size())
-	if args["sites"] != "":
-		pick = Array(args["sites"].split(",")).map(func(t): return int(t))
+	var seeds: Array = [int(args["seed"])]
+	if args.has("seeds"):
+		seeds = Array(args["seeds"].split(",")).map(func(t): return int(t))
 	out_lines.append("seed,site,region,year,kind,alive,adults,births,deaths,hunger,cold,sickness,oldage,fire,hazard,drowned,moved_in,moved_out,mood,food_days,firewood_days,grain,houses,beds,homeless,cows,buildings,goals")
 	print(out_lines[0])
-	for i in pick:
-		_play(w, int(args["seed"]), i, sites[i], int(args["years"]))
+	for wseed in seeds:
+		var w := SotsWorld.new()
+		w.generate(wseed, {})
+		var sites := w.get_start_sites()
+		var pick: Array = range(sites.size())
+		if args["sites"] != "":
+			pick = Array(args["sites"].split(",")).map(func(t): return int(t))
+		for i in pick:
+			if i < sites.size():
+				_play(w, wseed, i, sites[i], int(args["years"]))
 	if args["out"] != "":
 		var f := FileAccess.open(args["out"], FileAccess.WRITE)
 		f.store_string("\n".join(out_lines) + "\n")
+	var ok := _summary(int(args["years"]))
 	print("BALANSEBOT FERDIG")
-	quit()
+	quit(0 if ok or args.get("check", "") != "1" else 1)
+
+
+## Stedene i dalen bygda kan grunnlegges, best først: god jord innen 30 ruter, skog innen 45, ingen naturfare
+## nærmere enn 8 ruter og ikke for langt fra midten (dalen er laget rundt startruta)
+func _origins() -> Array[Vector2i]:
+	var fe := v.get_layer_image("fertility")
+	var tr := v.get_layer_image("tree_density")
+	var gr := v.get_layer_image("ground")
+	var risks: Array[Image] = []
+	for n in ["flood_risk", "avalanche_risk", "surge_risk", "slide_risk", "rock_risk"]:
+		var im := v.get_layer_image(n)
+		if im != null and not im.is_empty():
+			risks.append(im)
+	var W := fe.get_width()
+	var H := fe.get_height()
+	var scored: Array = []
+	for cy in range(H / 5, H * 4 / 5, 25):
+		for cx in range(W / 5, W * 4 / 5, 25):
+			var g := int(gr.get_pixel(cx, cy).r)
+			if g <= 2:   # hav, innsjø, elv
+				continue
+			var risky := false
+			for im in risks:
+				for dy in range(-8, 9, 4):
+					for dx in range(-8, 9, 4):
+						var q := Vector2i(clampi(cx + dx, 0, W - 1), clampi(cy + dy, 0, H - 1))
+						if im.get_pixel(q.x, q.y).r > 0.05:
+							risky = true
+			if risky:
+				continue
+			var f := 0.0
+			var t := 0.0
+			var n := 0
+			for dy in range(-45, 46, 9):
+				for dx in range(-45, 46, 9):
+					var q := Vector2i(clampi(cx + dx, 0, W - 1), clampi(cy + dy, 0, H - 1))
+					t += tr.get_pixel(q.x, q.y).r
+					if absi(dx) <= 27 and absi(dy) <= 27:
+						f += fe.get_pixel(q.x, q.y).r
+					n += 1
+			var score := f / 49.0 + 0.7 * minf(t / n, 0.5) - Vector2(cx - W / 2, cy - H / 2).length() * 0.0005
+			scored.append([score, Vector2i(cx, cy)])
+	scored.sort_custom(func(a, b): return a[0] > b[0])
+	var out: Array[Vector2i] = []
+	for e in scored:
+		out.append(e[1])
+	out.append(Vector2i(W / 2, H / 2))
+	return out
+
+
+## Oppsummering og balansekravene. Gir true når kravene holder.
+func _summary(years: int) -> bool:
+	print("--- oppsummering ---")
+	var by_seed := {}
+	for r in results:
+		by_seed[r["seed"]] = by_seed.get(r["seed"], []) + [r]
+	var alive := 0
+	var need := 0
+	var village_years := 0
+	var early: Array[String] = []
+	for sd in by_seed:
+		var line := "seed %d:" % sd
+		for r: Dictionary in by_seed[sd]:
+			line += " %d:%s" % [r["site"], ("%d" % r["people"]) if not r["died"] else "†år%d" % r["years"]]
+			alive += 0 if r["died"] else 1
+			need += r["hunger"] + r["cold"]
+			village_years += r["years"]
+			if r["died"] and r["years"] < CHECK_EARLIEST_END:
+				early.append("seed %d sted %d døde ut i år %d" % [sd, r["site"], r["years"]])
+		print(line)
+	var n := results.size()
+	var share := float(alive) / maxf(1.0, n)
+	var per_year := float(need) / maxf(1.0, village_years)
+	print("lever ved slutten: %d av %d (%.0f %%, krav %.0f %%)" % [alive, n, share * 100.0, CHECK_SURVIVE * 100.0])
+	print("døde av sult og kulde: %d, %.2f per bygd og år (krav høyst %.2f)" % [need, per_year, CHECK_NEED_DEATHS])
+	var ok := early.is_empty() and share >= CHECK_SURVIVE and per_year <= CHECK_NEED_DEATHS
+	for e in early:
+		print("for tidlig: " + e)
+	print("BALANSE %s" % ("BESTÅTT" if ok else "IKKE BESTÅTT"))
+	return ok
 
 
 func _play(w: SotsWorld, wseed: int, index: int, site: Dictionary, years: int) -> void:
 	v = w.generate_valley(int(site["x"]), int(site["y"]))
-	s = SotsSettlement.new()
-	if not s.start(v, 500, 500, PeopleData.load_all(), int(v.get_info()["seed"])):
+	var started := false
+	for c in _origins():   # som en spiller: der jorda er god, skogen nær og ingen naturfare
+		s = SotsSettlement.new()
+		if s.start(v, c.x, c.y, PeopleData.load_all(), int(v.get_info()["seed"])):
+			started = true
+			break
+	if not started:
 		print("%d,%d,%s: kan ikke bosettes" % [wseed, index, site["region"]])
 		return
+	cur = {"seed": wseed, "site": index, "region": site["region"], "years": 0, "hunger": 0, "cold": 0, "people": 0, "died": false}
 	o = s.get_origin()
 	taken.clear()
 	failed.clear()
@@ -90,6 +193,9 @@ func _play(w: SotsWorld, wseed: int, index: int, site: Dictionary, years: int) -
 			_plan(int(c["year"]), int(c["day"]))
 	if s.is_game_over():
 		print("%d,%d,%s: bygda døde ut i år %d" % [wseed, index, site["region"], last_year + 1])
+	cur["died"] = s.is_game_over()
+	cur["people"] = s.get_alive_count()
+	results.append(cur)
 
 
 func _count(t: Dictionary, e: Dictionary) -> void:
@@ -136,6 +242,9 @@ func _report(wseed: int, index: int, site: Dictionary, year: int, kind: String, 
 		v2["homeless"], v2["cows"], " ".join(parts), goals]
 	out_lines.append(line)
 	print(line)
+	cur["years"] = year + 1
+	cur["hunger"] += hunger
+	cur["cold"] += cold
 	if debug:
 		_dump()
 
@@ -172,18 +281,29 @@ func _plan(year: int, day: int) -> void:
 		if b["state"] != "ferdig":
 			open += 1
 	_staff(day, ov, stock)
-	# Uthogd hogst: rives, og en ny legges i skogen (som en spiller gjør når byggvinduet sier «cut down»)
+	# Uthogd hogst: rives, og en ny legges i skogen (som en spiller gjør når byggvinduet sier «cut down»). Men aldri den
+	# siste som gir tømmer når lageret er tomt: en ny hogst koster tømmer (ellers vranglås, sett i seed 2026)
+	var good_camps := 0
+	for b in s.get_buildings():
+		if b["type"] == "tommerhogst" and b["state"] == "ferdig" and int(b.get("trees_left", -1)) >= 15:
+			good_camps += 1
+	var spare_timber := int(stock.get("tommer", 0)) >= 20
 	for b in s.get_buildings():
 		if b["type"] == "tommerhogst" and b["state"] == "ferdig" and int(b.get("trees_left", -1)) >= 0 and int(b["trees_left"]) < 15 \
-				and int(b.get("trees_young", 0)) < 200 \
+				and int(b.get("trees_young", 0)) < 200 and (good_camps > 0 or spare_timber) \
 				and s.get_demolish_reason(b["id"]) == "":
 			cut.append(Vector2i(b["x"], b["y"]))
 			s.demolish(b["id"])
 			n["tommerhogst"] = n.get("tommerhogst", 1) - 1
 	var today := year * 365 + day
-	var want: Array = []   # [type, antall, w, h, valg]
-	# Veden holder ikke: flere hogster og vedskjul (som en spiller som ser veddagene falle)
 	var short := 0 if ov["firewood_days"] >= 250 else 1 if ov["firewood_days"] >= 150 else 2
+	var want: Array = []   # [type, antall, w, h, valg]
+	# Vintervarselet (v0.96): rekker ikke veden vinteren, får veden forrang og to hogster til i gammel skog
+	var need := 0.0 if day < 120 else (365.0 - day if day >= 210 else 170.0)
+	var wood_low: bool = ov["firewood_days"] >= 0 and ov["firewood_days"] < need
+	if wood_low:
+		short += 2
+	# Veden holder ikke: flere hogster og vedskjul (som en spiller som ser veddagene falle)
 	want.append(["tommerhogst", (2 if pop > 30 else 1) + short])
 	want.append(["aker", ceili(pop / 25.0), 8, 8])
 	want.append(["vedskjul", 1 + pop / 45 + short])
@@ -216,10 +336,16 @@ func _plan(year: int, day: int) -> void:
 		want.append(["kirke", 1])
 		want.append(["kvernhus", 1])
 		want.append(["skolestue", 1])
+	# ... og bare hogster, vedskjul og hus bygges, og tømmeret går til veden før tomtene
+	s.set_work_priority(1, 3 if wood_low else 2)   # ved
+	s.set_work_priority(4, 1 if wood_low else 2)   # forsyning av tomtene
+	s.set_work_priority(6, 1 if wood_low else 2)   # vedlikehold
 	for r in want:
 		if open >= 4:
 			break
 		var type: String = r[0]
+		if wood_low and not type in ["tommerhogst", "vedskjul", "tommerhus"]:
+			continue
 		if n.get(type, 0) >= int(r[1]):
 			continue
 		if today - int(failed.get(type, -1000)) < 120:
@@ -313,7 +439,14 @@ func _build(type: String, w: int, h: int) -> bool:
 				best = p
 	if best.x < 0:
 		return false
-	s.place_building(type, best.x, best.y, w, h)
+	# Grunnmur når steinbruddet har gitt nok stein (bygg uten grunnmur står bare noen år, og vedlikeholdet tar tømmeret)
+	var opt := 0
+	for t in s.get_building_types():
+		if t["id"] == type and int(t["options"]) & 1:
+			var c := s.get_build_cost(type, w, h, 1)
+			if int(s.get_stock_totals()["stein"]) >= int(c["stone"]) + 10:
+				opt = 1
+	s.place_building(type, best.x, best.y, w, h, opt)
 	taken.append(Rect2i(best, Vector2i(w, h)))
 	return true
 
@@ -326,7 +459,10 @@ func _forest(p: Vector2i) -> float:
 		for dx in range(-36, 37, 8):
 			var q := p + Vector2i(dx, dy)
 			if q.x >= 0 and q.y >= 0 and q.x < forest.get_width() and q.y < forest.get_height():
-				sum += forest.get_pixel(q.x, q.y).r
+				# v0.96: trærne som står der nå (skogen vokser igjen): store trær teller fullt, små halvt
+				var ob := s.get_object(q.y * forest.get_width() + q.x)
+				if (ob >> 4) in [1, 2, 3]:
+					sum += 1.0 if (ob & 15) >= 6 else 0.5
 			n += 1
 	return sum / n
 
