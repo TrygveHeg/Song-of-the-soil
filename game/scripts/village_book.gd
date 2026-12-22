@@ -36,7 +36,9 @@ const K_FARM_TAKEN := 61   # M54
 const K_POOR_YULE := 64    # M55
 const K_FOUNDED := 55
 const K_BUILDING_DONE := 56
-const DISASTERS := [K_SPRING_FLOOD, K_RAIN_FLOOD, K_AVALANCHE, K_SURGE, K_LANDSLIDE, K_ROCKFALL, K_BURNED, K_EPIDEMIC, K_EPIDEMIC_END,
+const K_DISASTER := 68   # M59
+const DISASTER_NAMES := ["the Great Sickness", "the Great Flood", "the Great Slide", "the Years Without Summer", "the Great Fire"]
+const DISASTERS := [K_DISASTER, K_SPRING_FLOOD, K_RAIN_FLOOD, K_AVALANCHE, K_SURGE, K_LANDSLIDE, K_ROCKFALL, K_BURNED, K_EPIDEMIC, K_EPIDEMIC_END,
 	K_POOR_YULE]
 const CHAPTERS := ["founding", "farms", "families", "years", "disasters", "buried"]
 
@@ -145,7 +147,8 @@ static func line(ctx: Dictionary, e: Dictionary) -> String:
 			return _pick(ctx, "flood", e, {"count": b, "season": season}) if b > 0 else ""
 		K_AVALANCHE, K_LANDSLIDE, K_ROCKFALL:
 			var what: String = {K_AVALANCHE: "An avalanche", K_LANDSLIDE: "A landslide", K_ROCKFALL: "A rockfall"}[int(e["kind"])]
-			var loss := "took %s" % _building(ctx, a) if a >= 0 else "did no harm"
+			# a = antall bygg skredet tok (ikke en bygnings-id)
+			var loss := ("took %d %s" % [a, "building" if a == 1 else "buildings"]) if a > 0 else ("took no buildings" if b > 0 else "did no harm")
 			if b > 0:
 				loss += ", and %d died" % b
 			return _pick(ctx, "slide", e, {"what": what, "what_lower": what.to_lower(), "loss": loss, "season": season})
@@ -169,6 +172,9 @@ static func line(ctx: Dictionary, e: Dictionary) -> String:
 			return _pick(ctx, "epidemic_end", e, {"victims": (", and %d had died of it" % a) if a > 0 else ", and nobody had died of it"})
 		K_POOR_YULE:
 			return _pick(ctx, "poor_yule", e, {})
+		K_DISASTER:
+			var dn: String = DISASTER_NAMES[clampi(a, 0, DISASTER_NAMES.size() - 1)]
+			return _pick(ctx, "disaster", e, {"name": dn, "name_cap": dn.substr(0, 1).to_upper() + dn.substr(1), "season": season})
 		K_FARM_TAKEN:
 			return _pick(ctx, "farm_taken", e, {"heir": _name(ctx, b), "farm": _building(ctx, a)})
 		K_GRAVEYARD:

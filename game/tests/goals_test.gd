@@ -22,12 +22,12 @@ func _run() -> void:
 	var goals := Scenarios.goals()
 	assert(goals.size() == 8)
 	var scs := Scenarios.scenarios()
-	assert(scs.size() == 5 and scs[0]["id"] == "fri")
+	assert(scs.size() == 6 and scs[0]["id"] == "fri")
 	var coast := Scenarios.scenario("karrig_nordkyst")
 	var coast_goals := Scenarios.goals_for(coast)
 	assert(coast_goals.size() == 3 and coast_goals[2]["id"] == "karrig_nordkyst_extra")
 	assert(Scenarios.goals_for(Scenarios.scenario("fri")).size() == 8)
-	assert(Scenarios.all_goals().size() == 8 + 3)
+	assert(Scenarios.all_goals().size() == 8 + 4)
 	for g in Scenarios.all_goals():   # alle typene i målene finnes
 		if g.has("type"):
 			var found := false

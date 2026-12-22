@@ -422,33 +422,6 @@ grow_horizontal = 2
 horizontal_alignment = 1
 autowrap_mode = 3
 
-[node name="GameOver" type="PanelContainer" parent="UI"]
-visible = false
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -160.0
-offset_top = -60.0
-offset_right = 160.0
-offset_bottom = 60.0
-grow_horizontal = 2
-grow_vertical = 2
-
-[node name="VBox" type="VBoxContainer" parent="UI/GameOver"]
-layout_mode = 2
-alignment = 1
-
-[node name="Text" type="Label" parent="UI/GameOver/VBox"]
-layout_mode = 2
-text = "The settlement is empty: everyone has died or moved away."
-horizontal_alignment = 1
-
-[node name="Back" type="Button" parent="UI/GameOver/VBox"]
-layout_mode = 2
-text = "Back to the continent"
-
 [node name="FamilyTree" type="PanelContainer" parent="UI"]
 visible = false
 anchors_preset = 8

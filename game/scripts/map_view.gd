@@ -48,6 +48,7 @@ var world_options := {}
 var pending_load := {}             # settes av hovedmenyen før scenen legges inn: lagring som åpnes straks
 var given_world: SotsWorld = null  # ferdig generert kart fra hovedmenyen (ellers lages det her)
 var scenario := {}                 # M46: scenariet fra hovedmenyen ({} = fri bygd); gjelder den første bygda
+var ending := ""                   # M59: slutten fra hovedmenyen (gjelder den første bygda)
 var scenario_site := Vector2i(-1, -1)   # M46: startstedet scenariet valgte
 var load_ok := false               # om pending_load ble åpnet (hovedmenyen sjekker etter add_child)
 var load_error := ""
@@ -768,6 +769,7 @@ func _make_valley_view(v: SotsValley) -> Node:
 	view.world_meta = {"seed": world_seed, "options": world_options}
 	if live_villages().is_empty() and _home_view == null:   # M46: scenariet gjelder bare den første bygda
 		view.scenario = scenario
+		view.ending = ending
 	view.closed.connect(_close_valley)
 	view.to_map.connect(_park_valley)
 	view.to_main_menu.connect(func(): get_tree().change_scene_to_file(MAIN_MENU))

@@ -12,7 +12,8 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 57;  // v0.97: statistikken med mange tall; v0.99: handelen og det som er laget
+constexpr uint32_t kSaveVersion = 58;  // M59: slutten og katastrofen
+// 57: v0.97: statistikken med mange tall; v0.99: handelen og det som er laget
 // 38: M46 mål og scenario
 // 37: v0.68: tomtas form (maske); v0.69: påbygg; M45: byggevalg
                                        // 33:  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
@@ -402,6 +403,12 @@ std::vector<uint8_t> Settlement::save(uint32_t as_version) const {
         w.u8(static_cast<uint8_t>(kGoodCount));
         for (int g = 0; g < kGoodCount; ++g) { w.i64(sold_[g]); w.i64(bought_[g]); w.i64(shipped_in_[g]); }
         w.f32(trade_income_); w.f32(trade_spent_);
+        // M59 (versjon 58): slutten og katastrofen
+        w.u8(static_cast<uint8_t>(ending_mode_)); w.u8(ending_ack_);
+        w.i32(founder_count_); w.i32(peak_alive_);
+        w.i32(disaster_kind_); w.i64(disaster_tick_); w.i64(disaster_struck_); w.i64(disaster_until_);
+        w.i32(famine_left_);
+        w.u64(disaster_rng_.raw_state()); w.u64(disaster_rng_.raw_inc());
     }
     w.u64(history_.size());   // v0.96 (versjon 55); v0.97 (versjon 56): antallet tall, så tallene
     if (v55) {   // versjon 55: fjorten faste tall
@@ -743,6 +750,18 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
         for (int g = 0; g < goods; ++g) { s->sold_[g] = r.i64(); s->bought_[g] = r.i64(); s->shipped_in_[g] = r.i64(); }
         s->trade_income_ = r.f32(); s->trade_spent_ = r.f32();
     }
+    if (version >= 58) {   // M59
+        const int mode = r.u8();
+        if (mode > static_cast<int>(EndMode::Years)) return fail("the file is damaged");
+        s->ending_mode_ = static_cast<EndMode>(mode);
+        s->ending_ack_ = r.u8();
+        s->founder_count_ = r.i32(); s->peak_alive_ = r.i32();
+        s->disaster_kind_ = r.i32(); s->disaster_tick_ = r.i64(); s->disaster_struck_ = r.i64(); s->disaster_until_ = r.i64();
+        s->famine_left_ = r.i32();
+        const uint64_t ds = r.u64(), di = r.u64();
+        s->disaster_rng_.set_raw(ds, di);
+        if (s->disaster_kind_ < -1 || s->disaster_kind_ >= kDisasterKinds) return fail("the file is damaged");
+    }
     if (version >= 55) {   // v0.96: statistikken (eldre lagringer: begynner på nytt)
         const uint64_t n = r.u64();
         if (n > 100000) return fail("the file is damaged");
@@ -772,6 +791,15 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
         }
     }
     s->fill_looks(true);   // M58: eldre lagringer får et fast utseende per person
+    if (version < 58) {   // M59: grunnleggerne er dem før det første barnet født i dalen; flest folk fra historikken
+        const auto& ppl = s->founders_.people;
+        int n = 0;
+        while (n < static_cast<int>(ppl.size()) && !(ppl[n].mother >= 0 && ppl[n].birth_tick >= 0)) ++n;
+        s->founder_count_ = n;
+        int peak = s->alive_count();
+        for (const HistoryPoint& h : s->history_) peak = std::max(peak, static_cast<int>(h[HistStat::People]));
+        s->peak_alive_ = peak;
+    }
     s->chronicle_seen_ = s->events_.size();   // hendelsene som venter, er alt i krøniken
     if (version < 42) {   // M50: eldre bygder får gårdsnavn på husene og en krønike som begynner med grunnleggelsen
         s->chronicle_.push_back({0, EventKind::Founded, static_cast<int>(s->founders_.people.size()),

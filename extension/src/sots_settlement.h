@@ -127,6 +127,14 @@ public:
     Array get_roster() const;                               // M50: alle som har bodd i bygda, lett (til bygdeboka)
     String farm_name_of(int building) const;                // M50: «Øvre Haugen» (tom = ikke et hus)
     String get_scenario_id() const;
+    // M59: slutten og katastrofen
+    Dictionary get_ending() const;          // {mode, state} som tekst: endless/goals/line/years; none/extinct/abandoned/…
+    void set_ending_mode(const String& mode);
+    void keep_playing();
+    Dictionary get_legacy() const;
+    Dictionary get_disaster() const;        // {} før den kom; ellers {kind, name, tick, year}
+    void debug_disaster(int kind, int64_t at_tick);
+    int debug_disaster_planned() const;
     Dictionary get_predators() const;                       // M52: {wolf, bear, wolf_base, bear_base, taken_year, dogs}
     void debug_set_predators(float wolf, float bear) { if (ready()) sim_->debug_set_predators(wolf, bear); }
     Dictionary get_politics() const;                        // M40: {policy, policy_name, support, ting_day, church, farmers, cottars, …}

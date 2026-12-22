@@ -77,6 +77,10 @@
    "Sickness came to the valley in {season} – an epidemic brought from outside."
   ],
   "epidemic_end": ["The epidemic was over{victims}."],
+  "disaster": [
+   "In {season} came {name}. Nobody had seen anything like it, and it was spoken of for generations.",
+   "{name_cap} struck the valley in {season} – the darkest time the settlement had known."
+  ],
   "graveyard": ["A graveyard was laid out."],
   "discovery": ["A deposit was found in the valley."],
   "bank": ["The boats found the fishing bank out at sea."],

@@ -128,9 +128,10 @@ var _selected_building := -1
 var planner := BuildPlanner.new(self)   # byggelinja, plassering og byggeplanen (build_planner.gd)
 var _object_image: Image
 var _events: Array = []            # [{text, left}] siste hendelser, nyeste sist
-var _game_over_shown := false
+var _ending_seen := ""             # M59: slutten som alt er vist (siden kommer ikke igjen for den)
 var world_meta := {}               # {seed, options} fra kartvisningen, lagres med bygda
 var scenario := {}                 # M46: scenariet for den første bygda ({} = fri bygd)
+var ending := ""                   # M59: slutten spilleren valgte (endless/goals/line/years; "" = endeløs)
 var last_load_error := ""
 var _saved_tick := -1              # tick ved siste lagring
 var _autosaved_year := -1
@@ -218,7 +219,7 @@ var sound: Node = null   # M41: lydene i dalen
 @onready var workers_row: HBoxContainer = $UI/Building/VBox/Actions/Workers
 @onready var resources: Label = $UI/Resources
 @onready var warnings: Label = $UI/Warnings
-@onready var game_over_panel: PanelContainer = $UI/GameOver
+var game_over_panel: EndingWindow   # M59: ettermælet (UI/GameOver)
 @onready var family_tree_panel: PanelContainer = $UI/FamilyTree
 @onready var family_tree_rows: VBoxContainer = $UI/FamilyTree/VBox/Rows
 @onready var pause_panel: PanelContainer = $UI/Pause
@@ -284,7 +285,6 @@ func _ready() -> void:
 	$UI/Building/VBox/Actions/Workers/Plus.pressed.connect(func(): _change_workers(1))
 	$UI/Building/VBox/Header/Close.pressed.connect(func(): select_building(-1))
 	$UI/Person/VBox/Header/Close.pressed.connect(func(): select_person(-1))
-	$UI/GameOver/VBox/Back.pressed.connect(func(): confirm_leave(func(): closed.emit()))
 	demolish_button.pressed.connect(_ask_demolish)
 	$UI/Panel/VBox/Windows/OverviewButton.pressed.connect(func(): show_overview(not overview_panel.visible))
 	$UI/Overview/VBox/Header/Close.pressed.connect(func(): show_overview(false))
@@ -505,6 +505,8 @@ func settle_at(tile: Vector2i) -> bool:
 	if not scenario.is_empty():   # M46: folk, varer, første år og målene
 		data["scenario"] = scenario
 		data["goals"] = Scenarios.goals_for(scenario)
+	if ending != "":   # M59
+		data["ending"] = ending
 	if not s.start(valley, tile.x, tile.y, data, int(valley.get_info()["seed"])):
 		status.text = "Cannot settle here: too little connected land nearby."
 		return false
@@ -636,6 +638,7 @@ func _show_load_list() -> void:
 ## Felles for ny og lastet bosetting: tegning, byggemeny og paneler
 func _begin(s: SotsSettlement) -> void:
 	settlement = s
+	_ending_seen = ""   # M59
 	settlement.set_neighbour_dirs(neighbour_mask())   # M37: utforskeren kan dra dit
 	settled.emit()   # M38
 	_explored_share = -1.0
@@ -1042,8 +1045,7 @@ func refresh_buildings() -> void:
 	warnings.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if not warning_targets.is_empty() else Control.CURSOR_ARROW
 	if _selected_building >= 0:
 		_update_building_panel()
-	if settlement.is_game_over() and not _game_over_shown:
-		show_game_over()
+	_check_ending()   # M59
 
 
 ## Hendelser fra simuleringen legges i varsellinja i EVENT_SECONDS sekunder
@@ -1178,6 +1180,16 @@ func _make_windows() -> void:
 	$UI/Overview/VBox.add_child(open)
 	life_panel = LifeWindow.create(self)
 	$UI.add_child(life_panel)
+	game_over_panel = EndingWindow.create(self)   # M59: øverst
+	$UI.add_child(game_over_panel)
+	var end_here := Button.new()
+	end_here.name = "EndHere"
+	end_here.text = "End here – see the legacy"
+	end_here.pressed.connect(func():
+		show_pause_menu(false)
+		show_ending("closed"))
+	$UI/Pause/VBox.add_child(end_here)
+	$UI/Pause/VBox.move_child(end_here, $UI/Pause/VBox/MainMenu.get_index() + 1)
 	_dock_left(life_panel)
 	UiDrag.make_draggable(life_panel)
 
@@ -1323,18 +1335,29 @@ func ground_logs_warning(timber_room: int) -> Array[String]:
 	return out
 
 
+## M59: ettermælet for bygda nå (alle borte, eller siden fra pausemenyen)
 func show_game_over() -> void:
-	_game_over_shown = true
-	game_over_panel.visible = true
-	var lbl := game_over_panel.get_node_or_null("VBox/Text") as Label
-	if lbl != null and settlement != null:   # M46: hvor lenge bygda levde og målene som ble nådd
-		var reached: Array[String] = []
-		for g in settlement.get_goals():
-			if g["done"]:
-				reached.append(String(g["name"]))
-		var years := int(settlement.get_tick()) / 24000
-		lbl.text = "The settlement is empty: everyone has died or moved away.\nIt lived for %d %s.\nGoals reached: %s" % [
-			years, "year" if years == 1 else "years", ", ".join(reached) if reached.size() > 0 else "none"]
+	if settlement == null:
+		return
+	var st := String(settlement.get_ending().get("state", "none"))
+	show_ending(st if st != "none" else ("extinct" if settlement.get_alive_count() == 0 else "closed"))
+
+
+## M59: slutten spilleren valgte er nådd, eller bygda er borte: ettermælet vises én gang per slutt
+func _check_ending() -> void:
+	if settlement == null:
+		return
+	var st := String(settlement.get_ending().get("state", "none"))
+	if st == "none" or st == _ending_seen:
+		return
+	_ending_seen = st
+	show_ending(st)
+
+
+func show_ending(st: String) -> void:
+	if game_over_panel == null:
+		return
+	game_over_panel.open(st)
 	set_speed(0)
 
 

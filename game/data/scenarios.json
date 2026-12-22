@@ -21,5 +21,10 @@
    "text": "A steep valley in Fjordland. Little flat land, but grass in the hills.",
    "region": "Fjordland", "prefer": "steep",
    "goals": ["storgard"],
-   "extra_goal": {"kind": "built", "type": "seter", "name": "Summer up in the hills", "text": "The settlement has a seter."}}
+   "extra_goal": {"kind": "built", "type": "seter", "name": "Summer up in the hills", "text": "The settlement has a seter."}},
+  {"id": "morke_tider", "name": "Dark Times Ahead",
+   "text": "An ordinary start – but something terrible will come to the valley one day. No one knows what it will be, or when.",
+   "disaster": true,
+   "goals": ["ti_vintre"],
+   "extra_goal": {"kind": "survived", "target": 365, "name": "Through the dark times", "text": "The settlement still lives a year after the disaster."}}
 ]

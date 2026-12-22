@@ -165,6 +165,13 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_loose_cows"), &SotsSettlement::get_loose_cows);
     ClassDB::bind_method(D_METHOD("get_weather"), &SotsSettlement::get_weather);
     ClassDB::bind_method(D_METHOD("get_life", "id"), &SotsSettlement::get_life);
+    ClassDB::bind_method(D_METHOD("get_ending"), &SotsSettlement::get_ending);   // M59
+    ClassDB::bind_method(D_METHOD("set_ending_mode", "mode"), &SotsSettlement::set_ending_mode);
+    ClassDB::bind_method(D_METHOD("keep_playing"), &SotsSettlement::keep_playing);
+    ClassDB::bind_method(D_METHOD("get_legacy"), &SotsSettlement::get_legacy);
+    ClassDB::bind_method(D_METHOD("get_disaster"), &SotsSettlement::get_disaster);
+    ClassDB::bind_method(D_METHOD("debug_disaster", "kind", "at_tick"), &SotsSettlement::debug_disaster);
+    ClassDB::bind_method(D_METHOD("debug_disaster_planned"), &SotsSettlement::debug_disaster_planned);
 }
 
 bool SotsSettlement::start(const Ref<SotsValley>& valley, int x, int y, const Dictionary& data, int64_t seed) {
@@ -180,6 +187,7 @@ bool SotsSettlement::start(const Ref<SotsValley>& valley, int x, int y, const Di
     if (!sim->start(x, y)) return false;
     if (data.has("scenario")) sim->set_scenario_id(String(Dictionary(data["scenario"]).get("id", "")).utf8().get_data());
     sim_ = std::move(sim);
+    if (data.has("ending")) set_ending_mode(String(data["ending"]));   // M59
     apply_goals(data);
     return true;
 }
@@ -203,6 +211,7 @@ void SotsSettlement::apply_scenario(const Dictionary& data, sots::SettlementPara
         const double f = std::clamp(double(sc["goods_factor"]), 0.0, 4.0);
         for (int& n : p.start_goods) n = static_cast<int>(n * f);
     }
+    if (bool(sc.get("disaster", false))) p.disaster = true;   // M59: «Dark Times Ahead»
     const String fy = sc.get("first_year", "");
     p.forced_first_year = fy == "bad" ? static_cast<int>(sots::YearKind::Bad)
                         : fy == "good" ? static_cast<int>(sots::YearKind::Good) : -1;
@@ -2287,6 +2296,16 @@ Array SotsSettlement::take_events() {
             case sots::EventKind::PoorHoliday:
                 text = String::utf8("A poor Yule – not enough grain for the ale or food for the winter");
                 break;
+            case sots::EventKind::Disaster: {   // M59
+                static const char* kText[] = {
+                    "The Great Sickness has come to the valley – it spreads fast and it kills",
+                    "The Great Flood – the water rises over the valley floor",
+                    "The Great Slide – the mountainside comes down",
+                    "The Years Without Summer – the spring never comes",
+                    "The Great Fire – the houses are burning"};
+                text = String::utf8(kText[std::clamp(e.a, 0, sots::kDisasterKinds - 1)]);
+                break;
+            }
             case sots::EventKind::IceSafe:   // M57
                 text = String::utf8("The ice is safe now – the lakes and bogs are winter roads");
                 break;
@@ -2498,5 +2517,61 @@ int SotsSettlement::get_object(int i) const {
     if (!ready() || i < 0 || static_cast<size_t>(i) >= sim_->objects().size()) return 0;
     return sim_->objects()[static_cast<size_t>(i)];
 }
+
+// ---- M59: slutten og katastrofen ---------------------------------------------------------
+namespace {
+const char* kEndModes[] = {"endless", "goals", "line", "years"};
+const char* kEndStates[] = {"none", "extinct", "abandoned", "goals", "line", "years"};
+const char* kDisasterKeys[] = {"plague", "flood", "slide", "famine", "fire"};
+const char* kDisasterNames[] = {"The Great Sickness", "The Great Flood", "The Great Slide", "The Years Without Summer",
+                                "The Great Fire"};
+}  // namespace
+
+Dictionary SotsSettlement::get_ending() const {
+    Dictionary d;
+    if (!ready()) return d;
+    d["mode"] = kEndModes[static_cast<int>(sim_->ending_mode())];
+    d["state"] = kEndStates[static_cast<int>(sim_->ending_state())];
+    return d;
+}
+
+void SotsSettlement::set_ending_mode(const String& mode) {
+    if (!ready()) return;
+    for (int i = 0; i < 4; ++i)
+        if (mode == kEndModes[i]) sim_->set_ending_mode(static_cast<sots::EndMode>(i));
+}
+
+void SotsSettlement::keep_playing() {
+    if (ready()) sim_->keep_playing();
+}
+
+Dictionary SotsSettlement::get_legacy() const {
+    Dictionary d;
+    if (!ready()) return d;
+    const sots::Legacy l = sim_->legacy();
+    d["years"] = l.years; d["peak"] = l.peak; d["born"] = l.born; d["died"] = l.died; d["moved_away"] = l.moved_away;
+    d["generations"] = l.generations; d["farms"] = l.farms; d["goals_done"] = l.goals_done; d["goals_total"] = l.goals_total;
+    d["line_alive"] = l.line_alive; d["alive"] = l.alive; d["founders"] = sim_->founder_count();
+    d["disaster"] = l.disaster >= 0 ? String(kDisasterNames[l.disaster]) : String();
+    d["disaster_deaths"] = l.disaster_deaths; d["disaster_survived"] = l.disaster_survived; d["score"] = l.score;
+    return d;
+}
+
+Dictionary SotsSettlement::get_disaster() const {
+    Dictionary d;
+    if (!ready() || sim_->disaster_struck_kind() < 0) return d;
+    const int k = sim_->disaster_struck_kind();
+    d["kind"] = kDisasterKeys[k];
+    d["name"] = kDisasterNames[k];
+    d["tick"] = sim_->disaster_struck_tick();
+    d["year"] = static_cast<int>(sim_->disaster_struck_tick() / sots::kTicksPerYear) + 1;
+    return d;
+}
+
+void SotsSettlement::debug_disaster(int kind, int64_t at_tick) {
+    if (ready()) sim_->debug_disaster(kind, at_tick);
+}
+
+int SotsSettlement::debug_disaster_planned() const { return ready() ? sim_->debug_disaster_planned() : -1; }
 
 }  // namespace godot

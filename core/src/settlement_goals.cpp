@@ -8,7 +8,7 @@ namespace sots {
 
 GoalKind goal_kind_from(const std::string& s) {
     static const char* names[] = {"winters", "alive", "built", "generation", "trade_relation", "daughters",
-                                  "winter_stock", "fine_house"};
+                                  "winter_stock", "fine_house", "survived"};
     for (int i = 0; i < static_cast<int>(GoalKind::Count); ++i)
         if (s == names[i]) return static_cast<GoalKind>(i);
     return GoalKind::Count;
@@ -53,6 +53,9 @@ int Settlement::goal_value(const Goal& g) const {
             for (const Building& b : buildings_)
                 if (b.state == BuildingState::Done && b.type >= 0 && types_[b.type].fine && has_windows(b) && b.stove) return 1;
             return 0;
+        case GoalKind::Survived:   // M59: dager siden katastrofen (0 før den kom)
+            return disaster_struck_ < 0 || alive_count() == 0 ? 0
+                 : static_cast<int>((tick_ - disaster_struck_) / static_cast<int64_t>(ticks_per_day()));
         default: return 0;
     }
 }

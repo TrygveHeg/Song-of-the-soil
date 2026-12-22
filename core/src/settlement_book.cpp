@@ -23,6 +23,7 @@ bool Settlement::chronicle_kind(EventKind k) {
         case EventKind::EpidemicStarted: case EventKind::EpidemicEnded:
         case EventKind::PoorHoliday:   // M55
         case EventKind::PredatorAttack: case EventKind::PredatorKilled: case EventKind::FarmTaken:
+        case EventKind::Disaster:   // M59
             return true;
         default:
             return false;
@@ -30,7 +31,7 @@ bool Settlement::chronicle_kind(EventKind k) {
 }
 
 bool Settlement::chronicle_protected(EventKind k) {
-    return k == EventKind::Founded || k == EventKind::Death || k == EventKind::GoalReached;
+    return k == EventKind::Founded || k == EventKind::Death || k == EventKind::GoalReached || k == EventKind::Disaster;
 }
 
 void Settlement::chronicle_add(const Event& e) {

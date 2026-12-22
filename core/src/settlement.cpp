@@ -21,6 +21,7 @@ Settlement::Settlement(std::shared_ptr<const Valley> v, const PeopleData& data, 
     predator_rng_ = Pcg32(seed, kPredatorSeq);   // M52
     ice_rng_ = Pcg32(seed, kIceSeq);             // M57
     look_rng_ = Pcg32(seed, kLookSeq);           // M58
+    disaster_rng_ = Pcg32(seed, kDisasterSeq);   // M59
 }
 
 bool Settlement::passable(int x, int y) const { return cost_.inside(x, y) && !std::isinf(cost_(x, y)); }
@@ -122,6 +123,10 @@ bool Settlement::start(int origin_x, int origin_y) {
     moved_in_year_ = moved_out_year_ = 0;   // M16
     init_hazards();                         // M17
     init_explored();                        // M22
+    founder_count_ = static_cast<int>(founders_.people.size());   // M59
+    peak_alive_ = founder_count_;
+    ending_ack_ = 0;
+    plan_disaster();                        // M59 (etter farelagene)
     year_kind_ = YearKind::Normal;          // M18: det første året er vanlig
     last_day_ = 0;
     tick_ = 0;
@@ -1444,6 +1449,12 @@ uint64_t Settlement::state_hash() const {
     if (!regrow_.empty()) mix(regrow_.data(), regrow_.size() * sizeof regrow_[0]);   // v0.95 (ingen hull: pad_ = 0)
     mix(sold_.data(), sizeof sold_); mix(bought_.data(), sizeof bought_); mix(shipped_in_.data(), sizeof shipped_in_);   // v0.99
     mix(&trade_income_, sizeof trade_income_); mix(&trade_spent_, sizeof trade_spent_);
+    mix(&ending_mode_, sizeof ending_mode_); mix(&ending_ack_, sizeof ending_ack_);   // M59
+    mix(&founder_count_, sizeof founder_count_);   // peak_alive_ er bare statistikk
+    mix(&disaster_kind_, sizeof disaster_kind_); mix(&disaster_tick_, sizeof disaster_tick_);
+    mix(&disaster_struck_, sizeof disaster_struck_); mix(&disaster_until_, sizeof disaster_until_);
+    mix(&famine_left_, sizeof famine_left_);
+    if (disaster_kind_ >= 0) { const uint64_t ds = disaster_rng_.raw_state(); mix(&ds, sizeof ds); }
     for (const Household& hh : founders_.households) mix(&hh.burned_until, sizeof hh.burned_until);
     mix(&year_kind_, sizeof year_kind_);
     return h;

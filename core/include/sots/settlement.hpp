@@ -35,6 +35,7 @@ inline constexpr uint64_t kSickSeq = 0x5eed51c400ULL;     // M51: egen sekvens f
 inline constexpr uint64_t kPredatorSeq = 0x5eedb0a100ULL; // M52: egen sekvens for rovdyr
 inline constexpr uint64_t kIceSeq = 0x5eed1ce000ULL;      // M57: egen sekvens for usikker is
 inline constexpr uint64_t kLookSeq = 0x5eed10c500ULL;     // M58: egen sekvens for utseendet
+inline constexpr uint64_t kDisasterSeq = 0x5eedd15a57ULL; // M59: egen sekvens for katastrofen
 
 enum class AgentState : uint8_t { Idle = 0, WaitingForPath = 1, Walking = 2, Working = 3, Dead = 4 };
 
@@ -285,7 +286,8 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  HolidayStarted = 63 /* M55: a = 0 jul, 1 sankthans, 2 slåttegilde */,
                                  PoorHoliday = 64 /* M55: a = 0 (fattig jul) */,
                                  FloatingDone = 65 /* M56: a = kom fram, b = tapt */,
-                                 IceSafe = 66 /* M57: isen bærer */, IceBreaking = 67 /* M57: isgang om få dager */ };
+                                 IceSafe = 66 /* M57: isen bærer */, IceBreaking = 67 /* M57: isgang om få dager */,
+                                 Disaster = 68 /* M59: katastrofen kom, a = DisasterKind */ };
 
 // M39: handel per vare
 inline constexpr int kTradeOff = 0, kTradeSell = 1, kTradeBuy = 2;
@@ -303,7 +305,24 @@ enum class Weather : uint8_t { Dry = 0, Rain = 1, Snow = 2 };
 enum class YearKind : uint8_t { Good = 0, Normal = 1, Bad = 2 };
 
 // M46: frivillige mål (goals.json). Ingen virkning i simuleringen; bare sjekk og hendelse 49.
-enum class GoalKind : uint8_t { Winters = 0, Alive, Built, Generation, TradeRelation, Daughters, WinterStock, FineHouse, Count };
+enum class GoalKind : uint8_t { Winters = 0, Alive, Built, Generation, TradeRelation, Daughters, WinterStock, FineHouse,
+                                Survived /* M59: bygda lever target dager etter katastrofen */, Count };
+
+// M59: slutten spilleren valgte, og hvordan det gikk
+enum class EndMode : uint8_t { Endless = 0, Goals = 1, Line = 2, Years = 3 };
+enum class EndState : uint8_t { None = 0, Extinct = 1, Abandoned = 2, GoalsDone = 3, LineEnded = 4, YearsDone = 5 };
+// M59: katastrofen i scenariet «Dark Times Ahead» (skjult til den kommer)
+enum class DisasterKind : uint8_t { Plague = 0, Flood = 1, Slide = 2, Famine = 3, Fire = 4 };
+inline constexpr int kDisasterKinds = 5;
+// M59: ettermælet
+struct Legacy {
+    int years = 0, peak = 0, born = 0, died = 0, moved_away = 0, generations = 0, farms = 0;
+    int goals_done = 0, goals_total = 0, line_alive = 0, alive = 0;
+    int disaster = -1;          // DisasterKind som kom, -1 = ingen (ennå)
+    int disaster_deaths = 0;    // døde det første året etter
+    bool disaster_survived = false;   // bygda levde et år etter
+    int score = 0;
+};
 struct Goal {
     std::string id;
     GoalKind kind = GoalKind::Winters;
@@ -467,6 +486,25 @@ struct SettlementParams {
     double look_mutation = 0.002;      // M58: per allel ved fødsel (± 0,25)
     // M52: rovdyr
     bool predators = true;             // av i testenes no_needs_params og barn_params
+    // M59: slutten og katastrofen. Katastrofen kommer et år i [disaster_first_year, disaster_last_year]
+    int ending_years = 50;
+    bool disaster = false;             // scenariet «Dark Times Ahead»
+    int disaster_first_year = 3, disaster_last_year = 12;
+    int plague_days = 90;
+    float plague_spread = 2.f, plague_severity = 1.6f;
+    // Storflommen: vannet stiger så mange meter over store elver og innsjøer (havet: great_surge_rise) og fyller
+    // dalbunnen som henger sammen med dem, også utenfor flomfarelaget; flomvoll senker vannet great_flood_guard_m
+    float great_flood_rise = 9.f, great_surge_rise = 6.f, great_flood_guard_m = 3.f;
+    int great_flood_reach = 250;       // ruter fra vannet
+    float great_flood_damage = 1.0f, great_flood_drown = 0.3f;
+    // Det store raset: alle ruter med skredfare og alle bratte lier (slope ≥ great_slide_slope) innen great_slide_near
+    // ruter fra bygda løsner; raset løper great_slide_runout ruter nedover. Treffsjansen avtar til en tredel ytterst.
+    float great_slide_slope = 0.55f, great_slide_hit = 0.85f;
+    float great_slide_people = 0.45f;  // folk rekker ofte unna: treffsjansen for folk × dette
+    int great_slide_near = 300, great_slide_runout = 45;
+    float famine_yield = 0.5f;         // årene uten sommer: avlingen × dette i tillegg til uåret
+    int famine_years = 2, disaster_fires = 3;
+    int survive_days = 365;            // målet «Through the dark times»
     // v0.95: skogen vokser igjen. Stubben spirer etter regrow_sprout_days + 0…regrow_sprout_spread dager, treet vokser ett
     // trinn per regrow_grow_days; tømmerhoggerne feller bare trær fra fell_min_size (rydding av tomter tar alt)
     bool regrow = true;
@@ -708,6 +746,22 @@ public:
     int goal_value(const Goal& g) const;              // tallet som sammenlignes med target
     int generation_max() const;                       // høyeste generasjon blant de levende (grunnleggere = 1)
     int daughters_sent() const { return daughters_sent_; }
+    // M59: slutten og katastrofen (settlement_ending.cpp)
+    void set_ending_mode(EndMode m) { ending_mode_ = m; }
+    EndMode ending_mode() const { return ending_mode_; }
+    EndState ending_state() const;                   // None så lenge spillet går (eller spilleren valgte å fortsette)
+    void keep_playing() { ending_ack_ = static_cast<uint8_t>(ending_state()); }   // siden kommer ikke igjen for samme slutt
+    void set_disaster(bool on) { p_.disaster = on; }
+    int disaster_struck_kind() const { return disaster_struck_ >= 0 ? disaster_kind_ : -1; }   // -1 før den kom
+    int64_t disaster_struck_tick() const { return disaster_struck_; }
+    bool plague_active() const { return plague_now(); }   // den store farsotten pågår
+    int founder_line_alive() const;                  // levende med grunnleggernes blod
+    int founder_count() const { return founder_count_; }
+    int generations_ever() const;                    // flest slektsledd i dalen, døde medregnet
+    Legacy legacy() const;
+    void debug_disaster(int kind, int64_t at_tick);  // testene: katastrofen (kind) ved at_tick (-1 = i dag)
+    int debug_disaster_planned() const { return disaster_kind_; }   // bare testene (skjult i spillet)
+    int64_t debug_disaster_tick() const { return disaster_tick_; }
     int take_from_stores(Good g, int n);              // fra lagrene (føres som brukt); gir antallet
     bool has_harbour() const;                         // ferdig naust
     void receive_ship(Good g, int n);                 // til lageret nærmest naustet (hendelse 41)
@@ -1350,6 +1404,11 @@ private:
     YearKind year_kind_ = YearKind::Normal;
     void year_day();                 // M18: dag 0: trekk årets karakter
     void goals_day();                // M46: sjekk målene (etter mood_day)
+    void plan_disaster();            // M59: i start, fra disaster_rng_
+    void disaster_day();             // M59: først i new_day
+    void strike_disaster();
+    bool plague_now() const { return disaster_kind_ == 0 && disaster_struck_ >= 0 && tick_ < disaster_until_; }
+    bool famine_now() const { return disaster_kind_ == 3 && disaster_struck_ >= 0 && tick_ < disaster_until_; }
     void fire_day();                 // M47: fyrte hus kan ta fyr
     void sickness_day();             // M51: smitte, forløp, død og farsottens slutt
     void predator_base_from_valley();// M52: utgangstrykket fra dalen (ved start)
@@ -1417,6 +1476,21 @@ private:
     std::string scenario_id_;        // M46 (lagres)
     std::vector<Goal> goals_;        // M46 (lagres, hashes)
     int daughters_sent_ = 0;         // M46: datterbygder grunnlagt fra denne (lagres, hashes)
+    // M59 (alt lagres og hashes)
+    EndMode ending_mode_ = EndMode::Endless;
+    uint8_t ending_ack_ = 0;         // EndState spilleren valgte å spille videre etter
+    int founder_count_ = 0;          // personene med id under dette er grunnleggerne
+    int peak_alive_ = 0;
+    int disaster_kind_ = -1;         // planlagt katastrofe (-1 ingen)
+    int64_t disaster_tick_ = -1, disaster_struck_ = -1, disaster_until_ = -1;
+    int famine_left_ = 0;            // uår som gjenstår
+    std::vector<float> great_flood_zone() const;    // M59: vannstanden der storflommen når (NAN = tørt)
+    std::vector<float> great_slide_zone() const;    // M59: treffsjansen der det store raset går (0 = ikke)
+    void great_flood();
+    int buildings_in_zone(const std::vector<float>& z, bool flood) const;
+    void great_slide();
+    std::vector<uint8_t> guarded_flood_cache_;      // M59: bare under great_flood
+    Pcg32 disaster_rng_{0, kDisasterSeq};
     int winter_days_ = -1;           // M46: dager med mat og ved på vinterdagen (bare under goals_day)
     void init_hazards();
     void init_explored();                             // M22: nærområdet kjent, resten ukjent

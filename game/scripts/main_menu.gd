@@ -17,6 +17,14 @@ var shape_pick: OptionButton
 var lofoten_pick: OptionButton
 var scenario_pick: OptionButton     # M46: startscenario
 var scenario_info: Label
+var ending_pick: OptionButton      # M59: hvordan spillet slutter
+var ending_info: Label
+const ENDINGS := [
+	["endless", "Ending: Endless", "Play as long as you like. It only ends if no one is left in the valley."],
+	["goals", "Ending: When the goals are reached", "The story ends when all the goals of the scenario are reached."],
+	["line", "Ending: The founders' line", "The story follows the founders' blood. It ends when none of their descendants live in the valley."],
+	["years", "Ending: Fifty years", "The story ends after fifty years."],
+]
 var preview: TextureRect
 var preview_info: Label
 var another_button: Button          # nytt tilfeldig kart
@@ -90,6 +98,16 @@ func _make_new_page() -> void:
 	scenario_info.add_theme_font_size_override("font_size", 13)
 	left.add_child(scenario_info)
 	_show_scenario()
+	ending_pick = OptionButton.new()   # M59
+	for e in ENDINGS:
+		ending_pick.add_item(e[1])
+	ending_pick.item_selected.connect(func(_i): _show_ending())
+	left.add_child(ending_pick)
+	ending_info = Label.new()
+	ending_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ending_info.add_theme_font_size_override("font_size", 13)
+	left.add_child(ending_info)
+	_show_ending()
 	left.add_child(HSeparator.new())
 	preview_info = Label.new()
 	preview_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -186,6 +204,15 @@ func _show_scenario() -> void:
 Goals: %s" % [sc.get("text", ""), ", ".join(names)]
 
 
+## M59: slutten som er valgt ("endless", "goals", "line", "years")
+func chosen_ending() -> String:
+	return String(ENDINGS[ending_pick.selected][0]) if ending_pick != null else "endless"
+
+
+func _show_ending() -> void:
+	ending_info.text = String(ENDINGS[ending_pick.selected][2])
+
+
 ## Valgene på siden: {seed, options} slik kontinentkartet og lagringen bruker dem
 func chosen() -> Dictionary:
 	var opts := {}
@@ -247,6 +274,7 @@ func start_new() -> void:
 	map.world_seed = c["seed"]
 	map.world_options = c["options"]
 	map.scenario = chosen_scenario()   # M46
+	map.ending = chosen_ending()   # M59
 	var tree := get_tree()
 	tree.root.add_child(map)
 	tree.current_scene = map

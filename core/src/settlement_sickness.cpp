@@ -110,7 +110,7 @@ void Settlement::sickness_day() {
         const bool healer = healer_near(id);
         float loss = k.severity * p_.sick_health * (healer ? p_.healer_severity : 1.f);
         if (k.kind == kSickPneumonia) loss *= p_.sick_pneumonia;
-        if (k.kind == kSickEpidemic) loss *= p_.sick_epidemic;
+        if (k.kind == kSickEpidemic) loss *= p_.sick_epidemic * (plague_now() ? p_.plague_severity : 1.f);   // M59
         if (k.kind == kSickDysentery) loss *= p_.sick_dysentery;
         if (has_trait(id, t_sickly_)) loss *= p_.sickly_factor;
         Needs& n = needs_[i];
@@ -137,7 +137,7 @@ void Settlement::sickness_day() {
         Sickness& k = sick_[i];
         if (k.kind != kSickNone || founders_.people[i].dead || away(id)) continue;
         float p = infection_chance(id);
-        if (epidemic) p = std::min(1.f, p * p_.epidemic_factor);
+        if (epidemic) p = std::min(1.f, p * p_.epidemic_factor * (plague_now() ? p_.plague_spread : 1.f));
         if (sick_rng_.uniform() >= p) continue;
         const float pick = sick_rng_.uniform();
         uint8_t kind = kSickCold;

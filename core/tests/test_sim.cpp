@@ -10347,6 +10347,178 @@ static void test_m58_marks() {
     }
 }
 
+// M59: slutten spilleren valgte og ettermælet
+static void test_ending() {
+    PeopleData d = test_people_data();
+    SettlementParams p = no_needs_params();
+    p.ending_years = 1;
+    const auto vp = mild_valley();
+    Settlement s(vp, d, default_building_types(), 31, p);
+    CHECK(s.start(80, 80));
+    CHECK(s.founder_count() == p.settler_count && s.founder_line_alive() == s.alive_count());
+    CHECK(s.ending_state() == EndState::None);   // endeløs er standard
+    s.set_ending_mode(EndMode::Years);
+    while (s.tick() < kTicksPerYear - 1) s.step();
+    CHECK(s.ending_state() == EndState::None);
+    s.step(); s.step();
+    CHECK(s.ending_state() == EndState::YearsDone);
+    s.keep_playing();
+    CHECK(s.ending_state() == EndState::None);
+    // Målene: et mål om én vinter er alt nådd (etter neste dag)
+    Goal g; g.id = "en"; g.kind = GoalKind::Winters; g.target = 1;
+    s.set_goals({g});
+    s.set_ending_mode(EndMode::Goals);
+    const int64_t t0 = s.tick();
+    while (s.tick() < t0 + static_cast<int64_t>(s.ticks_per_day()) + 2) s.step();
+    CHECK(s.ending_state() == EndState::GoalsDone);
+    // Lagret og lastet: valget og at spilleren fortsatte, står i lagringen
+    s.keep_playing();
+    s.set_ending_mode(EndMode::Line);
+    const auto bytes = s.save();
+    std::string err;
+    auto l = Settlement::load(vp, d, default_building_types(), p, bytes.data(), bytes.size(), &err);
+    CHECK(l != nullptr && l->ending_mode() == EndMode::Line && l->founder_count() == s.founder_count() &&
+          l->state_hash() == s.state_hash());
+    // Grunnleggernes slekt: når de og etterkommerne er borte, er slekta slutt (innflyttere teller ikke)
+    const Legacy before = s.legacy();
+    CHECK(before.years == 1 && before.peak >= before.alive && before.alive == s.alive_count() && before.generations >= 1 &&
+          before.goals_done == 1 && before.goals_total == 1 && before.disaster == -1 && before.score > 0);
+    for (int i = 0; i < static_cast<int>(s.people().size()); ++i)
+        if (!s.people()[i].dead) s.kill(i, DeathCause::Hunger);
+    CHECK(s.founder_line_alive() == 0 && s.ending_state() == EndState::Extinct);
+    const Legacy after = s.legacy();
+    CHECK(after.alive == 0 && after.died >= before.alive && after.peak == before.peak);
+    std::printf("slutt: %d år, flest %d, %d slektsledd, poeng %d\n", after.years, after.peak, after.generations, after.score);
+    // Eldre lagring (versjon 55): grunnleggerne regnes ut, slutten er endeløs
+    Settlement o(vp, d, default_building_types(), 31, p);
+    CHECK(o.start(80, 80));
+    while (o.tick() < kTicksPerYear / 4) o.step();
+    const auto old = o.save(55);
+    auto lo = Settlement::load(vp, d, default_building_types(), p, old.data(), old.size(), &err);
+    CHECK(lo != nullptr && lo->founder_count() == o.founder_count() && lo->ending_mode() == EndMode::Endless &&
+          lo->legacy().peak == o.legacy().peak);
+}
+
+// M59: dal med bratt li i vest (x < 40), slette (110 moh) og en lavere elveslette (98 moh) mot en stor elv i øst
+static std::shared_ptr<const Valley> disaster_valley() {
+    Valley v = make_test_valley(160, 160);
+    for (int y = 0; y < 160; ++y)
+        for (int x = 0; x < 160; ++x) {
+            if (x < 40) { v.height_m(x, y) = 110.f + (40 - x) * 2.f; v.slope(x, y) = 0.67f; }
+            else if (x < 120) v.height_m(x, y) = 110.f;
+            else v.height_m(x, y) = 98.f;
+            if (x >= 150) { set_river(v, x, y, 50.f); v.height_m(x, y) = 95.f; }
+        }
+    return share(v);
+}
+
+// M59: katastrofen i «Dark Times Ahead»: skjult plan, fem slag, målet «Through the dark times»
+static void test_disaster() {
+    PeopleData d = test_people_data();
+    const auto vp = disaster_valley();
+    {   // uten scenariet: ingen plan; med: samme plan for samme seed, i årene 3–12
+        Settlement a(vp, d, default_building_types(), 41);
+        CHECK(a.start(80, 80) && a.debug_disaster_planned() == -1);
+        int kinds[kDisasterKinds] = {};
+        for (uint64_t seed = 1; seed <= 40; ++seed) {
+            SettlementParams p;
+            p.disaster = true;
+            Settlement b(vp, d, default_building_types(), seed, p), c(vp, d, default_building_types(), seed, p);
+            CHECK(b.start(80, 80) && c.start(80, 80));
+            CHECK(b.debug_disaster_planned() == c.debug_disaster_planned() && b.debug_disaster_tick() == c.debug_disaster_tick());
+            const int64_t y = b.debug_disaster_tick() / kTicksPerYear;
+            CHECK(y >= 3 && y <= 12 && b.debug_disaster_planned() >= 0);
+            ++kinds[b.debug_disaster_planned()];
+            CHECK(b.disaster_struck_kind() == -1);   // skjult til den kommer
+        }
+        std::printf("katastrofer over 40 seeds: farsott %d, flom %d, ras %d, uår %d, brann %d\n", kinds[0], kinds[1], kinds[2],
+                    kinds[3], kinds[4]);
+        CHECK(kinds[0] > 0 && kinds[1] > 0 && kinds[2] > 0 && kinds[3] > 0 && kinds[4] > 0);
+    }
+    auto strike = [&](int kind, SettlementParams p) {
+        auto s = std::make_unique<Settlement>(vp, d, default_building_types(), 21, p);
+        CHECK(s->start(80, 80));
+        Goal g; g.id = "gjennom"; g.kind = GoalKind::Survived; g.target = p.survive_days;
+        s->set_goals({g});
+        s->debug_disaster(kind, s->tick() + static_cast<int64_t>(s->ticks_per_day()));
+        s->take_events();
+        while (s->tick() < 2 * static_cast<int64_t>(s->ticks_per_day()) + 1) s->step();
+        return s;
+    };
+    {   // Farsotten: farsott i 90 dager, smitter mer og er verre
+        SettlementParams p;
+        auto s = strike(0, p);
+        bool ev = false;
+        for (const Event& e : s->take_events()) ev |= e.kind == EventKind::Disaster && e.a == 0;
+        CHECK(ev && s->disaster_struck_kind() == 0 && s->epidemic_active() && s->plague_active());
+        const int before = s->alive_count();
+        while (s->tick() < 100 * static_cast<int64_t>(s->ticks_per_day())) s->step();
+        std::printf("farsotten: %d av %d døde\n", before - s->alive_count(), before);
+        CHECK(!s->plague_active() && s->alive_count() < before);
+        CHECK(s->legacy().disaster == 0 && s->legacy().disaster_deaths == before - s->alive_count());
+    }
+    {   // Årene uten sommer: to uår på rad med halv avling i tillegg
+        SettlementParams p = no_needs_params();
+        auto s = std::make_unique<Settlement>(mild_valley(), d, default_building_types(), 21, p);
+        CHECK(s->start(80, 80));
+        s->debug_disaster(3, kTicksPerYear);
+        while (s->tick() < kTicksPerYear + 10) s->step();
+        CHECK(s->year_kind() == YearKind::Bad && std::abs(s->year_yield() - p.bad_yield * p.famine_yield) < 1e-5f);
+        while (s->tick() < 2 * kTicksPerYear + 10) s->step();
+        CHECK(s->year_kind() == YearKind::Bad && std::abs(s->year_yield() - p.bad_yield * p.famine_yield) < 1e-5f);
+        while (s->tick() < 3 * kTicksPerYear + 10) s->step();
+        CHECK(s->year_yield() >= p.bad_yield - 1e-5f);   // over: et vanlig trekk igjen
+    }
+    {   // Storflommen: huset i flomfaren tar skade
+        SettlementParams p;
+        auto s = std::make_unique<Settlement>(vp, d, default_building_types(), 21, p);
+        CHECK(s->start(80, 80));
+        const int h = make_done(*s, "tommerhus", 130, 60, 0);   // på elvesletta
+        const int dry = make_done(*s, "tommerhus", 90, 60, 0);   // på sletta, 12 m over
+        s->debug_disaster(1, -1);
+        s->take_events();
+        const int64_t t = s->tick();
+        while (s->tick() < t + static_cast<int64_t>(s->ticks_per_day()) + 2) s->step();
+        bool flood = false;
+        for (const Event& e : s->take_events()) flood |= e.kind == EventKind::SpringFlood || e.kind == EventKind::RainFlood;
+        CHECK(flood && s->buildings()[h].state == BuildingState::Removed && s->buildings()[dry].condition > 0.99f);
+    }
+    {   // Storbrannen uten hus: farsotten kommer i stedet
+        SettlementParams p;
+        auto s = strike(4, p);
+        CHECK(s->disaster_struck_kind() == 0);
+    }
+    {   // Storbrannen: tre hus tar fyr
+        SettlementParams p;
+        auto s = std::make_unique<Settlement>(vp, d, default_building_types(), 21, p);
+        CHECK(s->start(80, 80));
+        for (int k = 0; k < 4; ++k) make_done(*s, "tommerhus", 40 + k * 8, 40, 0);
+        s->debug_disaster(4, -1);
+        s->take_events();
+        const int64_t t = s->tick();
+        while (s->tick() < t + static_cast<int64_t>(s->ticks_per_day()) + 2) s->step();
+        int fires = 0;
+        for (const Event& e : s->take_events()) fires += e.kind == EventKind::FireStarted;
+        CHECK(s->disaster_struck_kind() == 4 && fires == 3);
+    }
+    {   // Målet: ett år etter katastrofen, og lagringen husker den
+        SettlementParams p = no_needs_params();
+        p.survive_days = 20;
+        auto s = strike(2, p);
+        CHECK(s->disaster_struck_kind() == 2 && s->goals()[0].done < 0);
+        bool slide = false;
+        for (const Event& e : s->take_events()) slide |= e.kind == EventKind::Landslide || e.kind == EventKind::Avalanche;
+        CHECK(slide);
+        while (s->tick() < 25 * static_cast<int64_t>(s->ticks_per_day())) s->step();
+        CHECK(s->goals()[0].done >= 0);
+        const auto bytes = s->save();
+        std::string err;
+        auto l = Settlement::load(vp, d, default_building_types(), p, bytes.data(), bytes.size(), &err);
+        CHECK(l != nullptr && l->disaster_struck_kind() == 2 && l->disaster_struck_tick() == s->disaster_struck_tick() &&
+              l->state_hash() == s->state_hash());
+    }
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -10639,6 +10811,8 @@ int main() {
     test_cold_trip();
     test_forest_regrowth();
     test_history();
+    test_ending();
+    test_disaster();
     test_burial();
     test_corpse_rot();
     test_work_priority();

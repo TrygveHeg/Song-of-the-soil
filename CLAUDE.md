@@ -42,7 +42,8 @@ core/          Ren C++17, ingen Godot-avhengighet. All simulering og kartgenerer
                  settlement_predators.cpp (ulv og bjørn, M52), settlement_skills.cpp (ferdigheter, M53), settlement_odel.cpp (odel og kår, M54),
                  settlement_refit.cpp (ombygging av ferdige bygg, v0.86), settlement_holiday.cpp (høytider, M55),
                  settlement_float.cpp (fløting og lense, M56), settlement_ice.cpp (vintervei: is og slede, M57),
-                 looks.cpp (utseendegener og `look`, M58), settlement_forest.cpp (skogen vokser igjen, v0.95)
+                 looks.cpp (utseendegener og `look`, M58), settlement_forest.cpp (skogen vokser igjen, v0.95),
+                 settlement_ending.cpp (slutten, ettermælet og katastrofen, M59)
   tools/         mapgen_cli.cpp – genererer kart fra kommandolinjen og skriver PPM-bilder
   tests/         test_core.cpp (kart) og test_sim.cpp (M3–M18) – enkle tester uten rammeverk (ctest)
 extension/     GDExtension: tynt lag mellom core og Godot
@@ -60,7 +61,8 @@ game/          Godot-prosjektet (åpne game/project.godot)
                  buildings_layer.gd (tegner bygg, tomter, stabler, stokker, åker og ved, M4–M5),
                  build_planner.gd (byggelinja, plassering, byggeplan og vegger), build_catalog.gd (byggevalg og byggemeny),
                  info_text.gd (tekstene i bygg- og personvinduet), stats_window.gd/stats_graph.gd/stats_bars.gd (statistikk)
-  scripts/windows/ side_window.gd (felles for vinduene) og log/life/priority/trade/ting/goals/book_window.gd
+  scripts/windows/ side_window.gd (felles for vinduene) og log/life/priority/trade/ting/goals/book_window.gd,
+                 ending_window.gd (ettermælet, M59)
   data/          names.json, traits.json, genes.json, buildings.json (byggtyper, M4),
                  goods.json (varer, M5), shapes.json (grunnformer og spesialformer for kontinentkartet)
   shaders/       objects.gdshader – trær og steinblokker, people.gdshader – folk (grafikk 1),
@@ -89,6 +91,7 @@ game/          Godot-prosjektet (åpne game/project.godot)
                  float_test.gd – lense ved elva, «Float the logs» på hogsten, stokker driver til lensa (M56), headless
                  ice_test.gd – is i værlinja og terrengshaderen (M57), headless
                  portrait_test.gd – portrett, beskrivelse, slektstre, merker, logg, gravplass og bok (M58), headless
+                 ending_test.gd – valg av slutt, «Dark Times Ahead», ettermælet og pausemenyen (M59), headless
 prototype/     mapgen.py – Python-referanse for kartgeneratoren (fasit for formlene)
 tools/
   blender/       build_people.py (folkeatlas), build_ui.py (vindusramme og knapper),
@@ -193,6 +196,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M56 (fløting): ferdig – hogsten fløter tømmeret i vårflommen, stokkene driver nedover, lensa fanger dem.
 - M57 (vintervei): ferdig – is på innsjøer, små elver og myr, usikker is, isgang, slede med hest. M46–M57 er ferdige.
 - M58 (ansikter fra gener): ferdig – portrett med beskrivelse i personvinduet (levende), stort portrett, slektstre, spor av livet, kartfigurens farger, portretter i hendelseslogg, gravplass og bygdebok. Uten malefilter (Trygves valg). Se `docs/SPEK-ANSIKTER.md`.
+- M59 (slutten og katastrofen): ferdig – valg av slutt i startmenyen, ettermælet med poeng og portretter, scenariet «Dark Times Ahead» med en skjult, stor katastrofe.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -661,6 +665,19 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   Tynningen av `history_` beholder dag 364. Extension: `get_trade()` har `income`/`spent`, varene `sold_total/bought_total/made_total`.
   GDScript: fanene «Production» og «Trade» (`MADE_BARS`, `per_year(h, nøkkel, span)` = forskjellen mellom årsskiftene),
   `StatsBars.all_zero()`/`empty_text`, `export_csv()`/`csv_text(h)` (`user://statistikk/`, testene `user://test_statistikk/`). Lagringsformat 57.
+  M59: `settlement_ending.cpp` – `EndMode` (Endless/Goals/Line/Years), `EndState` (None/Extinct/Abandoned/GoalsDone/LineEnded/
+  YearsDone), `ending_state()` (None etter `keep_playing()` for samme slutt: `ending_ack_`), `founder_count_` (grunnleggerne = id under
+  dette; eldre lagringer: til det første barnet født i dalen), `founder_line_alive()`, `generations_ever()`, `peak_alive_`, `legacy()`.
+  Katastrofen: `SettlementParams::disaster` (scenariet `"disaster": true`), `plan_disaster()` i `start` fra `disaster_rng_` (`kDisasterSeq`),
+  `disaster_day()` først i `new_day`, `strike_disaster()` → `DisasterKind` Plague (`plague_now()` i `sickness_day`), Flood (`great_flood`/
+  `great_flood_zone`: bredde først fra store elver/innsjøer/hav, vannstand + `great_flood_rise`), Slide (`great_slide`/`great_slide_zone`:
+  skredfare og bratte lier nær bygda, løper nedover), Famine (`famine_left_` i `year_day`, `famine_now()` i `year_yield`), Fire (`ignite`).
+  Flom/ras som ikke treffer et bygg (`buildings_in_zone`), blir det andre eller farsott. Hendelse 68 `Disaster` (a = slag, krøniken, vernet),
+  `GoalKind::Survived` (`"survived"`, target = dager). Alt lagres (format 58) og hashes (rng bare når planlagt; `peak_alive_` ikke).
+  Testhjelpere `debug_disaster(kind, tick)`, `debug_disaster_planned()`. Extension: `data["ending"]`, `get_ending()` ({mode, state} som
+  tekst), `set_ending_mode`, `keep_playing`, `get_legacy`, `get_disaster` ({} før den kom). GDScript: `EndingWindow` (er `UI/GameOver`;
+  `open(state)`, `fact_rows`, `highlights_text`, `first_and_last`), `valley_view.ending`/`show_ending`/`_check_ending`/`_ending_seen`,
+  pauseknappen `EndHere`, `main_menu.ending_pick`/`chosen_ending()`/`ENDINGS`, `map_view.ending`, scenariet `morke_tider`, `VillageBook.K_DISASTER`.
   Alle tester: `sh tools/test_all.sh [--quick] [--no-build]` (kjernen, 18 Godot-tester, balansesjekken; exit 1 ved feil).
   Balansebot: `--save=<mappe>` (lagring per bygd, `<seed>_<sted>.bin`), `--trace=<år>` (tall hver 20. dag), `--campstore=1`.
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller

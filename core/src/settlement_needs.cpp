@@ -352,6 +352,7 @@ void Settlement::new_day() {
     thaw_valid_ = false;   // v0.98: nye hus og lagre kan flytte bygdas område uten is
     if (day_of_year() == 0) births_year_ = deaths_year_ = grain_spoiled_year_ = calves_year_ = cows_died_year_ = 0;
     if (day_of_year() == 0) moved_in_year_ = moved_out_year_ = 0;
+    disaster_day();   // M59: før uåret (årene uten sommer)
     if (day_of_year() == 0) year_day();   // M18: før været og åkrene
     weather_day();
     ice_day();     // M57: etter været (dagens temperatur)
@@ -385,6 +386,7 @@ void Settlement::new_day() {
     ting_day();    // M40
     school_day();  // M45
     skills_day();  // M53
+    peak_alive_ = std::max(peak_alive_, alive_count());   // M59
     history_day(); // v0.96: sist, bare lesing
     const int d = day_of_year();
     if (d == 0 || d == 60 || d == 150 || d == 210)
