@@ -19,6 +19,9 @@ var scenario_pick: OptionButton     # M46: startscenario
 var scenario_info: Label
 var preview: TextureRect
 var preview_info: Label
+var another_button: Button          # nytt tilfeldig kart
+var advanced_button: Button
+var advanced: VBoxContainer        # seed, kystlinje og øygruppe (lukket til spilleren åpner)
 var _world: SotsWorld = null        # kartet i forhåndsvisningen
 var _world_key := ""                # seed og valg kartet ble laget med
 var _busy := false                  # kartet lages i bakgrunnen
@@ -52,8 +55,12 @@ func _fade_in() -> void:
 func show_new_page(on: bool) -> void:
 	new_page.visible = on
 	$Center.visible = not on
+	if on and _world == null and not get_tree().process_frame.is_connected(make_preview_bg):
+		get_tree().process_frame.connect(make_preview_bg, CONNECT_ONE_SHOT)   # kartet for den tilfeldige seeden vises straks
 
 
+## Nytt spill: scenario og kart. Valgene for kartet (seed, kystlinje, øygruppe) ligger under
+## «Advanced map settings», som er lukket til spilleren åpner det.
 func _make_new_page() -> void:
 	new_page = PanelContainer.new()
 	new_page.visible = false
@@ -65,41 +72,13 @@ func _make_new_page() -> void:
 	row.add_theme_constant_override("separation", 16)
 	new_page.add_child(row)
 	var left := VBoxContainer.new()
-	left.custom_minimum_size = Vector2(320, 0)
+	left.custom_minimum_size = Vector2(340, 0)
 	left.add_theme_constant_override("separation", 8)
 	row.add_child(left)
 	var title := Label.new()
-	title.text = "New map"
+	title.text = "New game"
 	title.add_theme_font_size_override("font_size", 28)
 	left.add_child(title)
-	var seed_row := HBoxContainer.new()
-	left.add_child(seed_row)
-	var seed_label := Label.new()
-	seed_label.text = "Seed"
-	seed_row.add_child(seed_label)
-	seed_box = SpinBox.new()
-	seed_box.max_value = 1000000
-	seed_box.value = 42
-	seed_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	seed_row.add_child(seed_box)
-	var random := Button.new()
-	random.text = "Random"
-	random.pressed.connect(func():
-		seed_box.value = randi() % 1000000
-		make_preview_bg())
-	seed_row.add_child(random)
-	var names := SotsWorld.new().get_shape_names()
-	shape_pick = OptionButton.new()
-	shape_pick.add_item("Coastline: from seed")
-	for n in names:
-		shape_pick.add_item(Words.shape(n))
-		shape_pick.set_item_metadata(shape_pick.item_count - 1, n)
-	left.add_child(shape_pick)
-	lofoten_pick = OptionButton.new()
-	lofoten_pick.add_item("Island chain: from seed")
-	lofoten_pick.add_item("Island chain: yes")
-	lofoten_pick.add_item("Island chain: no")
-	left.add_child(lofoten_pick)
 	scenario_pick = OptionButton.new()   # M46
 	for sc in Scenarios.scenarios():
 		scenario_pick.add_item("Scenario: " + String(sc["name"]))
@@ -111,14 +90,58 @@ func _make_new_page() -> void:
 	scenario_info.add_theme_font_size_override("font_size", 13)
 	left.add_child(scenario_info)
 	_show_scenario()
-	var make := Button.new()
-	make.text = "Make map (preview)"
-	make.pressed.connect(make_preview_bg)
-	left.add_child(make)
+	left.add_child(HSeparator.new())
 	preview_info = Label.new()
 	preview_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	preview_info.text = "The map cannot be changed once the game has started."
+	preview_info.add_theme_font_size_override("font_size", 13)
+	preview_info.text = "Making the map …"
 	left.add_child(preview_info)
+	another_button = Button.new()
+	another_button.text = "Another map"
+	another_button.tooltip_text = "Make a new map from a random seed"
+	another_button.pressed.connect(func():
+		if _busy:
+			return
+		seed_box.value = randi() % 1000000
+		make_preview_bg())
+	left.add_child(another_button)
+	advanced_button = Button.new()
+	advanced_button.text = "Advanced map settings  ▸"
+	advanced_button.flat = true
+	advanced_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	advanced_button.pressed.connect(func(): show_advanced(not advanced.visible))
+	left.add_child(advanced_button)
+	advanced = VBoxContainer.new()
+	advanced.visible = false
+	advanced.add_theme_constant_override("separation", 6)
+	left.add_child(advanced)
+	var seed_row := HBoxContainer.new()
+	advanced.add_child(seed_row)
+	var seed_label := Label.new()
+	seed_label.text = "Seed"
+	seed_row.add_child(seed_label)
+	seed_box = SpinBox.new()
+	seed_box.max_value = 1000000
+	seed_box.value = randi() % 1000000   # et nytt kart hver gang; seeden står her for den som vil ha det samme igjen
+	seed_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	seed_row.add_child(seed_box)
+	var names := SotsWorld.new().get_shape_names()
+	shape_pick = OptionButton.new()
+	shape_pick.add_item("Coastline: from seed")
+	for n in names:
+		shape_pick.add_item(Words.shape(n))
+		shape_pick.set_item_metadata(shape_pick.item_count - 1, n)
+	advanced.add_child(shape_pick)
+	lofoten_pick = OptionButton.new()
+	lofoten_pick.add_item("Island chain: from seed")
+	lofoten_pick.add_item("Island chain: yes")
+	lofoten_pick.add_item("Island chain: no")
+	advanced.add_child(lofoten_pick)
+	var make := Button.new()
+	make.text = "Make map"
+	make.pressed.connect(make_preview_bg)
+	advanced.add_child(make)
+	left.add_child(HSeparator.new())
 	var start := Button.new()
 	start.name = "Start"
 	start.text = "Start game"
@@ -137,6 +160,12 @@ func _make_new_page() -> void:
 	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	row.add_child(preview)
+
+
+## Viser eller skjuler de avanserte kartvalgene
+func show_advanced(on: bool) -> void:
+	advanced.visible = on
+	advanced_button.text = "Advanced map settings  " + ("▾" if on else "▸")
 
 
 ## M46: scenariet som er valgt ({} = fri bygd)
@@ -190,7 +219,10 @@ func make_preview_bg() -> void:
 		nw.generate(c["seed"], c["options"])
 		return nw, "Making the continent map")
 	_busy = false
-	_show_preview(w, key)
+	if _world_key != key and str(chosen()) == key:
+		_show_preview(w, key)
+	elif str(chosen()) != _world_key:
+		await make_preview_bg()   # valgene ble endret mens kartet ble laget
 
 
 func _show_preview(w: SotsWorld, key: String) -> void:
@@ -202,8 +234,8 @@ func _show_preview(w: SotsWorld, key: String) -> void:
 	if i["lofoten"]:
 		extra.append("island chain")
 	extra.append_array(Words.features(Array(i["features"])))
-	preview_info.text = "Coastline: %s\nSpecial features: %s\nStarting sites: %d\n\nThe map cannot be changed once the game has started." % [
-		Words.shape(i["shape"]), ", ".join(extra) if extra.size() > 0 else "none", _world.get_start_sites().size()]
+	preview_info.text = "Map (seed %d)\nCoastline: %s\nSpecial features: %s\nStarting sites: %d\n\nThe map cannot be changed once the game has started." % [
+		int(i["seed"]), Words.shape(i["shape"]), ", ".join(extra) if extra.size() > 0 else "none", _world.get_start_sites().size()]
 
 
 ## Starter spillet på kartet (lager det først om forhåndsvisningen mangler eller er utdatert)

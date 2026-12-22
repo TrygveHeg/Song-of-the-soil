@@ -710,7 +710,8 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   kommer fra JSON.
 - Hovedmenyen (v0.74): `main_menu.tscn` har `TitleArt` (`title_art.gd`) bak menyen; knappene ligger fortsatt i
   `Center/VBox/{New,Continue,Load,Quit,Note,LoadList}` (testene bruker stiene). Tittelbildet tegnes med lineær
-  filtrering (prosjektet bruker ellers nærmeste piksel). Utsiktspunktet står stille (ingen zoom eller parallakse).
+  filtrering (prosjektet bruker ellers nærmeste piksel). Utsiktspunktet står stille (ingen zoom eller parallakse). Siden «New game» (v0.99): scenario, kartet for en tilfeldig seed lages straks (`show_new_page`),
+  «Another map», og seed/kystlinje/øygruppe under «Advanced map settings» (`advanced`, `show_advanced(on)`, lukket som standard).
   Været går i runder (`WEATHER_SECONDS`, 16 min): `clearness` styrer skydekket og glir mellom `bakgrunn.png` og `bakgrunn_sol.png`
   (motlys). Bjørkene er delt i `stamme.png` (fast), `kvist.png` og `blad.png`/`blad_sol.png` (svaier etter `boy.png`); løvet faller i løpet
   av `LEAF_FALL_SECONDS` (90 min) etter `blad_id.png` (rekkefølge per piksel) og `blad.json` (samme rekkefølge, plass og farge) – de to må

@@ -861,6 +861,10 @@ func _initialize() -> void:
 	await process_frame
 	menu3.show_new_page(true)
 	assert(menu3.new_page.visible and not menu3.get_node("Center").visible)
+	# Kartvalgene er en avansert meny som er lukket til den åpnes
+	assert(not menu3.advanced.visible and menu3.seed_box.is_visible_in_tree() == false)
+	menu3.show_advanced(true)
+	assert(menu3.advanced.visible and menu3.advanced_button.text.ends_with("▾"))
 	menu3.seed_box.value = 7
 	menu3.lofoten_pick.selected = 2
 	menu3.make_preview()
