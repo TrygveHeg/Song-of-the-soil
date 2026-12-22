@@ -641,6 +641,11 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   varsellinja); `resources_text` i grupper skilt med «|». `place_start_store` prøver først ruter med fare ≤
   `start_store_max_risk`. Balansesjekk: `balance_bot.gd -- --seeds=42,7,2026 --years=12 --check=1` (exit 1 når den
   ikke består; kravene `CHECK_*` øverst i skriptet, ca. 10 min). Lagringsformat 55.
+  v0.97 statistikkvinduet: `HistoryPoint` er `day` + `v[HistStat]` (`hist_stat_name(i)` gir nøkkelen; nye tall legges
+  ALLTID sist i `HistStat` og `kHistStatNames`, lagringen skriver antallet). `get_history()` gir én kolonne per nøkkel.
+  GDScript: `StatsWindow` (stats_window.gd, `create(view)`, faner `TABS`, `graphs`/`bars`, `refresh(force)`, `show_tab`,
+  `set_range`, `summary(h)`), `StatsGraph` (linjer, `shared`, NAN = hull, `range_of`/`axis`), `StatsBars` (stablede søyler
+  per år, rader, `pyramid`). Lagringsformat 56.
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
   `kat:<nøkkel>` (`CATEGORY_COLORS`, navnene fra `overlay_names(o)`). `OverlayStyle.material(o, navn)` og `fill_legend(legend, o, navn)`.
   Kodelag må ha `hi` = antall kategorier − 1.

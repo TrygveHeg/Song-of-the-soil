@@ -144,10 +144,25 @@ struct Overview {
 };
 
 // v0.96: ett punkt i bygdas historie (statistikkvinduet), hver 10. dag og siste dag i året. Bare visning.
+// v0.97: alle tallene ligger i v, indeksert med HistStat. Nye tall legges ALLTID sist (før Count), og navnet
+// legges til i kHistStatNames (settlement_book.cpp): lagringen skriver antallet, så eldre lagringer får 0 for nye tall.
+enum class HistStat : uint8_t {
+    People, Adults, Children, Elders, Men, Women, Homeless, Households, Houses, Beds, Mood, Sick, Grieving, Unhappy,
+    Births, Deaths, MovedIn, MovedOut,                                  // fra grunnleggelsen
+    DiedHunger, DiedCold, DiedOldAge, DiedSickness, DiedAccident,       // fra grunnleggelsen (ulykke: skred, brann, is)
+    Food, FoodDays, Grain, Potatoes, Flour, Cheese, Fish, Meat, Stockfish, FoodPerDay,
+    Firewood, FirewoodDays, FirewoodPerDay, Timber, Stone, Planks, Ore, Iron, Charcoal, Tar, Flax, Clothes, Wool, Hides,
+    Cows, Sheep, Goats, Pigs, Horses, Animals, Hay, HayDays,
+    Buildings, Worn, Explored, Money, Temperature, Snow, Workers, BirthsYear, DeathsYear, MovedInYear, MovedOutYear,
+    Count
+};
+inline constexpr int kHistStats = static_cast<int>(HistStat::Count);
+const char* hist_stat_name(int i);   // nøkkelen i extension (engelsk, f.eks. "food_days")
 struct HistoryPoint {
-    int32_t day = 0, people = 0, homeless = 0, food = 0, firewood = 0, animals = 0;
-    int32_t births = 0, deaths = 0, births_year = 0, deaths_year = 0;   // births/deaths: fra grunnleggelsen
-    float food_days = -1, firewood_days = -1, hay_days = -1, mood = 0;
+    int32_t day = 0;
+    std::array<float, kHistStats> v{};
+    float& operator[](HistStat s) { return v[static_cast<size_t>(s)]; }
+    float operator[](HistStat s) const { return v[static_cast<size_t>(s)]; }
 };
 
 // M24: slag av fellesarbeid med prioritet satt av spilleren (0 av, 1 lav, 2 vanlig, 3 høy). Rekkefølgen er fast.

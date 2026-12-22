@@ -10,7 +10,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 55;  // v0.96: statistikken
+constexpr uint32_t kSaveVersion = 56;  // v0.97: statistikken med mange tall
 // 38: M46 mål og scenario
 // 37: v0.68: tomtas form (maske); v0.69: påbygg; M45: byggevalg
                                        // 33:  // M8: stein, steinbrudd, svinn; M9: kyr, høy, ost; M10: vær, gras, hesjer;
@@ -395,11 +395,11 @@ std::vector<uint8_t> Settlement::save() const {
     w.u64(look_rng_.raw_state()); w.u64(look_rng_.raw_inc());   // M58 (versjon 51)
     w.u64(regrow_.size());   // v0.95 (versjon 54)
     for (const Regrow& g : regrow_) { w.i32(g.tile); w.i32(g.day); w.u8(g.kind); w.u8(g.stage); w.u8(g.max_size); }
-    w.u64(history_.size());   // v0.96 (versjon 55)
+    w.u64(history_.size());   // v0.96 (versjon 55); v0.97 (versjon 56): antallet tall, så tallene
+    w.u32(static_cast<uint32_t>(kHistStats));
     for (const HistoryPoint& h : history_) {
-        w.i32(h.day); w.i32(h.people); w.i32(h.homeless); w.i32(h.food); w.i32(h.firewood); w.i32(h.animals);
-        w.i32(h.births); w.i32(h.deaths); w.i32(h.births_year); w.i32(h.deaths_year);
-        w.f32(h.food_days); w.f32(h.firewood_days); w.f32(h.hay_days); w.f32(h.mood);
+        w.i32(h.day);
+        for (float v : h.v) w.f32(v);
     }
     // Livshistorie (versjon 25): JobKind-tellere, varer, bygging, strekning og hendelser per person
     w.u32(static_cast<uint32_t>(logs_.size()));
@@ -723,11 +723,26 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
         const uint64_t n = r.u64();
         if (n > 100000) return fail("the file is damaged");
         s->history_.reserve(n);
+        using S = HistStat;
+        const uint32_t stats = version >= 56 ? r.u32() : 0;   // v0.97: nye tall sist; eldre lagringer gir 0 for dem
+        if (stats > 4096) return fail("the file is damaged");
         for (uint64_t k = 0; k < n; ++k) {
             HistoryPoint h;
-            h.day = r.i32(); h.people = r.i32(); h.homeless = r.i32(); h.food = r.i32(); h.firewood = r.i32(); h.animals = r.i32();
-            h.births = r.i32(); h.deaths = r.i32(); h.births_year = r.i32(); h.deaths_year = r.i32();
-            h.food_days = r.f32(); h.firewood_days = r.f32(); h.hay_days = r.f32(); h.mood = r.f32();
+            h[S::FoodDays] = h[S::FirewoodDays] = h[S::HayDays] = -1.f;
+            if (version >= 56) {
+                h.day = r.i32();
+                for (uint32_t i = 0; i < stats; ++i) {
+                    const float v = r.f32();
+                    if (i < static_cast<uint32_t>(kHistStats)) h.v[i] = v;
+                }
+            } else {   // versjon 55: de første fjorten tallene
+                h.day = r.i32(); h[S::People] = static_cast<float>(r.i32()); h[S::Homeless] = static_cast<float>(r.i32());
+                h[S::Food] = static_cast<float>(r.i32()); h[S::Firewood] = static_cast<float>(r.i32());
+                h[S::Animals] = static_cast<float>(r.i32()); h[S::Births] = static_cast<float>(r.i32());
+                h[S::Deaths] = static_cast<float>(r.i32()); h[S::BirthsYear] = static_cast<float>(r.i32());
+                h[S::DeathsYear] = static_cast<float>(r.i32()); h[S::FoodDays] = r.f32(); h[S::FirewoodDays] = r.f32();
+                h[S::HayDays] = r.f32(); h[S::Mood] = r.f32();
+            }
             s->history_.push_back(h);
         }
     }

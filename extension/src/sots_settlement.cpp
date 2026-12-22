@@ -2469,17 +2469,16 @@ PackedInt32Array SotsSettlement::take_object_changes() {
 Dictionary SotsSettlement::get_history() const {
     Dictionary d;
     if (!ready()) return d;
-    PackedInt32Array day, people, homeless, food, firewood, animals, births, deaths;
-    PackedFloat32Array food_days, firewood_days, hay_days, mood;
-    for (const sots::HistoryPoint& h : sim_->history()) {
-        day.push_back(h.day); people.push_back(h.people); homeless.push_back(h.homeless); food.push_back(h.food);
-        firewood.push_back(h.firewood); animals.push_back(h.animals); births.push_back(h.births); deaths.push_back(h.deaths);
-        food_days.push_back(h.food_days); firewood_days.push_back(h.firewood_days); hay_days.push_back(h.hay_days);
-        mood.push_back(h.mood);
+    // v0.97: én kolonne per tall (nøklene fra sots::hist_stat_name), og "day"
+    const auto& hist = sim_->history();
+    PackedInt32Array day;
+    std::vector<PackedFloat32Array> cols(sots::kHistStats);
+    for (const sots::HistoryPoint& h : hist) {
+        day.push_back(h.day);
+        for (int i = 0; i < sots::kHistStats; ++i) cols[i].push_back(h.v[i]);
     }
-    d["day"] = day; d["people"] = people; d["homeless"] = homeless; d["food"] = food; d["firewood"] = firewood;
-    d["animals"] = animals; d["births"] = births; d["deaths"] = deaths; d["food_days"] = food_days;
-    d["firewood_days"] = firewood_days; d["hay_days"] = hay_days; d["mood"] = mood;
+    d["day"] = day;
+    for (int i = 0; i < sots::kHistStats; ++i) d[String(sots::hist_stat_name(i))] = cols[i];
     return d;
 }
 

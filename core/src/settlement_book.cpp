@@ -131,34 +131,109 @@ void Settlement::name_farm(Building& b) {
 }
 
 // v0.96: statistikken. Leser bare tilstanden (endrer ingenting), så forløpet er det samme med og uten.
+namespace {
+const char* const kHistStatNames[] = {
+    "people", "adults", "children", "elders", "men", "women", "homeless", "households", "houses", "beds", "mood", "sick",
+    "grieving", "unhappy", "births", "deaths", "moved_in", "moved_out", "died_hunger", "died_cold", "died_old_age",
+    "died_sickness", "died_accident", "food", "food_days", "grain", "potatoes", "flour", "cheese", "fish", "meat", "stockfish",
+    "food_per_day", "firewood", "firewood_days", "firewood_per_day", "timber", "stone", "planks", "ore", "iron", "charcoal",
+    "tar", "flax", "clothes", "wool", "hides", "cows", "sheep", "goats", "pigs", "horses", "animals", "hay", "hay_days",
+    "buildings", "worn", "explored", "money", "temperature", "snow", "workers", "births_year", "deaths_year",
+    "moved_in_year", "moved_out_year"};
+static_assert(sizeof(kHistStatNames) / sizeof(kHistStatNames[0]) == kHistStats, "et navn per HistStat");
+}  // namespace
+
+const char* hist_stat_name(int i) { return i >= 0 && i < kHistStats ? kHistStatNames[i] : ""; }
+
 void Settlement::history_day() {
     const int day = day_number();
     if (day % 10 != 0 && day_of_year() != 364) return;
     if (!history_.empty() && history_.back().day == day) return;
+    using S = HistStat;
     const Overview o = overview();
     HistoryPoint h;
     h.day = day;
-    h.people = alive_count();
-    h.homeless = o.homeless;
-    for (Good f : kFoodGoods) h.food += static_cast<int32_t>(stock_in_stores(f));
-    h.firewood = o.firewood;
-    h.animals = o.cows + o.sheep + o.goats + o.pigs + o.horses;
-    h.births_year = o.births_year;
-    h.deaths_year = o.deaths_year;
-    // Fra grunnleggelsen: forrige punkt i samme år teller med årets tall, et nytt år legger til hele årets
-    if (!history_.empty()) {
-        const HistoryPoint& p = history_.back();
-        const bool same_year = p.day / 365 == day / 365;
-        h.births = (same_year ? p.births - p.births_year : p.births) + o.births_year;
-        h.deaths = (same_year ? p.deaths - p.deaths_year : p.deaths) + o.deaths_year;
-    } else {
-        h.births = o.births_year;
-        h.deaths = o.deaths_year;
+    h[S::People] = static_cast<float>(alive_count());
+    h[S::Adults] = static_cast<float>(o.adults);
+    h[S::Children] = static_cast<float>(o.children);
+    h[S::Elders] = static_cast<float>(o.elders);
+    std::vector<char> living_household(founders_.households.size(), 0);
+    for (const Person& p : founders_.people) {
+        if (p.dead) {   // dødsårsakene fra grunnleggelsen (utflyttede teller ikke)
+            switch (p.death_cause) {
+                case DeathCause::Hunger: case DeathCause::Both: h[S::DiedHunger] += 1; break;
+                case DeathCause::Cold: h[S::DiedCold] += 1; break;
+                case DeathCause::OldAge: h[S::DiedOldAge] += 1; break;
+                case DeathCause::Sickness: h[S::DiedSickness] += 1; break;
+                case DeathCause::Avalanche: case DeathCause::Landslide: case DeathCause::Rockfall: case DeathCause::Fire:
+                case DeathCause::Drowned: h[S::DiedAccident] += 1; break;
+                default: break;
+            }
+            continue;
+        }
+        h[p.sex == Sex::Female ? S::Women : S::Men] += 1;
+        if (p.household >= 0 && static_cast<size_t>(p.household) < living_household.size()) living_household[p.household] = 1;
+        if (static_cast<size_t>(p.id) < sick_.size() && sick_[p.id].kind != kSickNone) h[S::Sick] += 1;
+        if (static_cast<size_t>(p.id) < workplace_.size() && workplace_[p.id] >= 0) h[S::Workers] += 1;
     }
-    h.food_days = o.food_days;
-    h.firewood_days = o.firewood_days;
-    h.hay_days = o.hay_days;
-    h.mood = o.mood_avg;
+    for (char c : living_household) h[S::Households] += c;
+    h[S::Homeless] = static_cast<float>(o.homeless);
+    h[S::Houses] = static_cast<float>(o.houses);
+    h[S::Beds] = static_cast<float>(o.beds);
+    h[S::Mood] = o.mood_avg;
+    h[S::Grieving] = static_cast<float>(o.grieving);
+    h[S::Unhappy] = static_cast<float>(o.unhappy_households);
+    // Fra grunnleggelsen: forrige punkt i samme år teller med årets tall, et nytt år legger til hele årets
+    const HistoryPoint* prev = history_.empty() ? nullptr : &history_.back();
+    const bool same_year = prev && static_cast<int>(prev->day) / 365 == day / 365;
+    auto total = [&](S tot, S year, int now) {
+        h[year] = static_cast<float>(now);
+        h[tot] = (prev ? (same_year ? (*prev)[tot] - (*prev)[year] : (*prev)[tot]) : 0.f) + static_cast<float>(now);
+    };
+    total(S::Births, S::BirthsYear, o.births_year);
+    total(S::Deaths, S::DeathsYear, o.deaths_year);
+    total(S::MovedIn, S::MovedInYear, o.moved_in_year);
+    total(S::MovedOut, S::MovedOutYear, o.moved_out_year);
+    float food = 0;
+    for (Good f : kFoodGoods) food += static_cast<float>(stock_in_stores(f));
+    h[S::Food] = food;
+    h[S::FoodDays] = o.food_days;
+    h[S::Grain] = static_cast<float>(stock_in_stores(Good::Grain));
+    h[S::Potatoes] = static_cast<float>(stock_in_stores(Good::Potato));
+    h[S::Flour] = static_cast<float>(stock_in_stores(Good::Flour));
+    h[S::Cheese] = static_cast<float>(stock_in_stores(Good::Cheese));
+    h[S::Fish] = static_cast<float>(stock_in_stores(Good::Fish));
+    h[S::Meat] = static_cast<float>(stock_in_stores(Good::Meat));
+    h[S::Stockfish] = static_cast<float>(stock_in_stores(Good::Stockfish));
+    h[S::FoodPerDay] = o.grain_per_day;
+    h[S::Firewood] = static_cast<float>(o.firewood);
+    h[S::FirewoodDays] = o.firewood_days;
+    h[S::FirewoodPerDay] = o.firewood_per_day;
+    h[S::Timber] = static_cast<float>(stock_in_stores(Good::Timber));
+    h[S::Stone] = static_cast<float>(o.stone);
+    h[S::Planks] = static_cast<float>(stock_in_stores(Good::Planks));
+    h[S::Ore] = static_cast<float>(stock_in_stores(Good::Ore));
+    h[S::Iron] = static_cast<float>(stock_in_stores(Good::Iron));
+    h[S::Charcoal] = static_cast<float>(stock_in_stores(Good::Charcoal));
+    h[S::Tar] = static_cast<float>(stock_in_stores(Good::Tar));
+    h[S::Flax] = static_cast<float>(stock_in_stores(Good::Flax));
+    h[S::Clothes] = static_cast<float>(stock_in_stores(Good::Clothes));
+    h[S::Wool] = static_cast<float>(stock_in_stores(Good::Wool));
+    h[S::Hides] = static_cast<float>(stock_in_stores(Good::Hide));
+    h[S::Cows] = static_cast<float>(o.cows);
+    h[S::Sheep] = static_cast<float>(o.sheep);
+    h[S::Goats] = static_cast<float>(o.goats);
+    h[S::Pigs] = static_cast<float>(o.pigs);
+    h[S::Horses] = static_cast<float>(o.horses);
+    h[S::Animals] = static_cast<float>(o.cows + o.sheep + o.goats + o.pigs + o.horses);
+    h[S::Hay] = static_cast<float>(o.hay);
+    h[S::HayDays] = o.hay_days;
+    for (const Building& b : buildings_) h[S::Buildings] += b.state == BuildingState::Done && !b.merged;
+    h[S::Worn] = static_cast<float>(o.worn);
+    h[S::Explored] = o.explored_share;
+    h[S::Money] = trade_credit_;
+    h[S::Temperature] = temperature(0);
+    h[S::Snow] = snow_cm_;
     history_.push_back(h);
     if (history_.size() > static_cast<size_t>(p_.history_cap)) {   // lang historie: hvert annet punkt av den eldste halvdelen
         std::vector<HistoryPoint> thin;

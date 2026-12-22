@@ -7171,6 +7171,7 @@ static void test_forest_regrowth() {
 
 // v0.96: statistikken – et punkt hver 10. dag og siste dag i året, fødte og døde regnes fra grunnleggelsen
 static void test_history() {
+    using S = HistStat;
     PeopleData d = test_people_data();
     SettlementParams p = no_needs_params();
     p.fertility_per_year = 2.f;
@@ -7179,26 +7180,31 @@ static void test_history() {
     CHECK(s.start(80, 80));
     while (s.tick() < kTicksPerYear * 3 / 2) s.step();
     const auto& h = s.history();
-    bool days_up = true, totals_up = true;
+    bool days_up = true, totals_up = true, parts_ok = true;
     for (size_t i = 1; i < h.size(); ++i) {
         days_up = days_up && h[i].day > h[i - 1].day;
-        totals_up = totals_up && h[i].births >= h[i - 1].births && h[i].deaths >= h[i - 1].deaths;
+        totals_up = totals_up && h[i][S::Births] >= h[i - 1][S::Births] && h[i][S::Deaths] >= h[i - 1][S::Deaths];
     }
+    for (const HistoryPoint& q : h)   // v0.97: delene går opp i helheten
+        parts_ok = parts_ok && q[S::Men] + q[S::Women] == q[S::People] && q[S::Adults] + q[S::Children] + q[S::Elders] == q[S::People];
     int births = 0, deaths = 0;
     for (const Person& pr : s.people()) {
         births += pr.mother >= 0 && pr.birth_tick > 0;
         deaths += pr.dead && pr.death_cause != DeathCause::MovedAway;
     }
-    std::printf("historie: %zu punkter, siste dag %d, %d folk, %d fødte (%d), %d døde (%d)\n", h.size(), h.empty() ? -1 : h.back().day,
-                h.empty() ? -1 : h.back().people, h.empty() ? -1 : h.back().births, births, h.empty() ? -1 : h.back().deaths, deaths);
+    const HistoryPoint last = h.empty() ? HistoryPoint{} : h.back();
+    const float by_cause = last[S::DiedHunger] + last[S::DiedCold] + last[S::DiedOldAge] + last[S::DiedSickness] + last[S::DiedAccident];
+    std::printf("historie: %zu punkter, siste dag %d, %.0f folk, %.0f fødte (%d), %.0f døde (%d, etter årsak %.0f)\n", h.size(),
+                last.day, last[S::People], last[S::Births], births, last[S::Deaths], deaths, by_cause);
     CHECK(h.size() >= 54 && h.size() <= 56);   // 547 dager: dag 0, 10 … 540 og dag 364
-    CHECK(days_up && totals_up);
-    CHECK(!h.empty() && h.back().births == births && h.back().deaths == deaths && deaths > 0 && h.back().people == s.alive_count());
+    CHECK(days_up && totals_up && parts_ok);
+    CHECK(!h.empty() && last[S::Births] == births && last[S::Deaths] == deaths && deaths > 0 && last[S::People] == s.alive_count());
+    CHECK(by_cause <= deaths && last[S::Houses] >= 0 && last[S::Households] > 0);
+    CHECK(std::string(hist_stat_name(static_cast<int>(S::FoodDays))) == "food_days" && std::string(hist_stat_name(kHistStats)) == "");
     const auto bytes = s.save();
     std::string err;
     auto l = Settlement::load(vp, d, default_building_types(), p, bytes.data(), bytes.size(), &err);
-    CHECK(l != nullptr && l->history().size() == h.size() && l->history().back().births == h.back().births &&
-          l->history().back().mood == h.back().mood);
+    CHECK(l != nullptr && l->history().size() == h.size() && l->history().back().v == last.v);
 }
 
 // ---- M23: lik, gravplass og gravferd --------------------------------------------------------

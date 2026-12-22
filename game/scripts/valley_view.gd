@@ -217,12 +217,8 @@ var _book_tabs: TabContainer
 var _book_status: Label
 var _book_title: Label
 var _goals_text: Label
-var stats_panel: PanelContainer       # v0.96: statistikken (T)
-var stats_graph: StatsGraph
-var _stats_checks: Array[CheckBox] = []
-var _stats_text: Label
-var _stats_last_day := -1
-var _stats_on := [true, true, true, false, false, false, false]   # STATS_SERIES som vises
+var stats_panel: StatsWindow          # v0.96: statistikken (T); v0.97: eget vindu med faner (stats_window.gd)
+var stats_graph: StatsGraph           # den første grafen i oversikten (testene)
 var _ting_text: Label
 var _policy_buttons: Array = []
 var _heir_button: Button   # M54
@@ -456,7 +452,7 @@ func _ready() -> void:
 	_make_portraits()     # M58
 	_make_demolish_dialog()
 	_make_plan_panel()
-	for p in [overview_panel, log_panel, priority_panel, family_tree_panel, trade_panel, ting_panel, goals_panel, stats_panel]:
+	for p in [overview_panel, log_panel, priority_panel, family_tree_panel, trade_panel, ting_panel, goals_panel]:
 		_dock_left(p)
 	for p in [$UI/Panel, $UI/Person, $UI/Building, $UI/GameOver, $UI/FamilyTree, $UI/Pause, $UI/Overview, log_panel,
 			priority_panel, plan_panel, trade_panel, ting_panel, goals_panel, stats_panel, book_panel, portrait_panel]:
@@ -819,8 +815,7 @@ func _side_opened(panel: Control) -> void:
 	var main_end: float = $UI/Panel.get_rect().end.x + 4.0   # hovedpanelet kan være bredere enn 346 px
 	if panel.position.x < main_end:
 		panel.position.x = main_end
-	for p in [overview_panel, log_panel, priority_panel, family_tree_panel, life_panel, trade_panel, ting_panel, goals_panel,
-			stats_panel]:
+	for p in [overview_panel, log_panel, priority_panel, family_tree_panel, life_panel, trade_panel, ting_panel, goals_panel]:
 		if p != panel and p != null and p.visible:
 			if p == family_tree_panel:
 				show_family_tree(-1)
@@ -2755,60 +2750,14 @@ func _make_goals_panel() -> void:
 	windows_row2.add_child(open)
 
 
-## v0.96: statistikkvinduet – bygdas historie som grafer (tast T). [navn, nøkkel i get_history(), farge]
-const STATS_SERIES := [
-	["People", "people", Color(0.95, 0.85, 0.55)],
-	["Food (days)", "food_days", Color(0.55, 0.85, 0.45)],
-	["Firewood (days)", "firewood_days", Color(0.95, 0.55, 0.3)],
-	["Mood", "mood", Color(0.6, 0.75, 1.0)],
-	["Born (total)", "births", Color(0.85, 0.6, 0.95)],
-	["Died (total)", "deaths", Color(0.8, 0.8, 0.8)],
-	["Animals", "animals", Color(0.75, 0.6, 0.4)],
-]
-
-
 func _make_stats_panel() -> void:
-	stats_panel = PanelContainer.new()
-	stats_panel.visible = false
-	stats_panel.offset_right = 620.0
-	var box := VBoxContainer.new()
-	stats_panel.add_child(box)
-	var title := Label.new()
-	title.text = "Statistics"
-	box.add_child(title)
-	var grid := GridContainer.new()
-	grid.columns = 4
-	box.add_child(grid)
-	for i in STATS_SERIES.size():
-		var c := CheckBox.new()
-		c.text = STATS_SERIES[i][0]
-		c.button_pressed = _stats_on[i]
-		c.focus_mode = Control.FOCUS_NONE
-		c.add_theme_color_override("font_color", STATS_SERIES[i][2])
-		c.add_theme_color_override("font_pressed_color", STATS_SERIES[i][2])
-		c.toggled.connect(func(on: bool):
-			_stats_on[i] = on
-			_stats_last_day = -1
-			_refresh_stats())
-		grid.add_child(c)
-		_stats_checks.append(c)
-	stats_graph = StatsGraph.new()
-	box.add_child(stats_graph)
-	_stats_text = Label.new()
-	_stats_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_stats_text.custom_minimum_size = Vector2(580, 0)
-	_stats_text.add_theme_font_size_override("font_size", 13)
-	box.add_child(_stats_text)
-	var close := Button.new()
-	close.text = "Close"
-	close.focus_mode = Control.FOCUS_NONE
-	close.pressed.connect(func(): show_stats(false))
-	box.add_child(close)
+	stats_panel = StatsWindow.create(self)
+	stats_graph = stats_panel.graphs["people"]
 	$UI.add_child(stats_panel)
 	var open := Button.new()
 	open.name = "StatsButton"
 	open.text = "Statistics"
-	open.tooltip_text = "The history of the settlement as graphs: people, food, firewood, mood (T)"
+	open.tooltip_text = "Graphs and numbers about the settlement: people, deaths, food, materials, animals, work and weather (T)"
 	open.focus_mode = Control.FOCUS_NONE
 	open.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	open.pressed.connect(func(): show_stats(not stats_panel.visible))
@@ -2834,54 +2783,17 @@ func show_stats(on: bool) -> void:
 	if stats_panel == null:
 		return
 	stats_panel.visible = on and settlement != null
-	if not stats_panel.visible:
-		return
-	_side_opened(stats_panel)
-	_stats_last_day = -1
-	_refresh_stats()
+	if stats_panel.visible:
+		stats_panel.refresh(true)
 
 
-## Grafene og en kort tekst om de siste årene (bare når det har kommet et nytt punkt)
 func _refresh_stats() -> void:
-	if stats_panel == null or not stats_panel.visible or settlement == null:
-		return
-	var h: Dictionary = settlement.get_history()
-	var days: PackedInt32Array = h.get("day", PackedInt32Array())
-	var last := days[days.size() - 1] if days.size() > 0 else -1
-	if last == _stats_last_day:
-		return
-	_stats_last_day = last
-	var series: Array = []
-	for i in STATS_SERIES.size():
-		if not _stats_on[i]:
-			continue
-		var vals := PackedFloat32Array()
-		for v in h.get(STATS_SERIES[i][1], []):
-			vals.append(maxf(0.0, float(v)) * (100.0 if STATS_SERIES[i][1] == "mood" else 1.0))
-		series.append({"name": STATS_SERIES[i][0], "color": STATS_SERIES[i][2], "values": vals})
-	stats_graph.set_data(days, series)
-	_stats_text.text = stats_summary(h)
+	if stats_panel != null:
+		stats_panel.refresh()
 
 
-## Kort sammendrag: folketall nå og for et år siden, fødte og døde det siste året
 static func stats_summary(h: Dictionary) -> String:
-	var days: PackedInt32Array = h.get("day", PackedInt32Array())
-	if days.size() == 0:
-		return "The first point is recorded after 10 days."
-	var n := days.size() - 1
-	var back := n
-	while back > 0 and days[n] - days[back - 1] <= 365:
-		back -= 1
-	var people: PackedInt32Array = h["people"]
-	var births: PackedInt32Array = h["births"]
-	var deaths: PackedInt32Array = h["deaths"]
-	var lines: Array[String] = []
-	lines.append("Now %d people%s. Born since the founding: %d, died: %d." % [people[n],
-		" (%+d in the last year)" % (people[n] - people[back]) if back < n else "", births[n], deaths[n]])
-	if back < n:
-		lines.append("The last year: %d born, %d died." % [births[n] - births[back], deaths[n] - deaths[back]])
-	lines.append("Each graph has its own scale; the numbers on the left belong to the first one. Point at a graph to read the values.")
-	return "\n".join(lines)
+	return StatsWindow.summary(h)
 
 
 ## M50: bygdeboka – kapittelfaner med tekst, eksport til HTML og tekst

@@ -398,6 +398,24 @@ func _initialize() -> void:
 	var hist: Dictionary = view.settlement.get_history()
 	assert(hist.has("day") and hist.has("people") and hist["day"].size() == hist["people"].size(), str(hist.keys()))
 	assert(view.stats_summary(hist) != "")
+	# v0.97: statistikkvinduet med faner – alle fanene tegnes uten feil, og historikken har alle tallene
+	for k in ["died_hunger", "grain", "timber", "cows", "temperature", "workers", "moved_in_year"]:
+		assert(hist.has(k) and hist[k].size() == hist["day"].size(), k)
+	for ti in view.stats_panel.TABS.size():
+		view.stats_panel.show_tab(ti)
+	for ri in view.stats_panel.RANGES.size():
+		view.stats_panel.set_range(ri)
+	view.stats_panel.show_tab("Deaths")
+	assert(view.stats_panel.bars["causes"].rows.size() == 5)
+	view.stats_panel.show_tab("Work")
+	assert(view.stats_panel.bars["skills"].rows.size() == 6 and view.stats_panel.bars["jobs"].rows.size() >= 3)
+	view.stats_panel.show_tab("People")
+	var pyr: Array = view.stats_panel.bars["pyramid"].rows
+	var in_pyr := 0
+	for row in pyr:
+		in_pyr += int(row["left"]) + int(row["right"])
+	assert(in_pyr == view.settlement.get_alive_count(), "%d %d" % [in_pyr, view.settlement.get_alive_count()])
+	assert(view.stats_panel.summary({"day": PackedInt32Array()}).begins_with("The first point"))
 	view.show_stats(false)
 	assert(view.overview_text().contains("Flour: ") and view.resources_text().contains("flour "))   # M26
 	var ml: Array[String] = view.mill_lines({"mill_power": 0.5, "mill_speed": 0.5, "mill_frozen": false, "mill_in_stock": 5,
