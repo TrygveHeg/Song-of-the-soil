@@ -56,16 +56,17 @@ game/          Godot-prosjektet (åpne game/project.godot)
                  valley_view.tscn – dalkart (M2)
   scripts/       scenarios.gd (mål og scenarier, M46), main_menu.gd, map_view.gd, valley_view.gd, people_data.gd (leser data/*.json),
                  save_game.gd (lagringsfiler i user://saves/, M7), ui_drag.gd (flyttbare vinduer), sound_player.gd (lyd, M41),
-                 title_art.gd (tittelbildet bak hovedmenyen: lag, skyer, tåke, røyk, løv, parallakse),
+                 title_art.gd (tittelbildet bak hovedmenyen: lag, vær som skifter, tåke, røyk), title_leaves.gd (løvfallet der),
                  buildings_layer.gd (tegner bygg, tomter, stabler, stokker, åker og ved, M4–M5)
   data/          names.json, traits.json, genes.json, buildings.json (byggtyper, M4),
                  goods.json (varer, M5), shapes.json (grunnformer og spesialformer for kontinentkartet)
   shaders/       objects.gdshader – trær og steinblokker, people.gdshader – folk (grafikk 1),
                  overlay.gdshader – overleggene i farger, ukjent land i ressursoverleggene (M22),
                  terrain.gdshader – bakketeksturer i dalen (grafikk 2),
-                 title_clouds/mist/sway/shade.gdshader – hovedmenyens skyer, tåke, vaiende bjørk og toning
+                 title_land/clouds/mist/sun/trees/shade.gdshader – hovedmenyens landskap, skyer, tåke, sol, bjørker og toning
+                 (title_sky.gdshaderinc: skytettheten, felles for skyene og sola)
   assets/        objects_atlas.png (trær og steinblokker, tools/blender/build_trees.py), roofs/ (tak, build_roofs.py),
-                 title/ (bakgrunn, forgrunn, himmelmaske og title.json fra build_title.py), fonts/ (Cinzel, Alegreya, OFL),
+                 title/ (landskap i to lys, bjørkelag, masker, skystøy, blad.json og title.json fra build_title.py), fonts/ (Cinzel, Alegreya, OFL),
                  people_atlas.png, people_mask.png (hår og hud, M58) og ui/ (panel, knapper, theme.tres = prosjektets tema) fra Blender
   tests/         smoke_test.gd – røyktest (godot --headless --path game --script res://tests/smoke_test.gd)
                  settlement_flow_test.gd – bosetting og bygging av et hus i dalvisningen, headless
@@ -650,8 +651,14 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   kommer fra JSON.
 - Hovedmenyen (v0.74): `main_menu.tscn` har `TitleArt` (`title_art.gd`) bak menyen; knappene ligger fortsatt i
   `Center/VBox/{New,Continue,Load,Quit,Note,LoadList}` (testene bruker stiene). Tittelbildet tegnes med lineær
-  filtrering (prosjektet bruker ellers nærmeste piksel). Nytt bilde: `render_all.sh tittel` (ca. 15 min på CPU),
-  så `--import`. `build_title.py --only forgrunn` rendrer bare ett lag på nytt (bakgrunn/forgrunn/himmel). Skogen er
+  filtrering (prosjektet bruker ellers nærmeste piksel). Utsiktspunktet står stille (ingen zoom eller parallakse).
+  Været går i runder (`WEATHER_SECONDS`, 16 min): `clearness` styrer skydekket og glir mellom `bakgrunn.png` og `bakgrunn_sol.png`
+  (motlys). Bjørkene er delt i `stamme.png` (fast), `kvist.png` og `blad.png`/`blad_sol.png` (svaier etter `boy.png`); løvet faller i løpet
+  av `LEAF_FALL_SECONDS` (90 min) etter `blad_id.png` (rekkefølge per piksel) og `blad.json` (samme rekkefølge, plass og farge) – de to må
+  alltid lages sammen (`--only data`). Prøving: `godot --path game -- --title-speed=60` eller `--title-time=400`.
+  Nytt bilde: `render_all.sh tittel` (ca. 40 min på to kjerner), så `--import`; `skystoy.png` skal ha `mipmaps/generate=true`.
+  `build_title.py --only sol` rendrer bare ett lag på nytt (bakgrunn/sol/himmel/skyer/forgrunn eller stamme/kvist/blad/bladsol/data);
+  `--post` gjør bare etterbehandlingen av det. Skogen er
   instanser (Geometry Nodes) av noen få trær fra `trees_real.py`; de tre bjørkene i forgrunnen er i full detalj.
 - Når Godot-editoren er åpen, er `game/bin/libsots…dll` låst. Gi den nytt navn (`.dll.old`) før
   `scons`, og slett `.old`-fila når editoren er lukket.

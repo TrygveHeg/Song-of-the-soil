@@ -6,13 +6,21 @@ Kjør (Blender 5.2):
 
 Skriver til game/assets/title/:
   bakgrunn.png  landskapet (himmel, fjell, fjord, gard), malt med samme filter som portrettene skal få
-  forgrunn.png  bjørker og gras nærmest kameraet, gjennomsiktig (eget lag for parallakse)
-  himmel.png    maske for himmelen (hvit der det er himmel), så skyene i menyen havner bak fjellene
-  title.json    skjermposisjoner (0–1) til pipa på våningshuset (røyk), tåkebandet over fjorden og bildeformatet
+  bakgrunn_sol.png  samme landskap i klarvær med sola bak fjellet innerst; menyen glir mellom de to
+  stamme.png    bjørkestammene i forgrunnen (står stille)
+  kvist.png     greinene og hengekvistene uten løv (svaier)
+  blad.png, blad_sol.png  løvet i vanlig lys og i motlys (svaier med kvistene, faller av over tid)
+  blad_id.png   når hvert bladknippe faller: rekkefølgen som 16 bit i rødt og grønt
+  boy.png       rødt = hvor bøyelig greina er her, grønt = stammen ligger foran løvet
+  blad.json     synlige bladknipper i den rekkefølgen de faller, 8 byte hver (base64): x, y (uint16, 0–65535), r, g, b, 0
+  skystoy.png   sømløs støy som skyene, vindkastene og glitteret i menyen lages av
+  himmel.png    rødt = himmel (skyene havner bak fjellene), grønt = vann (solglitter)
+  title.json    skjermposisjoner (0–1) til pipa på våningshuset (røyk), sola, tåkebandet over fjorden og bildeformatet
 
 Alt er prosedyrisk og deterministisk (fast seed). Ingen eksterne modeller eller teksturer.
 1 Blender-enhet = 1 meter. Kameraet ser innover dalen (+y). Sola står lavt i sørøst (venstre bak).
 """
+import base64
 import json
 import math
 import os
@@ -29,9 +37,13 @@ from mathutils import Vector
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
 PREVIEW = "--preview" in argv
-# --only bakgrunn,forgrunn,himmel: rendrer bare disse lagene på nytt og gjenbruker de andre fra forrige kjøring
-# (--only ingen: bare etterbehandlingen)
-ONLY = set(argv[argv.index("--only") + 1].split(",")) if "--only" in argv else {"bakgrunn", "forgrunn", "himmel"}
+# --only bakgrunn,sol,forgrunn,himmel,skyer: rendrer bare disse lagene på nytt; de andre filene røres ikke.
+# forgrunn = alle bjørkelagene (stamme, kvist, blad, bladsol, data), som også kan velges hver for seg.
+# --post: gjør etterbehandlingen på nytt fra forrige rendring, uten å rendre lagene i --only
+ONLY = set(argv[argv.index("--only") + 1].split(",")) if "--only" in argv else {"bakgrunn", "sol", "forgrunn", "himmel", "skyer"}
+if "forgrunn" in ONLY:
+    ONLY |= {"stamme", "kvist", "blad", "bladsol", "data"}
+POST_ONLY = "--post" in argv
 OUT = argv[argv.index("--out") + 1] if "--out" in argv else os.path.join(ROOT, "game", "assets", "title")
 TMP = os.path.join(os.environ.get("TEMP", "/tmp"), "sots_title")
 os.makedirs(OUT, exist_ok=True)
@@ -46,6 +58,13 @@ FOG = (0.62, 0.68, 0.78)        # blålig dis: fjerne fjell blir blågrå mot de
 FOG_DIST = 9000.0               # meter: halvparten av fargen er dis
 FARM = (-395.0, 300.0)          # midten av tunet
 SUN_DIR = Vector((0.55, 0.62, -0.20)).normalized()   # lyset går mot +x og +y (fra venstre bak), lavt
+
+
+# klarværsversjonen: sola står i skaret innerst i dalen, lavt over fjellet (skjermposisjon 0–1 i hele bildet)
+SUN_SCREEN = (0.4655, 0.312)
+SUN_LIFT = math.radians(4.0)    # lampa står litt høyere enn sola vises, ellers ligger hele dalen i skyggen av fjellet
+FOG_SUN = (0.74, 0.62, 0.58)    # disen er gyllen i motlys
+FOG_NODES = []
 
 
 def lin(c):
@@ -202,6 +221,7 @@ def fogged(mat, base_socket_from):
     nt.links.new(inv.outputs[0], clamp.inputs[0])
     em = nt.nodes.new("ShaderNodeEmission")
     em.inputs["Color"].default_value = (*lin(FOG), 1)
+    FOG_NODES.append(em)
     em.inputs["Strength"].default_value = 1.0
     mix = nt.nodes.new("ShaderNodeMixShader")
     nt.links.new(clamp.outputs[0], mix.inputs[0])
@@ -370,6 +390,61 @@ def add_sun(col):
     ob2 = bpy.data.objects.new("himmellys", ld2)
     ob2.rotation_euler = (math.radians(55), 0, math.radians(200))
     col.objects.link(ob2)
+    return ob, ob2
+
+
+def clear_weather(sc, cam, sun, fill, water):
+    """Klarvær i motlys: sola bak fjellet innerst, klar himmel som gløder rundt sola, og gyllen dis."""
+    fr = cam.data.view_frame(scene=sc)          # hjørnene: oppe høyre, nede høyre, nede venstre, oppe venstre
+    px = fr[3].lerp(fr[0], SUN_SCREEN[0])
+    py = fr[3].lerp(fr[2], SUN_SCREEN[1])
+    d = (cam.matrix_world.to_3x3() @ Vector((px.x, py.y, fr[0].z))).normalized()     # mot sola
+    flat = Vector((d.x, d.y, 0)).normalized()
+    elev = math.asin(d.z) + SUN_LIFT
+    to_sun = flat * math.cos(elev) + Vector((0, 0, math.sin(elev)))
+    sun.rotation_quaternion = to_sun.to_track_quat("Z", "Y")
+    sun.data.energy = 3.6
+    # sola lyser ikke på vannet: solstripa på fjorden lages levende i title_land.gdshader
+    no_sun = bpy.data.collections.new("uten_sol")
+    no_sun.objects.link(water)
+    no_sun.collection_objects[0].light_linking.link_state = "EXCLUDE"
+    sun.light_linking.receiver_collection = no_sun
+    sun.data.color = lin((1.0, 0.74, 0.46))
+    fill.data.energy = 0.45
+    for em in FOG_NODES:
+        em.inputs["Color"].default_value = (*lin(FOG_SUN), 1)
+    nt = sc.world.node_tree
+    ramp = [n for n in nt.nodes if n.type == "VALTORGB"][0].color_ramp
+    for e, c in zip(ramp.elements, ((1.0, 0.62, 0.26), (0.96, 0.66, 0.36), (0.70, 0.62, 0.62), (0.22, 0.38, 0.64))):
+        e.color = (*lin(c), 1)
+    rng_node = [n for n in nt.nodes if n.type == "MAP_RANGE"][0]     # hele overgangen fra horisonten og opp til 40°
+    rng_node.inputs["From Min"].default_value = 0.05
+    rng_node.inputs["From Max"].default_value = 0.65
+    # gløden rundt sola: potens av cosinus til vinkelen fra solretningen
+    bg = [n for n in nt.nodes if n.type == "BACKGROUND"][0]
+    base = bg.inputs["Color"].links[0].from_socket
+    geo = nt.nodes.new("ShaderNodeTexCoord")
+    dot = nt.nodes.new("ShaderNodeVectorMath")
+    dot.operation = "DOT_PRODUCT"
+    dot.inputs[1].default_value = d
+    nt.links.new(geo.outputs["Generated"], dot.inputs[0])
+    # Generated for verdenen er retningen selv (−1..1) i Cycles
+    for power, colour in ((12.0, (0.55, 0.20, 0.03)), (140.0, (1.3, 0.62, 0.14))):
+        pw = nt.nodes.new("ShaderNodeMath")
+        pw.operation = "POWER"
+        pw.use_clamp = True
+        pw.inputs[1].default_value = power
+        nt.links.new(dot.outputs["Value"], pw.inputs[0])
+        mul = nt.nodes.new("ShaderNodeVectorMath")
+        mul.operation = "SCALE"
+        mul.inputs[0].default_value = colour
+        nt.links.new(pw.outputs[0], mul.inputs["Scale"])
+        add = nt.nodes.new("ShaderNodeVectorMath")
+        add.operation = "ADD"
+        nt.links.new(base, add.inputs[0])
+        nt.links.new(mul.outputs[0], add.inputs[1])
+        base = add.outputs[0]
+    nt.links.new(base, bg.inputs["Color"])
 
 
 def ground_z(x, y):
@@ -490,15 +565,92 @@ def make_variants(mats):
 
 def build_foreground(cam, mats, collection):
     """Tre hengebjørker på en knaus rett foran kameraet, i full detalj: kronene rammer inn hjørnene oppe,
-    stammene går ut nederst. Uten dis (de står nær)."""
+    stammene går ut nederst. Uten dis (de står nær). Returnerer {"stamme"/"kvist"/"blad": [objekter]}."""
+    parts = {"stamme": [], "kvist": [], "blad": []}
     for k, (x, y, hh) in enumerate(((-13.5, 28, 24), (-18.5, 36, 27), (22.5, 28, 22))):
-        bark, leaf = trees.birch(11 + k * 7, hh, detail=1.0, leaves=1.0)
-        for nm, geo, mat in ((f"naerbjork{k}_stamme", bark, mats["never_naer"]), (f"naerbjork{k}_blad", leaf, mats["blad_naer"])):
-            ob = trees.make_object(nm, geo, mat, collection)
+        geos = trees.birch(11 + k * 7, hh, detail=1.0, leaves=1.0, split=True)
+        for nm, geo in zip(parts, geos):
+            ob = trees.make_object(f"naerbjork{k}_{nm}", geo, mats["blad_naer" if nm == "blad" else "never_naer"], collection)
             ob.location = (cam.x + x, cam.y + y, cam.z - 17.0)
             ob.rotation_euler = (0, 0, k * 2.1)
+            parts[nm].append(ob)
+    # hvert bladknippe (fire punkter) får sitt eget nummer
+    base = 1
+    for ob in parts["blad"]:
+        n = len(ob.data.vertices)
+        a = ob.data.attributes.new("nr", "FLOAT", "POINT")
+        a.data.foreach_set("value", (base + np.arange(n) // 4).astype(np.float32))
+        base += n // 4
+    print("BLADKNIPPER", base - 1)
+    return parts
+
+
+def data_material(name, attribute, channel, tex=None):
+    """Lyser med verdien av en punktegenskap (flyttall, uten lys og skygge); alfa fra bladteksturen."""
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    at = nt.nodes.new("ShaderNodeAttribute")
+    at.attribute_name = attribute
+    value = at.outputs[channel] if channel != "Blue" else None
+    if value is None:
+        sep = nt.nodes.new("ShaderNodeSeparateColor")
+        nt.links.new(at.outputs["Color"], sep.inputs["Color"])
+        value = sep.outputs["Blue"]
+    em = nt.nodes.new("ShaderNodeEmission")
+    nt.links.new(value, em.inputs["Color"])
+    surf = em.outputs[0]
+    if tex:
+        im = nt.nodes.new("ShaderNodeTexImage")
+        im.image = tex
+        tsp = nt.nodes.new("ShaderNodeBsdfTransparent")
+        cut = nt.nodes.new("ShaderNodeMath")        # hard kant: aldri en blanding av to numre
+        cut.operation = "GREATER_THAN"
+        cut.inputs[1].default_value = 0.4
+        nt.links.new(im.outputs["Alpha"], cut.inputs[0])
+        mix = nt.nodes.new("ShaderNodeMixShader")
+        nt.links.new(cut.outputs[0], mix.inputs[0])
+        nt.links.new(tsp.outputs[0], mix.inputs[1])
+        nt.links.new(surf, mix.inputs[2])
+        surf = mix.outputs[0]
+    nt.links.new(surf, out.inputs["Surface"])
+    return m
+
+
+def render(sc, name, data=False, samples=1):
+    """Rendrer til TMP. data: rå flyttall (EXR), uten støyfjerning; én sampel når verdier ikke kan blandes."""
+    path = raw(name, data)
+    if POST_ONLY:
+        return path
+    keep = (sc.cycles.samples, sc.cycles.use_denoising, sc.cycles.transparent_max_bounces)
+    if data:
+        sc.cycles.samples, sc.cycles.use_denoising, sc.cycles.transparent_max_bounces = samples, False, 128
+        sc.cycles.use_adaptive_sampling = False
+        sc.render.image_settings.file_format = "OPEN_EXR"
+        sc.render.image_settings.color_depth = "32"
+    sc.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+    sc.cycles.samples, sc.cycles.use_denoising, sc.cycles.transparent_max_bounces = keep
+    sc.render.image_settings.file_format = "PNG"
+    sc.render.image_settings.color_depth = "8"
+    return path
+
+
+def raw(name, data=False):
+    return os.path.join(TMP, name + ("_raw.exr" if data else "_raw.png"))
+
+
+def out(name):
+    return os.path.join(OUT, name)
+
 
 def main():
+    if "skyer" in ONLY:
+        cloud_noise()
+    if ONLY <= {"skyer", "ingen"}:
+        return
     clear()
     sc = bpy.context.scene
     setup_render(sc)
@@ -538,7 +690,7 @@ def main():
     water.data.materials.append(water_material())
     land.objects.link(water)
 
-    add_sun(sc.collection)
+    sun, fill = add_sun(sc.collection)
 
     # kameraet står i lia på venstre side, ser innover og litt ned mot fjorden
     cam_xy = (-470.0, -260.0)
@@ -567,7 +719,7 @@ def main():
     variants = make_variants(mats)
     count = scatter_trees(rng, [(farm_xy[0], farm_xy[1], 85.0), (cam_xy[0], cam_xy[1], 70.0)], variants, land)
     print("TRÆR", count)
-    build_foreground(cam_pos, mats, near)
+    parts = build_foreground(cam_pos, mats, near)
 
     # posisjoner i bildet (0–1, y nedover) til Godot
     def screen(p):
@@ -579,42 +731,200 @@ def main():
         "size": [W, H],
         "view": [1920.0 / 2240.0, 1080.0 / 1260.0],
         "chimney": screen(chimney),
+        "sun": list(SUN_SCREEN),
         "mist_y": mist[1],
         "horizon_y": screen(Vector((valley_center(12000), 12000, 900)))[1],
     }
 
     vl = sc.view_layers[0]
-    # 1) landskapet uten forgrunnen
-    vl.layer_collection.children["forgrunn"].exclude = True
+    near_lc, land_lc = vl.layer_collection.children["forgrunn"], vl.layer_collection.children["land"]
+
+    def show(camera=(), gone=()):
+        """Hvilke bjørkedeler kameraet ser; resten kaster bare skygge (gone: er ikke med i det hele tatt)."""
+        for nm, obs in parts.items():
+            for ob in obs:
+                ob.hide_render = nm in gone
+                ob.visible_camera = nm in camera
+
+    # 1) landskapet uten forgrunnen, i vanlig vær
+    near_lc.exclude = True
     sc.render.film_transparent = False
-    sc.render.filepath = os.path.join(TMP, "bakgrunn_raw.png")
     if "bakgrunn" in ONLY:
-        bpy.ops.render.render(write_still=True)
-    # 2) forgrunnen alene, gjennomsiktig
-    vl.layer_collection.children["forgrunn"].exclude = False
-    vl.layer_collection.children["land"].exclude = True
+        post(render(sc, "bakgrunn"), out("bakgrunn.png"), alpha=False)
+
+    # 2) himmel og vann: bare masker trengs, så få sampler holder
     sc.render.film_transparent = True
-    sc.render.filepath = os.path.join(TMP, "forgrunn_raw.png")
-    if "forgrunn" in ONLY:
-        bpy.ops.render.render(write_still=True)
-
-    # 3) himmelmasken: bare alfa trengs, så få sampler holder
-    vl.layer_collection.children["forgrunn"].exclude = True
-    vl.layer_collection.children["land"].exclude = False
-    sc.cycles.samples = 4
-    sc.cycles.use_denoising = False
-    sc.render.filepath = os.path.join(TMP, "himmel_raw.png")
     if "himmel" in ONLY:
-        bpy.ops.render.render(write_still=True)
-    sky = _load(os.path.join(TMP, "himmel_raw.png"))
-    m = 1.0 - sky[..., 3]
-    _save(os.path.join(OUT, "himmel.png"), np.dstack([m, m, m, np.ones_like(m)]).astype(np.float32))
+        keep = sc.cycles.samples
+        sc.cycles.samples, sc.cycles.use_denoising = 4, False
+        sky = 1.0 - _load(render(sc, "himmel"))[..., 3]
+        for ob in land.objects:
+            ob.is_holdout = ob is not water
+        wet = _load(render(sc, "vann"))[..., 3]
+        wet *= np.clip(_box(wet.astype(np.float64), 4) * 6.0 - 1.6, 0, 1)       # bort med enkeltprikker mellom trærne
+        for ob in land.objects:
+            ob.is_holdout = False
+        sc.cycles.samples, sc.cycles.use_denoising = keep, True
+        _save(out("himmel.png"), np.dstack([sky, wet, np.zeros_like(sky), np.ones_like(sky)]).astype(np.float32))
 
-    post(os.path.join(TMP, "bakgrunn_raw.png"), os.path.join(OUT, "bakgrunn.png"), alpha=False)
-    post(os.path.join(TMP, "forgrunn_raw.png"), os.path.join(OUT, "forgrunn.png"), alpha=True)
-    with open(os.path.join(OUT, "title.json"), "w", encoding="utf-8") as fh:
+    # 3) bjørkene i lag, gjennomsiktig
+    near_lc.exclude = False
+    land_lc.exclude = True
+    if "stamme" in ONLY:
+        show(camera=("stamme",))
+        post(render(sc, "stamme"), out("stamme.png"), alpha=True)
+    if "kvist" in ONLY:
+        show(camera=("kvist",), gone=("blad",))
+        post(render(sc, "kvist"), out("kvist.png"), alpha=True)
+    if "blad" in ONLY:
+        show(camera=("blad",))
+        post(render(sc, "blad"), out("blad.png"), alpha=True)
+    if "data" in ONLY:
+        tex = trees.birch_cluster_texture()
+        swap = {}
+
+        def use(nm, mat):
+            for ob in parts[nm]:
+                swap.setdefault(ob, ob.data.materials[0])
+                ob.data.materials[0] = mat
+
+        # stammen lyser med 1, resten med 0 (egenskapen «ingen» finnes ikke): lys = stammen ligger ytterst
+        for ob in parts["stamme"]:
+            ob.data.attributes.new("en", "FLOAT", "POINT").data.foreach_set("value", np.ones(len(ob.data.vertices), np.float32))
+        use("stamme", data_material("foran_stamme", "en", "Fac"))
+        use("kvist", data_material("foran_kvist", "ingen", "Fac"))
+        use("blad", data_material("foran_blad", "ingen", "Fac", tex))
+        show(camera=("stamme", "kvist", "blad"))
+        front = np.clip(_load(render(sc, "foran", data=True, samples=8))[..., 0], 0, 1)
+        use("blad", data_material("nr", "nr", "Fac", tex))
+        show(camera=("blad",), gone=("kvist", "stamme"))
+        ids = _load(render(sc, "nr", data=True))
+        use("blad", data_material("boy_blad", "farge", "Alpha", tex))
+        use("kvist", data_material("boy_kvist", "farge", "Blue"))
+        show(camera=("blad", "kvist"), gone=("stamme",))
+        flex = _load(render(sc, "boy", data=True))
+        for ob, mat in swap.items():
+            ob.data.materials[0] = mat
+        leaf_data(ids, flex, front)
+
+    # 4) klarvær i motlys (endrer lys og himmel, derfor til slutt)
+    clear_weather(sc, cam, sun, fill, water)
+    if "bladsol" in ONLY:
+        show(camera=("blad",))
+        post(render(sc, "blad_sol"), out("blad_sol.png"), alpha=True)
+    if "sol" in ONLY:
+        near_lc.exclude = True
+        land_lc.exclude = False
+        sc.render.film_transparent = False
+        post(render(sc, "bakgrunn_sol"), out("bakgrunn_sol.png"), alpha=False)
+
+    with open(out("title.json"), "w", encoding="utf-8") as fh:
         json.dump(info, fh, indent=1)
     print("TITLE", OUT, info)
+
+
+def cloud_noise(n=1024):
+    """Sømløs støy til skyene. Rødt: bulkete skyformer (Perlin × Worley), grønt: fine kanter (Worley i flere
+    størrelser), blått: store, myke variasjoner."""
+    rng = np.random.default_rng(404)
+    yy, xx = (np.mgrid[0:n, 0:n] + 0.5) / n
+
+    def perlin(freq):
+        ang = rng.uniform(0, 2 * math.pi, (freq, freq))
+        x, y = xx * freq, yy * freq
+        xi, yi = x.astype(int), y.astype(int)
+        fx, fy = x - xi, y - yi
+
+        def corner(dx, dy):
+            a = ang[(yi + dy) % freq, (xi + dx) % freq]
+            return np.cos(a) * (fx - dx) + np.sin(a) * (fy - dy)
+
+        u, v = (f * f * f * (f * (f * 6 - 15) + 10) for f in (fx, fy))
+        top = corner(0, 0) * (1 - u) + corner(1, 0) * u
+        low = corner(0, 1) * (1 - u) + corner(1, 1) * u
+        return (top * (1 - v) + low * v) * 1.4
+
+    def worley(freq):
+        """1 midt i en bulk, 0 mellom bulkene."""
+        px, py = rng.random((2, freq, freq))
+        x, y = xx * freq, yy * freq
+        xi, yi = x.astype(int), y.astype(int)
+        best = np.full((n, n), 9.0)
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                cx, cy = (xi + dx) % freq, (yi + dy) % freq
+                best = np.minimum(best, (xi + dx + px[cy, cx] - x) ** 2 + (yi + dy + py[cy, cx] - y) ** 2)
+        return 1.0 - np.clip(np.sqrt(best), 0, 1)
+
+    def layers(fn, freq, octaves, gain=0.5):
+        s, amp, tot = 0.0, 1.0, 0.0
+        for o in range(octaves):
+            s = s + amp * fn(freq * 2 ** o)
+            tot += amp
+            amp *= gain
+        return s / tot
+
+    def norm(a):
+        lo, hi = np.percentile(a, (0.5, 99.5))
+        return np.clip((a - lo) / (hi - lo), 0, 1)
+
+    bulk = layers(worley, 7, 4)
+    shape = norm(0.62 * norm(layers(perlin, 4, 7, 0.55)) + 0.38 * norm(bulk))
+    edge = norm(0.6 * layers(worley, 10, 4, 0.6) + 0.4 * norm(layers(perlin, 12, 5, 0.6)))
+    wide = norm(layers(perlin, 3, 4, 0.45))
+    _save(out("skystoy.png"), np.dstack([shape, edge, wide, np.ones((n, n))]).astype(np.float32))
+
+
+def leaf_data(ids, flex, front):
+    """Lager blad_id.png, blad.bin og boy.png av de rå datalagene."""
+    nr = np.where(ids[..., 3] > 0.5, np.round(ids[..., 0]), 0).astype(np.int64)
+    h, w = nr.shape
+    seen, inv, count = np.unique(nr, return_inverse=True, return_counts=True)
+    inv = inv.reshape(h, w)
+    yy, xx = np.mgrid[0:h, 0:w]
+    cx = np.bincount(inv.ravel(), xx.ravel()) / count
+    cy = np.bincount(inv.ravel(), yy.ravel()) / count
+    # rekkefølgen er tilfeldig, men litt klumpet: noen greiner blir tidlig bare, andre holder lenge på løvet
+    rng = np.random.default_rng(91)
+    when = rng.random(len(seen)) + 0.35 * fbm(cx * 9.0 / w, cy * 9.0 / w, 2)
+    rgb = _load(out("blad.png"))[..., :3]
+    col = np.stack([np.bincount(inv.ravel(), rgb[..., c].ravel()) / count for c in range(3)], 1)
+    # knipper som er nesten svarte av skygge eller bare noen få piksler, går først: når krona er glissen, ser de ut som rusk
+    when -= 0.55 * np.clip((0.42 - col.max(1)) / 0.3, 0, 1) + 0.25 * np.clip((14 - count) / 12.0, 0, 1)
+    leafy = seen > 0
+    order = np.argsort(np.where(leafy, when, np.inf))[: int(leafy.sum())]
+    n = len(order)
+    assert n < 65535
+    rank = np.zeros(len(seen), dtype=np.int64)
+    rank[order] = 1 + (np.arange(n) * 65533) // max(n - 1, 1)       # 0 = ikke blad, 1..65534 = tidspunktet
+    code = rank[inv]
+    # de malte bladene er litt større enn masken: fyll ut fra nærmeste nabo noen piksler
+    for _ in range(5):
+        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+            code = np.where(code == 0, np.roll(code, (dy, dx), (0, 1)), code)
+    code[code == 0] = 65534
+    _save(out("blad_id.png"), np.dstack([(code >> 8) / 255.0, (code & 255) / 255.0, np.zeros((h, w)), np.ones((h, w))]).astype(np.float32))
+    # fargen på hvert knippe fra det rendrede løvet (de lyseste, for skyggesida er nesten svart)
+    col = col[order]
+    lum = col.max(1, keepdims=True)
+    col = np.clip(col / np.maximum(lum, 0.05) * np.maximum(lum, 0.62), 0, 1)
+    rec = np.zeros(n, dtype=[("x", "<u2"), ("y", "<u2"), ("c", "u1", 4)])
+    rec["x"] = cx[order] / w * 65535
+    rec["y"] = cy[order] / h * 65535
+    rec["c"][:, :3] = col * 255
+    with open(out("blad.json"), "w", encoding="utf-8") as fh:
+        json.dump({"count": n, "data": base64.b64encode(rec.tobytes()).decode("ascii")}, fh)
+    # bøyeligheten glattes og flyter utover tomrommet, så forskyvningen aldri får hakk
+    a = np.clip(flex[..., 3], 0, 1).astype(np.float64)
+    v = np.nan_to_num(flex[..., 0]) * a
+    num, den = np.zeros((h, w)), np.zeros((h, w))
+    for k, weight in ((6, 1.0), (16, 0.02), (64, 0.0004), (200, 0.000008)):
+        k = max(1, round(k * h / 1260))
+        num += weight * _box(_box(v, k), k)
+        den += weight * _box(_box(a, k), k)
+    f = np.clip(num / np.maximum(den, 1e-9), 0, 1)
+    _save(out("boy.png"), np.dstack([f, front, np.zeros((h, w)), np.ones((h, w))]).astype(np.float32))
+    print("SYNLIGE BLADKNIPPER", n)
 
 
 # ---------------------------------------------------------------- malt etterbehandling

@@ -436,10 +436,13 @@ AUTUMN = [lin(c) for c in [(1.0, 0.78, 0.18), (0.98, 0.70, 0.10), (0.92, 0.80, 0
                            (0.95, 0.58, 0.10), (1.0, 0.86, 0.36)]]
 
 
-def birch(seed, height=16.0, detail=1.0, leaves=1.0):
-    """Hengebjørk. detail < 1 gir færre greiner og kvister (til trær langt unna). Returnerer (bark, blad) som Geo."""
+def birch(seed, height=16.0, detail=1.0, leaves=1.0, split=False):
+    """Hengebjørk. detail < 1 gir færre greiner og kvister (til trær langt unna). Returnerer (bark, blad) som Geo.
+    split: returnerer (stamme, greiner, blad), så stammen kan stå stille mens greinene svaier.
+    Bøyeligheten (0 = fast, 1 = ytterst på en lang hengekvist) ligger i blått på barken og i alfa på bladene."""
     rng = np.random.default_rng(seed)
     bark, leaf = Geo(), Geo()
+    stem = Geo() if split else bark
     H = height
     # stammen: slank, litt bøyd, ofte svakt skrå
     lean = rng.normal(0, 0.06, 2)
@@ -454,7 +457,7 @@ def birch(seed, height=16.0, detail=1.0, leaves=1.0):
         top = np.clip((rel - 0.85) / 0.15, 0, 1) * 0.6                   # rødbrun topp
         return np.stack([foot, top, np.zeros_like(rel)], 1)
 
-    tube(bark, bend, trunk_r, 12 if detail >= 1 else 7, trunk_col)
+    tube(stem, bend, trunk_r, 12 if detail >= 1 else 7, trunk_col)
 
     def trunk_at(h):
         i = min(int(h / H * (n - 1)), n - 1)
@@ -474,9 +477,13 @@ def birch(seed, height=16.0, detail=1.0, leaves=1.0):
         L = H * (0.20 + 0.30 * (1 - rel) ** 0.8) * rng.uniform(0.75, 1.15)
         pts = grow(base, d, L, 0.25, rng, gravity=1.1 + 0.6 * rel, wobble=0.25, up_bias=0.15)
         r0 = rb * rng.uniform(0.24, 0.36)
+
+        def limb_flex(q, w=0.28 * min(L / 8.0, 1.0)):
+            return w * np.asarray(q) ** 1.6
+
         rr = r0 * (1 - 0.85 * np.linspace(0, 1, len(pts))) + 0.004
         tube(bark, pts, rr, 6 if detail >= 1 else 4,
-             lambda rel_: np.stack([np.zeros_like(rel_), np.clip(rel_ * 2.2 + 0.15, 0, 1), np.zeros_like(rel_)], 1))
+             lambda rel_: np.stack([np.zeros_like(rel_), np.clip(rel_ * 2.2 + 0.15, 0, 1), limb_flex(rel_)], 1))
         # hengekvister: fra greina, først litt ut og så rett ned (bjørkas «gardiner»)
         seg = np.linalg.norm(np.diff(pts, axis=0), axis=1)
         cum = np.r_[0, np.cumsum(seg)]
@@ -494,8 +501,13 @@ def birch(seed, height=16.0, detail=1.0, leaves=1.0):
             sd[2] = -abs(sd[2]) * 0.3
             hang = rng.uniform(1.2, 3.2) * (0.6 + 0.4 * (1 - rel)) * (H / 16)
             tw = grow(p0, sd, hang, 0.12, rng, gravity=6.0, wobble=0.6)
+            flex0 = float(limb_flex(cum[i] / cum[-1]))
+
+            def twig_flex(q, a=flex0, w=0.72 * min(hang / 4.0, 1.0)):
+                return np.clip(a + w * np.asarray(q) ** 1.4, 0, 1)
+
             tube(bark, tw, np.linspace(0.008, 0.003, len(tw)) * (H / 16), 3,
-                 lambda rel_: np.stack([np.zeros_like(rel_), np.ones_like(rel_), np.zeros_like(rel_)], 1))
+                 lambda rel_: np.stack([np.zeros_like(rel_), np.ones_like(rel_), twig_flex(rel_)], 1))
             # bladknipper langs hengekvisten, tettest ytterst; høsten har tynnet krona litt
             tl = np.r_[0, np.cumsum(np.linalg.norm(np.diff(tw, axis=0), axis=1))]
             nl = int(tl[-1] / 0.06 * leaves * rng.uniform(0.6, 1.0))
@@ -513,13 +525,13 @@ def birch(seed, height=16.0, detail=1.0, leaves=1.0):
                 leaf_size.append(rng.uniform(0.22, 0.34, nl) * (H / 16) ** 0.5)
                 ci = rng.integers(0, len(AUTUMN), nl)
                 cv = np.array(AUTUMN)[ci] * rng.uniform(0.85, 1.1, (nl, 1))
-                leaf_col.append(cv)
+                leaf_col.append(np.column_stack([cv, twig_flex(ts / tl[-1])]))
             s += spacing * rng.uniform(0.6, 1.4)
     if leaf_pos:
         P = np.concatenate(leaf_pos)
         sz = np.concatenate(leaf_size)
         cards(leaf, P, np.concatenate(leaf_dir), np.concatenate(leaf_side), sz * 1.2, sz, np.concatenate(leaf_col))
-    return bark, leaf
+    return (stem, bark, leaf) if split else (bark, leaf)
 
 
 # ---------------------------------------------------------------- gran

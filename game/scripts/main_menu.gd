@@ -42,10 +42,10 @@ func _ready() -> void:
 func _fade_in() -> void:
 	var art: Control = $TitleArt
 	var menu: Control = $Center
-	art.modulate.a = 0.0
+	art.veil.color.a = 1.0
 	menu.modulate.a = 0.0
 	var tw := create_tween().set_parallel(true)
-	tw.tween_property(art, "modulate:a", 1.0, 1.6).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(art, "veil:color:a", 0.0, 1.6).set_trans(Tween.TRANS_SINE)
 	tw.tween_property(menu, "modulate:a", 1.0, 0.9).set_delay(0.7)
 
 

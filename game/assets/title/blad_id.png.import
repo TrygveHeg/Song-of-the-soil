@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cxwxoxfmvd7cr"
-path="res://.godot/imported/forgrunn.png-1f1dac10e046c4c4f40490f5db122513.ctex"
+uid="uid://h2wejp1bjcua"
+path="res://.godot/imported/blad_id.png-235f9929705cdc4979e4b4e165366ba6.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/title/forgrunn.png"
-dest_files=["res://.godot/imported/forgrunn.png-1f1dac10e046c4c4f40490f5db122513.ctex"]
+source_file="res://assets/title/blad_id.png"
+dest_files=["res://.godot/imported/blad_id.png-235f9929705cdc4979e4b4e165366ba6.ctex"]
 
 [params]
 

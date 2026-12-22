@@ -6,6 +6,7 @@ uniform float band_h = 0.06;       // halv høyde
 uniform vec3 colour = vec3(0.86, 0.84, 0.86);
 uniform float strength = 0.32;
 uniform float speed = 0.006;
+uniform float amount = 1.0;         // tåka letter når sola kommer fram
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(41.3, 289.1))) * 17423.13);
@@ -34,8 +35,8 @@ void fragment() {
 	vec2 sp = SCREEN_UV;
 	float dy = (sp.y - band_y) / band_h;
 	float band = exp(-dy * dy * 2.5);
-	vec2 p = vec2(sp.x * 3.0 - TIME * speed * 8.0, sp.y * 14.0);
+	vec2 p = vec2(sp.x * 3.0 + TIME * speed * 8.0, sp.y * 14.0);
 	float n = fbm(p + vec2(fbm(p * 0.5 + TIME * speed), 0.0));
-	float a = band * smoothstep(0.35, 0.85, n) * strength;
+	float a = band * smoothstep(0.35, 0.85, n) * strength * amount;
 	COLOR = vec4(colour, a);
 }
