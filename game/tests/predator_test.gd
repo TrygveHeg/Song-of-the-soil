@@ -43,7 +43,7 @@ func _run() -> void:
 	for t in s.get_building_types():
 		ids[t["id"]] = t
 	assert(ids.has("ulvegrav") and ids["ulvegrav"]["wolf_trap"])
-	assert(view.BUILD_HELP.has("ulvegrav"))
+	assert(BuildCatalog.BUILD_HELP.has("ulvegrav"))
 	var pr: Dictionary = s.get_predators()
 	print("rovdyr i fjorddalen: ", pr)
 	assert(float(pr["wolf"]) >= 0.0 and float(pr["wolf"]) <= 1.0 and float(pr["bear"]) > 0.0)
@@ -64,7 +64,7 @@ func _run() -> void:
 	assert(absf(float(b["predator_guard"]) - 0.6) < 0.001)
 	assert(view.predator_line(b).ends_with("protection 60 %"))
 	# Hunden er en vare som kan kjøpes
-	assert(view.GOOD_NAMES["hund"] == "Herding dog")
+	assert(InfoText.GOOD_NAMES["hund"] == "Herding dog")
 	var found := false
 	for g in s.get_trade()["goods"]:
 		found = found or g["id"] == "hund"

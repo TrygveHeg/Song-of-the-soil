@@ -23,9 +23,9 @@ func _run() -> void:
 	for t in s.get_building_types():
 		ids[t["id"]] = t
 	assert(ids.has("urtebu") and ids["urtebu"]["healer"])
-	assert(view.BUILD_HELP.has("urtebu"))
+	assert(BuildCatalog.BUILD_HELP.has("urtebu"))
 	var found := false
-	for c in view.BUILD_CATEGORIES:
+	for c in BuildCatalog.BUILD_CATEGORIES:
 		found = found or "urtebu" in c[1]
 	assert(found)
 	# En syk person: personvinduet, blek figur og varsellinja

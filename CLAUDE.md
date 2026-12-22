@@ -57,7 +57,10 @@ game/          Godot-prosjektet (åpne game/project.godot)
   scripts/       scenarios.gd (mål og scenarier, M46), main_menu.gd, map_view.gd, valley_view.gd, people_data.gd (leser data/*.json),
                  save_game.gd (lagringsfiler i user://saves/, M7), ui_drag.gd (flyttbare vinduer), sound_player.gd (lyd, M41),
                  title_art.gd (tittelbildet bak hovedmenyen: lag, vær som skifter, tåke, røyk), title_leaves.gd (løvfallet der),
-                 buildings_layer.gd (tegner bygg, tomter, stabler, stokker, åker og ved, M4–M5)
+                 buildings_layer.gd (tegner bygg, tomter, stabler, stokker, åker og ved, M4–M5),
+                 build_planner.gd (byggelinja, plassering, byggeplan og vegger), build_catalog.gd (byggevalg og byggemeny),
+                 info_text.gd (tekstene i bygg- og personvinduet), stats_window.gd/stats_graph.gd/stats_bars.gd (statistikk)
+  scripts/windows/ side_window.gd (felles for vinduene) og log/life/priority/trade/ting/goals/book_window.gd
   data/          names.json, traits.json, genes.json, buildings.json (byggtyper, M4),
                  goods.json (varer, M5), shapes.json (grunnformer og spesialformer for kontinentkartet)
   shaders/       objects.gdshader – trær og steinblokker, people.gdshader – folk (grafikk 1),
@@ -681,6 +684,19 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   Byggvinduet: `UI/Building/VBox/{Header,Body/Inset/Text,Actions}`; knappene i `Actions` har fast plass. Byggeknapper
   har meta `type_id`/`category` (`BUILD_CATEGORIES`, `BUILD_HELP`); `show_build_category(k)`. Venstre vinduer dokkes med
   `_dock_left` og lukker hverandre (`_side_opened`). «Riv» går via `_ask_demolish` (dialog) → `_on_demolish`.
+  Oppdeling (des. 2026): `valley_view.gd` har `class_name ValleyView`. Det M-punktene over kaller `valley_view.x`, ligger nå slik:
+  byggelinja, plasseringen og planen i `view.planner` (`BuildPlanner`: `begin_placement`, `cancel_placement`, `place_at`,
+  `open_plan`, `confirm_plan`, `set_plan_option`, `plan_checks`, `walls`, `add_wall`, `_begin_mark`/`_end_mark`, `types`,
+  `show_build_category`; input via `mouse_button`/`mouse_moved`/`key`/`escape`/`process`); valgbitene `OPT_*`, `PLAN_OPTIONS`,
+  `UPGRADE_TIPS`, `BUILD_CATEGORIES`, `BUILD_HELP`, `option_label` i `BuildCatalog`; rene tekstfunksjoner (`home_lines`,
+  `mill_lines`, `weather_text`, `season_warnings`, `refit_line`, `GOOD_NAMES`, `ANIMAL_*`, `SKILL_NAMES` …) i `InfoText`.
+  Vinduene er `SideWindow`-er med `create(view)`, `set_open(on)` og `refresh()`: `log_panel` (`log_text`, `rows`),
+  `life_panel` (`show_life`, `show_graves`, `life_text`), `priority_panel` (`buttons`, `set_work_priority`), `trade_panel`
+  (`rows`, `set_trade`, `set_horse_order`, `TradeWindow.head_text`), `ting_panel` (`policy_buttons`, `holiday_checks`,
+  `heir_button`, `set_policy`, `TingWindow.ting_text`), `goals_panel` (`text`), `book_panel` (`book`, `tabs`, `export_book`).
+  `view.show_log/show_trade/show_ting/show_goals/show_priorities/show_book(on)` finnes fortsatt (tastene og testene).
+  Nye vinduer: lag en `SideWindow` i `scripts/windows/` og legg den til i `_make_windows`. `view.x` i en skriptklasse
+  sjekkes ikke av Godot ved kompilering – stavefeil viser seg først når koden kjøres.
 - Engelsk spilltekst (v0.75): kalenderen gir `season` "spring/summer/autumn/winter", året `kind` "good year/normal year/
   bad year", personen `sex` "man/woman", `class` "farmer/cottar", `state` "idle/…", dødsårsaker "hunger/cold/…"; regionene
   heter Fjordland/Lowlands/North Coast (også nøklene i genes.json `region_freq`). Grunnformer og spesialformer beholder

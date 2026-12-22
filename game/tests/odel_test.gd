@@ -45,7 +45,7 @@ func _run() -> void:
 		if t["id"] == "karstue":
 			kaar = t
 	assert(not kaar.is_empty() and kaar["retire_house"])
-	assert(view.BUILD_HELP.has("karstue"))
+	assert(BuildCatalog.BUILD_HELP.has("karstue"))
 	var o: Vector2i = s.get_origin()
 	var house := _make(view, "tommerhus", o + Vector2i(8, 0), 3, 3)
 	var cottage := _make(view, "karstue", o + Vector2i(-8, 0), 2, 3)

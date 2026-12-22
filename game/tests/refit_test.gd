@@ -57,7 +57,7 @@ func _run() -> void:
 	var opts: Array = s.get_refit_options(field)
 	var need := 0
 	for op in opts:
-		if int(op["bit"]) == view.OPT_FENCE:
+		if int(op["bit"]) == BuildCatalog.OPT_FENCE:
 			need = int(op["stone"])
 	s.debug_add_goods(3, need + 5)   # 3 = stein
 	pop.id_pressed.emit(pop.get_item_id(fence))
@@ -68,9 +68,9 @@ func _run() -> void:
 	assert("Being improved: Stone fence" in view.building_text.text)
 	for k in 40:
 		s.step(100)
-		if int(s.get_buildings()[field]["options"]) & view.OPT_FENCE:
+		if int(s.get_buildings()[field]["options"]) & BuildCatalog.OPT_FENCE:
 			break
-	assert(int(s.get_buildings()[field]["options"]) & view.OPT_FENCE)
+	assert(int(s.get_buildings()[field]["options"]) & BuildCatalog.OPT_FENCE)
 	view.select_building(field)
 	await process_frame
 	print(view.building_text.text)

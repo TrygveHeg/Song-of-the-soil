@@ -46,7 +46,7 @@ func _run() -> void:
 		if t["id"] == "bronn":
 			well_type = t
 	assert(not well_type.is_empty() and well_type["well"])
-	assert(view.BUILD_HELP.has("bronn"))
+	assert(BuildCatalog.BUILD_HELP.has("bronn"))
 	var o: Vector2i = s.get_origin()
 	var house := _make(view, "tommerhus", o + Vector2i(14, 0), 3, 3)
 	var hb: Dictionary = s.get_buildings()[house]

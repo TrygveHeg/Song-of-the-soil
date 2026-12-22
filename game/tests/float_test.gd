@@ -36,7 +36,7 @@ func _run() -> void:
 	await process_frame
 	assert(view.settle_at(Vector2i(500, 500)))
 	var s: SotsSettlement = view.settlement
-	assert(view.BUILD_HELP.has("lense"))
+	assert(BuildCatalog.BUILD_HELP.has("lense"))
 	var o: Vector2i = s.get_origin()
 	assert(s.get_place_reason("lense", o.x, o.y, 2, 2, PackedByteArray()) != "")
 	var riv := Vector2i(-1, -1)   # nærmeste fløtbare elverute

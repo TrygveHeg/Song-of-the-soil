@@ -45,9 +45,9 @@ func _run() -> void:
 	assert(ids.has("kolmile") and ids.has("tjarebrenneri"))
 	assert(ids["tjarebrenneri"]["pine"])
 	for k in ["kolmile", "tjarebrenneri"]:
-		assert(view.BUILD_HELP.has(k))
+		assert(BuildCatalog.BUILD_HELP.has(k))
 		var found := false
-		for c in view.BUILD_CATEGORIES:
+		for c in BuildCatalog.BUILD_CATEGORIES:
 			found = found or k in c[1]
 		assert(found)
 	var o: Vector2i = s.get_origin()
@@ -61,20 +61,20 @@ func _run() -> void:
 	var oven := _make(s, "blesterovn", o + Vector2i(-12, 0), 2, 2)
 	var ob: Dictionary = s.get_buildings()[oven]
 	assert(int(ob["mill_extra_n"]) == 2 and ob["mill_extra"] == "kull")
-	var lines: Array[String] = view.mill_lines(ob)
+	var lines: Array[String] = InfoText.mill_lines(ob)
 	print("blesterovn: ", lines)
 	assert("Charcoal inside: 0 (2 per batch)" in lines)
 	assert(s.get_buildings()[kiln]["mill_tended"])
 	# Tjærebredd tak: valget finnes for tømmerhuset, taket venter på tjære
 	var tar_opt := false
-	for row in view.PLAN_OPTIONS:
-		tar_opt = tar_opt or (row[0] == view.OPT_TAR)
+	for row in BuildCatalog.PLAN_OPTIONS:
+		tar_opt = tar_opt or (row[0] == BuildCatalog.OPT_TAR)
 	assert(tar_opt)
-	var house := _make(s, "tommerhus", o + Vector2i(0, 14), 3, 3, view.OPT_TAR)
+	var house := _make(s, "tommerhus", o + Vector2i(0, 14), 3, 3, BuildCatalog.OPT_TAR)
 	var hb: Dictionary = s.get_buildings()[house]
 	assert(int(hb["tar_need"]) == 1 and int(hb["tar"]) == 0)
 	view.buildings_layer.queue_redraw()
 	await process_frame
-	assert(view.GOOD_NAMES["kull"] == "Charcoal" and view.GOOD_NAMES["tjaere"] == "Tar")
+	assert(InfoText.GOOD_NAMES["kull"] == "Charcoal" and InfoText.GOOD_NAMES["tjaere"] == "Tar")
 	print("KULLTEST OK")
 	quit(0)

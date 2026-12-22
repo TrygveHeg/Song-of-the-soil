@@ -33,9 +33,9 @@ func _run() -> void:
 		if t["id"] == "hjell":
 			rack_type = t
 	assert(not rack_type.is_empty() and rack_type["fish_rack"])
-	assert(view.BUILD_HELP.has("hjell"))
+	assert(BuildCatalog.BUILD_HELP.has("hjell"))
 	var found := false
-	for c in view.BUILD_CATEGORIES:
+	for c in BuildCatalog.BUILD_CATEGORIES:
 		found = found or "hjell" in c[1]
 	assert(found)
 	# Skogen gir en grunn i planvinduet; åpen mark finnes et sted nær bygda
@@ -49,16 +49,16 @@ func _run() -> void:
 	s.debug_finish_building(id)
 	var b: Dictionary = s.get_buildings()[id]
 	assert(int(b["rack_capacity"]) == 40 and int(b["rack_fish"]) == 0)
-	assert("Empty" in view.stockfish_lines(b)[0])
+	assert("Empty" in InfoText.stockfish_lines(b)[0])
 	s.debug_set_fish_rack(id, 32, 45.0)
 	b = s.get_buildings()[id]
-	var lines: Array[String] = view.stockfish_lines(b)
+	var lines: Array[String] = InfoText.stockfish_lines(b)
 	print("hjell: ", lines)
 	assert(lines[0] == "32 fish hanging, 64 % dry, done in about 25 days")
 	view.buildings_layer.queue_redraw()
 	await process_frame
 	# Tørrfisk er en vare i handelen og har navn
-	assert(view.GOOD_NAMES["torrfisk"] == "Stockfish")
+	assert(InfoText.GOOD_NAMES["torrfisk"] == "Stockfish")
 	assert(s.get_stock_totals().has("torrfisk"))
 	print("TØRRFISKTEST OK")
 	quit(0)

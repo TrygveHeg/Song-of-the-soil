@@ -375,7 +375,7 @@ func _fill_work(s: SotsSettlement) -> void:
 	rows.append({"label": "Elders", "value": ov["elders"], "color": Color(0.75, 0.75, 0.75)})
 	bars["jobs"].set_rows(rows)
 	# Ferdighetene: snitt og beste blant de voksne
-	var names: Array = view.SKILL_NAMES if view != null else ["Wood", "Farm", "Build", "Craft", "Catch", "Stock"]
+	var names: Array = InfoText.SKILL_NAMES
 	var sums: Array = []
 	var best: Array = []
 	for k in names.size():
