@@ -349,6 +349,7 @@ void Settlement::spoil_day() {
 }
 
 void Settlement::new_day() {
+    thaw_valid_ = false;   // v0.98: nye hus og lagre kan flytte bygdas område uten is
     if (day_of_year() == 0) births_year_ = deaths_year_ = grain_spoiled_year_ = calves_year_ = cows_died_year_ = 0;
     if (day_of_year() == 0) moved_in_year_ = moved_out_year_ = 0;
     if (day_of_year() == 0) year_day();   // M18: før været og åkrene

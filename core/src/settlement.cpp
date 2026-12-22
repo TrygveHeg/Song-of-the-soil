@@ -217,25 +217,11 @@ void Settlement::relabel_regions() {
         if (old[i] == old_home && regions_[i] >= 0) ++share[regions_[i]];
     // v0.98: men først der bygda står – ferdige hus og lagre (ruta rett utenfor veggen). Når isen går, er det gamle
     // området begge breddene; den største biten kan være den andre siden, og da ble alle flyttet bort fra maten
-    std::vector<int> village(region_sizes_.size(), 0);
-    for (const Building& b : buildings_) {
-        if (b.state != BuildingState::Done || (types_[b.type].housing <= 0 && !is_store(b))) continue;
-        int found = -1;
-        for (int y = b.y - 1; y <= b.y + b.h && found < 0; ++y)
-            for (int x = b.x - 1; x <= b.x + b.w; ++x) {
-                if (!regions_.inside(x, y)) continue;
-                const bool ring = x < b.x || x >= b.x + b.w || y < b.y || y >= b.y + b.h;
-                if ((ring || b.covers(x, y)) && passable(x, y) && regions_(x, y) >= 0) { found = regions_(x, y); break; }
-            }
-        if (found >= 0 && share[found] > 0) ++village[found];
-    }
-    home_region_ = -1;
-    for (size_t r = 0; r < share.size(); ++r) {
-        if (share[r] <= 0) continue;
-        const bool better = home_region_ < 0 || village[r] > village[home_region_] ||
-                            (village[r] == village[home_region_] && share[r] > share[home_region_]);
-        if (better) home_region_ = static_cast<int>(r);
-    }
+    thaw_valid_ = false;
+    home_region_ = village_region(regions_, &share);
+    if (home_region_ < 0)   // ingen hus eller lagre: flest gamle ruter
+        for (size_t r = 0; r < share.size(); ++r)
+            if (share[r] > 0 && (home_region_ < 0 || share[r] > share[home_region_])) home_region_ = static_cast<int>(r);
     // Ingen gamle ruter igjen: nærmeste fremkommelige rute rundt opphavet
     const int rmax = std::max(cost_.w, cost_.h);
     for (int r = 0; r <= rmax && home_region_ < 0; ++r)
@@ -248,6 +234,30 @@ void Settlement::relabel_regions() {
     unreachable_tiles_.clear();
     for (Building& b : buildings_) b.unreachable_until = -1;
     rescue_agents();
+}
+
+int Settlement::village_region(const GridI& regs, const std::vector<int>* allowed) const {
+    int n = 0;
+    for (int v : regs.d) n = std::max(n, v + 1);
+    std::vector<int> village(n, 0);
+    for (const Building& b : buildings_) {
+        if (b.state != BuildingState::Done || (types_[b.type].housing <= 0 && !is_store(b))) continue;
+        int found = -1;   // ruta rett utenfor veggen (eller under et gåbart lager)
+        for (int y = b.y - 1; y <= b.y + b.h && found < 0; ++y)
+            for (int x = b.x - 1; x <= b.x + b.w; ++x) {
+                if (!regs.inside(x, y)) continue;
+                const bool ring = x < b.x || x >= b.x + b.w || y < b.y || y >= b.y + b.h;
+                if ((ring || b.covers(x, y)) && regs(x, y) >= 0) { found = regs(x, y); break; }
+            }
+        if (found >= 0 && (!allowed || (found < static_cast<int>(allowed->size()) && (*allowed)[found] > 0))) ++village[found];
+    }
+    int best = -1;
+    for (int r = 0; r < n; ++r) {
+        if (village[r] <= 0) continue;
+        const int ar = allowed ? (*allowed)[r] : 0, ab = best >= 0 && allowed ? (*allowed)[best] : 0;
+        if (best < 0 || village[r] > village[best] || (village[r] == village[best] && ar > ab)) best = r;
+    }
+    return best;
 }
 
 int Settlement::nearest_home_tile(int ax, int ay) const {

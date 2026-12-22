@@ -9960,6 +9960,13 @@ static void test_m57_winter_road() {
             if (ag.state != AgentState::Dead && s->debug_region_at(ag.x, ag.y) != after) ++moved;
         CHECK(moved == 0);
         std::printf("isgang på den minste bredden: hjemme i område %d, %d folk på feil side\n", after, moved);
+        // Tomt på den andre bredden nås bare over isen (advarselen i planen); uten is er alt som kan legges ut, nåbart
+        CHECK(s->reachable_after_thaw(30, 40, 2, 2));
+        s->debug_set_ice(true, 10);
+        CHECK(!s->reachable_after_thaw(30, 40, 2, 2));
+        CHECK(s->reachable_after_thaw(85, 40, 2, 2));
+        CHECK(s->reachable_after_thaw(63, 40, 2, 1));    // østbredden, rett ved isen
+        s->debug_set_ice(false, 0);
     }
     {
         // Usikker is kan ta liv (sjansen satt til 1 i testen)

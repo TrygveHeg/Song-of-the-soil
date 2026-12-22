@@ -649,7 +649,10 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   v0.98: `job_chopper` henter stokker fra bakken (`chop_ground_reach`) når ingen lager har tømmer: `FetchTimber` med
   `building` = -1 og `amount` = ruta (reservert i `ground_reserved_`). Husk feltrekkefølgen i `Job{kind, target, building,
   dest_building, ticks_left, stage, amount}`. GDScript: `ground_logs_warning(timber_room)` i `warnings_text`.
-  `relabel_regions` velger hjemmeområdet etter ferdige hus og lagre (så ruteandel); extension `debug_region_at`, `get_home_region`.
+  `relabel_regions` velger hjemmeområdet med `village_region(regs, allowed)` (ferdige hus og lagre, så ruteandel); extension
+  `debug_region_at`, `get_home_region`. `reachable_after_thaw(x, y, w, h)` (områdene uten is, mellomlagret i `thaw_regions_`,
+  nullstilt i `relabel_regions`/`new_day`) → `get_hazard` har `ice_only`, planlinja `ICE_ONLY_TEXT`.
+  Alle tester: `sh tools/test_all.sh [--quick] [--no-build]` (kjernen, 18 Godot-tester, balansesjekken; exit 1 ved feil).
   Balansebot: `--save=<mappe>` (lagring per bygd, `<seed>_<sted>.bin`), `--trace=<år>` (tall hver 20. dag), `--campstore=1`.
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
   `kat:<nøkkel>` (`CATEGORY_COLORS`, navnene fra `overlay_names(o)`). `OverlayStyle.material(o, navn)` og `fill_legend(legend, o, navn)`.

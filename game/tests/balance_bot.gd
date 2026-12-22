@@ -517,6 +517,7 @@ func _build(type: String, w: int, h: int, center := Vector2i(-1, -1)) -> bool:
 	var reach := 110 if type in ["fiskebu", "naust", "handelsbu", "kvernhus", "sagbruk", "steinbrudd", "tommerhogst"] else REACH
 	var best := Vector2i(-1, -1)
 	var best_score := -1e9
+	var ice: bool = s.get_weather().get("ice", false)   # v0.98: som spilleren som ser «Only reachable over the ice»
 	for r in range(5, reach, 2):
 		if best.x >= 0 and not field and not camp:
 			break
@@ -526,6 +527,8 @@ func _build(type: String, w: int, h: int, center := Vector2i(-1, -1)) -> bool:
 			var p: Vector2i = c0 + q - Vector2i(w / 2, h / 2)
 			var rect := Rect2i(p, Vector2i(w, h))
 			if _clash(rect) or not s.can_place(type, p.x, p.y, w, h):
+				continue
+			if ice and s.get_hazard(p.x, p.y, w, h).get("ice_only", false):
 				continue
 			if safe:
 				var hz := s.get_hazard(p.x, p.y, w, h)

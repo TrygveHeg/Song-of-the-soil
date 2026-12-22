@@ -61,6 +61,34 @@ void Settlement::apply_ice() {
     }
 }
 
+// v0.98: områdene slik de blir når isen går (bygg og ferdige broer som i apply_ice), og bygdas område der. Om vinteren
+// kan man legge ut bygg på den andre bredden; planen advarer når tomta bare nås over isen
+bool Settlement::reachable_after_thaw(int x, int y, int w, int h) const {
+    if (!ice_) return true;
+    if (!thaw_valid_) {
+        GridF c = cost_;
+        const int N = v_->w * v_->h;
+        for (int i = 0; i < N; ++i) {
+            if (!iced_water(i) && v_->ground[i] != kGBog) continue;
+            if (occupied_[i] >= 0) {
+                const Building& b = buildings_[occupied_[i]];
+                const BuildingType& t = types_[b.type];
+                if (!t.walkable && !(t.bridge && b.state == BuildingState::Site)) continue;
+            }
+            c[i] = tile_cost(*v_, objects_, static_cast<size_t>(i), p_.cost);
+        }
+        thaw_regions_ = label_regions(c);
+        thaw_home_ = village_region(thaw_regions_, nullptr);
+        if (thaw_home_ < 0 && thaw_regions_.inside(ox_, oy_)) thaw_home_ = thaw_regions_(ox_, oy_);
+        thaw_valid_ = true;
+    }
+    if (thaw_home_ < 0) return true;
+    for (int yy = y - 1; yy <= y + h; ++yy)   // tomta eller ruta rett utenfor den
+        for (int xx = x - 1; xx <= x + w; ++xx)
+            if (thaw_regions_.inside(xx, yy) && thaw_regions_(xx, yy) == thaw_home_) return true;
+    return false;
+}
+
 void Settlement::ice_day() {
     const float t = temperature();
     cold_streak_ = t <= p_.ice_freeze_temp ? cold_streak_ + 1 : 0;

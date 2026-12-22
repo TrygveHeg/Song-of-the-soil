@@ -1740,6 +1740,7 @@ Dictionary SotsSettlement::get_hazard(int x, int y, int w, int h) const {
     d["slide"] = hz.slide;
     d["rock"] = hz.rock;
     d["fire_near"] = ready() ? sim_->fire_risk_near(x, y, w, h) : 0;   // M47: brennbare bygg innen 3 ruter
+    d["ice_only"] = ready() && !sim_->reachable_after_thaw(x, y, w, h);   // v0.98: bare over isen
     return d;
 }
 

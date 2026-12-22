@@ -1931,11 +1931,17 @@ func plan_lines() -> Array[String]:
 	var hz := hazard_text(hzd)
 	if hz != "":
 		lines.append(hz)
+	if hzd.get("ice_only", false):   # v0.98
+		lines.append(ICE_ONLY_TEXT)
 	var near := int(hzd.get("fire_near", 0))   # M47
 	if near > 0 and _types.has(_placing) and int(_types[_placing].get("cost_timber", 0)) > 0:
 		lines.append("Fire risk: %d wooden %s within 3 tiles – consider more distance, a well or stone walls" % [
 			near, "building" if near == 1 else "buildings"])
 	return lines
+
+
+## v0.98: tomta nås bare over isen (planvinduet og varselet når man legger ut)
+const ICE_ONLY_TEXT := "Only reachable over the ice – after the thaw no one can get there. Build a bridge first"
 
 
 # ---- v0.68: tomt med vegger -------------------------------------------------------------------

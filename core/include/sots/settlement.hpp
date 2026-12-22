@@ -826,6 +826,10 @@ public:
     // M13: merker alle områder på nytt (bro ferdig eller borte), finner bygdas område fra opphavet og nullstiller
     // «kan ikke nås»-merkene
     void relabel_regions();
+    // v0.98: området i regs der flest ferdige hus og lagre står (bare blant områdene med allowed[r] > 0, om gitt); -1 = ingen
+    int village_region(const GridI& regs, const std::vector<int>* allowed) const;
+    // v0.98: kan tomta nås når isen er borte? Sann uten is. Bare visning (advarsel i planen, balanseboten)
+    bool reachable_after_thaw(int x, int y, int w, int h) const;
     void rescue_agents();   // M13: levende utenfor bygdas område flyttes til nærmeste rute i det, jobben slippes
     const GridI& regions() const { return regions_; }
     const std::vector<BuildingType>& building_types() const { return types_; }
@@ -1456,6 +1460,9 @@ private:
     std::vector<uint8_t> explore_blocked_;   // M22: celler uten vei hit (avledet, lagres ikke; tømmes ved ny merking)
     GridF cost_;
     GridI regions_;
+    mutable GridI thaw_regions_;       // v0.98: områdene uten isen (avledet, mellomlagret; bare når isen ligger)
+    mutable int thaw_home_ = -1;
+    mutable bool thaw_valid_ = false;
     std::unique_ptr<Pathfinder> pf_;
     float min_cost_ = 1.f;           // laveste kost ved start (heuristikken i veisøket)
     std::vector<BuildingType> types_;
