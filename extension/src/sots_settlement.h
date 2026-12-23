@@ -153,6 +153,7 @@ public:
     void remove_road(int x, int y, int w, int h);           // kommando
     PackedInt32Array get_road_plan() const;
     PackedByteArray get_vehicles() const;                   // per person: 0 ingen, 1 kløvhest, 2 vogn
+    godot::Vector2i get_market_exit() const;
     void set_trade_partner(int link);                       // indeks i get_trade().partners
     void debug_set_track(int x, int y, int level);
     void set_float_logs(int id, bool on);                   // M56: hogsten fløter tømmeret (kommando)

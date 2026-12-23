@@ -19,7 +19,7 @@ import numpy as np
 CELL = 64
 METERS = 3.0
 COLS = ["tommer", "ved", "korn", "stein", "hoy", "ost", "fisk", "ku", "mel", "bord", "myrmalm", "jern", "kjott", "lin", "klaer", "ull", "sau",
-        "skinn", "geit", "gris", "hest", "glass", "ovn", "slamaskin", "poteter", "torrfisk", "kull", "tjaere", "hund"]   # M35, M42, M45, M48, M49, M52
+        "skinn", "geit", "gris", "hest", "glass", "ovn", "slamaskin", "poteter", "torrfisk", "kull", "tjaere", "hund", "vogn", "klovsal"]   # M35, M42, M45, M48, M49, M52, M61
 ROWS = 4
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -770,6 +770,51 @@ def dog(level, rng):
         tail.data.materials.append(mat("hund%d" % i, dark, light, 25.0, 0.6))
 
 
+def box(x, y, z, sx, sy, sz, m, rot=(0, 0, 0)):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(x, y, z))
+    o = bpy.context.active_object
+    o.scale = (sx, sy, sz)
+    o.rotation_euler = rot
+    o.data.materials.append(m)
+    return o
+
+
+def cart(level, rng):
+    """Vogn (M61) sett ovenfra, mot øst: plan av bord med karmer, to jernbeslåtte hjul og drag framover"""
+    tone = [0.0, 0.05, -0.04, 0.02][level]
+    wood = mat("vogn%d" % level, (0.40 + tone, 0.27 + tone, 0.14 + tone), (0.60 + tone, 0.43 + tone, 0.25 + tone), 14.0, 0.5)
+    dark = mat("vognkarm%d" % level, (0.24, 0.15, 0.08), (0.36, 0.24, 0.13), 12.0, 0.5)
+    iron_m = mat("beslag", (0.10, 0.10, 0.11), (0.20, 0.20, 0.21), 20.0, 0.3, 0.5)
+    for i in range(5):
+        box(-0.35, -0.48 + i * 0.24, 0.62, 1.7, 0.21, 0.06, wood)
+    for s in (-1, 1):
+        box(-0.35, s * 0.62, 0.76, 1.75, 0.07, 0.26, dark)
+        box(0.85, s * 0.36, 0.6, 1.1, 0.07, 0.07, dark)   # dragene
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.5, minor_radius=0.055, location=(-0.4, s * 0.78, 0.5), rotation=(math.pi / 2, 0, 0))
+        bpy.context.active_object.data.materials.append(iron_m)
+        for k in range(4):
+            box(-0.4, s * 0.78, 0.5, 0.95, 0.05, 0.05, dark, (0, k * math.pi / 4, 0))
+    box(-1.2, 0, 0.76, 0.07, 1.25, 0.26, dark)
+    box(0.5, 0, 0.76, 0.07, 1.25, 0.26, dark)
+
+
+def pack_saddle(level, rng):
+    """Kløvsal (M61): tresal med skinnpute og to kurver, 1–4 saler"""
+    spots = [[(0, 0)], [(-0.5, 0), (0.5, 0)], [(-0.5, 0.5), (0.5, 0.5), (0, -0.5)], [(-0.5, 0.5), (0.5, 0.5), (-0.5, -0.5), (0.5, -0.5)]][level]
+    leather = mat("skinnpute", (0.30, 0.17, 0.09), (0.44, 0.27, 0.15), 10.0, 0.4)
+    wood = mat("saltre", (0.52, 0.38, 0.22), (0.68, 0.52, 0.32), 14.0, 0.4)
+    wicker = mat("kurv", (0.40, 0.30, 0.17), (0.58, 0.45, 0.27), 9.0, 0.5)
+    for (x, y) in spots:
+        box(x, y, 0.2, 0.5, 0.36, 0.2, leather)
+        for dx in (-0.16, 0.16):
+            box(x + dx, y, 0.36, 0.06, 0.5, 0.08, wood)
+        for s in (-1, 1):
+            bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.15, depth=0.26, location=(x, y + s * 0.3, 0.2))
+            o = bpy.context.active_object
+            o.scale = (1.35, 0.85, 1)
+            o.data.materials.append(wicker)
+
+
 BUILD = {"tommer": timber, "ved": firewood, "korn": sacks, "stein": stones, "hoy": hay, "ost": cheese, "fisk": fish,
          "ku": cow, "mel": lambda level, rng: sacks(level, rng, True), "bord": planks, "myrmalm": ore, "jern": iron, "kjott": meat,
          "lin": flax, "klaer": clothes, "ull": wool, "sau": sheep,
@@ -778,7 +823,8 @@ BUILD = {"tommer": timber, "ved": firewood, "korn": sacks, "stein": stones, "hoy
          "poteter": potatoes,   # M45
          "torrfisk": stockfish,   # M48
          "kull": charcoal, "tjaere": tar,   # M49
-         "hund": dog}   # M52
+         "hund": dog,   # M52
+         "vogn": cart, "klovsal": pack_saddle}   # M61
 
 
 def clear_models():

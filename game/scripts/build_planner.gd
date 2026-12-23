@@ -28,6 +28,7 @@ var _wall_to := Vector2i.ZERO
 var _rect_mark := false            # Shift (eller typer uten form): tomta merkes som rektangel
 var _plan_mask := PackedByteArray()   # tomtas form i planen (tom = hele rektangelet)
 var _plan_extends := -1            # v0.69: planen er et påbygg til dette bygget (-1 = eget bygg)
+const ROAD_CATEGORY := 3           # M61: «Travel and protection»
 const WALL_MAX := 40               # lengste vegg i ruter
 ## v0.98: tomta nås bare over isen (planvinduet)
 const ICE_ONLY_TEXT := "Only reachable over the ice – after the thaw no one can get there. Build a bridge first"
@@ -142,6 +143,18 @@ func _build_menu() -> void:
 		b.set_meta("category", BuildCatalog.category_of(id))
 		b.pressed.connect(func(): begin_placement(id))
 		view.build_menu.add_child(b)
+	for t in [["road", "Road\nonly work", "Drag from where the road starts to where it ends. People walk twice as fast on a road, and carts need one. A road over a river needs a bridge first."],
+			["remove", "Remove road\n ", "Drag over a road, or a planned road, to remove it."]]:   # M61
+		var b := Button.new()
+		b.text = t[1]
+		b.tooltip_text = t[2]
+		b.add_theme_font_size_override("font_size", 13)
+		b.custom_minimum_size = Vector2(158, 52)
+		b.focus_mode = Control.FOCUS_NONE
+		b.set_meta("tool", t[0])
+		b.set_meta("category", ROAD_CATEGORY)
+		b.pressed.connect(func(): view.road_tool.begin(t[0]))
+		view.build_menu.add_child(b)
 	view.build_bar.visible = true
 	show_build_category(_build_category)
 
@@ -161,12 +174,13 @@ func refresh_build_availability() -> void:
 		return
 	for b in view.build_menu.get_children():
 		b.visible = int(b.get_meta("category", 0)) == _build_category and \
-			view.settlement.is_type_available(String(b.get_meta("type_id", "")))
+			(b.has_meta("tool") or view.settlement.is_type_available(String(b.get_meta("type_id", ""))))
 
 
 func begin_placement(type_id: String) -> void:
 	if view.settlement == null or not types.has(type_id):
 		return
+	view.road_tool.cancel()   # M61
 	_placing = type_id
 	var t: Dictionary = types[type_id]
 	_place_w = t["w"]

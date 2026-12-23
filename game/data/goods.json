@@ -23,5 +23,7 @@
 	{"id": "torrfisk", "name": "Stockfish", "weight": 1, "carry": 6, "value": 8},
 	{"id": "kull", "name": "Charcoal", "weight": 1, "carry": 6, "value": 1.5},
 	{"id": "tjaere", "name": "Tar", "weight": 2, "carry": 2, "value": 7},
-	{"id": "hund", "name": "Herding dog", "weight": 4, "carry": 1, "value": 15}
+	{"id": "hund", "name": "Herding dog", "weight": 4, "carry": 1, "value": 15},
+	{"id": "vogn", "name": "Cart", "weight": 8, "carry": 1, "value": 40},
+	{"id": "klovsal", "name": "Pack saddle", "weight": 2, "carry": 1, "value": 15}
 ]

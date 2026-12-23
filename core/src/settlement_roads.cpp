@@ -130,8 +130,26 @@ std::vector<int> Settlement::road_route(int ax, int ay, int bx, int by) const {
             }
             c(x - x0, y - y0) = v;
         }
+    // Endene på et bygg (eller vann) flyttes til nærmeste rute det går an å legge vei på: folk drar gjerne fra lageret
+    const auto snap = [&](int& x, int& y) {
+        const int sx = x, sy = y;
+        for (int r = 0; r <= p_.road_snap; ++r) {
+            int best = -1;
+            for (int dy = -r; dy <= r; ++dy)
+                for (int dx = -r; dx <= r; ++dx) {
+                    if (std::max(std::abs(dx), std::abs(dy)) != r || !c.inside(sx + dx, sy + dy)) continue;
+                    if (c(sx + dx, sy + dy) >= kImpassable) continue;
+                    const int d = dx * dx + dy * dy;
+                    if (best < 0 || d < best) { best = d; x = sx + dx; y = sy + dy; }
+                }
+            if (best >= 0) return true;
+        }
+        return false;
+    };
+    ax -= x0; ay -= y0; bx -= x0; by -= y0;
+    if (!snap(ax, ay) || !snap(bx, by)) return out;
     Pathfinder pf(c, 0.4f);
-    pf.begin(ax - x0, ay - y0, bx - x0, by - y0, static_cast<int>(c.size()));
+    pf.begin(ax, ay, bx, by, static_cast<int>(c.size()));
     int budget = static_cast<int>(c.size()) + 1;
     if (pf.run(budget) != Pathfinder::Status::Found) return out;
     for (int k : pf.path()) out.push_back((k / c.w + y0) * cost_.w + k % c.w + x0);

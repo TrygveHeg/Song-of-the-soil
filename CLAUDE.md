@@ -43,7 +43,9 @@ core/          Ren C++17, ingen Godot-avhengighet. All simulering og kartgenerer
                  settlement_refit.cpp (ombygging av ferdige bygg, v0.86), settlement_holiday.cpp (høytider, M55),
                  settlement_float.cpp (fløting og lense, M56), settlement_ice.cpp (vintervei: is og slede, M57),
                  looks.cpp (utseendegener og `look`, M58), settlement_forest.cpp (skogen vokser igjen, v0.95),
-                 settlement_ending.cpp (slutten, ettermælet og katastrofen, M59)
+                 settlement_ending.cpp (slutten, ettermælet og katastrofen, M59),
+                 towns.cpp (tettsteder, landeveier og skipsleder på kontinentet, M62), settlement_roads.cpp (stier, veier, kløv og vogn, M60–M61),
+                 settlement_market.cpp (handelsturer over land, M62)
   tools/         mapgen_cli.cpp – genererer kart fra kommandolinjen og skriver PPM-bilder
   tests/         test_core.cpp (kart) og test_sim.cpp (M3–M18) – enkle tester uten rammeverk (ctest)
 extension/     GDExtension: tynt lag mellom core og Godot
@@ -92,6 +94,8 @@ game/          Godot-prosjektet (åpne game/project.godot)
                  ice_test.gd – is i værlinja og terrengshaderen (M57), headless
                  portrait_test.gd – portrett, beskrivelse, slektstre, merker, logg, gravplass og bok (M58), headless
                  ending_test.gd – valg av slutt, «Dark Times Ahead», ettermælet og pausemenyen (M59), headless
+                 roads_test.gd – veiverktøyet, stier i bakkeshaderen, vogn og kløvsal (M60–M61), headless
+                 towns_test.gd – tettsteder på kartet og valg av handelspartner (M62), headless
 prototype/     mapgen.py – Python-referanse for kartgeneratoren (fasit for formlene)
 tools/
   blender/       build_people.py (folkeatlas), build_ui.py (vindusramme og knapper),
@@ -197,6 +201,9 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M57 (vintervei): ferdig – is på innsjøer, små elver og myr, usikker is, isgang, slede med hest. M46–M57 er ferdige.
 - M58 (ansikter fra gener): ferdig – portrett med beskrivelse i personvinduet (levende), stort portrett, slektstre, spor av livet, kartfigurens farger, portretter i hendelseslogg, gravplass og bygdebok. Uten malefilter (Trygves valg). Se `docs/SPEK-ANSIKTER.md`.
 - M59 (slutten og katastrofen): ferdig – valg av slutt i startmenyen, ettermælet med poeng og portretter, scenariet «Dark Times Ahead» med en skjult, stor katastrofe.
+- M60 (stier): ferdig – folk sliter bakken, stien blir billigere å gå på og folk følger den.
+- M61 (veier, kløv og vogn): ferdig – veiverktøyet, dobbel gangfart, kløvsal (2 ×) og vogn (5 × langs vei) med hest, salmaker og vognmaker.
+- M62 (handelssteder): ferdig – tettsteder, landeveier og dampskipsleder på kontinentet, handelsturer over land, tjenester.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -678,7 +685,21 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   tekst), `set_ending_mode`, `keep_playing`, `get_legacy`, `get_disaster` ({} før den kom). GDScript: `EndingWindow` (er `UI/GameOver`;
   `open(state)`, `fact_rows`, `highlights_text`, `first_and_last`), `valley_view.ending`/`show_ending`/`_check_ending`/`_ending_seen`,
   pauseknappen `EndHere`, `main_menu.ending_pick`/`chosen_ending()`/`ENDINGS`, `map_view.ending`, scenariet `morke_tider`, `VillageBook.K_DISASTER`.
-  Alle tester: `sh tools/test_all.sh [--quick] [--no-build]` (kjernen, 18 Godot-tester, balansesjekken; exit 1 ved feil).
+  M60–M61: `settlement_roads.cpp` – `track_` (0/1 tråkk/2 sti/3 vei, `kTrackRoad`), slitasjen (`tread_wear`, `wear_decay`), kostnaden glir
+  fra × 1 til × 0,7 (`SettlementParams::tracks`, av i tidsfølsomme tester). Bruk alltid `tile_cost_now(i)`. `road_route` (A*, `road_max`,
+  endene flyttes høyst `road_snap` ruter fra bygg), `command_build_road/remove_road`, `road_plan()`, `JobKind::BuildRoad` under
+  `WorkKind::Build`. Kjøretøy: `Job::vehicle` (1 kløv, 2 vogn), `haul_for`, `horses_free`, `vehicles_in_use`, `cart_reach`. `Good::Cart`/
+  `PackSaddle` (`vogn`/`klovsal`, `kGoodCount` 27); typene `vognmaker` nr. 46 og `salmaker` nr. 47 stopper ved én per hest.
+  M62: `towns.cpp` – `World::towns/roads/lanes` fra egen generator, `town_links` → `Valley::links` (`TownLink`), `Valley::road`.
+  `settlement_market.cpp` – `JobKind::Market`, `trade_partner(sjø)`, `market_exit_tile`, `market_road`, `market_capacity`, `market_days`,
+  `town_services`. Hendelser 69 `RoadDone`, 70 `MarketTrip` (bare den første av hvert slag i krøniken); `MoodReason::News` 19. Extension:
+  `SotsWorld.get_towns/get_roads/get_sea_lanes/town_at`, `SotsValley.get_road_image`, `SotsSettlement.get_track_image/take_track_changes/
+  get_track/get_road_route/get_road_work/build_road/remove_road/get_road_plan/get_vehicles/get_market_exit/set_trade_partner/debug_set_track`,
+  `get_trade()` har `partners`, `land_post`, `trip_*`. GDScript: `view.road_tool` (`RoadTool`: `begin("road"/"remove")`, `press`, `release`,
+  `cancel`), byggeknapper med meta `tool` har ikke `type_id`, `set_track_image`/`_apply_track_changes` → `track_map` i `terrain.gdshader`,
+  `_draw_team` (hest og vogn), `BuildingsLayer.GOOD_ITEMS`/`item_of_good` (`Item.CART/PACK_SADDLE`, kolonne 29–30), `TradeWindow.partner_rows`/
+  `choose_partner`, `map_view.town_panel`/`show_town`/`town_at_point`. Tettstedets dal kan ikke bosettes. Lagringsformat 59.
+  Alle tester: `sh tools/test_all.sh [--quick] [--no-build]` (kjernen, 20 Godot-tester, balansesjekken; exit 1 ved feil).
   Balansebot: `--save=<mappe>` (lagring per bygd, `<seed>_<sted>.bin`), `--trace=<år>` (tall hver 20. dag), `--campstore=1`.
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
   `kat:<nøkkel>` (`CATEGORY_COLORS`, navnene fra `overlay_names(o)`). `OverlayStyle.material(o, navn)` og `fill_legend(legend, o, navn)`.

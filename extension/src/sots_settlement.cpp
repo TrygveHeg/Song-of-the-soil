@@ -157,6 +157,7 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("remove_road", "x", "y", "w", "h"), &SotsSettlement::remove_road);
     ClassDB::bind_method(D_METHOD("get_road_plan"), &SotsSettlement::get_road_plan);
     ClassDB::bind_method(D_METHOD("get_vehicles"), &SotsSettlement::get_vehicles);
+    ClassDB::bind_method(D_METHOD("get_market_exit"), &SotsSettlement::get_market_exit);   // M62
     ClassDB::bind_method(D_METHOD("set_trade_partner", "link"), &SotsSettlement::set_trade_partner);   // M62
     ClassDB::bind_method(D_METHOD("debug_set_track", "x", "y", "level"), &SotsSettlement::debug_set_track);
     ClassDB::bind_method(D_METHOD("set_float_logs", "id", "on"), &SotsSettlement::set_float_logs);   // M56
@@ -1145,6 +1146,12 @@ PackedByteArray SotsSettlement::get_vehicles() const {
     PackedByteArray a;
     if (ready()) for (const auto& ag : sim_->agents()) a.push_back(ag.job.vehicle);
     return a;
+}
+
+// Ruta på dalkanten der veien til det valgte tettstedet går ut, (-1, -1) uten et slikt sted
+Vector2i SotsSettlement::get_market_exit() const {
+    const int t = ready() ? sim_->market_exit_tile() : -1;
+    return t < 0 ? Vector2i(-1, -1) : Vector2i(t % sim_->valley().w, t / sim_->valley().w);
 }
 
 void SotsSettlement::set_trade_partner(int link) { if (ready()) sim_->command_set_partner(link); }

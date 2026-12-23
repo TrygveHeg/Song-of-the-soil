@@ -5,7 +5,7 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 
 ## Hvor ting ligger
 - **Kode:** https://github.com/TrygveHeg/Song-of-the-soil (gren `main`)
-- **Design:** `docs/designdokument.md` (v1.00). Hovedkopien ligger i claude.ai-prosjektet.
+- **Design:** `docs/designdokument.md` (v1.01). Hovedkopien ligger i claude.ai-prosjektet.
 - **Python-prototype av kontinentgeneratoren:** `prototype/mapgen.py`
 - **Arbeidsliste:** `docs/PORTING.md`. **Kontekst for Claude Code:** `CLAUDE.md`
 
@@ -313,6 +313,14 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 - Lagringer med annen versjon avvises (ingen konvertering); kontinentkartets visning lagres ikke.
 - Balansen sjekkes med balansebot-en (v0.96): `godot --headless --path game --script res://tests/balance_bot.gd -- --seeds=42,7,2026 --years=12 --check=1` (24 bygder, tre seeds, exit 1 når kravene ikke holder); juster ellers etter spilling.
 - Plassholdergrafikk som gjenstår: hesjer, broer, voller og gravplassen tegnes fortsatt med `_draw`.
+
+## Stier, veier og tettsteder (M60–M62, v1.01)
+- **Stier:** folk sliter bakken der de går, stien blir lettere å gå på og trekker til seg flere; den gror igjen når den ikke brukes.
+- **Veier:** «Road» under «Travel and protection»: dra fra A til B, arbeidsfolk bygger. Dobbel gangfart. «Remove road» fjerner.
+- **Kløvsal og vogn:** med hest bærer folk 2 × og 5 × så mye (vogna bare langs vei). Bygg: salmaker og vognmaker.
+- **Tettsteder:** rundt 30 per kontinent med landeveier og dampskipsleder. Handel med dampskip fra handelsbua ved sjøen, eller egne
+  turer fra en handelsbu ved en vei i innlandet; tettstedet velges i handelsvinduet. Tjenester: lege, postkontor, sorenskriver, bank.
+- Lagringsformat 59 (eldre lastes; veiene i dalen legges på ledige ruter).
 
 ## Grensesnitt som nybygger-arbeidet (M3) kan bygge på
 - Dalen (`sots::Valley`, i Godot `SotsValley`): `height_m`, `slope`, `ground` (hav, innsjø, elv,

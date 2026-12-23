@@ -10,6 +10,7 @@ var _grid: GridContainer
 var _head: Label
 var _horse_label: Label
 var _horse_spin: SpinBox
+var partner_rows := {}        # M62: true (sjø) / false (land) → {row, pick: OptionButton, info: Label, links: [indeks]}
 
 
 static func create(owner_view: Node) -> TradeWindow:
@@ -17,8 +18,24 @@ static func create(owner_view: Node) -> TradeWindow:
 	var box := w.make_box(owner_view, 640.0, "Trade with the neighbouring land")
 	w._head = wrap_label(13)
 	box.add_child(w._head)
+	for sea in [true, false]:   # M62: tettstedet bygda handler med til sjøs og til lands
+		var row := HBoxContainer.new()
+		var l := Label.new()
+		l.text = "By sea:" if sea else "By road:"
+		l.custom_minimum_size = Vector2(70, 0)
+		row.add_child(l)
+		var pick := OptionButton.new()
+		pick.focus_mode = Control.FOCUS_NONE
+		pick.custom_minimum_size = Vector2(170, 0)
+		pick.item_selected.connect(func(i): w.choose_partner(sea, i))
+		row.add_child(pick)
+		var about := wrap_label(12)
+		about.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(about)
+		box.add_child(row)
+		w.partner_rows[sea] = {"row": row, "pick": pick, "info": about, "links": []}
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 380)
+	scroll.custom_minimum_size = Vector2(0, 330)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	box.add_child(scroll)
 	w._grid = GridContainer.new()
@@ -44,21 +61,69 @@ static func create(owner_view: Node) -> TradeWindow:
 ## M39: «Kjøpmannen kommer dag 110 (om 12 dager)» osv.
 static func head_text(t: Dictionary, today: int) -> String:
 	var lines: Array[String] = []
+	var sea := _chosen(t, true)
+	var land := _chosen(t, false)
 	if int(t.get("post", -1)) < 0:
-		lines.append("Build a trading post by the sea, and the merchant will come in summer (days 90–300).")
-	else:
+		if land.is_empty() and sea.is_empty():
+			lines.append("Build a trading post by the sea, and the merchant will come in summer (days 90–300).")
+		if not sea.is_empty():
+			lines.append("Build a trading post by the sea, and the steamship from %s will call in summer (days 90–300)." % sea["name"])
+		if not land.is_empty():
+			lines.append("%s a trading post beside a road, and your people can take goods to %s." % ["Or build" if not sea.is_empty() else "Build", land["name"]])
+	if int(t.get("land_post", -1)) >= 0 and not land.is_empty():   # M62
+		lines.append(trip_text(t, land["name"]))
+	if int(t.get("post", -1)) >= 0 and int(t.get("sea_post", t.get("post", -1))) >= 0:
 		var next := int(t["next_day"])
-		lines.append("The merchant comes on day %d (in %d days) and trades up to %d goods each way." % [
-			next + 1, posmod(next - today, 365), int(t["capacity"])])
+		lines.append("%s comes on day %d (in %d days) and trades up to %d goods each way." % [
+			"The merchant" if sea.is_empty() else "The steamship from %s" % sea["name"], next + 1, posmod(next - today, 365), int(t["capacity"])])
 	lines.append("Relations with the neighbouring land: %d of 100 – money: %.1f coins – visits: %d" % [
 		roundi(float(t["relation"])), float(t["credit"]), int(t["visits"])])
 	lines.append("Sell: everything above the level. Buy: up to the level, as far as the money goes. Glass, stoves and mowers are not made in the settlement.")
 	return "\n".join(lines)
 
 
+static func _chosen(t: Dictionary, by_sea: bool) -> Dictionary:
+	for p in t.get("partners", []):
+		if p["sea"] == by_sea and p["chosen"]:
+			return p
+	return {}
+
+
+## M62: reisen til tettstedet over land
+static func trip_text(t: Dictionary, town: String) -> String:
+	var team: Array[String] = []
+	for k in [["trip_carts", "cart", "carts"], ["trip_packs", "pack horse", "pack horses"]]:
+		var n := int(t.get(k[0], 0))
+		if n > 0:
+			team.append("%d %s" % [n, k[1] if n == 1 else k[2]])
+	var s := ""
+	if int(t.get("traveller", -1)) >= 0:
+		s = "Someone is on the way to or from %s now." % town
+	else:
+		var wait := int(t.get("trip_in", 0))
+		s = "The next trip to %s can leave %s, with room for %d goods (%s). They are away for about %d days." % [town,
+			"now" if wait <= 0 else "in %d days" % wait, int(t.get("trip_capacity", 0)),
+			", ".join(team) if not team.is_empty() else "on foot", int(t.get("trip_days", 0))]
+	if not t.get("trip_road", false):
+		s += " Build a road from the trading post to the sign at the edge of the valley («Road to %s») to use carts." % town
+	return s
+
+
+## M62: «35 km, market village. Wants fish, wool. Has plenty of grain. Doctor, post office.»
+static func partner_text(p: Dictionary) -> String:
+	var s := "%d km, %s%s." % [roundi(float(p["km"])), p["kind"], ", road all the way" if p.get("road", false) else ""]
+	if not p["wants"].is_empty():
+		s += " Pays well for %s." % ", ".join(p["wants"]).to_lower()
+	if not p["makes"].is_empty():
+		s += " Sells %s cheaply." % ", ".join(p["makes"]).to_lower()
+	if not p["services"].is_empty():
+		s += " Has a %s." % ", ".join(p["services"])
+	return s
+
+
 ## M42: «Hester bestilt: …»
 static func horse_order_text(t: Dictionary) -> String:
-	var s := "Horses ordered: %d (%.0f coins each, coming with the merchant)" % [int(t.get("horse_order", 0)), float(t.get("horse_price", 0.0))]
+	var s := "Horses ordered: %d (%.0f coins each, coming with the next trade)" % [int(t.get("horse_order", 0)), float(t.get("horse_price", 0.0))]
 	if not t.get("has_stall", false):
 		s += " – build a stable first"
 	return s
@@ -70,13 +135,15 @@ func refresh() -> void:
 	if rows.is_empty():
 		_make_rows(t)
 	_head.text = head_text(t, int(s.get_calendar()["day"]))
+	_refresh_partners(t)
 	_horse_label.text = horse_order_text(t)
 	if not _horse_spin.get_line_edit().has_focus():
 		_horse_spin.set_value_no_signal(int(t.get("horse_order", 0)))
 	for g in t["goods"]:
 		var row: Dictionary = rows[int(g["index"])]
 		row["stock"].text = str(g["stock"])
-		row["price"].text = "%.1f / %.1f" % [float(g["sell"]), float(g["buy"])]
+		row["price"].text = "%.1f / %.1f%s" % [float(g["sell"]), float(g["buy"]),
+			"  wanted" if g.get("wanted", false) else ("  plenty" if g.get("plenty", false) else "")]
 		if not row["level"].get_line_edit().has_focus():
 			row["level"].set_value_no_signal(int(g["level"]))
 		show_choice(row["mode"], int(g["mode"]))
@@ -115,6 +182,34 @@ func _make_rows(t: Dictionary) -> void:
 		var price := Label.new()
 		_grid.add_child(price)
 		rows[k] = {"mode": modes, "level": level, "stock": stock, "price": price}
+
+
+func _refresh_partners(t: Dictionary) -> void:
+	for sea in partner_rows:
+		var r: Dictionary = partner_rows[sea]
+		var links: Array = []
+		var names: Array = []
+		for p in t.get("partners", []):
+			if p["sea"] == sea:
+				links.append(int(p["index"]))
+				names.append(p["name"])
+		r["row"].visible = not links.is_empty()
+		var pick: OptionButton = r["pick"]
+		if links != r["links"]:
+			r["links"] = links
+			pick.clear()
+			for n in names:
+				pick.add_item(n)
+		var chosen := _chosen(t, sea)
+		if not chosen.is_empty():
+			pick.select(links.find(int(chosen["index"])))
+			r["info"].text = partner_text(chosen)
+
+
+## M62: bytter tettsted (kommando, gjelder fra neste tick)
+func choose_partner(sea: bool, i: int) -> void:
+	if settlement() != null and i >= 0 and i < partner_rows[sea]["links"].size():
+		settlement().set_trade_partner(partner_rows[sea]["links"][i])
 
 
 ## M42: hester kjøpmannen skal ha med neste gang (kommando)

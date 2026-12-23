@@ -18,6 +18,7 @@ uniform float snow_base_h = 0.0;
 uniform float ice = 0.0;   // M57: is på innsjøer og elver (ikke havet)
 uniform sampler2D flow_map : filter_nearest;   // M57: elver med vannføring over ice_max_flow fryser ikke
 uniform float ice_max_flow = 40.0;
+uniform sampler2D track_map : filter_nearest;   // M60: 1 tråkk, 2 sti, 3 vei (R8)
 
 // Lagindekser i ground_tex (samme rekkefølge som TEXTURES i build_ground.py)
 const int ENG = 0;
@@ -76,6 +77,12 @@ float height_at(vec2 p, vec2 size) {
 	return max(0.0, texture(height_map, p / size).r);   // havet regnes som flatt
 }
 
+// M60: hvor mye ruta er slitt ned (x), og hvor mye vei (y)
+vec2 track_of(ivec2 t) {
+	int k = int(texelFetch(track_map, t, 0).r * 255.0 + 0.5);
+	return vec2(k == 1 ? 0.38 : (k == 2 ? 0.85 : (k == 3 ? 1.0 : 0.0)), k == 3 ? 1.0 : 0.0);
+}
+
 void fragment() {
 	vec2 size = vec2(textureSize(ground_map, 0));
 	vec2 p = UV * size;                          // posisjon i ruter
@@ -89,12 +96,17 @@ void fragment() {
 	vec3 water = vec3(0.0);
 	float wl = 0.0;
 	float ww = 0.0;
+	vec2 tr = vec2(0.0);   // M60: slitasje og vei i punktet
+	float bridge = 0.0;    // vei over vann
 	for (int k = 0; k < 4; k++) {
 		vec2 o = vec2(float(k & 1), float(k >> 1));
 		vec2 w2 = mix(1.0 - f, f, o);
 		float w = w2.x * w2.y;
 		ivec2 t = clamp(ivec2(b + o), ivec2(0), ivec2(size) - 1);
 		vec2 l = layer_of(t);
+		vec2 tk = track_of(t);
+		tr += tk * w;
+		if (tk.y > 0.5 && int(l.x) == VANN) bridge += w;
 		if (int(l.x) == VANN) {
 			vec3 c = texture(ground_tex, vec3(uv + wave, l.x)).rgb;
 			float depth = clamp(-texelFetch(height_map, t, 0).r / 40.0, 0.0, 1.0);
@@ -134,6 +146,20 @@ void fragment() {
 		vec3 sn = texture(ground_tex, vec3(uv, float(SNO))).rgb;
 		land = mix(land, sn * wl, cover);
 	}
+	// M60–M61: stier som nedslitt jord, veier som grus med hjulspor; snøen blir tråkket ned
+	if (tr.x > 0.02) {
+		vec3 soil = mix(texture(ground_tex, vec3(uv, float(JORD))).rgb, vec3(0.50, 0.40, 0.28), 0.35);
+		vec3 gravel = mix(texture(ground_tex, vec3(uv * 1.7, float(GRUS))).rgb, vec3(0.66, 0.60, 0.48), 0.5);
+		float white = snow_cm > 0.0 ? smoothstep(4.0, 30.0, snow_cm) * 0.55 : 0.0;
+		float path = smoothstep(0.12, 0.75, tr.x + (vnoise(p * 2.3) - 0.5) * 0.22) * mix(0.75, 1.0, tr.y);
+		float road = smoothstep(0.35, 0.6, tr.y);
+		vec3 tc = mix(mix(soil, gravel, road), vec3(0.86, 0.88, 0.90), white);
+		land = mix(land, tc * wl, path * (tr.x < 0.45 ? 0.6 : 1.0));
+	}
 	vec3 col = land * shade * macro + water;
+	if (bridge > 0.0) {   // bru: planker på tvers av vannet
+		float plank = 0.82 + 0.18 * step(0.12, fract((p.x + p.y) * 2.2));
+		col = mix(col, vec3(0.52, 0.40, 0.26) * plank * (0.9 + 0.2 * vnoise(p * 6.0)), smoothstep(0.3, 0.5, bridge));
+	}
 	COLOR = vec4(col, 1.0);
 }

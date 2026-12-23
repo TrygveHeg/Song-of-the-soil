@@ -126,6 +126,11 @@ var _info_timer := 0.0
 var _dragging := false
 var _selected_building := -1
 var planner := BuildPlanner.new(self)   # byggelinja, plassering og byggeplanen (build_planner.gd)
+var road_tool := RoadTool.new(self)      # M61: bygge og fjerne vei (road_tool.gd)
+var _track_image: Image                  # M60: stier og veier per rute (R8), til bakkeshaderen
+var _track_tex: ImageTexture
+var market_exit := Vector2i(-1, -1)     # M62: der veien til tettstedet forlater dalen
+var market_town := ""
 var _object_image: Image
 var _events: Array = []            # [{text, left}] siste hendelser, nyeste sist
 var _ending_seen := ""             # M59: slutten som alt er vist (siden kommer ikke igjen for den)
@@ -312,6 +317,7 @@ func _ready() -> void:
 	$UI/Person/VBox/Actions/Tree.pressed.connect(func(): show_family_tree(selected))
 	$UI/FamilyTree/VBox/Close.pressed.connect(func(): show_family_tree(-1))
 	carry_layer.draw.connect(_draw_carry)
+	preview.draw.connect(road_tool.draw)
 	preview.draw.connect(planner._draw_preview)
 	# Knappene skal ikke ta tastaturfokus: ellers spiser de mellomrom (pause) og Esc
 	for b in find_children("*", "BaseButton", true, false):
@@ -320,6 +326,7 @@ func _ready() -> void:
 	terrain.texture = ImageTexture.create_from_image(valley.get_terrain_image())
 	terrain.material = terrain_material(valley)
 	set_object_image(valley.get_object_image())
+	set_track_image(valley.get_road_image())   # M62: landeveien
 	camera.position = Vector2(valley.get_width(), valley.get_height()) * 0.5
 	buildings_layer.map_size = Vector2(valley.get_width(), valley.get_height())   # M10: værsløret
 	animals_layer = ANIMALS_LAYER.new()
@@ -493,6 +500,35 @@ func set_object_image(img: Image) -> void:
 	(objects.material as ShaderMaterial).set_shader_parameter("object_map", objects.texture)
 
 
+## M60: stiene og veiene i bakkeshaderen
+func set_track_image(img: Image) -> void:
+	_track_image = img
+	_track_tex = ImageTexture.create_from_image(img)
+	(terrain.material as ShaderMaterial).set_shader_parameter("track_map", _track_tex)
+
+
+## M62: skiltet på dalkanten mot tettstedet som er valgt
+func _refresh_market_exit() -> void:
+	var at := settlement.get_market_exit()
+	var town := ""
+	if at.x >= 0:
+		town = TradeWindow._chosen(settlement.get_trade(), false).get("name", "")
+	if at != market_exit or town != market_town:
+		market_exit = at
+		market_town = town
+		markers.queue_redraw()
+
+
+func _apply_track_changes() -> void:
+	var changes := settlement.take_track_changes()
+	if changes.is_empty() or _track_image == null:
+		return
+	var w := _track_image.get_width()
+	for i in changes:
+		_track_image.set_pixel(i % w, i / w, Color(settlement.get_track(i % w, i / w) / 255.0, 0, 0))
+	_track_tex.update(_track_image)
+
+
 ## Sprites når én rute er minst 4 piksler, ellers flat farge
 func _update_object_detail() -> void:
 	(objects.material as ShaderMaterial).set_shader_parameter("detail", 1.0 if camera.zoom.x >= 4.0 else 0.0)
@@ -647,6 +683,8 @@ func _begin(s: SotsSettlement) -> void:
 	clock.visible = true
 	speed_row.visible = true
 	set_object_image(s.get_object_image())
+	set_track_image(s.get_track_image())
+	s.take_track_changes()
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_2D
 	mm.use_custom_data = true
@@ -718,6 +756,9 @@ func resources_text() -> String:
 	for pair in [["sheep", "Sheep"], ["goats", "Goats"], ["pigs", "Pigs"], ["horses", "Horses"]]:
 		if int(ov.get(pair[0], 0)) > 0:
 			animals += "  %s: %d" % [pair[1], ov[pair[0]]]
+	for pair in [["vogn", "Carts"], ["klovsal", "Pack saddles"]]:   # M61
+		if int(st.get(pair[0], 0)) > 0:
+			animals += "  %s: %d" % [pair[1], st[pair[0]]]
 	groups.append(animals)
 	return "   |   ".join(groups)
 
@@ -817,10 +858,12 @@ func overview_sections() -> Array:
 		"Sheep: %d, wool: %d" % [o.get("sheep", 0), o.get("wool", 0)],
 		"Goats: %d, pigs: %d, horses: %d, hides: %d" % [o.get("goats", 0), o.get("pigs", 0), o.get("horses", 0), o.get("hides", 0)],
 		InfoText.horse_text(o),
+		InfoText.vehicle_text(o),   # M61
 		"Calves this year: %d, cows died this year: %d" % [o["calves_year"], o["cows_died_year"]],
 		"Animals taken by predators this year: %d" % o.get("predator_taken_year", 0),   # M52
 	]
 	var land: Array[String] = [
+		InfoText.road_text(o),   # M61
 		"Explored: %.0f %% of the valley, %d of %d neighbouring valleys" % [float(o["explored_share"]) * 100.0,
 			int(o.get("neighbours_explored", 0)), int(o.get("neighbours", 0))],
 		("Boathouse: the ship sails to the other settlements with a boathouse every %d days" % settlement.get_ship_every_days())
@@ -1547,8 +1590,12 @@ func _draw_carry() -> void:
 	var carry := settlement.get_carrying()
 	var goods := settlement.get_carrying_goods()
 	var needs := settlement.get_needs()
+	var vehicles := settlement.get_vehicles()   # M61
 	for i in pos.size():
-		if needs[i] & 4:
+		if needs[i] & 12:   # død, eller borte på langtur eller i tettstedet
+			continue
+		if vehicles[i] > 0:
+			_draw_team(pos[i], (_dir[i] if i < _dir.size() else 0) * PI / 4.0, vehicles[i], goods[i], carry[i])
 			continue
 		if needs[i] & 1:
 			carry_layer.draw_arc(pos[i], 0.95, 0, TAU, 16, COLOR_HUNGRY, 0.18)
@@ -1573,6 +1620,20 @@ func _draw_carry() -> void:
 				carry_layer.draw_circle(p + Vector2(0.3, -0.1), 0.28, COLOR_GRASS)
 			_:
 				carry_layer.draw_circle(p + Vector2(0.3, -0.1), 0.25, COLOR_GRAIN)
+
+
+## M61: hesten som leies, med lasset på ryggen eller i vogna bak
+func _draw_team(p: Vector2, angle: float, vehicle: int, good: int, n: int) -> void:
+	var items: Texture2D = buildings_layer.ITEMS
+	carry_layer.draw_set_transform(p, angle)
+	carry_layer.draw_texture_rect_region(items, Rect2(-2.0, -0.9, 1.8, 1.8), Rect2(BuildingsLayer.Item.HORSE * 64, 0, 64, 64))
+	var load_at := Rect2(-1.6, -0.45, 0.9, 0.9)
+	if vehicle == 2:
+		carry_layer.draw_texture_rect_region(items, Rect2(-3.5, -0.9, 1.8, 1.8), Rect2(BuildingsLayer.Item.CART * 64, 0, 64, 64))
+		load_at = Rect2(-3.35, -0.55, 1.1, 1.1)
+	if n > 0:
+		carry_layer.draw_texture_rect_region(items, load_at, Rect2(BuildingsLayer.item_of_good(good) * 64, 2 * 64, 64, 64))
+	carry_layer.draw_set_transform(Vector2.ZERO)
 
 
 ## Felte trær og ungskog som spirer og vokser (v0.95): oppdater objektbildet og teksturen
@@ -2020,6 +2081,15 @@ func _draw_markers() -> void:
 	for e in valley.get_river_entries():
 		var p := Vector2(e["x"] + 0.5, e["y"] + 0.5)
 		markers.draw_circle(p, 6, Color(0.3, 0.6, 1.0))
+	if settlement != null and market_exit.x >= 0:   # M62
+		var at := Vector2(market_exit) + Vector2(0.5, 0.5)
+		var text := "Road to %s" % market_town
+		var size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
+		var where := (at + Vector2(8, 4)).clamp(Vector2(4, 16), Vector2(valley.get_width() - size.x - 4, valley.get_height() - 6))
+		markers.draw_circle(at, 5, Color(0.15, 0.10, 0.05, 0.8))
+		markers.draw_circle(at, 3.5, Color(0.93, 0.80, 0.50))
+		markers.draw_string_outline(font, where, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, Color(0, 0, 0, 0.8))
+		markers.draw_string(font, where, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 0.9, 0.65))
 	if _debug and settlement != null and selected >= 0:
 		var path := settlement.get_path(selected)
 		if path.size() >= 2:
@@ -2047,7 +2117,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_zoom(1.15)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
 			_zoom(1.0 / 1.15)
-		elif planner.mouse_button(event):
+		elif road_tool.mouse_button(event) or planner.mouse_button(event):
 			pass
 		elif event.button_index in [MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
 			_dragging = event.pressed
@@ -2057,6 +2127,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _dragging:
 			camera.position -= event.relative / camera.zoom
 		planner.mouse_moved()
+		road_tool.mouse_moved()
 		_show_hover()
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if pause_panel.visible:
@@ -2071,6 +2142,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					portrait_panel.show_person(null, -1)
 				elif family_tree_panel.visible:
 					show_family_tree(-1)
+				elif road_tool.active():
+					road_tool.cancel()
 				elif planner.is_placing():
 					planner.escape()
 				elif _settle_mode:
@@ -2120,6 +2193,8 @@ func _left_click(p: Vector2) -> void:
 		settle_requested.emit(Vector2i(int(p.x), int(p.y)))
 	elif _settle_mode:
 		settle_at(Vector2i(int(p.x), int(p.y)))
+	elif settlement != null and road_tool.active():
+		road_tool.press(p)   # M61: slippes i road_tool.mouse_button
 	elif settlement != null and planner.is_placing():
 		planner._begin_mark(p)   # M25: slippes i _end_mark
 	elif settlement != null:
@@ -2146,8 +2221,10 @@ func _process(delta: float) -> void:
 		_update_settlers()
 		_update_clock()
 		_apply_object_changes()
+		_apply_track_changes()
 		carry_layer.queue_redraw()
 		planner.process()
+		road_tool.process()
 		for e in _events:
 			e["left"] -= delta
 		while not _events.is_empty() and _events[0]["left"] <= 0.0:
@@ -2158,6 +2235,8 @@ func _process(delta: float) -> void:
 		_info_timer += delta
 		if _info_timer > 0.25:
 			_info_timer = 0.0
+			road_tool.refresh()   # M61: planen
+			_refresh_market_exit()
 			refresh_buildings()
 			_check_explored()
 			if trade_panel != null and trade_panel.visible:   # M39: lager og priser endrer seg

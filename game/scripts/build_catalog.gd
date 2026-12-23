@@ -8,7 +8,7 @@ extends RefCounted
 const BUILD_CATEGORIES := [
 	["Homes and storage", ["lager", "tommerhus", "vaningshus", "vedskjul", "kornlave", "stabbur", "karstue", "kirke", "skolestue", "tingstue"]],
 	["Food and animals", ["aker", "potetaker", "linaker", "slatteng", "hesje", "fjos", "sauefjos", "geitefjos", "grisehus", "stall", "seter", "fiskebu", "naust", "hjell", "jegerbu", "kvernhus"]],
-	["Raw materials", ["tommerhogst", "lense", "steinbrudd", "sagbruk", "kolmile", "tjarebrenneri", "malmgrop", "blesterovn", "smie", "vevstue", "utforskerbu", "skjerp"]],
+	["Raw materials", ["tommerhogst", "lense", "steinbrudd", "sagbruk", "kolmile", "tjarebrenneri", "malmgrop", "blesterovn", "smie", "vognmaker", "salmaker", "vevstue", "utforskerbu", "skjerp"]],
 	["Travel and protection", ["bro", "flomvoll", "skredvoll", "bronn", "urtebu", "ulvegrav", "handelsbu"]],
 ]
 const BUILD_HELP := {
@@ -43,7 +43,9 @@ const BUILD_HELP := {
 	"seter": "Seter: a summer farm in the outfields with summer grazing and more milk.",
 	"fiskebu": "Fishing by the sea, a lake or a river. Fresh water freezes in winter.",
 	"kirke": "People who live within 60 tiles are happier (+8). With the church duty law it gives +12. Needs planks from the sawmill.",
-	"handelsbu": "By the sea. In summer the merchant from the neighbouring land comes here; the «Trade» window says what he should buy and sell. Needs a few planks.",
+	"handelsbu": "By the sea the steamship calls here in summer. Inland it must stand beside a road; then someone travels to town with the goods. The «Trade» window says what to buy and sell, and with which town. Needs a few planks.",
+	"vognmaker": "Cartwright: 6 planks and 1 iron become a cart. With a horse, a cart carries five times as much – but only between places that lie along the same road. Makes one cart per horse.",
+	"salmaker": "Saddler: 3 hides become a pack saddle. A pack horse carries twice as much as a person, and needs no road. Makes one saddle per horse.",
 	"naust": "Boats by the sea. After a few trips the boats find the fishing bank off the coast and catch more fish; in winter the skrei (spawning cod) arrive.",
 	"jegerbu": "Hunts elk and reindeer in explored forest and mountains and gives meat, which does not rot. The game runs out where hunting is hard.",
 	"kvernhus": "Grinds 5 grain into 6 flour by a stream with a fall (see the Water power overlay). Flour does not rot. Stands still in winter.",

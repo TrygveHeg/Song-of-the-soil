@@ -87,6 +87,8 @@ static func _score(w: SotsWorld, x: int, y: int, prefer: String) -> float:
 
 
 static func _fits(w: SotsWorld, x: int, y: int, sc: Dictionary, regions: PackedStringArray) -> bool:
+	if w.town_at(x, y, 1) >= 0:   # M62: der bor det folk fra før
+		return false
 	if w.get_value("playable", x, y) < 0.5 or w.get_value("land", x, y) < 0.5:
 		return false
 	if sc.has("region"):

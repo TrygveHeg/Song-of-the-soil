@@ -521,6 +521,7 @@ struct SettlementParams {
     float road_cost = 0.5f;                 // kostnad per rute på vei (dobbel gangfart)
     int road_ticks = 30, road_tree_ticks = 40, road_bog_ticks = 30;   // arbeid per rute, og i tillegg for tre og myr
     int road_max = 600;                     // største avstand i én trasé
+    int road_snap = 6;                  // M61: ende på et bygg eller vann: så langt unna letes det etter en ledig rute
     int cart_carry = 5, pack_carry = 2;     // bæring ganges med dette
     int cart_reach = 5;                     // veien må gå så nær der det hentes og leveres
     float cart_wear = 0.004f, pack_wear = 0.002f;   // slitasje per redskap i bruk og dag

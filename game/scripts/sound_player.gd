@@ -16,7 +16,7 @@ const EVENT_SOUNDS := {
 	0: "klokke", 22: "klokke",                       # død, gravferd
 	18: "skred", 37: "skred", 38: "skred",           # snøskred, jordskred, steinskred
 	11: "varsel", 16: "varsel", 17: "varsel", 36: "varsel",   # sammenfall, flom, stormflo
-	41: "skip", 43: "skip",                          # skipet, kjøpmannen
+	41: "skip", 43: "skip", 70: "skip",                          # skipet, kjøpmannen
 	45: "klokke", 46: "klokke",                      # tinget
 	49: "maal",                                      # M46: et mål er nådd
 	50: "varsel", 52: "klokke",                      # M47: brann, nedbrent

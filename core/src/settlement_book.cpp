@@ -22,6 +22,7 @@ bool Settlement::chronicle_kind(EventKind k) {
         case EventKind::Founded: case EventKind::BuildingDone:
         case EventKind::EpidemicStarted: case EventKind::EpidemicEnded:
         case EventKind::PoorHoliday:   // M55
+        case EventKind::RoadDone: case EventKind::MarketTrip:   // M61, M62: bare den første
         case EventKind::PredatorAttack: case EventKind::PredatorKilled: case EventKind::FarmTaken:
         case EventKind::Disaster:   // M59
             return true;
@@ -60,6 +61,11 @@ void Settlement::chronicle_collect() {
             if (!(trade_visits_ == 1 || trade_visits_ % 10 == 0)) continue;
             chronicle_add({e.tick, e.kind, trade_visits_, e.b});
             continue;
+        }
+        if (e.kind == EventKind::RoadDone || e.kind == EventKind::MarketTrip) {
+            bool known = false;
+            for (const Event& o : chronicle_) known = known || o.kind == e.kind;
+            if (known) continue;
         }
         chronicle_add(e);
     }

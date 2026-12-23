@@ -37,6 +37,8 @@ const K_POOR_YULE := 64    # M55
 const K_FOUNDED := 55
 const K_BUILDING_DONE := 56
 const K_DISASTER := 68   # M59
+const K_ROAD := 69       # M61
+const K_TOWN_TRIP := 70  # M62
 const DISASTER_NAMES := ["the Great Sickness", "the Great Flood", "the Great Slide", "the Years Without Summer", "the Great Fire"]
 const DISASTERS := [K_DISASTER, K_SPRING_FLOOD, K_RAIN_FLOOD, K_AVALANCHE, K_SURGE, K_LANDSLIDE, K_ROCKFALL, K_BURNED, K_EPIDEMIC, K_EPIDEMIC_END,
 	K_POOR_YULE]
@@ -189,6 +191,10 @@ static func line(ctx: Dictionary, e: Dictionary) -> String:
 			return _pick(ctx, "settlers", e, {"count": a})
 		K_MERCHANT:
 			return _pick(ctx, "merchant", e, {"visits": a})
+		K_ROAD:
+			return _pick(ctx, "road", e, {"count": a})
+		K_TOWN_TRIP:
+			return _pick(ctx, "town_trip", e, {})
 		K_HORSES:
 			return _pick(ctx, "horses", e, {"count": a})
 		K_POLICY_SET:

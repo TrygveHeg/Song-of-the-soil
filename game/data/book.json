@@ -90,6 +90,14 @@
    "The merchant from across the sea came (visit number {visits}).",
    "The merchant's ship lay in the bay – visit number {visits}."
   ],
+  "road": [
+   "The first road was finished, {count} tiles long.",
+   "The road was ready, {count} tiles of it, and the carts could roll."
+  ],
+  "town_trip": [
+   "The settlement traded in town for the first time.",
+   "The first load of goods went to town, and the traders came safely home."
+  ],
   "horses": ["The merchant brought {count} horses."],
   "policy_set": ["A new law was set: {policy}."],
   "ting": ["The assembly kept the law of {policy} ({pct} % in favour)."],

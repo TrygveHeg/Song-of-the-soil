@@ -38,3 +38,4 @@ Thumbs.db
 
 # Arbeidsmappe for Claude Code-planer
 .superpowers/
+game/bin/~*

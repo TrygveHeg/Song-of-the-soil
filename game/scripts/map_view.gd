@@ -57,6 +57,11 @@ var _valley_view: Node = null
 var _home_view: Node = null        # bygda som venter mens kartet vises (skjult), eller null
 var _saved_sites: Array[Dictionary] = []   # lagrede bygder for dette kontinentet: {cell, info}, nyeste først
 var _home_button: Button
+var _town_list: Array = []         # M62: tettstedene (world.get_towns())
+var _town_roads: Array = []
+var _town_lanes: Array = []
+var town_panel: PanelContainer     # opplysninger om tettstedet som er klikket
+var town_label: Label
 var _towns: Node2D                 # bygdemarkørene (alltid synlige på kartet, uavhengig av «Vis markører»)
 var _leave_dialog: ConfirmationDialog
 var _pending_cell := Vector2i(-1, -1)
@@ -101,7 +106,10 @@ func _ready() -> void:
 	_towns = Node2D.new()
 	_towns.z_index = 10
 	add_child(_towns)
-	_towns.draw.connect(func(): _draw_settlement_markers(ThemeDB.fallback_font))
+	_towns.draw.connect(func():
+		_draw_towns(ThemeDB.fallback_font)   # M62
+		_draw_settlement_markers(ThemeDB.fallback_font))
+	_make_town_panel()
 	_home_button = Button.new()
 	_home_button.text = "Back to the settlement"
 	_home_button.visible = false
@@ -240,6 +248,9 @@ func _show_world(ms: int) -> void:
 	info.text = "Seed %d\nCoastline: %s\nSpecial features: %s\n%d × %d tiles%s\nHighest peak %.0f m%s" % [
 		world_seed, Words.shape(i["shape"]), ", ".join(extra) if extra.size() > 0 else "none", i["width"], i["height"],
 		", %d ms" % ms if ms > 0 else "", st["top_m"], regions]
+	_town_list = world.get_towns()   # M62
+	_town_roads = world.get_roads()
+	_town_lanes = world.get_sea_lanes()
 	_refresh_saved_sites()
 	markers.queue_redraw()
 	_towns.queue_redraw()
@@ -321,6 +332,81 @@ func _draw_markers() -> void:
 		markers.draw_circle(p, 9, Color(1, 0.85, 0.1))
 		markers.draw_string(font, p + Vector2(10, -6), "%d %s" % [n, s["region"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 0.9, 0.3))
 		n += 1
+
+
+const COL_ROAD := Color(0.80, 0.52, 0.25)
+const COL_LANE := Color(0.92, 0.95, 1.0, 0.55)
+const TOWN_COLORS := {"harbour town": Color(0.45, 0.70, 1.0), "market village": Color(0.93, 0.86, 0.68), "administrative centre": Color(1.0, 0.45, 0.38)}
+
+
+## M62: landeveiene, dampskipsledene (stiplet) og tettstedene med navn
+func _draw_towns(font: Font) -> void:
+	var k := 1.0 / camera.zoom.x
+	for line in _town_lanes:
+		for i in range(0, line.size() - 1, 2):
+			_towns.draw_line(line[i] * TILE_PX, line[i + 1] * TILE_PX, COL_LANE, 1.5 * k)
+	for line in _town_roads:
+		var pts := PackedVector2Array()
+		for p in line:
+			pts.append(p * TILE_PX)
+		if pts.size() > 1:
+			_towns.draw_polyline(pts, Color(0.15, 0.10, 0.05, 0.6), 4.0 * k)
+			_towns.draw_polyline(pts, COL_ROAD, 2.2 * k)
+	for t in _town_list:
+		var col: Color = TOWN_COLORS.get(t["kind"], Color.WHITE)
+		_towns.draw_set_transform(cell_center(Vector2i(t["x"], t["y"])), 0.0, Vector2(k, k))
+		var r := 7.0 if t["admin"] else 5.0
+		_towns.draw_rect(Rect2(-r - 1.5, -r - 1.5, 2 * r + 3, 2 * r + 3), Color(0, 0, 0, 0.75))
+		_towns.draw_rect(Rect2(-r, -r, 2 * r, 2 * r), col)
+		if camera.zoom.x >= 0.9:
+			_label(font, Vector2(r + 5, 5), t["name"], 13, col.lightened(0.35))
+	_towns.draw_set_transform(Vector2.ZERO)
+
+
+func _make_town_panel() -> void:
+	town_panel = PanelContainer.new()
+	town_panel.visible = false
+	town_panel.custom_minimum_size = Vector2(340, 0)
+	town_panel.anchor_left = 1.0
+	town_panel.anchor_right = 1.0
+	town_panel.offset_left = -348.0
+	town_panel.offset_right = -8.0
+	town_panel.offset_top = 8.0
+	var box := VBoxContainer.new()
+	town_panel.add_child(box)
+	town_label = Label.new()
+	town_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(town_label)
+	var close := Button.new()
+	close.text = "Close"
+	close.focus_mode = Control.FOCUS_NONE
+	close.pressed.connect(func(): town_panel.visible = false)
+	box.add_child(close)
+	$UI.add_child(town_panel)
+
+
+## M62: hva stedet er, hva det betaler godt for og har mye av
+static func town_text(t: Dictionary) -> String:
+	var lines: Array[String] = ["%s – %s in %s" % [t["name"], t["kind"], t["region"]]]
+	lines.append("Pays well for: %s" % ", ".join(t["wants"]).to_lower())
+	lines.append("Sells cheaply: %s" % ", ".join(t["makes"]).to_lower())
+	lines.append("Services: %s" % ", ".join(t["services"]))
+	lines.append("The steamship calls here." if t["port"] else "Reached by road.")
+	lines.append("People already live here, so you cannot settle in this valley. Settle nearby and trade with them: build a trading post by the sea, or beside a road inland.")
+	return "\n".join(lines)
+
+
+func show_town(i: int) -> void:
+	town_label.text = town_text(_town_list[i])
+	town_panel.visible = true
+
+
+## M62: tettstedet ved punktet (markøren på skjermen, eller dalen rundt), -1 = ingen
+func town_at_point(world_pos: Vector2, cell: Vector2i) -> int:
+	for t in _town_list:
+		if world_pos.distance_to(cell_center(Vector2i(t["x"], t["y"]))) <= 9.0 / camera.zoom.x:
+			return int(t["index"])
+	return world.town_at(cell.x, cell.y, 1)
 
 
 ## Bygdene: lagrede (grå ring) og den som venter (oransje hus med ring). Fast størrelse på skjermen: hver markør
@@ -611,8 +697,13 @@ func click_map(world_pos: Vector2) -> void:
 	var cell := Vector2i(int(p.x), int(p.y))
 	if cell.x < 0 or cell.y < 0 or cell.x >= world.get_width() or cell.y >= world.get_height():
 		return
+	var town := town_at_point(world_pos, cell)   # M62: der bor det folk fra før
+	if town >= 0:
+		show_town(town)
+		return
 	if world.get_value("land", cell.x, cell.y) < 0.5:
 		return
+	town_panel.visible = false
 	_ask_or_do(cell, {})
 
 
@@ -667,6 +758,8 @@ func _abandon_home() -> void:
 
 ## M20: om dalen med midtrute cell finnes (innenfor kartet og minst én landrute i 3×3)
 func neighbour_ok(cell: Vector2i) -> bool:
+	if world.town_at(cell.x, cell.y, 1) >= 0:   # M62: tettstedets dal
+		return false
 	for dy in range(-1, 2):
 		for dx in range(-1, 2):
 			var x := cell.x + dx
@@ -832,6 +925,10 @@ func _show_hover() -> void:
 	var y := int(p.y)
 	if x < 0 or y < 0 or x >= world.get_width() or y >= world.get_height():
 		hover.text = ""
+		return
+	var town := town_at_point(get_global_mouse_position(), Vector2i(x, y))   # M62
+	if town >= 0:
+		hover.text = "%s – %s. Click to see what it trades." % [_town_list[town]["name"], _town_list[town]["kind"]]
 		return
 	if world.get_value("ocean", x, y) > 0.5:
 		hover.text = "(%d, %d)  sea, depth %.0f m" % [x, y, world.get_value("depth", x, y) * 2000.0]

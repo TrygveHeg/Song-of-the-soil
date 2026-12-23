@@ -27,7 +27,7 @@ static func bar(v: float) -> String:
 
 
 # ---- Varer, dyr og ferdigheter ---------------------------------------------------------------------------
-const GOOD_NAMES := {"korn": "Grain", "mel": "Flour", "tommer": "Timber", "bord": "Planks", "myrmalm": "Bog ore", "jern": "Iron", "lin": "Flax", "klaer": "Clothes", "ull": "Wool", "skinn": "Hides", "glass": "Glass", "ovn": "Stove", "slamaskin": "Mower", "poteter": "Potatoes", "torrfisk": "Stockfish", "kull": "Charcoal", "tjaere": "Tar", "hund": "Herding dog"}
+const GOOD_NAMES := {"korn": "Grain", "mel": "Flour", "tommer": "Timber", "bord": "Planks", "myrmalm": "Bog ore", "jern": "Iron", "lin": "Flax", "klaer": "Clothes", "ull": "Wool", "skinn": "Hides", "glass": "Glass", "ovn": "Stove", "slamaskin": "Mower", "poteter": "Potatoes", "torrfisk": "Stockfish", "kull": "Charcoal", "tjaere": "Tar", "hund": "Herding dog", "vogn": "Carts", "klovsal": "Pack saddles"}
 
 ## M35: dyreartene i fjøsene – entall, flertall og når de får unger
 const ANIMAL_ONE := {"ku": "cow", "sau": "sheep", "geit": "goat", "gris": "pig", "hest": "horse"}
@@ -110,6 +110,22 @@ static func horse_text(o: Dictionary) -> String:
 	if bonus <= 0.0:
 		return "Horses: none (horses in a stable make sowing and reaping faster)"
 	return "Horses: sowing and reaping go %d %% faster" % roundi(bonus * 100.0)
+
+
+## M61: vognene og kløvsalene i «Bygda»
+static func vehicle_text(o: Dictionary) -> String:
+	var carts := int(o.get("carts", 0))
+	var packs := int(o.get("pack_saddles", 0))
+	if carts + packs == 0:
+		return "Carts and pack saddles: none (with a horse they carry far more in one trip)"
+	return "Carts: %d (%d in use), pack saddles: %d (%d in use)" % [carts, int(o.get("carts_used", 0)), packs, int(o.get("pack_used", 0))]
+
+
+static func road_text(o: Dictionary) -> String:
+	var s := "Roads: %d tiles" % int(o.get("roads", 0))
+	if int(o.get("road_plan", 0)) > 0:
+		s += ", %d more planned" % int(o["road_plan"])
+	return s
 
 
 ## M42: vinduer og ildsted i huset

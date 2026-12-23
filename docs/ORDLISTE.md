@@ -123,6 +123,12 @@ Eye colour (dark/fair/red hair, brown/blue eyes).
 | fløting / fløte tømmeret | log driving / float the logs |
 | is / trygg is / usikker is / isgang / slede | ice / safe ice / unsafe ice / ice breaking up / sled |
 | jul / sankthans / slåttegilde / juleøl | Yule / Midsummer bonfire / Haymaking feast / Yule ale |
+| tråkk / sti / vei / landevei | trodden ground / path / road / road |
+| kløvsal / kløvhest / vogn | pack saddle / pack horse / cart |
+| salmaker / vognmaker | saddler / cartwright |
+| havneby / markedsbygd / administrasjonssted | harbour town / market village / administrative centre |
+| dampskip / dampskipsled | steamship / sea route |
+| distriktslege / postkontor / sorenskriver / bank | doctor / post office / court / bank |
 
 Dødsårsaker: hunger, cold, hunger and cold, old age, moved away, avalanche, landslide, rockfall, fire, sickness, drowning.
 Retninger: north, northeast, east, southeast, south, southwest, west, northwest.
