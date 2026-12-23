@@ -84,7 +84,7 @@ Settlement::StackRef Settlement::stack_of(Building& b) {
     if (t.field) return {t.crop_good(), &b.grain_stack, &b.stack_reserved};
     if (t.quarry) return {t.quarry_good, &b.stone_stack, &b.stone_stack_reserved};   // M28: stein eller myrmalm
     if (t.fishery) return {t.catch_good(), &b.fish_stack, &b.fish_stack_reserved};   // M14, M29: kjøtt
-    if (t.mill) return {t.mill_out, &b.mill_stack, &b.mill_stack_reserved};   // M26: mel, M27: bord
+    if (t.mill) return {b.mill_out_good, &b.mill_stack, &b.mill_stack_reserved};   // M26: mel, M27: bord
     if (t.cows_capacity > 0) return {t.stack_good(), &b.cheese_stack, &b.cheese_stack_reserved};   // M31
     return {Good::Firewood, &b.firewood, &b.firewood_reserved_out};
 }
@@ -177,7 +177,7 @@ bool Settlement::job_from_stack(int id, bool stone_only) {
         const bool idle = t.quarry ? b.workers.empty() && b.quarry_reserved == 0
                           : t.mill   ? b.grind_reserved == 0 && (b.workers.empty() || mill_stopped(b))   // M26
                                      : b.fish_reserved == 0 && (b.workers.empty() || fishing_frozen(b));
-        if (avail < (idle ? 1 : goods_[gi(st.good)].carry)) continue;
+        if (avail < (idle || t.mill_two /* M65: smeden lager små partier */ ? 1 : goods_[gi(st.good)].carry)) continue;
         float dx = b.x + b.w * 0.5f - a.x, dy = b.y + b.h * 0.5f - a.y, d = dx * dx + dy * dy;
         if (best < 0 || d < best_d) { best = b.id; best_d = d; }
     }

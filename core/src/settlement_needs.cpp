@@ -260,7 +260,7 @@ Overview Settlement::overview() const {
         int adults = 0;
         for (const Person& p : founders_.people)
             if (!p.dead && life_age(p.id) >= p_.work_age_min) ++adults;
-        o.iron_per_day = adults * p_.tool_wear;
+        o.iron_per_day = adults * p_.tool_wear * (has_done(&BuildingType::smithy) ? p_.smithy_wear : 1.f);   // M65: smia var glemt her
     }
     if (o.grain_per_day > 0) {   // all mat (M45: også poteter)
         double food = 0;
@@ -386,6 +386,7 @@ void Settlement::new_day() {
     trade_day();   // M39
     track_day();   // M60
     vehicle_day(); // M61
+    shoe_day();   // M65
     ting_day();    // M40
     school_day();  // M45
     skills_day();  // M53

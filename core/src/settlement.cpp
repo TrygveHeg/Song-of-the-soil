@@ -601,7 +601,7 @@ bool Settlement::good_obtainable(Good g) const {
     for (const Building& b : buildings_) {
         if (b.state != BuildingState::Done) continue;
         const BuildingType& t = types_[b.type];
-        if ((t.quarry && t.quarry_good == g) || (t.mill && t.mill_out == g)) return true;
+        if ((t.quarry && t.quarry_good == g) || (t.mill && (t.mill_out == g || (t.mill_two && t.mill_out2 == g)))) return true;
     }
     return false;
 }
@@ -698,7 +698,7 @@ int64_t Settlement::goods_in_world(Good g) const {
         if (b.type >= 0 && types_[b.type].fishery && g == types_[b.type].catch_good()) n += b.fish_stack;   // M14, M29
         if (b.type >= 0 && types_[b.type].mill) {   // M26: kvernhus, M27: sagbruk
             if (g == b.mill_in_good) n += b.mill_in_stock;   // M31: lin eller ull
-            if (g == types_[b.type].mill_out) n += b.mill_stack;
+            if (g == b.mill_out_good) n += b.mill_stack;
             if (g == types_[b.type].mill_extra) n += b.mill_extra_stock;   // M49: kull
         }
         if (g == Good::Planks) n += b.planks_delivered;   // M27
@@ -840,6 +840,7 @@ bool Settlement::place_building(int type, int x, int y, int w, int h, int option
     }
     if (t.mill) b.mill_power = t.mill_water ? mill_power(type, x, y, b.w, b.h) : p_.mill_power_ref;   // M26, M28
     b.mill_in_good = t.mill_in;   // M31
+    b.mill_out_good = t.mill_out;   // M65
     buildings_.push_back(b);
     if (!t.walkable && !t.bridge) {
         displace_agents(region);
@@ -1245,7 +1246,7 @@ void Settlement::step() {
             // hendene» ((tick + id) % handy_every) ikke kanselleres.
             const bool paced = a.job.kind != JobKind::WarmUp && a.job.kind != JobKind::Eat;
             // M28: jernverktøy – hver tool_every-te tick teller dobbelt (eget mønster)
-            const bool tool_extra = paced && tools_on_ && a.job.kind != JobKind::Mourn && (tick_ + i + 3) % p_.tool_every == 0;
+            const bool tool_extra = paced && tools_on_ && a.job.kind != JobKind::Mourn && (tick_ + i + 3) % (fine_tools_ ? p_.tool_fine_every : p_.tool_every) == 0;   // M65
             const float mood = needs_[id].mood;
             const bool sad_skip = paced && mood < p_.mood_sad - 0.005f && (tick_ + i + 2) % p_.mood_sad_every == 0;
             const bool happy_extra = paced && mood >= p_.mood_happy - 0.005f && (tick_ + i + 1) % p_.mood_happy_every == 0;
@@ -1327,6 +1328,8 @@ uint64_t Settlement::state_hash() const {
     mix(&home_region_, sizeof home_region_);   // M13: bro endrer bygdas område
     mix(work_priority_.data(), work_priority_.size());   // M24
     mix(&tools_on_, sizeof tools_on_);   // M28
+    mix(&fine_tools_, sizeof fine_tools_);   // M65
+    mix(&shoe_wear_acc_, sizeof shoe_wear_acc_);
     if (track_.size()) mix(track_.d.data(), track_.size());   // M60
     if (wear_.size()) mix(wear_.d.data(), wear_.size() * sizeof(uint16_t));
     for (const auto& [i, t] : road_plan_) { mix(&i, sizeof i); mix(&t, sizeof t); }   // M61
@@ -1453,6 +1456,7 @@ uint64_t Settlement::state_hash() const {
         mix(&b.fish_richness, sizeof b.fish_richness);
         mix(&b.game_base, sizeof b.game_base);   // M29
         mix(&b.mill_in_good, sizeof b.mill_in_good);   // M31
+        mix(&b.mill_out_good, sizeof b.mill_out_good);   // M65
         for (int f : {b.mill_in_stock, b.mill_in_reserved, b.grind_reserved, b.mill_stack, b.mill_stack_reserved})
             mix(&f, sizeof f);   // M26
         mix(&b.mill_power, sizeof b.mill_power);

@@ -155,7 +155,7 @@ int Settlement::carry_of(Good g) const {
     if ((g != Good::Timber && g != Good::Firewood && g != Good::Stone) || !sled_on()) return base;
     int users = 0;
     for (const Agent& a : agents_)
-        if (a.job.vehicle == kVehicleNone && a.carry > goods_[gi(a.carry_good)].carry) ++users;
+        if (a.job.vehicle == kVehicleNone && a.carry_good != Good::Grass /* M65: hesterive */ && a.carry > goods_[gi(a.carry_good)].carry) ++users;
     return users < animals_total(Animal::Horse) * p_.sled_per_horse ? base * 2 : base;
 }
 

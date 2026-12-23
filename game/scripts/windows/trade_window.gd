@@ -4,9 +4,20 @@ extends SideWindow
 ## Oppdateres jevnlig mens det er åpent (lager og priser endrer seg).
 
 const TRADE_MODES := ["Off", "Sell", "Buy"]
+## M65: det kjøpmannen har og bygda ikke kan lage – hva det gjør
+const SHOP_EFFECTS := {
+	"glass": "Window panes: a happier house that needs 15 % less firewood.",
+	"ovn": "No smoke in the house, and 30 % less firewood.",
+	"slamaskin": "Hay is cut twice as fast. Needs a horse.",
+	"hesterive": "Grass is taken to the racks in double loads. Needs a horse.",
+	"stalplog": "Fields are sown twice as fast. Needs a horse.",
+	"treskeverk": "15 % more grain from the fields. Needs a horse.",
+	"hund": "Guards grazing animals against wolves and bears.",
+}
 
 var rows := {}                # vareindeks → {mode: [Av, Selg, Kjøp], level: SpinBox, stock: Label, price: Label}
 var _grid: GridContainer
+var _shop: GridContainer          # M65: «At the merchant's store»
 var _head: Label
 var _horse_label: Label
 var _horse_spin: SpinBox
@@ -38,10 +49,19 @@ static func create(owner_view: Node) -> TradeWindow:
 	scroll.custom_minimum_size = Vector2(0, 330)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	box.add_child(scroll)
+	var lists := VBoxContainer.new()
+	lists.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(lists)
+	lists.add_child(_heading("At the merchant's store – things your people cannot make"))
+	w._shop = GridContainer.new()
+	w._shop.columns = 4
+	w._shop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lists.add_child(w._shop)
+	lists.add_child(_heading("Goods"))
 	w._grid = GridContainer.new()
 	w._grid.columns = 7
 	w._grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(w._grid)
+	lists.add_child(w._grid)
 	var horse_row := HBoxContainer.new()   # M42: bestill hester
 	box.add_child(horse_row)
 	w._horse_label = Label.new()
@@ -78,8 +98,15 @@ static func head_text(t: Dictionary, today: int) -> String:
 			"The merchant" if sea.is_empty() else "The steamship from %s" % sea["name"], next + 1, posmod(next - today, 365), int(t["capacity"])])
 	lines.append("Relations with the neighbouring land: %d of 100 – money: %.1f coins – visits: %d" % [
 		roundi(float(t["relation"])), float(t["credit"]), int(t["visits"])])
-	lines.append("Sell: everything above the level. Buy: up to the level, as far as the money goes. Glass, stoves and mowers are not made in the settlement.")
+	lines.append("Sell: everything above the level. Buy: up to the level, as far as the money goes. What you order at the store is fetched on the next trip, or comes with the ship.")
 	return "\n".join(lines)
+
+
+static func _heading(text: String) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", 15)
+	return l
 
 
 static func _chosen(t: Dictionary, by_sea: bool) -> Dictionary:
@@ -142,6 +169,11 @@ func refresh() -> void:
 	for g in t["goods"]:
 		var row: Dictionary = rows[int(g["index"])]
 		row["stock"].text = str(g["stock"])
+		if g.get("shop", false):   # M65: antallet man vil ha; 0 = kjøper ikke
+			row["price"].text = "%.0f coins%s" % [float(g["buy"]), "  cheap here" if g.get("plenty", false) else ""]
+			if not row["level"].get_line_edit().has_focus():
+				row["level"].set_value_no_signal(int(g["level"]) if int(g["mode"]) == 2 else 0)
+			continue
 		row["price"].text = "%.1f / %.1f%s" % [float(g["sell"]), float(g["buy"]),
 			"  wanted" if g.get("wanted", false) else ("  plenty" if g.get("plenty", false) else "")]
 		if not row["level"].get_line_edit().has_focus():
@@ -155,7 +187,15 @@ func _make_rows(t: Dictionary) -> void:
 		l.text = h
 		l.add_theme_font_size_override("font_size", 13)
 		_grid.add_child(l)
+	for h in ["Item", "Owned", "Price", "Wanted"]:
+		var l := Label.new()
+		l.text = h
+		l.add_theme_font_size_override("font_size", 13)
+		_shop.add_child(l)
 	for g in t["goods"]:
+		if g.get("shop", false):
+			_make_shop_row(g)
+			continue
 		var k: int = g["index"]
 		var name_label := Label.new()
 		name_label.text = g["name"]
@@ -182,6 +222,39 @@ func _make_rows(t: Dictionary) -> void:
 		var price := Label.new()
 		_grid.add_child(price)
 		rows[k] = {"mode": modes, "level": level, "stock": stock, "price": price}
+
+
+## M65: navn med virkning, antallet på lager, prisen og hvor mange bygda vil ha
+func _make_shop_row(g: Dictionary) -> void:
+	var k: int = g["index"]
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation", 0)
+	var name_label := Label.new()
+	name_label.text = g["name"]
+	box.add_child(name_label)
+	var effect := wrap_label(12)
+	effect.text = SHOP_EFFECTS.get(g["id"], "")
+	box.add_child(effect)
+	_shop.add_child(box)
+	var stock := Label.new()
+	_shop.add_child(stock)
+	var price := Label.new()
+	price.custom_minimum_size = Vector2(130, 0)
+	_shop.add_child(price)
+	var want := SpinBox.new()
+	want.min_value = 0
+	want.max_value = 500
+	want.custom_minimum_size = Vector2(90, 0)
+	want.value_changed.connect(func(v): order(k, int(v)))
+	_shop.add_child(want)
+	rows[k] = {"mode": [], "level": want, "stock": stock, "price": price}
+
+
+## M65: så mange vil bygda ha fra kjøpmannen (0 = ikke kjøp)
+func order(k: int, n: int) -> void:
+	if settlement() != null:
+		settlement().set_trade(k, 2 if n > 0 else 0, n)
 
 
 func _refresh_partners(t: Dictionary) -> void:

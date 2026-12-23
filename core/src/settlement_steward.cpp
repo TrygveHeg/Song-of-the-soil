@@ -379,6 +379,9 @@ void Settlement::steward_trade() {
         } else if (g == Good::PackSaddle && animals_total(Animal::Horse) > 0) {
             mode = kTradeBuy;
             level = 1;
+        } else if (g == Good::HandTools || ((g == Good::Plough || g == Good::HorseRake) && animals_total(Animal::Horse) > 0)) {   // M65
+            mode = kTradeBuy;
+            level = g == Good::HandTools ? 4 : 1;
         }
         if (mode != trade_mode_[k] || (mode != kTradeOff && level != trade_level_[k])) command_set_trade(k, mode, level);
     }

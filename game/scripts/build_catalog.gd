@@ -20,7 +20,7 @@ const BUILD_HELP := {
 	"stabbur": "Stabbur: a storehouse for grain and flour raised on stone posts, with no spoilage. Needs stone.",
 	"aker": "Grain: sown in spring, harvested before the frost.",
 	"potetaker": "Potatoes: ripen faster than grain (55 days) and give 20 per tile. Good and bad years count only half.",
-	"smie": "The smith tends the iron tools, so they wear out half as fast. Needs stone.",
+	"smie": "Smithy: 1 iron and 1 charcoal become 2 hand tools (all work goes 33 % faster) or 2 sets of horseshoes (shod horses are half as useful again in the fields). The smith makes what the settlement lacks, and more if you sell it. Tools wear out half as fast. Needs stone.",
 	"skolestue": "Children who live within 40 tiles for half a year become handy when they grow up. Needs planks.",
 	"tingstue": "The assembly meets indoors: laws get 15 percentage points more support. Needs planks.",
 	"kolmile": "Charcoal kiln: 6 timber burn slowly into 4 charcoal over two days. The bloomery needs charcoal. Someone must tend the kiln – left alone for half a day, half the charcoal burns to ash.",

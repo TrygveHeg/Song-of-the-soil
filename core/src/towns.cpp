@@ -140,7 +140,10 @@ void set_goods(Town& t) {
         t.makes |= bit(Good::Glass) | bit(Good::Stove);
     }
     if (t.kind == kTownMarket) t.makes |= bit(Good::Cart) | bit(Good::PackSaddle);
-    if (t.kind == kTownAdmin) t.wants |= bit(Good::Clothes) | bit(Good::Cheese) | bit(Good::Meat);
+    if (t.kind == kTownAdmin) {
+        t.wants |= bit(Good::Clothes) | bit(Good::Cheese) | bit(Good::Meat);
+        t.makes |= bit(Good::Mower) | bit(Good::HorseRake) | bit(Good::Plough) | bit(Good::Thresher);   // M65: størst utvalg
+    }
     t.makes &= ~t.wants;
 }
 

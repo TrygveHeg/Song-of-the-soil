@@ -25,5 +25,10 @@
 	{"id": "tjaere", "name": "Tar", "weight": 2, "carry": 2, "value": 7},
 	{"id": "hund", "name": "Herding dog", "weight": 4, "carry": 1, "value": 15},
 	{"id": "vogn", "name": "Cart", "weight": 8, "carry": 1, "value": 40},
-	{"id": "klovsal", "name": "Pack saddle", "weight": 2, "carry": 1, "value": 15}
+	{"id": "klovsal", "name": "Pack saddle", "weight": 2, "carry": 1, "value": 15},
+	{"id": "hesterive", "name": "Horse rake", "weight": 6, "carry": 1, "value": 45},
+	{"id": "stalplog", "name": "Steel plough", "weight": 6, "carry": 1, "value": 35},
+	{"id": "treskeverk", "name": "Threshing machine", "weight": 10, "carry": 1, "value": 90},
+	{"id": "redskap", "name": "Hand tools", "weight": 1, "carry": 4, "value": 6},
+	{"id": "hestesko", "name": "Horseshoes", "weight": 1, "carry": 4, "value": 6}
 ]

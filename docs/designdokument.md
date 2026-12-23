@@ -418,11 +418,18 @@ Etter MVP:
     - **Råd når noe skjer første gang:** stokker på bakken fordi lagrene er fulle, folk uten hus når høsten kommer, bygg som forfaller, første snø, første død, og nabobygder å besøke. Hvert råd vises én gang.
     - **Av og på:** avkrysning i «New game», knappen «Turn off tips» i vinduet, og avkrysning i pausemenyen. Valget huskes til neste spill. Fra fjerde år, og i datterbygder, vises det ikke.
 
+55. **M65 – Kjøpmannens varer og smia (ønske fra Trygve).** Det finnes ting bygda ikke kan lage selv, og ting en smed kan.
+    - **Hos kjøpmannen** i tettstedene: glass, vedovn, slåmaskin, gjeterhund, og tre nye redskaper: **hesterive** (graset bæres til hesjene i dobbelt så store lass, fire bærere per rive), **stålplog** (såingen går dobbelt så fort, høyst to ploger) og **treskeverk** (15 % mer korn av åkeren, ett er nok). Slåmaskin, rive, plog og treskeverk trenger hver sin hest å spenne for. De er dyre, og koster minst i administrasjonsstedene.
+    - De må **hentes**: med handelsturen over land eller dampskipet til handelsbua. PC-styrte bygder selger dem ikke; de er ikke kjøpmenn.
+    - Handelsvinduet får en egen del, «At the merchant's store», med virkning, pris og hvor mange man vil ha.
+    - **Smia blir et verksted** med én smed: 1 jern og 1 kull blir 2 **håndverktøy** (alt arbeid 33 % raskere i stedet for 25 % med bare jern på lager; ett verktøy varer like lenge som ett jern) eller 2 sett **hestesko** (skodde hester gir halvannen gang så mye fart i åkeren). Smeden velger selv: verktøy til bygda har nok, så sko til hestene, og mer bare når varen er satt til «Sell». Verktøyet slites fortsatt halvparten så fort når smia står der, også uten smed.
+
 ## Regel for endringer
 
 Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før** de kodes, sammen med en kort begrunnelse. Nye ideer går til listen over parkerte ting, ikke rett inn i koden.
 
 ### Endringslogg
+- **v1.04 (M65, ønske fra Trygve):** kjøpmannen i tettstedet selger redskap bygda ikke kan lage (hesterive, stålplog, treskeverk ved siden av slåmaskin, glass og ovn), og smia lager håndverktøy og hestesko. Grunnen: penger, hester og veier trengte noe å brukes til, og smia var bare en passiv bonus.
 - **v1.03 (M64, ønske fra Trygve):** innføring med råd i starten som kan slås av. Grunnen: spillet har blitt stort, og den første vinteren dreper bygda til den som ikke vet hva som haster. Bare visning; lagringsformatet er uendret.
 - **v1.02 (M63, ønske fra Trygve):** PC-styrte bygder med ekte simulering, bygdestyrer i kjernen, besøk og handel med dem. Folk tar ikke lenger lange omveier etter én stokk, og de spiser og tar med niste før lange turer (veiarbeidere inntil fem måltider): de sultet i hjel på veiarbeid langt ute. Grunnen: landet blir levende, og veiene og skipene får naboer å gå til. Lagringsformat 60.
 - **v1.01 (M60–M62, ønske fra Trygve):** stier der folk går, veier spilleren bygger, kløvsal og vogn til hesten, tettsteder med landeveier og dampskipsleder på kontinentet, og handel over land. Grunnen: veiene får et mål, innlandet får handel (før bare ved sjøen), og hesten får en rolle utenom åkeren. Lagringsformat 59.

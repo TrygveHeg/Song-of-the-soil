@@ -27,6 +27,9 @@ std::string Settlement::demolish_block_reason(int id) const {
     if (t.mill && (b.mill_stack > 0 || b.mill_in_stock > 0))   // M26/M27
         return t.mill_out == Good::Planks ? "The sawmill holds timber or planks"
              : t.mill_out == Good::Iron   ? "The bloomery holds bog ore or iron"
+             : t.smithy                    ? "The smithy holds iron or finished work"   // M65
+             : t.mill_out == Good::Cart    ? "The cartwright holds planks or a cart"
+             : t.mill_out == Good::PackSaddle ? "The saddler holds hides or pack saddles"
              : t.mill_out == Good::Clothes ? "The weaving house holds flax, wool or clothes"
                                           : "The watermill holds grain or flour";
     if (t.cows_capacity > 0 && b.cheese_stack > 0)
@@ -94,7 +97,7 @@ void Settlement::remove_building(int id, bool collapsed, bool burned) {
     b.fish_stack = b.fish_stack_reserved = b.fish_reserved = 0;
     if (t.mill) {   // M26/M27
         lost_[gi(b.mill_in_good)] += b.mill_in_stock;   // M31
-        lost_[gi(t.mill_out)] += b.mill_stack;
+        lost_[gi(b.mill_out_good)] += b.mill_stack;
     }
     b.mill_in_stock = b.mill_in_reserved = b.grind_reserved = b.mill_stack = b.mill_stack_reserved = 0;
     lost_[gi(t.stack_good())] += b.cheese_stack;   // M31

@@ -226,13 +226,14 @@ bool Settlement::start_hang(int id, Building& m) {
     Agent& a = agents_[id];
     const int avail = m.grain_stack - m.stack_reserved;
     if (avail <= 0) return false;
+    const int load = grass_carry();   // M65: hesterive
     int r = rack_for(m.x + m.w * 0.5f, m.y + m.h * 0.5f, 1);   // nærmest slåttenga: én hesje fylles først
-    if (r < 0) r = loft_for(m.x + m.w * 0.5f, m.y + m.h * 0.5f, std::min(avail, goods_[gi(Good::Grass)].carry));   // M45
+    if (r < 0) r = loft_for(m.x + m.w * 0.5f, m.y + m.h * 0.5f, std::min(avail, load));   // M45
     if (r < 0) return false;
     Building& rack = buildings_[r];
     const int space = hay_capacity_of(rack) - rack.hay - rack.hay_reserved_in;
-    const int n = std::min({goods_[gi(Good::Grass)].carry, avail, space});
-    if (!types_[rack.type].hay_rack && n < std::min(avail, goods_[gi(Good::Grass)].carry)) return false;
+    const int n = std::min({load, avail, space});
+    if (!types_[rack.type].hay_rack && n < std::min(avail, load)) return false;
     const int tile = store_tile(m, a.x, a.y);
     if (n <= 0 || tile < 0 || access_tile(rack, a.x, a.y) < 0) return false;
     m.stack_reserved += n;

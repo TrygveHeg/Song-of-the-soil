@@ -98,6 +98,7 @@ game/          Godot-prosjektet (åpne game/project.godot)
                  towns_test.gd – tettsteder på kartet og valg av handelspartner (M62), headless
                  villages_test.gd – PC-styrte bygder: takt, besøk, lagring, bygdestyreren (M63), headless (`-- --count=16 --out=<mappe>` i vindu)
                  guide_test.gd – innføringen for nye spillere (M64), headless (`-- --out=<mappe>` i vindu)
+                 shop_test.gd – kjøpmannens redskap og smia (M65), headless (`-- --out=<mappe>` i vindu, `-- --old=<fil>` laster en v1.03-lagring)
                  village_check.gd – styrersjekken: alle bygdene i 12 år (`-- --seeds=42,7,2026 --count=8 --years=12`)
 prototype/     mapgen.py – Python-referanse for kartgeneratoren (fasit for formlene)
 tools/
@@ -209,6 +210,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M62 (handelssteder): ferdig – tettsteder, landeveier og dampskipsleder på kontinentet, handelsturer over land, tjenester.
 - M63 (andre bygder): ferdig – 0–16 PC-styrte bygder med ekte simulering, bygdestyrer, besøk og handel; styreren kan slås på i egen bygd.
 - M64 (innføring): ferdig – «First steps» med råd i starten, kan slås av; bare Godot-laget.
+- M65 (kjøpmannens varer og smia): ferdig – hesterive, stålplog og treskeverk kjøpes i tettstedet, smia lager håndverktøy og hestesko.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -718,7 +720,13 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   M64: `scripts/guide.gd` (`Guide`, `valley_view.guide`): `STEPS` (id, tittel, tekst, bygg for «Show me»), `done(id, state())` og `progress` er rene
   funksjoner av bygdas tilstand; råd i `_new_tip` vises én gang. `Guide.enabled()/set_enabled()` ligger i `user://innstillinger.cfg` (testene egen fil,
   av som standard der). `refresh()` kalles fra `valley_view._process`. Nytt steg: legg det i `STEPS` og i `done` (ukjent id regnes som gjort).
-  Alle tester: `sh tools/test_all.sh [--quick] [--no-build]` (kjernen, 22 Godot-tester, balansesjekken; exit 1 ved feil).
+  M65: `Good::HorseRake`/`Plough`/`Thresher`/`HandTools`/`Horseshoes` (`hesterive`/`stalplog`/`treskeverk`/`redskap`/`hestesko`, `kGoodCount` 32 =
+  taket for bitsettene wants/makes; flere varer krever uint64_t). `kShopGoods` (goods.hpp) = det bare kjøpmannen har. Typen `smie` er nå et `mill` med to
+  produkter (JSON `"mill_out2"` → `mill_two`): bruk alltid `b.mill_out_good`, aldri `t.mill_out`, for varen i et byggs stakk; `smith_wants(g)` styrer valget.
+  `fine_tools_` (lagres, hashes) → `tool_fine_every`; `shoe_day`, `horses_shod()` i `horse_bonus()`; `implements_in_use(g, høyst)` (én hest hver) for
+  `mowers/rakes/ploughs_in_use`, `threshing()`; `grass_carry()` for bæring til hesja. Extension: varene i `get_trade` har `shop`, oversikten
+  `rakes/ploughs/thresher/shod/fine_tools`. GDScript: `TradeWindow.SHOP_EFFECTS`/`_make_shop_row`/`order(k, n)`, `InfoText.equipment_text`. Lagringsformat 61.
+  Alle tester: `sh tools/test_all.sh [--quick] [--no-build]` (kjernen, 23 Godot-tester, balansesjekken; exit 1 ved feil).
   Balansebot: `--save=<mappe>` (lagring per bygd, `<seed>_<sted>.bin`), `--trace=<år>` (tall hver 20. dag), `--campstore=1`.
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
   `kat:<nøkkel>` (`CATEGORY_COLORS`, navnene fra `overlay_names(o)`). `OverlayStyle.material(o, navn)` og `fill_legend(legend, o, navn)`.

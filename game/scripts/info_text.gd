@@ -27,7 +27,7 @@ static func bar(v: float) -> String:
 
 
 # ---- Varer, dyr og ferdigheter ---------------------------------------------------------------------------
-const GOOD_NAMES := {"korn": "Grain", "mel": "Flour", "tommer": "Timber", "bord": "Planks", "myrmalm": "Bog ore", "jern": "Iron", "lin": "Flax", "klaer": "Clothes", "ull": "Wool", "skinn": "Hides", "glass": "Glass", "ovn": "Stove", "slamaskin": "Mower", "poteter": "Potatoes", "torrfisk": "Stockfish", "kull": "Charcoal", "tjaere": "Tar", "hund": "Herding dog", "vogn": "Carts", "klovsal": "Pack saddles"}
+const GOOD_NAMES := {"korn": "Grain", "mel": "Flour", "tommer": "Timber", "bord": "Planks", "myrmalm": "Bog ore", "jern": "Iron", "lin": "Flax", "klaer": "Clothes", "ull": "Wool", "skinn": "Hides", "glass": "Glass", "ovn": "Stove", "slamaskin": "Mower", "poteter": "Potatoes", "torrfisk": "Stockfish", "kull": "Charcoal", "tjaere": "Tar", "hund": "Herding dog", "vogn": "Carts", "klovsal": "Pack saddles", "hesterive": "Horse rake", "stalplog": "Steel plough", "treskeverk": "Threshing machine", "redskap": "Hand tools", "hestesko": "Horseshoes"}
 
 ## M35: dyreartene i fjøsene – entall, flertall og når de får unger
 const ANIMAL_ONE := {"ku": "cow", "sau": "sheep", "geit": "goat", "gris": "pig", "hest": "horse"}
@@ -155,8 +155,23 @@ static func home_text(o: Dictionary) -> String:
 	return s
 
 
+## M65: redskap fra kjøpmannen og hestesko fra smia
+static func equipment_text(o: Dictionary) -> String:
+	var parts: Array[String] = []
+	for k in [["mowers", "mowers"], ["rakes", "horse rakes"], ["ploughs", "steel ploughs"], ["shod", "shod horses"]]:
+		if int(o.get(k[0], 0)) > 0:
+			parts.append("%s %d" % [k[1], int(o[k[0]])])
+	if o.get("thresher", false):
+		parts.append("threshing machine")
+	if parts.is_empty():
+		return "Equipment in use: none (bought at the merchant's store; each needs a horse)"
+	return "Equipment in use: " + ", ".join(parts)
+
+
 ## M28: «Jernverktøy: ja …» / «nei …» i «Bygda»
 static func tools_text(o: Dictionary) -> String:
+	if o.get("fine_tools", false):   # M65
+		return "Hand tools from the smithy: yes – work goes 33 %% faster, wearing out %s tools a day" % amount_text(float(o["iron_per_day"]))
 	if o.get("tools", false):
 		return "Iron tools: yes – work goes 25 %% faster, wearing out %s iron a day" % amount_text(float(o["iron_per_day"]))
 	return "Iron tools: no (iron in store makes work 25 % faster)"

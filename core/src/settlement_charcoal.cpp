@@ -57,7 +57,7 @@ void Settlement::kiln_tick() {
         const int half = mill_yield_of(b) / 2;
         const int put = std::min(half, std::max(0, t.stack_capacity - b.mill_stack));
         b.mill_stack += put;
-        produced_[gi(t.mill_out)] += put;
+        produced_[gi(b.mill_out_good)] += put;
         events_.push_back({tick_, EventKind::KilnRuined, b.id, 0});
     }
 }

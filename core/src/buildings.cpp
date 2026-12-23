@@ -343,6 +343,11 @@ const std::vector<GoodType>& default_goods() {
         {"hund", "Herding dog", 4, 1, 15.f},   // M52
         {"vogn", "Cart", 8, 1, 40.f},   // M61
         {"klovsal", "Pack saddle", 2, 1, 15.f},
+        {"hesterive", "Horse rake", 6, 1, 45.f},   // M65: fra kjøpmannen
+        {"stalplog", "Steel plough", 6, 1, 35.f},
+        {"treskeverk", "Threshing machine", 10, 1, 90.f},
+        {"redskap", "Hand tools", 1, 4, 6.f},   // M65: fra smia
+        {"hestesko", "Horseshoes", 1, 4, 6.f},
     };
     return g;
 }

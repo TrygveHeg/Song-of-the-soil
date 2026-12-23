@@ -3837,7 +3837,7 @@ static void test_weather_streaks() {
 // ---- M10: gras og hesjer ----------------------------------------------------------------
 static void test_rack_type() {
     const auto& g = default_goods();
-    CHECK(g.size() == 27 && kGoodCount == 27);   // M14: fisk, M26: mel, M27: bord, M28: myrmalm og jern, M29: kjøtt, M30: lin og klær sist
+    CHECK(g.size() == 32 && kGoodCount == 32);   // M14: fisk, M26: mel, M27: bord, M28: myrmalm og jern, M29: kjøtt, M30: lin og klær sist
     CHECK(g[gi(Good::Grass)].id == "gras" && g[6].name == "Grass" && g[6].weight == 2 && g[6].carry == 4);
     const auto& t = default_building_types();
     CHECK(t.size() == 34);   // M29: jegerbu, M30: linåker og vevstue sist; M12: seter etter hesja, M13: bro etter setra, M14: fiskebu, M19: voller, M26: kvernhus, M27: sagbruk, M28: malmgrop og blesterovn sist
@@ -4935,7 +4935,7 @@ static void test_grief() {
 // ---- M14 oppgave 1: varen fisk som mat ----------------------------------------------------
 static void test_fish_good() {
     const auto& g = default_goods();
-    CHECK(g.size() == 27 && g[gi(Good::Fish)].id == "fisk" && g[7].name == "Fish" && g[7].weight == 1 && g[7].carry == 4);
+    CHECK(g.size() == 32 && g[gi(Good::Fish)].id == "fisk" && g[7].name == "Fish" && g[7].weight == 1 && g[7].carry == 4);
 }
 
 // Bare fisk i bygda: ingen sulter i hjel, fisken spises
@@ -7692,7 +7692,7 @@ static void test_home() {
     p.start_goods = {60, 40, 900};
     Settlement s(vp, d, default_building_types(), 7, p);
     CHECK(s.start(80, 80));
-    CHECK(s.goods().size() == 27 && s.goods()[gi(Good::Stove)].id == "ovn" && s.goods()[gi(Good::Mower)].value == 50.f);
+    CHECK(s.goods().size() == 32 && s.goods()[gi(Good::Stove)].id == "ovn" && s.goods()[gi(Good::Mower)].value == 50.f);
     const int k = s.type_index("vaningshus");
     CHECK(k == 33 && s.building_types()[k].fine && s.building_types()[k].housing > 0);
     // Bord: våningshuset er alltid bordkledd, kirka og handelsbua trenger bord
@@ -10715,6 +10715,95 @@ static void test_m62_market() {
     CHECK(s.market_capacity() == p.market_foot + p.market_cart + p.market_pack);
 }
 
+// M65: smia lager verktøy og hestesko, og kjøpmannens redskap virker med hest
+static void test_m65_smithy() {
+    PeopleData d = test_people_data();
+    const auto vp = share(make_test_valley(200, 200));
+    SettlementParams p = calm_params(12);
+    p.start_goods = {60, 20, 400, 20};
+    std::vector<BuildingType> types = default_building_types();
+    BuildingType q;
+    for (const BuildingType& t : types) if (t.id == "blesterovn") q = t;
+    q.id = q.name = "smie"; q.smithy = true; q.slots = 1;
+    q.mill_in = Good::Iron; q.mill_out = Good::HandTools; q.mill_two = true; q.mill_out2 = Good::Horseshoes;
+    q.mill_extra = Good::Charcoal; q.mill_extra_n = 1; q.mill_batch = 1; q.mill_yield = 2; q.mill_in_capacity = 4; q.stack_capacity = 8;
+    types.push_back(q);
+    Settlement s(vp, d, types, 5, p);
+    CHECK(s.start(100, 100));
+    int store = -1;
+    for (const Building& b : s.buildings()) if (b.state == BuildingState::Done && types[b.type].capacity_per_tile > 0) store = b.id;
+    const int smie = make_done(s, "smie", 92, 100, 1);
+    const int stall = make_done(s, "stall", 106, 106, 0);
+    CHECK(store >= 0 && smie >= 0 && stall >= 0);
+    if (store < 0 || smie < 0 || stall < 0) return;
+    s.command_buy_cow(stall); s.command_buy_cow(stall);
+    s.debug_add(store, Good::Iron, 12);
+    s.debug_add(store, Good::Charcoal, 12);
+    bool books = true, compared = false;
+    for (int t = 0; t < 66 * 60; ++t) {
+        s.step();
+        books = books && s.books_ok();
+        if (!compared && s.buildings()[smie].mill_out_good == Good::Horseshoes) {   // lagring midt i arbeidet
+            compared = true;
+            const auto bytes = s.save();
+            std::string err;
+            auto l = Settlement::load(vp, d, types, p, bytes.data(), bytes.size(), &err);
+            CHECK(l != nullptr && l->state_hash() == s.state_hash());
+            if (l) {
+                for (int k = 0; k < 300; ++k) { s.step(); l->step(); }
+                CHECK(l->state_hash() == s.state_hash());
+            }
+        }
+    }
+    std::printf("smie: verktøy %d, sko %d, jern igjen %d, hester %d, stakk %d, på lager %d\n", static_cast<int>(s.goods_in_world(Good::HandTools)),
+                static_cast<int>(s.goods_in_world(Good::Horseshoes)), static_cast<int>(s.stock_in_stores(Good::Iron)), s.animals_total(Animal::Horse), s.buildings()[smie].mill_stack, static_cast<int>(s.stock_in_stores(Good::HandTools)));
+    CHECK(books && compared && s.fine_tools() && s.tools_on());
+    CHECK(s.animals_total(Animal::Horse) == 2 && s.horses_shod() == 2);
+    CHECK(std::abs(s.horse_bonus() - (2 * p.horse_bonus + 2 * p.shoe_bonus)) < 1e-4f);
+    CHECK(!s.smith_wants(Good::HandTools) && !s.smith_wants(Good::Horseshoes) && s.stock_in_stores(Good::Iron) > 0);   // stopper når det er nok
+    s.command_set_trade(gi(Good::HandTools), kTradeSell, 4);
+    s.step();
+    CHECK(s.smith_wants(Good::HandTools));
+    // Redskapen: én per hest, høyst så mange som hjelper
+    CHECK(s.rakes_in_use() == 0 && s.ploughs_in_use() == 0 && !s.threshing());
+    const int base = s.grass_carry();
+    s.debug_add(store, Good::HorseRake, 1);
+    s.debug_add(store, Good::Plough, 3);
+    s.debug_add(store, Good::Thresher, 1);
+    CHECK(s.rakes_in_use() == 1 && s.ploughs_in_use() == 2 && s.threshing() && s.grass_carry() == base * p.rake_carry);
+}
+
+// M65: en hesterive bestilt hos kjøpmannen hentes hjem med handelsturen
+static void test_m65_fetch() {
+    PeopleData d = test_people_data();
+    const auto vp = share(market_valley());
+    SettlementParams p = calm_params(10);
+    p.start_goods = {60, 40, 900};
+    Settlement s(vp, d, default_building_types(), 5, p);
+    CHECK(s.start(80, 80));
+    for (int x = 85; x < 160; ++x) s.debug_set_track(x, 95, kTrackRoad);
+    s.command_place(s.type_index("handelsbu"), 90, 96);
+    s.step();
+    const int post = s.building_at(90, 96);
+    CHECK(post >= 0);
+    if (post < 0) return;
+    s.debug_finish_building(post);
+    for (const Building& b : s.buildings())
+        if (b.state == BuildingState::Done && s.building_types()[b.type].capacity_per_tile > 0) { s.debug_add(b.id, Good::Clothes, 40); break; }
+    s.command_set_trade(gi(Good::Clothes), kTradeSell, 0);
+    s.command_set_trade(gi(Good::HorseRake), kTradeBuy, 1);
+    int sold = 0, day = -1;
+    bool books = true;
+    for (int t = 0; t < 66 * 300 && day < 0; ++t) {
+        s.step();
+        books = books && s.books_ok();
+        for (const Event& e : s.take_events()) if (e.kind == EventKind::MarketTrip) sold += e.a;
+        if (s.stock_in_stores(Good::HorseRake) > 0) day = t / 66;
+    }
+    std::printf("kjøpmannen: hesterive hjemme dag %d etter %d klær solgt\n", day, sold);
+    CHECK(books && day > 0 && sold > 0 && s.goods_in_world(Good::HorseRake) == 1 && s.rakes_in_use() == 0);   // ingen hest ennå
+}
+
 static void test_m62_towns() {
     GenParams gp;
     gp.seed = 42;
@@ -11138,6 +11227,8 @@ int main() {
     test_m61_roads();
     test_m62_market();
     test_m62_towns();
+    test_m65_smithy();
+    test_m65_fetch();
     test_m63_village_trade();
     test_m63_steward();
     if (failures) { std::printf("%d feil\n", failures); return 1; }

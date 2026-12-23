@@ -12,7 +12,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 60;  // M63: bygdestyreren og handelen med andre bygder
+constexpr uint32_t kSaveVersion = 61;  // M65: smia og kjøpmannens redskap; 60: M63: bygdestyreren og handelen med andre bygder
 // 58: M59: slutten og katastrofen
 // 57: v0.97: statistikken med mange tall; v0.99: handelen og det som er laget
 // 38: M46 mål og scenario
@@ -124,6 +124,7 @@ void put_building(ByteWriter& w, const Building& b) {
     w.u8(b.planks ? 1 : 0); w.i32(b.planks_delivered); w.i32(b.planks_reserved);   // M27 (versjon 18)
     w.f32(b.game_base);   // M29 (versjon 20)
     w.u8(static_cast<uint8_t>(b.mill_in_good));   // M31 (versjon 22)
+    if (g_save_goods > 25) w.u8(static_cast<uint8_t>(b.mill_out_good));   // M65 (versjon 61)
     w.i32(b.glass); w.i32(b.glass_reserved); w.u8(b.stove ? 1 : 0); w.i32(b.stove_reserved);   // M42 (versjon 32)
     w.pod_vec(b.mask);   // v0.68 (versjon 34)
     w.i32(b.extends); w.u8(b.merged ? 1 : 0);   // v0.69 (versjon 35)
@@ -427,6 +428,7 @@ std::vector<uint8_t> Settlement::save(uint32_t as_version) const {
         w.i32(partner_land_); w.i32(partner_sea_); w.i32(market_next_);
         w.u32(static_cast<uint32_t>(town_visits_.size()));
         for (const auto& [t, d] : town_visits_) { w.i32(t); w.i32(d); }
+        w.u8(fine_tools_ ? 1 : 0); w.f32(shoe_wear_acc_);   // M65 (versjon 61)
         w.u8(steward_); w.u8(steward_profile_);   // M63 (versjon 60)
         w.u32(static_cast<uint32_t>(steward_failed_.size()));
         for (int d : steward_failed_) w.i32(d);
@@ -497,7 +499,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     const uint32_t version = r.u32();
     if (version != kSaveVersion && (version < 12 || version > kSaveVersion)) return fail("different version (" + std::to_string(version) + ")");
     g_file_version = version;
-    g_file_goods = version >= 59 ? kGoodCount : version >= 44 ? 25 : version >= 41 ? 24 : version >= 40 ? 22 : version >= 37 ? 21 : version >= 32 ? 20 : version >= 28 ? 17 : version >= 22 ? 16 : version >= 21 ? 15 : version >= 20 ? 13 : version >= 19 ? 12 : version >= 18 ? 10 : version >= 17 ? 9 : 8;   // M29: kjøtt i 20   // M26 mel 17, M27 bord 18, M28 malm/jern 19
+    g_file_goods = version >= 61 ? kGoodCount : version >= 59 ? 27 : version >= 44 ? 25 : version >= 41 ? 24 : version >= 40 ? 22 : version >= 37 ? 21 : version >= 32 ? 20 : version >= 28 ? 17 : version >= 22 ? 16 : version >= 21 ? 15 : version >= 20 ? 13 : version >= 19 ? 12 : version >= 18 ? 10 : version >= 17 ? 9 : 8;   // M29: kjøtt i 20   // M26 mel 17, M27 bord 18, M28 malm/jern 19
     const int w = r.i32(), h = r.i32();
     const uint64_t ntypes = r.u64();
     if (!r.ok()) return fail("the file is damaged");
@@ -573,6 +575,11 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
             const int g = br.u8();
             if (g >= kGoodCount) br.fail();
             else b.mill_in_good = static_cast<Good>(g);
+        }
+        if (version >= 61) {   // M65
+            const int g = br.u8();
+            if (g >= kGoodCount) br.fail();
+            else b.mill_out_good = static_cast<Good>(g);
         }
         if (version >= 32) {   // M42
             b.glass = br.i32(); b.glass_reserved = br.i32(); b.stove = br.u8() != 0; b.stove_reserved = br.i32();
@@ -815,6 +822,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
         if (visits > 10000) return fail("the file is damaged");
         for (uint32_t k = 0; k < visits; ++k) { const int t = r.i32(); s->town_visits_[t] = r.i32(); }
     }
+    if (version >= 61) { s->fine_tools_ = r.u8() != 0; s->shoe_wear_acc_ = r.f32(); }   // M65
     if (version >= 60) {   // M63
         s->steward_ = r.u8(); s->steward_profile_ = r.u8();
         const uint32_t types_n = r.u32();
@@ -961,6 +969,9 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     if (version < 22)   // M31: eldre lagringer har typens vare inne
         for (Building& b : s->buildings_)
             if (b.type >= 0 && b.type < static_cast<int>(s->types_.size())) b.mill_in_good = s->types_[b.type].mill_in;
+    if (version < 61)   // M65
+        for (Building& b : s->buildings_)
+            if (b.type >= 0 && b.type < static_cast<int>(s->types_.size())) b.mill_out_good = s->types_[b.type].mill_out;
     if (!r.ok() || r.left() != 0) return fail("the file is damaged");
     // Samsvar mellom listene og rutenettene
     const size_t people = s->founders_.people.size();

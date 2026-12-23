@@ -5,7 +5,7 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 
 ## Hvor ting ligger
 - **Kode:** https://github.com/TrygveHeg/Song-of-the-soil (gren `main`)
-- **Design:** `docs/designdokument.md` (v1.03). Hovedkopien ligger i claude.ai-prosjektet.
+- **Design:** `docs/designdokument.md` (v1.04). Hovedkopien ligger i claude.ai-prosjektet.
 - **Python-prototype av kontinentgeneratoren:** `prototype/mapgen.py`
 - **Arbeidsliste:** `docs/PORTING.md`. **Kontekst for Claude Code:** `CLAUDE.md`
 
@@ -313,6 +313,12 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 - Lagringer med annen versjon avvises (ingen konvertering); kontinentkartets visning lagres ikke.
 - Balansen sjekkes med balansebot-en (v0.96): `godot --headless --path game --script res://tests/balance_bot.gd -- --seeds=42,7,2026 --years=12 --check=1` (24 bygder, tre seeds, exit 1 når kravene ikke holder); juster ellers etter spilling.
 - Plassholdergrafikk som gjenstår: hesjer, broer, voller og gravplassen tegnes fortsatt med `_draw`.
+
+## Kjøpmannens varer og smia (M65, v1.04)
+- **Kjøpmannen:** egen del i handelsvinduet med glass, ovn, slåmaskin, hund, hesterive, stålplog og treskeverk: virkning, pris og antall
+  man vil ha. Varene hentes med handelsturen eller kommer med dampskipet. Billigst i administrasjonsstedene.
+- **Smia:** én smed gjør jern og kull til håndverktøy (33 % raskere arbeid) og hestesko. Smeden stopper når bygda har nok.
+- Eldre lagringer: en ferdig smie får plass til én smed, som spilleren setter selv. Lagringsformat 61.
 
 ## Innføring for nye spillere (M64, v1.03)
 - Vinduet «First steps» nede til høyre: 11 steg fra valg av sted til mer lagerplass, med framdrift, «Show me» og «Skip», og råd når noe skjer første gang.

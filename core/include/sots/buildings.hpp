@@ -88,6 +88,8 @@ struct BuildingType {
     bool mill_alt3 = false;         // M35: tar også mill_in3 (vevstua: skinn) når de to andre mangler
     Good mill_in3 = Good::Grain;
     bool mill_water = true;   // M28: blesterovnen har ikke vasshjul (står hvor som helst, går om vinteren)
+    bool mill_two = false;            // M65: smia lager mill_out eller mill_out2 (Building::mill_out_good er den hun lager nå)
+    Good mill_out2 = Good::Grain;
     Good mill_extra = Good::Timber;   // M49: tilleggsvare per batch (blesterovnen: kull), mill_extra_n stk.
     int mill_extra_n = 0;
     bool mill_tended = false;         // M49: kolmila – brenningen må passes, ellers går halve batchen tapt
@@ -204,6 +206,7 @@ struct Building {
     // M26: kvernhus: korn inne (og på vei inn), omganger under maling, mel i stakken (og reservert for bæring),
     // vannkraft (fast fra plassering)
     int mill_in_stock = 0, mill_in_reserved = 0, grind_reserved = 0, mill_stack = 0, mill_stack_reserved = 0;
+    Good mill_out_good = Good::Flour;  // M65: varen som lages og ligger i stakken (typens mill_out, eller mill_out2)
     Good mill_in_good = Good::Grain;   // M31: varen som er inne (typens mill_in, eller mill_in2)
     float mill_power = 0;
     int work_done = 0;

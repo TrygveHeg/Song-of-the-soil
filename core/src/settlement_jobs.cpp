@@ -898,6 +898,7 @@ void Settlement::arrive(int id) {
             const int base = j.kind == JobKind::Sow ? t.sow_ticks : t.harvest_ticks;
             float speed = 1.f + horse_bonus();   // M35: hestene
             if (j.kind == JobKind::Harvest && t.meadow) speed += p_.mower_bonus * static_cast<float>(mowers_in_use());   // M42
+            if (j.kind == JobKind::Sow) speed += p_.plough_bonus * static_cast<float>(ploughs_in_use());   // M65
             j.ticks_left = std::max(1, static_cast<int>(std::lround(base / speed)));
             return;
         }
@@ -1238,7 +1239,8 @@ void Settlement::finish_work(int id) {
             // M12: på slåttenga er det kyrne har beitet, borte; ruta kan være helt nedbeitet
             const float yy = t.crop_good() == Good::Potato ? 1.f + (year_yield() - 1.f) * p_.potato_year : year_yield();   // M45
             const float base = t.yield_per_tile * field_fertility(b, j.target) * yy * manure_factor(b) *   // M18, M25
-                               (b.opt(kOptFence) ? p_.fence_bonus : 1.f) * (b.opt(kOptClear) ? p_.clear_bonus : 1.f);   // M45
+                               (b.opt(kOptFence) ? p_.fence_bonus : 1.f) * (b.opt(kOptClear) ? p_.clear_bonus : 1.f) *   // M45
+                               (t.crop_good() == Good::Grain && threshing() ? p_.thresher_yield : 1.f);   // M65
             const int n = t.meadow ? static_cast<int>(std::lround(base * (1.f - b.grazed)))
                                    : std::max(1, static_cast<int>(std::lround(base)));
             b.field[k] = FieldTile::Fallow;
@@ -1280,7 +1282,7 @@ void Settlement::finish_work(int id) {
         const int yield = mill_yield_of(b);   // M45: oppgangssag
         b.mill_stack += yield;
         consumed_[gi(b.mill_in_good)] += t.mill_batch;   // M31
-        produced_[gi(t.mill_out)] += yield;
+        produced_[gi(b.mill_out_good)] += yield;   // M65
     } else if (j.kind == JobKind::Fish) {   // M14
         Building& b = buildings_[j.building];
         --b.fish_reserved;

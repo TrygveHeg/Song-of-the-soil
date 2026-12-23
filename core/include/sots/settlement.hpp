@@ -616,6 +616,12 @@ struct SettlementParams {
     int slaughter_day = 195, slaughter_keep = 2, fodder_days = 170, hide_per_meat = 3;
     int meat_cow = 4, meat_pig = 3, meat_sheep = 2, meat_goat = 2;
     int tool_every = 4;
+    // M65: håndverktøy fra smia (hver tool_fine_every-te tick teller dobbelt), nok er én per tools_per voksne;
+    // hestesko: ekstra fart per skodd hest, slitasje per hest og dag; redskap fra kjøpmannen, hver med sin hest
+    int tool_fine_every = 3, tools_per = 3, tools_least = 4;
+    float shoe_bonus = 0.05f, shoe_wear = 0.004f;
+    float plough_bonus = 1.0f, thresher_yield = 1.15f;
+    int plough_max = 2, rake_max = 2, rake_carriers = 4, rake_carry = 2;
     // M11: levetid i år uten og med grunnmur, varsel under decay_warn, vedlikehold fra repair_at (til 1),
     // arbeid per stokk
     float life_bare_years = 4.f, life_founded_years = 50.f, decay_warn = 0.25f, repair_at = 0.7f;
@@ -890,6 +896,15 @@ public:
     int glass_need(const Building& b) const;          // glassruter huset trenger
     bool has_windows(const Building& b) const { return b.glass >= glass_need(b); }
     bool house_smoky(int household) const;            // fyrer på åpen grue nå
+    // M65: redskap med hest å spenne for
+    int implements_in_use(Good g, int most) const;
+    int rakes_in_use() const { return implements_in_use(Good::HorseRake, p_.rake_max); }
+    int ploughs_in_use() const { return implements_in_use(Good::Plough, p_.plough_max); }
+    bool threshing() const { return implements_in_use(Good::Thresher, 1) > 0; }
+    int horses_shod() const;
+    int grass_carry() const;                          // bør med gras til hesja (dobbel med hesterive)
+    bool smith_wants(Good g) const;                   // trenger bygda mer av varen (eller skal den selges)?
+    bool fine_tools() const { return fine_tools_; }   // håndverktøy fra smia i bruk
     int mowers_in_use() const;                        // slåmaskiner med hest å spenne for
     int horse_order() const { return horse_order_; }
     float horse_buy_price() const;                    // daler per hest
@@ -1334,6 +1349,7 @@ private:
     void finish_road(int id);
     void label_roads() const;
     void vehicle_day();
+    void shoe_day();                                  // M65
     std::pair<int, float> sell_surplus(int capacity, const TownLink* l);   // antall og verdi
     std::pair<int, float> buy_wanted(int capacity, const Building& post, const TownLink* l);
     void grow_relation(float value);
@@ -1679,7 +1695,7 @@ private:
     // M39: handel (lagres, hashes)
     std::array<uint8_t, kGoodCount> trade_mode_{};
     std::array<int32_t, kGoodCount> trade_level_ = {100, 200, 400, 50, 200, 100, 0, 100, 100, 50, 50, 20, 100, 30, 20, 30, 20,
-                                                    12, 2, 1, 0, 0, 0, 0, 0, 1, 1};   // M42: glass, ovn, slåmaskin
+                                                    12, 2, 1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 10, 4};   // M42: glass, ovn, slåmaskin
     float trade_credit_ = 0.f, trade_relation_ = 0.f;
     int32_t trade_visits_ = 0;
     // v0.99: solgt og kjøpt per vare, varer som kom med skip, penger inn og ut (kjøpmannen og hestene) – bare statistikk
@@ -1696,6 +1712,8 @@ private:
     mutable int64_t hay_urgent_tick_ = -1;   // avledet: hay_urgent() regnes én gang per tick
     mutable bool hay_urgent_ = false;
     bool tools_on_ = false;        // M28 (lagres)
+    bool fine_tools_ = false;      // M65 (lagres, hashes)
+    float shoe_wear_acc_ = 0.f;    // M65 (lagres, hashes)
     bool clothes_on_ = false;      // M30 (lagres)
     float clothes_wear_acc_ = 0.f; // M30 (lagres)
     float tool_wear_acc_ = 0.f;    // M28: slitasje som ikke er blitt et helt jern ennå (lagres)    // M23: alle lik (også gravlagte og de som er blitt jord)

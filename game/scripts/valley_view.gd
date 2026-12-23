@@ -789,7 +789,7 @@ func resources_text() -> String:
 		mat += "  Tar: %d" % st["tjaere"]
 	groups.append(mat)
 	var craft: Array[String] = []   # M28, M30, M31, M35
-	for pair in [["myrmalm", "Ore"], ["jern", "Iron"], ["lin", "Flax"], ["klaer", "Clothes"], ["ull", "Wool"], ["skinn", "Hides"]]:
+	for pair in [["myrmalm", "Ore"], ["jern", "Iron"], ["redskap", "Tools"], ["lin", "Flax"], ["klaer", "Clothes"], ["ull", "Wool"], ["skinn", "Hides"]]:
 		if int(st.get(pair[0], 0)) > 0:
 			craft.append("%s: %d" % [pair[1], st[pair[0]]])
 	if not craft.is_empty():
@@ -798,7 +798,7 @@ func resources_text() -> String:
 	for pair in [["sheep", "Sheep"], ["goats", "Goats"], ["pigs", "Pigs"], ["horses", "Horses"]]:
 		if int(ov.get(pair[0], 0)) > 0:
 			animals += "  %s: %d" % [pair[1], ov[pair[0]]]
-	for pair in [["vogn", "Carts"], ["klovsal", "Pack saddles"]]:   # M61
+	for pair in [["vogn", "Carts"], ["klovsal", "Pack saddles"], ["hestesko", "Horseshoes"]]:   # M61
 		if int(st.get(pair[0], 0)) > 0:
 			animals += "  %s: %d" % [pair[1], st[pair[0]]]
 	groups.append(animals)
@@ -867,6 +867,7 @@ func overview_sections() -> Array:
 		"Buried: %d, unburied: %d%s" % [o["buried"], o["unburied"],
 			" (%d rotting)" % o["rotting"] if int(o["rotting"]) > 0 else ""],
 		InfoText.home_text(o),
+		InfoText.equipment_text(o),
 		InfoText.clothes_text(o),
 	]
 	var food_lines: Array[String] = [

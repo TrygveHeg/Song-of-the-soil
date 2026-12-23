@@ -86,11 +86,28 @@ void Settlement::tools_day() {
         for (const Person& p : founders_.people)
             if (!p.dead && life_age(p.id) >= p_.work_age_min) ++adults;
         tool_wear_acc_ += adults * p_.tool_wear * (has_done(&BuildingType::smithy) ? p_.smithy_wear : 1.f);   // M45: smie
-        wear_out(buildings_, Good::Iron, tool_wear_acc_, consumed_);
+        wear_out(buildings_, fine_tools_ ? Good::HandTools : Good::Iron, tool_wear_acc_, consumed_);   // M65: smidd verktøy først
     }
-    const bool on = stock_in_stores(Good::Iron) > 0;
+    fine_tools_ = stock_in_stores(Good::HandTools) > 0;
+    const bool on = fine_tools_ || stock_in_stores(Good::Iron) > 0;
     if (on != tools_on_) events_.push_back({tick_, on ? EventKind::ToolsOn : EventKind::ToolsOff, 0, 0});
     tools_on_ = on;
+}
+
+// M65: hesteskoene slites av hestene som går med dem
+void Settlement::shoe_day() {
+    shoe_wear_acc_ += horses_shod() * p_.shoe_wear;
+    wear_out(buildings_, Good::Horseshoes, shoe_wear_acc_, consumed_);
+}
+
+bool Settlement::smith_wants(Good g) const {
+    if (trade_mode_[gi(g)] == kTradeSell) return true;
+    const int64_t have = goods_in_world(g);
+    if (g == Good::Horseshoes) return have < animals_total(Animal::Horse);
+    int adults = 0;
+    for (const Person& p : founders_.people)
+        if (!p.dead && life_age(p.id) >= p_.work_age_min) ++adults;
+    return have < std::max(p_.tools_least, (adults + p_.tools_per - 1) / p_.tools_per);
 }
 
 bool Settlement::job_mill(int id, Building& b) {
@@ -102,6 +119,11 @@ bool Settlement::job_mill(int id, Building& b) {
     if ((t.mill_out == Good::Cart || t.mill_out == Good::PackSaddle) && trade_mode_[gi(t.mill_out)] != kTradeSell &&
         goods_in_world(t.mill_out) + b.grind_reserved >= std::max(1, animals_total(Animal::Horse)))
         return false;
+    // M65: smeden velger hva hun lager når stakken er tom: verktøy til bygda har nok, så hestesko
+    if (t.mill_two && b.grind_reserved == 0) {
+        if (b.mill_stack == 0) b.mill_out_good = smith_wants(t.mill_out) || !smith_wants(t.mill_out2) ? t.mill_out : t.mill_out2;
+        if (!smith_wants(b.mill_out_good)) return false;
+    }
     // 1. Male/sage: nok inne som ikke er under arbeid, og plass i stakken
     if (b.mill_in_stock - b.grind_reserved * t.mill_batch >= t.mill_batch &&
         b.mill_extra_stock - b.grind_reserved * ex >= ex &&

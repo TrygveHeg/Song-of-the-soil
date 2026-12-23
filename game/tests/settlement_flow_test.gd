@@ -506,7 +506,7 @@ func _initialize() -> void:
 	assert(InfoText.hazard_text({"surge": 0.5, "rock": 0.2}) == "Storm surge risk 50 %, rockfall risk 20 %")   # M36
 	# M39: handelsvinduet – sett korn til «selg over 300», gjelder fra neste tick
 	view.show_trade(true)
-	assert(view.trade_panel.visible and view.trade_panel.rows.size() == 26)   # M61: vogn og kløvsal; M52: hund; M42: glass, ovn, slåmaskin; M45: poteter; M48: tørrfisk; M49: kull, tjære
+	assert(view.trade_panel.visible and view.trade_panel.rows.size() == 31)   # M65: fem nye   # M61: vogn og kløvsal; M52: hund; M42: glass, ovn, slåmaskin; M45: poteter; M48: tørrfisk; M49: kull, tjære
 	view.trade_panel.set_horse_order(2)   # M42: bestill hester
 	view.trade_panel.set_trade(2, 1, 300)
 	view.settlement.step(1)

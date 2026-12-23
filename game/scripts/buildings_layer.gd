@@ -92,11 +92,13 @@ enum Item { TIMBER, FIREWOOD, GRAIN, STONE, HAY, CHEESE, FISH, COW, FLOUR, PLANK
 	STOCKFISH,                 # M48: tørrfisk (kolonne 25)
 	CHARCOAL, TAR,             # M49: kull og tjære (kolonne 26–27)
 	DOG,                       # M52: gjeterhund (kolonne 28)
-	CART, PACK_SADDLE }        # M61: vogn og kløvsal (kolonne 29–30)
+	CART, PACK_SADDLE,         # M61: vogn og kløvsal (kolonne 29–30)
+	HORSE_RAKE, PLOUGH, THRESHER, HAND_TOOLS, HORSESHOES }   # M65 (kolonne 31–35)
 # Varen (sots::Good) → atlaskolonnen
 const GOOD_ITEMS := [Item.TIMBER, Item.FIREWOOD, Item.GRAIN, Item.STONE, Item.HAY, Item.CHEESE, Item.HAY, Item.FISH, Item.FLOUR, Item.PLANKS,
 	Item.ORE, Item.IRON, Item.MEAT, Item.FLAX, Item.CLOTHES, Item.WOOL, Item.HIDE, Item.GLASS, Item.STOVE, Item.MOWER, Item.POTATO,
-	Item.STOCKFISH, Item.CHARCOAL, Item.TAR, Item.DOG, Item.CART, Item.PACK_SADDLE]
+	Item.STOCKFISH, Item.CHARCOAL, Item.TAR, Item.DOG, Item.CART, Item.PACK_SADDLE,
+	Item.HORSE_RAKE, Item.PLOUGH, Item.THRESHER, Item.HAND_TOOLS, Item.HORSESHOES]
 # Grafikk 5: lange bygg som sømløse striper (tools/blender/build_structures.py), 64 px per rute, 4 ruter langs lengden.
 # <navn>_ns: (bredde + 1) ruter bred, stripa til venstre; <navn>_ew: (bredde + 1) ruter høy, stripa øverst.
 const STRUCT_DIR := "res://assets/structures/"
@@ -463,7 +465,9 @@ func _draw_store(b: Dictionary, r: Rect2) -> void:
 			["skinn", Item.HIDE, 30], ["glass", Item.GLASS, 20], ["ovn", Item.STOVE, 2], ["slamaskin", Item.MOWER, 1],
 			["poteter", Item.POTATO, 50], ["torrfisk", Item.STOCKFISH, 30],
 			["kull", Item.CHARCOAL, 30], ["tjaere", Item.TAR, 10], ["hund", Item.DOG, 3],
-			["vogn", Item.CART, 1], ["klovsal", Item.PACK_SADDLE, 4]]:
+			["vogn", Item.CART, 1], ["klovsal", Item.PACK_SADDLE, 4],
+			["hesterive", Item.HORSE_RAKE, 1], ["stalplog", Item.PLOUGH, 1], ["treskeverk", Item.THRESHER, 1],
+			["redskap", Item.HAND_TOOLS, 10], ["hestesko", Item.HORSESHOES, 10]]:
 		var n: int = st.get(g[0], 0)
 		var full: int = g[2]
 		for i in ceili(n / float(full)):

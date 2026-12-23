@@ -42,11 +42,23 @@ void Settlement::home_mood(int id, std::vector<MoodPart>& out) const {
     if (decor > 0) out.push_back({MoodReason::Decor, decor});
 }
 
-int Settlement::mowers_in_use() const {
-    const int64_t m = stock_in_stores(Good::Mower);
+int Settlement::implements_in_use(Good g, int most) const {
+    const int64_t m = stock_in_stores(g);
     if (m <= 0) return 0;
-    return static_cast<int>(std::min<int64_t>({m, static_cast<int64_t>(animals_total(Animal::Horse)),
-                                               static_cast<int64_t>(p_.mower_max)}));
+    return static_cast<int>(std::min<int64_t>({m, static_cast<int64_t>(animals_total(Animal::Horse)), static_cast<int64_t>(most)}));
+}
+
+int Settlement::mowers_in_use() const { return implements_in_use(Good::Mower, p_.mower_max); }
+
+int Settlement::horses_shod() const { return implements_in_use(Good::Horseshoes, 1 << 20); }
+
+// M65: hesteriva samler graset i store lass, for rake_carriers bærere per rive
+int Settlement::grass_carry() const {
+    const int base = goods_[gi(Good::Grass)].carry, rakes = rakes_in_use();
+    if (rakes <= 0) return base;
+    int users = 0;
+    for (const Agent& a : agents_) users += a.job.kind == JobKind::HangHay && a.job.amount > base;
+    return users < rakes * p_.rake_carriers ? base * p_.rake_carry : base;
 }
 
 // Første hus (i id-rekkefølge) som mangler glass eller ovn, og som noe på lager kan dekke

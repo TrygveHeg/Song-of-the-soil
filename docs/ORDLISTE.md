@@ -78,7 +78,9 @@ Upgrade, Decoration and rose painting, Quick building.
 
 tommer Timber · ved Firewood · korn Grain · stein Stone · hoy Hay · ost Cheese · gras Grass · fisk Fish ·
 mel Flour · bord Planks · myrmalm Bog ore · jern Iron · kjott Meat · lin Flax · klaer Clothes · ull Wool ·
-skinn Hides · glass Glass · ovn Stove · slamaskin Mower · poteter Potatoes. Penger: coins.
+skinn Hides · glass Glass · ovn Stove · slamaskin Mower · poteter Potatoes ·
+hesterive Horse rake · stalplog Steel plough · treskeverk Threshing machine · redskap Hand tools · hestesko Horseshoes.
+Kjøpmannens butikk: the merchant's store; smeden: the smith. Penger: coins.
 
 ## Dyr
 

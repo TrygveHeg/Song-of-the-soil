@@ -37,7 +37,8 @@ float Settlement::hay_need_per_day() const {
 }
 
 float Settlement::horse_bonus() const {
-    return std::min(p_.horse_bonus_max, animals_total(Animal::Horse) * p_.horse_bonus);
+    return std::min(p_.horse_bonus_max, animals_total(Animal::Horse) * p_.horse_bonus) +
+           std::min(static_cast<int>(p_.horse_bonus_max / p_.horse_bonus + 0.5f), horses_shod()) * p_.shoe_bonus;   // M65: hestesko
 }
 
 void Settlement::store_direct(Good g, int n, float x, float y) {

@@ -19,7 +19,8 @@ import numpy as np
 CELL = 64
 METERS = 3.0
 COLS = ["tommer", "ved", "korn", "stein", "hoy", "ost", "fisk", "ku", "mel", "bord", "myrmalm", "jern", "kjott", "lin", "klaer", "ull", "sau",
-        "skinn", "geit", "gris", "hest", "glass", "ovn", "slamaskin", "poteter", "torrfisk", "kull", "tjaere", "hund", "vogn", "klovsal"]   # M35, M42, M45, M48, M49, M52, M61
+        "skinn", "geit", "gris", "hest", "glass", "ovn", "slamaskin", "poteter", "torrfisk", "kull", "tjaere", "hund", "vogn", "klovsal",
+        "hesterive", "stalplog", "treskeverk", "redskap", "hestesko"]   # M35, M42, M45, M48, M49, M52, M61, M65
 ROWS = 4
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -815,6 +816,97 @@ def pack_saddle(level, rng):
             o.data.materials.append(wicker)
 
 
+def wheel(x, y, r, m, depth=0.06):
+    bpy.ops.mesh.primitive_torus_add(major_radius=r, minor_radius=depth * 0.6, location=(x, y, r), rotation=(math.pi / 2, 0, 0))
+    bpy.context.active_object.data.materials.append(m)
+    for k in range(3):
+        o = box(x, y, r, 2 * r, 0.04, 0.04, m)
+        o.rotation_euler = (0, k * math.pi / 3, 0)
+
+
+def horse_rake(level, rng):
+    """Hesterive (M65): to høye hjul, en bred bom med krumme tinder, sete og skjæker"""
+    iron_m = mat("rivejern", (0.10, 0.10, 0.11), (0.25, 0.24, 0.24), 25.0, 0.4, 0.5)
+    green = mat("rivegronn", (0.10, 0.28, 0.14), (0.17, 0.40, 0.20), 15.0, 0.3, 0.6)
+    wood = mat("skjaeker", (0.55, 0.42, 0.26), (0.72, 0.58, 0.38), 20.0)
+    for sd in (-1, 1):
+        wheel(0.1, sd * 1.12, 0.45, iron_m)
+        box(0.75, sd * 0.28, 0.5, 1.2, 0.07, 0.07, wood)
+    box(0.1, 0, 0.5, 0.14, 2.2, 0.12, green)
+    for k in range(15):
+        y = -1.0 + k * 2.0 / 14
+        o = box(-0.3, y, 0.42, 0.75, 0.035, 0.05, iron_m)
+        o.rotation_euler = (0, -0.45, 0)
+    box(-0.15, 0, 0.85, 0.24, 0.32, 0.06, iron_m)
+
+
+def plough(level, rng):
+    """Stålplog (M65): ås, blankt veltefjøl, skjær og to styrer bak"""
+    steel = mat("plogstaal", (0.45, 0.47, 0.50), (0.68, 0.70, 0.73), 20.0, 0.25, 0.8)
+    red = mat("plograd", (0.50, 0.10, 0.07), (0.66, 0.16, 0.10), 15.0, 0.3, 0.6)
+    wood = mat("plogstyre", (0.55, 0.42, 0.26), (0.72, 0.58, 0.38), 20.0)
+    box(0.25, 0, 0.45, 1.7, 0.12, 0.12, red)
+    o = box(-0.1, 0.2, 0.25, 0.95, 0.10, 0.42, steel)
+    o.rotation_euler = (0.5, 0, 0.45)
+    o = box(0.4, 0.02, 0.1, 0.45, 0.3, 0.06, steel)
+    o.rotation_euler = (0, 0, 0.5)
+    for sd in (-1, 1):
+        o = box(-0.85, sd * 0.24, 0.6, 1.0, 0.07, 0.07, wood)
+        o.rotation_euler = (0, 0.3, -sd * 0.22)
+    wheel(0.95, 0, 0.18, steel)
+
+
+def thresher(level, rng):
+    """Treskeverk (M65): stor trekasse på fire hjul, svinghjul og reim på siden, halm ut bak"""
+    wood = mat("treskekasse", (0.50, 0.24, 0.13), (0.66, 0.34, 0.19), 9.0, 0.4)
+    top = mat("treskelokk", (0.62, 0.48, 0.30), (0.78, 0.63, 0.42), 9.0, 0.4)
+    iron_m = mat("treskejern", (0.10, 0.10, 0.11), (0.25, 0.24, 0.24), 25.0, 0.4, 0.5)
+    straw = mat("treskehalm", (0.70, 0.56, 0.26), (0.88, 0.74, 0.40), 20.0, 0.8)
+    box(0.1, 0, 0.7, 1.9, 1.1, 0.9, wood)
+    box(0.35, 0, 1.2, 1.1, 0.8, 0.12, top)
+    box(0.55, 0, 1.28, 0.4, 0.6, 0.06, iron_m)
+    for x in (-0.55, 0.75):
+        for sd in (-1, 1):
+            wheel(x, sd * 0.68, 0.26, iron_m)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.36, depth=0.08, location=(0.2, 0.75, 0.85), rotation=(math.pi / 2, 0, 0))
+    bpy.context.active_object.data.materials.append(iron_m)
+    for k in range(26):
+        o = box(-1.05 + rng.uniform(-0.2, 0.2), rng.uniform(-0.45, 0.45), 0.08 + rng.uniform(0, 0.25), 0.45, 0.035, 0.035, straw)
+        o.rotation_euler = (0, rng.uniform(-0.4, 0.4), rng.uniform(0, math.pi))
+
+
+def hand_tools(level, rng):
+    """Håndverktøy (M65): øks, hammer, spade og ljå side om side, ett til fire"""
+    steel = mat("verktoystaal", (0.38, 0.40, 0.43), (0.62, 0.64, 0.67), 20.0, 0.3, 0.8)
+    wood = mat("skaftved", (0.55, 0.40, 0.23), (0.72, 0.55, 0.34), 16.0, 0.4)
+    ys = [[0], [-0.35, 0.35], [-0.6, 0, 0.6], [-0.78, -0.26, 0.26, 0.78]][level]
+    for k, y in enumerate(ys):
+        box(-0.05, y, 0.08, 1.5, 0.09, 0.09, wood)
+        if k == 0:
+            box(0.62, y + 0.12, 0.09, 0.30, 0.34, 0.08, steel)
+        elif k == 1:
+            box(0.66, y, 0.12, 0.18, 0.46, 0.18, steel)
+        elif k == 2:
+            box(0.78, y, 0.07, 0.45, 0.34, 0.05, steel)
+        else:
+            for q in range(5):
+                o = box(0.70 - q * q * 0.025, y - 0.05 - q * 0.14, 0.09, 0.12, 0.17, 0.04, steel)
+                o.rotation_euler = (0, 0, -q * 0.14)
+
+
+def horseshoes(level, rng):
+    """Hestesko (M65): åpne buer av jern, flere med mengden"""
+    iron_m = mat("skojern", (0.22, 0.22, 0.24), (0.42, 0.42, 0.44), 20.0, 0.35, 0.7)
+    spots = [[(0, 0)], [(-0.42, 0), (0.42, 0)], [(-0.45, 0.42), (0.45, 0.42), (0, -0.42)],
+             [(-0.45, 0.45), (0.45, 0.45), (-0.45, -0.45), (0.45, -0.45)]][level]
+    for (x, y) in spots:
+        turn = rng.uniform(-0.5, 0.5)
+        for k in range(13):
+            a = math.radians(-60 + k * 25) + turn
+            o = box(x + 0.27 * math.cos(a), y + 0.33 * math.sin(a), 0.06, 0.12, 0.17, 0.08, iron_m)
+            o.rotation_euler = (0, 0, a)
+
+
 BUILD = {"tommer": timber, "ved": firewood, "korn": sacks, "stein": stones, "hoy": hay, "ost": cheese, "fisk": fish,
          "ku": cow, "mel": lambda level, rng: sacks(level, rng, True), "bord": planks, "myrmalm": ore, "jern": iron, "kjott": meat,
          "lin": flax, "klaer": clothes, "ull": wool, "sau": sheep,
@@ -824,7 +916,8 @@ BUILD = {"tommer": timber, "ved": firewood, "korn": sacks, "stein": stones, "hoy
          "torrfisk": stockfish,   # M48
          "kull": charcoal, "tjaere": tar,   # M49
          "hund": dog,   # M52
-         "vogn": cart, "klovsal": pack_saddle}   # M61
+         "vogn": cart, "klovsal": pack_saddle,   # M61
+         "hesterive": horse_rake, "stalplog": plough, "treskeverk": thresher, "redskap": hand_tools, "hestesko": horseshoes}   # M65
 
 
 def clear_models():

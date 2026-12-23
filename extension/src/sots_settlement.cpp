@@ -34,7 +34,7 @@ const char* kSeasonEvents[] = {"Spring has come", "Summer has come", "Autumn has
 // M37: nabodalenes retninger (som kNeighbourDx/Dy)
 const char* kDirNames[] = {"north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"};
 const char* kDeathCauses[] = {"", "hunger", "cold", "hunger and cold", "old age", "moved away", "avalanche", "landslide", "rockfall", "fire", "sickness", "drowning"};   // M57: gjennom isen   // M36, M47   // M16: flyttet, M17: snøskred
-const char* kGoodKeys[] = {"tommer", "ved", "korn", "stein", "hoy", "ost", "gras", "fisk", "mel", "bord", "myrmalm", "jern", "kjott", "lin", "klaer", "ull", "skinn", "glass", "ovn", "slamaskin", "poteter", "torrfisk", "kull", "tjaere", "hund", "vogn", "klovsal"};
+const char* kGoodKeys[] = {"tommer", "ved", "korn", "stein", "hoy", "ost", "gras", "fisk", "mel", "bord", "myrmalm", "jern", "kjott", "lin", "klaer", "ull", "skinn", "glass", "ovn", "slamaskin", "poteter", "torrfisk", "kull", "tjaere", "hund", "vogn", "klovsal", "hesterive", "stalplog", "treskeverk", "redskap", "hestesko"};
 // M35: dyreartene (sots::Animal): nøkkel, entall, flertall, unge (entall/flertall), bygg
 const char* kAnimalKeys[] = {"ku", "sau", "geit", "gris", "hest"};
 const char* kAnimalOne[] = {"a cow", "a sheep", "a goat", "a pig", "a horse"};
@@ -604,6 +604,7 @@ Dictionary SotsSettlement::get_trade() const {
         r["value"] = sim_->goods()[k].value;
         r["sell"] = sim_->trade_sell_price(g, link);
         r["buy"] = sim_->trade_buy_price(g, link);
+        r["shop"] = std::find(std::begin(sots::kShopGoods), std::end(sots::kShopGoods), g) != std::end(sots::kShopGoods);   // M65
         r["wanted"] = link && (sim_->link_wants(*link) >> k & 1);   // M62
         r["plenty"] = link && (sim_->link_makes(*link) >> k & 1);
         r["sold_total"] = sim_->trade_sold(g);       // v0.99: fra grunnleggelsen
@@ -814,6 +815,11 @@ Dictionary SotsSettlement::get_overview() const {
         d["houses_windows"] = windows;
         d["houses_stove"] = stoves;
         d["mowers"] = sim_->mowers_in_use();
+        d["rakes"] = sim_->rakes_in_use();   // M65
+        d["ploughs"] = sim_->ploughs_in_use();
+        d["thresher"] = sim_->threshing();
+        d["shod"] = sim_->horses_shod();
+        d["fine_tools"] = sim_->fine_tools();
         d["money"] = sim_->trade_credit();
         d["roads"] = sim_->road_tiles();   // M61
         d["road_plan"] = static_cast<int64_t>(sim_->road_plan().size());
@@ -1055,7 +1061,7 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
         t.retire_house = b.get("retire_house", false);     // M54: kårstua
         t.floats = b.get("floats", false);                 // M56: hogsten kan fløte
         t.boom = b.get("boom", false);                     // M56: lense
-        for (const char* key : {"mill_in", "mill_out", "quarry_good", "field_crop", "mill_in2", "mill_in3", "mill_extra"}) {   // M27: hva vasshjulet tar inn og gir ut; M28: bruddets vare
+        for (const char* key : {"mill_in", "mill_out", "quarry_good", "field_crop", "mill_in2", "mill_in3", "mill_extra", "mill_out2"}) {   // M27: hva vasshjulet tar inn og gir ut; M28: bruddets vare
             if (!b.has(key)) continue;
             int found = -1;
             for (int g = 0; g < sots::kGoodCount; ++g)
@@ -1063,9 +1069,10 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
             ERR_FAIL_COND_V_MSG(found < 0, false, "SotsSettlement: ukjent vare i mill_in/mill_out/quarry_good/field_crop");
             const std::string k(key);
             (k == "mill_in" ? t.mill_in : k == "mill_out" ? t.mill_out : k == "quarry_good" ? t.quarry_good
-             : k == "mill_in2" ? t.mill_in2 : k == "mill_in3" ? t.mill_in3 : k == "mill_extra" ? t.mill_extra   // M49
+             : k == "mill_in2" ? t.mill_in2 : k == "mill_in3" ? t.mill_in3 : k == "mill_out2" ? t.mill_out2 : k == "mill_extra" ? t.mill_extra   // M49
              : t.field_crop) = static_cast<sots::Good>(found);
             if (k == "mill_in2") t.mill_alt = true;   // M31: vevstua tar også ull
+            if (k == "mill_out2") t.mill_two = true;   // M65: smia
             if (k == "mill_in3") t.mill_alt3 = true;  // M35: og skinn
         }
         t.graveyard = b.get("graveyard", false);   // M23
@@ -1700,7 +1707,7 @@ String SotsSettlement::task_text(int id) const {
                                                                            : st.field ? st.crop_good()
                                                                            : st.quarry ? st.quarry_good
                                                                            : st.fishery ? st.catch_good()
-                                                                           : st.mill ? st.mill_out
+                                                                           : st.mill ? sim_->buildings()[j.building].mill_out_good
                                                                            : st.cows_capacity > 0 ? st.stack_good()
                                                                                                   : sots::Good::Firewood)).to_lower() +
                    " from " + building_label(j.building);
@@ -1712,9 +1719,12 @@ String SotsSettlement::task_text(int id) const {
             return sim_->building_types()[sim_->buildings()[j.building].type].hunt ? "hunting" : "fishing";
         case sots::JobKind::Grind:   // M26, M27
         {
-            const sots::Good out = sim_->building_types()[sim_->buildings()[j.building].type].mill_out;
+            const sots::Good out = sim_->buildings()[j.building].mill_out_good;
             return String::utf8(out == sots::Good::Planks ? "sawing planks" : out == sots::Good::Iron ? "smelting iron"
-                                : out == sots::Good::Clothes ? "weaving clothes" : "milling grain");
+                                : out == sots::Good::Clothes ? "weaving clothes" : out == sots::Good::HandTools ? "forging tools"
+                                : out == sots::Good::Horseshoes ? "forging horseshoes" : out == sots::Good::Cart ? "building a cart"
+                                : out == sots::Good::PackSaddle ? "making a pack saddle" : out == sots::Good::Charcoal ? "burning charcoal"
+                                : out == sots::Good::Tar ? "burning tar" : "milling grain");
         }
         case sots::JobKind::FetchToMill: {
             const String g = good_name(static_cast<int>(j.good)).to_lower();
@@ -2148,7 +2158,7 @@ Array SotsSettlement::get_buildings() const {
         d["game_base"] = b.game_base;
         d["mill"] = t.mill;   // M26
         d["mill_in"] = kGoodKeys[static_cast<int>(t.mill ? b.mill_in_good : t.mill_in)];    // M27, M31: varen som er inne
-        d["mill_out"] = kGoodKeys[static_cast<int>(t.mill_out)];
+        d["mill_out"] = kGoodKeys[static_cast<int>(t.mill ? b.mill_out_good : t.mill_out)];
         d["mill_power"] = b.mill_power;
         d["mill_speed"] = t.mill ? std::clamp(b.mill_power / sim_->params().mill_power_ref, sim_->params().mill_slowest, 1.f) : 0.f;
         d["mill_in_stock"] = b.mill_in_stock;
