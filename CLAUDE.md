@@ -101,6 +101,7 @@ game/          Godot-prosjektet (åpne game/project.godot)
                  guide_test.gd – innføringen for nye spillere (M64), headless (`-- --out=<mappe>` i vindu)
                  growth_test.gd – oppdrag, trinn, gjestgiveri, ressurslinja og livet på kartet (M66–M69), headless (`-- --out=<mappe>` i vindu)
                  shop_test.gd – kjøpmannens redskap og smia (M65), headless (`-- --out=<mappe>` i vindu, `-- --old=<fil>` laster en v1.03-lagring)
+                 stage_check.gd – hvor lang tid trinnene tar fra dag én (`-- --seeds=42,7 --years=20`)
                  village_check.gd – styrersjekken: alle bygdene i 12 år (`-- --seeds=42,7,2026 --count=8 --years=12`)
 prototype/     mapgen.py – Python-referanse for kartgeneratoren (fasit for formlene)
 tools/
@@ -217,6 +218,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M66 (oppdrag): ferdig – tettstedene ber om varer mot god betaling og bedre forhold.
 - M67 (trinn): ferdig – grend, bygd, kirkested og markedsbygd; gjestgiveri og høstmarked.
 - M68 (kartliv) og M69 (ressurslinja med ikoner): ferdig – bare Godot-laget.
+- M70 (kai): ferdig – dampskipet legger til ved kaia, kommer oftere og tar mer; styreren bygger smie, gjestgiveri og kai (v1.07).
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -750,6 +752,10 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `GoalsWindow.stage_text`/`RANK_GIVES`, `MapLife` (map_life.gd, `view.map_life`: `teams`, `smithies`, `ship_at`; jobbtallene er JobKind),
   `ResourceBar` (resource_bar.gd, `view.resource_bar`, `ENTRIES`, valget i `user://innstillinger.cfg`). `UI/Resources` er skjult, men teksten
   settes fortsatt (testene leser den). Nye varer legges til i `ResourceBar.ENTRIES`. Lagringsformat 63.
+  v1.07: `BuildingType::quay` (typen `kai` nr. 49, også `bridge`: ferdig kai er gåbar, `relabel_regions`). `quay_side(x, y, w, h, self)` gir retningen ut
+  (0 øst, 1 vest, 2 sør, 3 nord) eller 10–13 = grunnen til nei (også fra `bridge_problem`), `quay()`, `berth(b)`. Bruk `ship_every()`/`ship_capacity()`,
+  aldri `p_.trade_every_days`/`p_.trade_capacity`, for skipet. Extension: bygg `quay/berth/berth_out`, `get_trade()` `every_days/quay`. GDScript:
+  `MapLife.merchant_way/merchant_at`, `BuildingsLayer._draw_quay`. Lagringsformatet er uendret (63).
   Alle tester: `sh tools/test_all.sh [--quick] [--no-build]` (kjernen, 25 Godot-tester, balansesjekken; exit 1 ved feil).
   Balansebot: `--save=<mappe>` (lagring per bygd, `<seed>_<sted>.bin`), `--trace=<år>` (tall hver 20. dag), `--campstore=1`.
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller

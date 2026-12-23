@@ -5,7 +5,7 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 
 ## Hvor ting ligger
 - **Kode:** https://github.com/TrygveHeg/Song-of-the-soil (gren `main`)
-- **Design:** `docs/designdokument.md` (v1.06). Hovedkopien ligger i claude.ai-prosjektet.
+- **Design:** `docs/designdokument.md` (v1.07). Hovedkopien ligger i claude.ai-prosjektet.
 - **Python-prototype av kontinentgeneratoren:** `prototype/mapgen.py`
 - **Arbeidsliste:** `docs/PORTING.md`. **Kontekst for Claude Code:** `CLAUDE.md`
 
@@ -313,6 +313,15 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 - Lagringer med annen versjon avvises (ingen konvertering); kontinentkartets visning lagres ikke.
 - Balansen sjekkes med balansebot-en (v0.96): `godot --headless --path game --script res://tests/balance_bot.gd -- --seeds=42,7,2026 --years=12 --check=1` (24 bygder, tre seeds, exit 1 når kravene ikke holder); juster ellers etter spilling.
 - Plassholdergrafikk som gjenstår: hesjer, broer, voller og gravplassen tegnes fortsatt med `_draw`.
+
+## Kai, og det som gjensto fra v1.06 (M70, v1.07)
+- **Kai** (`kai`, nr. 49): en `bridge` med `quay`, fra stranda og ut i havet. Skipet kommer hver 10. dag og tar 300 varer hver vei.
+- **PC-styrte bygder** bygger kolmile, smie, gjestgiveri og kai (ved sjøen), og kjøper jern til smia. Veien kan starte på alle sider av sentrum:
+  Granbygd (seed 2026) fikk aldri vei fordi startpunktet lå over elva.
+- **Kjøpmannen** går fra skipet, over kaia og til handelsbua.
+- **Trinnene:** `stage_check.gd` spiller startstedene fra dag én. Folkekravene er senket (kirkested 70, markedsbygd 85); 13 av 16 steder
+  når markedsbygd på 20 år.
+- **Ikke prøvd:** ingen av de PC-styrte bygdene på de tre testkartene ligger ved sjøen, så styrerens kai er bare dekket av kjernetesten.
 
 ## Oppdrag, trinn, kartliv og ressurslinje (M66–M69, v1.06)
 - **Oppdrag:** tettstedene ber om varer bygda lager selv. Ja eller nei i handelsvinduet; 1,7 × verdien, frist, bedre eller dårligere forhold.

@@ -9,7 +9,7 @@ const BUILD_CATEGORIES := [
 	["Homes and storage", ["lager", "tommerhus", "vaningshus", "vedskjul", "kornlave", "stabbur", "karstue", "kirke", "skolestue", "tingstue"]],
 	["Food and animals", ["aker", "potetaker", "linaker", "slatteng", "hesje", "fjos", "sauefjos", "geitefjos", "grisehus", "stall", "seter", "fiskebu", "naust", "hjell", "jegerbu", "kvernhus"]],
 	["Raw materials", ["tommerhogst", "lense", "steinbrudd", "sagbruk", "kolmile", "tjarebrenneri", "malmgrop", "blesterovn", "smie", "vognmaker", "salmaker", "vevstue", "utforskerbu", "skjerp"]],
-	["Travel and protection", ["bro", "flomvoll", "skredvoll", "bronn", "urtebu", "ulvegrav", "handelsbu", "gjestgiveri"]],
+	["Travel and protection", ["bro", "kai", "flomvoll", "skredvoll", "bronn", "urtebu", "ulvegrav", "handelsbu", "gjestgiveri"]],
 ]
 const BUILD_HELP := {
 	"lager": "Stores timber, firewood, grain, stone and food.",
@@ -58,6 +58,7 @@ const BUILD_HELP := {
 	"utforskerbu": "Explorers search for resources in unknown land. Some deposits lie underground and show only signs (?).",
 	"skjerp": "A pit dug where the explorer saw signs (?). A finished test pit finds hidden deposits within 12 tiles.",
 	"bro": "Timber bridge over water.",
+	"kai": "Quay for the steamship. Lay it from the shore out into the sea (R turns it), with open water at the outer end. The ship then comes twice as often and carries more than twice as much. You still need a trading post by the sea to trade.",
 	"flomvoll": "Stone bank that lowers the flood and storm surge risk around it.",
 	"skredvoll": "Stone wall that lowers the risk of avalanches, landslides and rockfalls around it.",
 }

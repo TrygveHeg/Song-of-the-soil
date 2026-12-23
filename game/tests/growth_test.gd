@@ -187,6 +187,37 @@ func _run() -> void:
 	view.camera.position = (view.map_life.ship_at + Vector2(post["x"], post["y"])) / 2.0
 	view.camera.zoom = Vector2(20, 20)
 	await _shot("ship.png")
+	# M70: kaia – skipet legger til ved enden, kommer oftere, og kjøpmannen går i land
+	assert(int(s.get_trade()["every_days"]) == 20 and int(s.get_trade()["quay"]) < 0)
+	assert(s.get_place_reason("kai", origin.x, origin.y).contains("quay"))
+	var quay := -1
+	for sz in [Vector2i(3, 8), Vector2i(8, 3), Vector2i(2, 14), Vector2i(14, 2)]:
+		for r in 40:
+			for y in range(int(post["y"]) - r, int(post["y"]) + r + 1):
+				for x in range(int(post["x"]) - r, int(post["x"]) + r + 1):
+					if quay < 0 and maxi(absi(x - int(post["x"])), absi(y - int(post["y"]))) == r and s.can_place("kai", x, y, sz.x, sz.y):
+						s.place_building("kai", x, y, sz.x, sz.y)
+						s.step(1)
+						quay = s.get_building_at(x, y)
+						s.debug_finish_building(quay)
+	assert(quay >= 0, "ingen plass til kai")
+	view.planner.begin_placement("kai")   # også fra byggelinja
+	assert(view.planner.get_place_reason_text("kai", origin).contains("quay"))
+	view.planner.cancel_placement()
+	var q := _building(s, quay)
+	assert(int(s.get_trade()["every_days"]) == 10 and int(s.get_trade()["capacity"]) == 300 and s.has_harbour())
+	view.map_life.on_event(MapLife.EVENT_SHIP)
+	view.refresh_buildings()
+	assert(view.map_life.ship_at == q["berth"] and view.map_life._way_length > 5.0)
+	view.set_speed(1)
+	view.map_life.ship_near = 1.0
+	view.map_life.update_life(s.get_positions(), PackedInt32Array(), 2.0)
+	assert(view.map_life.merchant_at > 0.0 and view.map_life._on_way(view.map_life.merchant_at)[0].x > 0.0)
+	view.set_speed(0)
+	print("kai: ", q["x"], ",", q["y"], " ", q["w"], "x", q["h"], ", skip ", q["berth"], ", vei ", view.map_life._way_length)
+	view.camera.position = q["berth"].lerp(Vector2(q["x"] + q["w"] / 2.0, q["y"] + q["h"] / 2.0), 0.6)
+	view.camera.zoom = Vector2(34, 34)
+	await _shot("quay.png")
 	# Hesten foran plogen
 	var stall := _make(s, "stall", origin + Vector2i(-6, 12))
 	s.buy_cow(stall)
@@ -206,5 +237,14 @@ func _run() -> void:
 	view.camera.position = view.map_life.teams[0][0] + Vector2(0, 5)
 	view.camera.zoom = Vector2(40, 40)
 	await _shot("plough.png")
+	if _arg("out") != "":   # hestene med hvert redskap ved siden av hverandre, uten trær over
+		view.objects.visible = false
+		var at: Vector2 = view.map_life.teams[0][0]
+		view.map_life.teams = [[at, 0.0, BuildingsLayer.Item.PLOUGH], [at + Vector2(0, 3), 0.0, BuildingsLayer.Item.MOWER], [at + Vector2(0, 6), 0.0, BuildingsLayer.Item.HORSE_RAKE]]
+		view.map_life.set_process(false)
+		view.map_life.queue_redraw()
+		view.set_process(false)
+		view.camera.position = at + Vector2(0, 3)
+		await _shot("teams.png")
 	print("VEKSTTEST OK")
 	quit(0)

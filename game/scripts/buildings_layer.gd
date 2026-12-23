@@ -289,6 +289,8 @@ func _draw_building(b: Dictionary) -> void:
 				_draw_seter(b, r)
 			"bro":
 				_draw_bridge(r)
+			"kai":   # M70
+				_draw_quay(b, r)
 			"flomvoll", "skredvoll":   # M19: jordvoll med stein / rygg av steinblokker
 				_draw_wall(b["type"], r)
 			"fiskebu":
@@ -921,6 +923,35 @@ func _draw_corpse(c: Dictionary) -> void:
 ## M19: voll – grå steinrygg med steiner langs ryggen
 func _draw_wall(kind: String, r: Rect2) -> void:
 	_draw_strip("%s_%d" % [kind, clampi(int(minf(r.size.x, r.size.y)), 1, 2)], r)
+
+
+## M70: kai – plankedekke på peler, pullerter der skipet legger til, og last som venter
+func _draw_quay(b: Dictionary, r: Rect2) -> void:
+	var out := Vector2(b.get("berth_out", Vector2i(0, 1)))
+	var along := absf(out.x) > 0.5
+	draw_rect(Rect2(r.position + Vector2(0.18, 0.22), r.size), Color(0, 0, 0, 0.35))
+	draw_rect(r, Color(0.27, 0.2, 0.13))
+	var n := int(r.size.x if along else r.size.y) * 3
+	for k in n:   # plankene ligger på tvers
+		var c := Color(0.52, 0.41, 0.28).lightened(0.09 * float((k * 7 + int(r.position.x)) % 4) / 3.0)
+		var q := Rect2(r.position + Vector2(k / 3.0 + 0.02, 0.1), Vector2(0.29, r.size.y - 0.2)) if along \
+			else Rect2(r.position + Vector2(0.1, k / 3.0 + 0.02), Vector2(r.size.x - 0.2, 0.29))
+		draw_rect(q, c)
+	var len_ := r.size.x if along else r.size.y
+	for k in range(0, int(len_) + 1, 2):   # pelene langs sidene
+		for side in 2:
+			var p := r.position + (Vector2(k, side * r.size.y) if along else Vector2(side * r.size.x, k))
+			draw_circle(p, 0.17, Color(0.18, 0.13, 0.09))
+			draw_circle(p, 0.1, Color(0.42, 0.33, 0.23))
+	var end := r.get_center() + out * (len_ / 2.0 - 0.35)
+	var across := Vector2(-out.y, out.x).abs()
+	var half := (r.size.y if along else r.size.x) / 2.0 - 0.45
+	for side in [-1.0, 1.0]:
+		draw_circle(end + across * half * side, 0.16, Color(0.1, 0.1, 0.11))
+		draw_circle(end + across * half * side, 0.09, Color(0.3, 0.3, 0.32))
+	var mid := r.get_center() - out * (len_ / 2.0 - 2.2)
+	draw_item(Item.PLANKS, mid + across * half - Vector2(0.5, 0.5), 3, 4)
+	draw_item(Item.GRAIN, mid + out * 1.1 + across * half - Vector2(0.5, 0.5), 3, 4)
 
 
 func _draw_bridge(r: Rect2) -> void:

@@ -100,6 +100,8 @@ static func head_text(t: Dictionary, today: int) -> String:
 		var next := int(t["next_day"])
 		lines.append("%s comes on day %d (in %d days) and trades up to %d goods each way." % [
 			"The merchant" if sea.is_empty() else "The steamship from %s" % sea["name"], next + 1, posmod(next - today, 365), int(t["capacity"])])
+		if int(t.get("quay", -1)) < 0:   # M70
+			lines.append("With a quay in the sea the ship would call every 10 days instead of every 20, and trade up to 300 goods each way.")
 	lines.append("Relations with the neighbouring land: %d of 100 – money: %.1f coins – visits: %d" % [
 		roundi(float(t["relation"])), float(t["credit"]), int(t["visits"])])
 	lines.append("Sell: everything above the level. Buy: up to the level, as far as the money goes. What you order at the store is fetched on the next trip, or comes with the ship.")

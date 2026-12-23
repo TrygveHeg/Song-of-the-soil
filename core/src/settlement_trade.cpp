@@ -25,6 +25,64 @@ bool Settlement::trade_ok(int type, int x, int y, int w, int h) const {
     return false;
 }
 
+// ---- M70: kaia ----
+
+int Settlement::quay_side(int x, int y, int w, int h, int self) const {
+    const Valley& v = *v_;
+    if (x < 0 || y < 0 || x + w > v.w || y + h > v.h) return 10;
+    int sea = 0;
+    for (int yy = y; yy < y + h; ++yy)
+        for (int xx = x; xx < x + w; ++xx) {
+            const int i = yy * v.w + xx, o = occupied_[i];
+            if (o >= 0 && o != self) return 10;
+            if (v.ocean[i]) { ++sea; continue; }
+            if (o == self && self >= 0) continue;
+            if (!passable(xx, yy) || track_at(xx, yy) == kTrackRoad || v.river[i] || v.lake[i]) return 10;   // strand
+        }
+    if (sea < p_.quay_sea_share * w * h) return 13;
+    const auto open = [&](int x0, int y0, int x1, int y1) {   // åpent hav, uten andre kaier
+        if (x0 < 0 || y0 < 0 || x1 >= v.w || y1 >= v.h) return false;
+        for (int yy = y0; yy <= y1; ++yy)
+            for (int xx = x0; xx <= x1; ++xx)
+                if (!v.ocean(xx, yy) || (occupied_(xx, yy) >= 0 && occupied_(xx, yy) != self)) return false;
+        return true;
+    };
+    const int out = p_.quay_ship_out, wide = p_.quay_ship_side, cx = x + w / 2, cy = y + h / 2;
+    int why = 11;
+    for (int side = 0; side < 4; ++side) {
+        if (side < 2 ? w < h : h < w) continue;   // skipet ligger ved en kortside
+        const bool sea_ok = side == 0   ? open(x + w - 1, y, x + w - 1, y + h - 1) && open(x + w, cy - wide, x + w + out - 1, cy + wide)
+                            : side == 1 ? open(x, y, x, y + h - 1) && open(x - out, cy - wide, x - 1, cy + wide)
+                            : side == 2 ? open(x, y + h - 1, x + w - 1, y + h - 1) && open(cx - wide, y + h, cx + wide, y + h + out - 1)
+                                        : open(x, y, x + w - 1, y) && open(cx - wide, y - out, cx + wide, y - 1);
+        if (!sea_ok) continue;
+        why = 12;
+        for (int k = 0; k < (side < 2 ? h : w); ++k) {   // ruta innenfor den andre enden
+            const int lx = side == 0 ? x - 1 : side == 1 ? x + w : x + k;
+            const int ly = side == 2 ? y - 1 : side == 3 ? y + h : y + k;
+            if (passable(lx, ly) && !v.ocean(lx, ly) && (self >= 0 || regions_(lx, ly) == home_region_)) return side;
+        }
+    }
+    return why;
+}
+
+int Settlement::quay() const {
+    for (const Building& b : buildings_)
+        if (b.state == BuildingState::Done && types_[b.type].quay) return b.id;
+    return -1;
+}
+
+Settlement::Berth Settlement::berth(const Building& b) const {
+    Berth r;
+    const int side = quay_side(b.x, b.y, b.w, b.h, b.id);
+    if (side >= 10) return r;
+    const float off = 1.7f;   // halve skipsbredden og litt klaring
+    r.side = side;
+    r.x = side == 0 ? b.x + b.w + off : side == 1 ? b.x - off : b.x + b.w * 0.5f;
+    r.y = side == 2 ? b.y + b.h + off : side == 3 ? b.y - off : b.y + b.h * 0.5f;
+    return r;
+}
+
 int Settlement::trade_post() const {
     for (const Building& b : buildings_)
         if (b.state == BuildingState::Done && types_[b.type].trade) return b.id;
@@ -47,14 +105,14 @@ int Settlement::next_merchant_day() const {
     const int d = day_of_year();
     for (int k = 1; k <= 365; ++k) {
         const int day = (d + k) % 365;
-        if (trade_season(day) && (day - p_.trade_season_start) % p_.trade_every_days == 0) return day;
+        if (trade_season(day) && (day - p_.trade_season_start) % ship_every() == 0) return day;
     }
     return -1;
 }
 
 void Settlement::trade_day() {
     const int d = day_of_year();
-    if (!trade_season(d) || (d - p_.trade_season_start) % p_.trade_every_days != 0) return;
+    if (!trade_season(d) || (d - p_.trade_season_start) % ship_every() != 0) return;
     if (trade_post_of(true) < 0) return;
     merchant_visit();
 }
@@ -124,8 +182,8 @@ void Settlement::merchant_visit() {
     if (post < 0) post = trade_post();
     const int k = trade_partner(true);
     const TownLink* l = k >= 0 ? &v_->links[k] : nullptr;
-    const auto [sold, sold_value] = sell_surplus(p_.trade_capacity, l);
-    const auto [bought, bought_value] = buy_wanted(p_.trade_capacity, buildings_[post], l);
+    const auto [sold, sold_value] = sell_surplus(ship_capacity(), l);
+    const auto [bought, bought_value] = buy_wanted(ship_capacity(), buildings_[post], l);
     grow_relation(sold_value + bought_value);
     note_town(l);
     ++trade_visits_;

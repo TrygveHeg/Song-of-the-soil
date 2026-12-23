@@ -409,6 +409,10 @@ struct SettlementParams {
     int trade_every_days = 20;              // M39: kjøpmannen kommer så ofte …
     int trade_season_start = 90, trade_season_end = 300;   // … mellom disse dagene
     int trade_capacity = 120;               // M39: varer per besøk hver vei
+    int quay_every_days = 10;               // M70: med kai kommer skipet så ofte …
+    int quay_capacity = 300;                // … og tar så mange varer hver vei
+    float quay_sea_share = 0.6f;            // så mye av kaia må stå i havet
+    int quay_ship_side = 7, quay_ship_out = 3;   // åpent hav utenfor enden: til hver side og utover (skipet er 12 langt)
     int trade_sea_reach = 2;                // M39: handelsbua må ha hav så nær
     float trade_sell_base = 0.4f, trade_sell_gain = 0.003f;   // M39: kjøpmannen betaler verdi × (0,4 + 0,003 × forhold)
     float trade_buy_base = 1.6f, trade_buy_gain = 0.005f;     // M39: og tar verdi × (1,6 − 0,005 × forhold)
@@ -996,6 +1000,14 @@ public:
     // M13: bro – 0 = lov (eller ikke bro), 1 = ikke vann (eller opptatt), 2 = en ende når ikke land, 3 = ingen ende i bygda
     int bridge_problem(int type, int x, int y, int w = -1, int h = -1) const;
     bool bridge_ok(int type, int x, int y, int w = -1, int h = -1) const { return bridge_problem(type, x, y, w, h) == 0; }
+    // M70: kai – retningen fra land mot havet (0 øst, 1 vest, 2 sør, 3 nord), ellers 10 = ruter som ikke er strand eller hav
+    // (eller opptatt), 11 = ikke åpent hav utenfor enden, 12 = når ikke land i bygda, 13 = for lite i havet
+    int quay_side(int x, int y, int w, int h, int self = -1) const;
+    int quay() const;                    // ferdig kai, eller -1
+    struct Berth { float x = -1, y = -1; int side = 0; };
+    Berth berth(const Building& b) const;   // midten av skipet når det ligger til
+    int ship_every() const { return quay() >= 0 ? p_.quay_every_days : p_.trade_every_days; }
+    int ship_capacity() const { return quay() >= 0 ? p_.quay_capacity : p_.trade_capacity; }
     int home_region() const { return home_region_; }
     // M15: bidragene til humørmålet og målet (hundredeler, 0–100); mood_day flytter humøret mot målet
     std::vector<MoodPart> mood_parts(int id) const;

@@ -16,6 +16,7 @@ func _initialize() -> void:
 		var o := OtherVillages.new()
 		o.found(w, int(sd))
 		var rows := {}
+		var ranks := {}   # v1.07: året bygda nådde hvert trinn
 		for v in o.villages:
 			rows[v["town"]] = [v["settlement"].get_alive_count()]
 		var sold := 0
@@ -26,6 +27,9 @@ func _initialize() -> void:
 				o.exchange([])
 			for v in o.villages:
 				rows[v["town"]].append(v["settlement"].get_alive_count())
+				var reached: Array = ranks.get_or_add(v["town"], [])
+				while reached.size() < int(v["settlement"].get_rank()["rank"]):
+					reached.append(y + 1)
 		for v in o.villages:
 			var s: SotsSettlement = v["settlement"]
 			var d := s.get_village_summary()
@@ -36,6 +40,7 @@ func _initialize() -> void:
 			print("%s %-14s %-9s %s  humør %.2f  husløse %d  mat %.0f d  ved %.0f d  inntekt %d brukt %d" % [sd, v["name"], d["profile"], rows[v["town"]],
 				ov["mood_avg"], ov["homeless"],
 				d["food_days"], d["firewood_days"], tr["income"], tr["spent"]])
+			print("    trinn nådd i år %s; mangler %s" % [ranks.get(v["town"], []), s.get_rank().get("needs", [])])
 			if arg["stats"] == "1":
 				_stats(s, tr, ov)
 		print("varer flyttet mellom bygdene: ", o.moved)
@@ -81,6 +86,8 @@ func _stats(s: SotsSettlement, tr: Dictionary, ov: Dictionary) -> void:
 		if b.get("beds", 0) > 0 and int(b.get("beds_free", 0)) <= 0:
 			no_bed += 1
 	var st: Dictionary = s.get_stock_totals()
+	print("    kai %d smie %d kolmile %d gjestgiveri %d, sjøbu %s, smidd %d" % [n.get("kai", 0), n.get("smie", 0), n.get("kolmile", 0), n.get("gjestgiveri", 0),
+		int(tr.get("sea_post", -1)) >= 0, tr["goods"].filter(func(g): return g["id"] in ["redskap", "hestesko"]).reduce(func(a, g): return a + int(g["made_total"]), 0)])
 	print("    kvinner 18–42: %d, enslige %d, fulle hus %d  | sagbruk %d handelsbu %s bord %d vei %d besøk %d partnere %s" % [fertile, single, no_bed, n.get("sagbruk", 0),
 		str(n.get("handelsbu", 0)) + ("+tomt" if n.has("handelsbu*") else ""), st["bord"], ov["roads"], tr["visits"],
 		tr["partners"].map(func(p): return ("s:" if p["sea"] else "l:") + p["name"] + ("(b)" if p["kind"] == "settlement" else "") + ("!" if p["chosen"] else ""))])

@@ -10790,6 +10790,81 @@ static void test_m62_market() {
     CHECK(s.market_capacity() == p.market_foot + p.market_cart + p.market_pack);
 }
 
+// M70: kaia går fra stranda og ut i havet; med den kommer skipet oftere og tar mer, og folk kan gå på den
+static void test_quay() {
+    Valley v = make_test_valley(160, 160);
+    for (int y = 0; y < 160; ++y)
+        for (int x = 0; x < 30; ++x) { v.ocean(x, y) = 1; v.ground(x, y) = kGOcean; v.vegetation(x, y) = kVNone; }
+    for (int y = 120; y < 160; ++y)   // trang vik: ikke plass til skipet
+        for (int x = 0; x < 22; ++x) { v.ocean(x, y) = 0; v.ground(x, y) = v.ground(60, 60); }
+    const auto vp = share(std::move(v));
+    std::vector<BuildingType> types = default_building_types();
+    BuildingType q;
+    q.id = "kai"; q.name = "Quay"; q.w = 3; q.h = 8; q.min_w = 2; q.max_w = 4; q.min_h = 5; q.max_h = 14;
+    q.cost_timber = 24; q.cost_stone = 16; q.work = 700; q.walkable = false; q.bridge = q.quay = true;
+    types.push_back(q);
+    SettlementParams p = calm_params(10);
+    p.start_goods = {120, 40, 1500};
+    p.start_goods[gi(Good::Stone)] = 40;
+    PeopleData d = test_people_data();
+    Settlement s(vp, d, types, 5, p);
+    CHECK(s.start(60, 60));
+    const int k = s.type_index("kai");
+    CHECK(s.can_place(k, 23, 60, 8, 3) && s.quay_side(23, 60, 8, 3) == 1);   // én rute på land, ut mot vest
+    CHECK(s.bridge_problem(k, 40, 90, 8, 3) == 13);    // på land
+    CHECK(s.bridge_problem(k, 10, 60, 8, 3) == 12);    // midt i havet
+    CHECK(s.bridge_problem(k, 23, 135, 8, 3) == 11);   // ikke plass til skipet
+    CHECK(s.bridge_problem(k, 2, 60, 8, 3) != 0);      // enden for nær dalkanten
+    CHECK(s.can_place(k, 22, 60, 8, 3));               // hele kaia i havet, land rett innenfor
+    CHECK(!s.can_place(k, 23, 60, 8, 5));
+    CHECK(s.ship_every() == 20 && s.ship_capacity() == 120 && !s.has_harbour() && s.quay() < 0);
+    s.command_place(k, 23, 60, 8, 3);
+    s.step();
+    const int b = s.building_at(25, 61);
+    CHECK(b >= 0 && std::isinf(s.cost()(25, 61)) && !s.can_place(k, 23, 62, 8, 3));
+    if (b < 0) return;
+    bool books = true;
+    for (int t = 0; t < 66 * 90 && s.buildings()[b].state != BuildingState::Done; ++t) { s.step(); books = books && s.books_ok(); }
+    std::printf("kai ferdig etter %d dager\n", static_cast<int>(s.tick() / 66));
+    CHECK(books && s.buildings()[b].state == BuildingState::Done);   // folk bygger den selv, fra land
+    CHECK(s.passable(24, 61) && s.debug_region_at(24, 61) == s.home_region());
+    const auto at = s.berth(s.buildings()[b]);
+    CHECK(at.side == 1 && at.x < 23.f && at.x > 19.f && std::abs(at.y - 61.5f) < 0.01f);
+    CHECK(s.quay() == b && s.has_harbour() && s.ship_every() == 10 && s.ship_capacity() == 300);
+    std::string err;
+    const auto bytes = s.save();
+    auto l = Settlement::load(vp, d, types, p, bytes.data(), bytes.size(), &err);
+    CHECK(l && l->state_hash() == s.state_hash() && l->quay() == b && l->passable(24, 61));
+    CHECK(make_done(s, "handelsbu", 32, 60, 0) >= 0);
+    s.take_events();
+    int visits = 0;
+    for (int64_t t = 0; t < kTicksPerYear; ++t) {
+        s.step();
+        for (const Event& e : s.take_events()) visits += e.kind == EventKind::MerchantCame;
+    }
+    CHECK(visits == 22);   // dag 90, 100, …, 300
+    s.command_demolish(b);
+    s.step();
+    CHECK(s.quay() < 0 && !s.passable(24, 61) && s.ship_every() == 20);
+
+    // Bygdestyreren legger ut en kai når bygda har handelsbu ved sjøen (testdalen har ikke stein til å bygge den ferdig)
+    Settlement r(vp, d, types, 5, p);
+    CHECK(r.start(60, 60));
+    CHECK(make_done(r, "handelsbu", 32, 60, 0) >= 0);
+    r.command_set_steward(kStewardVillage);
+    int64_t t = 0;
+    int site = -1;
+    for (; t < 6 * kTicksPerYear && site < 0; ++t) {
+        r.step();
+        for (const Building& o : r.buildings()) if (o.type == k && o.state != BuildingState::Removed) site = o.id;
+    }
+    std::printf("styreren: kaitomt etter %.1f år\n", static_cast<double>(t) / kTicksPerYear);
+    CHECK(site >= 0 && r.books_ok());
+    if (site < 0) return;
+    r.debug_finish_building(site);
+    CHECK(r.quay() == site && r.ship_every() == 10);
+}
+
 // M66: et tettsted ber om en vare, bygda leverer den på turene sine; M67: trinnene, gjestgiveriet og høstmarkedet
 static void test_orders_and_ranks() {
     PeopleData d = test_people_data();
@@ -11400,6 +11475,7 @@ int main() {
     test_m65_fetch();
     test_m63_village_trade();
     test_m63_steward();
+    test_quay();
     test_orders_and_ranks();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");

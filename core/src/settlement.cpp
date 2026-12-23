@@ -316,6 +316,10 @@ int Settlement::bridge_problem(int type, int x, int y, int w, int h) const {
     if (h < 0) h = t.h;
     const Valley& v = *v_;
     if (x < 0 || y < 0 || x + w > v.w || y + h > v.h) return 1;
+    if (t.quay) {   // M70
+        const int side = quay_side(x, y, w, h);
+        return side < 10 ? 0 : side;
+    }
     for (int yy = y; yy < y + h; ++yy)
         for (int xx = x; xx < x + w; ++xx) {
             const size_t i = static_cast<size_t>(yy) * v.w + xx;

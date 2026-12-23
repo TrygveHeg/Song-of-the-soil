@@ -62,6 +62,7 @@ struct BuildingType {
     // M12: seter (fjøs i utmarka uten høy: kyrne er der om sommeren, budeiene yster)
     bool seter = false;
     bool bridge = false;   // M13: bro – står på vann, ferdig bro kan gås på
+    bool quay = false;     // M70: kai (en bro fra stranda og ut i havet) – dampskipet legger til ved den ytre enden
     bool fishery = false;  // M14: fiskebu – fiskerne fisker ved bua (fish_ticks per fisk ved fiskevann 1)
     int fish_ticks = 0;
     bool hunt = false;     // M29: jegerbu – en fiskebu som jakter vilt på land (elg og rein) og gir kjøtt

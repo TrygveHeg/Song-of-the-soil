@@ -69,7 +69,7 @@ bool Settlement::offer_order() {
     o.pay = goods_[k].value * p_.order_pay;
     o.days = p_.order_days + order_rng_.integers(0, p_.order_days / 2 + 1);
     if (sea) {   // skipet går bare om sommeren: minst to anløp før fristen
-        o.days = std::max(o.days, (next_merchant_day() - day_of_year() + 365) % 365 + p_.trade_every_days);
+        o.days = std::max(o.days, (next_merchant_day() - day_of_year() + 365) % 365 + ship_every());
     } else {       // ikke mer enn bygda rekker å frakte på halvparten av tida, slik den reiser nå
         const int trips = o.days / 2 / (p_.market_every_days + market_days());
         o.amount = std::clamp(o.amount, 5, std::max(5, market_capacity() * trips / 5 * 5));
@@ -144,9 +144,9 @@ std::vector<RankNeed> Settlement::rank_needs(int rank) const {
     switch (rank) {
         case kRankHamlet: return {{"Houses", homes(), 6}, {"Winters", static_cast<int>(tick_ / kTicksPerYear), 1}};
         case kRankVillage: return {{"People", alive_count(), 60}, one("Trading post", "handelsbu"), one("Herb hut", "urtebu")};
-        case kRankParish: return {{"People", alive_count(), 80}, one("Church", "kirke"), one("Schoolhouse", "skolestue")};
+        case kRankParish: return {{"People", alive_count(), 70}, one("Church", "kirke"), one("Schoolhouse", "skolestue")};
         case kRankMarket:
-            return {{"People", alive_count(), 100}, one("Inn", "gjestgiveri"), one("Smithy", "smie"),
+            return {{"People", alive_count(), 85}, one("Inn", "gjestgiveri"), one("Smithy", "smie"),
                     {"Relations", static_cast<int>(trade_relation_), 40}};
         default: return {};
     }

@@ -68,6 +68,7 @@ Personnavn og patronymer (Olavsson, Olavsdotter) er norske.
 | grend | Hamlet | bygd (trinn 2) | Village |
 | kirkested | Parish | markedsbygd | Market village |
 | gjestgiveri | Inn | høstmarked | Autumn fair |
+| kai | Quay | dampskip | Steamship |
 | savnet | Missing | levninger, rester | Remains |
 | kvernhus | Watermill | sagbruk | Sawmill |
 | malmgrop | Ore pit | blesterovn | Bloomery |

@@ -201,6 +201,12 @@ void Settlement::steward_plan() {
         want.push_back({"skolestue", 1});
         want.push_back({"hjell", is(kProfileFishing) * 2});
         if (pop >= 40) want.push_back({"stall", 1});
+        want.push_back({"gjestgiveri", 1});   // v1.07: når bygda er stor nok (type_available)
+        if (trade_post() >= 0) { want.push_back({"kolmile", 1}); want.push_back({"smie", 1}); }   // jernet kjøpes
+        if (trade_post_of(true) >= 0) {   // M70: kaia prøves langs og på tvers annenhver gang
+            const bool turn = (today / 124) % 2 != 0;
+            want.push_back({"kai", 1, turn ? 8 : 3, turn ? 3 : 8});
+        }
     }
     if (steward_failed_.size() != types_.size()) steward_failed_.assign(types_.size(), -1000);
     for (const Want& q : want) {
@@ -253,7 +259,7 @@ bool Settlement::steward_site(int type, int w, int h, const int* planned, int n_
     const bool field = id == "aker" || id == "slatteng" || id == "potetaker", camp = id == "tommerhogst";
     const bool safe = id == "tommerhus" || id == "fjos" || id == "sauefjos" || id == "geitefjos" || id == "stall" || id == "kornlave" ||
                       id == "stabbur" || id == "kirke" || id == "lager" || id == "skolestue";
-    const bool far = id == "fiskebu" || id == "naust" || id == "handelsbu" || id == "kvernhus" || id == "sagbruk" || id == "steinbrudd" || camp;
+    const bool far = id == "fiskebu" || id == "naust" || id == "handelsbu" || id == "kvernhus" || id == "sagbruk" || id == "steinbrudd" || id == "kai" || camp;
     const Rect* plan = reinterpret_cast<const Rect*>(planned);
     const int W = cost_.w, H = cost_.h, reach = id == "sagbruk" || id == "kvernhus" ? 150 : far ? 110 : 60;   // bekker med fall er sjeldne
     auto clash = [&](const Rect& r) {
@@ -328,7 +334,9 @@ void Settlement::steward_staff(const Overview& ov, const Goods& stock, int day) 
         {"tommerhogst", timber < (forestry ? 250 : 120) ? 2 : 0, timber < (forestry ? 250 : 120) ? 4 : 0},
         {"steinbrudd", stone < 60 ? 2 : 0, stone < 60 ? 3 : 0},
         {"fiskebu", plenty ? 0 : 1, plenty ? 0 : 2}, {"naust", 2, 2}, {"jegerbu", plenty == 2 ? 0 : 1, 2 - plenty}, {"utforskerbu", day < 180 ? 1 : 0, day < 180 ? 2 : 0},
-        {"sagbruk", planks < (forestry ? 200 : 80) ? 1 : 0, planks < (forestry ? 200 : 80) ? 2 : 0}, {"vevstue", 1, 2}, {"kvernhus", 1, 1}};
+        {"sagbruk", planks < (forestry ? 200 : 80) ? 1 : 0, planks < (forestry ? 200 : 80) ? 2 : 0}, {"vevstue", 1, 2}, {"kvernhus", 1, 1},
+        {"smie", stock[gi(Good::Iron)] > 0 ? 1 : 0, stock[gi(Good::Iron)] > 0 ? 1 : 0},   // v1.07
+        {"kolmile", stock[gi(Good::Charcoal)] < 12 && timber > 60 ? 1 : 0, stock[gi(Good::Charcoal)] < 12 && timber > 60 ? 1 : 0}};
     int free = static_cast<int>(ov.adults * 0.7f);
     std::map<int, int> give;
     for (int step = 0; step < 2; ++step)
@@ -360,11 +368,19 @@ void Settlement::steward_road(bool busy) {
                              day_number() - steward_failed_[t] < 120;
         if (!no_room && road_component(static_cast<float>(ox_), static_cast<float>(oy_), 40) >= 0) return;
     }
-    int x = ox_ + 6, y = oy_ + 6;
-    if (post >= 0) { x = buildings_[post].x; y = buildings_[post].y; }
-    std::vector<int> route = road_route(x, y, exit % cost_.w, exit / cost_.w), part;
-    for (int q = 3; q >= 1 && route.empty(); --q)   // for langt for én trasé: et stykke på vei
-        route = road_route(x, y, x + (exit % cost_.w - x) * q / 4, y + (exit / cost_.w - y) * q / 4);
+    std::vector<int> route, part;
+    for (int side = 0; side < 4 && route.empty(); ++side) {   // v1.07: sentrum kan ligge ved ei elv – prøv alle sidene
+        int x = ox_ + (side % 2 ? -6 : 6), y = oy_ + (side / 2 ? -6 : 6);
+        if (post >= 0) {
+            if (side > 0) break;
+            x = buildings_[post].x;
+            y = buildings_[post].y;
+        }
+        route = road_route(x, y, exit % cost_.w, exit / cost_.w);
+        for (int q = 3; q >= 1 && route.empty(); --q)   // for langt for én trasé: et stykke på vei
+            route = road_route(x, y, x + (exit % cost_.w - x) * q / 4, y + (exit / cost_.w - y) * q / 4);
+        if (!route.empty() && regions_[route.front()] != home_region_) route.clear();   // startet på feil side av elva
+    }
     for (int i : route) {
         if (static_cast<int>(part.size()) >= p_.steward_road_step) break;
         if (track_[i] != kTrackRoad) part.push_back(i);
@@ -412,7 +428,10 @@ void Settlement::steward_trade() {
         } else if (g == Good::PackSaddle && animals_total(Animal::Horse) > 0) {
             mode = kTradeBuy;
             level = 1;
-        } else if (g == Good::HandTools || ((g == Good::Plough || g == Good::HorseRake) && animals_total(Animal::Horse) > 0)) {   // M65
+        } else if (g == Good::Iron && has_done(&BuildingType::smithy)) {   // v1.07: til smia
+            mode = kTradeBuy;
+            level = 6;
+        } else if ((g == Good::HandTools && !has_done(&BuildingType::smithy)) || ((g == Good::Plough || g == Good::HorseRake) && animals_total(Animal::Horse) > 0)) {   // M65
             mode = kTradeBuy;
             level = g == Good::HandTools ? 4 : 1;
         } else if (m.demand[k] >= 4) {   // v1.05: det bygda mangler, fra dem som har det

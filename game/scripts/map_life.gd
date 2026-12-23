@@ -4,6 +4,8 @@ extends Node2D
 ## dampskipet ved handelsbua når det er ventet, og boder under høstmarkedet.
 
 const ITEMS := preload("res://assets/items_atlas.png")
+const PEOPLE := preload("res://assets/people_atlas.png")
+const MERCHANT_PACE := 3.0  # ruter i sekundet på vanlig fart
 const JOB_SOW := 10
 const JOB_HARVEST := 11
 const JOB_HANG_HAY := 19
@@ -18,6 +20,10 @@ var ship_at := Vector2(-1, -1)    # der dampskipet legger til (-1 = ikke plass v
 var ship_near := 0.0              # 0 borte … 1 ved kai
 var teams: Array = []             # [posisjon, vinkel, vare i atlaset] for hestene i åkeren
 var smithies: Array = []          # rektanglene til smier der noen arbeider
+var merchant_way := PackedVector2Array()   # v1.07: fra skipet til handelsbua
+var merchant_at := 0.0            # hvor langt han er kommet (ruter)
+var _way_length := 0.0
+var _quay := -1
 var _ship_target := 0.0
 var _ship_post := -2
 var _ship_dir := Vector2.RIGHT
@@ -54,13 +60,59 @@ func refresh() -> void:
 		return
 	var t := s.get_trade()
 	var post := int(t.get("sea_post", -1))
-	if post != _ship_post:
+	var quay := int(t.get("quay", -1))
+	if post != _ship_post or quay != _quay:
 		_ship_post = post
-		ship_at = _find_berth(post)
+		_quay = quay
+		ship_at = _quay_berth(quay)
+		if ship_at.x < 0.0:
+			ship_at = _find_berth(post)
+		_find_way(post)
 	if ship_at.x >= 0.0 and int(t["next_day"]) >= 0:
 		var wait := posmod(int(t["next_day"]) - int(s.get_calendar()["day"]), 365)
 		if wait <= 1 or _since(EVENT_SHIP) < 1.5:
 			_ship_target = 1.0
+
+
+## M70: ved enden av kaia, med siden til
+func _quay_berth(quay: int) -> Vector2:
+	for b in view.settlement.get_buildings() if quay >= 0 else []:
+		if int(b["id"]) == quay and b["berth"].x >= 0.0:
+			_ship_dir = Vector2(b["berth_out"]).orthogonal()
+			return b["berth"]
+	return Vector2(-1, -1)
+
+
+## Kjøpmannens vei fra skipet (over kaia når den finnes) til handelsbua. Uten vei står han ved bua
+func _find_way(post: int) -> void:
+	merchant_way = PackedVector2Array()
+	merchant_at = 0.0
+	_way_length = 0.0
+	for b in _posts:
+		if int(b["id"]) != post or ship_at.x < 0.0:
+			continue
+		var door := Vector2(b["x"] + b["w"] / 2.0, b["y"] + b["h"] + 0.5)
+		if _quay >= 0:
+			merchant_way.append(ship_at)
+		var route: PackedInt32Array = view.settlement.get_road_route(int(ship_at.x), int(ship_at.y), int(door.x), int(door.y))
+		var w: int = view.valley.get_width()
+		for i in route:
+			merchant_way.append(Vector2(i % w + 0.5, i / w + 0.5))
+		if route.is_empty():
+			merchant_way = PackedVector2Array([door + Vector2(-2.5, 0.4)])
+		merchant_way.append(door)
+	for i in range(1, merchant_way.size()):
+		_way_length += merchant_way[i - 1].distance_to(merchant_way[i])
+
+
+## Punktet og retningen så langt ut på veien
+func _on_way(d: float) -> Array:
+	for i in range(1, merchant_way.size()):
+		var step := merchant_way[i - 1].distance_to(merchant_way[i])
+		if d <= step and step > 0.0:
+			return [merchant_way[i - 1].lerp(merchant_way[i], d / step), merchant_way[i] - merchant_way[i - 1]]
+		d -= step
+	return [merchant_way[-1], Vector2.DOWN] if not merchant_way.is_empty() else [Vector2(-1, -1), Vector2.DOWN]
 
 
 ## Nærmeste sted med åpent hav rundt (4 ruter hver vei) innen 40 ruter fra bua
@@ -93,7 +145,10 @@ func _open_sea(x: int, y: int) -> bool:
 
 ## Hver frame: hvem som arbeider med hest og ved essa
 func update_life(pos: PackedVector2Array, dirs: PackedInt32Array, delta: float) -> void:
-	ship_near = move_toward(ship_near, _ship_target, delta * 0.25 * float(view.speed))
+	var ashore := _ship_target > 0.0 and ship_near >= 1.0
+	merchant_at = move_toward(merchant_at, _way_length if ashore else 0.0, delta * MERCHANT_PACE * float(view.speed))
+	if _ship_target > 0.0 or merchant_at <= 0.0:   # skipet venter på kjøpmannen
+		ship_near = move_toward(ship_near, _ship_target, delta * 0.25 * float(view.speed))
 	teams.clear()
 	smithies.clear()
 	if view.camera.zoom.x >= 3.0:
@@ -154,6 +209,21 @@ func _draw() -> void:
 			_draw_fair(Rect2(b["x"], b["y"], b["w"], b["h"]))
 	if ship_near > 0.01 and ship_at.x >= 0.0:
 		_draw_ship(now)
+		if merchant_at > 0.0:
+			_draw_merchant()
+
+
+## Kjøpmannen: mørk frakk og bredbremmet hatt
+func _draw_merchant() -> void:
+	var at := _on_way(merchant_at)
+	var p: Vector2 = at[0]
+	var walking: bool = view.speed > 0 and (merchant_at < _way_length or _ship_target <= 0.0)
+	var heading: Vector2 = at[1] if _ship_target > 0.0 else -at[1]
+	var dir := posmod(roundi(heading.angle() / (PI / 4.0)), 8)
+	var frame := 1 + int(merchant_at / 0.35) % 4 if walking else 0
+	draw_texture_rect_region(PEOPLE, Rect2(p - Vector2(0.75, 0.75), Vector2(1.5, 1.5)), Rect2((dir * 6 + frame) * 32, 0, 32, 32), Color(0.42, 0.42, 0.55))
+	draw_circle(p, 0.17, Color(0.09, 0.08, 0.08))
+	draw_circle(p, 0.1, Color(0.2, 0.17, 0.15))
 
 
 ## Ambolten utenfor døra: glød som blafrer, og gnister i takt med slagene

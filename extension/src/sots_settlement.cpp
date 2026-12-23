@@ -593,7 +593,9 @@ Dictionary SotsSettlement::get_trade() const {
                               sim_->building_types()[b.type].animal == sots::Animal::Horse);
         d["has_stall"] = stall;
     }
-    d["capacity"] = sim_->params().trade_capacity;
+    d["capacity"] = sim_->ship_capacity();
+    d["every_days"] = sim_->ship_every();   // M70
+    d["quay"] = sim_->quay();
     // M62: tettstedene bygda kan handle med
     const sots::TownLink* link = sim_->price_link();
     const int land = sim_->trade_partner(false), sea = sim_->trade_partner(true);
@@ -1082,6 +1084,7 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
         t.hay_rack = b.get("hay_rack", false);   // M10
         t.seter = b.get("seter", false);         // M12
         t.bridge = b.get("bridge", false);       // M13
+        t.quay = b.get("quay", false);           // M70
         t.fishery = b.get("fishery", false);     // M14
         t.hunt = b.get("hunt", false);           // M29
         t.sheep = b.get("sheep", false);         // M31
@@ -1883,6 +1886,7 @@ Array SotsSettlement::get_building_types() const {
         d["options"] = t.allowed_options();       // M25: bitsett
         d["seter"] = t.seter;                     // M12
         d["bridge"] = t.bridge;                   // M13
+        d["quay"] = t.quay;                       // M70
         d["fishery"] = t.fishery;                 // M14
         d["hunt"] = t.hunt;                       // M29
         d["sheep"] = t.sheep;                     // M31
@@ -2138,6 +2142,13 @@ Array SotsSettlement::get_buildings() const {
         d["predator_guard"] = sim_->predator_protection(b.id);
         d["seter"] = t.seter;   // M12
         d["bridge"] = t.bridge;   // M13
+        if (t.quay) {             // M70: der skipet ligger, og retningen ut fra land
+            const auto berth = sim_->berth(b);
+            static const Vector2i kOut[] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+            d["quay"] = true;
+            d["berth"] = Vector2(berth.x, berth.y);
+            d["berth_out"] = kOut[berth.side & 3];
+        }
         d["fishery"] = t.fishery;   // M14
         d["explorer"] = t.explorer;   // M22
         d["prospect"] = t.prospect;   // M33
@@ -2752,6 +2763,10 @@ String SotsSettlement::get_place_reason(const String& type_id, int x, int y, int
         case 1: return String::utf8("a bridge must stand on water");
         case 2: return String::utf8("both ends must reach land");
         case 3: return String::utf8("neither end reaches the settlement");
+        case 10: return String::utf8("the quay must run from the shore out into the sea, on free ground");   // M70
+        case 11: return String::utf8("the outer end needs open sea, with room for the steamship across it");
+        case 12: return String::utf8("the inner end must reach land in the settlement");
+        case 13: return String::utf8("more of the quay must stand in the sea");
         default: break;
     }
     if (!sim_->seter_ok(t, x, y, w, h)) {   // M12

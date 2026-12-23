@@ -25,7 +25,7 @@ int Settlement::take_from_stores(Good g, int n) {
 
 bool Settlement::has_harbour() const {
     for (const Building& b : buildings_)
-        if (b.state == BuildingState::Done && types_[b.type].boat) return true;
+        if (b.state == BuildingState::Done && (types_[b.type].boat || types_[b.type].quay)) return true;   // M70: også kai
     return false;
 }
 
