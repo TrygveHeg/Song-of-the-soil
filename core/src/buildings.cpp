@@ -291,10 +291,9 @@ const std::vector<BuildingType>& default_building_types() {
             return f;
         }(),
         [] {   // M39: handelsbu – kjøpmannen fra nabolandet kommer hit om sommeren
-            BuildingType t{"handelsbu", "Trading post", 3, 2, 10, 300, 0, false, 0, 0, 0};
+            BuildingType t{"handelsbu", "Trading post", 3, 2, 14, 300, 0, false, 0, 0, 0};
             t.trade = true;
-            t.cost_planks = 8;   // M42
-            return t;
+            return t;   // v1.05: ren tømmerbu, så daler uten sagbruk også kan handle
         }(),
         [] {   // M40: kirke – humør til dem som bor innen church_reach
             BuildingType t{"kirke", "Church", 5, 4, 40, 1500, 0, false, 0, 0, 0};

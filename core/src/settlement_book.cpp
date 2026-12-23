@@ -25,6 +25,7 @@ bool Settlement::chronicle_kind(EventKind k) {
         case EventKind::RoadDone: case EventKind::MarketTrip:   // M61, M62: bare den første
         case EventKind::PredatorAttack: case EventKind::PredatorKilled: case EventKind::FarmTaken:
         case EventKind::Disaster:   // M59
+        case EventKind::RemainsFound:   // v1.05
             return true;
         default:
             return false;

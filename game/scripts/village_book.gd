@@ -39,6 +39,7 @@ const K_BUILDING_DONE := 56
 const K_DISASTER := 68   # M59
 const K_ROAD := 69       # M61
 const K_TOWN_TRIP := 70  # M62
+const K_REMAINS := 71    # v1.05
 const DISASTER_NAMES := ["the Great Sickness", "the Great Flood", "the Great Slide", "the Years Without Summer", "the Great Fire"]
 const DISASTERS := [K_DISASTER, K_SPRING_FLOOD, K_RAIN_FLOOD, K_AVALANCHE, K_SURGE, K_LANDSLIDE, K_ROCKFALL, K_BURNED, K_EPIDEMIC, K_EPIDEMIC_END,
 	K_POOR_YULE]
@@ -140,6 +141,8 @@ static func line(ctx: Dictionary, e: Dictionary) -> String:
 			if a >= 0 and a < ctx["roster"].size():
 				age = int(ctx["roster"][a]["age"])
 				cause = String(ctx["roster"][a]["cause"])
+				if ctx["roster"][a].get("missing", false):   # v1.05
+					return _pick(ctx, "missing", e, {"person": _name(ctx, a), "age": age, "season": season})
 			return _pick(ctx, "death", e, {"person": _name(ctx, a), "cause": cause, "age": age, "season": season})
 		K_EMIGRATED:
 			return _pick(ctx, "emigrated", e, {"person": _name(ctx, a), "count": b})
@@ -193,6 +196,8 @@ static func line(ctx: Dictionary, e: Dictionary) -> String:
 			return _pick(ctx, "merchant", e, {"visits": a})
 		K_ROAD:
 			return _pick(ctx, "road", e, {"count": a})
+		K_REMAINS:
+			return _pick(ctx, "remains", e, {"person": _name(ctx, a), "finder": _name(ctx, b)})
 		K_TOWN_TRIP:
 			return _pick(ctx, "town_trip", e, {})
 		K_HORSES:

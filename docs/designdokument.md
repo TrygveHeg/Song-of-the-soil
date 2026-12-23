@@ -424,11 +424,20 @@ Etter MVP:
     - Handelsvinduet får en egen del, «At the merchant's store», med virkning, pris og hvor mange man vil ha.
     - **Smia blir et verksted** med én smed: 1 jern og 1 kull blir 2 **håndverktøy** (alt arbeid 33 % raskere i stedet for 25 % med bare jern på lager; ett verktøy varer like lenge som ett jern) eller 2 sett **hestesko** (skodde hester gir halvannen gang så mye fart i åkeren). Smeden velger selv: verktøy til bygda har nok, så sko til hestene, og mer bare når varen er satt til «Sell». Verktøyet slites fortsatt halvparten så fort når smia står der, også uten smed.
 
+56. **v1.05 – Bygdene handler med hverandre, og folketallet holder over lang tid (ønske fra Trygve).** Målt over 35 år: ingen varer gikk mellom bygdene, og to av åtte bygder frøs i hjel på noen dager etter 17 og 33 år.
+    - **En umulig jobb stopper ikke lenger bygda.** Rekker ikke varmen eller maten en jobb selv for den som er varm og mett, velger hun noe annet. Før valgte alle den samme jobben om og om igjen: ett lik langt ute om vinteren gjorde at ingen bar ved, og husene gikk tomme samtidig.
+    - **Savnet (ønske fra Trygve):** den som dør langt fra gården (over 40 ruter fra nærmeste bygg) uten at noen er i nærheten, blir savnet. Familien sørger, men ingen vet hvor de skal lete, så liket blir liggende uten å plage bygda. Kommer noen tilfeldig forbi og er frisk nok til å bære, tar de restene med hjem, og de blir begravet.
+    - **Omveier regnes med.** Når veien er funnet og er mye lengre enn luftlinja (elv, fjell), prøves turen på nytt mot den virkelige lengden. Omveien huskes til hun er hjemme, så hun snur tidsnok for å spise og varme seg.
+    - **Handelsbua er et tømmerhus og trenger ikke bord** (14 tømmer). Ellers kan en dal uten bekk aldri handle, og bord er nettopp det den trenger å kjøpe.
+    - **Bygdestyreren velger handelssted:** en annen bygd når den har eller trenger noe som passer, men aldri to turer på rad; ellers tettstedet. Han kjøper det bygda mangler, og setter opp handelsbua tidligere.
+    - **Ledige hus:** styreren holder to hus ledige så lenge mat og ved rekker, så unge par og innflyttere får et sted å bo, opp til rundt 90 folk. Utforskeren blir hjemme om vinteren.
+
 ## Regel for endringer
 
 Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før** de kodes, sammen med en kort begrunnelse. Nye ideer går til listen over parkerte ting, ikke rett inn i koden.
 
 ### Endringslogg
+- **v1.05 (ønske fra Trygve):** handelen mellom bygdene kommer i gang, og folketallet er målt og rettet over 35 år (punkt 56). Lagringsformat 62.
 - **v1.04 (M65, ønske fra Trygve):** kjøpmannen i tettstedet selger redskap bygda ikke kan lage (hesterive, stålplog, treskeverk ved siden av slåmaskin, glass og ovn), og smia lager håndverktøy og hestesko. Grunnen: penger, hester og veier trengte noe å brukes til, og smia var bare en passiv bonus.
 - **v1.03 (M64, ønske fra Trygve):** innføring med råd i starten som kan slås av. Grunnen: spillet har blitt stort, og den første vinteren dreper bygda til den som ikke vet hva som haster. Bare visning; lagringsformatet er uendret.
 - **v1.02 (M63, ønske fra Trygve):** PC-styrte bygder med ekte simulering, bygdestyrer i kjernen, besøk og handel med dem. Folk tar ikke lenger lange omveier etter én stokk, og de spiser og tar med niste før lange turer (veiarbeidere inntil fem måltider): de sultet i hjel på veiarbeid langt ute. Grunnen: landet blir levende, og veiene og skipene får naboer å gå til. Lagringsformat 60.

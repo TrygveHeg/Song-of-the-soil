@@ -1143,8 +1143,23 @@ void Settlement::process_paths() {
         if (st == Pathfinder::Status::Found && long_detour(id, static_cast<int>(pf_->path().size()))) {   // M63
             skip_detour(a.job.target);
             job_failed(id);
+        } else if (const TripCheck c = st == Pathfinder::Status::Found ? check_path(id, static_cast<int>(pf_->path().size())) : TripCheck::Ok;
+                   c != TripCheck::Ok) {   // v1.05: omveien er for lang for maten eller varmen
+            if (c == TripCheck::Never) {
+                job_failed(id);
+            } else {
+                const bool cold_first = needs_[id].warmth < p_.warm_up_done - 0.05f && cold() > 0;
+                release_job(a);
+                a.job = Job{};
+                set_idle(a);
+                if (!(cold_first && job_warm_up(id)) && job_eat(id)) a.job.amount = p_.pack_meals;
+            }
         } else if (st == Pathfinder::Status::Found && pf_->path().size() > 1) {
             a.path = pf_->path();
+            if (a.path.size() > 30 && a.job.kind != JobKind::Eat && a.job.kind != JobKind::WarmUp) {   // v1.05: huskes til hun er hjemme
+                const float dx = a.tx + 0.5f - a.x, dy = a.ty + 0.5f - a.y;
+                a.detour = std::clamp(a.path.size() / std::max(5.f, std::sqrt(dx * dx + dy * dy)), 1.f, p_.detour_max);
+            }
             a.path_i = 1;
             a.state = AgentState::Walking;
         } else if (st == Pathfinder::Status::Found) {  // står allerede på målet
@@ -1214,6 +1229,7 @@ void Settlement::apply_command(const Command& c) {
 void Settlement::step() {
     for (const Command& c : commands_) apply_command(c);
     commands_.clear();
+    if (tick_ % 8 == 0) remains_tick();   // v1.05
     graveyard_tick();   // M23: trengs en (ny) gravplass, legges den ut straks (trygt her, utenfor alle løkker)
     if (day_of_year() != last_day_) {
         last_day_ = day_of_year();
@@ -1387,6 +1403,7 @@ uint64_t Settlement::state_hash() const {
         mix(&a.job.vehicle, sizeof a.job.vehicle);   // M61
         mix(&a.job.team, sizeof a.job.team);
         mix(&a.need_cooldown, sizeof a.need_cooldown);
+        mix(&a.detour, sizeof a.detour);   // v1.05
     }
     for (const Needs& n : needs_) mix(&n, sizeof n);
     const size_t people = founders_.people.size();

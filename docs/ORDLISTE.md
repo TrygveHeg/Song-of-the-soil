@@ -64,6 +64,7 @@ Personnavn og patronymer (Olavsson, Olavsdotter) er norske.
 | flomvoll | Flood bank | skolestue | Schoolhouse |
 | skredvoll | Slide wall | tingstue | Assembly hall |
 | utforskerbu | Explorer's hut | gravplass | Graveyard |
+| savnet | Missing | levninger, rester | Remains |
 | kvernhus | Watermill | sagbruk | Sawmill |
 | malmgrop | Ore pit | blesterovn | Bloomery |
 | lense | Log boom | kårstue | Retirement cottage |

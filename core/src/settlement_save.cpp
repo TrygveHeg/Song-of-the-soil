@@ -12,7 +12,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 61;  // M65: smia og kjøpmannens redskap; 60: M63: bygdestyreren og handelen med andre bygder
+constexpr uint32_t kSaveVersion = 62;  // v1.05: omveien hun kom; 61: M65: smia og kjøpmannens redskap; 60: M63: bygdestyreren og handelen med andre bygder
 // 58: M59: slutten og katastrofen
 // 57: v0.97: statistikken med mange tall; v0.99: handelen og det som er laget
 // 38: M46 mål og scenario
@@ -259,6 +259,7 @@ void put_agent(ByteWriter& w, const Agent& a) {
     w.i32(a.wait); w.i32(a.need_cooldown); w.i32(a.carry);
     w.u8(static_cast<uint8_t>(a.carry_good));
     put_job(w, a.job);
+    if (g_save_goods == kGoodCount) w.f32(a.detour);   // v1.05 (ikke i det gamle formatet testen skriver)
 }
 Agent get_agent(ByteReader& r) {
     Agent a;
@@ -270,6 +271,7 @@ Agent get_agent(ByteReader& r) {
     a.wait = r.i32(); a.need_cooldown = r.i32(); a.carry = r.i32();
     a.carry_good = static_cast<Good>(r.u8());
     a.job = get_job(r);
+    if (g_file_version >= 62) a.detour = std::clamp(r.f32(), 1.f, 10.f);
     return a;
 }
 
@@ -669,8 +671,8 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
             Corpse c;
             c.person = br.i32(); c.x = br.f32(); c.y = br.f32();
             const uint8_t st = br.u8();
-            if (st > 3) br.fail();
-            c.state = static_cast<CorpseState>(st <= 3 ? st : 0);
+            if (st > 4) br.fail();
+            c.state = static_cast<CorpseState>(st <= 4 ? st : 0);
             c.rot = br.f32(); c.carrier = br.i32(); c.grave = br.i32(); c.rot_warned = br.u8() != 0;
             c.unreachable_until = br.i64();
             return c;

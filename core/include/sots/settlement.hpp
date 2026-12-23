@@ -109,6 +109,7 @@ struct Agent {
     int carry = 0;            // antall båret (høyst carry for varen)
     Good carry_good = Good::Timber;
     Job job;
+    float detour = 1.f;       // v1.05: hvor mange ganger luftlinja den siste lange veien var (1 når hun er hjemme igjen)
 };
 
 struct Calendar { int day; int year; };
@@ -160,6 +161,7 @@ struct Overview {
     int surge_exposed = 0, slide_exposed = 0, rock_exposed = 0;   // M36
     int year_kind = 1;                   // M18: YearKind
     float explored_share = 0;            // M22: kjent andel av dalens celler
+    int missing = 0;   // v1.05: savnet
     int unburied = 0, rotting = 0, buried = 0;   // M23: lik som ligger ute, av dem som råtner, og gravlagte
 };
 
@@ -198,7 +200,8 @@ const char* work_kind_name(WorkKind w);
 
 // M23: et lik. Ligger der personen døde til noen bærer det til gravplassen; råtner og blir til jord om det blir
 // liggende. rot = dager som har gått (en firedel om vinteren). grave = gravplassen bæreren har reservert grav på.
-enum class CorpseState : uint8_t { Lying = 0, Carried = 1, Buried = 2, Dust = 3 };
+enum class CorpseState : uint8_t { Lying = 0, Carried = 1, Buried = 2, Dust = 3,
+                                    Missing = 4 /* v1.05: døde langt fra gården, ingen vet hvor */ };
 struct Corpse {
     int person = -1;
     float x = 0, y = 0;
@@ -309,7 +312,8 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  IceSafe = 66 /* M57: isen bærer */, IceBreaking = 67 /* M57: isgang om få dager */,
                                  Disaster = 68 /* M59: katastrofen kom, a = DisasterKind */,
                                  RoadDone = 69 /* M61: a = ruter bygd */,
-                                 MarketTrip = 70 /* M62: hjemme fra tettstedet, a = solgt, b = kjøpt */ };
+                                 MarketTrip = 70 /* M62: hjemme fra tettstedet, a = solgt, b = kjøpt */,
+                                 RemainsFound = 71 /* v1.05: a = den savnede, b = finneren */ };
 
 // M39: handel per vare
 inline constexpr int kTradeOff = 0, kTradeSell = 1, kTradeBuy = 2;
@@ -535,6 +539,8 @@ struct SettlementParams {
     int road_max = 600;                     // største avstand i én trasé
     int steward_every = 4;              // M63: bygdestyreren ser over bygda så ofte (dager)
     float steward_risk = 0.15f;         // hus og fjøs legges ikke der faren er større
+    int steward_spare_houses = 2, steward_max_people = 90;   // v1.05: ledige hus til unge par og innflyttere
+    int steward_village_days = 40;      // v1.05: så lenge til neste handel med samme bygd
     int steward_road_step = 30;         // ruter vei som bestilles om gangen mot dalkanten
     int road_snap = 6;                  // M61: ende på et bygg eller vann: så langt unna letes det etter en ledig rute
     int cart_carry = 5, pack_carry = 2;     // bæring ganges med dette
@@ -579,6 +585,8 @@ struct SettlementParams {
     int graveyard_r_min = 8, graveyard_r_max = 60;   // gravplassens avstand fra opphavet (ruter)
     float graveyard_max_risk = 0.2f;        // helst ikke der flom- eller rasfaren er større
     float corpse_rot_days = 5, corpse_dust_days = 40, corpse_winter_rot = 0.25f;
+    int missing_dist = 40, missing_witness = 8;   // v1.05: savnet så langt fra nærmeste bygg uten noen så nær (0 = av)
+    int remains_reach = 3;                  // … og funnet av den som går så nær
     int dig_ticks = 30, funeral_wait = 400;  // graving, og høyst så lenge bæreren venter på følget
     float funeral_relief = 0.5f;            // sorgen ganges med dette for den som var med
     int rot_mood = 5, rot_mood_max = 20;    // humør per råtnende lik, og høyst
@@ -705,6 +713,8 @@ struct SettlementParams {
     // (gangfarten eat_far_tiles_per_day; fra dag 180 regnes full vinterkulde), og en jobb tas bare når varmen rekker
     // hele turen (ut, videre og hjem) – ellers varmer hun seg først, eller blir hjemme. warm_trip = false: av
     float warm_far_margin = 0.15f;
+    float path_tiles_per_day = 6.5f;     // v1.05: gangfart langs en kjent sti; prøver turen mot den virkelige veien (0 = av)
+    float detour_check = 1.3f, detour_max = 4.f;   // … når den er så mange ganger luftlinja
     bool warm_trip = true;
     float cold_out_days = 4, cold_heated_days = 20, warm_up_days = 1, warm_mild_days = 2;
     float warm_up_at = 0.5f, warm_up_done = 0.95f;
@@ -868,12 +878,12 @@ public:
     uint32_t link_makes(const TownLink& l) const;
     // M62: handel over land (settlement_market.cpp)
     const std::vector<TownLink>& town_links() const { return v_->links; }
-    int trade_partner(bool sea) const;                 // indeks i town_links, -1 = ingen
+    int trade_partner(bool sea, bool usual = false) const;                 // indeks i town_links, -1 = ingen
     void command_set_partner(int link);
     bool land_post(const Building& b) const;           // handelsbu uten sjø ved seg
     int trade_post_of(bool sea) const;                 // ferdig handelsbu ved sjøen eller i innlandet
-    int market_exit_tile() const;                      // der turen forlater dalen
-    bool market_road() const;                          // sammenhengende vei fra bua til dalkanten
+    int market_exit_tile(bool usual = false) const;                      // der turen forlater dalen
+    bool market_road(bool usual = false) const;                          // sammenhengende vei fra bua til dalkanten
     int market_capacity(int* carts = nullptr, int* packs = nullptr) const;
     int market_days() const;
     int next_market_day() const { return market_next_; }   // dagnummer
@@ -1203,6 +1213,8 @@ public:
     void debug_set_weather(Weather w) { forced_weather_.push_back(w); }   // bare for tester: neste dags vær
     uint64_t rng_state() const { return rng_.raw_state(); }   // bare for tester
     uint64_t hazard_rng_state() const { return hazard_rng_.raw_state(); }   // M17, bare for tester
+    void debug_place(int id, float x, float y) { agents_[id].x = x; agents_[id].y = y; agents_[id].path.clear(); agents_[id].path_i = 0; }   // tester
+    void debug_set_ground_corpse(int id, float x, float y);   // v1.05, bare for tester: hun dør der ute
     void debug_set_tick(int64_t t) { tick_ = t; }     // bare for tester
 
     // Behov, død og hendelser (M5, settlement_needs.cpp)
@@ -1296,6 +1308,7 @@ public:
     int work_priority(WorkKind w) const { return work_priority_[static_cast<int>(w)]; }
     void command_set_priority(WorkKind w, int priority);   // utføres neste tick; ugyldig verdi avvises der
     // M23: lik og gravplasser
+    bool missing(int person) const;                  // v1.05
     const std::vector<Corpse>& corpses() const { return corpses_; }
     int rotting_corpses() const;
     int graveyard_type() const;                      // byggtypen for gravplass, -1 om den ikke finnes
@@ -1426,6 +1439,11 @@ private:
     bool house_warm(const Building& b) const;         // v0.94: ferdig hus med ved eller som brant siste dag
     int warm_house(int id, float x, float y, int own) const;  // v0.94: nærmeste fyrte hus (også naboens, v0.95: koia på
                                                       // egen tømmerhogst), ellers eget (own)
+    float far_tiles_per_day(int id) const;            // v1.05: luftlinje per dag, med omveien hun kom
+    enum class TripCheck : uint8_t { Ok, Prepare /* varm deg eller spis først */, Never };
+    TripCheck check_path(int id, int path_tiles) const;   // v1.05: rekker mat og varme den virkelige veien?
+    bool food_for_pack() const;
+    bool feasible(int id, bool found);                // v1.05: slipper jobben hvis turen er umulig også for den som er varm og mett
     bool trip_too_cold(int id) const;                 // v0.94: varmen rekker ikke turen den valgte jobben gir
     bool job_needs(int id);                           // Spis eller Varm deg; false om ingen
     std::pair<int, Good> food_store(float x, float y) const;   // M9: nærmeste lager med korn eller ost (-1 om ingen)
@@ -1659,6 +1677,7 @@ private:
     void steward_staff(const Overview& ov, const Goods& stock, int day);
     void steward_road(bool busy);
     void steward_trade();
+    void steward_partner(const VillageMarket& m);     // v1.05: tettstedet eller en annen bygd
     const VillageMarket* village_market(const TownLink& l) const;
     void note_deal(const TownLink* l, Good g, int n);
     int winter_days_ = -1;           // M46: dager med mat og ved på vinterdagen (bare under goals_day)
@@ -1707,6 +1726,8 @@ private:
     int boat_trips_ = 0;          // M34: båtturer i alt (lagres, hashes)
     bool bank_found_ = false;     // M34: båtene har funnet fiskebanken
     int skrei_year_ = -1;         // M34: året skreien sist ble meldt
+    bool far_from_farm(float x, float y) const;      // v1.05
+    void remains_tick();
     std::vector<Corpse> corpses_;
     std::array<uint8_t, kWorkKinds> work_priority_{3, 2, 2, 2, 2, 2, 2, 2, 2};   // M24
     mutable int64_t hay_urgent_tick_ = -1;   // avledet: hay_urgent() regnes én gang per tick

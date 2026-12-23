@@ -94,6 +94,14 @@
    "The first road was finished, {count} tiles long.",
    "The road was ready, {count} tiles of it, and the carts could roll."
   ],
+  "missing": [
+   "{person} never came home, {age} years old. No one knew where to look.",
+   "In the {season} {person} went out and was not seen again, {age} years old."
+  ],
+  "remains": [
+   "{finder} came upon the remains of {person} and brought them home.",
+   "What was left of {person} was found by {finder} and laid in the graveyard."
+  ],
   "town_trip": [
    "The settlement traded in town for the first time.",
    "The first load of goods went to town, and the traders came safely home."

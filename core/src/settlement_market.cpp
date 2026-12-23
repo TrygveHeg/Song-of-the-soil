@@ -8,8 +8,8 @@
 
 namespace sots {
 
-int Settlement::trade_partner(bool sea) const {
-    const int want = sea ? partner_sea_ : partner_land_;
+int Settlement::trade_partner(bool sea, bool usual) const {   // usual: det faste stedet, uansett valget nå (v1.05)
+    const int want = usual ? -1 : sea ? partner_sea_ : partner_land_;
     int first = -1;
     for (size_t i = 0; i < v_->links.size(); ++i) {
         if (v_->links[i].sea != sea || !link_open(v_->links[i])) continue;
@@ -66,8 +66,8 @@ int Settlement::town_services() const {
 }
 
 // Framkommelig rute på dalkanten i bygdas område, nærmest der veien til stedet går ut; helst en rute med vei
-int Settlement::market_exit_tile() const {
-    const int k = trade_partner(false);
+int Settlement::market_exit_tile(bool usual) const {
+    const int k = trade_partner(false, usual);
     if (k < 0) return -1;
     const TownLink& l = v_->links[k];
     const int W = cost_.w, H = cost_.h;
@@ -85,8 +85,8 @@ int Settlement::market_exit_tile() const {
     return best;
 }
 
-bool Settlement::market_road() const {
-    const int post = trade_post_of(false), exit = market_exit_tile();
+bool Settlement::market_road(bool usual) const {
+    const int post = trade_post_of(false), exit = market_exit_tile(usual);
     if (post < 0 || exit < 0) return false;
     const Building& b = buildings_[post];
     const int a = road_component(b.x + b.w * 0.5f, b.y + b.h * 0.5f, p_.trade_road_reach + std::max(b.w, b.h) / 2 + 1);

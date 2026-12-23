@@ -211,6 +211,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M63 (andre bygder): ferdig – 0–16 PC-styrte bygder med ekte simulering, bygdestyrer, besøk og handel; styreren kan slås på i egen bygd.
 - M64 (innføring): ferdig – «First steps» med råd i starten, kan slås av; bare Godot-laget.
 - M65 (kjøpmannens varer og smia): ferdig – hesterive, stålplog og treskeverk kjøpes i tettstedet, smia lager håndverktøy og hestesko.
+- v1.05: ferdig – bygdene handler med hverandre, folketallet holder over 35 år, savnede folk og funn av restene.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -726,6 +727,15 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `fine_tools_` (lagres, hashes) → `tool_fine_every`; `shoe_day`, `horses_shod()` i `horse_bonus()`; `implements_in_use(g, høyst)` (én hest hver) for
   `mowers/rakes/ploughs_in_use`, `threshing()`; `grass_carry()` for bæring til hesja. Extension: varene i `get_trade` har `shop`, oversikten
   `rakes/ploughs/thresher/shod/fine_tools`. GDScript: `TradeWindow.SHOP_EFFECTS`/`_make_shop_row`/`order(k, n)`, `InfoText.equipment_text`. Lagringsformat 61.
+  v1.05: `feasible(id, funnet)` rundt alle jobbvalg i `try_work`/`choose_job`: en tur som er umulig selv for den som er varm og mett, slippes og neste
+  jobb prøves (nye jobber i `try_work` skal ha `ok(...)` rundt seg). `check_path` (i `process_paths`) prøver turen mot den virkelige veien
+  (`TripCheck` Ok/Prepare/Never); `Agent::detour` (lagres, hashes, 1 etter Eat/WarmUp) → `far_tiles_per_day(id)`: bruk den, ikke
+  `eat_far_tiles_per_day`, for hjemveien. Savnet: `CorpseState::Missing` (`far_from_farm` = `missing_dist` 40 fra alle bygg, ingen innen `missing_witness`),
+  `missing(person)`, `remains_tick()` gir finneren en `Bury` med `amount` = 1 (følget kalles først ved graven), hendelse 71 `RemainsFound` (i krøniken).
+  Extension: personen og `get_roster` har `missing`, `get_corpses` har `missing`, oversikten `missing`. Styreren: `steward_partner` (annen bygd når minst
+  `market_min_goods` varer passer og det er `steward_village_days` siden sist, ellers `trade_partner(sjø, true)` = det faste stedet, som også veien går mot),
+  ledige hus (`steward_spare_houses`, tak etter `steward_max_people`). Handelsbua trenger ikke bord. En handelstur som ikke finner vei til dalkanten,
+  gjøres opp i `job_failed`. Langtidssjekk: `village_check.gd -- --seeds=42 --years=35 --stats=1`. Lagringsformat 62.
   Alle tester: `sh tools/test_all.sh [--quick] [--no-build]` (kjernen, 23 Godot-tester, balansesjekken; exit 1 ved feil).
   Balansebot: `--save=<mappe>` (lagring per bygd, `<seed>_<sted>.bin`), `--trace=<år>` (tall hver 20. dag), `--campstore=1`.
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller

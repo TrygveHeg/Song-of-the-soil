@@ -202,6 +202,10 @@ void Settlement::release_job(Agent& a) {
                 c.x = a.x;
                 c.y = a.y;
             }
+            if (far_from_farm(c.x, c.y)) {   // v1.05: langt ute må den som bar, gi opp – til noen kommer forbi igjen
+                c.state = CorpseState::Missing;
+                c.unreachable_until = std::max(c.unreachable_until, tick_ + static_cast<int64_t>(ticks_per_day()));
+            }
             c.carrier = -1;
             c.grave = -1;
             --buildings_[j.building].graves_reserved;
@@ -278,6 +282,19 @@ void Settlement::job_failed(int id) {
             needs_[id].mourn_for = -1;
             break;
         case JobKind::Market:   // M62: kommer ikke fram – prøv igjen om noen dager
+            // v1.05: med varene lastet er de alt solgt. Før forsvant turen her (veisøket rakk ikke til en fjern dalkant),
+            // og ingenting ble kjøpt. Nå er hun borte til hun ville vært hjemme, og handelen gjøres opp
+            if (j.stage == 1) {
+                const float dx = j.target % cost_.w - a.x, dy = j.target / cost_.w - a.y;
+                a.path.clear();
+                a.path_i = 0;
+                a.job.stage = 2;
+                a.state = AgentState::Working;
+                a.job.ticks_left = static_cast<int>(std::lround(
+                    (market_days() + 2.f * std::sqrt(dx * dx + dy * dy) / 5.f) * ticks_per_day()));
+                return;
+            }
+            if (j.stage == 3) { arrive_market(id); return; }
             market_next_ = day_number() + 5;
             break;
         case JobKind::Explore:   // M22: målet kan ikke nås – velg et annet neste gang
@@ -420,7 +437,7 @@ bool Settlement::choose_job(int id) {
                      : t.explorer                ? job_explore(id, wp)
                      : t.boom                    ? job_boom(id, wp)   // M56
                                                  : job_woodcutter(id, wp);
-        if (found) return true;
+        if (feasible(id, found)) return true;
     }
     return job_labourer(id, false);
 }
@@ -701,16 +718,17 @@ bool Settlement::job_restock(int id) {
 // M24: ett slag fellesarbeid
 bool Settlement::try_work(int id, WorkKind w) {
     const Season season = this->season();
+    auto ok = [&](bool found) { return feasible(id, found); };   // v1.05: umulige turer slipper neste jobb til
     switch (w) {
-        case WorkKind::Bury: return job_bury(id);
-        case WorkKind::Firewood: return season != Season::Spring && season != Season::Summer && job_firewood_house(id);
-        case WorkKind::Field: return job_from_field(id);
-        case WorkKind::Hay: return season != Season::Winter && job_from_rack(id);
-        case WorkKind::Supply: return job_market(id) || job_supply(id);   // M62: turen til tettstedet
-        case WorkKind::Build: return job_build(id) || job_install(id) || job_refit(id) || job_road(id);   // M42: glass og ovn; v0.86: ombygging
-        case WorkKind::Repair: return job_repair(id);
-        case WorkKind::Clear: return job_clear(id);
-        case WorkKind::Haul: return job_haul(id);
+        case WorkKind::Bury: return ok(job_bury(id));
+        case WorkKind::Firewood: return season != Season::Spring && season != Season::Summer && ok(job_firewood_house(id));
+        case WorkKind::Field: return ok(job_from_field(id));
+        case WorkKind::Hay: return season != Season::Winter && ok(job_from_rack(id));
+        case WorkKind::Supply: return ok(job_market(id)) || ok(job_supply(id));   // M62: turen til tettstedet
+        case WorkKind::Build: return ok(job_build(id)) || ok(job_install(id)) || ok(job_refit(id)) || ok(job_road(id));   // M42: glass og ovn; v0.86: ombygging
+        case WorkKind::Repair: return ok(job_repair(id));
+        case WorkKind::Clear: return ok(job_clear(id));
+        case WorkKind::Haul: return ok(job_haul(id));
         default: return false;
     }
 }
@@ -888,6 +906,7 @@ void Settlement::arrive(int id) {
             return;
         }
         case JobKind::Eat:
+            a.detour = 1.f;   // v1.05
             a.state = AgentState::Working;
             j.ticks_left = p_.eat_ticks;
             return;
@@ -1061,7 +1080,7 @@ void Settlement::arrive(int id) {
             if (j.stage == 0) {   // ved liket: løft det og gå til gravplassen; følget inviteres
                 if (c.state != CorpseState::Lying || g.state != BuildingState::Done) { release_job(a); end_job(id); return; }
                 c.state = CorpseState::Carried;
-                invite_mourners(j.dest_building);
+                if (j.amount == 0) invite_mourners(j.dest_building);
                 j.stage = 1;
                 const int tile = access_tile(g, a.x, a.y);
                 if (tile < 0) { release_job(a); end_job(id); return; }
@@ -1069,6 +1088,7 @@ void Settlement::arrive(int id) {
                 request_path(id, tile);
                 return;
             }
+            if (j.amount == 1) invite_mourners(j.dest_building);   // v1.05: restene av en savnet er hjemme
             a.state = AgentState::Working;   // grav
             j.stage = 2;
             j.ticks_left = p_.dig_ticks;
@@ -1184,6 +1204,7 @@ void Settlement::arrive(int id) {
             return;
         }
         case JobKind::WarmUp:
+            a.detour = 1.f;
             a.state = AgentState::Working;
             return;
         case JobKind::Fell:

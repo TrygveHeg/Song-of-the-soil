@@ -127,7 +127,7 @@ void Settlement::steward_plan() {
         }
     }
 
-    const float wood_days = ov.firewood_days, food_days = ov.food_days;
+    const float wood_days = ov.firewood_days < 0 && ov.houses > 0 ? 1000.f : ov.firewood_days, food_days = ov.food_days;
     int shortage = wood_days >= 250 ? 0 : wood_days >= 150 ? 1 : 2;
     const float winter = day < 120 ? 0.f : day >= 210 ? 365.f - day : 170.f;
     const bool wood_low = wood_days >= 0 && wood_days < winter;
@@ -158,7 +158,16 @@ void Settlement::steward_plan() {
     want.push_back({"tommerhus", 2});
     want.push_back({"slatteng", 1, 8, 8});
     want.push_back({"hesje", 3});
-    want.push_back({"tommerhus", (pop + 11) / 8});
+    // v1.05: ledige hus til unge par og innflyttere, ellers stopper folketallet når alle hus har sin husstand
+    int homes = 0, vacant = 0;
+    for (const Building& b : buildings_) {
+        if (b.state == BuildingState::Removed || b.merged || types_[b.type].housing <= 0 || is_kaar_house(b)) continue;
+        ++homes;
+        if (b.household < 0) ++vacant;
+    }
+    const bool thriving = !wood_low && wood_days > 200 && food_days > 200 &&
+                          (homes - vacant + p_.steward_spare_houses) * 8 <= p_.steward_max_people + 16;   // husene fylles med barn: taket gjelder senger
+    want.push_back({"tommerhus", std::max((std::min(pop, p_.steward_max_people) + 11) / 8, thriving ? homes - vacant + p_.steward_spare_houses : 0)});
     want.push_back({"fjos", 1});
     want.push_back({"fiskebu", 1});
     want.push_back({"lager", stores_full ? std::max(2 + pop / 60, have["lager"] + 1) : 2 + pop / 60, 6, 6});
@@ -166,8 +175,9 @@ void Settlement::steward_plan() {
     want.push_back({"potetaker", 1 + pop / 80, 6, 6});
     want.push_back({"stabbur", 1 + pop / 50, 3, 3});
     if (year >= 1) {
+        want.push_back({"handelsbu", 1});   // v1.05: tidlig, så bygda kan kjøpe det den mangler
         want.push_back({"urtebu", 1});
-        want.push_back({"sagbruk", 1});   // bord må til for handelsbu, kirke og våningshus
+        want.push_back({"sagbruk", 1});   // bord må til for kirke, skolestue og våningshus
         want.push_back({"bronn", 1 + pop / 50});
         want.push_back({"jegerbu", 1});
         want.push_back({"utforskerbu", 1});
@@ -177,7 +187,6 @@ void Settlement::steward_plan() {
         if (is(kProfileFishing)) { want.push_back({"naust", 1}); want.push_back({"hjell", 1}); }
     }
     if (year >= 2) {
-        want.push_back({"handelsbu", 1});
         want.push_back({"sauefjos", 1});
         want.push_back({"vevstue", 1});
         want.push_back({"naust", 1 + is(kProfileFishing)});
@@ -318,7 +327,7 @@ void Settlement::steward_staff(const Overview& ov, const Goods& stock, int day) 
         {"vedskjul", ov.firewood_days < 300 ? 1 : 0, ov.firewood_days < 300 ? 2 : 0},
         {"tommerhogst", timber < (forestry ? 250 : 120) ? 2 : 0, timber < (forestry ? 250 : 120) ? 4 : 0},
         {"steinbrudd", stone < 60 ? 2 : 0, stone < 60 ? 3 : 0},
-        {"fiskebu", plenty ? 0 : 1, plenty ? 0 : 2}, {"naust", 2, 2}, {"jegerbu", plenty == 2 ? 0 : 1, 2 - plenty}, {"utforskerbu", 1, 2},
+        {"fiskebu", plenty ? 0 : 1, plenty ? 0 : 2}, {"naust", 2, 2}, {"jegerbu", plenty == 2 ? 0 : 1, 2 - plenty}, {"utforskerbu", day < 180 ? 1 : 0, day < 180 ? 2 : 0},
         {"sagbruk", planks < (forestry ? 200 : 80) ? 1 : 0, planks < (forestry ? 200 : 80) ? 2 : 0}, {"vevstue", 1, 2}, {"kvernhus", 1, 1}};
     int free = static_cast<int>(ov.adults * 0.7f);
     std::map<int, int> give;
@@ -339,11 +348,11 @@ void Settlement::steward_staff(const Overview& ov, const Goods& stock, int day) 
 
 // Vei mot tettstedet: først et stykke i bygda, så handelsbua ved den, så resten av veien til dalkanten bit for bit
 void Settlement::steward_road(bool busy) {
-    if (calendar().year < 2 || busy || !road_plan_.empty() || day_number() % (p_.steward_every * 5) != 0) return;
+    if (calendar().year < 1 || busy || !road_plan_.empty() || day_number() % (p_.steward_every * 5) != 0) return;
     const int day = day_of_year();
-    if (day < 20 || day > 200 || trade_post_of(true) >= 0 || trade_partner(false) < 0) return;
-    const int exit = market_exit_tile(), post = trade_post_of(false);
-    if (exit < 0 || (post >= 0 && market_road())) return;
+    if (day < 20 || day > 200 || trade_post_of(true) >= 0 || trade_partner(false, true) < 0) return;
+    const int exit = market_exit_tile(true), post = trade_post_of(false);
+    if (exit < 0 || (post >= 0 && market_road(true))) return;
     if (post < 0) {
         // Veien ligger der: bua kommer – men er det ikke plass til den langs veien, bygges veien videre ut av bygda
         const int t = type_index("handelsbu");
@@ -363,10 +372,34 @@ void Settlement::steward_road(bool busy) {
     if (!part.empty()) command_build_road(part);
 }
 
+// v1.05: en annen bygd når den har eller trenger noe som passer (men ikke to ganger på rad), ellers tettstedet.
+// Byttes ikke mens noen er på handelsreise
+void Settlement::steward_partner(const VillageMarket& m) {
+    if (market_traveller() >= 0) return;
+    for (const bool sea : {false, true}) {
+        int best = -1, best_n = p_.market_min_goods - 1;
+        for (size_t i = 0; i < v_->links.size(); ++i) {
+            const TownLink& l = v_->links[i];
+            const VillageMarket* o = l.sea == sea ? village_market(l) : nullptr;
+            if (!o || !o->alive) continue;
+            const auto last = town_visits_.find(l.town);
+            if (last != town_visits_.end() && day_number() - last->second < p_.steward_village_days) continue;
+            int n = 0;   // varer som kan skifte eier
+            for (int k = 0; k < kGoodCount; ++k)
+                n += std::min(m.stock[k], o->demand[k]) + (trade_credit_ > 0 ? std::min(m.demand[k], o->stock[k]) : 0);
+            if (n > best_n) { best_n = n; best = static_cast<int>(i); }
+        }
+        if (best < 0) best = trade_partner(sea, true);
+        const int town = best >= 0 ? v_->links[best].town : -1;
+        if (town >= 0 && town != (sea ? partner_sea_ : partner_land_)) command_set_partner(best);
+    }
+}
+
 // Selger det bygda har til overs, og kjøper litt av det den ikke lager
 void Settlement::steward_trade() {
     if (trade_post() < 0) return;
     const VillageMarket m = market_state();
+    steward_partner(m);
     for (int k = 0; k < kGoodCount; ++k) {
         const Good g = static_cast<Good>(k);
         int mode = kTradeOff, level = trade_level_[k];
@@ -382,6 +415,9 @@ void Settlement::steward_trade() {
         } else if (g == Good::HandTools || ((g == Good::Plough || g == Good::HorseRake) && animals_total(Animal::Horse) > 0)) {   // M65
             mode = kTradeBuy;
             level = g == Good::HandTools ? 4 : 1;
+        } else if (m.demand[k] >= 4) {   // v1.05: det bygda mangler, fra dem som har det
+            mode = kTradeBuy;
+            level = static_cast<int>(stock_in_stores(g)) + m.demand[k];
         }
         if (mode != trade_mode_[k] || (mode != kTradeOff && level != trade_level_[k])) command_set_trade(k, mode, level);
     }

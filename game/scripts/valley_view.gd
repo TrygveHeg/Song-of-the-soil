@@ -864,8 +864,9 @@ func overview_sections() -> Array:
 			o["moved_in_year"], o["moved_out_year"]],
 		"Sick now: %d%s, died of sickness this year: %d" % [o.get("sick", 0),   # M51
 			" (epidemic)" if o.get("epidemic", false) else "", o.get("sick_deaths_year", 0)],
-		"Buried: %d, unburied: %d%s" % [o["buried"], o["unburied"],
-			" (%d rotting)" % o["rotting"] if int(o["rotting"]) > 0 else ""],
+		"Buried: %d, unburied: %d%s%s" % [o["buried"], o["unburied"],
+			" (%d rotting)" % o["rotting"] if int(o["rotting"]) > 0 else "",
+			", missing: %d" % o["missing"] if int(o.get("missing", 0)) > 0 else ""],
 		InfoText.home_text(o),
 		InfoText.equipment_text(o),
 		InfoText.clothes_text(o),
@@ -1884,7 +1885,7 @@ func _update_person_panel() -> void:
 	if p["moved"]:
 		text += "Moved away from the settlement"
 	elif p["dead"]:
-		text += "Died of %s" % p["death_cause"]
+		text += "Missing – never came home" if p.get("missing", false) else "Died of %s" % p["death_cause"]
 	else:
 		text += "Hunger: %s\nWarmth: %s\nHealth: %s\nWork:   %s\nDoing:  %s%s" % [
 			InfoText.bar(p["hunger"]), InfoText.bar(p["warmth"]), InfoText.bar(p["health"]), p["job"], p["task"],

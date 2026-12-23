@@ -5,7 +5,7 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 
 ## Hvor ting ligger
 - **Kode:** https://github.com/TrygveHeg/Song-of-the-soil (gren `main`)
-- **Design:** `docs/designdokument.md` (v1.04). Hovedkopien ligger i claude.ai-prosjektet.
+- **Design:** `docs/designdokument.md` (v1.05). Hovedkopien ligger i claude.ai-prosjektet.
 - **Python-prototype av kontinentgeneratoren:** `prototype/mapgen.py`
 - **Arbeidsliste:** `docs/PORTING.md`. **Kontekst for Claude Code:** `CLAUDE.md`
 
@@ -313,6 +313,14 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 - Lagringer med annen versjon avvises (ingen konvertering); kontinentkartets visning lagres ikke.
 - Balansen sjekkes med balansebot-en (v0.96): `godot --headless --path game --script res://tests/balance_bot.gd -- --seeds=42,7,2026 --years=12 --check=1` (24 bygder, tre seeds, exit 1 når kravene ikke holder); juster ellers etter spilling.
 - Plassholdergrafikk som gjenstår: hesjer, broer, voller og gravplassen tegnes fortsatt med `_draw`.
+
+## Handel mellom bygdene, folketall over lang tid og savnede (v1.05)
+- **Handel:** bygdestyreren velger en annen bygd når varene passer, ellers tettstedet, og kjøper det bygda mangler. Handelsbua trenger ikke bord.
+- **Feil rettet i spillet:** en jobb for langt unna (for eksempel et lik langt ute om vinteren) gjorde hele bygda ledig, og husene slapp opp for ved;
+  folk regner nå med omveier når de skal hjem for mat og varme; handelsturer som ikke fant vei til dalkanten, ble betalt, men aldri fullført.
+- **Folketall:** styreren holder ledige hus til unge par og innflyttere. Langtidssjekk: `village_check.gd -- --seeds=42,7,2026 --years=35 --stats=1`.
+- **Savnet:** den som dør langt fra gården uten vitner, blir liggende til noen tilfeldig går forbi og tar restene med hjem.
+- Lagringsformat 62 (eldre lagringer lastes).
 
 ## Kjøpmannens varer og smia (M65, v1.04)
 - **Kjøpmannen:** egen del i handelsvinduet med glass, ovn, slåmaskin, hund, hesterive, stålplog og treskeverk: virkning, pris og antall

@@ -3,7 +3,7 @@ extends SceneTree
 ## -- --seeds=42,7,2026 --count=8 --years=12
 
 func _initialize() -> void:
-	var arg := {"seeds": "42", "count": "8", "years": "12"}
+	var arg := {"seeds": "42", "count": "8", "years": "12", "stats": "0"}
 	for a in OS.get_cmdline_user_args():
 		var p := a.trim_prefix("--").split("=")
 		if p.size() == 2:
@@ -36,6 +36,51 @@ func _initialize() -> void:
 			print("%s %-14s %-9s %s  humør %.2f  husløse %d  mat %.0f d  ved %.0f d  inntekt %d brukt %d" % [sd, v["name"], d["profile"], rows[v["town"]],
 				ov["mood_avg"], ov["homeless"],
 				d["food_days"], d["firewood_days"], tr["income"], tr["spent"]])
+			if arg["stats"] == "1":
+				_stats(s, tr, ov)
+		print("varer flyttet mellom bygdene: ", o.moved)
 		print("seed %s: %d ms for %s år; statisk minne %.0f MB" % [sd, Time.get_ticks_msec() - t0, arg["years"], OS.get_static_memory_usage() / 1e6])
 	print("%d av %d bygder lever" % [alive, total])
 	quit()
+
+
+## --stats=1: aldersfordelingen hvert femte år, fødsler og dødsårsaker, enslige, senger og hva som finnes for handelen
+func _stats(s: SotsSettlement, tr: Dictionary, ov: Dictionary) -> void:
+	var h: Dictionary = s.get_history()
+	var last: int = h["people"].size() - 1
+	for y in range(0, 100, 4):
+		var i := -1
+		for k in h["day"].size():
+			if int(h["day"][k]) >= y * 365 + 180:
+				i = k
+				break
+		if i < 0:
+			break
+		print("    år %2d: folk %d (barn %d, eldre %d, menn %d, kvinner %d) født %d inn %d ut %d døde %d (sult %d kulde %d alder %d syk %d) senger %d husst %d hus %d ulykkelige %d" % [y, h["people"][i], h["children"][i], h["elders"][i],
+			h["men"][i], h["women"][i], h["births"][i], h["moved_in"][i], h["moved_out"][i], h["deaths"][i], h["died_hunger"][i], h["died_cold"][i], h["died_old_age"][i],
+			h["died_sickness"][i], h["beds"][i], h["households"][i], h["houses"][i], h["unhappy"][i]])
+	var fertile := 0
+	var single := 0
+	var no_bed := 0
+	var by_id := {}
+	for p in s.get_roster():
+		by_id[p["id"]] = p
+	for p in by_id.values():
+		if p["dead"] or p["moved"] or p["sex"] != "woman" or p["age"] < 18 or p["age"] > 42:
+			continue
+		fertile += 1
+		var m: Dictionary = by_id.get(p["partner"], {})
+		if m.is_empty() or m["dead"] or m["moved"]:
+			single += 1
+	var n := {}
+	for b in s.get_buildings():
+		if b["state"] == "ferdig":
+			n[b["type"]] = n.get(b["type"], 0) + 1
+		elif b["state"] == "tomt":
+			n[str(b["type"]) + "*"] = n.get(str(b["type"]) + "*", 0) + 1
+		if b.get("beds", 0) > 0 and int(b.get("beds_free", 0)) <= 0:
+			no_bed += 1
+	var st: Dictionary = s.get_stock_totals()
+	print("    kvinner 18–42: %d, enslige %d, fulle hus %d  | sagbruk %d handelsbu %s bord %d vei %d besøk %d partnere %s" % [fertile, single, no_bed, n.get("sagbruk", 0),
+		str(n.get("handelsbu", 0)) + ("+tomt" if n.has("handelsbu*") else ""), st["bord"], ov["roads"], tr["visits"],
+		tr["partners"].map(func(p): return ("s:" if p["sea"] else "l:") + p["name"] + ("(b)" if p["kind"] == "settlement" else "") + ("!" if p["chosen"] else ""))])

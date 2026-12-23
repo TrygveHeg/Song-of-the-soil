@@ -1,7 +1,8 @@
 // Song Of The Soil - lik, gravplass og gravferd (M23).
 // Den døde blir liggende som et lik der hun døde. En ledig arbeidsfør bærer liket til gravplassen (som bygda
 // legger ut selv) og graver; nær familie og husstand følger og får sorgen lettet. Blir liket liggende, råtner det
-// (humøret i bygda synker) og blir til slutt jord. Alt i fast rekkefølge (lik-indeks, person-id), uten tilfeldighet.
+// (humøret i bygda synker) og blir til slutt jord. Den som dør langt fra gården uten vitner, er savnet: ingen leter,
+// men går noen tilfeldig forbi, tar de restene med hjem (v1.05). Alt i fast rekkefølge (lik-indeks, person-id), uten tilfeldighet.
 #include <algorithm>
 #include <cmath>
 
@@ -26,12 +27,77 @@ int Settlement::rotting_corpses() const {
     return n;
 }
 
+bool Settlement::missing(int person) const {
+    for (const Corpse& c : corpses_)
+        if (c.person == person) return c.state == CorpseState::Missing;
+    return false;
+}
+
+bool Settlement::far_from_farm(float x, float y) const {
+    if (p_.missing_dist <= 0) return false;
+    const float r2 = static_cast<float>(p_.missing_dist) * p_.missing_dist;
+    auto near = [&](float cx, float cy) { return (x - cx) * (x - cx) + (y - cy) * (y - cy) < r2; };
+    if (near(ox_ + 0.5f, oy_ + 0.5f)) return false;
+    for (const Building& b : buildings_)
+        if (b.state == BuildingState::Done && !b.merged &&
+            near(std::clamp(x, static_cast<float>(b.x), static_cast<float>(b.x + b.w)),
+                 std::clamp(y, static_cast<float>(b.y), static_cast<float>(b.y + b.h)))) return false;
+    return true;
+}
+
+// v1.05: den første (laveste id) som går tett forbi en savnet og kan bære, legger fra seg arbeidet og tar restene med
+// til gravplassen. Den som selv må hjem for å spise eller varme seg, går videre
+void Settlement::remains_tick() {
+    for (size_t k = 0; k < corpses_.size(); ++k) {
+        if (corpses_[k].state != CorpseState::Missing || corpses_[k].unreachable_until > tick_) continue;
+        const float x = corpses_[k].x, y = corpses_[k].y;
+        const float r = static_cast<float>(p_.remains_reach);
+        for (size_t i = 0; i < agents_.size(); ++i) {
+            const int id = static_cast<int>(i);
+            Agent& a = agents_[i];
+            if (std::fabs(a.x - x) > r || std::fabs(a.y - y) > r) continue;
+            if (founders_.people[i].dead || a.carry > 0 || !can_work(id) || away(id) || time_to_eat(id) || time_to_warm(id)) continue;
+            const JobKind j = a.job.kind;
+            if (j == JobKind::Eat || j == JobKind::WarmUp || j == JobKind::FightFire || j == JobKind::Bury || j == JobKind::Mourn ||
+                j == JobKind::Market) continue;
+            const int g = ensure_graveyard();
+            if (g < 0 || access_tile(buildings_[g], a.x, a.y) < 0) break;
+            Corpse& c = corpses_[k];
+            const int cx = std::clamp(static_cast<int>(std::floor(x)), 0, cost_.w - 1);
+            const int cy = std::clamp(static_cast<int>(std::floor(y)), 0, cost_.h - 1);
+            const int tile = passable(cx, cy) ? cy * cost_.w + cx : stand_tile(cy * cost_.w + cx);
+            if (tile < 0 || regions_[tile] != region_at(a.x, a.y)) { c.unreachable_until = tick_ + p_.unreachable_ticks; break; }
+            if (j != JobKind::None) release_job(a);
+            c.state = CorpseState::Lying;
+            c.rot = 0;
+            c.carrier = id;
+            c.grave = g;
+            ++buildings_[g].graves_reserved;
+            a.job = Job{JobKind::Bury, tile, g, static_cast<int>(k), 0, 0};
+            a.job.amount = 1;   // følget kalles sammen først når restene er hjemme
+            request_path(id, tile);
+            events_.push_back({tick_, EventKind::RemainsFound, c.person, id});
+            break;
+        }
+    }
+}
+
 void Settlement::add_corpse(int person) {
     const Agent& a = agents_[person];
     Corpse c;
     c.person = person;
     c.x = a.x;
     c.y = a.y;
+    if (far_from_farm(c.x, c.y)) {   // v1.05: savnet, når ingen var i nærheten
+        bool seen = false;
+        const float r2 = static_cast<float>(p_.missing_witness) * p_.missing_witness;
+        for (const Person& o : founders_.people) {
+            if (o.dead || o.id == person || away(o.id)) continue;
+            const float dx = agents_[o.id].x - c.x, dy = agents_[o.id].y - c.y;
+            seen = seen || dx * dx + dy * dy <= r2;
+        }
+        if (!seen) c.state = CorpseState::Missing;
+    }
     corpses_.push_back(c);   // gravplassen legges ut i corpse_day (kill kan kalles mens bygg-lista gås gjennom)
 }
 
@@ -82,6 +148,12 @@ int Settlement::ensure_graveyard() {
     const Building& g = buildings_.back();
     events_.push_back({tick_, EventKind::GraveyardMade, g.id, 0});
     return g.state == BuildingState::Done ? g.id : -1;
+}
+
+void Settlement::debug_set_ground_corpse(int id, float x, float y) {
+    agents_[id].x = x;
+    agents_[id].y = y;
+    kill(id, DeathCause::OldAge);
 }
 
 void Settlement::graveyard_tick() {

@@ -60,15 +60,15 @@ func log_head() -> String:
 		var p := s.get_person(i)
 		if not p["dead"]:
 			continue
-		var c: String = p["death_cause"]
+		var c: String = "missing" if p.get("missing", false) else p["death_cause"]
 		causes[c] = causes.get(c, 0) + 1
 		gone += 1
 	if gone == 0:
 		return "No one has died or moved away yet."
 	var parts: Array[String] = []
-	for c in ["cold", "hunger", "hunger and cold", "old age", "avalanche", "landslide", "rockfall", "fire", "sickness", "drowning", "moved away"]:
+	for c in ["cold", "hunger", "hunger and cold", "old age", "avalanche", "landslide", "rockfall", "fire", "sickness", "drowning", "missing", "moved away"]:
 		if causes.has(c):
-			parts.append(("%d moved away" if c == "moved away" else "%d of " + c) % causes[c])
+			parts.append(("%d " + c if c in ["moved away", "missing"] else "%d of " + c) % causes[c])
 	return "Gone from the settlement: %d (%s)" % [gone, ", ".join(parts)]
 
 

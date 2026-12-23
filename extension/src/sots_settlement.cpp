@@ -363,8 +363,9 @@ Array SotsSettlement::get_roster() const {
         d["moved"] = moved;
         const int64_t end = p.dead && p.death_tick >= 0 ? p.death_tick : now;
         d["age"] = static_cast<int>((end - born) / sots::kTicksPerLifeYear);
+        d["missing"] = p.dead && sim_->missing(p.id);   // v1.05
         d["died_year"] = p.dead && p.death_tick >= 0 ? static_cast<int>(p.death_tick / sots::kTicksPerYear) + 1 : -1;
-        d["cause"] = p.dead ? String(kDeathCauses[std::clamp(static_cast<int>(p.death_cause), 0, 10)]) : String();
+        d["cause"] = p.dead ? String(kDeathCauses[std::clamp(static_cast<int>(p.death_cause), 0, 11)]) : String();
         d["household"] = p.household;
         d["mother"] = p.mother;
         d["father"] = p.father;
@@ -700,7 +701,7 @@ Array SotsSettlement::get_corpses() const {
     Array out;
     if (!ready()) return out;
     for (const sots::Corpse& c : sim_->corpses()) {
-        if (c.state != sots::CorpseState::Lying && c.state != sots::CorpseState::Carried) continue;
+        if (c.state != sots::CorpseState::Lying && c.state != sots::CorpseState::Carried && c.state != sots::CorpseState::Missing) continue;
         const sots::Person& p = sim_->people()[c.person];
         Dictionary d;
         d["person"] = c.person;
@@ -709,6 +710,7 @@ Array SotsSettlement::get_corpses() const {
         d["x"] = carried ? sim_->agents()[c.carrier].x : c.x;
         d["y"] = carried ? sim_->agents()[c.carrier].y : c.y;
         d["carried"] = carried;
+        d["missing"] = c.state == sots::CorpseState::Missing;   // v1.05: restene av en savnet
         d["rotting"] = c.rot >= sim_->params().corpse_rot_days;
         d["rot"] = c.rot;
         out.push_back(d);
@@ -829,6 +831,7 @@ Dictionary SotsSettlement::get_overview() const {
         d["pack_used"] = sim_->vehicles_in_use(sots::kVehiclePack);
         d["town_services"] = sim_->town_services();   // M62
     }
+    d["missing"] = o.missing;   // v1.05
     d["unburied"] = o.unburied;   // M23
     d["rotting"] = o.rotting;
     d["buried"] = o.buried;
@@ -1412,6 +1415,7 @@ Dictionary SotsSettlement::get_life(int id) const {
                                                              : "Nearly froze to death; the nose was frostbitten");
                 break;
             case sots::LifeKind::Died:
+                if (sim_->missing(id)) { text = String::utf8("Never came home, and is missing"); break; }   // v1.05
                 text = String::utf8("Died of ") + String::utf8(kDeathCauses[std::clamp(e.a, 0, static_cast<int>(sizeof(kDeathCauses) / sizeof(kDeathCauses[0])) - 1)]);
                 break;
             case sots::LifeKind::Funeral:
@@ -1559,6 +1563,7 @@ Dictionary SotsSettlement::get_person(int id) const {
     d["warmth"] = n.warmth;
     d["health"] = n.health;
     d["dead"] = p.dead;
+    d["missing"] = p.dead && sim_->missing(id);   // v1.05
     d["death_cause"] = String::utf8(kDeathCauses[static_cast<int>(p.death_cause)]);
     // M16: flyttet, og hvor lenge husstanden har vært misfornøyd (dager igjen = leave_days − unhappy_days)
     d["moved"] = p.death_cause == sots::DeathCause::MovedAway;
@@ -2341,6 +2346,7 @@ Array SotsSettlement::take_events() {
         switch (e.kind) {
             case sots::EventKind::Death: {
                 const sots::Person& p = sim_->people()[e.a];
+                if (sim_->missing(e.a)) { text = gstr(p.first_name + " " + p.patronym) + String::utf8(" never came home and is missing"); break; }   // v1.05
                 text = gstr(p.first_name + " " + p.patronym) + String::utf8(" died of ") + String::utf8(kDeathCauses[e.b]);
                 break;
             }
@@ -2418,6 +2424,13 @@ Array SotsSettlement::take_events() {
                 text = gstr(p.first_name + " " + p.patronym) + String::utf8(" was buried");
                 text += e.b == 0 ? String::utf8(" with no mourners") : e.b == 1 ? String::utf8(" (1 mourner)")
                                  : String::utf8(" (") + String::num_int64(e.b) + String::utf8(" mourners)");
+                break;
+            }
+            case sots::EventKind::RemainsFound: {   // v1.05
+                const sots::Person& p = sim_->people()[e.a];
+                const sots::Person& f = sim_->people()[e.b];
+                text = gstr(f.first_name + " " + f.patronym) + String::utf8(" came upon the remains of ") + gstr(p.first_name + " " + p.patronym) +
+                       String::utf8(" and is bringing them home");
                 break;
             }
             case sots::EventKind::CorpseRotting: {
@@ -2627,6 +2640,7 @@ Array SotsSettlement::take_events() {
         PackedInt32Array who;   // M58: de hendelsen gjelder, for portrettene i loggen
         switch (e.kind) {
             case sots::EventKind::Death: who.push_back(e.a); break;
+            case sots::EventKind::RemainsFound: who.push_back(e.a); who.push_back(e.b); break;
             case sots::EventKind::Birth: case sots::EventKind::Marriage: who.push_back(e.a); who.push_back(e.b); break;
             case sots::EventKind::NeighbourExplored: case sots::EventKind::FarmTaken: who.push_back(e.b); break;
             case sots::EventKind::Emigrated: case sots::EventKind::Immigrated: who.push_back(e.a); break;

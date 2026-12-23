@@ -9,6 +9,7 @@ const HEAD_START := 4       # bygdene er grunnlagt 0–3 år før spillerens
 
 var villages: Array[Dictionary] = []   # {town, cell, name, valley, settlement}
 var market_period := -1
+var moved := 0                         # varer flyttet mellom bygdene siden start (statistikk for styrersjekken)
 var news: Array[String] = []           # beskjeder til bygda som vises (kartvisningen henter dem)
 
 
@@ -66,6 +67,7 @@ func exchange(players: Array, visited: SotsSettlement = null) -> void:
 			var other := at_town(d.x)
 			if not other.is_empty():
 				other["settlement"].village_trade(d.y, d.z)
+				moved += absi(d.z)
 	for s in all:
 		for v in villages:
 			if v["settlement"] != s:

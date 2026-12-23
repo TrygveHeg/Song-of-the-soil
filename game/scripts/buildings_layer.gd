@@ -885,6 +885,12 @@ func _draw_graveyard(b: Dictionary, r: Rect2) -> void:
 ## M23: et lik i liksvøp (avlangt); båret holdes litt foran bæreren, råtnende er brune med fluer
 func _draw_corpse(c: Dictionary) -> void:
 	var p := Vector2(c["x"], c["y"])
+	if c.get("missing", false):   # v1.05: restene av en savnet
+		draw_circle(p + Vector2(-0.24, 0.0), 0.08, SHROUD)
+		for k in 3:
+			draw_line(p + Vector2(-0.08 + k * 0.12, -0.1), p + Vector2(-0.06 + k * 0.12, 0.1), SHROUD, 0.035)
+		draw_line(p + Vector2(-0.14, 0.0), p + Vector2(0.32, 0.03), SHROUD, 0.045)
+		return
 	var col: Color = SHROUD_ROT if c["rotting"] else SHROUD
 	if c["carried"]:
 		p += Vector2(0.18, -0.05)

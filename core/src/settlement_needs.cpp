@@ -284,6 +284,7 @@ Overview Settlement::overview() const {
         o.unburied += c.state == CorpseState::Lying || c.state == CorpseState::Carried;
         o.rotting += c.state == CorpseState::Lying && c.rot >= p_.corpse_rot_days;
         o.buried += c.state == CorpseState::Buried;
+        o.missing += c.state == CorpseState::Missing;
     }
     o.hay = static_cast<int>(goods_in_world(Good::Hay));
     o.hay_drying = static_cast<int>(goods_in_world(Good::Grass));
@@ -482,7 +483,7 @@ float Settlement::eat_threshold(int id, int store) const {
     const Building& st = buildings_[store];
     const Agent& a = agents_[id];
     const float dx = st.x + st.w * 0.5f - a.x, dy = st.y + st.h * 0.5f - a.y;
-    const float days = std::sqrt(dx * dx + dy * dy) / p_.eat_far_tiles_per_day;
+    const float days = std::sqrt(dx * dx + dy * dy) / far_tiles_per_day(id);
     const float per_day = hunger_rate(id) * static_cast<float>(ticks_per_day());
     const float t = p_.eat_far_margin + needs_[id].packed * p_.pack_eat_at - days * per_day;
     return std::clamp(t, p_.eat_early_min, p_.eat_at);
@@ -516,7 +517,7 @@ float Settlement::warm_threshold(int id, int house) const {
     const Building& b = buildings_[house];
     const Agent& a = agents_[id];
     const float dx = b.x + b.w * 0.5f - a.x, dy = b.y + b.h * 0.5f - a.y;
-    const float days = std::sqrt(dx * dx + dy * dy) / p_.eat_far_tiles_per_day;
+    const float days = std::sqrt(dx * dx + dy * dy) / far_tiles_per_day(id);
     return std::clamp(p_.warm_far_margin + days * warmth_loss_per_day(id), p_.warm_up_at, p_.warm_up_done - 0.05f);
 }
 
@@ -529,6 +530,84 @@ bool Settlement::time_to_warm(int id, bool poll) const {
     if (p_.eat_far_tiles_per_day <= 0 || (poll && (tick_ + id) % p_.eat_far_poll != 0)) return false;
     const Agent& a = agents_[id];
     return w <= warm_threshold(id, warm_house(id, a.x, a.y, house_of(hh)));
+}
+
+// v1.05: eat_far_tiles_per_day tåler små omveier; kom hun hit en lang vei rundt, er veien hjem like lang
+float Settlement::far_tiles_per_day(int id) const {
+    if (p_.path_tiles_per_day <= 0) return p_.eat_far_tiles_per_day;
+    return std::min(p_.eat_far_tiles_per_day, p_.path_tiles_per_day / std::max(1.f, agents_[id].detour));
+}
+
+bool Settlement::food_for_pack() const {   // som i pack_meal: ellers spiste hun om igjen uten å få niste
+    int64_t food = 0;
+    for (Good f : kFoodGoods) food += stock_in_stores(f);
+    return food > alive_count();
+}
+
+// v1.05: veien til jobben er funnet og er mye lengre enn luftlinja: rekker maten og varmen fram, og like lang omvei hjem?
+Settlement::TripCheck Settlement::check_path(int id, int path_tiles) const {
+    const Agent& a = agents_[id];
+    const Job& j = a.job;
+    if (p_.path_tiles_per_day <= 0 || a.carry > 0 || path_tiles <= p_.detour_min) return TripCheck::Ok;
+    if (j.kind == JobKind::None || j.kind == JobKind::Eat || j.kind == JobKind::WarmUp || j.kind == JobKind::FightFire ||
+        j.kind == JobKind::Market || j.kind == JobKind::Mourn || j.kind == JobKind::HaulFirewood || j.kind == JobKind::BuildRoad)
+        return TripCheck::Ok;
+    auto dist = [](float x0, float y0, float x1, float y1) { return std::sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)); };
+    const float px = a.tx + 0.5f, py = a.ty + 0.5f;
+    const float f = path_tiles / std::max(5.f, dist(a.x, a.y, px, py));
+    if (f < p_.detour_check && j.kind != JobKind::Explore) return TripCheck::Ok;
+    TripCheck r = TripCheck::Ok;
+    auto days_to = [&](const Building& b) {
+        return (path_tiles + f * dist(px, py, b.x + b.w * 0.5f, b.y + b.h * 0.5f)) / p_.path_tiles_per_day;
+    };
+    if (p_.eat_far_tiles_per_day > 0) {
+        const int s = food_store(px, py).first;
+        if (s >= 0) {
+            const float used = days_to(buildings_[s]) * hunger_rate(id) * static_cast<float>(ticks_per_day());
+            const int w = workplace_[id];
+            const int meals = w >= 0 && types_[buildings_[w].type].explorer ? p_.pack_meals_explorer : p_.pack_meals;
+            if (used > p_.eat_far_margin - 0.05f + meals * p_.pack_eat_at) return TripCheck::Never;
+            if (needs_[id].hunger + used > p_.eat_far_margin + needs_[id].packed * p_.pack_eat_at &&
+                (needs_[id].hunger >= p_.eat_early_min || (needs_[id].packed < meals && food_for_pack()))) r = TripCheck::Prepare;
+        }
+    }
+    const int hh = founders_.people[id].household;
+    if (p_.warm_trip && cold() > 0 && household_heated(hh)) {
+        const int house = warm_house(id, px, py, house_of(hh));
+        if (house >= 0) {
+            const float need = p_.warm_far_margin + days_to(buildings_[house]) * warmth_loss_per_day(id);
+            if (need > p_.warm_up_done - 0.05f) return TripCheck::Never;
+            if (needs_[id].warmth < need) r = TripCheck::Prepare;
+        }
+    }
+    return r;
+}
+
+// v1.05: en jobb som ikke lar seg gjøre selv for den som er varm og mett, slippes, så hun prøver den neste. Før ble den
+// valgt om igjen hver gang: ett lik langt ute om vinteren gjorde hele bygda ledig, og ingen bar ved til husene.
+// Holder det å varme seg eller spise først, beholdes jobben (update_idle ordner det).
+bool Settlement::feasible(int id, bool found) {
+    if (!found) return false;
+    Agent& a = agents_[id];
+    if (a.carry > 0 || p_.path_tiles_per_day <= 0) return true;
+    bool never = false;
+    if (trip_too_cold(id)) {
+        Needs& n = needs_[id];
+        const float w = n.warmth;
+        n.warmth = p_.warm_up_done - 0.05f;
+        never = w >= n.warmth || trip_too_cold(id);
+        n.warmth = w;
+    }
+    if (!never && a.job.kind != JobKind::BuildRoad && trip_too_hungry(id))
+        never = needs_[id].hunger < p_.eat_early_min && needs_[id].packed >= p_.pack_meals;
+    if (!never) return true;
+    release_job(a);
+    a.job = Job{};
+    a.state = AgentState::Idle;
+    a.path.clear();
+    a.path_i = 0;
+    if (!path_queue_.empty() && path_queue_.back() == id) path_queue_.pop_back();
+    return false;
 }
 
 // v0.94: rekker varmen turen jobben hun nettopp har valgt gir? Fra der hun står til målet, videre til bygget

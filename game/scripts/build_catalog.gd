@@ -43,7 +43,7 @@ const BUILD_HELP := {
 	"seter": "Seter: a summer farm in the outfields with summer grazing and more milk.",
 	"fiskebu": "Fishing by the sea, a lake or a river. Fresh water freezes in winter.",
 	"kirke": "People who live within 60 tiles are happier (+8). With the church duty law it gives +12. Needs planks from the sawmill.",
-	"handelsbu": "By the sea the steamship calls here in summer. Inland it must stand beside a road; then someone travels to town with the goods. The «Trade» window says what to buy and sell, and with which town. Needs a few planks.",
+	"handelsbu": "By the sea the steamship calls here in summer. Inland it must stand beside a road; then someone travels to town with the goods. The «Trade» window says what to buy and sell, and with which town or settlement. Built of logs, so no planks are needed.",
 	"vognmaker": "Cartwright: 6 planks and 1 iron become a cart. With a horse, a cart carries five times as much – but only between places that lie along the same road. Makes one cart per horse.",
 	"salmaker": "Saddler: 3 hides become a pack saddle. A pack horse carries twice as much as a person, and needs no road. Makes one saddle per horse.",
 	"naust": "Boats by the sea. After a few trips the boats find the fishing bank off the coast and catch more fish; in winter the skrei (spawning cod) arrive.",

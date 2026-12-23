@@ -7146,6 +7146,80 @@ static void test_cold_trip() {
     CHECK(without > 0 && with == 0);
 }
 
+// v1.05: et lik så langt ute at varmen aldri rekker turen, skal ikke stoppe alt annet arbeid. Før valgte alle gravferden
+// (høy prioritet), fikk den avvist og gikk ledige, mens husene slapp opp for ved
+static int hauled_with_far_corpse(bool fix) {
+    PeopleData d = test_people_data();
+    SettlementParams p = uniform_needs(SettlementParams{});
+    p.settler_count = 12;
+    p.start_goods = {200, 600, 1200};
+    p.speed = 0.08f;
+    p.predators = false;
+    if (!fix) p.path_tiles_per_day = 0;
+    p.missing_dist = 0;   // liket er kjent, ikke savnet
+    Valley v = make_test_valley(500, 500);
+    v.t_winter = GridF(500, 500, -15.f);
+    const auto vp = share(std::move(v));
+    Settlement s(vp, d, default_building_types(), 9, p);
+    CHECK(s.start(60, 60));
+    for (int i = 0; i < 6; ++i) {
+        const int h = make_done(s, "tommerhus", 70 + 8 * (i % 3), 50 + 10 * (i / 3), 0);
+        CHECK(h >= 0);
+        s.debug_set_firewood(h, 4);
+    }
+    s.debug_set_tick(tick_for_day(215));
+    s.debug_set_ground_corpse(0, 440, 440);
+    for (int i = 0; i < 20 * s.ticks_per_day(); ++i) s.step();
+    int wood = 0;
+    for (const Building& b : s.buildings()) wood += b.firewood;
+    CHECK(s.books_ok());
+    return wood;
+}
+
+// v1.05: den som dør langt ute uten vitner, er savnet: ingen leter, liket plager ingen, men den som går forbi, tar det med
+static void test_missing() {
+    PeopleData d = test_people_data();
+    SettlementParams p = no_needs_params();
+    p.settler_count = 12;
+    p.start_goods = {200, 600, 1200};
+    const auto vp = share(make_test_valley(300, 300));
+    Settlement s(vp, d, default_building_types(), 5, p);
+    CHECK(s.start(60, 60));
+    s.debug_set_ground_corpse(0, 200, 200);
+    CHECK(s.missing(0) && s.corpses()[0].state == CorpseState::Missing && s.overview().missing == 1 && s.overview().unburied == 0);
+    for (int i = 0; i < 60 * s.ticks_per_day(); ++i) s.step();   // blir ikke hentet, råtner ikke, blir ikke jord
+    CHECK(s.corpses()[0].state == CorpseState::Missing && s.rotting_corpses() == 0);
+    const auto bytes = s.save();
+    std::string err;
+    auto l = Settlement::load(vp, d, default_building_types(), p, bytes.data(), bytes.size(), &err);
+    CHECK(l != nullptr && l->state_hash() == s.state_hash() && l->missing(0));
+    int finder = -1;
+    for (const Person& q : s.people())
+        if (!q.dead && s.can_work(q.id)) { finder = q.id; break; }
+    s.debug_place(finder, 202, 200);
+    int found = 0, by = -1;
+    for (int i = 0; i < 200 * s.ticks_per_day() && s.corpses()[0].state != CorpseState::Buried; ++i) {
+        s.step();
+        for (const Event& e : s.take_events())
+            if (e.kind == EventKind::RemainsFound) { ++found; by = e.b; }
+    }
+    std::printf("savnet: funnet %d gang(er) av %d (%d), begravet %d\n", found, by, finder, s.corpses()[0].state == CorpseState::Buried);
+    CHECK(found >= 1 && by == finder && s.corpses()[0].state == CorpseState::Buried && s.overview().missing == 0);
+    // Dør noen med andre ved siden av, vet bygda hvor det er
+    s.debug_place(finder, 201, 201);
+    int other = -1;
+    for (const Person& q : s.people())
+        if (!q.dead && q.id != finder) { other = q.id; break; }
+    s.debug_set_ground_corpse(other, 200, 200);
+    CHECK(!s.missing(other));
+}
+
+static void test_far_corpse() {
+    const int without = hauled_with_far_corpse(false), with = hauled_with_far_corpse(true);
+    std::printf("lik langt ute: %d ved i husene uten rettelsen, %d med\n", without, with);
+    CHECK(with > without + 10);
+}
+
 // v0.95: skogen vokser igjen der den er hogd; hoggerne lar ungskogen stå
 static void test_forest_regrowth() {
     PeopleData d = test_people_data();
@@ -7250,7 +7324,8 @@ static void test_history() {
           o[S::Births] == last[S::Births] && o[S::Deaths] == last[S::Deaths] && o[S::Mood] == last[S::Mood] &&
           o[S::FoodDays] == last[S::FoodDays] && o[S::Grain] == 0.f && o[S::DiedCold] == 0.f);
     CHECK(std::isnan(o[S::MadeGrain]) && std::isnan(o[S::Spent]));   // v0.99: tall som bare vokser, er ukjente i eldre lagringer
-    CHECK(l55->state_hash() == s.state_hash());   // historikken hashes ikke: bygda er den samme
+    CHECK(l55->tick() == s.tick() && l55->alive_count() == s.alive_count() &&   // historikken hashes ikke, og omveien (v1.05)
+          l55->stock_in_stores(Good::Grain) == s.stock_in_stores(Good::Grain));   // er ikke med i det gamle formatet
     // Og den kan lagres igjen i dagens format og lastes
     const auto again = l55->save();
     CHECK(Settlement::load(vp, d, default_building_types(), p, again.data(), again.size(), &err) != nullptr);
@@ -7695,10 +7770,10 @@ static void test_home() {
     CHECK(s.goods().size() == 32 && s.goods()[gi(Good::Stove)].id == "ovn" && s.goods()[gi(Good::Mower)].value == 50.f);
     const int k = s.type_index("vaningshus");
     CHECK(k == 33 && s.building_types()[k].fine && s.building_types()[k].housing > 0);
-    // Bord: våningshuset er alltid bordkledd, kirka og handelsbua trenger bord
+    // Bord: våningshuset er alltid bordkledd, kirka trenger bord, handelsbua ikke (v1.05)
     CHECK(s.build_cost(k, 4, 4, 0).planks == 16 && s.build_cost(k, 4, 4, kOptFloors).planks == 32);
     CHECK(s.build_cost(s.type_index("kirke"), -1, -1, 0).planks == 30 && s.build_cost(s.type_index("kirke"), -1, -1, 0).timber == 40);
-    CHECK(s.build_cost(s.type_index("handelsbu"), -1, -1, 0).planks == 8);
+    CHECK(s.build_cost(s.type_index("handelsbu"), -1, -1, 0).planks == 0 && s.build_cost(s.type_index("kirke"), -1, -1, 0).planks > 0);
     CHECK(s.build_cost(s.type_index("tommerhus"), -1, -1, 0).planks == 0);   // laftet hus: bare tømmer
     // Glass og ovn bæres til husene og settes inn
     const int house = make_done(s, "tommerhus", 86, 80, 0);
@@ -11210,6 +11285,8 @@ int main() {
     test_explore_job();
     test_packed_food();
     test_cold_trip();
+    test_far_corpse();
+    test_missing();
     test_forest_regrowth();
     test_history();
     test_ending();
