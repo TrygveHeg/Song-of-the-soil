@@ -31,7 +31,7 @@ int Settlement::church_level(int household) const {
     int level = 0;
     for (const Building& b : buildings_) {
         if (b.state != BuildingState::Done || !types_[b.type].church) continue;
-        const float r = p_.church_reach * upgraded(b, types_[b.type].upgrade_reach);
+        const float r = p_.church_reach * (rank_ >= kRankParish ? p_.parish_reach : 1.f) * upgraded(b, types_[b.type].upgrade_reach);
         const float dx = b.x + b.w * 0.5f - hx, dy = b.y + b.h * 0.5f - hy;
         if (dx * dx + dy * dy <= r * r) level = std::max(level, b.opt(kOptUpgrade) ? 2 : 1);
     }

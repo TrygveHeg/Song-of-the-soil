@@ -61,8 +61,8 @@ void Settlement::trade_day() {
 
 // Det som er over nivået, så mye som får plass. Gir antallet og verdien (for forholdet).
 std::pair<int, float> Settlement::sell_surplus(int capacity, const TownLink* l) {
-    int sold = 0, left = capacity;
-    float value = 0;
+    auto [sold, value] = deliver_orders(capacity, l);   // v1.06: oppdragene først
+    int left = capacity - sold;
     for (int k = 0; k < kGoodCount && left > 0; ++k) {
         if (trade_mode_[k] != kTradeSell) continue;
         const Good g = static_cast<Good>(k);

@@ -18,6 +18,7 @@ const EVENT_SOUNDS := {
 	11: "varsel", 16: "varsel", 17: "varsel", 36: "varsel",   # sammenfall, flom, stormflo
 	41: "skip", 43: "skip", 70: "skip",                          # skipet, kjøpmannen
 	45: "klokke", 46: "klokke",                      # tinget
+	73: "maal", 75: "maal",                          # M66: oppdrag levert, M67: nytt trinn
 	49: "maal",                                      # M46: et mål er nådd
 	50: "varsel", 52: "klokke",                      # M47: brann, nedbrent
 	57: "varsel", 58: "klokke",                      # M51: farsott

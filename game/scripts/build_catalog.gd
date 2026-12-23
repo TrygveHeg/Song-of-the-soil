@@ -9,7 +9,7 @@ const BUILD_CATEGORIES := [
 	["Homes and storage", ["lager", "tommerhus", "vaningshus", "vedskjul", "kornlave", "stabbur", "karstue", "kirke", "skolestue", "tingstue"]],
 	["Food and animals", ["aker", "potetaker", "linaker", "slatteng", "hesje", "fjos", "sauefjos", "geitefjos", "grisehus", "stall", "seter", "fiskebu", "naust", "hjell", "jegerbu", "kvernhus"]],
 	["Raw materials", ["tommerhogst", "lense", "steinbrudd", "sagbruk", "kolmile", "tjarebrenneri", "malmgrop", "blesterovn", "smie", "vognmaker", "salmaker", "vevstue", "utforskerbu", "skjerp"]],
-	["Travel and protection", ["bro", "flomvoll", "skredvoll", "bronn", "urtebu", "ulvegrav", "handelsbu"]],
+	["Travel and protection", ["bro", "flomvoll", "skredvoll", "bronn", "urtebu", "ulvegrav", "handelsbu", "gjestgiveri"]],
 ]
 const BUILD_HELP := {
 	"lager": "Stores timber, firewood, grain, stone and food.",
@@ -43,6 +43,7 @@ const BUILD_HELP := {
 	"seter": "Seter: a summer farm in the outfields with summer grazing and more milk.",
 	"fiskebu": "Fishing by the sea, a lake or a river. Fresh water freezes in winter.",
 	"kirke": "People who live within 60 tiles are happier (+8). With the church duty law it gives +12. Needs planks from the sawmill.",
+	"gjestgiveri": "Inn: travellers stay here from spring to autumn. They eat of your food, pay for it and bring news, which lifts the mood a little. Can be built when the settlement has become a village (see Goals).",
 	"handelsbu": "By the sea the steamship calls here in summer. Inland it must stand beside a road; then someone travels to town with the goods. The «Trade» window says what to buy and sell, and with which town or settlement. Built of logs, so no planks are needed.",
 	"vognmaker": "Cartwright: 6 planks and 1 iron become a cart. With a horse, a cart carries five times as much – but only between places that lie along the same road. Makes one cart per horse.",
 	"salmaker": "Saddler: 3 hides become a pack saddle. A pack horse carries twice as much as a person, and needs no road. Makes one saddle per horse.",

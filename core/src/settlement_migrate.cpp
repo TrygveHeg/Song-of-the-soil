@@ -83,7 +83,7 @@ void Settlement::migrate_day() {
     }
     // 2. Innflytting: høyst én husholdning per dag
     if (!arrival_allowed()) return;
-    if (migrate_rng_.uniform() >= p_.arrive_per_day) return;
+    if (migrate_rng_.uniform() >= p_.arrive_per_day * (rank_ >= kRankHamlet ? p_.hamlet_arrive : 1.f)) return;   // v1.06
     immigrate(free_house());
 }
 

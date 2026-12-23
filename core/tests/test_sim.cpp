@@ -10790,6 +10790,98 @@ static void test_m62_market() {
     CHECK(s.market_capacity() == p.market_foot + p.market_cart + p.market_pack);
 }
 
+// M66: et tettsted ber om en vare, bygda leverer den på turene sine; M67: trinnene, gjestgiveriet og høstmarkedet
+static void test_orders_and_ranks() {
+    PeopleData d = test_people_data();
+    const auto vp = share(market_valley());
+    SettlementParams p = calm_params(10);
+    p.start_goods = {60, 40, 1500};
+    p.cold_out_days = 1e9f;   // ingen hus i testen
+    std::vector<BuildingType> types = default_building_types();
+    BuildingType q;
+    for (const BuildingType& t : types) if (t.id == "handelsbu") q = t;
+    q.id = q.name = "gjestgiveri"; q.trade = false; q.inn = true; q.min_rank = kRankVillage;
+    types.push_back(q);
+    Settlement s(vp, d, types, 5, p);
+    CHECK(s.start(80, 80));
+    for (int x = 85; x < 160; ++x) s.debug_set_track(x, 95, kTrackRoad);
+    int store = -1;
+    for (const Building& b : s.buildings()) if (b.state == BuildingState::Done && types[b.type].capacity_per_tile > 0) store = b.id;
+    CHECK(!s.offer_order());   // ingen handelsbu
+    const int k = s.type_index("handelsbu");
+    s.command_place(k, 90, 96);
+    s.step();
+    const int post = s.building_at(90, 96);
+    CHECK(post >= 0 && store >= 0);
+    if (post < 0 || store < 0) return;
+    s.debug_finish_building(post);
+    CHECK(!s.offer_order());   // bygda lager ingenting selv ennå
+    s.debug_add(store, Good::Stockfish, 100);
+    CHECK(s.offer_order() && s.orders().size() == 1 && !s.offer_order());   // ett oppdrag per sted
+    const TownOrder first = s.orders()[0];
+    CHECK(first.good == Good::Stockfish && first.amount >= 5 && first.pay > s.goods()[gi(Good::Stockfish)].value && !first.accepted);
+    s.command_answer_order(first.id, false);
+    s.step();
+    CHECK(s.orders().empty() && s.trade_relation() == 0.f);   // nei koster ingenting
+    CHECK(s.offer_order());
+    const TownOrder o = s.orders()[0];
+    s.command_answer_order(o.id, true);
+    s.step();
+    CHECK(s.orders().size() == 1 && s.orders()[0].accepted);
+    const auto bytes = s.save();
+    std::string err;
+    auto l = Settlement::load(vp, d, types, p, bytes.data(), bytes.size(), &err);
+    CHECK(l != nullptr && l->state_hash() == s.state_hash() && l->orders().size() == 1);
+    bool books = true, done = false;
+    int64_t t0 = s.tick();
+    for (int t = 0; t < 66 * o.days && !done; ++t) {
+        s.step();
+        books = books && s.books_ok();
+        for (const Event& e : s.take_events()) if (e.kind == EventKind::OrderDone) { done = true; CHECK(e.a == o.town && e.b == std::lround(o.amount * o.pay)); }
+    }
+    std::printf("oppdrag: %d tørrfisk levert etter %d av %d dager, forhold %.1f, %.0f mynter\n", o.amount, static_cast<int>((s.tick() - t0) / 66), o.days,
+                s.trade_relation(), s.trade_credit());
+    CHECK(done && books && s.orders_done() == 1 && s.trade_relation() >= p.order_relation && s.trade_credit() >= o.amount * o.pay - 1.f);
+    // For sent: forholdet svekkes
+    CHECK(s.offer_order());
+    s.command_answer_order(s.orders()[0].id, true);
+    s.step();
+    s.command_demolish(post);
+    const float before = s.trade_relation();
+    bool failed = false;
+    for (int t = 0; t < 66 * 330 && !failed; ++t) {
+        s.step();
+        for (const Event& e : s.take_events()) failed = failed || e.kind == EventKind::OrderFailed;
+    }
+    CHECK(failed && s.trade_relation() < before);
+    // Trinnene: gjestgiveriet låses opp, og markedsbygda har høstmarked
+    const int inn = s.type_index("gjestgiveri");
+    s.debug_set_rank(kRankHamlet);
+    CHECK(!s.type_available(inn));
+    for (const RankNeed& n : s.rank_needs(kRankVillage)) CHECK(n.need > 0);
+    s.debug_set_rank(kRankMarket);
+    CHECK(s.type_available(inn));
+    CHECK(make_done(s, "gjestgiveri", 80, 110, 0) >= 0);
+    s.command_place(k, 90, 96);
+    s.step();
+    const int post2 = s.building_at(90, 96);
+    CHECK(post2 >= 0);
+    if (post2 < 0) return;
+    s.debug_finish_building(post2);
+    s.command_set_trade(gi(Good::Stockfish), kTradeSell, 0);
+    s.debug_add(store, Good::Stockfish, 60);
+    s.debug_add(store, Good::Grain, 300);
+    int fairs = 0, guests = 0;
+    for (int t = 0; t < 66 * 370; ++t) {
+        s.step();
+        books = books && s.books_ok();
+        guests = std::max(guests, s.inn_guests_year());
+        for (const Event& e : s.take_events()) fairs += e.kind == EventKind::FairHeld;
+    }
+    std::printf("høstmarked: %d, gjester: %d, %d folk, korn %d, dag %d\n", fairs, guests, s.alive_count(), static_cast<int>(s.stock_in_stores(Good::Grain)), s.day_of_year());
+    CHECK(books && fairs == 1 && guests >= 5);
+}
+
 // M65: smia lager verktøy og hestesko, og kjøpmannens redskap virker med hest
 static void test_m65_smithy() {
     PeopleData d = test_people_data();
@@ -11308,6 +11400,7 @@ int main() {
     test_m65_fetch();
     test_m63_village_trade();
     test_m63_steward();
+    test_orders_and_ranks();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;

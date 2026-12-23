@@ -19,6 +19,8 @@ var rows := {}                # vareindeks → {mode: [Av, Selg, Kjøp], level: 
 var _grid: GridContainer
 var _shop: GridContainer          # M65: «At the merchant's store»
 var _head: Label
+var order_box: VBoxContainer      # M66: oppdragene fra tettstedene
+var _order_key := ""
 var _horse_label: Label
 var _horse_spin: SpinBox
 var partner_rows := {}        # M62: true (sjø) / false (land) → {row, pick: OptionButton, info: Label, links: [indeks]}
@@ -52,6 +54,8 @@ static func create(owner_view: Node) -> TradeWindow:
 	var lists := VBoxContainer.new()
 	lists.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(lists)
+	w.order_box = VBoxContainer.new()
+	lists.add_child(w.order_box)
 	lists.add_child(_heading("At the merchant's store – things your people cannot make"))
 	w._shop = GridContainer.new()
 	w._shop.columns = 4
@@ -163,6 +167,7 @@ func refresh() -> void:
 		_make_rows(t)
 	_head.text = head_text(t, int(s.get_calendar()["day"]))
 	_refresh_partners(t)
+	_refresh_orders(t)
 	_horse_label.text = horse_order_text(t)
 	if not _horse_spin.get_line_edit().has_focus():
 		_horse_spin.set_value_no_signal(int(t.get("horse_order", 0)))
@@ -179,6 +184,52 @@ func refresh() -> void:
 		if not row["level"].get_line_edit().has_focus():
 			row["level"].set_value_no_signal(int(g["level"]))
 		show_choice(row["mode"], int(g["mode"]))
+
+
+## M66: «Storvik asks for 40 stockfish …» eller hvor langt et godtatt oppdrag er kommet
+static func order_text(o: Dictionary) -> String:
+	var good := String(o["good"]).to_lower()
+	if not o["accepted"]:
+		return "%s asks for %d %s and pays %d coins. You would have %d days. In store: %d. The offer stands for %d days." % [
+			o["town"], o["amount"], good, roundi(float(o["pay"]) * int(o["amount"])), o["days"], o["stock"], maxi(0, int(o["left"]))]
+	return "%s: %d of %d %s delivered, %d days left. In store: %d. They go with the next %s." % [
+		o["town"], o["done"], o["amount"], good, maxi(0, int(o["left"])), o["stock"], "ship" if o["sea"] else "trip to town"]
+
+
+## Radene bygges bare på nytt når oppdragene endrer seg, så knappene ikke forsvinner under et klikk
+func _refresh_orders(t: Dictionary) -> void:
+	var orders: Array = t.get("orders", [])
+	var key := ""
+	for o in orders:
+		key += "%d:%s " % [o["id"], o["accepted"]]
+	if key != _order_key:
+		_order_key = key
+		for c in order_box.get_children():
+			order_box.remove_child(c)
+			c.queue_free()
+		if not orders.is_empty():
+			order_box.add_child(_heading("Orders from the towns"))
+		for o in orders:
+			var row := HBoxContainer.new()
+			var l := wrap_label(13)
+			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(l)
+			if not o["accepted"]:
+				for yes in [true, false]:
+					var b := Button.new()
+					b.text = "Accept" if yes else "Decline"
+					b.focus_mode = Control.FOCUS_NONE
+					b.pressed.connect(func(): answer_order(int(o["id"]), yes))
+					row.add_child(b)
+			order_box.add_child(row)
+	for i in orders.size():
+		(order_box.get_child(i + 1).get_child(0) as Label).text = order_text(orders[i])
+
+
+## M66: ja eller nei til et oppdrag (kommando, gjelder fra neste tick)
+func answer_order(id: int, yes: bool) -> void:
+	if settlement() != null:
+		settlement().answer_order(id, yes)
 
 
 func _make_rows(t: Dictionary) -> void:

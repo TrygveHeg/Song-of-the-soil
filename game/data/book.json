@@ -106,6 +106,9 @@
    "The settlement traded in town for the first time.",
    "The first load of goods went to town, and the traders came safely home."
   ],
+  "order": ["An order from town was filled, and the settlement earned {count} coins.", "The goods the town had asked for were delivered in time. They paid {count} coins."],
+  "rank": ["The settlement had grown into {rank}."],
+  "fair": ["The autumn fair was held. {count} goods were sold for {coins} coins."],
   "horses": ["The merchant brought {count} horses."],
   "policy_set": ["A new law was set: {policy}."],
   "ting": ["The assembly kept the law of {policy} ({pct} % in favour)."],

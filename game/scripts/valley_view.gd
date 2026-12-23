@@ -213,6 +213,8 @@ var _event_faces: HBoxContainer              # M58: portretter under varsellinja
 @onready var person_title: Label = $UI/Person/VBox/Header/Title
 @onready var family_box: VBoxContainer = $UI/Person/VBox/Body/Inset/Content/Family
 @onready var buildings_layer: Node2D = $Buildings
+var map_life: MapLife           # M68: smed, hest i åkeren, dampskip og marked
+var resource_bar: ResourceBar   # M69
 var animals_layer: Node2D   # spilletest: kyr og sauer som rusler (lages i _ready, over byggene)
 const ANIMALS_LAYER := preload("res://scripts/animals_layer.gd")
 const SOUND_PLAYER := preload("res://scripts/sound_player.gd")   # M41
@@ -342,10 +344,17 @@ func _ready() -> void:
 	sound.view = self
 	add_child(sound)
 	move_child(animals_layer, buildings_layer.get_index() + 1)
+	map_life = MapLife.create(self)
+	add_child(map_life)
+	resource_bar = ResourceBar.create(self)
+	$UI.add_child(resource_bar)
+	$UI.move_child(resource_bar, resources.get_index())
 	# Feilliste: folk og dyr går under trekronene – trærne tegnes over dem, men under overlegg og markører
 	move_child(objects, carry_layer.get_index())
+	move_child(map_life, objects.get_index())   # over folk, under trærne
 	move_child(overlay, objects.get_index())
 	move_child(markers, overlay.get_index())
+	overlay.visible = false   # ingen overlegg valgt: ellers fikk alle bygg hvitt omriss fra start
 	camera.zoom = start_zoom
 	if start_camera.x >= 0.0:
 		camera.position = start_camera
@@ -750,8 +759,7 @@ func _begin(s: SotsSettlement) -> void:
 	_acc = 0.0
 	_update_settlers()
 	planner._build_menu()
-	resources.visible = true
-	warnings.visible = true
+	warnings.visible = true   # M69: resource_bar viser seg selv; teksten i «resources» leses bare av testene
 	windows_row.visible = true
 	if windows_row2 != null:
 		windows_row2.visible = true   # M39
@@ -1073,23 +1081,6 @@ func start_refit(id: int, bit: int) -> void:
 		settlement.refit(id, bit)
 
 
-## Ressurslinja står mellom vinduene til venstre og høyre (345 px hver vei): krymp skriften når linja er for lang
-func _fit_resources() -> void:
-	var room := get_viewport().get_visible_rect().size.x - 2.0 * 345.0
-	var font := resources.get_theme_font("font")
-	var size := resources.get_theme_font_size("font_size")
-	var base := size
-	if resources.has_meta("base_size"):
-		base = int(resources.get_meta("base_size"))
-	else:
-		resources.set_meta("base_size", base)
-	var fit := base
-	while fit > 10 and font.get_string_size(resources.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fit).x > room:
-		fit -= 1
-	if fit != size:
-		resources.add_theme_font_size_override("font_size", fit)
-
-
 ## Dyrene går ikke gjennom hus: ruter med bygg som ikke er gåbare (setra er beite for sine egne kyr)
 func _refresh_animals() -> void:
 	if animals_layer == null:
@@ -1121,7 +1112,8 @@ func refresh_buildings() -> void:
 	if build_bar.visible:
 		planner.refresh_build_availability()   # v0.72: et ferdig sagbruk eller steinbrudd låser opp bygg
 	resources.text = resources_text()
-	_fit_resources()
+	resource_bar.refresh()
+	map_life.refresh()
 	if overview_panel.visible:
 		_refresh_overview()
 	_refresh_stats()   # v0.96 (bare når vinduet er åpent og det er et nytt punkt)
@@ -1151,6 +1143,7 @@ func _collect_events() -> void:
 			_show_event_faces(faces)
 		if sound != null:   # M41
 			sound.on_event(int(e.get("kind", -1)))
+		map_life.on_event(int(e.get("kind", -1)))
 		if int(e.get("kind", -1)) != 3:   # EventKind::NewSeason
 			event_log.append({"date": date, "text": e["text"], "faces": faces})
 			got = true
@@ -1254,7 +1247,7 @@ func _make_windows() -> void:
 	priority_panel.add_open_button(windows_row2, "PriorityButton", "Priorities", "What the shared work should put first (P)")
 	trade_panel.add_open_button(windows_row2, "TradeButton", "Trade", "Trade with the neighbouring land: what the merchant should buy and sell")
 	ting_panel.add_open_button(windows_row2, "TingButton", "Assembly", "The settlement law, the classes and the assembly")
-	goals_panel.add_open_button(windows_row2, "GoalsButton", "Goals", "The goals of the settlement (O)")
+	goals_panel.add_open_button(windows_row2, "GoalsButton", "Goals", "The stage and the goals of the settlement (O)")
 	_make_stats_panel()   # v0.96
 	book_panel = BookWindow.create(self)
 	$UI.add_child(book_panel)
@@ -2285,6 +2278,7 @@ func _process(delta: float) -> void:
 		_apply_object_changes()
 		_apply_track_changes()
 		carry_layer.queue_redraw()
+		map_life.update_life(draw_pos if draw_pos.size() == settlement.get_person_count() else settlement.get_positions(), _dir, delta)
 		planner.process()
 		road_tool.process()
 		for e in _events:

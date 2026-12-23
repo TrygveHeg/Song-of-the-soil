@@ -165,6 +165,11 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("take_village_deals"), &SotsSettlement::take_village_deals);
     ClassDB::bind_method(D_METHOD("village_trade", "good", "n"), &SotsSettlement::village_trade);
     ClassDB::bind_method(D_METHOD("get_market_exit"), &SotsSettlement::get_market_exit);   // M62
+    ClassDB::bind_method(D_METHOD("answer_order", "id", "accept"), &SotsSettlement::answer_order);   // M66
+    ClassDB::bind_method(D_METHOD("get_rank"), &SotsSettlement::get_rank);   // M67
+    ClassDB::bind_method(D_METHOD("debug_set_rank", "rank"), &SotsSettlement::debug_set_rank);
+    ClassDB::bind_method(D_METHOD("debug_set_money", "coins"), &SotsSettlement::debug_set_money);
+    ClassDB::bind_method(D_METHOD("debug_offer_order"), &SotsSettlement::debug_offer_order);
     ClassDB::bind_method(D_METHOD("set_trade_partner", "link"), &SotsSettlement::set_trade_partner);   // M62
     ClassDB::bind_method(D_METHOD("debug_set_track", "x", "y", "level"), &SotsSettlement::debug_set_track);
     ClassDB::bind_method(D_METHOD("set_float_logs", "id", "on"), &SotsSettlement::set_float_logs);   // M56
@@ -537,6 +542,39 @@ Array SotsSettlement::get_work_priorities() const {
 }
 
 // M39: handelen – forhold, penger tilgode, neste besøk og én rad per vare som kan handles
+// Navnet på stedet med denne tettsted-id-en
+static String town_name_of(const sots::Settlement& s, int town) {
+    if (town < 0) return String("The merchant");
+    for (const sots::TownLink& l : s.town_links())
+        if (l.town == town) return gstr(l.info.name);
+    return String("The town");
+}
+
+void SotsSettlement::answer_order(int id, bool accept) { if (ready()) sim_->command_answer_order(id, accept); }
+void SotsSettlement::debug_set_rank(int r) { if (ready()) sim_->debug_set_rank(r); }
+void SotsSettlement::debug_set_money(double coins) { if (ready()) sim_->debug_set_money(static_cast<float>(coins)); }
+bool SotsSettlement::debug_offer_order() { return ready() && sim_->offer_order(); }
+
+Dictionary SotsSettlement::get_rank() const {
+    Dictionary d;
+    if (!ready()) return d;
+    const int r = sim_->rank();
+    d["rank"] = r;
+    d["name"] = String(sots::rank_name(r));
+    d["next"] = r < sots::kRankMarket ? String(sots::rank_name(r + 1)) : String();
+    Array needs;
+    for (const sots::RankNeed& n : sim_->rank_needs(r + 1)) {
+        Dictionary q;
+        q["what"] = String(n.what);
+        q["have"] = n.have;
+        q["need"] = n.need;
+        needs.push_back(q);
+    }
+    d["needs"] = needs;
+    d["guests"] = sim_->inn_guests_year();
+    return d;
+}
+
 Dictionary SotsSettlement::get_trade() const {
     Dictionary d;
     if (!ready()) return d;
@@ -589,6 +627,24 @@ Dictionary SotsSettlement::get_trade() const {
         d["traveller"] = sim_->market_traveller();
     }
     d["services"] = sim_->town_services();
+    Array orders;   // M66
+    for (const sots::TownOrder& o : sim_->orders()) {
+        Dictionary r;
+        r["id"] = o.id;
+        r["town"] = town_name_of(*sim_, o.town);
+        r["sea"] = o.sea;
+        r["accepted"] = o.accepted;
+        r["good"] = gstr(sim_->goods()[static_cast<int>(o.good)].name);
+        r["amount"] = o.amount;
+        r["done"] = o.done;
+        r["days"] = o.days;
+        r["left"] = o.due - sim_->day_number();
+        r["pay"] = o.pay;
+        r["stock"] = static_cast<int64_t>(sim_->stock_in_stores(o.good));
+        orders.push_back(r);
+    }
+    d["orders"] = orders;
+    d["orders_done"] = sim_->orders_done();
     d["income"] = sim_->trade_income();   // v0.99: penger inn og ut fra grunnleggelsen
     d["spent"] = sim_->trade_spent();
     Array goods;
@@ -1059,6 +1115,8 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
         t.mill_extra_n = read_int(b, "mill_extra_n", 0);   // M49: kull i blesterovnen
         t.mill_tended = b.get("mill_tended", false);       // M49: kolmila
         t.pine = b.get("pine", false);                     // M49: tjærebrenneriet
+        t.inn = b.get("inn", false);                       // M67: gjestgiveri
+        t.min_rank = b.get("min_rank", 0);
         t.healer = b.get("healer", false);                 // M51: urtebua
         t.wolf_trap = b.get("wolf_trap", false);           // M52: ulvegrava
         t.retire_house = b.get("retire_house", false);     // M54: kårstua
@@ -1844,6 +1902,7 @@ Array SotsSettlement::get_building_types() const {
         d["well"] = t.well;   // M47
         d["fish_rack"] = t.fish_rack;   // M48
         d["pine"] = t.pine;             // M49
+        d["inn"] = t.inn;               // M67
         d["healer"] = t.healer;         // M51
         d["wolf_trap"] = t.wolf_trap;   // M52
         d["retire_house"] = t.retire_house;   // M54
@@ -2091,6 +2150,7 @@ Array SotsSettlement::get_buildings() const {
         d["well"] = t.well;   // M47
         d["fish_rack"] = t.fish_rack;   // M48
         d["pine"] = t.pine;             // M49
+        d["inn"] = t.inn;               // M67
         d["healer"] = t.healer;         // M51
         d["wolf_trap"] = t.wolf_trap;   // M52
         d["retire_house"] = t.retire_house;   // M54
@@ -2426,6 +2486,24 @@ Array SotsSettlement::take_events() {
                                  : String::utf8(" (") + String::num_int64(e.b) + String::utf8(" mourners)");
                 break;
             }
+            case sots::EventKind::OrderOffered:   // M66
+                text = town_name_of(*sim_, e.a) + String::utf8(" asks for ") + gstr(sim_->goods()[e.b].name).to_lower() +
+                       String::utf8(" – answer in the Trade window");
+                break;
+            case sots::EventKind::OrderDone:
+                text = String::utf8("The order from ") + (e.a < 0 ? String("the merchant") : town_name_of(*sim_, e.a)) + String::utf8(" is delivered: %d coins in all") % Array::make(e.b);
+                break;
+            case sots::EventKind::OrderFailed:
+                text = String::utf8("Too late: ") + town_name_of(*sim_, e.a) + String::utf8(" did not get the ") + gstr(sim_->goods()[e.b].name).to_lower() +
+                       String::utf8(" it ordered. Relations suffer.");
+                break;
+            case sots::EventKind::RankReached:   // M67
+                text = String::utf8("The settlement has grown: it is now a ") + String(sots::rank_name(e.a)).to_lower();
+                break;
+            case sots::EventKind::FairHeld:
+                text = e.a > 0 ? String::utf8("The autumn fair: %d goods sold for %d coins") % Array::make(e.a, e.b)
+                               : String::utf8("The autumn fair was held, but there was nothing to sell");
+                break;
             case sots::EventKind::RemainsFound: {   // v1.05
                 const sots::Person& p = sim_->people()[e.a];
                 const sots::Person& f = sim_->people()[e.b];

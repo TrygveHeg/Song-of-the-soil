@@ -334,6 +334,14 @@ func _draw_building(b: Dictionary) -> void:
 				for k in 5:
 					var y := r.position.y + 0.5 + k * (r.size.y - 1.0) / 4.0
 					draw_line(Vector2(r.position.x + 0.4, y), Vector2(r.end.x - 0.4, y + 0.15), Color(0.45, 0.36, 0.22), 0.07)
+			"gjestgiveri":   # M67: hvitmalt, med skilt og bord ute
+				_draw_house(r, SHINGLE, RIDGE, PAINTED)
+				var sign_at := Vector2(r.position.x + r.size.x * 0.5, r.end.y + 0.12)
+				draw_line(sign_at, sign_at + Vector2(0, 0.7), WALL_DARK, 0.1)
+				draw_circle(sign_at + Vector2(0, 0.75), 0.24, Color(0.85, 0.68, 0.25))
+				for k in 2:
+					var q := Vector2(r.position.x + r.size.x * (0.2 + 0.6 * k), r.end.y + 0.55)
+					draw_rect(Rect2(q - Vector2(0.5, 0.16), Vector2(1.0, 0.32)), Color(0.5, 0.37, 0.22))
 			"urtebu":   # M51: lita bu med torvtak og urter til tørk
 				_draw_herb_hut(r)
 			"bronn":   # M47: steinsatt brønn med vindebom

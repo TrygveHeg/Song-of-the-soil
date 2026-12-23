@@ -21,6 +21,7 @@ Settlement::Settlement(std::shared_ptr<const Valley> v, const PeopleData& data, 
     predator_rng_ = Pcg32(seed, kPredatorSeq);   // M52
     ice_rng_ = Pcg32(seed, kIceSeq);             // M57
     look_rng_ = Pcg32(seed, kLookSeq);           // M58
+    order_rng_ = Pcg32(seed, kOrderSeq);         // v1.06
     disaster_rng_ = Pcg32(seed, kDisasterSeq);   // M59
 }
 
@@ -609,6 +610,7 @@ bool Settlement::good_obtainable(Good g) const {
 bool Settlement::type_available(int type) const {
     if (type < 0 || type >= static_cast<int>(types_.size())) return false;
     const BuildingType& t = types_[type];
+    if (rank_ < t.min_rank) return false;   // v1.06
     const BuildCost c = build_cost(type, t.w, t.h, 0, TileMask{});   // med det typen alltid har (våningshuset er bordkledd)
     return (c.stone <= 0 || good_obtainable(Good::Stone)) && (c.planks <= 0 || good_obtainable(Good::Planks));
 }
@@ -1190,6 +1192,7 @@ void Settlement::apply_command(const Command& c) {
             if (c.a >= 0 && c.a < static_cast<int>(v_->links.size()))
                 (v_->links[c.a].sea ? partner_sea_ : partner_land_) = v_->links[c.a].town;
             return;
+        case CommandKind::AnswerOrder: answer_order(c.a, c.b != 0); return;   // v1.06
         case CommandKind::SetSteward: set_steward(c.a); return;        // M63
         case CommandKind::SetPolicy: set_policy(c.a); return;           // M40
         case CommandKind::SetHorseOrder: horse_order_ = std::clamp(c.a, 0, 20); return;   // M42
@@ -1526,6 +1529,14 @@ uint64_t Settlement::state_hash() const {
     mix(&gr, sizeof gr);
     const uint64_t fr = fire_rng_.raw_state();     // M47
     mix(&fr, sizeof fr);
+    for (const TownOrder& o : orders_) {   // v1.06
+        mix(&o.id, sizeof o.id); mix(&o.town, sizeof o.town); mix(&o.accepted, sizeof o.accepted); mix(&o.good, sizeof o.good);
+        mix(&o.amount, sizeof o.amount); mix(&o.done, sizeof o.done); mix(&o.due, sizeof o.due); mix(&o.pay, sizeof o.pay);
+    }
+    mix(&rank_, sizeof rank_);
+    mix(&inn_news_until_, sizeof inn_news_until_);
+    const uint64_t odr = order_rng_.raw_state();
+    mix(&odr, sizeof odr);
     const uint64_t sr = sick_rng_.raw_state();     // M51
     mix(&sr, sizeof sr);
     for (const Sickness& sk : sick_) {

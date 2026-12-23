@@ -123,6 +123,7 @@ bool Settlement::on_market_trip(int id) const {
 bool Settlement::market_wanted() const {
     const int k = trade_partner(false);
     if (k < 0) return false;
+    if (order_waiting(v_->links[k])) return true;   // v1.06
     int64_t surplus = 0;
     for (int g = 0; g < kGoodCount; ++g) {
         const int64_t stock = stock_in_stores(static_cast<Good>(g));

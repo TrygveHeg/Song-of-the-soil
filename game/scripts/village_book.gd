@@ -40,6 +40,10 @@ const K_DISASTER := 68   # M59
 const K_ROAD := 69       # M61
 const K_TOWN_TRIP := 70  # M62
 const K_REMAINS := 71    # v1.05
+const K_ORDER := 73      # M66
+const K_RANK := 75       # M67
+const K_FAIR := 76
+const RANKS := ["a new settlement", "a hamlet", "a village", "a parish", "a market village"]
 const DISASTER_NAMES := ["the Great Sickness", "the Great Flood", "the Great Slide", "the Years Without Summer", "the Great Fire"]
 const DISASTERS := [K_DISASTER, K_SPRING_FLOOD, K_RAIN_FLOOD, K_AVALANCHE, K_SURGE, K_LANDSLIDE, K_ROCKFALL, K_BURNED, K_EPIDEMIC, K_EPIDEMIC_END,
 	K_POOR_YULE]
@@ -198,6 +202,12 @@ static func line(ctx: Dictionary, e: Dictionary) -> String:
 			return _pick(ctx, "road", e, {"count": a})
 		K_REMAINS:
 			return _pick(ctx, "remains", e, {"person": _name(ctx, a), "finder": _name(ctx, b)})
+		K_ORDER:
+			return _pick(ctx, "order", e, {"count": b})
+		K_RANK:
+			return _pick(ctx, "rank", e, {"rank": RANKS[clampi(a, 0, 4)]})
+		K_FAIR:
+			return _pick(ctx, "fair", e, {"count": a, "coins": b}) if a > 0 else ""
 		K_TOWN_TRIP:
 			return _pick(ctx, "town_trip", e, {})
 		K_HORSES:

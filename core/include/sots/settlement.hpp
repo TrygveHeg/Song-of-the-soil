@@ -34,6 +34,7 @@ enum HolidayKind : int { kHolidayKindYule = 0, kHolidayKindMidsummer = 1, kHolid
 inline constexpr uint64_t kSickSeq = 0x5eed51c400ULL;     // M51: egen sekvens for sykdom
 inline constexpr uint64_t kPredatorSeq = 0x5eedb0a100ULL; // M52: egen sekvens for rovdyr
 inline constexpr uint64_t kIceSeq = 0x5eed1ce000ULL;      // M57: egen sekvens for usikker is
+inline constexpr uint64_t kOrderSeq = 0x5eed0de500ULL;   // v1.06: egen sekvens for oppdrag og gjester
 inline constexpr uint64_t kLookSeq = 0x5eed10c500ULL;     // M58: egen sekvens for utseendet
 inline constexpr uint64_t kDisasterSeq = 0x5eedd15a57ULL; // M59: egen sekvens for katastrofen
 
@@ -119,6 +120,18 @@ enum StewardMode : uint8_t { kStewardOff = 0, kStewardPlayer = 1 /* spillerens b
 enum StewardProfile : uint8_t { kProfileFarming = 0, kProfileFishing = 1, kProfileForestry = 2, kProfileLivestock = 3 };
 const char* steward_profile_name(int p);
 std::vector<std::pair<int, int>> village_origins(const Valley& v);   // steder å grunnlegge en bygd, best først
+// v1.06: et tettsted ber om en vare (settlement_orders.cpp)
+struct TownOrder {
+    int32_t id = 0, town = -1;
+    bool sea = false, accepted = false;
+    Good good = Good::Grain;
+    int32_t amount = 0, done = 0;
+    int32_t days = 0, due = 0;     // frist etter at det er godtatt; due = dagnummer (før det: så lenge tilbudet står)
+    float pay = 0;                 // mynter per vare
+};
+enum SettlementRank : uint8_t { kRankNew = 0, kRankHamlet = 1, kRankVillage = 2, kRankParish = 3, kRankMarket = 4 };
+const char* rank_name(int rank);
+struct RankNeed { const char* what; int have, need; };
 struct VillageMarket {   // hva en annen bygd selger (stock) og vil ha (demand); wants/makes som for Town
     bool alive = false;
     uint32_t wants = 0, makes = 0;
@@ -313,7 +326,10 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  Disaster = 68 /* M59: katastrofen kom, a = DisasterKind */,
                                  RoadDone = 69 /* M61: a = ruter bygd */,
                                  MarketTrip = 70 /* M62: hjemme fra tettstedet, a = solgt, b = kjøpt */,
-                                 RemainsFound = 71 /* v1.05: a = den savnede, b = finneren */ };
+                                 RemainsFound = 71 /* v1.05: a = den savnede, b = finneren */,
+                                 OrderOffered = 72 /* v1.06: a = tettsted, b = vare */, OrderDone = 73 /* b = mynter */,
+                                 OrderFailed = 74 /* b = vare */, RankReached = 75 /* a = SettlementRank */,
+                                 FairHeld = 76 /* a = solgt, b = mynter */ };
 
 // M39: handel per vare
 inline constexpr int kTradeOff = 0, kTradeSell = 1, kTradeBuy = 2;
@@ -554,6 +570,15 @@ struct SettlementParams {
     float market_ride = 1.6f;               // med hest går turen så mye fortere
     int trade_road_reach = 2;               // handelsbua i innlandet: så nær en vei
     float town_wants = 1.35f, town_makes = 0.75f, bank_bonus = 1.05f, court_gain = 1.5f;
+    // v1.06: oppdrag, trinn, gjestgiveri og høstmarked
+    bool orders = true;
+    int order_every_days = 45, order_max = 3, order_answer_days = 40, order_days = 150, order_max_goods = 60;
+    float order_coins = 25.f, order_coins_person = 0.6f, order_pay = 1.7f, order_relation = 6.f, order_fail_relation = 5.f;
+    int inn_every_days = 15, inn_guests = 4;
+    float inn_pay = 2.f;
+    int fair_day = 255, fair_capacity = 120;
+    float fair_price = 1.4f;
+    float hamlet_arrive = 1.5f, parish_reach = 1.5f;
     int service_days = 90, mood_news = 3;
     float town_doctor = 0.85f;
     float famine_yield = 0.5f;         // årene uten sommer: avlingen × dette i tillegg til uåret
@@ -889,6 +914,16 @@ public:
     int next_market_day() const { return market_next_; }   // dagnummer
     bool on_market_trip(int id) const;                 // har niste og klær for hele turen
     int market_traveller() const;                      // person-id på tur, -1 = ingen
+    const std::vector<TownOrder>& orders() const { return orders_; }   // v1.06
+    int orders_done() const { return orders_done_; }
+    void command_answer_order(int id, bool accept);
+    bool offer_order();                                // (public for testene)
+    int rank() const { return rank_; }
+    std::vector<RankNeed> rank_needs(int rank) const;
+    int inn_guests_year() const { return inn_guests_year_; }
+    bool inn_news() const { return day_number() < inn_news_until_; }
+    void debug_set_rank(int r) { rank_ = static_cast<uint8_t>(r); }   // tester
+    void debug_set_money(float c) { trade_credit_ = c; }
     int town_services() const;                         // TownService fra stedene handlet med de siste service_days
     float town_price(Good g, bool selling, const TownLink* l) const;   // faktor fra tettstedet
     const TownLink* price_link() const;                // stedet prisene i handelsvinduet gjelder
@@ -1346,7 +1381,8 @@ private:
                                        Refit /* v0.86: a = bygg, b = valg */, CancelRefit /* v0.86: a = bygg */,
                                        SetFloat /* M56: a = bygg, b = på */,
                                        BuildRoad /* M61: tiles */, RemoveRoad /* M61: a, b, c, d = x, y, w, h */,
-                                       SetPartner /* M62: a = indeks i town_links */, SetSteward /* M63: a = StewardMode */ };
+                                       SetPartner /* M62: a = indeks i town_links */, SetSteward /* M63: a = StewardMode */,
+                                       AnswerOrder /* v1.06: a = id, b = godtatt */ };
     void tread(int tile);                             // M60: et steg på ruta
     void set_track(int tile, uint8_t level);
     void lower_min_cost();
@@ -1666,6 +1702,18 @@ private:
     int32_t market_next_ = 0;             // dagnummer for neste tur
     std::map<int, int32_t> town_visits_;  // tettsted → dagnummer sist handlet
     // M63 (lagres; styringen hashes)
+    std::vector<TownOrder> orders_;                  // v1.06 (lagres, hashes)
+    int32_t next_order_ = 1, orders_done_ = 0;
+    uint8_t rank_ = kRankNew;
+    int32_t inn_guests_year_ = 0, inn_news_until_ = 0;
+    Pcg32 order_rng_{0, kOrderSeq};
+    void order_day();
+    void answer_order(int id, bool accept);
+    std::pair<int, float> deliver_orders(int capacity, const TownLink* l);
+    bool order_waiting(const TownLink& l) const;
+    void rank_day();
+    void inn_day();
+    void fair_day();
     uint8_t steward_ = kStewardOff, steward_profile_ = kProfileFarming;
     std::vector<int32_t> steward_failed_;            // per byggtype: dagen det ikke var plass
     std::map<int, VillageMarket> village_markets_;   // tettsted (indeks i World::towns) → bygda der

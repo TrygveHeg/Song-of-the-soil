@@ -432,6 +432,24 @@ Etter MVP:
     - **Bygdestyreren velger handelssted:** en annen bygd når den har eller trenger noe som passer, men aldri to turer på rad; ellers tettstedet. Han kjøper det bygda mangler, og setter opp handelsbua tidligere.
     - **Ledige hus:** styreren holder to hus ledige så lenge mat og ved rekker, så unge par og innflyttere får et sted å bo, opp til rundt 90 folk. Utforskeren blir hjemme om vinteren.
 
+57. **M66 – Oppdrag fra tettstedene (v1.06).** Handelen får noe å planlegge mot. Når bygda er blitt en grend og har handelsbu, ber et tettsted
+    nå og da om en vare bygda lager selv («Storvik asks for 40 stockfish»). Omtrent hver 45. dag, høyst tre om gangen; tilbudet står i 40 dager.
+    Spilleren sier ja eller nei i handelsvinduet. Etter et ja er fristen 150–225 dager, og bygda handler med det tettstedet. Varene i et
+    oppdrag lastes først og betales 1,7 ganger vanlig verdi, uansett hva varen ellers er satt til. Fullført oppdrag bedrer forholdet (+6);
+    går fristen ut, svekkes det (−5), men det som er levert, er betalt. Å si nei koster ingenting. Er det ingen havneby i nærheten, er det kjøpmannen selv som spør. PC-styrte bygder får ikke oppdrag.
+58. **M67 – Bygda vokser i trinn (v1.06).** Fem trinn: ny bosetting, grend, bygd, kirkested og markedsbygd. Hvert trinn har noen få krav
+    (folk og bygg) som vises med framdrift i målvinduet, og gir noe nytt. Et trinn mistes aldri. Ingen bygg som fantes før, blir låst.
+    - *Hamlet* (6 hus, én vinter): oppdrag fra tettstedene, og flere familier vil flytte inn.
+    - *Village* (60 folk, handelsbu, urtebu): bygda kan bygge **gjestgiveri** (nytt bygg nr. 48).
+    - *Parish* (80 folk, kirke, skolestue): folk kommer til kirke fra lenger unna (1,5 ×).
+    - *Market village* (100 folk, gjestgiveri, smie, forhold 40): **høstmarked** hvert år, der overskuddet av det som er satt til salgs,
+      går for 1,4 ganger prisen.
+    Gjestgiveriet: reisende tar inn i sommerhalvåret, spiser av maten i bygda, betaler for seg og har nytt å fortelle (litt bedre humør).
+59. **M68 – Mer liv på kartet (v1.06).** Bare visning: gnister og glød fra essa når smeden arbeider, hesten foran plogen, slåmaskinen og riva,
+    dampskipet ved handelsbua når det er ventet, og boder ved handelsbua under høstmarkedet.
+60. **M69 – Ryddigere ressurslinje (v1.06).** Ikoner med tall i stedet for tekst; forklaring når man peker. Maten og veden blir røde når de
+    ikke rekker en måned. En knapp på linja lar spilleren velge hva som vises, og valget huskes.
+
 ## Regel for endringer
 
 Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før** de kodes, sammen med en kort begrunnelse. Nye ideer går til listen over parkerte ting, ikke rett inn i koden.
@@ -512,6 +530,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.78:** M48 tørrfisk og hjell: fisk som henger på kartet (brunere jo tørrere), linjene i byggvinduet, varen tørrfisk med eget ikon, hendelsen «fisken råtnet», lagringsformat 40.
 - **v0.79:** M49 kolmile og tjære: mila og tjærebrenneriet på kartet (røyk når de brenner, rødt glimt når mila står uten tilsyn), ikoner for kull og tjære, kullet i blesterovnens byggvindu, hendelsen «mila brant til aske», lagringsformat 41.
 - **v0.86:** Fra spilletest: ombygging – byggevalg kan legges til et ferdig bygg (tak over lageret, steingjerde rundt åkeren, ysteri i fjøset …). Bygget er i bruk mens folk bærer materialene og arbeider; kan avlyses, og det som er levert, går til lager igjen. Lagringsformat 47.
+- **v1.06:** M66 oppdrag fra tettstedene, M67 bygda i trinn med gjestgiveri og høstmarked, M68 mer liv på kartet, M69 ressurslinja med ikoner. Lagringsformat 63.
 - **v0.97:** Statistikkvinduet (T) er et eget stort vindu med åtte faner: oversikt (tallene nå og endringen siste år, folk, dager lagrene rekker, humør og helse), folk (alder, alderspyramide, fødte/innflyttede/utflyttede per år, hjem, kjønn, ulykkelige husstander), dødsfall (per år etter årsak, alle etter årsak, alder ved død), mat (hver matvare), materialer (ved, byggevarer, malm/jern/kull/tjære, lin/ull/skinn/klær), dyr (hvert slag og høyet), arbeid (hvem arbeider hvor, ferdighetene, arbeidere, bygg og forfall, penger og utforsket dal) og vær (temperatur og snø). Tidsrommet kan velges (alle år, 20, 5 eller 1 år); et klikk på et navn skjuler eller viser kurven. Historikken lagrer rundt seksti tall hver tiende dag. Lagringsformat 56.
 - **v0.98:** Vedskjulet henter stokker som ligger på bakken innen 60 ruter når ingen lager har tømmer (fulle lagre gjør at hoggerne legger stokkene fra seg; før ble de liggende mens veden tok slutt). Varsellinja sier fra når minst 20 stokker ligger på bakken og lagrene ikke har plass («… logs lie on the ground – the stores are full: build a stockpile»), og et klikk viser den største haugen. Statistikkens akser får runde trinn, og en graf uten tall sier «Nothing yet». Isgang: bygdas område etter at isen går, er der de ferdige husene og lagrene står (før var det den største biten av det islagte området – i seed 7 ble hele bygda flyttet til den andre bredden og sultet i hjel). Om vinteren sier planvinduet fra når tomta bare nås over isen («Only reachable over the ice – after the thaw no one can get there. Build a bridge first»); det er lov, men ingen kommer dit når isen går. Lagringsformatet er uendret (56).
 - **v0.99:** Statistikkvinduet får to faner til. «Production» viser hva bygda selv har laget hvert år: avlingene (korn, poteter, lin, høy), annen mat (ost, fisk, kjøtt), byggevarer (tømmer, ved, stein, bord) og håndverk (jern, klær, ull). Det som er kjøpt eller kommet med skip, regnes ikke med. «Trade» viser solgt og kjøpt per år, penger tjent og brukt per år, pengene over tid og solgt/kjøpt per vare siden grunnleggelsen. Knappen «Export CSV» skriver hele historikken til en fil (`user://statistikk/<bygd>_year<N>.csv`, én kolonne per tall) som kan åpnes i et regneark. Når historikken tynnes, beholdes årsskiftene, så tallene per år holder. Lagringsformat 57; i eldre lagringer er produksjonen og handelen før lasting ukjent (vises ikke).

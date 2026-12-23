@@ -45,6 +45,7 @@ core/          Ren C++17, ingen Godot-avhengighet. All simulering og kartgenerer
                  looks.cpp (utseendegener og `look`, M58), settlement_forest.cpp (skogen vokser igjen, v0.95),
                  settlement_ending.cpp (slutten, ettermælet og katastrofen, M59),
                  towns.cpp (tettsteder, landeveier og skipsleder på kontinentet, M62), settlement_roads.cpp (stier, veier, kløv og vogn, M60–M61),
+                 settlement_orders.cpp (oppdrag, trinn, gjestgiveri og høstmarked, M66–M67),
                  settlement_market.cpp (handelsturer over land, M62), settlement_steward.cpp (bygdestyreren og handelen mellom bygder, M63)
   tools/         mapgen_cli.cpp – genererer kart fra kommandolinjen og skriver PPM-bilder
   tests/         test_core.cpp (kart) og test_sim.cpp (M3–M18) – enkle tester uten rammeverk (ctest)
@@ -98,6 +99,7 @@ game/          Godot-prosjektet (åpne game/project.godot)
                  towns_test.gd – tettsteder på kartet og valg av handelspartner (M62), headless
                  villages_test.gd – PC-styrte bygder: takt, besøk, lagring, bygdestyreren (M63), headless (`-- --count=16 --out=<mappe>` i vindu)
                  guide_test.gd – innføringen for nye spillere (M64), headless (`-- --out=<mappe>` i vindu)
+                 growth_test.gd – oppdrag, trinn, gjestgiveri, ressurslinja og livet på kartet (M66–M69), headless (`-- --out=<mappe>` i vindu)
                  shop_test.gd – kjøpmannens redskap og smia (M65), headless (`-- --out=<mappe>` i vindu, `-- --old=<fil>` laster en v1.03-lagring)
                  village_check.gd – styrersjekken: alle bygdene i 12 år (`-- --seeds=42,7,2026 --count=8 --years=12`)
 prototype/     mapgen.py – Python-referanse for kartgeneratoren (fasit for formlene)
@@ -212,6 +214,9 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M64 (innføring): ferdig – «First steps» med råd i starten, kan slås av; bare Godot-laget.
 - M65 (kjøpmannens varer og smia): ferdig – hesterive, stålplog og treskeverk kjøpes i tettstedet, smia lager håndverktøy og hestesko.
 - v1.05: ferdig – bygdene handler med hverandre, folketallet holder over 35 år, savnede folk og funn av restene.
+- M66 (oppdrag): ferdig – tettstedene ber om varer mot god betaling og bedre forhold.
+- M67 (trinn): ferdig – grend, bygd, kirkested og markedsbygd; gjestgiveri og høstmarked.
+- M68 (kartliv) og M69 (ressurslinja med ikoner): ferdig – bare Godot-laget.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -736,7 +741,16 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `market_min_goods` varer passer og det er `steward_village_days` siden sist, ellers `trade_partner(sjø, true)` = det faste stedet, som også veien går mot),
   ledige hus (`steward_spare_houses`, tak etter `steward_max_people`). Handelsbua trenger ikke bord. En handelstur som ikke finner vei til dalkanten,
   gjøres opp i `job_failed`. Langtidssjekk: `village_check.gd -- --seeds=42 --years=35 --stats=1`. Lagringsformat 62.
-  Alle tester: `sh tools/test_all.sh [--quick] [--no-build]` (kjernen, 23 Godot-tester, balansesjekken; exit 1 ved feil).
+  v1.06: `settlement_orders.cpp` – `orders_` (`TownOrder`; `due` = dagnummer, før svaret så lenge tilbudet står), `order_rng_` (`kOrderSeq`),
+  `order_day` → `offer_order()` (krever `made(g) > 0`, handelsbu og trinn 1; aldri når `steward_ == kStewardVillage`), `command_answer_order`,
+  `deliver_orders` først i `sell_surplus`, `order_waiting` i `market_wanted`. `rank_` (`SettlementRank`, synker aldri), `rank_needs(rank)`,
+  `rank_day`; `BuildingType::min_rank` i `type_available`, `inn` (typen `gjestgiveri` nr. 48) → `inn_day`, `fair_day`. Alt lagres og hashes.
+  Hendelser 72 OrderOffered, 73 OrderDone, 74 OrderFailed, 75 RankReached, 76 FairHeld (73, 75 og 76 i krøniken). Extension: `answer_order`,
+  `get_rank()`, `get_trade()` har `orders`, `debug_offer_order`, `debug_set_rank`, `debug_set_money`. GDScript: `TradeWindow.order_text`/`order_box`,
+  `GoalsWindow.stage_text`/`RANK_GIVES`, `MapLife` (map_life.gd, `view.map_life`: `teams`, `smithies`, `ship_at`; jobbtallene er JobKind),
+  `ResourceBar` (resource_bar.gd, `view.resource_bar`, `ENTRIES`, valget i `user://innstillinger.cfg`). `UI/Resources` er skjult, men teksten
+  settes fortsatt (testene leser den). Nye varer legges til i `ResourceBar.ENTRIES`. Lagringsformat 63.
+  Alle tester: `sh tools/test_all.sh [--quick] [--no-build]` (kjernen, 25 Godot-tester, balansesjekken; exit 1 ved feil).
   Balansebot: `--save=<mappe>` (lagring per bygd, `<seed>_<sted>.bin`), `--trace=<år>` (tall hver 20. dag), `--campstore=1`.
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
   `kat:<nøkkel>` (`CATEGORY_COLORS`, navnene fra `overlay_names(o)`). `OverlayStyle.material(o, navn)` og `fill_legend(legend, o, navn)`.

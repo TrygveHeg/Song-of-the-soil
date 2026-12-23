@@ -94,6 +94,8 @@ struct BuildingType {
     int mill_extra_n = 0;
     bool mill_tended = false;         // M49: kolmila – brenningen må passes, ellers går halve batchen tapt
     bool pine = false;                // M49: tjærebrenneri – krever furuskog rundt
+    bool inn = false;                 // v1.06: gjestgiveri – reisende betaler for kost og losji
+    int min_rank = 0;                 // v1.06: først når bygda er blitt så stor (SettlementRank)
     bool healer = false;              // M51: urtebu – syke innen healer_reach blir raskere og mildere syke
     bool wolf_trap = false;           // M52: ulvegrav – verner dyr på beite innen wolf_trap_reach
     bool retire_house = false;        // M54: kårstue – bare for kårfolk

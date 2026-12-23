@@ -161,6 +161,11 @@ public:
     void set_village_market(int town, const godot::Ref<SotsSettlement>& village);
     godot::Array take_village_deals();
     void village_trade(int good, int n);
+    void answer_order(int id, bool accept);                 // M66: ja eller nei til et oppdrag i get_trade().orders
+    Dictionary get_rank() const;                            // M67: {rank, name, next, needs: [{what, have, need}], guests}
+    void debug_set_rank(int r);
+    void debug_set_money(double coins);
+    bool debug_offer_order();
     void set_trade_partner(int link);                       // indeks i get_trade().partners
     void debug_set_track(int x, int y, int level);
     void set_float_logs(int id, bool on);                   // M56: hogsten fløter tømmeret (kommando)

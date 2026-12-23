@@ -12,7 +12,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 62;  // v1.05: omveien hun kom; 61: M65: smia og kjøpmannens redskap; 60: M63: bygdestyreren og handelen med andre bygder
+constexpr uint32_t kSaveVersion = 63;  // v1.06: oppdrag og trinn; 62: v1.05: omveien hun kom; 61: M65: smia og kjøpmannens redskap; 60: M63: bygdestyreren og handelen med andre bygder
 // 58: M59: slutten og katastrofen
 // 57: v0.97: statistikken med mange tall; v0.99: handelen og det som er laget
 // 38: M46 mål og scenario
@@ -431,6 +431,12 @@ std::vector<uint8_t> Settlement::save(uint32_t as_version) const {
         w.u32(static_cast<uint32_t>(town_visits_.size()));
         for (const auto& [t, d] : town_visits_) { w.i32(t); w.i32(d); }
         w.u8(fine_tools_ ? 1 : 0); w.f32(shoe_wear_acc_);   // M65 (versjon 61)
+        put_list(w, orders_, [](ByteWriter& bw, const TownOrder& o) {   // v1.06 (versjon 63)
+            bw.i32(o.id); bw.i32(o.town); bw.u8(o.sea ? 1 : 0); bw.u8(o.accepted ? 1 : 0); bw.i32(gi(o.good));
+            bw.i32(o.amount); bw.i32(o.done); bw.i32(o.days); bw.i32(o.due); bw.f32(o.pay);
+        });
+        w.i32(next_order_); w.i32(orders_done_); w.u8(rank_); w.i32(inn_guests_year_); w.i32(inn_news_until_);
+        w.u64(order_rng_.raw_state()); w.u64(order_rng_.raw_inc());
         w.u8(steward_); w.u8(steward_profile_);   // M63 (versjon 60)
         w.u32(static_cast<uint32_t>(steward_failed_.size()));
         for (int d : steward_failed_) w.i32(d);
@@ -825,6 +831,21 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
         for (uint32_t k = 0; k < visits; ++k) { const int t = r.i32(); s->town_visits_[t] = r.i32(); }
     }
     if (version >= 61) { s->fine_tools_ = r.u8() != 0; s->shoe_wear_acc_ = r.f32(); }   // M65
+    if (version >= 63) {   // v1.06 (eldre lagringer: ingen oppdrag, og trinnene nås én om dagen)
+        s->orders_ = get_list<TownOrder>(r, [](ByteReader& br) {
+            TownOrder o;
+            o.id = br.i32(); o.town = br.i32(); o.sea = br.u8() != 0; o.accepted = br.u8() != 0;
+            const int g = br.i32();
+            if (g < 0 || g >= kGoodCount) br.fail();
+            else o.good = static_cast<Good>(g);
+            o.amount = br.i32(); o.done = br.i32(); o.days = br.i32(); o.due = br.i32(); o.pay = br.f32();
+            return o;
+        }, 34);
+        s->next_order_ = r.i32(); s->orders_done_ = r.i32(); s->rank_ = std::min<uint8_t>(r.u8(), kRankMarket);
+        s->inn_guests_year_ = r.i32(); s->inn_news_until_ = r.i32();
+        const uint64_t os = r.u64(), oi = r.u64();
+        s->order_rng_.set_raw(os, oi);
+    }
     if (version >= 60) {   // M63
         s->steward_ = r.u8(); s->steward_profile_ = r.u8();
         const uint32_t types_n = r.u32();
