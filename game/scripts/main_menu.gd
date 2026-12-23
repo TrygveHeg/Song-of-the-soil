@@ -29,6 +29,7 @@ var preview: TextureRect
 var preview_info: Label
 var another_button: Button          # nytt tilfeldig kart
 var advanced_button: Button
+var guide_check: CheckBox          # M64: innføringen av og på
 var villages_pick: OptionButton     # M63: andre bygder, styrt av PC-en
 const VILLAGE_COUNTS := [0, 4, 8, 12, 16]
 var advanced: VBoxContainer        # seed, kystlinje og øygruppe (lukket til spilleren åpner)
@@ -110,6 +111,12 @@ func _make_new_page() -> void:
 	ending_info.add_theme_font_size_override("font_size", 13)
 	left.add_child(ending_info)
 	_show_ending()
+	guide_check = CheckBox.new()   # M64
+	guide_check.text = "Tips for new players"
+	guide_check.tooltip_text = "Advice on what to build and think of in the first years. Can be turned off at any time."
+	guide_check.button_pressed = Guide.enabled()
+	guide_check.toggled.connect(func(on: bool): Guide.set_enabled(on))
+	left.add_child(guide_check)
 	left.add_child(HSeparator.new())
 	preview_info = Label.new()
 	preview_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

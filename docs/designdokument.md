@@ -411,12 +411,19 @@ Etter MVP:
     - På kartet vises navn, folketall og særpreg. Et besøk viser bygda i dalvisningen, men uten å kunne bygge eller gi ordre der.
     - **Handel:** bygdene er handelssteder på linje med tettstedene, men med ekte varer: de selger bare det de har til overs, og kjøper bare det de mangler. Det som handles, flyttes mellom lagrene.
     - Bygdene er grunnlagt null til tre år før spillerens. Dalen deres kan ikke bosettes av andre.
+54. **M64 – Innføring for nye spillere (ønske fra Trygve).** Et lite vindu, «First steps», gir ett råd om gangen mens man spiller. Ingenting er låst, og spillet stopper ikke.
+    - **De første stegene** følger det en bygd trenger for å overleve første vinter, i den rekkefølgen det haster: velg sted, tømmer, åker før såtida er over, ved, hus til alle, høy og fjøs, ved nok til vinteren, mat nok til neste høst, stein og grunnmur, plass på lager. Hvert steg sier hva man gjør, hvorfor, og hvor langt man er kommet.
+    - Et steg er ferdig når bygda faktisk har det, uansett hvordan spilleren kom dit. Den som bygger i en annen rekkefølge, blir ikke holdt igjen.
+    - **«Show me»** åpner riktig fane i byggelinja og velger bygget, så det bare er å merke tomta. «Skip» hopper over ett steg.
+    - **Råd når noe skjer første gang:** stokker på bakken fordi lagrene er fulle, folk uten hus når høsten kommer, bygg som forfaller, første snø, første død, og nabobygder å besøke. Hvert råd vises én gang.
+    - **Av og på:** avkrysning i «New game», knappen «Turn off tips» i vinduet, og avkrysning i pausemenyen. Valget huskes til neste spill. Fra fjerde år, og i datterbygder, vises det ikke.
 
 ## Regel for endringer
 
 Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før** de kodes, sammen med en kort begrunnelse. Nye ideer går til listen over parkerte ting, ikke rett inn i koden.
 
 ### Endringslogg
+- **v1.03 (M64, ønske fra Trygve):** innføring med råd i starten som kan slås av. Grunnen: spillet har blitt stort, og den første vinteren dreper bygda til den som ikke vet hva som haster. Bare visning; lagringsformatet er uendret.
 - **v1.02 (M63, ønske fra Trygve):** PC-styrte bygder med ekte simulering, bygdestyrer i kjernen, besøk og handel med dem. Folk tar ikke lenger lange omveier etter én stokk, og de spiser og tar med niste før lange turer (veiarbeidere inntil fem måltider): de sultet i hjel på veiarbeid langt ute. Grunnen: landet blir levende, og veiene og skipene får naboer å gå til. Lagringsformat 60.
 - **v1.01 (M60–M62, ønske fra Trygve):** stier der folk går, veier spilleren bygger, kløvsal og vogn til hesten, tettsteder med landeveier og dampskipsleder på kontinentet, og handel over land. Grunnen: veiene får et mål, innlandet får handel (før bare ved sjøen), og hesten får en rolle utenom åkeren. Lagringsformat 59.
 - **v0.2:** Kamera og tidsskala som i Songs of Syx. Navn, egenskaper, familie og gensystem lagt inn (ny pilar 4). Kontinent med tre regioner og skipstrafikk beskrevet.

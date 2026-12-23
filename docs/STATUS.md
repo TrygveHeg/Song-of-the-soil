@@ -5,7 +5,7 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 
 ## Hvor ting ligger
 - **Kode:** https://github.com/TrygveHeg/Song-of-the-soil (gren `main`)
-- **Design:** `docs/designdokument.md` (v1.02). Hovedkopien ligger i claude.ai-prosjektet.
+- **Design:** `docs/designdokument.md` (v1.03). Hovedkopien ligger i claude.ai-prosjektet.
 - **Python-prototype av kontinentgeneratoren:** `prototype/mapgen.py`
 - **Arbeidsliste:** `docs/PORTING.md`. **Kontekst for Claude Code:** `CLAUDE.md`
 
@@ -313,6 +313,10 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 - Lagringer med annen versjon avvises (ingen konvertering); kontinentkartets visning lagres ikke.
 - Balansen sjekkes med balansebot-en (v0.96): `godot --headless --path game --script res://tests/balance_bot.gd -- --seeds=42,7,2026 --years=12 --check=1` (24 bygder, tre seeds, exit 1 når kravene ikke holder); juster ellers etter spilling.
 - Plassholdergrafikk som gjenstår: hesjer, broer, voller og gravplassen tegnes fortsatt med `_draw`.
+
+## Innføring for nye spillere (M64, v1.03)
+- Vinduet «First steps» nede til høyre: 11 steg fra valg av sted til mer lagerplass, med framdrift, «Show me» og «Skip», og råd når noe skjer første gang.
+- Av og på i «New game», i vinduet («Turn off tips») og i pausemenyen; valget huskes. Vises til og med år 3, ikke i datterbygder eller på besøk.
 
 ## Andre bygder, styrt av PC-en (M63, v1.02)
 - **Bygdene:** 0, 4, 8 (standard), 12 eller 16, valgt under «Advanced map settings». De er ekte bosettinger uten dalvisning,

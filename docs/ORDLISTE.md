@@ -129,6 +129,7 @@ Eye colour (dark/fair/red hair, brown/blue eyes).
 | havneby / markedsbygd / administrasjonssted | harbour town / market village / administrative centre |
 | dampskip / dampskipsled | steamship / sea route |
 | bygdestyrer | headman |
+| innføring, råd | first steps, tips |
 | andre bygder (PC-styrte) | other settlements |
 | besøke | visit |
 | distriktslege / postkontor / sorenskriver / bank | doctor / post office / court / bank |

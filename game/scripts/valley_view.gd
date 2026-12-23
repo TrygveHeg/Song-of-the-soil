@@ -135,6 +135,9 @@ var _object_image: Image
 var _events: Array = []            # [{text, left}] siste hendelser, nyeste sist
 var _ending_seen := ""             # M59: slutten som alt er vist (siden kommer ikke igjen for den)
 var foreign := ""                  # M63: navnet på den PC-styrte bygda spilleren er på besøk i ("" = egen bygd)
+var daughter := false             # M64: datterbygd (ingen innføring der)
+var guide: Guide                   # M64: innføringen for nye spillere (guide.gd)
+var guide_check: CheckBox          # … av og på i pausemenyen
 var foreign_save := Callable()     # M63: på besøk lagres spillerens egne bygder (fra kartvisningen)
 var world_meta := {}               # {seed, options} fra kartvisningen, lagres med bygda
 var scenario := {}                 # M46: scenariet for den første bygda ({} = fri bygd)
@@ -561,6 +564,7 @@ func found_daughter_at(tile: Vector2i, mother: SotsSettlement) -> bool:
 	if not s.found_daughter(valley, tile.x, tile.y, PeopleData.load_all(), int(valley.get_info()["seed"]), mother):
 		status.text = "Cannot found a daughter settlement here: too little connected land, or too few people in the mother settlement."
 		return false
+	daughter = true
 	_begin(s)
 	status.text = "The daughter settlement was founded at (%d, %d)." % [s.get_origin().x, s.get_origin().y]
 	return true
@@ -669,6 +673,7 @@ func show_pause_menu(on: bool) -> void:
 	pause_panel.visible = on
 	load_list.visible = false
 	pause_note.text = ""
+	guide_check.set_pressed_no_signal(Guide.enabled())
 	$UI/Pause/VBox/Save.disabled = settlement == null
 	if on:
 		_speed_before_pause = speed
@@ -1270,6 +1275,15 @@ func _make_windows() -> void:
 		show_ending("closed"))
 	$UI/Pause/VBox.add_child(end_here)
 	$UI/Pause/VBox.move_child(end_here, $UI/Pause/VBox/MainMenu.get_index() + 1)
+	guide = Guide.create(self)   # M64
+	$UI.add_child(guide)
+	$UI.move_child(guide, 0)     # under de andre vinduene
+	UiDrag.make_draggable(guide)
+	guide_check = CheckBox.new()
+	guide_check.text = "Show tips for new players"
+	guide_check.toggled.connect(func(on: bool): guide.turn(on))
+	$UI/Pause/VBox.add_child(guide_check)
+	$UI/Pause/VBox.move_child(guide_check, $UI/Pause/VBox/MainMenu.get_index())
 	_dock_left(life_panel)
 	UiDrag.make_draggable(life_panel)
 
@@ -2256,6 +2270,11 @@ func _process(delta: float) -> void:
 	if dir != Vector2.ZERO:
 		camera.position += dir.normalized() * 800.0 * delta / camera.zoom.x
 	_update_edge_buttons()
+	if settlement == null:   # M64: rådet om hvor man bør slå seg ned
+		_info_timer += delta
+		if _info_timer > 0.25:
+			_info_timer = 0.0
+			guide.refresh()
 	if settlement != null:
 		advance(delta)
 		_autosave()
@@ -2279,6 +2298,7 @@ func _process(delta: float) -> void:
 			road_tool.refresh()   # M61: planen
 			_refresh_market_exit()
 			refresh_buildings()
+			guide.refresh()   # M64
 			_check_explored()
 			if trade_panel != null and trade_panel.visible:   # M39: lager og priser endrer seg
 				show_trade(true)
