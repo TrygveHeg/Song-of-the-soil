@@ -985,6 +985,18 @@ void Settlement::update_idle(int id) {
             a.job = Job{};
             set_idle(a);
             if (needs_[id].warmth < p_.warm_up_done - 0.05f) job_warm_up(id);
+        } else if (a.carry == 0 && trip_too_hungry(id)) {   // M63: spis først og ta med niste, ellers er det for langt
+            const JobKind k = a.job.kind;
+            const int target = a.job.target, meals = k == JobKind::BuildRoad ? p_.pack_meals_road : p_.pack_meals;
+            release_job(a);
+            a.job = Job{};
+            set_idle(a);
+            if (needs_[id].hunger < p_.eat_early_min && needs_[id].packed >= meals) {
+                if (target >= 0 && (k == JobKind::BuildRoad || k == JobKind::Fell || k == JobKind::PickupGround))
+                    unreachable_tiles_[target] = tick_ + p_.unreachable_ticks;
+            } else if (job_eat(id)) {
+                a.job.amount = meals;
+            }
         }
         return;
     }
@@ -1069,6 +1081,36 @@ void Settlement::count_carry() {
     }
 }
 
+// M63: treet eller stokken er nær i luftlinje, men på andre siden av elva: en stokk er ikke verdt en lang omvei (folk frøs og
+// sultet på slike turer om vinteren). Gjelder bare på vei ut fra arbeidsplassen eller bygda, aldri på vei tilbake.
+bool Settlement::long_detour(int id, int path_tiles) const {
+    if (path_tiles <= p_.detour_min) return false;
+    const Agent& a = agents_[id];
+    const Job& j = a.job;
+    const bool log = j.kind == JobKind::FetchTimber && j.stage == 0 && j.building < 0;
+    if ((j.kind != JobKind::Fell && j.kind != JobKind::PickupGround && !log) || j.target < 0) return false;
+    const int tx = j.target % cost_.w, ty = j.target / cost_.w;
+    float cx = static_cast<float>(ox_), cy = static_cast<float>(oy_);
+    if (workplace_[id] >= 0) {
+        const Building& b = buildings_[workplace_[id]];
+        cx = b.x + b.w * 0.5f;
+        cy = b.y + b.h * 0.5f;
+    }
+    auto dist = [](float x0, float y0, float x1, float y1) { return std::max(std::fabs(x1 - x0), std::fabs(y1 - y0)); };
+    if (dist(a.x, a.y, cx, cy) > dist(tx + 0.5f, ty + 0.5f, cx, cy)) return false;
+    return path_tiles > p_.detour_factor * std::max(5.f, dist(a.x, a.y, tx + 0.5f, ty + 0.5f));
+}
+
+// Naboene til treet ligger på samme side av elva: merk dem også, så de ikke prøves ett og ett
+void Settlement::skip_detour(int tile) {
+    const int tx = tile % cost_.w, ty = tile / cost_.w;
+    for (int y = std::max(0, ty - 6); y <= std::min(cost_.h - 1, ty + 6); ++y)
+        for (int x = std::max(0, tx - 6); x <= std::min(cost_.w - 1, tx + 6); ++x) {
+            const int i = y * cost_.w + x;
+            if (is_tree(objects_[i]) || ground_.count(i)) unreachable_tiles_[i] = tick_ + p_.unreachable_ticks;
+        }
+}
+
 void Settlement::process_paths() {
     int budget = p_.path_budget;
     while (budget > 0) {
@@ -1097,7 +1139,10 @@ void Settlement::process_paths() {
         if (st == Pathfinder::Status::Running) return;  // fortsetter neste tick
         int id = active_search_;
         active_search_ = -1;
-        if (st == Pathfinder::Status::Found && pf_->path().size() > 1) {
+        if (st == Pathfinder::Status::Found && long_detour(id, static_cast<int>(pf_->path().size()))) {   // M63
+            skip_detour(a.job.target);
+            job_failed(id);
+        } else if (st == Pathfinder::Status::Found && pf_->path().size() > 1) {
             a.path = pf_->path();
             a.path_i = 1;
             a.state = AgentState::Walking;
@@ -1129,6 +1174,7 @@ void Settlement::apply_command(const Command& c) {
             if (c.a >= 0 && c.a < static_cast<int>(v_->links.size()))
                 (v_->links[c.a].sea ? partner_sea_ : partner_land_) = v_->links[c.a].town;
             return;
+        case CommandKind::SetSteward: set_steward(c.a); return;        // M63
         case CommandKind::SetPolicy: set_policy(c.a); return;           // M40
         case CommandKind::SetHorseOrder: horse_order_ = std::clamp(c.a, 0, 20); return;   // M42
         case CommandKind::Refit: refit(c.a, c.b); return;   // v0.86
@@ -1286,6 +1332,12 @@ uint64_t Settlement::state_hash() const {
     for (const auto& [i, t] : road_plan_) { mix(&i, sizeof i); mix(&t, sizeof t); }   // M61
     mix(&partner_land_, sizeof partner_land_); mix(&partner_sea_, sizeof partner_sea_);   // M62
     mix(&market_next_, sizeof market_next_);
+    mix(&steward_, sizeof steward_); mix(&steward_profile_, sizeof steward_profile_);   // M63
+    for (int d : steward_failed_) mix(&d, sizeof d);
+    for (const auto& [t, m] : village_markets_) {
+        mix(&t, sizeof t); mix(&m.alive, sizeof m.alive); mix(&m.wants, sizeof m.wants); mix(&m.makes, sizeof m.makes);
+        mix(m.stock.data(), sizeof m.stock); mix(m.demand.data(), sizeof m.demand);
+    }
     for (const auto& [i, t] : town_visits_) { mix(&i, sizeof i); mix(&t, sizeof t); }
     mix(&tool_wear_acc_, sizeof tool_wear_acc_);
     mix(&clothes_on_, sizeof clothes_on_);   // M30

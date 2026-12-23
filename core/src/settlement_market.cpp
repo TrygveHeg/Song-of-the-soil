@@ -12,9 +12,10 @@ int Settlement::trade_partner(bool sea) const {
     const int want = sea ? partner_sea_ : partner_land_;
     int first = -1;
     for (size_t i = 0; i < v_->links.size(); ++i) {
-        if (v_->links[i].sea != sea) continue;
+        if (v_->links[i].sea != sea || !link_open(v_->links[i])) continue;
         if (v_->links[i].town == want) return static_cast<int>(i);
-        if (first < 0) first = static_cast<int>(i);
+        const bool village = v_->links[i].info.kind == kTownSettlement;
+        if (first < 0 || (!village && v_->links[first].info.kind == kTownSettlement)) first = static_cast<int>(i);   // M63: helst et tettsted
     }
     return first;
 }
@@ -46,7 +47,7 @@ const TownLink* Settlement::price_link() const {
 float Settlement::town_price(Good g, bool selling, const TownLink* l) const {
     if (!l) return 1.f;
     const uint32_t b = 1u << gi(g);
-    float f = (l->info.wants & b) ? p_.town_wants : (l->info.makes & b) ? p_.town_makes : 1.f;
+    float f = (link_wants(*l) & b) ? p_.town_wants : (link_makes(*l) & b) ? p_.town_makes : 1.f;
     if (selling && (l->info.services & kServiceBank)) f *= p_.bank_bonus;
     return f;
 }

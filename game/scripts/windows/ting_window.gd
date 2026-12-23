@@ -19,6 +19,7 @@ const HOLIDAY_HELP := [
 var policy_buttons: Array = []
 var holiday_checks: Array = []   # jul, sankthans, slåttegilde
 var heir_button: Button
+var steward_check: CheckBox   # M63: bygdestyreren tar seg av bygda
 var _text: Label
 
 
@@ -53,6 +54,12 @@ static func create(owner_view: Node) -> TingWindow:
 	w.heir_button.tooltip_text = "Who inherits the farm: the eldest child, or (by old custom) the eldest son, if there is one."
 	w.heir_button.pressed.connect(func(): w.set_heir_rule(1 - w.settlement().get_heir_rule()) if w.settlement() != null else null)
 	box.add_child(w.heir_button)
+	w.steward_check = CheckBox.new()
+	w.steward_check.text = "Let a headman run the settlement"
+	w.steward_check.focus_mode = Control.FOCUS_NONE
+	w.steward_check.tooltip_text = "The headman builds what the settlement needs, sends people to work, sets priorities and lays the road to the nearest town. You can still give orders. Trade is left to you."
+	w.steward_check.toggled.connect(func(on: bool): w.set_steward(on))
+	box.add_child(w.steward_check)
 	w._text = wrap_label()
 	w._text.custom_minimum_size = Vector2(480, 0)
 	box.add_child(w._text)
@@ -87,6 +94,7 @@ func refresh() -> void:
 	_text.text = ting_text(pol, int(s.get_calendar()["day"]))
 	show_choice(policy_buttons, int(pol["policy"]))
 	heir_button.text = heir_rule_text(s.get_heir_rule())
+	steward_check.set_pressed_no_signal(s.get_steward() != 0)
 	var hol_on := int(s.get_holidays().get("on", 7))
 	for i in holiday_checks.size():
 		holiday_checks[i].set_pressed_no_signal((hol_on & (1 << i)) != 0)
@@ -99,6 +107,12 @@ func set_holiday(bit: int, on: bool) -> void:
 		return
 	var bits := int(s.get_holidays().get("on", 7))
 	s.set_holidays_on((bits | bit) if on else (bits & ~bit))
+
+
+## M63: bygdestyreren av eller på (kommando, gjelder fra neste tick)
+func set_steward(on: bool) -> void:
+	if settlement() != null:
+		settlement().set_steward(1 if on else 0)
 
 
 ## M54: arveregelen (0 eldste barn, 1 eldste sønn)

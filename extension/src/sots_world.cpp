@@ -124,6 +124,7 @@ void SotsWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_value", "name", "x", "y"), &SotsWorld::get_value);
     ClassDB::bind_method(D_METHOD("get_stats"), &SotsWorld::get_stats);
     ClassDB::bind_method(D_METHOD("get_fish_features"), &SotsWorld::get_fish_features);
+    ClassDB::bind_method(D_METHOD("place_villages", "count"), &SotsWorld::place_villages);   // M63
     ClassDB::bind_method(D_METHOD("get_towns"), &SotsWorld::get_towns);   // M62
     ClassDB::bind_method(D_METHOD("get_roads"), &SotsWorld::get_roads);
     ClassDB::bind_method(D_METHOD("get_sea_lanes"), &SotsWorld::get_sea_lanes);
@@ -152,6 +153,7 @@ void SotsWorld::generate(int64_t seed, const Dictionary& options) {
     }
     world_ = sots::generate(p);
     generated_ = true;
+    place_villages(options.get("villages", 0));   // M63
 }
 
 Dictionary SotsWorld::get_info() const {
@@ -281,6 +283,8 @@ Array SotsWorld::get_fish_features() const {
     }
     return a;
 }
+
+void SotsWorld::place_villages(int count) { if (generated_) sots::place_villages(world_, std::clamp(count, 0, 24)); }
 
 Array SotsWorld::get_towns() const {
     Array a;

@@ -157,6 +157,13 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("remove_road", "x", "y", "w", "h"), &SotsSettlement::remove_road);
     ClassDB::bind_method(D_METHOD("get_road_plan"), &SotsSettlement::get_road_plan);
     ClassDB::bind_method(D_METHOD("get_vehicles"), &SotsSettlement::get_vehicles);
+    ClassDB::bind_method(D_METHOD("found_village", "valley", "data", "seed"), &SotsSettlement::found_village);   // M63
+    ClassDB::bind_method(D_METHOD("set_steward", "mode"), &SotsSettlement::set_steward);
+    ClassDB::bind_method(D_METHOD("get_steward"), &SotsSettlement::get_steward);
+    ClassDB::bind_method(D_METHOD("get_village_summary"), &SotsSettlement::get_village_summary);
+    ClassDB::bind_method(D_METHOD("set_village_market", "town", "village"), &SotsSettlement::set_village_market);
+    ClassDB::bind_method(D_METHOD("take_village_deals"), &SotsSettlement::take_village_deals);
+    ClassDB::bind_method(D_METHOD("village_trade", "good", "n"), &SotsSettlement::village_trade);
     ClassDB::bind_method(D_METHOD("get_market_exit"), &SotsSettlement::get_market_exit);   // M62
     ClassDB::bind_method(D_METHOD("set_trade_partner", "link"), &SotsSettlement::set_trade_partner);   // M62
     ClassDB::bind_method(D_METHOD("debug_set_track", "x", "y", "level"), &SotsSettlement::debug_set_track);
@@ -204,6 +211,65 @@ bool SotsSettlement::start(const Ref<SotsValley>& valley, int x, int y, const Di
     if (data.has("ending")) set_ending_mode(String(data["ending"]));   // M59
     apply_goals(data);
     return true;
+}
+
+// M63: PC-styrt bygd: grunnlegges på det beste stedet i dalen og styres av bygdestyreren. Kan kjøres i en egen tråd
+bool SotsSettlement::found_village(const Ref<SotsValley>& valley, const Dictionary& data, int64_t seed) {
+    ERR_FAIL_COND_V_MSG(valley.is_null(), false, "SotsSettlement: mangler dal");
+    sots::PeopleData pd;
+    std::vector<sots::BuildingType> types;
+    std::vector<sots::GoodType> goods;
+    if (!parse_data(data, pd, types, goods)) return false;
+    const auto origins = sots::village_origins(*valley->get_shared());
+    for (size_t i = 0; i < origins.size() && i < 25; ++i) {
+        auto sim = std::make_unique<sots::Settlement>(valley->get_shared(), pd, types, static_cast<uint64_t>(seed), sots::SettlementParams(), goods);
+        if (!sim->start(origins[i].first, origins[i].second)) continue;
+        sim->set_steward(sots::kStewardVillage);
+        sim_ = std::move(sim);
+        return true;
+    }
+    return false;
+}
+
+void SotsSettlement::set_steward(int mode) { if (ready()) sim_->command_set_steward(mode); }
+int SotsSettlement::get_steward() const { return ready() ? sim_->steward() : 0; }
+
+Dictionary SotsSettlement::get_village_summary() const {
+    Dictionary d;
+    if (!ready()) return d;
+    const sots::Overview o = sim_->overview();
+    d["people"] = sim_->alive_count();
+    d["year"] = sim_->calendar().year + 1;
+    d["profile"] = String::utf8(sots::steward_profile_name(sim_->steward_profile()));
+    d["houses"] = o.houses;
+    d["food_days"] = o.food_days;
+    d["firewood_days"] = o.firewood_days;
+    const sots::VillageMarket m = sim_->market_state();
+    PackedStringArray wants, makes;
+    for (int g = 0; g < sots::kGoodCount; ++g) {
+        if (m.wants >> g & 1) wants.push_back(gstr(sim_->goods()[g].name));
+        if (m.makes >> g & 1) makes.push_back(gstr(sim_->goods()[g].name));
+    }
+    d["wants"] = wants;
+    d["makes"] = makes;
+    return d;
+}
+
+void SotsSettlement::set_village_market(int town, const Ref<SotsSettlement>& village) {
+    if (!ready()) return;
+    const auto& links = sim_->town_links();   // bare bygdene denne har vei eller skipslei til
+    if (std::none_of(links.begin(), links.end(), [&](const sots::TownLink& l) { return l.town == town; })) return;
+    sim_->set_village_market(town, village.is_valid() && village->ready() ? village->sim_->market_state() : sots::VillageMarket());
+}
+
+Array SotsSettlement::take_village_deals() {   // [Vector3i(tettsted, vare, antall)]
+    Array a;
+    if (ready()) for (const sots::VillageDeal& q : sim_->take_village_deals()) a.push_back(Vector3i(q.town, sots::gi(q.good), q.n));
+    return a;
+}
+
+void SotsSettlement::village_trade(int good, int n) {
+    if (ready() && good >= 0 && good < sots::kGoodCount) sim_->village_trade(static_cast<sots::Good>(good), n);
 }
 
 // M46: scenariet (data["scenario"]): antall nybyggere, startvarer, kyr og det første året
@@ -495,7 +561,11 @@ Dictionary SotsSettlement::get_trade() const {
     Array partners;
     for (size_t i = 0; i < sim_->town_links().size(); ++i) {
         const sots::TownLink& l = sim_->town_links()[i];
-        Dictionary r = town_dict(l.info);
+        if (!sim_->link_open(l)) continue;   // M63: bygda er ikke grunnlagt, eller er forlatt
+        sots::Town info = l.info;
+        info.wants = sim_->link_wants(l);
+        info.makes = sim_->link_makes(l);
+        Dictionary r = town_dict(info);
         r["index"] = static_cast<int64_t>(i);
         r["sea"] = l.sea;
         r["road"] = l.road;
@@ -534,8 +604,8 @@ Dictionary SotsSettlement::get_trade() const {
         r["value"] = sim_->goods()[k].value;
         r["sell"] = sim_->trade_sell_price(g, link);
         r["buy"] = sim_->trade_buy_price(g, link);
-        r["wanted"] = link && (link->info.wants >> k & 1);   // M62
-        r["plenty"] = link && (link->info.makes >> k & 1);
+        r["wanted"] = link && (sim_->link_wants(*link) >> k & 1);   // M62
+        r["plenty"] = link && (sim_->link_makes(*link) >> k & 1);
         r["sold_total"] = sim_->trade_sold(g);       // v0.99: fra grunnleggelsen
         r["bought_total"] = sim_->trade_bought(g);
         r["made_total"] = sim_->made(g);

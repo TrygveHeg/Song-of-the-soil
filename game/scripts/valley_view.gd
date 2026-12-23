@@ -134,6 +134,8 @@ var market_town := ""
 var _object_image: Image
 var _events: Array = []            # [{text, left}] siste hendelser, nyeste sist
 var _ending_seen := ""             # M59: slutten som alt er vist (siden kommer ikke igjen for den)
+var foreign := ""                  # M63: navnet på den PC-styrte bygda spilleren er på besøk i ("" = egen bygd)
+var foreign_save := Callable()     # M63: på besøk lagres spillerens egne bygder (fra kartvisningen)
 var world_meta := {}               # {seed, options} fra kartvisningen, lagres med bygda
 var scenario := {}                 # M46: scenariet for den første bygda ({} = fri bygd)
 var ending := ""                   # M59: slutten spilleren valgte (endless/goals/line/years; "" = endeløs)
@@ -254,7 +256,9 @@ func cell() -> Vector2i:
 
 ## Til kontinentkartet: en levende bygd holdes i gang (skjult og stoppet), ellers lukkes dalen
 func leave_to_map() -> void:
-	if settlement != null and not settlement.is_game_over():
+	if foreign != "":   # M63: bare dalvisningen lukkes
+		closed.emit()
+	elif settlement != null and not settlement.is_game_over():
 		to_map.emit()
 	else:
 		confirm_leave(func(): closed.emit())
@@ -580,6 +584,35 @@ func background_step(n: int) -> void:
 	_collect_events()
 
 
+## M63: på besøk i en PC-styrt bygd: man ser alt, men bestemmer ikke noe
+func visit(s: SotsSettlement, village: String) -> void:
+	foreign = village
+	_begin(s)
+	s.take_events()
+	s.take_object_changes()
+	_autosaved_year = int(s.get_calendar()["year"])
+	_saved_tick = s.get_tick()
+	build_bar.visible = false
+	for w in [priority_panel, trade_panel, ting_panel, goals_panel]:
+		w.visible = false
+	windows_row2.visible = false
+	$UI/Pause/VBox/EndHere.visible = false
+	for c in $UI/Building/VBox/Actions.get_children():
+		if c != graves_button:
+			c.visible = false
+	camera.position = Vector2(s.get_origin())
+	camera.zoom = Vector2(6, 6)
+	_update_object_detail()
+	status.text = "Visiting %s – its headman gives the orders." % village
+
+
+## M63: beskjed om noe utenfor dalen (varsellinja og hendelsesloggen)
+func add_news(text: String) -> void:
+	_events.append({"text": text, "left": EVENT_SECONDS})
+	var cal := settlement.get_calendar()
+	event_log.append({"date": "Year %d, %s day %d" % [cal["year"] + 1, cal["season"], cal["season_day"] + 1], "text": text, "faces": []})
+
+
 ## Laster en lagret bosetting i denne dalen. false (og last_load_error) om bytene ikke passer;
 ## bygda som eventuelt går, beholdes da.
 func load_settlement(bytes: PackedByteArray) -> bool:
@@ -604,6 +637,9 @@ func save_now(path := "") -> String:
 		return ""
 	if path == "":
 		path = SaveGame.new_path()
+	if foreign != "":   # M63
+		_saved_tick = settlement.get_tick()
+		return foreign_save.call(path) if foreign_save.is_valid() else ""
 	var i := valley.get_info()
 	var info := {
 		"seed": world_meta.get("seed", 0), "options": world_meta.get("options", {}),
@@ -675,7 +711,8 @@ func _show_load_list() -> void:
 func _begin(s: SotsSettlement) -> void:
 	settlement = s
 	_ending_seen = ""   # M59
-	settlement.set_neighbour_dirs(neighbour_mask())   # M37: utforskeren kan dra dit
+	if foreign == "":
+		settlement.set_neighbour_dirs(neighbour_mask())   # M37: utforskeren kan dra dit
 	settled.emit()   # M38
 	_explored_share = -1.0
 	_settle_mode = false
@@ -1190,7 +1227,7 @@ func _follow_portrait() -> void:
 
 
 func show_priorities(on: bool) -> void:
-	priority_panel.set_open(on)
+	priority_panel.set_open(on and foreign == "")
 
 
 ## Vinduene (scripts/windows/) og knappene som åpner dem: «Events» i første rad, resten i rad to (M39)
@@ -1284,15 +1321,15 @@ func show_book(on: bool) -> void:
 
 
 func show_goals(on: bool) -> void:
-	goals_panel.set_open(on)
+	goals_panel.set_open(on and foreign == "")
 
 
 func show_ting(on: bool) -> void:
-	ting_panel.set_open(on)
+	ting_panel.set_open(on and foreign == "")
 
 
 func show_trade(on: bool) -> void:
-	trade_panel.set_open(on)
+	trade_panel.set_open(on and foreign == "")
 
 
 const TREES_LOW := 40   # v0.94: «running out» i byggvinduet til tømmerhogsten
@@ -1388,7 +1425,7 @@ func show_game_over() -> void:
 
 ## M59: slutten spilleren valgte er nådd, eller bygda er borte: ettermælet vises én gang per slutt
 func _check_ending() -> void:
-	if settlement == null:
+	if settlement == null or foreign != "":
 		return
 	var st := String(settlement.get_ending().get("state", "none"))
 	if st == "none" or st == _ending_seen:
@@ -1572,6 +1609,10 @@ func _update_building_panel() -> void:
 	$UI/Building/VBox/Actions/WorkersLabel.visible = workers_row.visible
 	$UI/Building/VBox/Actions/Workers/Count.text = "%d working, %d wanted (of %d)" % [b["workers"].size(),
 		b["workers_wanted"], b["slots"]]
+	if foreign != "":   # M63: på besøk
+		for c in $UI/Building/VBox/Actions.get_children():
+			if c != graves_button:
+				c.visible = false
 
 
 func _change_workers(d: int) -> void:

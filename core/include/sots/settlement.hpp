@@ -113,6 +113,18 @@ struct Agent {
 
 struct Calendar { int day; int year; };
 
+// M63: bygdestyreren og handelen mellom bygder (settlement_steward.cpp)
+enum StewardMode : uint8_t { kStewardOff = 0, kStewardPlayer = 1 /* spillerens bygd: alt unntatt handelen */, kStewardVillage = 2 };
+enum StewardProfile : uint8_t { kProfileFarming = 0, kProfileFishing = 1, kProfileForestry = 2, kProfileLivestock = 3 };
+const char* steward_profile_name(int p);
+std::vector<std::pair<int, int>> village_origins(const Valley& v);   // steder å grunnlegge en bygd, best først
+struct VillageMarket {   // hva en annen bygd selger (stock) og vil ha (demand); wants/makes som for Town
+    bool alive = false;
+    uint32_t wants = 0, makes = 0;
+    std::array<int32_t, kGoodCount> stock{}, demand{};
+};
+struct VillageDeal { int town = -1; Good good = Good::Timber; int n = 0; };   // n > 0 solgt til bygda, < 0 kjøpt der
+
 // M7: bygdeoversikt. *_days = -1 når forbruket er 0.
 struct Overview {
     int adults = 0, children = 0, elders = 0, houses = 0, beds = 0, beds_used = 0, homeless = 0;
@@ -521,6 +533,9 @@ struct SettlementParams {
     float road_cost = 0.5f;                 // kostnad per rute på vei (dobbel gangfart)
     int road_ticks = 30, road_tree_ticks = 40, road_bog_ticks = 30;   // arbeid per rute, og i tillegg for tre og myr
     int road_max = 600;                     // største avstand i én trasé
+    int steward_every = 4;              // M63: bygdestyreren ser over bygda så ofte (dager)
+    float steward_risk = 0.15f;         // hus og fjøs legges ikke der faren er større
+    int steward_road_step = 30;         // ruter vei som bestilles om gangen mot dalkanten
     int road_snap = 6;                  // M61: ende på et bygg eller vann: så langt unna letes det etter en ledig rute
     int cart_carry = 5, pack_carry = 2;     // bæring ganges med dette
     int cart_reach = 5;                     // veien må gå så nær der det hentes og leveres
@@ -657,6 +672,8 @@ struct SettlementParams {
     float manure_per_cow_day = 0.25f, manure_bonus = 0.3f;
     int manure_capacity = 200, manure_tiles = 4, manure_last_day = 120, manure_carry = 5;
     int fell_base = 60, fell_per_size = 8, assign_interval = 20;
+    int detour_min = 45;            // M63: omveier etter tømmer: kortere stier enn dette går alltid
+    float detour_factor = 3.f;      // … ellers høyst så mange ganger luftlinja
     int unreachable_ticks = 2000, job_max_expansions = 100000, start_store_search = 30;
     float start_store_max_risk = 0.02f;
     float chop_ground_reach = 60.f;        // v0.97: vedskjulet henter stokker fra bakken så langt unna når lagrene er tomme   // v0.96: startlageret legges helst der ingen naturfare når det
@@ -670,6 +687,8 @@ struct SettlementParams {
     // v0.93: niste. Den som spiser ved et lager, tar med mat til én gang til (utforskeren til to) når det er minst ett
     // måltid per innbygger igjen, og spiser den der hun er når sulten når pack_eat_at
     int pack_meals = 1, pack_meals_explorer = 2;
+    int pack_meals_road = 5;         // M63: veiarbeidere langt ute
+    float trip_food_min = 40.f;      // M63: så lange turer (ruter) krever at maten rekker fram og tilbake (0 = av)
     float pack_eat_at = 0.85f;
     // v0.93: langt fra maten går hun for å spise når sulten + hjemveien (rett linje / eat_far_tiles_per_day dager) når
     // eat_far_margin (nista legger til pack_eat_at hver), men aldri før eat_early_min. 0 ruter per dag = av
@@ -828,6 +847,19 @@ public:
     int vehicles_in_use(uint8_t vehicle) const;
     int horses_free() const;
     void debug_set_track(int x, int y, int level);
+    // M63: bygdestyreren og handelen med andre bygder (settlement_steward.cpp)
+    void set_steward(int mode);
+    void command_set_steward(int mode) { commands_.push_back({CommandKind::SetSteward, mode, 0, 0}); }
+    int steward() const { return steward_; }
+    int steward_profile() const { return steward_profile_; }
+    void steward_plan();                               // (public for testene)
+    VillageMarket market_state() const;                // denne bygda som handelspartner
+    void set_village_market(int town, const VillageMarket& m) { village_markets_[town] = m; }
+    std::vector<VillageDeal> take_village_deals();
+    void village_trade(Good g, int n);                 // den andre siden: varer inn (> 0) eller ut (< 0)
+    bool link_open(const TownLink& l) const;           // bygda der finnes og lever (tettsteder alltid)
+    uint32_t link_wants(const TownLink& l) const;
+    uint32_t link_makes(const TownLink& l) const;
     // M62: handel over land (settlement_market.cpp)
     const std::vector<TownLink>& town_links() const { return v_->links; }
     int trade_partner(bool sea) const;                 // indeks i town_links, -1 = ingen
@@ -1286,7 +1318,7 @@ private:
                                        Refit /* v0.86: a = bygg, b = valg */, CancelRefit /* v0.86: a = bygg */,
                                        SetFloat /* M56: a = bygg, b = på */,
                                        BuildRoad /* M61: tiles */, RemoveRoad /* M61: a, b, c, d = x, y, w, h */,
-                                       SetPartner /* M62: a = indeks i town_links */ };
+                                       SetPartner /* M62: a = indeks i town_links */, SetSteward /* M63: a = StewardMode */ };
     void tread(int tile);                             // M60: et steg på ruta
     void set_track(int tile, uint8_t level);
     void lower_min_cost();
@@ -1366,7 +1398,9 @@ private:
     // Behov (settlement_needs.cpp)
     void update_needs();                              // hvert tick før agentene, i id-rekkefølge
     bool needs_urgent(int id) const;                  // sulten med mat tilgjengelig, eller kald med varmt hus
-    void pack_meal(int id, Building& st);             // v0.93: niste fra lageret hun nettopp spiste ved
+    bool job_eat(int id);
+    bool trip_too_hungry(int id) const;               // M63
+    void pack_meal(int id, Building& st, int meals = 0);             // v0.93: niste fra lageret hun nettopp spiste ved
     float eat_threshold(int id, int store) const;     // v0.93: sulten hun går for å spise ved, etter avstanden til lageret
     bool time_to_eat(int id, bool poll = false) const;   // v0.93: sulten nok til å gå til lageret nå
     float warmth_loss_per_day(int id) const;          // v0.94: varmetap ute per dag, full vinterkulde fra dag 180
@@ -1461,6 +1495,8 @@ public:
 private:
     bool job_labourer(int id, bool only_high);                        // arbeidsfolk: bære til tomt → bygge → rydde → stokker til lager
     bool site_open(const Building& b) const;
+    bool long_detour(int id, int path_tiles) const;   // M63
+    void skip_detour(int tile);
     void mark_unreachable(int building);              // «Kan ikke nås» i unreachable_ticks          // byggetomt som ikke er merket utilgjengelig
     bool site_has_trees(const Building& b) const;
     // Nærmeste framkommelige rute inntil bygget (lager: på bygget) fra (x, y), i område region
@@ -1595,6 +1631,20 @@ private:
     int32_t partner_land_ = -1, partner_sea_ = -1;   // tettstedet (TownLink::town), -1 = det nærmeste
     int32_t market_next_ = 0;             // dagnummer for neste tur
     std::map<int, int32_t> town_visits_;  // tettsted → dagnummer sist handlet
+    // M63 (lagres; styringen hashes)
+    uint8_t steward_ = kStewardOff, steward_profile_ = kProfileFarming;
+    std::vector<int32_t> steward_failed_;            // per byggtype: dagen det ikke var plass
+    std::map<int, VillageMarket> village_markets_;   // tettsted (indeks i World::towns) → bygda der
+    std::vector<VillageDeal> village_deals_;         // handel som ikke er ført over ennå
+    int find_profile() const;
+    void steward_day();
+    bool steward_reach(int x, int y, int w, int h) const;
+    bool steward_site(int type, int w, int h, const int* planned, int n_planned, std::array<int, 4>& at) const;
+    void steward_staff(const Overview& ov, const Goods& stock, int day);
+    void steward_road(bool busy);
+    void steward_trade();
+    const VillageMarket* village_market(const TownLink& l) const;
+    void note_deal(const TownLink* l, Good g, int n);
     int winter_days_ = -1;           // M46: dager med mat og ved på vinterdagen (bare under goals_day)
     void init_hazards();
     void init_explored();                             // M22: nærområdet kjent, resten ukjent

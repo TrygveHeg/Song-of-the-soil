@@ -5,7 +5,7 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 
 ## Hvor ting ligger
 - **Kode:** https://github.com/TrygveHeg/Song-of-the-soil (gren `main`)
-- **Design:** `docs/designdokument.md` (v1.01). Hovedkopien ligger i claude.ai-prosjektet.
+- **Design:** `docs/designdokument.md` (v1.02). Hovedkopien ligger i claude.ai-prosjektet.
 - **Python-prototype av kontinentgeneratoren:** `prototype/mapgen.py`
 - **Arbeidsliste:** `docs/PORTING.md`. **Kontekst for Claude Code:** `CLAUDE.md`
 
@@ -313,6 +313,17 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 - Lagringer med annen versjon avvises (ingen konvertering); kontinentkartets visning lagres ikke.
 - Balansen sjekkes med balansebot-en (v0.96): `godot --headless --path game --script res://tests/balance_bot.gd -- --seeds=42,7,2026 --years=12 --check=1` (24 bygder, tre seeds, exit 1 når kravene ikke holder); juster ellers etter spilling.
 - Plassholdergrafikk som gjenstår: hesjer, broer, voller og gravplassen tegnes fortsatt med `_draw`.
+
+## Andre bygder, styrt av PC-en (M63, v1.02)
+- **Bygdene:** 0, 4, 8 (standard), 12 eller 16, valgt under «Advanced map settings». De er ekte bosettinger uten dalvisning,
+  regnes ut i flere tråder og grunnlegges når spilleren grunnlegger sin første bygd (0–3 år gamle da).
+- **Bygdestyreren** (`settlement_steward.cpp`) bygger, bemanner, prioriterer, legger vei og handler. Kan slås på i egne bygder i tinget.
+- **Kartet:** grønne markører med folketall, panel med hvordan det går, og «Visit». På besøk ser man alt, men kan ikke gi ordre.
+- **Handel:** bygdene kjøper det de mangler og selger det de har til overs; varene flyttes på ordentlig.
+- **Målt (i5-11600K):** 16 bygder: 0,5 ms per tick til sammen, 11 s å grunnlegge, 3,2 GB minne på det meste, lagring 64 MB.
+- **Styrersjekken** (`village_check.gd -- --seeds=42,7,2026 --count=8 --years=12`): 24 av 24 bygder lever etter 12 år; 11 av dem har solgt varer.
+- **Feil funnet og rettet i spillet:** folk gikk 200 ruter rundt ei elv etter én stokk (`long_detour`), og veiarbeidere langt ute
+  sultet i hjel (`trip_too_hungry`, niste til veiarbeid).
 
 ## Stier, veier og tettsteder (M60–M62, v1.01)
 - **Stier:** folk sliter bakken der de går, stien blir lettere å gå på og trekker til seg flere; den gror igjen når den ikke brukes.

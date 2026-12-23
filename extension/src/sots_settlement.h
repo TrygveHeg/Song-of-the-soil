@@ -154,6 +154,13 @@ public:
     PackedInt32Array get_road_plan() const;
     PackedByteArray get_vehicles() const;                   // per person: 0 ingen, 1 kløvhest, 2 vogn
     godot::Vector2i get_market_exit() const;
+    bool found_village(const godot::Ref<SotsValley>& valley, const godot::Dictionary& data, int64_t seed);   // M63
+    void set_steward(int mode);
+    int get_steward() const;
+    godot::Dictionary get_village_summary() const;
+    void set_village_market(int town, const godot::Ref<SotsSettlement>& village);
+    godot::Array take_village_deals();
+    void village_trade(int good, int n);
     void set_trade_partner(int link);                       // indeks i get_trade().partners
     void debug_set_track(int x, int y, int level);
     void set_float_logs(int id, bool on);                   // M56: hogsten fløter tømmeret (kommando)

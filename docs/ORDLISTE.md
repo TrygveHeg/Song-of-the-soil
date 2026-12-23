@@ -128,6 +128,9 @@ Eye colour (dark/fair/red hair, brown/blue eyes).
 | salmaker / vognmaker | saddler / cartwright |
 | havneby / markedsbygd / administrasjonssted | harbour town / market village / administrative centre |
 | dampskip / dampskipsled | steamship / sea route |
+| bygdestyrer | headman |
+| andre bygder (PC-styrte) | other settlements |
+| besøke | visit |
 | distriktslege / postkontor / sorenskriver / bank | doctor / post office / court / bank |
 
 Dødsårsaker: hunger, cold, hunger and cold, old age, moved away, avalanche, landslide, rockfall, fire, sickness, drowning.

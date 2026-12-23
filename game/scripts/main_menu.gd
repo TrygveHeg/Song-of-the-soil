@@ -29,6 +29,8 @@ var preview: TextureRect
 var preview_info: Label
 var another_button: Button          # nytt tilfeldig kart
 var advanced_button: Button
+var villages_pick: OptionButton     # M63: andre bygder, styrt av PC-en
+const VILLAGE_COUNTS := [0, 4, 8, 12, 16]
 var advanced: VBoxContainer        # seed, kystlinje og øygruppe (lukket til spilleren åpner)
 var _world: SotsWorld = null        # kartet i forhåndsvisningen
 var _world_key := ""                # seed og valg kartet ble laget med
@@ -155,6 +157,12 @@ func _make_new_page() -> void:
 	lofoten_pick.add_item("Island chain: yes")
 	lofoten_pick.add_item("Island chain: no")
 	advanced.add_child(lofoten_pick)
+	villages_pick = OptionButton.new()   # M63: hver bygd regnes ut på ordentlig og bruker omtrent 130 MB
+	for n in VILLAGE_COUNTS:
+		villages_pick.add_item("Other settlements: %s" % ("none" if n == 0 else str(n)))
+	villages_pick.select(2)
+	villages_pick.tooltip_text = "Settlements run by the computer. Each one is fully simulated and uses about 130 MB of memory (16 use about 2 GB)."
+	advanced.add_child(villages_pick)
 	var make := Button.new()
 	make.text = "Make map"
 	make.pressed.connect(make_preview_bg)
@@ -220,6 +228,8 @@ func chosen() -> Dictionary:
 		opts["shape"] = String(shape_pick.get_item_metadata(shape_pick.selected))
 	if lofoten_pick.selected > 0:
 		opts["lofoten"] = lofoten_pick.selected == 1
+	if villages_pick.selected > 0:   # M63
+		opts["villages"] = int(VILLAGE_COUNTS[villages_pick.selected])
 	return {"seed": int(seed_box.value), "options": opts}
 
 

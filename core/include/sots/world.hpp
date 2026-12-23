@@ -55,7 +55,8 @@ struct StartSite { int x, y; float score; uint8_t region; };
 
 // M62: tettsteder med handel og administrasjon. wants/makes: bitsett over sots::Good (1 << vare)
 enum TownKind : uint8_t { kTownMarket = 0 /* markedsbygd i innlandet */, kTownHarbour = 1 /* havneby */,
-                          kTownAdmin = 2 /* administrasjonssted, ett per region */ };
+                          kTownAdmin = 2 /* administrasjonssted, ett per region */,
+                          kTownSettlement = 3 /* M63: bygd styrt av PC-en */ };
 enum TownService : uint8_t { kServiceDoctor = 1, kServicePost = 2, kServiceCourt = 4, kServiceBank = 8 };
 struct Town {
     int x = 0, y = 0;
@@ -158,6 +159,8 @@ World generate(const GenParams& p);
 void place_towns(World& w);        // M62: kalles sist i generate
 int town_near(const World& w, int cx, int cy, int r = 1);   // tettstedet innen r ruter (Chebyshev), -1 = ingen
 // De nærmeste tettstedene fra dalen rundt (cx, cy): høyst tre over land og tre havner (når dalen har hav), nærmest først
+// M63: legger ut count PC-styrte bygder sist i World::towns (de forrige fjernes). Endrer ikke noe annet på kartet
+void place_villages(World& w, int count);
 std::vector<TownLink> town_links(const World& w, int cx, int cy);
 const char* town_kind_name(int kind);
 

@@ -868,7 +868,7 @@ func _initialize() -> void:
 	menu3.seed_box.value = 7
 	menu3.lofoten_pick.selected = 2
 	menu3.make_preview()
-	assert(menu3.preview.texture != null and menu3.chosen() == {"seed": 7, "options": {"lofoten": false}})
+	assert(menu3.preview.texture != null and menu3.chosen() == {"seed": 7, "options": {"lofoten": false, "villages": 8}})
 	var made: SotsWorld = menu3._world
 	menu3.make_preview()   # samme valg: samme kart, ikke laget på nytt
 	assert(menu3._world == made)

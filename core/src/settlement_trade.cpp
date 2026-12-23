@@ -66,12 +66,17 @@ std::pair<int, float> Settlement::sell_surplus(int capacity, const TownLink* l) 
     for (int k = 0; k < kGoodCount && left > 0; ++k) {
         if (trade_mode_[k] != kTradeSell) continue;
         const Good g = static_cast<Good>(k);
-        const int64_t surplus = stock_in_stores(g) - trade_level_[k];
+        int64_t surplus = stock_in_stores(g) - trade_level_[k];
+        if (l && l->info.kind == kTownSettlement) {   // M63: bygda kjøper bare det den trenger
+            const VillageMarket* m = village_market(*l);
+            surplus = std::min<int64_t>(surplus, m ? m->demand[k] : 0);
+        }
         if (surplus <= 0) continue;
         const int n = take_from_stores(g, static_cast<int>(std::min<int64_t>(surplus, left)));
         trade_credit_ += n * trade_sell_price(g, l);
         trade_income_ += n * trade_sell_price(g, l);   // v0.99: statistikken
         sold_[k] += n;
+        note_deal(l, g, n);   // M63
         value += n * goods_[k].value;
         sold += n;
         left -= n;
@@ -87,13 +92,18 @@ std::pair<int, float> Settlement::buy_wanted(int capacity, const Building& post,
         if (trade_mode_[k] != kTradeBuy) continue;
         const Good g = static_cast<Good>(k);
         const float price = trade_buy_price(g, l);
-        const int64_t need = trade_level_[k] - stock_in_stores(g);
+        int64_t need = trade_level_[k] - stock_in_stores(g);
+        if (l && l->info.kind == kTownSettlement) {   // M63: ... og selger bare det den har til overs
+            const VillageMarket* m = village_market(*l);
+            need = std::min<int64_t>(need, m ? m->stock[k] : 0);
+        }
         const int afford = price > 0 ? static_cast<int>(std::floor(trade_credit_ / price + 1e-4f)) : left;
         const int n = static_cast<int>(std::min<int64_t>({need, static_cast<int64_t>(left), static_cast<int64_t>(afford)}));
         if (n <= 0) continue;
         store_direct(g, n, post.x + 0.5f, post.y + 0.5f);
         trade_spent_ += std::min(trade_credit_, n * price);   // v0.99: statistikken
         bought_[k] += n;
+        note_deal(l, g, -n);   // M63
         trade_credit_ = std::max(0.f, trade_credit_ - n * price);
         value += n * goods_[k].value;
         bought += n;

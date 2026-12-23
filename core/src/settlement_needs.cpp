@@ -389,6 +389,7 @@ void Settlement::new_day() {
     ting_day();    // M40
     school_day();  // M45
     skills_day();  // M53
+    steward_day(); // M63
     peak_alive_ = std::max(peak_alive_, alive_count());   // M59
     history_day(); // v0.96: sist, bare lesing
     const int d = day_of_year();
@@ -456,10 +457,10 @@ void Settlement::update_needs() {
     }
 }
 
-void Settlement::pack_meal(int id, Building& st) {
+void Settlement::pack_meal(int id, Building& st, int meals) {
     if (!can_work(id)) return;   // barn og gamle er aldri langt hjemmefra
     const int w = workplace_[id];
-    const int want = w >= 0 && types_[buildings_[w].type].explorer ? p_.pack_meals_explorer : p_.pack_meals;
+    const int want = std::max(meals, w >= 0 && types_[buildings_[w].type].explorer ? p_.pack_meals_explorer : p_.pack_meals);
     Needs& n = needs_[id];
     if (n.packed >= want) return;
     int64_t food = 0;   // i knappe tider spares maten til dem som er sultne nå
@@ -576,7 +577,15 @@ bool Settlement::job_needs(int id) {
     Agent& a = agents_[id];
     if (a.need_cooldown > 0) return false;
     // 1. Spis: nærmeste lager med korn eller ost som ikke er reservert (v0.93: tidligere langt hjemmefra)
-    if (time_to_eat(id)) {
+    if (time_to_eat(id) && job_eat(id)) return true;
+    // 2. Varm deg: gå til husets dør og bli der til varmen er tilbake (v0.94: tidligere langt hjemmefra)
+    if (time_to_warm(id)) return job_warm_up(id);
+    return false;
+}
+
+bool Settlement::job_eat(int id) {
+    Agent& a = agents_[id];
+    {
         const auto [s, food] = food_store(a.x, a.y);
         int tile = s >= 0 ? store_tile(buildings_[s], a.x, a.y) : -1;
         if (tile >= 0) {
@@ -598,9 +607,25 @@ bool Settlement::job_needs(int id) {
             return true;
         }
     }
-    // 2. Varm deg: gå til husets dør og bli der til varmen er tilbake (v0.94: tidligere langt hjemmefra)
-    if (time_to_warm(id)) return job_warm_up(id);
     return false;
+}
+
+// M63: rekker maten turen jobben gir – dit, og derfra til nærmeste mat? Bare lange turer (trip_food_min ruter) sjekkes
+bool Settlement::trip_too_hungry(int id) const {
+    if (p_.eat_far_tiles_per_day <= 0 || p_.trip_food_min <= 0) return false;
+    const Agent& a = agents_[id];
+    const JobKind k = a.job.kind;
+    if (k == JobKind::None || k == JobKind::Eat || k == JobKind::WarmUp || k == JobKind::Explore || k == JobKind::Market ||
+        k == JobKind::FightFire) return false;
+    auto dist = [](float x0, float y0, float x1, float y1) { return std::sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)); };
+    const float px = a.tx + 0.5f, py = a.ty + 0.5f;
+    float tiles = dist(a.x, a.y, px, py);
+    if (tiles < p_.trip_food_min) return false;
+    const int s = food_store(px, py).first;
+    if (s < 0) return false;
+    tiles += dist(px, py, buildings_[s].x + buildings_[s].w * 0.5f, buildings_[s].y + buildings_[s].h * 0.5f);
+    const float need = needs_[id].hunger + tiles / p_.eat_far_tiles_per_day * hunger_rate(id) * static_cast<float>(ticks_per_day());
+    return need > p_.eat_far_margin + needs_[id].packed * p_.pack_eat_at;
 }
 
 bool Settlement::job_warm_up(int id) {

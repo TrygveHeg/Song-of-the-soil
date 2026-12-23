@@ -10747,6 +10747,90 @@ static void test_m62_towns() {
     CHECK(v.road.size() > 500 && edge >= 2 && !v.links.empty());
 }
 
+// M63: bygdestyreren driver en bygd i flere år i en ekte dal, og handelen mellom to bygder flytter ekte varer
+static void test_m63_steward() {
+    GenParams gp;
+    gp.seed = 42;
+    World w = generate(gp);
+    const size_t before = w.towns.size();
+    place_villages(w, 8);
+    CHECK(w.towns.size() == before + 8);
+    place_villages(w, 8);
+    CHECK(w.towns.size() == before + 8);
+    for (size_t i = before; i < w.towns.size(); ++i) {
+        const Town& t = w.towns[i];
+        CHECK(t.kind == kTownSettlement && w.land(t.x, t.y) && !t.name.empty());
+        for (const StartSite& s : w.starts) CHECK(std::max(std::abs(s.x - t.x), std::abs(s.y - t.y)) >= 6);
+        for (size_t j = 0; j < i; ++j) CHECK(std::max(std::abs(w.towns[j].x - t.x), std::abs(w.towns[j].y - t.y)) >= 4);
+    }
+    const Town at = w.towns[before];
+    const auto vp = share(generate_valley(w, at.x, at.y));
+    PeopleData d = test_people_data();
+    std::unique_ptr<Settlement> s;
+    for (const auto& [x, y] : village_origins(*vp)) {
+        s = std::make_unique<Settlement>(vp, d, default_building_types(), 7);
+        if (s->start(x, y)) break;
+    }
+    s->set_steward(kStewardVillage);
+    std::string err;
+    for (int t = 0; t < 24000 * 2 + 500; ++t) s->step();
+    const auto bytes = s->save();
+    auto l = Settlement::load(vp, d, default_building_types(), SettlementParams(), bytes.data(), bytes.size(), &err);
+    CHECK(l != nullptr && l->state_hash() == s->state_hash() && l->steward() == kStewardVillage);
+    for (int t = 0; t < 1200; ++t) { s->step(); l->step(); }
+    CHECK(l->state_hash() == s->state_hash());
+    for (int t = 0; t < 24000 * 3; ++t) s->step();
+    int done = 0;
+    for (const Building& b : s->buildings()) done += b.state == BuildingState::Done;
+    std::printf("bygdestyrer (%s, %s): %d folk, %d bygg, %d veiruter etter 5 år\n", at.name.c_str(), steward_profile_name(s->steward_profile()),
+                s->alive_count(), done, s->road_tiles());
+    CHECK(s->books_ok() && s->alive_count() >= 30 && done >= 20);
+    // Handel mellom bygder: bare det den andre trenger eller har til overs
+    const VillageMarket m = s->market_state();
+    CHECK(m.alive && (m.wants & m.makes) == 0);
+    const int64_t grain = s->stock_in_stores(Good::Stone);
+    s->village_trade(Good::Stone, 12);
+    CHECK(s->stock_in_stores(Good::Stone) <= grain + 12 && s->books_ok());
+    const int64_t had = s->stock_in_stores(Good::Grain);
+    s->village_trade(Good::Grain, -10);
+    CHECK(s->stock_in_stores(Good::Grain) == std::max<int64_t>(0, had - 10) && s->books_ok());
+}
+
+static void test_m63_village_trade() {
+    PeopleData d = test_people_data();
+    Valley v = market_valley();
+    v.links[0].info.kind = kTownSettlement;
+    const auto vp = share(std::move(v));
+    SettlementParams p = calm_params(10);
+    p.start_goods = {60, 40, 900};
+    Settlement s(vp, d, default_building_types(), 5, p);
+    CHECK(s.start(80, 80));
+    CHECK(s.trade_partner(false) == -1);   // bygda finnes ikke ennå
+    VillageMarket m;
+    m.alive = true;
+    m.demand[gi(Good::Grain)] = 15;
+    m.wants = 1u << gi(Good::Grain);
+    s.set_village_market(vp->links[0].town, m);
+    CHECK(s.trade_partner(false) == 0);
+    for (int x = 85; x < 160; ++x) s.debug_set_track(x, 95, kTrackRoad);
+    s.command_place(s.type_index("handelsbu"), 90, 96);
+    s.step();
+    const int post = s.building_at(90, 96);
+    CHECK(post >= 0);
+    if (post < 0) return;
+    s.debug_finish_building(post);
+    s.command_set_trade(gi(Good::Grain), kTradeSell, 400);
+    int sold = 0;
+    for (int t = 0; t < 66 * 90; ++t) {
+        s.step();
+        for (const VillageDeal& q : s.take_village_deals()) { CHECK(q.good == Good::Grain && q.n > 0); sold += q.n; }
+    }
+    CHECK(sold == 15 && s.books_ok());   // ikke mer enn bygda ville ha
+    m.alive = false;
+    s.set_village_market(vp->links[0].town, m);
+    CHECK(s.trade_partner(false) == -1);
+}
+
 int main() {
     test_valley_unchanged();
     test_objects();
@@ -11054,6 +11138,8 @@ int main() {
     test_m61_roads();
     test_m62_market();
     test_m62_towns();
+    test_m63_village_trade();
+    test_m63_steward();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;

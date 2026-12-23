@@ -1327,7 +1327,7 @@ void Settlement::finish_work(int id) {
         --st.stock[gi(j.good)];
         ++consumed_[gi(j.good)];
         needs_[id].hunger = 0;
-        pack_meal(id, st);   // v0.93
+        pack_meal(id, st, j.amount);   // v0.93, M63: veiarbeidere tar med mer
     }
     end_job(id);
 }

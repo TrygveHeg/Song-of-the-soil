@@ -16,7 +16,7 @@ namespace sots {
 
 namespace {
 
-constexpr uint64_t kTownSeq = 0x5eed70aa5ULL;
+constexpr uint64_t kTownSeq = 0x5eed70aa5ULL, kVillageSeq = 0x5eed63b16ULL;
 constexpr float kInf = std::numeric_limits<float>::infinity();
 constexpr int kDx[8] = {1, -1, 0, 0, 1, 1, -1, -1}, kDy[8] = {0, 0, 1, -1, 1, -1, 1, -1};
 
@@ -147,6 +147,7 @@ void set_goods(Town& t) {
 }  // namespace
 
 const char* town_kind_name(int kind) {
+    if (kind == kTownSettlement) return "settlement";   // M63
     return kind == kTownHarbour ? "harbour town" : kind == kTownAdmin ? "administrative centre" : "market village";
 }
 
@@ -307,6 +308,65 @@ void place_towns(World& w) {
     }
 }
 
+void place_villages(World& w, int count) {
+    w.towns.erase(std::remove_if(w.towns.begin(), w.towns.end(), [](const Town& t) { return t.kind == kTownSettlement; }), w.towns.end());
+    if (count <= 0) return;
+    const int W = w.w, H = w.h;
+    Pcg32 rng(w.seed, kVillageSeq);
+    const GridF farm = box_blur(w.farmable, 5), forest = box_blur(w.forest_density, 5), sea = sea_cost(w);
+    GridF score(W, H, -1.f);
+    for (int y = 2; y < H - 2; ++y)
+        for (int x = 2; x < W - 2; ++x) {
+            const size_t i = static_cast<size_t>(y) * W + x;
+            const float jitter = static_cast<float>(rng.uniform()) * 0.15f;
+            if (!w.land[i] || w.lakes[i] || !w.playable[i] || w.bog[i] || w.slope[i] > 0.2f || w.elev_m[i] > 500.f || farm[i] < 0.12f) continue;
+            int land = 0;
+            bool water = false, road = false, ocean = false;
+            for (int dy = -1; dy <= 1; ++dy)
+                for (int dx = -1; dx <= 1; ++dx) {
+                    const size_t j = static_cast<size_t>(y + dy) * W + x + dx;
+                    land += w.land[j] && !w.lakes[j];
+                    water = water || w.river[j] || w.lakes[j];
+                    road = road || (w.road.size() && w.road[j]);
+                    ocean = ocean || w.ocean[j];
+                }
+            if (land < 5) continue;
+            score[i] = farm[i] + 0.4f * std::min(forest[i], 0.5f) + (water ? 0.1f : 0.f) + (road ? 0.25f : 0.f) + (ocean ? 0.2f : 0.f) + jitter;
+        }
+    auto add_best = [&](float sep, auto ok) {
+        int best = -1;
+        for (size_t i = 0; i < score.size(); ++i) {
+            if (score[i] < 0 || (best >= 0 && score[i] <= score[best])) continue;
+            const int x = static_cast<int>(i) % W, y = static_cast<int>(i) / W;
+            if (!ok(x, y)) continue;
+            bool free = true;
+            for (const StartSite& s : w.starts) free = free && std::max(std::abs(s.x - x), std::abs(s.y - y)) >= 6;
+            for (const Town& t : w.towns) {
+                const int d = std::max(std::abs(t.x - x), std::abs(t.y - y));
+                free = free && d >= (t.kind == kTownSettlement ? static_cast<int>(sep) : 4);
+            }
+            if (free) best = static_cast<int>(i);
+        }
+        if (best < 0) return false;
+        Town t;
+        t.x = best % W;
+        t.y = best / W;
+        t.port = harbour_cell(w, sea, t.x, t.y) >= 0;
+        t.region = w.region[best];
+        t.kind = kTownSettlement;
+        t.name = town_name(rng, t.port, t.region, w.towns);
+        w.towns.push_back(t);
+        return true;
+    };
+    int placed = 0;
+    for (const StartSite& s : w.starts) {   // først én nabo til hvert startsted
+        if (placed >= count) break;
+        placed += add_best(8.f, [&](int x, int y) { return std::max(std::abs(x - s.x), std::abs(y - s.y)) <= 16; });
+    }
+    for (float sep : {30.f, 18.f, 10.f})   // så spredt over landet
+        while (placed < count && add_best(sep, [](int, int) { return true; })) ++placed;
+}
+
 std::vector<TownLink> town_links(const World& w, int cx, int cy) {
     std::vector<TownLink> out;
     if (w.towns.empty()) return out;
@@ -350,7 +410,15 @@ std::vector<TownLink> town_links(const World& w, int cx, int cy) {
             found.push_back(std::move(l));
         }
         std::stable_sort(found.begin(), found.end(), [](const TownLink& a, const TownLink& b) { return a.cost < b.cost; });
-        if (found.size() > 3) found.resize(3);
+        size_t kept = 0;   // de tre nærmeste tettstedene og de to nærmeste bygdene (M63)
+        int towns = 0, villages = 0;
+        for (size_t i = 0; i < found.size(); ++i) {
+            const bool village = found[i].info.kind == kTownSettlement;
+            if (village ? villages++ >= 2 : towns++ >= 3) continue;
+            if (kept != i) found[kept] = std::move(found[i]);
+            ++kept;
+        }
+        found.resize(kept);
         out.insert(out.end(), found.begin(), found.end());
     };
     nearest(land, land_src, 110.f, false);

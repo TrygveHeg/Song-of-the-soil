@@ -404,12 +404,20 @@ Etter MVP:
     - **Landeveien:** en handelsbu ved en vei sender egne turer til stedet spilleren har valgt. En voksen laster ved bua, går eller kjører til dalkanten, er borte noen dager og kommer hjem med det som ble kjøpt. Uten hest tar han 10 varer; hver kløvhest gir 25, hver vogn 80 (høyst 3 hester). Vogn krever vei hele veien fra bua til dalkanten; beina og kløvhesten klarer seg uten. Derfor lønner det seg å bygge vei dit. Et skilt på dalkanten («Road to …») viser hvor veien skal gå ut.
     - **Tjenester:** distriktslege (sykdom tar 15 % mindre), postkontor (+3 humør), sorenskriver (forholdet vokser 50 % raskere) og bank (5 % bedre pris ved salg). De virker når bygda har handlet med stedet de siste 90 dagene.
     - Et tettsted er ikke en dal man kan bosette seg i; et klikk viser hva stedet handler med.
+53. **M63 – Andre bygder, styrt av PC-en (ønske fra Trygve).** Spilleren er ikke alene i landet: 0, 4, 8 (standard), 12 eller 16 bygder til velges under «Advanced map settings».
+    - De er ekte bygder med samme simulering, regler, vær, uår, sykdom og farer som spillerens, og de kan vokse, forfalle og dø ut. Folk, bygg og kart tegnes bare i dalen spilleren ser på; de andre regnes ut i egne tråder. Målt: omtrent 150 MB per bygd og 0,5 ms per steg for 16 bygder til sammen, så minnet setter grensen (spillet med 16 bygder: 3,2 GB på det meste).
+    - **Bygdestyreren** (headman) ligger i kjernen og styrer hver bygd: ser over bygda hver fjerde dag, velger hva som bygges og hvor, bemanner etter årstid og lager, setter prioriteringer, handler, og legger vei mot tettstedet. Hver bygd har et særpreg etter dalen: korn, fiske, skog eller husdyr.
+    - Spilleren kan slå på den samme bygdestyreren i sine egne bygder (tinget), for eksempel i en datterbygd. Egne ordre virker fortsatt.
+    - På kartet vises navn, folketall og særpreg. Et besøk viser bygda i dalvisningen, men uten å kunne bygge eller gi ordre der.
+    - **Handel:** bygdene er handelssteder på linje med tettstedene, men med ekte varer: de selger bare det de har til overs, og kjøper bare det de mangler. Det som handles, flyttes mellom lagrene.
+    - Bygdene er grunnlagt null til tre år før spillerens. Dalen deres kan ikke bosettes av andre.
 
 ## Regel for endringer
 
 Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før** de kodes, sammen med en kort begrunnelse. Nye ideer går til listen over parkerte ting, ikke rett inn i koden.
 
 ### Endringslogg
+- **v1.02 (M63, ønske fra Trygve):** PC-styrte bygder med ekte simulering, bygdestyrer i kjernen, besøk og handel med dem. Folk tar ikke lenger lange omveier etter én stokk, og de spiser og tar med niste før lange turer (veiarbeidere inntil fem måltider): de sultet i hjel på veiarbeid langt ute. Grunnen: landet blir levende, og veiene og skipene får naboer å gå til. Lagringsformat 60.
 - **v1.01 (M60–M62, ønske fra Trygve):** stier der folk går, veier spilleren bygger, kløvsal og vogn til hesten, tettsteder med landeveier og dampskipsleder på kontinentet, og handel over land. Grunnen: veiene får et mål, innlandet får handel (før bare ved sjøen), og hesten får en rolle utenom åkeren. Lagringsformat 59.
 - **v0.2:** Kamera og tidsskala som i Songs of Syx. Navn, egenskaper, familie og gensystem lagt inn (ny pilar 4). Kontinent med tre regioner og skipstrafikk beskrevet.
 - **v0.3:** Kartgenerator fra starten i stedet for håndlaget dal – den er grunnmuren alt annet bygger på. Nytt kapittel om kartgenerering. Milepælene starter med kontinent- og dalgenerator uten folk. Ingen kode eller systemer hentes fra Rumours.

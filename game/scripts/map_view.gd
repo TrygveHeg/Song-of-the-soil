@@ -68,6 +68,9 @@ var _pending_cell := Vector2i(-1, -1)
 var _pending_saved := {}
 var _pending_action := Callable()   # M20: handling som venter på svar i _leave_dialog
 var _villages: Array[Node] = []     # M38: alle bygdene i live (også den som vises)
+var others := OtherVillages.new()   # M63: de PC-styrte bygdene
+var visit_button: Button            # M63: i tettstedspanelet
+var _shown_town := -1
 var _daughter_dialog: ConfirmationDialog
 var _daughter_action := Callable()
 var _ship_period := -1              # M38: skipsperioden sist (tick / tick per skipstur)
@@ -160,6 +163,7 @@ func _start_scenario() -> void:
 ## Lager kontinentet (bare ved start og når en lagring fra et annet kart lastes)
 ## Dalkart som er laget i bakgrunnen (kontinentrute → SotsValley); brukes av _valley og tømmes med nytt kart
 var _valley_cache := {}
+var _loading := 0   # M63: en lagring åpnes: bygdene i den lastes, nye grunnlegges ikke
 var busy := false   # noe lages i bakgrunnen: klikk på kartet og kantknapper venter
 
 
@@ -185,8 +189,11 @@ func prepare_valleys(cells: Array) -> void:
 	var w := world
 	var made: Dictionary = await BG_TASK.run(self, func():
 		var out := {}
-		for c in missing:
-			out[c] = w.generate_valley(c.x, c.y)
+		var list: Array = []   # M63: i flere tråder
+		list.resize(missing.size())
+		OtherVillages.parallel(missing.size(), func(i: int): list[i] = w.generate_valley(missing[i].x, missing[i].y))
+		for i in missing.size():
+			out[missing[i]] = list[i]
 		return out, "Making valley map" if missing.size() == 1 else "Making %d valley maps" % missing.size())
 	if w == world:
 		_valley_cache.merge(made)
@@ -209,6 +216,8 @@ func open_saved_bg(info: Dictionary) -> void:
 	if world.is_generated() and not data.is_empty() and int(data.get("seed", -1)) == world_seed and data.get("options", {}) == world_options:
 		var cells: Array = [Vector2i(int(data["valley_x"]), int(data["valley_y"]))]
 		for e in data.get("villages", []):
+			if e.has("town") and not others.at_town(int(e["town"])).is_empty():
+				continue   # M63: dalen er alt i minnet
 			cells.append(Vector2i(int(e["valley_x"]), int(e["valley_y"])))
 		await prepare_valleys(cells)
 	open_saved(data if not data.is_empty() else info)
@@ -251,6 +260,7 @@ func _show_world(ms: int) -> void:
 	_town_list = world.get_towns()   # M62
 	_town_roads = world.get_roads()
 	_town_lanes = world.get_sea_lanes()
+	others = OtherVillages.new()   # M63: bygdene hører til kartet
 	_refresh_saved_sites()
 	markers.queue_redraw()
 	_towns.queue_redraw()
@@ -336,7 +346,7 @@ func _draw_markers() -> void:
 
 const COL_ROAD := Color(0.80, 0.52, 0.25)
 const COL_LANE := Color(0.92, 0.95, 1.0, 0.55)
-const TOWN_COLORS := {"harbour town": Color(0.45, 0.70, 1.0), "market village": Color(0.93, 0.86, 0.68), "administrative centre": Color(1.0, 0.45, 0.38)}
+const TOWN_COLORS := {"harbour town": Color(0.45, 0.70, 1.0), "market village": Color(0.93, 0.86, 0.68), "administrative centre": Color(1.0, 0.45, 0.38), "settlement": Color(0.62, 0.90, 0.50)}
 
 
 ## M62: landeveiene, dampskipsledene (stiplet) og tettstedene med navn
@@ -358,8 +368,12 @@ func _draw_towns(font: Font) -> void:
 		var r := 7.0 if t["admin"] else 5.0
 		_towns.draw_rect(Rect2(-r - 1.5, -r - 1.5, 2 * r + 3, 2 * r + 3), Color(0, 0, 0, 0.75))
 		_towns.draw_rect(Rect2(-r, -r, 2 * r, 2 * r), col)
+		var label: String = t["name"]
+		var v := others.at_town(int(t["index"]))   # M63: folketallet i de andre bygdene
+		if not v.is_empty():
+			label += " (%d)" % v["settlement"].get_alive_count() if not v["settlement"].is_game_over() else " (abandoned)"
 		if camera.zoom.x >= 0.9:
-			_label(font, Vector2(r + 5, 5), t["name"], 13, col.lightened(0.35))
+			_label(font, Vector2(r + 5, 5), label, 13, col.lightened(0.35))
 	_towns.draw_set_transform(Vector2.ZERO)
 
 
@@ -377,6 +391,11 @@ func _make_town_panel() -> void:
 	town_label = Label.new()
 	town_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(town_label)
+	visit_button = Button.new()   # M63
+	visit_button.text = "Visit"
+	visit_button.focus_mode = Control.FOCUS_NONE
+	visit_button.pressed.connect(func(): visit_village(_shown_town))
+	box.add_child(visit_button)
 	var close := Button.new()
 	close.text = "Close"
 	close.focus_mode = Control.FOCUS_NONE
@@ -387,6 +406,8 @@ func _make_town_panel() -> void:
 
 ## M62: hva stedet er, hva det betaler godt for og har mye av
 static func town_text(t: Dictionary) -> String:
+	if t["kind"] == "settlement":   # M63: grunnlegges sammen med spillerens første bygd
+		return "%s – a settlement in %s\nPeople are on their way to this valley and will be here when you have founded your own settlement. You cannot settle here." % [t["name"], t["region"]]
 	var lines: Array[String] = ["%s – %s in %s" % [t["name"], t["kind"], t["region"]]]
 	lines.append("Pays well for: %s" % ", ".join(t["wants"]).to_lower())
 	lines.append("Sells cheaply: %s" % ", ".join(t["makes"]).to_lower())
@@ -397,8 +418,53 @@ static func town_text(t: Dictionary) -> String:
 
 
 func show_town(i: int) -> void:
-	town_label.text = town_text(_town_list[i])
+	var v := others.at_town(i)
+	town_label.text = town_text(_town_list[i]) if v.is_empty() else OtherVillages.text(v)
+	_shown_town = i
+	visit_button.visible = not v.is_empty()
 	town_panel.visible = true
+
+
+## M63: på besøk i en av de andre bygdene. Spillerens bygd venter (men tiden går der også)
+func visit_village(town: int) -> void:
+	var v := others.at_town(town)
+	if v.is_empty() or busy or _valley_view != null:
+		return
+	town_panel.visible = false
+	var view := _make_valley_view(v["valley"], v["name"])
+	_valley_view = view
+	add_child(view)
+	view.visit(v["settlement"], v["name"])
+	_set_map_visible(false)
+
+
+## M63: de andre bygdene grunnlegges når spilleren har grunnlagt sin første; klokka står imens
+func _found_others(view: Node) -> void:
+	if busy or not others.villages.is_empty() or not others_wanted():
+		return
+	busy = true
+	view.process_mode = Node.PROCESS_MODE_DISABLED
+	var o := OtherVillages.new()
+	var w := world
+	var seed := world_seed
+	await BG_TASK.run(self, func(): o.found(w, seed), "The other settlements are being founded")
+	busy = false
+	if not is_instance_valid(view) or w != world:
+		return
+	others = o
+	others.exchange(_player_settlements())
+	if view == _valley_view:
+		view.process_mode = Node.PROCESS_MODE_INHERIT
+	_towns.queue_redraw()
+
+
+## M63: kartet har plasser til andre bygder
+func others_wanted() -> bool:
+	return int(world_options.get("villages", 0)) > 0
+
+
+func _player_settlements() -> Array:
+	return live_villages().map(func(v): return v.settlement)
 
 
 ## M62: tettstedet ved punktet (markøren på skjermen, eller dalen rundt), -1 = ingen
@@ -450,7 +516,7 @@ func home_cell() -> Vector2i:
 
 ## M38: dalvisning med en bygd i live
 func is_village(v: Node) -> bool:
-	return v != null and is_instance_valid(v) and v.settlement != null
+	return v != null and is_instance_valid(v) and v.settlement != null and v.foreign == ""
 
 
 ## M38: alle bygdene i live
@@ -478,6 +544,8 @@ func _register_village(v: Node) -> void:
 		v.ticked.connect(_on_ticked.bind(v))
 	v.save_extras = _village_saves
 	_towns.queue_redraw()
+	if live_villages().size() <= 1 and _loading == 0 and others.villages.is_empty() and others_wanted():
+		_found_others.call_deferred(v)   # M63
 
 
 ## M38: de andre bygdene går i takt med den som vises; skipet seiler hver ship_every_days-te dag
@@ -485,8 +553,14 @@ func _on_ticked(n: int, src: Node) -> void:
 	for v in live_villages():
 		if v != src:
 			v.background_step(n)
+	others.step(n, src.settlement if src.foreign != "" else null)   # M63
+	if not is_village(src):
+		src = _home_view   # på besøk i en annen bygd: bygda som venter, bestemmer takten
 	if not is_village(src):
 		return
+	others.tick(src.settlement.get_tick(), _player_settlements(), _valley_view.settlement if _valley_view != null else null)
+	while not others.news.is_empty():
+		src.add_news(others.news.pop_front())
 	var per := maxi(1, int(src.settlement.get_ship_every_days() * 24000.0 / 365.0))
 	var period: int = src.settlement.get_tick() / per
 	if period != _ship_period:
@@ -517,6 +591,7 @@ func _village_saves(except: Node) -> Array:
 			continue
 		var i: Dictionary = v.valley.get_info()
 		out.append({"valley_x": i["cx"], "valley_y": i["cy"], "settlement": v.settlement.save_state()})
+	out.append_array(others.saves())   # M63
 	return out
 
 
@@ -628,17 +703,22 @@ func open_saved(info: Dictionary) -> bool:
 	var old_options := world_options
 	var had_world := world.is_generated()
 	var regenerated := false
+	var old_others := others   # M63
 	if not world.is_generated() or world_seed != int(data["seed"]) or world_options != data["options"]:
 		generate_world(int(data["seed"]), data["options"])
 		regenerated = true
 	var view := _make_valley_view(_valley(int(data["valley_x"]), int(data["valley_y"])))
 	add_child(view)
-	if not view.load_settlement(data["settlement"]):
+	_loading += 1
+	var ok: bool = view.load_settlement(data["settlement"])
+	_loading -= 1
+	if not ok:
 		var err: String = view.last_load_error
 		remove_child(view)
 		view.queue_free()
 		if regenerated and had_world:
 			generate_world(old_seed, old_options)
+			others = old_others
 		if _valley_view != null:
 			_valley_view.camera.make_current()
 		else:
@@ -658,13 +738,27 @@ func open_saved(info: Dictionary) -> bool:
 	_home_button.visible = false
 	_valley_view = view
 	view.set_home_dir("")   # bygda som ventet, er lukket
+	var valleys := _valley_cache.duplicate()   # M63: dalene gjenbrukes, og de gamle bygdene slippes før de nye lastes (minnet)
+	if not regenerated:
+		for q in others.villages:
+			valleys[q["cell"]] = q["valley"]
+	old_others = null
+	others = OtherVillages.new()
+	var lost := others.load_saves(world, data.get("villages", []), valleys)
+	valleys.clear()
+	if lost > 0:
+		view.status.text = "%d of the other settlements could not be loaded." % lost
 	for e in data.get("villages", []):   # M38: de andre bygdene, parkert
+		if e.has("town"):
+			continue
 		var w := _make_valley_view(_valley(int(e["valley_x"]), int(e["valley_y"])))
 		add_child(w)
 		if w.load_settlement(e["settlement"]):
 			w.set_active(false)
 		else:
 			w.queue_free()
+	_valley_cache.clear()
+	others.exchange(_player_settlements())
 	view.camera.make_current()
 	_set_map_visible(false)
 	return true
@@ -791,7 +885,7 @@ func open_neighbour(dir: Vector2i, cam: Vector2) -> void:
 	var size := Vector2(from.valley.get_width(), from.valley.get_height())
 	var start := (cam - Vector2(dir) * size).clamp(Vector2.ZERO, size)
 	var zoom: Vector2 = from.camera.zoom
-	if from.settlement != null and not from.settlement.is_game_over():
+	if is_village(from) and not from.settlement.is_game_over():
 		_home_view = from
 		from.set_active(false)
 		_home_button.visible = true
@@ -856,9 +950,10 @@ func _show_valley(v: SotsValley) -> void:
 	add_child(_valley_view)
 
 
-func _make_valley_view(v: SotsValley) -> Node:
+func _make_valley_view(v: SotsValley, foreign := "") -> Node:
 	var view := VALLEY_SCENE.instantiate()
 	view.setup(v)
+	view.foreign = foreign   # M63
 	view.world_meta = {"seed": world_seed, "options": world_options}
 	if live_villages().is_empty() and _home_view == null:   # M46: scenariet gjelder bare den første bygda
 		view.scenario = scenario
@@ -875,7 +970,11 @@ func _make_valley_view(v: SotsValley) -> Node:
 	view.to_neighbour.connect(open_neighbour_bg)
 	view.home_requested.connect(_visit_home)
 	view.settle_requested.connect(_ask_settle)
-	view.settled.connect(_register_village.bind(view))   # M38
+	if foreign == "":
+		view.settled.connect(_register_village.bind(view))   # M38
+	else:   # M63: tiden går i alle bygdene, og lagringen gjelder spillerens egne
+		view.ticked.connect(_on_ticked.bind(view))
+		view.foreign_save = func(path: String) -> String: return _home_view.save_now(path) if is_village(_home_view) else ""
 	return view
 
 
@@ -928,7 +1027,7 @@ func _show_hover() -> void:
 		return
 	var town := town_at_point(get_global_mouse_position(), Vector2i(x, y))   # M62
 	if town >= 0:
-		hover.text = "%s – %s. Click to see what it trades." % [_town_list[town]["name"], _town_list[town]["kind"]]
+		hover.text = "%s – %s. Click to see more." % [_town_list[town]["name"], _town_list[town]["kind"]]
 		return
 	if world.get_value("ocean", x, y) > 0.5:
 		hover.text = "(%d, %d)  sea, depth %.0f m" % [x, y, world.get_value("depth", x, y) * 2000.0]

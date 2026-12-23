@@ -12,7 +12,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 59;  // M60–M62: stier, veier, redskap og tettsteder
+constexpr uint32_t kSaveVersion = 60;  // M63: bygdestyreren og handelen med andre bygder
 // 58: M59: slutten og katastrofen
 // 57: v0.97: statistikken med mange tall; v0.99: handelen og det som er laget
 // 38: M46 mål og scenario
@@ -23,9 +23,10 @@ constexpr uint32_t kSaveVersion = 59;  // M60–M62: stier, veier, redskap og te
                                        // M18: årets karakter; M21: innerster; M22: kjent-kartet; M23: lik og graver; M25: byggevalg og møkk;
                                        // M26: mel og kvernhus; M27: bord, sagbruk og bordkledning (versjon 12–17 kan fortsatt lastes, med 8–9 varer)
 
-int g_file_goods = kGoodCount;
-int g_save_goods = kGoodCount;   // antall varer i fila som skrives (25 når testen skriver versjon 55)
-uint32_t g_file_version = 0;     // M45: versjonen som lastes (personfelt)   // M26: antall varer i fila som lastes (8 før versjon 17, 9 i versjon 17)
+// thread_local: M63 lagrer og laster bygdene i hver sin tråd
+thread_local int g_file_goods = kGoodCount;
+thread_local int g_save_goods = kGoodCount;   // antall varer i fila som skrives (25 når testen skriver versjon 55)
+thread_local uint32_t g_file_version = 0;     // M45: versjonen som lastes (personfelt)   // M26: antall varer i fila som lastes (8 før versjon 17, 9 i versjon 17)
 
 void put_goods(ByteWriter& w, const Goods& g) {
     for (int k = 0; k < g_save_goods; ++k) w.i32(g[k]);
@@ -426,6 +427,16 @@ std::vector<uint8_t> Settlement::save(uint32_t as_version) const {
         w.i32(partner_land_); w.i32(partner_sea_); w.i32(market_next_);
         w.u32(static_cast<uint32_t>(town_visits_.size()));
         for (const auto& [t, d] : town_visits_) { w.i32(t); w.i32(d); }
+        w.u8(steward_); w.u8(steward_profile_);   // M63 (versjon 60)
+        w.u32(static_cast<uint32_t>(steward_failed_.size()));
+        for (int d : steward_failed_) w.i32(d);
+        w.u32(static_cast<uint32_t>(village_markets_.size()));
+        for (const auto& [t, m] : village_markets_) {
+            w.i32(t); w.u8(m.alive); w.u32(m.wants); w.u32(m.makes);
+            for (int k = 0; k < kGoodCount; ++k) { w.i32(m.stock[k]); w.i32(m.demand[k]); }
+        }
+        w.u32(static_cast<uint32_t>(village_deals_.size()));
+        for (const VillageDeal& q : village_deals_) { w.i32(q.town); w.i32(gi(q.good)); w.i32(q.n); }
     }
     w.u64(history_.size());   // v0.96 (versjon 55); v0.97 (versjon 56): antallet tall, så tallene
     if (v55) {   // versjon 55: fjorten faste tall
@@ -803,6 +814,30 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
         const uint32_t visits = r.u32();
         if (visits > 10000) return fail("the file is damaged");
         for (uint32_t k = 0; k < visits; ++k) { const int t = r.i32(); s->town_visits_[t] = r.i32(); }
+    }
+    if (version >= 60) {   // M63
+        s->steward_ = r.u8(); s->steward_profile_ = r.u8();
+        const uint32_t types_n = r.u32();
+        if (types_n > 1000 || s->steward_ > kStewardVillage || s->steward_profile_ > kProfileLivestock) return fail("the file is damaged");
+        for (uint32_t k = 0; k < types_n; ++k) s->steward_failed_.push_back(r.i32());
+        const uint32_t markets = r.u32();
+        if (markets > 10000) return fail("the file is damaged");
+        for (uint32_t k = 0; k < markets; ++k) {
+            VillageMarket& m = s->village_markets_[r.i32()];
+            m.alive = r.u8() != 0; m.wants = r.u32(); m.makes = r.u32();
+            for (int g = 0; g < g_file_goods; ++g) { m.stock[g] = r.i32(); m.demand[g] = r.i32(); }
+        }
+        const uint32_t deals = r.u32();
+        if (deals > 100000) return fail("the file is damaged");
+        for (uint32_t k = 0; k < deals; ++k) {
+            VillageDeal q;
+            q.town = r.i32();
+            const int g = r.i32();
+            q.n = r.i32();
+            if (g < 0 || g >= kGoodCount) return fail("the file is damaged");
+            q.good = static_cast<Good>(g);
+            s->village_deals_.push_back(q);
+        }
     }
     if (version >= 55) {   // v0.96: statistikken (eldre lagringer: begynner på nytt)
         const uint64_t n = r.u64();

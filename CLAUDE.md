@@ -45,7 +45,7 @@ core/          Ren C++17, ingen Godot-avhengighet. All simulering og kartgenerer
                  looks.cpp (utseendegener og `look`, M58), settlement_forest.cpp (skogen vokser igjen, v0.95),
                  settlement_ending.cpp (slutten, ettermælet og katastrofen, M59),
                  towns.cpp (tettsteder, landeveier og skipsleder på kontinentet, M62), settlement_roads.cpp (stier, veier, kløv og vogn, M60–M61),
-                 settlement_market.cpp (handelsturer over land, M62)
+                 settlement_market.cpp (handelsturer over land, M62), settlement_steward.cpp (bygdestyreren og handelen mellom bygder, M63)
   tools/         mapgen_cli.cpp – genererer kart fra kommandolinjen og skriver PPM-bilder
   tests/         test_core.cpp (kart) og test_sim.cpp (M3–M18) – enkle tester uten rammeverk (ctest)
 extension/     GDExtension: tynt lag mellom core og Godot
@@ -96,6 +96,8 @@ game/          Godot-prosjektet (åpne game/project.godot)
                  ending_test.gd – valg av slutt, «Dark Times Ahead», ettermælet og pausemenyen (M59), headless
                  roads_test.gd – veiverktøyet, stier i bakkeshaderen, vogn og kløvsal (M60–M61), headless
                  towns_test.gd – tettsteder på kartet og valg av handelspartner (M62), headless
+                 villages_test.gd – PC-styrte bygder: takt, besøk, lagring, bygdestyreren (M63), headless (`-- --count=16 --out=<mappe>` i vindu)
+                 village_check.gd – styrersjekken: alle bygdene i 12 år (`-- --seeds=42,7,2026 --count=8 --years=12`)
 prototype/     mapgen.py – Python-referanse for kartgeneratoren (fasit for formlene)
 tools/
   blender/       build_people.py (folkeatlas), build_ui.py (vindusramme og knapper),
@@ -204,6 +206,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M60 (stier): ferdig – folk sliter bakken, stien blir billigere å gå på og folk følger den.
 - M61 (veier, kløv og vogn): ferdig – veiverktøyet, dobbel gangfart, kløvsal (2 ×) og vogn (5 × langs vei) med hest, salmaker og vognmaker.
 - M62 (handelssteder): ferdig – tettsteder, landeveier og dampskipsleder på kontinentet, handelsturer over land, tjenester.
+- M63 (andre bygder): ferdig – 0–16 PC-styrte bygder med ekte simulering, bygdestyrer, besøk og handel; styreren kan slås på i egen bygd.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -699,7 +702,18 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `cancel`), byggeknapper med meta `tool` har ikke `type_id`, `set_track_image`/`_apply_track_changes` → `track_map` i `terrain.gdshader`,
   `_draw_team` (hest og vogn), `BuildingsLayer.GOOD_ITEMS`/`item_of_good` (`Item.CART/PACK_SADDLE`, kolonne 29–30), `TradeWindow.partner_rows`/
   `choose_partner`, `map_view.town_panel`/`show_town`/`town_at_point`. Tettstedets dal kan ikke bosettes. Lagringsformat 59.
-  Alle tester: `sh tools/test_all.sh [--quick] [--no-build]` (kjernen, 20 Godot-tester, balansesjekken; exit 1 ved feil).
+  M63: `place_villages(world, n)` (towns.cpp, egen sekvens `kVillageSeq`) legger bygdene SIST i `World::towns` med `kTownSettlement` – indeksen er
+  id-en (`TownLink::town`). `settlement_steward.cpp`: `steward_` (`StewardMode` Off/Player/Village), `steward_day` i `new_day` → `steward_plan` hver
+  `steward_every`-te dag, bare med vanlige kommandoer og uten RNG. `steward_site` krever `steward_reach` (`can_place` godtar tomter i andre områder!),
+  og tomter som ikke kan nås, rives. `market_state()` (stock/demand/wants/makes), `set_village_market`, `take_village_deals`, `village_trade`; bruk alltid
+  `link_open/link_wants/link_makes`, aldri `l.info.wants/makes`. `long_detour`/`skip_detour` (tømmer over elva) og `trip_too_hungry` (turer over
+  `trip_food_min` ruter; `job_eat` med `Job::amount` = måltider å pakke). Lagringens `g_file_*` er `thread_local`: bygder lagres og lastes i tråder.
+  Extension: `SotsWorld.generate` med `options["villages"]`, `place_villages`; `SotsSettlement.found_village/set_steward/get_steward/
+  get_village_summary/set_village_market/take_village_deals/village_trade`. GDScript: `OtherVillages` (other_villages.gd, `map_view.others`:
+  `villages` {town, cell, name, valley, settlement}, `found`, `step` (WorkerThreadPool), `exchange` hver 660. tick, `saves`/`load_saves` – i lagringens
+  `villages` med nøkkelen `town`), `map_view.visit_village(town)`, `_found_others`; dalvisning på besøk har `foreign` = bygdas navn (`visit(s, navn)`):
+  `is_village(v)` er usann for den, og `save_now` går til `foreign_save`. Menyen: `villages_pick`. Tester uten `options["villages"]` har ingen bygder. Lagringsformat 60.
+  Alle tester: `sh tools/test_all.sh [--quick] [--no-build]` (kjernen, 21 Godot-tester, balansesjekken; exit 1 ved feil).
   Balansebot: `--save=<mappe>` (lagring per bygd, `<seed>_<sted>.bin`), `--trace=<år>` (tall hver 20. dag), `--campstore=1`.
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
   `kat:<nøkkel>` (`CATEGORY_COLORS`, navnene fra `overlay_names(o)`). `OverlayStyle.material(o, navn)` og `fill_legend(legend, o, navn)`.
