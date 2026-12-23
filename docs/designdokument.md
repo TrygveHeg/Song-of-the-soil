@@ -454,6 +454,10 @@ Etter MVP:
     skipet på tvers, og den indre må nå land i bygda. Folk kan gå på den. Handelen krever fortsatt handelsbu ved sjøen, og uten kai
     går alt som før. Med ferdig kai kommer skipet hver 10. dag i stedet for hver 20. og tar 300 varer hver vei i stedet for 120, og
     bygda regnes som havn for skipene til datterbygdene. Bygdestyreren bygger kai når bygda har handelsbu ved sjøen.
+62. **M71 – Ånden (v1.08, ønske fra Trygve).** Bare visning. Når noen dør, stiger en blek ånd opp fra den døde i svart røyk (6 sekunder),
+    og kameraet glir dit så den døde ligger midt på skjermen. Dør flere tett på hverandre, får alle sin ånd, men kameraet flyttes høyst hvert
+    6. sekund. Det flyttes ikke mens spilleren bygger, tegner vei, drar i kartet eller er i pausemenyen, og spilleren kan alltid ta over.
+    Kan slås av i pausemenyen. Savnede får ingen ånd: folket vet ikke hvor de ligger.
     I samme runde: styreren bygger kolmile, smie og gjestgiveri og kjøper jern til smia, veien hans kan starte på alle sider av
     sentrum (Granbygd lå ved ei elv og fikk aldri vei eller handel), og kjøpmannen går i land og bort til handelsbua.
     Kravet til folketall i de to siste trinnene er senket: gjennomspilling i 25 år viste at bygdene flater ut på rundt 80 folk.
@@ -538,6 +542,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.78:** M48 tørrfisk og hjell: fisk som henger på kartet (brunere jo tørrere), linjene i byggvinduet, varen tørrfisk med eget ikon, hendelsen «fisken råtnet», lagringsformat 40.
 - **v0.79:** M49 kolmile og tjære: mila og tjærebrenneriet på kartet (røyk når de brenner, rødt glimt når mila står uten tilsyn), ikoner for kull og tjære, kullet i blesterovnens byggvindu, hendelsen «mila brant til aske», lagringsformat 41.
 - **v0.86:** Fra spilletest: ombygging – byggevalg kan legges til et ferdig bygg (tak over lageret, steingjerde rundt åkeren, ysteri i fjøset …). Bygget er i bruk mens folk bærer materialene og arbeider; kan avlyses, og det som er levert, går til lager igjen. Lagringsformat 47.
+- **v1.08:** M71 ånden: svart røyk og en ånd over den som dør, og kameraet glir dit (ønske fra Trygve).
 - **v1.07:** M70 kai for dampskipet (ønske fra Trygve), smie, gjestgiveri og bedre veier i de PC-styrte bygdene, kjøpmannen på kartet.
 - **v1.06:** M66 oppdrag fra tettstedene, M67 bygda i trinn med gjestgiveri og høstmarked, M68 mer liv på kartet, M69 ressurslinja med ikoner. Lagringsformat 63.
 - **v0.97:** Statistikkvinduet (T) er et eget stort vindu med åtte faner: oversikt (tallene nå og endringen siste år, folk, dager lagrene rekker, humør og helse), folk (alder, alderspyramide, fødte/innflyttede/utflyttede per år, hjem, kjønn, ulykkelige husstander), dødsfall (per år etter årsak, alle etter årsak, alder ved død), mat (hver matvare), materialer (ved, byggevarer, malm/jern/kull/tjære, lin/ull/skinn/klær), dyr (hvert slag og høyet), arbeid (hvem arbeider hvor, ferdighetene, arbeidere, bygg og forfall, penger og utforsket dal) og vær (temperatur og snø). Tidsrommet kan velges (alle år, 20, 5 eller 1 år); et klikk på et navn skjuler eller viser kurven. Historikken lagrer rundt seksti tall hver tiende dag. Lagringsformat 56.

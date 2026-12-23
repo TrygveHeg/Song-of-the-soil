@@ -213,6 +213,9 @@ var _event_faces: HBoxContainer              # M58: portretter under varsellinja
 @onready var person_title: Label = $UI/Person/VBox/Header/Title
 @onready var family_box: VBoxContainer = $UI/Person/VBox/Body/Inset/Content/Family
 @onready var buildings_layer: Node2D = $Buildings
+var death_spirits: DeathSpirits   # M71: ånden og kameraet når noen dør
+var follow_check: CheckBox
+var _in_background := false       # M38: en annen bygd vises
 var map_life: MapLife           # M68: smed, hest i åkeren, dampskip og marked
 var resource_bar: ResourceBar   # M69
 var animals_layer: Node2D   # spilletest: kyr og sauer som rusler (lages i _ready, over byggene)
@@ -346,6 +349,8 @@ func _ready() -> void:
 	move_child(animals_layer, buildings_layer.get_index() + 1)
 	map_life = MapLife.create(self)
 	add_child(map_life)
+	death_spirits = DeathSpirits.create(self)
+	add_child(death_spirits)
 	resource_bar = ResourceBar.create(self)
 	$UI.add_child(resource_bar)
 	$UI.move_child(resource_bar, resources.get_index())
@@ -594,7 +599,9 @@ func background_step(n: int) -> void:
 	if settlement == null or settlement.is_game_over() or n <= 0:
 		return
 	settlement.step(n)
+	_in_background = true
 	_collect_events()
+	_in_background = false
 
 
 ## M63: på besøk i en PC-styrt bygd: man ser alt, men bestemmer ikke noe
@@ -683,6 +690,7 @@ func show_pause_menu(on: bool) -> void:
 	load_list.visible = false
 	pause_note.text = ""
 	guide_check.set_pressed_no_signal(Guide.enabled())
+	follow_check.set_pressed_no_signal(DeathSpirits.follow())
 	$UI/Pause/VBox/Save.disabled = settlement == null
 	if on:
 		_speed_before_pause = speed
@@ -1144,6 +1152,8 @@ func _collect_events() -> void:
 		if sound != null:   # M41
 			sound.on_event(int(e.get("kind", -1)))
 		map_life.on_event(int(e.get("kind", -1)))
+		if int(e.get("kind", -1)) == 0 and not _in_background:   # M71: EventKind::Death
+			death_spirits.on_death(int(e["people"][0]), int(e["tick"]))
 		if int(e.get("kind", -1)) != 3:   # EventKind::NewSeason
 			event_log.append({"date": date, "text": e["text"], "faces": faces})
 			got = true
@@ -1279,6 +1289,11 @@ func _make_windows() -> void:
 	guide_check.toggled.connect(func(on: bool): guide.turn(on))
 	$UI/Pause/VBox.add_child(guide_check)
 	$UI/Pause/VBox.move_child(guide_check, $UI/Pause/VBox/MainMenu.get_index())
+	follow_check = CheckBox.new()
+	follow_check.text = "Move the camera to deaths"
+	follow_check.toggled.connect(func(on: bool): DeathSpirits.set_follow(on))
+	$UI/Pause/VBox.add_child(follow_check)
+	$UI/Pause/VBox.move_child(follow_check, $UI/Pause/VBox/MainMenu.get_index())
 	_dock_left(life_panel)
 	UiDrag.make_draggable(life_panel)
 
@@ -2279,6 +2294,7 @@ func _process(delta: float) -> void:
 		_apply_track_changes()
 		carry_layer.queue_redraw()
 		map_life.update_life(draw_pos if draw_pos.size() == settlement.get_person_count() else settlement.get_positions(), _dir, delta)
+		death_spirits.update(delta)
 		planner.process()
 		road_tool.process()
 		for e in _events:

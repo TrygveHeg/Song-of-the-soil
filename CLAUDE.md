@@ -100,6 +100,7 @@ game/          Godot-prosjektet (åpne game/project.godot)
                  villages_test.gd – PC-styrte bygder: takt, besøk, lagring, bygdestyreren (M63), headless (`-- --count=16 --out=<mappe>` i vindu)
                  guide_test.gd – innføringen for nye spillere (M64), headless (`-- --out=<mappe>` i vindu)
                  growth_test.gd – oppdrag, trinn, gjestgiveri, ressurslinja og livet på kartet (M66–M69), headless (`-- --out=<mappe>` i vindu)
+                 spirit_test.gd – ånden og kameraet ved dødsfall (M71), headless (`-- --out=<mappe>` i vindu)
                  shop_test.gd – kjøpmannens redskap og smia (M65), headless (`-- --out=<mappe>` i vindu, `-- --old=<fil>` laster en v1.03-lagring)
                  stage_check.gd – hvor lang tid trinnene tar fra dag én (`-- --seeds=42,7 --years=20`)
                  village_check.gd – styrersjekken: alle bygdene i 12 år (`-- --seeds=42,7,2026 --count=8 --years=12`)
@@ -219,6 +220,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M67 (trinn): ferdig – grend, bygd, kirkested og markedsbygd; gjestgiveri og høstmarked.
 - M68 (kartliv) og M69 (ressurslinja med ikoner): ferdig – bare Godot-laget.
 - M70 (kai): ferdig – dampskipet legger til ved kaia, kommer oftere og tar mer; styreren bygger smie, gjestgiveri og kai (v1.07).
+- M71 (ånden): ferdig – en ånd i svart røyk stiger opp fra den som dør, og kameraet glir dit; bare Godot-laget (v1.08).
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -756,7 +758,9 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   (0 øst, 1 vest, 2 sør, 3 nord) eller 10–13 = grunnen til nei (også fra `bridge_problem`), `quay()`, `berth(b)`. Bruk `ship_every()`/`ship_capacity()`,
   aldri `p_.trade_every_days`/`p_.trade_capacity`, for skipet. Extension: bygg `quay/berth/berth_out`, `get_trade()` `every_days/quay`. GDScript:
   `MapLife.merchant_way/merchant_at`, `BuildingsLayer._draw_quay`. Lagringsformatet er uendret (63).
-  Alle tester: `sh tools/test_all.sh [--quick] [--no-build]` (kjernen, 25 Godot-tester, balansesjekken; exit 1 ved feil).
+  v1.08: `DeathSpirits` (death_spirits.gd, `view.death_spirits`: `on_death(person, tick)` fra `_collect_events`, `may_move()`, `follow()`/`set_follow`
+  i `user://innstillinger.cfg`), `spirit.gdshader` (`t` 0–1). Ikke for savnede eller bygder i bakgrunnen (`_in_background`).
+  Alle tester: `sh tools/test_all.sh [--quick] [--no-build]` (kjernen, 26 Godot-tester, balansesjekken; exit 1 ved feil).
   Balansebot: `--save=<mappe>` (lagring per bygd, `<seed>_<sted>.bin`), `--trace=<år>` (tall hver 20. dag), `--campstore=1`.
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
   `kat:<nøkkel>` (`CATEGORY_COLORS`, navnene fra `overlay_names(o)`). `OverlayStyle.material(o, navn)` og `fill_legend(legend, o, navn)`.

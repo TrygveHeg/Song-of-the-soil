@@ -5,7 +5,7 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 
 ## Hvor ting ligger
 - **Kode:** https://github.com/TrygveHeg/Song-of-the-soil (gren `main`)
-- **Design:** `docs/designdokument.md` (v1.07). Hovedkopien ligger i claude.ai-prosjektet.
+- **Design:** `docs/designdokument.md` (v1.08). Hovedkopien ligger i claude.ai-prosjektet.
 - **Python-prototype av kontinentgeneratoren:** `prototype/mapgen.py`
 - **Arbeidsliste:** `docs/PORTING.md`. **Kontekst for Claude Code:** `CLAUDE.md`
 
@@ -313,6 +313,10 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 - Lagringer med annen versjon avvises (ingen konvertering); kontinentkartets visning lagres ikke.
 - Balansen sjekkes med balansebot-en (v0.96): `godot --headless --path game --script res://tests/balance_bot.gd -- --seeds=42,7,2026 --years=12 --check=1` (24 bygder, tre seeds, exit 1 når kravene ikke holder); juster ellers etter spilling.
 - Plassholdergrafikk som gjenstår: hesjer, broer, voller og gravplassen tegnes fortsatt med `_draw`.
+
+## Ånden når noen dør (M71, v1.08)
+- `death_spirits.gd` og `spirit.gdshader`: en ånd i svart røyk over den døde, og kameraet glir dit. Av og på i pausemenyen
+  («Move the camera to deaths»). Bare visning; lagringsformatet er uendret (63). Test: `spirit_test.gd`.
 
 ## Kai, og det som gjensto fra v1.06 (M70, v1.07)
 - **Kai** (`kai`, nr. 49): en `bridge` med `quay`, fra stranda og ut i havet. Skipet kommer hver 10. dag og tar 300 varer hver vei.
