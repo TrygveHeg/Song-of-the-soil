@@ -1,6 +1,6 @@
-# Song Of The Soil – Designdokument v1.00
+# Song Of The Soil – Designdokument v1.08
 
-*Sist oppdatert: 22. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
+*Sist oppdatert: 24. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
 ## Visjon
 
@@ -462,11 +462,41 @@ Etter MVP:
     sentrum (Granbygd lå ved ei elv og fikk aldri vei eller handel), og kjøpmannen går i land og bort til handelsbua.
     Kravet til folketall i de to siste trinnene er senket: gjennomspilling i 25 år viste at bygdene flater ut på rundt 80 folk.
 
+### Planlagt (v1.09–v1.14, 24. desember 2026)
+
+Kodes i denne rekkefølgen: M73, M72, M74, M75, M76, M77. Spesifikasjoner: `docs/SPEK-M72.md` og `docs/SPEK-M73-M77.md`.
+
+63. **M72 – Slekt og nabohjelp mellom bygdene (planlagt, v1.10).** Folk flytter mellom bygdene på kontinentet og gifter seg på
+    tvers, med gener, ferdigheter og slekt i behold. En bygd som mangler mat eller ved, ber naboene om hjelp, og folk som har mistet
+    hjemmet, kan be om å få komme. Spilleren svarer ja eller nei, og naboene husker det når spilleren selv trenger hjelp. Fremmede
+    kommer fortsatt, men sjeldnere. Folk og varer er på reise, med fraktreglene fra M73. Grunnen: de andre bygdene er fullt
+    simulert, men var bare handelssteder.
+64. **M73 – Frakt på ordentlig (planlagt, v1.09, ønske fra Trygve).** Ingen vare dukker opp på gården av seg selv. Det som kjøpes,
+    ligger ved handelsbua eller kaia til noen har båret eller kjørt det til et lager, og det som selges, må fraktes dit først. Store
+    ting (slåmaskin, hesterive, treskeverk, vedovn) krever hest, vogn og sammenhengende kjerrevei hele veien, og kai når de kommer
+    med skip. Stålplogen kan også tas med kløv. Mangler et ledd, blir varen ikke kjøpt, og handelsvinduet viser hva som mangler.
+    Bygda kan bygge landeveien videre ut av dalen. Dyr drives til bygda i stedet for å stå i fjøset med en gang. Grunnen: Trygve
+    vil ha realisme, og veiene, vogna og kaia får en virkelig oppgave. Målt på seks kart har bare 6 av 48 startsteder landevei
+    helt fram til et tettsted i dag, og det mangler 5 km i median. Derfor hører veien ut av dalen med.
+    - **Snødybde (ønske fra Trygve):** snøen regnes av millimeter nedbør på kuldegrader (1 mm gir 1–2 cm etter kulden), smelter etter
+      temperaturen, og regn på snø tar dybde i tillegg.
+    - **Slede (ønske fra Trygve):** fra 20 cm snø erstatter slede både vogn og kjerrevei. Hesten holder full fart til 1 m snø, så synker
+      farten jevnt til 0 ved 2 m.
+65. **M74 – Jord som slites (planlagt, v1.11).** Åkeren blir sliten av samme vekst år etter år, og hviler seg med brakk, vekstskifte
+    og gjødsel. Spilleren velger vekst per åker, eller lar bygda skifte selv.
+66. **M75 – Vennskap og uvennskap (planlagt, v1.12).** Folk blir venner av å arbeide og bo sammen, og uvenner av ting som har
+    hendt: arvestrid, brann, krangel. Det påvirker humør og hvem som gifter seg, og kan forsones.
+67. **M76 – Saker på tinget (planlagt, v1.13).** Én sak i året når det er grunn til det: arvestrid, beiterett, farsott, fattigfolk.
+    Husstandene mener noe, og spilleren velger. To lover samtidig med tingstue.
+68. **M77 – Slektens vei videre (planlagt, v1.14).** Når et spill slutter, kan slekta fortsette i en datterbygd, en nabobygd eller en
+    ny dal på samme kontinent. Slektsboka følger med.
+
 ## Regel for endringer
 
 Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før** de kodes, sammen med en kort begrunnelse. Nye ideer går til listen over parkerte ting, ikke rett inn i koden.
 
 ### Endringslogg
+- **Plan 24. desember 2026:** M72–M77 lagt inn som planlagt (punkt 63–68). M73 frakt er et ønske fra Trygve og kodes først.
 - **v1.05 (ønske fra Trygve):** handelen mellom bygdene kommer i gang, og folketallet er målt og rettet over 35 år (punkt 56). Lagringsformat 62.
 - **v1.04 (M65, ønske fra Trygve):** kjøpmannen i tettstedet selger redskap bygda ikke kan lage (hesterive, stålplog, treskeverk ved siden av slåmaskin, glass og ovn), og smia lager håndverktøy og hestesko. Grunnen: penger, hester og veier trengte noe å brukes til, og smia var bare en passiv bonus.
 - **v1.03 (M64, ønske fra Trygve):** innføring med råd i starten som kan slås av. Grunnen: spillet har blitt stort, og den første vinteren dreper bygda til den som ikke vet hva som haster. Bare visning; lagringsformatet er uendret.

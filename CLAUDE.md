@@ -117,7 +117,7 @@ game/portrait/ portrettet (M58): portrait_rig.gd (look → formnøkler, farger, 
                rig.json, studio.json, shadere, models/ (head.glb, wear/)
 art/portrait/  MakeHumans CC0-filer; tools/portrait/ leser dem, `render_all.sh portrett` bygger modellene
 docs/          designdokument.md, PORTING.md (arbeidsliste), STATUS.md (oppsummering),
-               SPEK-M46-M57.md (nye spillelementer), SPEK-ANSIKTER.md (M58 portretter fra gener),
+               SPEK-M46-M57.md (nye spillelementer), SPEK-M73-M77.md og SPEK-M72.md (neste milepæler), SPEK-ANSIKTER.md (M58 portretter fra gener),
                ORDLISTE.md (engelske ord i spillet)
 ```
 
@@ -221,6 +221,8 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M68 (kartliv) og M69 (ressurslinja med ikoner): ferdig – bare Godot-laget.
 - M70 (kai): ferdig – dampskipet legger til ved kaia, kommer oftere og tar mer; styreren bygger smie, gjestgiveri og kai (v1.07).
 - M71 (ånden): ferdig – en ånd i svart røyk stiger opp fra den som dør, og kameraet glir dit; bare Godot-laget (v1.08).
+- **Neste (planlagt, i denne rekkefølgen):** fase 0 i `docs/SPEK-M72.md` (tre feil), så M73 frakt, snødybde og slede (`docs/SPEK-M73-M77.md`),
+  M72 slekt og nabohjelp, M74 jord, M75 vennskap, M76 saker på tinget, M77 slektens vei videre. Mål balansen på `main` før M73 begynner.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
