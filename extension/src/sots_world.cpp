@@ -125,6 +125,9 @@ void SotsWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_stats"), &SotsWorld::get_stats);
     ClassDB::bind_method(D_METHOD("get_fish_features"), &SotsWorld::get_fish_features);
     ClassDB::bind_method(D_METHOD("place_villages", "count"), &SotsWorld::place_villages);   // M63
+    ClassDB::bind_method(D_METHOD("add_village", "x", "y", "name"), &SotsWorld::add_village, DEFVAL(String()));   // M77
+    ClassDB::bind_method(D_METHOD("get_extra_towns"), &SotsWorld::get_extra_towns);
+    ClassDB::bind_method(D_METHOD("set_extra_towns", "list"), &SotsWorld::set_extra_towns);
     ClassDB::bind_method(D_METHOD("get_towns"), &SotsWorld::get_towns);   // M62
     ClassDB::bind_method(D_METHOD("get_roads"), &SotsWorld::get_roads);
     ClassDB::bind_method(D_METHOD("road_gap", "cx", "cy", "town"), &SotsWorld::road_gap);   // M73
@@ -288,7 +291,36 @@ Array SotsWorld::get_fish_features() const {
     return a;
 }
 
-void SotsWorld::place_villages(int count) { if (generated_) sots::place_villages(world_, std::clamp(count, 0, 24)); }
+void SotsWorld::place_villages(int count) {
+    if (!generated_) return;
+    sots::place_villages(world_, std::clamp(count, 0, 24));
+    base_towns_ = world_.towns.size();
+}
+
+int SotsWorld::add_village(int x, int y, const String& name) {
+    return generated_ ? sots::add_village(world_, x, y, name.utf8().get_data()) : -1;
+}
+
+Array SotsWorld::get_extra_towns() const {
+    Array a;
+    for (size_t i = base_towns_; i < world_.towns.size(); ++i) {
+        Dictionary d;
+        d["x"] = world_.towns[i].x;
+        d["y"] = world_.towns[i].y;
+        d["name"] = String::utf8(world_.towns[i].name.c_str());
+        a.push_back(d);
+    }
+    return a;
+}
+
+void SotsWorld::set_extra_towns(const Array& list) {
+    if (!generated_) return;
+    if (world_.towns.size() > base_towns_) world_.towns.resize(base_towns_);
+    for (int i = 0; i < list.size(); ++i) {
+        const Dictionary d = list[i];
+        add_village(int(d.get("x", -1)), int(d.get("y", -1)), String(d.get("name", "")));
+    }
+}
 
 Array SotsWorld::get_towns() const {
     Array a;

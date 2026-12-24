@@ -142,6 +142,7 @@ var foreign := ""                  # M63: navnet på den PC-styrte bygda spiller
 var daughter := false             # M64: datterbygd (ingen innføring der)
 var guide: Guide                   # M64: innføringen for nye spillere (guide.gd)
 var guide_check: CheckBox          # … av og på i pausemenyen
+var family_host: Node = null         # M77: kartvisningen, som vet hvor slekta bor (null i tester uten kart)
 var foreign_save := Callable()     # M63: på besøk lagres spillerens egne bygder (fra kartvisningen)
 var world_meta := {}               # {seed, options} fra kartvisningen, lagres med bygda
 var scenario := {}                 # M46: scenariet for den første bygda ({} = fri bygd)
@@ -595,10 +596,10 @@ func settle_at(tile: Vector2i) -> bool:
 
 
 ## M38: datterbygd – nybyggerne og startlageret kommer fra morbygda (mother). false om det ikke går.
-func found_daughter_at(tile: Vector2i, mother: SotsSettlement) -> bool:
+func found_daughter_at(tile: Vector2i, mother: SotsSettlement, family := -1) -> bool:
 	var s := SotsSettlement.new()
 	var by_sea := mother.has_harbour() and has_sea()   # M73: over land har de bare med det de kan bære
-	if not s.found_daughter(valley, tile.x, tile.y, PeopleData.load_all(), int(valley.get_info()["seed"]), mother, by_sea):
+	if not s.found_daughter(valley, tile.x, tile.y, PeopleData.load_all(), int(valley.get_info()["seed"]), mother, by_sea, family):
 		status.text = "Cannot found a daughter settlement here: too little connected land, or too few people in the mother settlement."
 		return false
 	daughter = true
@@ -649,6 +650,33 @@ func visit(s: SotsSettlement, village: String) -> void:
 	status.text = "Visiting %s – its headman gives the orders." % village
 
 
+## M77: spilleren tar over en bygd fra styreren, slik den er
+func take_over(s: SotsSettlement) -> void:
+	s.take_events()
+	s.take_object_changes()
+	_begin(s)
+	_autosaved_year = int(s.get_calendar()["year"])
+
+
+## M77: bygda er blitt hovedbygda
+func chapter_begun() -> void:
+	_ending_seen = ""
+	_saved_tick = -1
+	game_over_panel.visible = false
+	set_speed(0)
+	status.text = "A new chapter begins. The settlement is yours to lead."
+	_collect_events()
+
+
+## M77: hvor slekta kan fortsette herfra; uten en slutt først etter ti år
+func family_options() -> Array:
+	return family_host.family_options(self) if family_host != null and settlement != null and foreign == "" else []
+
+
+func family_may_leave() -> bool:
+	return settlement != null and int(settlement.get_legacy()["years"]) >= FamilyStory.FROM_YEARS and not family_options().is_empty()
+
+
 ## M63: beskjed om noe utenfor dalen (varsellinja og hendelsesloggen)
 func add_news(text: String) -> void:
 	_events.append({"text": text, "left": EVENT_SECONDS})
@@ -691,6 +719,8 @@ func save_now(path := "") -> String:
 	}
 	if world_meta.has("world"):   # M73
 		info["built_roads"] = world_meta["world"].get_built_roads()
+	if family_host != null:   # M77
+		info.merge(family_host.save_head())
 	if save_extras.is_valid():   # M38: de andre bygdene
 		info["villages"] = save_extras.call(self)
 	if SaveGame.save(path, info) != OK:
@@ -717,6 +747,7 @@ func show_pause_menu(on: bool) -> void:
 	guide_check.set_pressed_no_signal(Guide.enabled())
 	follow_check.set_pressed_no_signal(DeathSpirits.follow())
 	$UI/Pause/VBox/Save.disabled = settlement == null
+	$UI/Pause/VBox/CarryOn.visible = on and family_may_leave()   # M77
 	if on:
 		_speed_before_pause = speed
 		set_speed(0)
@@ -1332,6 +1363,16 @@ func _make_windows() -> void:
 		show_ending("closed"))
 	$UI/Pause/VBox.add_child(end_here)
 	$UI/Pause/VBox.move_child(end_here, $UI/Pause/VBox/MainMenu.get_index() + 1)
+	var carry := Button.new()   # M77
+	carry.name = "CarryOn"
+	carry.text = "Carry the family on"
+	carry.tooltip_text = "Move the family to another settlement or a new valley. A headman takes over here."
+	carry.visible = false
+	carry.pressed.connect(func():
+		show_pause_menu(false)
+		show_ending("leaving"))
+	$UI/Pause/VBox.add_child(carry)
+	$UI/Pause/VBox.move_child(carry, end_here.get_index())
 	guide = Guide.create(self)   # M64
 	$UI.add_child(guide)
 	$UI.move_child(guide, 0)     # under de andre vinduene

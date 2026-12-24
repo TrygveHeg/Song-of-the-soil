@@ -11768,6 +11768,12 @@ static void test_m63_steward() {
         for (const StartSite& s : w.starts) CHECK(std::max(std::abs(s.x - t.x), std::abs(s.y - t.y)) >= 6);
         for (size_t j = 0; j < i; ++j) CHECK(std::max(std::abs(w.towns[j].x - t.x), std::abs(w.towns[j].y - t.y)) >= 4);
     }
+    const size_t all = w.towns.size();   // M77: bygda spilleren forlater, sist, og bare én gang per rute
+    const int added = add_village(w, w.starts[0].x, w.starts[0].y);
+    CHECK(added == static_cast<int>(all) && w.towns[added].kind == kTownSettlement && !w.towns[added].name.empty());
+    CHECK(add_village(w, w.starts[0].x, w.starts[0].y, "Annet") == added && w.towns.size() == all + 1);
+    CHECK(add_village(w, w.towns[before].x, w.towns[before].y) == static_cast<int>(before) && add_village(w, -1, 5) == -1);
+    w.towns.pop_back();
     const Town at = w.towns[before];
     const auto vp = share(generate_valley(w, at.x, at.y));
     PeopleData d = test_people_data();
@@ -12871,7 +12877,126 @@ static void test_m76() {
     test_m76_two_laws();
 }
 
+// ---- M77: slektens vei videre ----------------------------------------------------------------
+static Founders debug_family(Settlement& from, int family) { return from.send_settlers(from.params().daughter_settlers, 0, family); }
+
+// Slekta bryter opp, kjennes igjen på stedet og uid-en, og kapitlet har egne år, mål og poeng
+static void test_m77_chapter() {
+    PeopleData d = test_people_data();
+    SettlementParams p = no_needs_params();
+    Settlement a(mild_valley(), d, default_building_types(), 21, p);
+    CHECK(a.start(80, 80));
+    a.set_place(1000);
+    CHECK(a.family_alive(1000) == a.alive_count() && a.family_alive(-1) == a.alive_count() && a.family_alive(77) == 0);
+    a.debug_set_tick(3 * kTicksPerYear + 5);
+    CHECK(a.legacy().years == 3 && a.chapter_years() == 3);
+    const size_t will = a.pick_settlers(6, 0, 1000).size();
+    std::vector<int64_t> uids;
+    for (int id : a.pick_settlers(6, 0, 1000)) uids.push_back(a.kin_id(id));
+    Founders f = debug_family(a, 1000);
+    CHECK(will >= 6 && f.people.size() == will);
+    Settlement b(mild_valley(), d, default_building_types(), 22, p);
+    b.set_start_founders(f);
+    CHECK(b.start(60, 60));
+    b.set_place(2000);
+    CHECK(b.family_alive(1000) == static_cast<int>(will));
+    for (int64_t u : uids) CHECK(std::any_of(b.people().begin(), b.people().end(), [&](const Person& q) { return b.kin_id(q.id) == u; }));
+    std::vector<Goal> goals(2);
+    goals[0].id = "ti"; goals[0].kind = GoalKind::Winters; goals[0].target = 1;
+    goals[1].id = "folk"; goals[1].kind = GoalKind::Alive; goals[1].target = 2;
+    b.set_goals(goals);
+    b.begin_chapter(1000, EndMode::Line, 1000, "Gamlebygd");
+    a.hand_over(2000, "Nybygd");
+    CHECK(b.family() == 1000 && b.steward() == kStewardOff && a.steward() == kStewardVillage && a.ending_state() == EndState::None);
+    CHECK(b.goals()[0].done < 0 && b.goals()[1].done == 0);
+    auto handed = [](const Settlement& s, int place, int side) {
+        int n = 0;
+        for (const Event& e : s.chronicle()) n += e.kind == EventKind::HandedOver && e.a == place && e.b == side;
+        return n;
+    };
+    CHECK(handed(a, 2000, 0) == 1 && handed(b, 1000, 1) == 1 && a.neighbours().at(2000).name == "Nybygd");
+    // Slekta gjennom faren, også når moren er av en annen slekt
+    Person& kid = b.debug_person(static_cast<int>(will) - 1);
+    kid.line_place = 555;
+    kid.mother = -1;
+    kid.father = 0;
+    CHECK(b.family_line(1000)[will - 1] == 1);
+    // Lagring og klokka i begge bygdene
+    for (Settlement* s : {&a, &b}) {
+        for (int k = 0; k < 700; ++k) s->step();
+        const auto bytes = s->save();
+        std::string err;
+        auto l = Settlement::load(mild_valley(), d, default_building_types(), p, bytes.data(), bytes.size(), &err);
+        CHECK(l && l->state_hash() == s->state_hash() && l->family() == s->family() && l->chapter_years() == s->chapter_years());
+        CHECK(s->books_ok());
+    }
+    // Slekta dør ut: slutt på linja, selv om andre lever
+    for (const Person& q : std::vector<Person>(b.people()))
+        if (!q.dead && b.family_line(1000)[q.id]) b.kill(q.id, DeathCause::Hunger);
+    CHECK(b.family_alive(1000) == 0 && b.ending_state() != EndState::None);
+}
+
+// Spilleren tar over en bygd slik den er: år og poeng begynner på null, det som var nådd, teller ikke
+static void test_m77_take_over() {
+    PeopleData d = test_people_data();
+    SettlementParams p = no_needs_params();
+    Settlement s(mild_valley(), d, default_building_types(), 21, p);
+    CHECK(s.start(80, 80));
+    s.set_place(2000);
+    s.set_steward(kStewardVillage);
+    s.debug_set_tick(12 * kTicksPerYear + 3);
+    for (int id = 0; id < 5; ++id) s.debug_person(id).line_place = 1000;
+    std::vector<Goal> goals(2);
+    goals[0].id = "folk"; goals[0].kind = GoalKind::Alive; goals[0].target = 2;
+    goals[1].id = "vintre"; goals[1].kind = GoalKind::Winters; goals[1].target = 10;
+    s.set_goals(goals);
+    s.begin_chapter(1000, EndMode::Years, 1000, "Gamlebygd");
+    const Legacy l = s.legacy();
+    CHECK(l.years == 0 && l.score == 0 && l.born == 0 && l.goals_done == 0 && l.line_alive >= 5 && l.alive > 0);
+    CHECK(s.goals()[0].done >= 0 && s.goals()[1].done < 0 && s.steward() == kStewardOff && s.tick() == 12 * kTicksPerYear + 3);
+    CHECK(s.ending_state() == EndState::None && s.family_head(1000) >= 0);
+    s.debug_set_tick(62 * kTicksPerYear + 10);
+    CHECK(s.ending_state() == EndState::YearsDone && s.legacy().score >= 500);
+    // Har bygda alt nådd alle målene, slutter ikke kapitlet samme dag
+    goals.resize(1);
+    s.set_goals(goals);
+    s.begin_chapter(1000, EndMode::Goals, -1, "");
+    CHECK(s.ending_state() == EndState::None);
+    // Hjemme igjen: slekta er grunnleggernes egen
+    s.set_place(1000);
+    s.begin_chapter(1000, EndMode::Line, -1, "");
+    CHECK(s.family() == -1 && s.family_alive(-1) == s.founder_line_alive());
+}
+
+// Ingen av slekta eller for få folk: ingen bryter opp. Blir bare barn igjen, blir alle med
+static void test_m77_movers() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 21, no_needs_params());
+    CHECK(s.start(80, 80));
+    s.set_place(2000);
+    CHECK(s.pick_settlers(6, 0, 1000).empty() && s.pick_settlers(10000, 0, 2000).empty());
+    const int h = s.people()[0].household;   // én husstand av slekta: den er med, og fylles opp med andre
+    for (int m : s.households()[h].members) s.debug_person(m).line_place = 1000;
+    const std::vector<int> going = s.pick_settlers(6, 0, 1000);
+    CHECK(going.size() >= 6);
+    for (int m : s.households()[h].members) CHECK(std::find(going.begin(), going.end(), m) != going.end());
+    for (const Person& q : std::vector<Person>(s.people()))
+        if (std::find(going.begin(), going.end(), q.id) == going.end()) s.debug_set_age(q.id, 3);
+    CHECK(static_cast<int>(s.pick_settlers(6, 0, 1000).size()) == s.alive_count());
+}
+
+static void test_m77() {
+    test_m77_chapter();
+    test_m77_take_over();
+    test_m77_movers();
+}
+
 int main(int argc, char** argv) {
+    if (argc > 1 && std::string(argv[1]) == "family") {   // bare M77
+        test_m77();
+        std::printf("%d feil\n", failures);
+        return failures ? 1 : 0;
+    }
     if (argc > 1 && std::string(argv[1]) == "cases") {   // bare M76
         test_m76();
         std::printf("%d feil\n", failures);
@@ -13252,6 +13377,7 @@ int main(int argc, char** argv) {
     test_m72_mingle_order();
     test_m72_player_keeps();
     test_m76();
+    test_m77();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;

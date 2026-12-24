@@ -376,6 +376,22 @@ void place_villages(World& w, int count) {
         while (placed < count && add_best(sep, [](int, int) { return true; })) ++placed;
 }
 
+int add_village(World& w, int x, int y, const std::string& name) {
+    if (!w.land.inside(x, y)) return -1;
+    for (size_t i = 0; i < w.towns.size(); ++i)
+        if (w.towns[i].x == x && w.towns[i].y == y) return static_cast<int>(i);
+    Town t;
+    t.x = x;
+    t.y = y;
+    t.port = harbour_cell(w, sea_cost(w), x, y) >= 0;
+    t.region = w.region[static_cast<size_t>(y) * w.w + x];
+    t.kind = kTownSettlement;
+    Pcg32 rng(w.seed + static_cast<uint64_t>(y) * w.w + x, kVillageSeq);   // samme navn hver gang i samme dal
+    t.name = name.empty() ? town_name(rng, t.port, t.region, w.towns) : name;
+    w.towns.push_back(t);
+    return static_cast<int>(w.towns.size()) - 1;
+}
+
 // Kildene for landveien ut av dalen: midten når den er land, ellers all land i dalens 3 × 3 ruter
 static std::vector<int> land_sources(const World& w, const GridF& land, int cx, int cy) {
     const int mid = cy * w.w + cx;

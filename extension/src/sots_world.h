@@ -43,6 +43,10 @@ public:
     Dictionary get_stats() const;
     Array get_fish_features() const;   // [{type, x, y, radius, quality, season}]
     void place_villages(int count);   // M63
+    // M77: bygdene spilleren har forlatt, etter dem kartet hadde fra før
+    int add_village(int x, int y, const String& name);   // nummeret i get_towns
+    Array get_extra_towns() const;     // [{x, y, name}], til lagringen
+    void set_extra_towns(const Array& list);
     Array get_towns() const;           // M62: se town_dict.h, med index
     Array get_roads() const;           // PackedVector2Array per vei (rutemidter), også de bygdene har bygd (M73)
     Dictionary road_gap(int cx, int cy, int town) const;   // M73: {cells, route, km, days, timber} – det som mangler av vei
@@ -70,6 +74,7 @@ private:
 
     sots::World world_;
     bool generated_ = false;
+    size_t base_towns_ = 0;   // M77
 };
 
 }  // namespace godot

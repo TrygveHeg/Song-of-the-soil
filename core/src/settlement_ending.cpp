@@ -42,6 +42,74 @@ std::vector<uint8_t> Settlement::founder_line() const {
     return line;
 }
 
+// M77: slekta som kom til landet på stedet family; barna arver den fra begge foreldrene
+std::vector<uint8_t> Settlement::family_line(int family) const {
+    if (family < 0 || family == place_) return founder_line();
+    const auto& ppl = founders_.people;
+    std::vector<uint8_t> line(ppl.size(), 0);
+    for (size_t i = 0; i < ppl.size(); ++i) {
+        const int self = static_cast<int>(i), m = ppl[i].mother, f = ppl[i].father;
+        line[i] = ppl[i].line_place == family || (m >= 0 && m < self && line[m]) || (f >= 0 && f < self && line[f]);
+    }
+    return line;
+}
+
+int Settlement::family_alive(int family) const {
+    const std::vector<uint8_t> line = family_line(family);
+    int n = 0;
+    for (size_t i = 0; i < line.size(); ++i) n += line[i] && !founders_.people[i].dead;
+    return n;
+}
+
+int Settlement::family_head(int family) const {
+    const std::vector<uint8_t> line = family_line(family);
+    int best = -1;
+    for (size_t i = 0; i < line.size(); ++i)
+        if (line[i] && !founders_.people[i].dead && (best < 0 || founders_.people[i].birth_tick < founders_.people[best].birth_tick)) best = static_cast<int>(i);
+    return best;
+}
+
+// Den som flytter, husker slekta si: spillerens slekt først, ellers grunnleggerne av bygda de forlater
+void Settlement::mark_line(int id, Person& p, const std::vector<uint8_t>& line, const std::vector<uint8_t>& fam) const {
+    if (family_ >= 0 && fam[id]) p.line_place = family_;
+    else if (p.line_place < 0 && line[id]) p.line_place = place_;
+}
+
+void Settlement::begin_chapter(int family, EndMode mode, int from, const std::string& from_name) {
+    if (from >= 0 && !from_name.empty()) set_neighbour(from, from_name, neighbours_.count(from) ? neighbours_[from].town : -1);
+    steward_ = kStewardOff;
+    family_ = family == place_ ? -1 : family;
+    chapter_from_ = tick_;
+    chapter_people_ = tick_ > 0 ? alive_count() : 0;
+    chapter_generations_ = tick_ > 0 ? generations_ever() : 0;
+    peak_alive_ = alive_count();
+    daughters_sent_ = 0;
+    for (Goal& g : goals_) {   // egne mål; det bygda alt har, er nådd uten å gi poeng
+        g.done = -1;
+        if (g.kind != GoalKind::Count && g.kind != GoalKind::WinterStock && goal_met(g)) g.done = tick_;
+    }
+    ending_mode_ = mode;
+    ending_ack_ = 0;
+    ending_ack_ = static_cast<uint8_t>(ending_state());
+    events_.push_back({tick_, EventKind::HandedOver, from, 1});
+    chronicle_collect();
+}
+
+void Settlement::hand_over(int to, const std::string& to_name) {
+    if (to >= 0 && !to_name.empty()) set_neighbour(to, to_name, neighbours_.count(to) ? neighbours_[to].town : -1);
+    set_steward(kStewardVillage);
+    ending_mode_ = EndMode::Endless;
+    ending_ack_ = 0;
+    // Spørsmål som ventet på spilleren, faller bort uten følger
+    asks_.erase(std::remove_if(asks_.begin(), asks_.end(), [](const NeighbourAsk& a) { return !a.accepted; }), asks_.end());
+    orders_.clear();
+    ask_place_ = -1;
+    case_kind_ = case_choice_ = 0;
+    case_a_ = case_b_ = -1;
+    events_.push_back({tick_, EventKind::HandedOver, to, 0});
+    chronicle_collect();
+}
+
 int Settlement::founder_line_alive() const {
     const std::vector<uint8_t> line = founder_line();
     int n = 0;
@@ -67,10 +135,10 @@ EndState Settlement::ending_state() const {
             break;
         }
         case EndMode::Line:
-            if (founder_count_ > 0 && founder_line_alive() == 0) st = EndState::LineEnded;
+            if (founder_count_ > 0 && family_alive(family_) == 0) st = EndState::LineEnded;
             break;
         case EndMode::Years:
-            if (tick_ / kTicksPerYear >= p_.ending_years) st = EndState::YearsDone;
+            if (chapter_years() >= p_.ending_years) st = EndState::YearsDone;
             break;
         default: break;
     }
@@ -79,11 +147,12 @@ EndState Settlement::ending_state() const {
 
 Legacy Settlement::legacy() const {
     Legacy l;
-    l.years = static_cast<int>(tick_ / kTicksPerYear);
+    l.years = chapter_years();   // M77: bare dette kapitlet
     l.alive = alive_count();
     l.peak = std::max(peak_alive_, l.alive);
     for (const Person& p : founders_.people) {
-        if (p.mother >= 0 && p.birth_tick >= 0 && p.came_from < 0) ++l.born;   // M72: ikke de som flyttet hit
+        if (chapter_from_ > 0 && p.dead && p.death_tick < chapter_from_) continue;
+        if (p.mother >= 0 && p.birth_tick >= chapter_from_ && p.came_from < 0) ++l.born;   // M72: ikke de som flyttet hit
         if (p.dead && p.death_cause == DeathCause::MovedAway) ++l.moved_away;
         else if (p.dead) ++l.died;
         if (disaster_struck_ >= 0 && p.dead && p.death_cause != DeathCause::MovedAway && p.death_tick >= disaster_struck_ &&
@@ -93,11 +162,11 @@ Legacy Settlement::legacy() const {
     l.generations = generations_ever();
     for (const Building& b : buildings_) l.farms += b.state == BuildingState::Done && b.farm_name >= 0;
     l.goals_total = static_cast<int>(goals_.size());
-    for (const Goal& g : goals_) l.goals_done += g.done >= 0;
-    l.line_alive = founder_line_alive();
+    for (const Goal& g : goals_) l.goals_done += goal_scored(g);
+    l.line_alive = family_alive(family_);
     l.disaster = disaster_struck_kind();
     l.disaster_survived = disaster_struck_ >= 0 && l.alive > 0 && tick_ >= disaster_struck_ + kTicksPerYear;
-    l.score = l.years * 10 + l.peak * 5 + l.generations * 50 + l.born * 2 + l.goals_done * 100 +
+    l.score = l.years * 10 + std::max(0, l.peak - chapter_people_) * 5 + std::max(0, l.generations - chapter_generations_) * 50 + l.born * 2 + l.goals_done * 100 +
               (l.disaster_survived ? 250 : 0);
     return l;
 }

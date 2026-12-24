@@ -39,7 +39,7 @@ int Settlement::generation_max() const {
 
 int Settlement::goal_value(const Goal& g) const {
     switch (g.kind) {
-        case GoalKind::Winters: return static_cast<int>(tick_ / kTicksPerYear);
+        case GoalKind::Winters: return chapter_years();   // M77: fra spilleren tok over
         case GoalKind::Alive: return alive_count();
         case GoalKind::Built:
             for (const Building& b : buildings_)

@@ -1657,6 +1657,8 @@ uint64_t Settlement::state_hash() const {
     mix(sold_.data(), sizeof sold_); mix(bought_.data(), sizeof bought_); mix(shipped_in_.data(), sizeof shipped_in_);   // v0.99
     mix(&trade_income_, sizeof trade_income_); mix(&trade_spent_, sizeof trade_spent_);
     mix(&ending_mode_, sizeof ending_mode_); mix(&ending_ack_, sizeof ending_ack_);   // M59
+    mix(&family_, sizeof family_); mix(&chapter_from_, sizeof chapter_from_);   // M77
+    mix(&chapter_people_, sizeof chapter_people_); mix(&chapter_generations_, sizeof chapter_generations_);
     mix(&founder_count_, sizeof founder_count_);   // peak_alive_ er bare statistikk
     mix(&disaster_kind_, sizeof disaster_kind_); mix(&disaster_tick_, sizeof disaster_tick_);
     mix(&disaster_struck_, sizeof disaster_struck_); mix(&disaster_until_, sizeof disaster_until_);

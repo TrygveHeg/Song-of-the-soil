@@ -476,6 +476,15 @@ følges flertallet.
 
 # M77 – Slektens vei videre
 
+**Ferdig (24. desember 2026, v1.14, lagringsformat 74).** Slik ble den, der den avviker fra teksten under:
+- Slekta er alle med `line_place` = stedet der den første bygda lå, og barna deres (gjennom mor eller far). Den følger med gjennom alle
+  kapitlene. En datterbygd eller nabobygd kan bare velges når noen av slekta lever der.
+- Til en ny dal kan de gå høyst 40 km over land, også til en dal utforskeren ikke har vært i, eller seile. De trenger ikke være 16 i bygda, og
+  ingen må bli igjen. Blir det bare barn igjen, blir alle med.
+- Mål som bygda alt har nådd når spilleren tar over, regnes som nådd uten å gi poeng. Folketallet og slektsleddene fra før gir heller ikke poeng.
+- Slektsboka er første fane i bygdeboka til hovedbygda, og følger med i eksporten.
+- Spørsmål som ventet på spilleren (forespørsler, oppdrag, saken på tinget), faller bort uten følger når bygda overlates.
+
 **Hvorfor:** Når et spill slutter, kan slekta fortsette et annet sted. Bygger på M72. (Pilar 4)
 
 ### Regler

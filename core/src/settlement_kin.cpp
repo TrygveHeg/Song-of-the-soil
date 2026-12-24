@@ -57,12 +57,12 @@ MovingGroup Settlement::take_out(const std::vector<int>& ids, int to) {
     MovingGroup g;
     g.from = place_;
     g.tick = tick_;
-    const std::vector<uint8_t> line = founder_line();
+    const std::vector<uint8_t> line = founder_line(), fam = family_line(family_);
     for (int id : going) {
         life(id, LifeKind::MovedTo, to);
         Person p = founders_.people[id];
         carry_kin(id, p);
-        if (p.line_place < 0 && line[id]) p.line_place = place_;
+        mark_line(id, p, line, fam);
         p.id = remap(id);
         p.mother = remap(p.mother);
         p.father = remap(p.father);

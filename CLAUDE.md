@@ -46,7 +46,7 @@ core/          Ren C++17, ingen Godot-avhengighet. All simulering og kartgenerer
                  settlement_ending.cpp (slutten, ettermælet og katastrofen, M59),
                  towns.cpp (tettsteder, landeveier og skipsleder på kontinentet, M62), settlement_roads.cpp (stier, veier, kløv og vogn, M60–M61),
                  settlement_orders.cpp (oppdrag, trinn, gjestgiveri og høstmarked, M66–M67),
-                 settlement_market.cpp (handelsturer over land, M62), settlement_cargo.cpp (last ved bu, kai og naust, M73), settlement_freight.cpp (store ting, slede og dyp snø, M73), settlement_roadout.cpp (veien ut av dalen, M73), settlement_drover.cpp (driftekaren med kjøpte dyr, M73), settlement_steward.cpp (bygdestyreren og handelen mellom bygder, M63), settlement_kin.cpp (flytting, giftermål og nabohjelp mellom bygdene, M72), settlement_soil.cpp (jorda og veksten på åkrene, M74), settlement_bonds.cpp (vennskap og uvennskap, M75), settlement_cases.cpp (saker på tinget, M76)
+                 settlement_market.cpp (handelsturer over land, M62), settlement_cargo.cpp (last ved bu, kai og naust, M73), settlement_freight.cpp (store ting, slede og dyp snø, M73), settlement_roadout.cpp (veien ut av dalen, M73), settlement_drover.cpp (driftekaren med kjøpte dyr, M73), settlement_steward.cpp (bygdestyreren og handelen mellom bygder, M63), settlement_kin.cpp (flytting, giftermål og nabohjelp mellom bygdene, M72), settlement_soil.cpp (jorda og veksten på åkrene, M74), settlement_bonds.cpp (vennskap og uvennskap, M75), settlement_cases.cpp (saker på tinget, M76). M77 (kapitlene) ligger i settlement_ending.cpp
   tools/         mapgen_cli.cpp – genererer kart fra kommandolinjen og skriver PPM-bilder
   tests/         test_core.cpp (kart) og test_sim.cpp (M3–M18) – enkle tester uten rammeverk (ctest)
 extension/     GDExtension: tynt lag mellom core og Godot
@@ -106,6 +106,7 @@ game/          Godot-prosjektet (åpne game/project.godot)
                  freight_test.gd – store ting: hva som mangler, varselet, sleden (M73), headless (`-- --out=<mappe>` i vindu)
                  bonds_test.gd – venner og uvenner i personvinduet, hendelsene, versjonen på startsiden (M75), headless (`-- --out=<mappe>` i vindu)
                  cases_test.gd – sakene på tinget, valget, to lover (M76), headless (`-- --out=<mappe>` i vindu)
+                 family_test.gd – slektens vei videre: de tre valgene, slektsboka, lagring (M77), headless (`-- --out=<mappe>` i vindu)
                  soil_test.gd – jorda, valget av vekst og overlegget «Soil» (M74), headless (`-- --out=<mappe>` i vindu)
                  kin_test.gd – forespørsler fra naboene, «Ask for help», hvor folk kom fra (M72), headless (`-- --out=<mappe>` i vindu)
                  bug_report_test.gd – rapportvinduet (Ctrl+B), headless (`-- --out=<mappe>` i vindu)
@@ -237,7 +238,8 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M74 (jord som slites): ferdig – åkeren slites av samme vekst, spilleren velger vekst per åker eller «Rotate», overlegget «Soil» (v1.11).
 - M75 (vennskap og uvennskap): ferdig – gjensidige forhold som påvirker humør, giftermål og gravfølge (v1.12).
 - M76 (saker på tinget): ferdig – åtte saker med to valg, husstandene stemmer, to lover med tingstue (v1.13).
-- **Neste (planlagt, `docs/SPEK-M73-M77.md`):** M77 slektens vei videre.
+- M77 (slektens vei videre): ferdig – nytt kapittel i en datterbygd, nabobygd eller ny dal, den gamle bygda med styrer, slektsboka (v1.14).
+- **Neste:** ingen milepæl er planlagt. «Teknisk opprydding» nederst i `docs/SPEK-M73-M77.md` gjenstår.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -840,10 +842,16 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `village_check.gd -- --cases=1`). Lovene: bruk `has_policy(p)`, aldri `policy() == p` (`policy2_` er lov to, med tingstue). `loans_` (`GrainLoan`) går gjennom `mingle`. Hendelser 93/94,
   `MoodReason::Case` 22, `BondCause` 7. Kjernetestene alene: `sots_sim_tests cases`. Extension: `get_case/get_case_effects/get_loans/decide_case/case_id`, `debug_raise_case(kind, a, b)`,
   `debug_decide_case`, `get_politics` har `policy2/support2/hall`. GDScript: `TingWindow.case_def/case_words/effects_text`, `decide(valg)`. Lagringsformat 73.
+  M77: kjernen i `settlement_ending.cpp` – `family_line(sted)`/`family_alive`/`family_head` (slekta fra stedet, arves gjennom mor og far; `founder_line()` er bygdas egne grunnleggere),
+  `begin_chapter(family, mode, from, navn)` (styrer av, `chapter_from_`, nye mål; det som var nådd, gir ikke poeng) og `hand_over(to, navn)`. Bruk `chapter_years()`, aldri `tick_ / kTicksPerYear`, for
+  mål og slutter. `mark_line` når folk flytter. `pick_settlers/send_settlers(min, keep, family)`. `add_village(World&, x, y, navn)` legger den forlatte bygda SIST i `towns` (samme rute = samme nummer);
+  `SotsWorld.add_village/get_extra_towns/set_extra_towns`. Hendelse 95 `HandedOver` (b = 0 dro, 1 kom). Kjernetestene alene: `sots_sim_tests family`. GDScript: `FamilyStory` (family_story.gd, `map_view.family`:
+  `line`, `home`, `chapters`, `lines(now)`), `map_view.main_village/family_line/family_options/carry_on/_new_chapter/_settle_family`, `family_leaving` (leter etter en ny dal), `OtherVillages.adopt`,
+  `view.family_host` (kartvisningen, null i tester uten kart), `view.take_over/family_may_leave`. Hodet på lagringsfila har `family` og `extra_towns`. Lagringsformat 74.
   Rapporter fra spilleren (v1.09.1): Ctrl+B, `scripts/bug_report.gd` (autoload, `get_node("/root/BugReport")`; `open/close/save_report`, `facts()`) pauser treet og skriver
   `user://reports/<tid>_<bug|idea>/` (`report.txt`, `screen.png`, `village.sots`) = `%APPDATA%\Godot\app_userdata\Song Of The Soil\reports\`. **Se der når Trygve ber deg rette
   det som er rapportert**; `village.sots` er en vanlig lagring. Dalvisningene er i gruppa `valley_views`. Versjonen står i project.godot (`config/version`): øk den ved hver utgave.
-  Alle tester: `sh tools/test_all.sh [--quick] [--no-build]` (kjernen, 34 Godot-tester, balansesjekken; exit 1 ved feil).
+  Alle tester: `sh tools/test_all.sh [--quick] [--no-build]` (kjernen, 35 Godot-tester, balansesjekken; exit 1 ved feil).
   Balansebot: `--save=<mappe>` (lagring per bygd, `<seed>_<sted>.bin`), `--trace=<år>` (tall hver 20. dag), `--campstore=1`.
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
   `kat:<nøkkel>` (`CATEGORY_COLORS`, navnene fra `overlay_names(o)`). `OverlayStyle.material(o, navn)` og `fill_legend(legend, o, navn)`.

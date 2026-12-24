@@ -95,7 +95,7 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("set_neighbour_dirs", "mask"), &SotsSettlement::set_neighbour_dirs);   // M37
     ClassDB::bind_method(D_METHOD("get_neighbour_dirs"), &SotsSettlement::get_neighbour_dirs);
     ClassDB::bind_method(D_METHOD("get_neighbours_explored"), &SotsSettlement::get_neighbours_explored);
-    ClassDB::bind_method(D_METHOD("found_daughter", "valley", "x", "y", "data", "seed", "mother", "by_sea"), &SotsSettlement::found_daughter, DEFVAL(true));   // M38
+    ClassDB::bind_method(D_METHOD("found_daughter", "valley", "x", "y", "data", "seed", "mother", "by_sea", "family"), &SotsSettlement::found_daughter, DEFVAL(true), DEFVAL(-1));   // M38
     ClassDB::bind_method(D_METHOD("get_daughter_reason", "known_by_land", "by_sea"), &SotsSettlement::get_daughter_reason);
     ClassDB::bind_method(D_METHOD("ship_to", "other"), &SotsSettlement::ship_to);
     ClassDB::bind_method(D_METHOD("debug_set_drover_days", "days"), &SotsSettlement::debug_set_drover_days);
@@ -236,6 +236,10 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_ending"), &SotsSettlement::get_ending);   // M59
     ClassDB::bind_method(D_METHOD("set_ending_mode", "mode"), &SotsSettlement::set_ending_mode);
     ClassDB::bind_method(D_METHOD("keep_playing"), &SotsSettlement::keep_playing);
+    ClassDB::bind_method(D_METHOD("begin_chapter", "data", "family", "mode", "from", "from_name"), &SotsSettlement::begin_chapter);   // M77
+    ClassDB::bind_method(D_METHOD("hand_over", "to", "to_name"), &SotsSettlement::hand_over);
+    ClassDB::bind_method(D_METHOD("get_family", "family"), &SotsSettlement::get_family);
+    ClassDB::bind_method(D_METHOD("get_family_movers", "family"), &SotsSettlement::get_family_movers);
     ClassDB::bind_method(D_METHOD("get_legacy"), &SotsSettlement::get_legacy);
     ClassDB::bind_method(D_METHOD("get_disaster"), &SotsSettlement::get_disaster);
     ClassDB::bind_method(D_METHOD("debug_disaster", "kind", "at_tick"), &SotsSettlement::debug_disaster);
@@ -312,6 +316,7 @@ Array SotsSettlement::get_neighbours() const {
     if (!ready()) return out;
     const sots::SettlementParams& p = sim_->params();
     for (const auto& [place, n] : sim_->neighbours()) {
+        if (n.days <= 0) continue;   // M77: bare navnet er kjent, de er ikke naboer
         Dictionary d;
         d["place"] = place;
         d["name"] = gstr(n.name);
@@ -515,6 +520,7 @@ Array SotsSettlement::get_chronicle() const {
         if (e.kind == sots::EventKind::RoadOutDone) d["name"] = town_name_of(*sim_, e.a);   // M73
         if (e.kind >= sots::EventKind::MarriedIn && e.kind <= sots::EventKind::LeftForNeighbour) d["name"] = place_name(e.b);   // M72
         if (e.kind >= sots::EventKind::HelpAsked && e.kind <= sots::EventKind::HelpRefused) d["name"] = place_name(e.a);
+        if (e.kind == sots::EventKind::HandedOver) d["name"] = place_name(e.a);   // M77
         out.push_back(d);
     }
     return out;
@@ -592,7 +598,7 @@ String SotsSettlement::get_scenario_id() const { return ready() ? String::utf8(s
 // M38: datterbygd – nybyggerne (hele husstander) og startlageret kommer fra morbygda. Dalen prøves først med en
 // vanlig oppstart, så ingen flytter ut om bygda ikke kan ligge der.
 bool SotsSettlement::found_daughter(const Ref<SotsValley>& valley, int x, int y, const Dictionary& data, int64_t seed,
-                                    const Ref<SotsSettlement>& mother, bool by_sea) {
+                                    const Ref<SotsSettlement>& mother, bool by_sea, int family) {
     ERR_FAIL_COND_V_MSG(valley.is_null() || mother.is_null() || !mother->ready(), false, "SotsSettlement: mangler dal eller morbygd");
     sots::PeopleData pd;
     std::vector<sots::BuildingType> types;
@@ -606,7 +612,7 @@ bool SotsSettlement::found_daughter(const Ref<SotsValley>& valley, int x, int y,
     auto sim = std::make_unique<sots::Settlement>(valley->get_shared(), pd, std::move(types), static_cast<uint64_t>(seed),
                                                   sots::SettlementParams(), std::move(goods));
     sots::Settlement& m = *mother->sim_;
-    sots::Founders f = m.send_settlers(m.params().daughter_settlers, m.params().daughter_keep);
+    sots::Founders f = m.send_settlers(m.params().daughter_settlers, family >= 0 ? 0 : m.params().daughter_keep, family);   // M77: slekta bryter opp
     if (f.people.empty()) return false;
     int adults = 0;
     for (const sots::Person& q : f.people) adults += -q.birth_tick >= static_cast<int64_t>(m.params().work_age_min) * sots::kTicksPerLifeYear;
@@ -3095,6 +3101,10 @@ Array SotsSettlement::take_events() {
             case sots::EventKind::CaseDecided:
                 text = String("The assembly decided: ") + gstr(case_texts().book[std::clamp(e.a, 0, sots::kCaseKinds - 1)][std::clamp(e.b, 0, 2)]);
                 break;
+            case sots::EventKind::HandedOver:   // M77
+                text = e.b == 1 ? (e.a >= 0 ? String("The family from ") + place_name(e.a) + " has taken charge here" : String("The family has taken charge here"))
+                                : String("The family has moved on to ") + place_name(e.a) + ". A headman leads the settlement now";
+                break;
             case sots::EventKind::SoilTired:   // M74
                 text = String("The soil is tired at ") + building_label(e.a) + " (" + String::num_int64(e.b) + " %). Let it lie fallow, change the crop or spread manure";
                 break;
@@ -3461,6 +3471,32 @@ void SotsSettlement::set_ending_mode(const String& mode) {
         if (mode == kEndModes[i]) sim_->set_ending_mode(static_cast<sots::EndMode>(i));
 }
 
+// M77: spilleren tar over bygda (eller har nettopp grunnlagt den) og begynner et nytt kapittel. family = slektas første sted
+void SotsSettlement::begin_chapter(const Dictionary& data, int family, const String& mode, int from, const String& from_name) {
+    if (!ready()) return;
+    apply_goals(data);
+    sots::EndMode m = sots::EndMode::Endless;
+    for (int i = 0; i < 4; ++i) if (mode == kEndModes[i]) m = static_cast<sots::EndMode>(i);
+    sim_->begin_chapter(family, m, from, from_name.utf8().get_data());
+}
+
+void SotsSettlement::hand_over(int to, const String& to_name) { if (ready()) sim_->hand_over(to, to_name.utf8().get_data()); }
+
+// {alive, head (navnet på den eldste), head_id}
+Dictionary SotsSettlement::get_family(int family) const {
+    Dictionary d;
+    if (!ready()) return d;
+    const int head = sim_->family_head(family);
+    d["alive"] = sim_->family_alive(family);
+    d["head_id"] = head;
+    d["head"] = head < 0 ? String() : gstr(sim_->people()[head].first_name + " " + sim_->people()[head].patronym);
+    return d;
+}
+
+int SotsSettlement::get_family_movers(int family) const {
+    return ready() ? static_cast<int>(sim_->pick_settlers(sim_->params().daughter_settlers, 0, family).size()) : 0;
+}
+
 void SotsSettlement::keep_playing() {
     if (ready()) sim_->keep_playing();
 }
@@ -3472,6 +3508,7 @@ Dictionary SotsSettlement::get_legacy() const {
     d["years"] = l.years; d["peak"] = l.peak; d["born"] = l.born; d["died"] = l.died; d["moved_away"] = l.moved_away;
     d["generations"] = l.generations; d["farms"] = l.farms; d["goals_done"] = l.goals_done; d["goals_total"] = l.goals_total;
     d["line_alive"] = l.line_alive; d["alive"] = l.alive; d["founders"] = sim_->founder_count();
+    d["family"] = sim_->family();   // M77
     d["disaster"] = l.disaster >= 0 ? String(kDisasterNames[l.disaster]) : String();
     d["disaster_deaths"] = l.disaster_deaths; d["disaster_survived"] = l.disaster_survived; d["score"] = l.score;
     return d;

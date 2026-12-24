@@ -70,6 +70,9 @@ var _pending_saved := {}
 var _pending_action := Callable()   # M20: handling som venter på svar i _leave_dialog
 var _villages: Array[Node] = []     # M38: alle bygdene i live (også den som vises)
 var others := OtherVillages.new()   # M63: de PC-styrte bygdene
+var family := FamilyStory.new()     # M77: slektsboka og hovedbygda
+var family_leaving := ""            # M77: slekta leter etter en ny dal (grunnen til at de bryter opp), "" = nei
+var family_hint: Label
 var visit_button: Button            # M63: i tettstedspanelet
 var _shown_town := -1
 var _daughter_dialog: ConfirmationDialog
@@ -86,6 +89,9 @@ const LEAVE_TEXT := "The settlement is saved (autosave) and closed before the ne
 const SETTLE_TEXT := "The settlement is saved (autosave) and left before the new settlement is founded."
 const DAUGHTER_TEXT := "Found a daughter settlement here? Whole households (at least 6 people) move from the settlement to the %s and take food, firewood and timber with them: by ship from a boathouse, or over land as much as people, horses and carts can carry. The settlements live on side by side."
 var autosave_path := SaveGame.dir() + SaveGame.AUTOSAVE   # testene bruker en egen fil
+const FAMILY_HINT := "Choose a valley for the family: over land up to 40 km away, or by the sea if the settlement has a boathouse or a quay.\nGo back to the settlement to stay."
+const FAMILY_TEXT := "Shall the family settle here? %d people leave the old settlement for good and take food, firewood and timber with them: by ship, or over land as much as people, horses and carts can carry. A headman takes over the old settlement. You can visit it and trade with it, but not give orders there."
+const FAMILY_REACH := 40            # M77: så mange ruter (km) kan slekta gå over land
 const MARKER_PX := 14.0            # markørens radius på skjermen; klikk innenfor 1,5 × treffer
 
 @onready var terrain: Sprite2D = $Terrain
@@ -121,6 +127,20 @@ func _ready() -> void:
 		_draw_towns(ThemeDB.fallback_font)   # M62
 		_draw_settlement_markers(ThemeDB.fallback_font))
 	_make_town_panel()
+	family_hint = Label.new()   # M77
+	family_hint.visible = false
+	family_hint.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	family_hint.offset_top = 12.0
+	family_hint.offset_left = 380.0   # mellom panelene
+	family_hint.offset_right = -380.0
+	family_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	family_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	family_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	family_hint.add_theme_font_size_override("font_size", 20)
+	family_hint.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	family_hint.add_theme_constant_override("outline_size", 6)
+	family_hint.text = FAMILY_HINT
+	$UI.add_child(family_hint)
 	_home_button = Button.new()
 	_home_button.text = "Back to the settlement"
 	_home_button.visible = false
@@ -357,7 +377,7 @@ func _draw_markers() -> void:
 	var font := ThemeDB.fallback_font
 	var n := 1
 	for s in world.get_start_sites():
-		if village_at(Vector2i(s["x"], s["y"])) != null:   # bygda står der: dens markør vises i stedet
+		if village_at(Vector2i(s["x"], s["y"])) != null or world.town_at(s["x"], s["y"], 0) >= 0:   # bygda står der: dens markør vises i stedet
 			n += 1
 			continue
 		var p := Vector2(s["x"] + 0.5, s["y"] + 0.5) * TILE_PX
@@ -392,6 +412,8 @@ func _draw_towns(font: Font) -> void:
 			for d in 3:
 				_towns.draw_line(a.lerp(b, d / 3.0), a.lerp(b, (d + 0.55) / 3.0), Color(1.0, 0.85, 0.35), 3.0 * k)
 	for t in _town_list:
+		if village_at(Vector2i(t["x"], t["y"])) != null:   # M77: bygda er spillerens
+			continue
 		var col: Color = TOWN_COLORS.get(t["kind"], Color.WHITE)
 		_towns.draw_set_transform(cell_center(Vector2i(t["x"], t["y"])), 0.0, Vector2(k, k))
 		var r := 7.0 if t["admin"] else 5.0
@@ -606,7 +628,8 @@ func _player_settlements() -> Array:
 ## M72: spillerens bygder med navn til naboene: den eldste er hjembygda, resten er datterbygder
 func _homes() -> Array:
 	var list := live_villages()
-	list.sort_custom(func(a, b): return a.settlement.get_tick() > b.settlement.get_tick())
+	var main := main_village()   # M77
+	list.sort_custom(func(a, b): return a == main or (b != main and a.settlement.get_tick() > b.settlement.get_tick()))
 	var out: Array = []
 	for i in list.size():
 		var name := "your home settlement" if i == 0 else ("your daughter settlement" if list.size() == 2 else "your daughter settlement no. %d" % i)
@@ -766,6 +789,8 @@ func _village_saves(except: Node) -> Array:
 
 ## M38: viser dalvisningen v; prev (den som vistes) parkeres om den er en bygd, ellers lukkes den
 func _activate(v: Node, prev: Node = null) -> void:
+	if v == main_village():
+		_set_family_leaving("")   # M77: de ble likevel
 	if prev != null and prev != v:
 		if is_village(prev):
 			prev.set_active(false)
@@ -876,6 +901,8 @@ func open_saved(info: Dictionary) -> bool:
 	if not world.is_generated() or world_seed != int(data["seed"]) or world_options != data["options"]:
 		generate_world(int(data["seed"]), data["options"])
 		regenerated = true
+	var old_extra: Array = world.get_extra_towns()   # M77: bygdene spilleren hadde forlatt
+	world.set_extra_towns(data.get("extra_towns", []))
 	var old_built: PackedInt32Array = world.get_built_roads()   # M73: veiene bygdene hadde bygd
 	world.set_built_roads(data.get("built_roads", PackedInt32Array()))
 	_town_roads = world.get_roads()
@@ -893,6 +920,7 @@ func open_saved(info: Dictionary) -> bool:
 			others = old_others
 		if not regenerated or not had_world:
 			world.set_built_roads(old_built)
+			world.set_extra_towns(old_extra)
 		_town_roads = world.get_roads()
 		if _valley_view != null:
 			_valley_view.camera.make_current()
@@ -905,6 +933,9 @@ func open_saved(info: Dictionary) -> bool:
 			v.queue_free()
 	_villages.clear()
 	_villages.append(view)
+	family = FamilyStory.from_dict(data.get("family", {}))   # M77
+	_set_family_leaving("")
+	_town_list = world.get_towns()
 	if _valley_view != null and is_instance_valid(_valley_view) and _valley_view != view:
 		_valley_view.queue_free()
 	if _home_view != null and is_instance_valid(_home_view):
@@ -1021,6 +1052,8 @@ func _abandon_home() -> void:
 		if v != _valley_view:
 			v.queue_free()
 	_villages.clear()
+	family = FamilyStory.new()   # M77: en ny bygd er en ny slekt
+	_set_family_leaving("")
 	if _home_view != null and is_instance_valid(_home_view):
 		_home_view.queue_free()
 	_home_view = null
@@ -1096,12 +1129,23 @@ func _ask_settle(tile: Vector2i) -> void:
 	var view: Node = _valley_view
 	var mother: Node = _home_view
 	var reason := ""
+	if family_leaving != "" and is_village(mother) and mother == main_village():   # M77
+		reason = _family_reach(mother, view)
+		if reason != "":
+			view.status.text = "The family cannot settle here: %s." % reason
+			return
+		_daughter_action = func(): _settle_family(tile, mother, view)
+		_daughter_dialog.title = "The family moves on"
+		_daughter_dialog.dialog_text = FAMILY_TEXT % mother.settlement.get_family_movers(family_line())
+		_daughter_dialog.popup_centered()
+		return
 	if is_village(mother):   # M38: datterbygd
 		reason = mother.settlement.get_daughter_reason(neighbour_explored(view.cell()), view.has_sea())
 		if reason == "":
 			_daughter_action = func():
 				if view.found_daughter_at(tile, mother.settlement):
 					view.set_home_dir(dir_text(view.cell(), mother.cell()))
+			_daughter_dialog.title = "Daughter settlement"
 			_daughter_dialog.dialog_text = DAUGHTER_TEXT % dir_text(view.cell(), mother.cell())
 			_daughter_dialog.popup_centered()
 			return
@@ -1132,6 +1176,7 @@ func _make_valley_view(v: SotsValley, foreign := "") -> Node:
 	var view := VALLEY_SCENE.instantiate()
 	view.setup(v)
 	view.foreign = foreign   # M63
+	view.family_host = self   # M77
 	view.world_meta = {"seed": world_seed, "options": world_options, "world": world}
 	view.road_gap = func(town: int) -> Dictionary: return world.road_gap(view.cell().x, view.cell().y, town)   # M73
 	if live_villages().is_empty() and _home_view == null:   # M46: scenariet gjelder bare den første bygda
@@ -1161,6 +1206,183 @@ func _make_valley_view(v: SotsValley, foreign := "") -> Node:
 		view.ticked.connect(_on_ticked.bind(view))
 		view.foreign_save = func(path: String) -> String: return _home_view.save_now(path) if is_village(_home_view) else ""
 	return view
+
+
+# ---- M77: slektens vei videre ---------------------------------------------------------------------------------
+
+## Hovedbygda: der slekta bor nå (den eldste før slekta har flyttet)
+func main_village() -> Node:
+	var best: Node = null
+	for v in live_villages():
+		if family.home >= 0 and v.settlement.get_place() == family.home:
+			return v
+		if best == null or v.settlement.get_tick() > best.settlement.get_tick():
+			best = v
+	return best
+
+
+## Stedet slekta kjennes på
+func family_line() -> int:
+	if family.line >= 0:
+		return family.line
+	var main := main_village()
+	return main.settlement.get_place() if main != null else -1
+
+
+## Levende av slekta på hele kontinentet
+func family_living() -> int:
+	var line := family_line()
+	var n := 0
+	for s in _player_settlements() + others.villages.map(func(v): return v["settlement"]):
+		n += int(s.get_family(line)["alive"])
+	return n
+
+
+## Hvor slekta kan fortsette, sett fra hovedbygda: [{kind, text, view / town}]
+func family_options(from: Node) -> Array:
+	var out: Array = []
+	if not is_village(from) or from != main_village():
+		return out
+	var line := family_line()
+	for v in live_villages():
+		var f: Dictionary = v.settlement.get_family(line)
+		if v != from and int(f["alive"]) > 0:
+			out.append({"kind": "daughter", "view": v, "text": "To the daughter settlement in the %s (%d people, %d of the family)" % [dir_text(from.cell(), v.cell()), v.settlement.get_alive_count(), f["alive"]]})
+	for v in others.villages:
+		var f: Dictionary = v["settlement"].get_family(line)
+		if int(f["alive"]) > 0:
+			out.append({"kind": "neighbour", "town": v["town"], "text": "Take charge of %s (%d people, %d of the family)" % [v["name"], v["settlement"].get_alive_count(), f["alive"]]})
+	var movers: int = from.settlement.get_family_movers(line)
+	if movers > 0:
+		out.append({"kind": "valley", "text": "To a new valley (%d people set out)" % movers})
+	return out
+
+
+## Spilleren har valgt. reason: slutten som kom, eller «leaving»
+func carry_on(from: Node, option: Dictionary, reason: String) -> bool:
+	if busy or not is_village(from) or from != main_village():
+		return false
+	match option["kind"]:
+		"daughter":
+			var to: Node = option["view"]
+			if not is_village(to):
+				return false
+			_new_chapter(from, to, "daughter", reason)
+		"neighbour":
+			var v := others.at_town(option["town"])
+			if v.is_empty():
+				return false
+			others.exchange(_player_settlements())   # handelen som ikke er gjort opp ennå
+			others.villages.erase(v)
+			var view := _make_valley_view(v["valley"])
+			add_child(view)
+			_loading += 1
+			view.take_over(v["settlement"])
+			_loading -= 1
+			_new_chapter(from, view, "neighbour", reason, v["name"])
+		"valley":
+			if from != _valley_view:
+				return false
+			_park_valley()
+			_set_family_leaving(reason)
+	return true
+
+
+func _set_family_leaving(reason: String) -> void:
+	family_leaving = reason
+	if family_hint != null:
+		family_hint.visible = reason != ""
+
+
+## Kan slekta komme fram til dalen? "" = ja
+func _family_reach(from: Node, to: Node) -> String:
+	if from.settlement.has_harbour() and to.has_sea():
+		return ""
+	if land_way(from.cell(), to.cell(), FAMILY_REACH):
+		return ""
+	return "it is too far over land, and the sea route needs a boathouse or a quay in the settlement and a valley by the sea"
+
+
+## Er det land hele veien mellom dalene, uten å gå lenger enn reach ruter?
+func land_way(a: Vector2i, b: Vector2i, reach: int) -> bool:
+	var dist := {}
+	var queue: Array[Vector2i] = []
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			var c := a + Vector2i(dx, dy)
+			if _is_land(c):
+				dist[c] = 0
+				queue.append(c)
+	var at := 0
+	while at < queue.size():
+		var c := queue[at]
+		at += 1
+		if maxi(absi(c.x - b.x), absi(c.y - b.y)) <= 1:
+			return true
+		if dist[c] >= reach:
+			continue
+		for d in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			if not dist.has(c + d) and _is_land(c + d):
+				dist[c + d] = dist[c] + 1
+				queue.append(c + d)
+	return false
+
+
+func _is_land(c: Vector2i) -> bool:
+	return c.x >= 0 and c.y >= 0 and c.x < world.get_width() and c.y < world.get_height() and world.get_value("land", c.x, c.y) >= 0.5
+
+
+## Husstanden som brøt opp, slår seg ned
+func _settle_family(tile: Vector2i, mother: Node, view: Node) -> bool:
+	var reason := family_leaving
+	if reason == "" or not view.found_daughter_at(tile, mother.settlement, family_line()):
+		return false
+	_new_chapter(mother, view, "valley", reason)
+	return true
+
+
+## Bygda from overlates til en styrer, og to blir hovedbygda. Tiden går videre i begge
+func _new_chapter(from: Node, to: Node, how: String, reason: String, to_name := "") -> void:
+	var line := family_line()
+	var mode: String = from.settlement.get_ending()["mode"]
+	var cell: Vector2i = from.cell()
+	var place: int = from.settlement.get_place()
+	var chapter := FamilyStory.record(from.settlement, from.valley.get_info().get("region", ""), reason)
+	var town := world.add_village(cell.x, cell.y, family.home_name)
+	_town_list = world.get_towns()
+	chapter["name"] = _town_list[town]["name"]
+	chapter["how"] = how
+	chapter["to"] = to_name
+	chapter["head"] = to.settlement.get_family(line)["head"]
+	from.settlement.hand_over(to.settlement.get_place(), to_name if to_name != "" else "a new valley" if how == "valley" else "the daughter settlement")
+	others.adopt(_town_list[town], from.valley, from.settlement)
+	_villages.erase(from)
+	if _home_view == from:
+		_home_view = null
+	if _valley_view == from:
+		_valley_view = null
+	from.set_active(false)
+	from.queue_free()
+	family.chapters.append(chapter)
+	family.line = line
+	family.home = to.settlement.get_place()
+	family.home_name = to_name
+	to.settlement.begin_chapter(PeopleData.load_all(), line, mode, place, chapter["name"])
+	_set_family_leaving("")
+	RoadsOut.refresh(world, _road_sites())
+	for t in _town_list:   # en bygd spilleren har, er ikke lenger et handelssted for de andre
+		if t["kind"] == "settlement" and others.at_town(int(t["index"])).is_empty():
+			for e in _road_sites():
+				e["settlement"].set_village_market(int(t["index"]), null)
+	others.exchange(_player_settlements())
+	_activate(to)
+	to.chapter_begun()
+	_towns.queue_redraw()
+
+
+## Til hodet på lagringsfila
+func save_head() -> Dictionary:
+	return {"family": family.to_dict(), "extra_towns": world.get_extra_towns()}
 
 
 func _close_valley() -> void:

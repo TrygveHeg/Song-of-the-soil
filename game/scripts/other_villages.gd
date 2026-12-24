@@ -50,6 +50,13 @@ static func _entry(t: Dictionary, valley: SotsValley, s: SotsSettlement) -> Dict
 	return {"town": int(t["index"]), "cell": Vector2i(t["x"], t["y"]), "name": t["name"], "valley": valley, "settlement": s}
 
 
+## M77: bygda spilleren har forlatt, går videre som en av de andre
+func adopt(town: Dictionary, valley: SotsValley, s: SotsSettlement) -> void:
+	var e := _entry(town, valley, s)
+	e["gone"] = s.is_game_over()
+	villages.append(e)
+
+
 ## Klokka går n tick for alle bygdene unntatt den som vises (visited), som dalvisningen selv driver
 func step(n: int, visited: SotsSettlement = null) -> void:
 	var run: Array[SotsSettlement] = []

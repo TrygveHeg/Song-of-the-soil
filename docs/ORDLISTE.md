@@ -152,6 +152,9 @@ Eye colour (dark/fair/red hair, brown/blue eyes).
 | krangel / forsoning | quarrel / make peace |
 | brakk / vekstskifte | fallow / rotate (the settlement changes the crop itself) |
 | bygdestyrer | headman |
+| slekta går videre (M77) | carry the family on, the family moves on |
+| kapittel i slektsboka | chapter |
+| ta over en bygd | take charge of |
 | innføring, råd | first steps, tips |
 | andre bygder (PC-styrte) | other settlements |
 | besøke | visit |

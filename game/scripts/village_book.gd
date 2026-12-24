@@ -53,6 +53,7 @@ const K_HELP_CAME := 87
 const K_QUARREL := 91       # M75
 const K_RECONCILED := 92
 const K_CASE_DECIDED := 94   # M76
+const K_HANDED_OVER := 95   # M77
 const RANKS := ["a new settlement", "a hamlet", "a village", "a parish", "a market village"]
 const DISASTER_NAMES := ["the Great Sickness", "the Great Flood", "the Great Slide", "the Years Without Summer", "the Great Fire"]
 const DISASTERS := [K_DISASTER, K_SPRING_FLOOD, K_RAIN_FLOOD, K_AVALANCHE, K_SURGE, K_LANDSLIDE, K_ROCKFALL, K_BURNED, K_EPIDEMIC, K_EPIDEMIC_END,
@@ -69,7 +70,8 @@ static func templates() -> Dictionary:
 
 
 ## Boka som {title, year, chapters: [{id, title, lines: [String]}]}. place = stedsnavnet (f.eks. dalens region).
-static func build(s: SotsSettlement, title: String, place: String) -> Dictionary:
+## family (M77): linjene i slektsboka, tomt før slekta har flyttet
+static func build(s: SotsSettlement, title: String, place: String, family: Array[String] = []) -> Dictionary:
 	var t := templates()
 	var chron: Array = s.get_chronicle()
 	var roster: Array = s.get_roster()
@@ -78,6 +80,8 @@ static func build(s: SotsSettlement, title: String, place: String) -> Dictionary
 	var goals: Array = s.get_goals()
 	var ctx := {"t": t, "roster": roster, "buildings": buildings, "types": types, "goals": goals, "place": place}
 	var chapters: Array = []
+	if not family.is_empty():
+		chapters.append({"id": "family", "title": "The family", "lines": family, "faces": {}})
 	for id in CHAPTERS:
 		var lines: Array[String] = []
 		var faces := {}   # M58: linjenummer -> person-id-er med portrett over linja
@@ -222,6 +226,8 @@ static func line(ctx: Dictionary, e: Dictionary) -> String:
 		K_CASE_DECIDED:   # M76
 			var matter: Dictionary = TingWindow.case_def(SotsSettlement.case_id(a))
 			return "" if matter.is_empty() else _pick(ctx, "case_decided", e, {"what": matter["a" if b == 1 else "b"]["book"]})
+		K_HANDED_OVER:   # M77
+			return _pick(ctx, "taken_over" if b == 1 else "handed_over", e, {"place": e.get("name", "another settlement")})
 		K_HELP_GIVEN, K_HELP_CAME:
 			return _pick(ctx, "help_given" if int(e["kind"]) == K_HELP_GIVEN else "help_came", e, {"place": e.get("name", "another settlement"), "count": b, "season": season})
 		K_REMAINS:

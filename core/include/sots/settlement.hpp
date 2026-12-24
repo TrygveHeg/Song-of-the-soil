@@ -396,7 +396,8 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  HelpRefused = 89 /* de vi ba, kan eller vil ikke hjelpe: a = sted */,
                                  SoilTired = 90 /* M74: a = åkeren, b = jorda i prosent */,
                                  Quarrel = 91 /* M75: a og b er blitt uvenner eller har kranglet */, Reconciled = 92 /* M75: a, b */,
-                                 CaseRaised = 93 /* M76: a = CaseKind, b = det den gjelder */, CaseDecided = 94 /* M76: a = CaseKind, b = valg */ };
+                                 CaseRaised = 93 /* M76: a = CaseKind, b = det den gjelder */, CaseDecided = 94 /* M76: a = CaseKind, b = valg */,
+                                 HandedOver = 95 /* M77: a = det andre stedet, b = 0 slekta dro dit, 1 slekta kom derfra */ };
 
 // M39: handel per vare
 inline constexpr int kTradeOff = 0, kTradeSell = 1, kTradeBuy = 2;
@@ -1020,7 +1021,9 @@ public:
     bool away(int id) const;                          // M37: på langtur (vises ikke, sulter og fryser ikke)
     // M38: datterbygd og skipsfart (settlement_daughter.cpp); kalles mellom to tick
     int daughter_problem(bool known_by_land, bool by_sea) const;   // 0 lov, 1 for få folk, 2 ukjent dal, 3 ikke naust
-    Founders send_settlers(int min_people, int keep);   // hele husstander flytter ut (hendelse 40); tom = for få
+    // Hele husstander flytter ut (hendelse 40); tom = for få. family (M77): slekta fra dette stedet bryter opp, minst én av dem er med
+    Founders send_settlers(int min_people, int keep, int family = -1);
+    std::vector<int> pick_settlers(int min_people, int keep, int family = -1) const;
     void set_start_founders(Founders f);              // før start(): disse i stedet for nye nybyggere
     void set_start_goods(const Goods& g) { p_.start_goods = g; }
     void set_start_cows(int n) { p_.start_cows = n; }
@@ -1046,6 +1049,14 @@ public:
     bool plague_active() const { return plague_now(); }   // den store farsotten pågår
     std::vector<uint8_t> founder_line() const;       // per person: av grunnleggernes slekt
     int founder_line_alive() const;                  // levende med grunnleggernes blod
+    // M77: slektens vei videre. family = stedet der slekta kom til landet; kapitlet har egen startdag, egne mål og poeng
+    std::vector<uint8_t> family_line(int family) const;   // per person: av slekta fra dette stedet
+    int family_alive(int family) const;
+    int family_head(int family) const;               // den eldste av slekta som lever her, -1 = ingen
+    void begin_chapter(int family, EndMode mode, int from, const std::string& from_name);
+    void hand_over(int to, const std::string& to_name);   // bygda går videre med styrer
+    int family() const { return family_; }
+    int chapter_years() const { return static_cast<int>((tick_ - chapter_from_) / kTicksPerYear); }
     int founder_count() const { return founder_count_; }
     int generations_ever() const;                    // flest slektsledd i dalen, døde medregnet
     Legacy legacy() const;
@@ -2120,6 +2131,11 @@ private:
     uint8_t ending_ack_ = 0;         // EndState spilleren valgte å spille videre etter
     int founder_count_ = 0;          // personene med id under dette er grunnleggerne
     int peak_alive_ = 0;
+    int32_t family_ = -1;            // M77 (alt lagres og hashes): slektas første sted når kapitlet ikke er det første
+    int64_t chapter_from_ = 0;       // tick da spilleren tok over
+    int32_t chapter_people_ = 0, chapter_generations_ = 0;   // det som var her fra før, gir ikke poeng
+    bool goal_scored(const Goal& g) const { return g.done >= 0 && (chapter_from_ == 0 || g.done > chapter_from_); }
+    void mark_line(int id, Person& p, const std::vector<uint8_t>& line, const std::vector<uint8_t>& fam) const;
     int disaster_kind_ = -1;         // planlagt katastrofe (-1 ingen)
     int64_t disaster_tick_ = -1, disaster_struck_ = -1, disaster_until_ = -1;
     int famine_left_ = 0;            // uår som gjenstår

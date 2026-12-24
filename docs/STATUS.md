@@ -5,7 +5,7 @@ Sist oppdatert: 24. desember 2026. Samme innhold ligger i prosjektet som `status
 
 ## Hvor ting ligger
 - **Kode:** https://github.com/TrygveHeg/Song-of-the-soil (gren `main`)
-- **Design:** `docs/designdokument.md` (v1.13). Hovedkopien ligger i claude.ai-prosjektet.
+- **Design:** `docs/designdokument.md` (v1.14). Hovedkopien ligger i claude.ai-prosjektet.
 - **Python-prototype av kontinentgeneratoren:** `prototype/mapgen.py`
 - **Arbeidsliste:** `docs/PORTING.md`. **Kontekst for Claude Code:** `CLAUDE.md`
 
@@ -323,6 +323,13 @@ Sist oppdatert: 24. desember 2026. Samme innhold ligger i prosjektet som `status
 | 42 | 8 av 8 | 506 / 650 / 715 / 640 / 675 | 37 / 37 | 41 975 | 6 | 8 av 8 |
 | 7 | 8 av 8 | 470 / 671 / 717 / 673 / 653 | 9 / 48 | 59 461 | 8 | 8 av 8 |
 | 2026 | 8 av 8 | 502 / 707 / 731 / 625 / 665 | 6 / 37 | 51 555 | 8 | 8 av 8 |
+
+## Slektens vei videre (M77, v1.14, 24. desember 2026)
+
+- Når spillet slutter, eller etter ti år fra pausemenyen, kan slekta fortsette i en datterbygd, i en nabobygd der noen av dem bor, eller i en
+  ny dal. Den gamle bygda får styrer og blir en av de andre bygdene på kartet: den kan besøkes og handles med, og tiden går der som før.
+- Hver bygd er ett kapittel i slektsboka, med egne år, mål og poeng. Er hele slekta borte, sier ettermælet at det er siste siden.
+- Prøvd: alle tre valgene etter hverandre, lagring og lasting, og en kopi av spillerens bygd overlatt til styreren (48 folk ble 133 på seks år).
 
 ## Saker på tinget (M76, v1.13, 24. desember 2026)
 - **Én sak i året** kan reises dag 161, og avgjøres på tinget dag 171: arvestrid, beite på enga, farsott i landet, skogen, veien ut, fattigfolk,

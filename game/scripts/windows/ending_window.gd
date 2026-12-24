@@ -11,6 +11,7 @@ const TITLES := {
 	"line": "The founders' line has ended",
 	"years": "Fifty years have passed",
 	"closed": "The book is closed",
+	"leaving": "The family moves on",
 }
 const SUBTITLES := {
 	"extinct": "Everyone in the settlement has died.",
@@ -19,10 +20,12 @@ const SUBTITLES := {
 	"line": "No one of the founders' blood lives in the valley any more. Others live on in the houses they built.",
 	"years": "Half a century has gone by since the first settlers came.",
 	"closed": "This is how the settlement stands today.",
+	"leaving": "This chapter ends here. A headman takes over the settlement, and the family goes on somewhere else.",
 }
+const FAMILY_GONE := " No one of the family is left anywhere in the land. This is the last page."
 const FACE := Vector2i(96, 120)
 ## Hendelsesslagene som regnes som de viktigste (krøniken)
-const HIGHLIGHTS := [68, 49, 52, 57, 16, 17, 18, 36, 37, 38, 40, 33, 39]
+const HIGHLIGHTS := [68, 95, 49, 52, 57, 16, 17, 18, 36, 37, 38, 40, 33, 39]
 
 var view: ValleyView
 var state := ""
@@ -34,6 +37,10 @@ var first_row: HBoxContainer
 var last_row: HBoxContainer
 var last_title: Label
 var keep_button: Button
+var family_button: Button          # M77: «Carry the family on»
+var family_box: VBoxContainer      # valgene
+var family_dialog: ConfirmationDialog
+var _family_choice := {}
 var book_button: Button
 var close_button: Button
 
@@ -85,7 +92,24 @@ static func create(owner_view: ValleyView) -> EndingWindow:
 	w.highlights = Label.new()
 	w.highlights.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	w.highlights.add_theme_font_size_override("font_size", 13)
-	box.add_child(w.highlights)
+	var scroll := ScrollContainer.new()   # M77: siden skal få plass på skjermen også med valgene for slekta
+	scroll.custom_minimum_size = Vector2(0, 110)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	w.highlights.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(w.highlights)
+	box.add_child(scroll)
+	w.family_box = VBoxContainer.new()   # M77
+	w.family_box.visible = false
+	box.add_child(w.family_box)
+	w.family_dialog = ConfirmationDialog.new()
+	w.family_dialog.title = "Carry the family on?"
+	w.family_dialog.ok_button_text = "Move on"
+	w.family_dialog.cancel_button_text = "Cancel"
+	w.family_dialog.dialog_autowrap = true
+	w.family_dialog.min_size = Vector2i(460, 0)
+	w.family_dialog.dialog_text = "A headman takes over this settlement for good. You can visit it and trade with it, but not give orders here again."
+	w.family_dialog.confirmed.connect(func(): w.carry_on(w._family_choice))
+	w.add_child(w.family_dialog)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 12)
@@ -95,6 +119,12 @@ static func create(owner_view: ValleyView) -> EndingWindow:
 	w.keep_button.text = "Keep playing"
 	w.keep_button.pressed.connect(w.keep_playing)
 	row.add_child(w.keep_button)
+	w.family_button = Button.new()
+	w.family_button.name = "CarryOn"
+	w.family_button.text = "Carry the family on"
+	w.family_button.tooltip_text = "Begin a new chapter with the same family in another place"
+	w.family_button.pressed.connect(func(): w.show_choices(not w.family_box.visible))
+	row.add_child(w.family_button)
 	w.book_button = Button.new()
 	w.book_button.text = "Read the village book"
 	w.book_button.pressed.connect(func():
@@ -120,7 +150,8 @@ func open(new_state: String) -> void:
 	subtitle.text = SUBTITLES.get(state, "")
 	var alive := s.get_alive_count()
 	keep_button.visible = alive > 0
-	keep_button.text = "Back to the game" if state == "closed" else "Keep playing"
+	keep_button.text = "Back to the game" if state in ["closed", "leaving"] else "Keep playing"
+	_fill_family()
 	_fill_facts(s.get_legacy())
 	highlights.text = highlights_text(s)
 	_fill_faces(s)
@@ -128,16 +159,57 @@ func open(new_state: String) -> void:
 
 
 func keep_playing() -> void:
-	if state != "closed" and view.settlement != null:
+	if not state in ["closed", "leaving"] and view.settlement != null:
 		view.settlement.keep_playing()
 	visible = false
 	view.set_speed(1)
 
 
+## M77: valgene for slekta. Siden fra pausemenyen («End here») viser dem bare når slekta kan bryte opp uten en slutt
+func _fill_family() -> void:
+	for c in family_box.get_children():
+		family_box.remove_child(c)
+		c.queue_free()
+	var options: Array = view.family_options() if state != "closed" or view.family_may_leave() else []
+	for o in options:
+		var b := Button.new()
+		b.text = o["text"]
+		b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(_choose.bind(o))
+		family_box.add_child(b)
+	family_button.visible = not options.is_empty()
+	show_choices(state == "leaving")
+	if state in ["extinct", "abandoned", "line"] and view.family_host != null and view.family_host.family_living() == 0:
+		subtitle.text += FAMILY_GONE
+
+
+func show_choices(on: bool) -> void:
+	family_box.visible = on and family_box.get_child_count() > 0
+
+
+## En ny dal velges på kartet, og spørsmålet kommer der; ellers spør vi her
+func _choose(option: Dictionary) -> void:
+	if option["kind"] == "valley":
+		carry_on(option)
+		return
+	_family_choice = option
+	family_dialog.popup_centered()
+
+
+func carry_on(option: Dictionary) -> void:
+	var why := "leaving" if state == "closed" else state
+	visible = false
+	view.family_host.carry_on(view, option, why)
+
+
 func _fill_facts(l: Dictionary) -> void:
 	for c in facts.get_children():
 		c.queue_free()
-	for row in fact_rows(l):
+	var rows := fact_rows(l)
+	var story: FamilyStory = view.family_host.family if view.family_host != null else null   # M77
+	if story != null and not story.chapters.is_empty() and view.family_host.main_village() == view:
+		rows.append(["The whole family", "%d points in %d chapters" % [story.points() + int(l["score"]), story.chapters.size() + 1]])
+	for row in rows:
 		var k := Label.new()
 		k.text = row[0]
 		k.modulate = Color(1, 1, 1, 0.75)

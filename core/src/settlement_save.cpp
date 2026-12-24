@@ -12,7 +12,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 73;  // M76: saker på tinget; 72: M75: vennskap og uvennskap; 71: M74: jorda og veksten per åker; 70: M72: naboene, flyttingen og hjelpen; 69: M73: driftekaren og skipsplanene; 68: M73: veien ut av dalen; 67: M73: hestene på reisen og varslene om store ting; 66: M73: lasten, reisene og lassene; 65: M73: vannet i snøen; 64: SPEK-M72 fase 0: slektslinja og stedet; 63: v1.06: oppdrag og trinn; 62: v1.05: omveien hun kom; 61: M65: smia og kjøpmannens redskap; 60: M63: bygdestyreren og handelen med andre bygder
+constexpr uint32_t kSaveVersion = 74;  // M77: kapitlet i slektsboka; 73: M76: saker på tinget; 72: M75: vennskap og uvennskap; 71: M74: jorda og veksten per åker; 70: M72: naboene, flyttingen og hjelpen; 69: M73: driftekaren og skipsplanene; 68: M73: veien ut av dalen; 67: M73: hestene på reisen og varslene om store ting; 66: M73: lasten, reisene og lassene; 65: M73: vannet i snøen; 64: SPEK-M72 fase 0: slektslinja og stedet; 63: v1.06: oppdrag og trinn; 62: v1.05: omveien hun kom; 61: M65: smia og kjøpmannens redskap; 60: M63: bygdestyreren og handelen med andre bygder
 // 58: M59: slutten og katastrofen
 // 57: v0.97: statistikken med mange tall; v0.99: handelen og det som er laget
 // 38: M46 mål og scenario
@@ -509,6 +509,7 @@ std::vector<uint8_t> Settlement::save(uint32_t as_version) const {
         // M59 (versjon 58): slutten og katastrofen
         w.u8(static_cast<uint8_t>(ending_mode_)); w.u8(ending_ack_);
         w.i32(founder_count_); w.i32(peak_alive_);
+        w.i32(family_); w.i64(chapter_from_); w.i32(chapter_people_); w.i32(chapter_generations_);   // M77 (versjon 74)
         w.i32(disaster_kind_); w.i64(disaster_tick_); w.i64(disaster_struck_); w.i64(disaster_until_);
         w.i32(famine_left_);
         w.u64(disaster_rng_.raw_state()); w.u64(disaster_rng_.raw_inc());
@@ -957,6 +958,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
         s->ending_mode_ = static_cast<EndMode>(mode);
         s->ending_ack_ = r.u8();
         s->founder_count_ = r.i32(); s->peak_alive_ = r.i32();
+        if (version >= 74) { s->family_ = r.i32(); s->chapter_from_ = r.i64(); s->chapter_people_ = r.i32(); s->chapter_generations_ = r.i32(); }
         s->disaster_kind_ = r.i32(); s->disaster_tick_ = r.i64(); s->disaster_struck_ = r.i64(); s->disaster_until_ = r.i64();
         s->famine_left_ = r.i32();
         const uint64_t ds = r.u64(), di = r.u64();

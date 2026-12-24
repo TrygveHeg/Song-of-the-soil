@@ -79,7 +79,7 @@ public:
     int get_neighbours_explored() const;
     // M38: datterbygd og skipsfart
     bool found_daughter(const Ref<SotsValley>& valley, int x, int y, const Dictionary& data, int64_t seed,
-                        const Ref<SotsSettlement>& mother, bool by_sea);
+                        const Ref<SotsSettlement>& mother, bool by_sea, int family);   // family (M77): slekta fra dette stedet bryter opp, -1 = vanlig datterbygd
     String get_daughter_reason(bool known_by_land, bool by_sea) const;
     int ship_to(const Ref<SotsSettlement>& other);
     void debug_set_drover_days(int n) { if (ready()) sim_->debug_set_drover_days(n); }   // M73: 0 = dyra kommer straks
@@ -136,6 +136,10 @@ public:
     Dictionary get_ending() const;          // {mode, state} som tekst: endless/goals/line/years; none/extinct/abandoned/…
     void set_ending_mode(const String& mode);
     void keep_playing();
+    void begin_chapter(const Dictionary& data, int family, const String& mode, int from, const String& from_name);   // M77
+    void hand_over(int to, const String& to_name);
+    Dictionary get_family(int family) const;
+    int get_family_movers(int family) const;   // så mange bryter opp til en ny dal, 0 = går ikke
     Dictionary get_legacy() const;
     Dictionary get_disaster() const;        // {} før den kom; ellers {kind, name, tick, year}
     void debug_disaster(int kind, int64_t at_tick);

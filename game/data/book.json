@@ -138,6 +138,8 @@
     "Help came from {place}: {count} goods.",
     "In the {season} the people of {place} brought {count} goods when they were needed."
   ],
+  "handed_over": ["The family moved on to {place}, and a headman took over the settlement."],
+  "taken_over": ["The family from {place} came and took charge of the settlement."],
   "remains": [
    "{finder} came upon the remains of {person} and brought them home.",
    "What was left of {person} was found by {finder} and laid in the graveyard."

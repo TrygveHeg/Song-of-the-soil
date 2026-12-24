@@ -53,9 +53,17 @@ func book_title() -> String:
 	return "The Village Book" + (" of the valley in " + region if region != "" else "")
 
 
+## M77: slektsboka hører til hovedbygda
+func _family() -> Array[String]:
+	var host: Node = view.family_host
+	if host == null or host.main_village() != view:
+		return []
+	return host.family.lines(settlement().get_legacy())
+
+
 func refresh() -> void:
 	var region := _region()
-	book = VillageBook.build(settlement(), book_title(), "a valley in " + region if region != "" else "the valley")
+	book = VillageBook.build(settlement(), book_title(), "a valley in " + region if region != "" else "the valley", _family())
 	_title.text = "%s – year %d" % [book["title"], book["year"]]
 	for c in tabs.get_children():
 		tabs.remove_child(c)

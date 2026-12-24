@@ -164,6 +164,8 @@ int town_near(const World& w, int cx, int cy, int r = 1);   // tettstedet innen 
 // De nærmeste tettstedene fra dalen rundt (cx, cy): høyst tre over land og tre havner (når dalen har hav), nærmest først
 // M63: legger ut count PC-styrte bygder sist i World::towns (de forrige fjernes). Endrer ikke noe annet på kartet
 void place_villages(World& w, int count);
+// M77: bygda spilleren forlot, sist i towns (så numrene ikke flytter seg); står det en bygd i ruta, brukes den. name "" = nytt navn
+int add_village(World& w, int x, int y, const std::string& name = "");
 std::vector<TownLink> town_links(const World& w, int cx, int cy);
 // M73: rutene uten vei på den billigste traseen fra dalen til stedet, sett fra dalen. Tomt når TownLink::road er sann
 std::vector<RoadCell> road_gap(const World& w, int cx, int cy, int town, std::vector<int>* route = nullptr);

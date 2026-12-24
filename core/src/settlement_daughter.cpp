@@ -38,11 +38,19 @@ int Settlement::daughter_problem(bool known_by_land, bool by_sea) const {
 
 // Hele husstander, nyeste først, til minst min_people er med; de som blir igjen er minst keep. En husstand med en
 // gravid kvinne som venter barn med en som ikke blir med, blir igjen (barnet trenger farens gener).
-Founders Settlement::send_settlers(int min_people, int keep) {
-    Founders out;
+// Slekta bryter opp (family >= 0): husstandene med noen av slekta først. Blir det ingen voksne igjen, drar alle.
+std::vector<int> Settlement::pick_settlers(int min_people, int keep, int family) const {
     const int alive = alive_count();
-    std::vector<int> going;
-    for (int h = static_cast<int>(founders_.households.size()) - 1; h >= 0 && static_cast<int>(going.size()) < min_people; --h) {
+    std::vector<int> going, order;
+    for (int h = static_cast<int>(founders_.households.size()) - 1; h >= 0; --h) order.push_back(h);
+    const std::vector<uint8_t> fam = family >= 0 ? family_line(family) : std::vector<uint8_t>();
+    if (family >= 0)
+        std::stable_partition(order.begin(), order.end(), [&](int h) {
+            const auto& m = founders_.households[h].members;
+            return std::any_of(m.begin(), m.end(), [&](int id) { return !founders_.people[id].dead && fam[id]; });
+        });
+    for (int h : order) {
+        if (static_cast<int>(going.size()) >= min_people) break;
         std::vector<int> members;
         bool adult = false;
         for (int m : founders_.households[h].members)
@@ -61,16 +69,36 @@ Founders Settlement::send_settlers(int min_people, int keep) {
         if (stuck) continue;
         going.insert(going.end(), members.begin(), members.end());
     }
-    if (static_cast<int>(going.size()) < min_people) return out;
+    if (static_cast<int>(going.size()) < min_people) return {};
+    if (family >= 0) {
+        if (std::none_of(going.begin(), going.end(), [&](int id) { return fam[id]; })) return {};
+        std::vector<uint8_t> with(founders_.people.size(), 0);
+        for (int id : going) with[id] = 1;
+        bool adult = false;
+        for (const Person& p : founders_.people) adult = adult || (!p.dead && !with[p.id] && can_work(p.id));
+        if (!adult) {
+            going.clear();
+            for (int h : order)
+                for (int m : founders_.households[h].members)
+                    if (!founders_.people[m].dead) going.push_back(m);
+        }
+    }
+    return going;
+}
+
+Founders Settlement::send_settlers(int min_people, int keep, int family) {
+    Founders out;
+    const std::vector<int> going = pick_settlers(min_people, keep, family);
+    if (going.empty()) return out;
     std::unordered_map<int, int> new_id, new_household;
     for (int id : going) new_id[id] = static_cast<int>(new_id.size());
     auto remap = [&](int id) { auto it = new_id.find(id); return it == new_id.end() ? -1 : it->second; };
     out.people.resize(going.size());
-    const std::vector<uint8_t> line = founder_line();
+    const std::vector<uint8_t> line = founder_line(), fam = family_line(family_);
     for (int id : going) {
         Person p = founders_.people[id];
         carry_kin(id, p);   // SPEK-M72: slekta kjennes igjen også når foreldrene ikke er med
-        if (p.line_place < 0 && line[id]) p.line_place = place_;
+        mark_line(id, p, line, fam);
         const int h = p.household;
         if (!new_household.count(h)) {
             new_household[h] = static_cast<int>(out.households.size());
