@@ -1027,6 +1027,7 @@ func open_neighbour(dir: Vector2i, cam: Vector2) -> void:
 		_activate(target)
 		_valley_view.camera.position = start
 		_valley_view.camera.zoom = zoom
+		_valley_view._update_object_detail()
 		return
 	var view := _make_valley_view(_valley(cell.x, cell.y))
 	view.start_camera = start

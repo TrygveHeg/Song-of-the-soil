@@ -104,6 +104,7 @@ game/          Godot-prosjektet (åpne game/project.godot)
                  drover_test.gd – driftekaren, varene til skipet mellom bygdene, datterbygd over land (M73), headless (`-- --out=<mappe>` i vindu)
                  road_out_test.gd – veien ut av dalen: trasé, lag og ferdige km på kontinentkartet (M73), headless (`-- --out=<mappe>` i vindu)
                  freight_test.gd – store ting: hva som mangler, varselet, sleden (M73), headless (`-- --out=<mappe>` i vindu)
+                 bug_report_test.gd – rapportvinduet (Ctrl+B), headless (`-- --out=<mappe>` i vindu)
                  shop_test.gd – kjøpmannens redskap og smia (M65), headless (`-- --out=<mappe>` i vindu, `-- --old=<fil>` laster en v1.03-lagring)
                  daughter_check.gd – datterbygdsjekken: overlever alle det første året, sjøveien og over land (M73, ca. 4 min)
                  stage_check.gd – hvor lang tid trinnene tar fra dag én (`-- --seeds=42,7 --years=20`)
@@ -805,7 +806,10 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   (statiske), `show_break(k)`, `view.road_gap` (Callable fra kartvisningen), signalet `town_requested(town)`, `RoadTool.near`,
   `BuildingsLayer._draw_cargo` (`GOOD_KEYS` = kGoodKeys: nye varer legges til her også), `InfoText.cargo_wait_text`, `Guide.heavy_gap`.
   Setter du `camera.zoom` i kode, kall `view._update_object_detail()` etterpå, ellers tegnes trærne som firkanter. Lagringsformat 69.
-  Alle tester: `sh tools/test_all.sh [--quick] [--no-build]` (kjernen, 29 Godot-tester, balansesjekken; exit 1 ved feil).
+  Rapporter fra spilleren (v1.09.1): Ctrl+B, `scripts/bug_report.gd` (autoload, `get_node("/root/BugReport")`; `open/close/save_report`, `facts()`) pauser treet og skriver
+  `user://reports/<tid>_<bug|idea>/` (`report.txt`, `screen.png`, `village.sots`) = `%APPDATA%\Godot\app_userdata\Song Of The Soil\reports\`. **Se der når Trygve ber deg rette
+  det som er rapportert**; `village.sots` er en vanlig lagring. Dalvisningene er i gruppa `valley_views`. Versjonen står i project.godot (`config/version`): øk den ved hver utgave.
+  Alle tester: `sh tools/test_all.sh [--quick] [--no-build]` (kjernen, 30 Godot-tester, balansesjekken; exit 1 ved feil).
   Balansebot: `--save=<mappe>` (lagring per bygd, `<seed>_<sted>.bin`), `--trace=<år>` (tall hver 20. dag), `--campstore=1`.
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
   `kat:<nøkkel>` (`CATEGORY_COLORS`, navnene fra `overlay_names(o)`). `OverlayStyle.material(o, navn)` og `fill_legend(legend, o, navn)`.

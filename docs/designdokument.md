@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v1.09
+# Song Of The Soil – Designdokument v1.09.1
 
 *Sist oppdatert: 24. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -589,6 +589,9 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.78:** M48 tørrfisk og hjell: fisk som henger på kartet (brunere jo tørrere), linjene i byggvinduet, varen tørrfisk med eget ikon, hendelsen «fisken råtnet», lagringsformat 40.
 - **v0.79:** M49 kolmile og tjære: mila og tjærebrenneriet på kartet (røyk når de brenner, rødt glimt når mila står uten tilsyn), ikoner for kull og tjære, kullet i blesterovnens byggvindu, hendelsen «mila brant til aske», lagringsformat 41.
 - **v0.86:** Fra spilletest: ombygging – byggevalg kan legges til et ferdig bygg (tak over lageret, steingjerde rundt åkeren, ysteri i fjøset …). Bygget er i bruk mens folk bærer materialene og arbeider; kan avlyses, og det som er levert, går til lager igjen. Lagringsformat 47.
+- **v1.09.1:** Rapportvinduet (ønske fra Trygve): Ctrl+B åpner et vindu overalt i spillet, der spilleren skriver ned en feil eller en idé mens spillet står stille.
+  Rapporten blir en mappe på maskinen (`user://reports/`) med teksten, fakta om spillet, et bilde av skjermen og en kopi av bygda. Ingenting sendes over nettet.
+- **v1.09:** M73 frakt på ordentlig: varene bæres fra bua og kaia, store ting trenger vei eller slede, bygda kan bygge landeveien ut av dalen, og kjøpte dyr kommer med driftekaren.
 - **v1.08:** M71 ånden: svart røyk og en ånd over den som dør, og kameraet glir dit (ønske fra Trygve).
 - **v1.07:** M70 kai for dampskipet (ønske fra Trygve), smie, gjestgiveri og bedre veier i de PC-styrte bygdene, kjøpmannen på kartet.
 - **v1.06:** M66 oppdrag fra tettstedene, M67 bygda i trinn med gjestgiveri og høstmarked, M68 mer liv på kartet, M69 ressurslinja med ikoner. Lagringsformat 63.

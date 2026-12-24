@@ -43,6 +43,13 @@ func _ready() -> void:
 	_make_new_page()
 	continue_button.pressed.connect(continue_latest)
 	load_button.pressed.connect(show_load_list)
+	var report: Button = $Center/VBox/Quit.duplicate()   # rapportvinduet (bug_report.gd); samme stil som de andre
+	report.name = "Report"
+	report.text = "Report a bug or idea"
+	report.tooltip_text = "Ctrl+B, anywhere in the game"
+	report.pressed.connect(func(): get_node("/root/BugReport").open())
+	$Center/VBox.add_child(report)
+	$Center/VBox.move_child(report, $Center/VBox/Quit.get_index())
 	$Center/VBox/Quit.pressed.connect(func(): get_tree().quit())
 	var none := SaveGame.list().is_empty()
 	continue_button.disabled = none

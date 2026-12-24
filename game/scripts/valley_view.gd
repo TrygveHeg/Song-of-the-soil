@@ -324,6 +324,11 @@ func _ready() -> void:
 	$UI/Pause/VBox/Continent.pressed.connect(func():
 		show_pause_menu(false)
 		leave_to_map())
+	var report := Button.new()   # rapportvinduet (bug_report.gd)
+	report.text = "Report a bug or an idea (Ctrl+B)"
+	report.pressed.connect(func(): get_node("/root/BugReport").open())
+	$UI/Pause/VBox.add_child(report)
+	$UI/Pause/VBox.move_child(report, $UI/Pause/VBox/MainMenu.get_index())
 	$UI/Pause/VBox/MainMenu.pressed.connect(func(): confirm_leave(func(): to_main_menu.emit()))
 	confirm.confirmed.connect(func():
 		var action := _pending_leave
@@ -338,6 +343,7 @@ func _ready() -> void:
 	# Knappene skal ikke ta tastaturfokus: ellers spiser de mellomrom (pause) og Esc
 	for b in find_children("*", "BaseButton", true, false):
 		(b as BaseButton).focus_mode = Control.FOCUS_NONE
+	add_to_group("valley_views")   # bug_report.gd finner dalen spilleren ser på
 	camera.make_current()
 	terrain.texture = ImageTexture.create_from_image(valley.get_terrain_image())
 	terrain.material = terrain_material(valley)
