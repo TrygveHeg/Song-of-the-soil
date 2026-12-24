@@ -157,6 +157,9 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("remove_road", "x", "y", "w", "h"), &SotsSettlement::remove_road);
     ClassDB::bind_method(D_METHOD("get_road_plan"), &SotsSettlement::get_road_plan);
     ClassDB::bind_method(D_METHOD("get_vehicles"), &SotsSettlement::get_vehicles);
+    ClassDB::bind_method(D_METHOD("get_dropped"), &SotsSettlement::get_dropped);
+    ClassDB::bind_method(D_METHOD("get_heavy_reason", "bits"), &SotsSettlement::get_heavy_reason);
+    ClassDB::bind_method(D_METHOD("debug_add_cargo", "building", "good", "n", "out"), &SotsSettlement::debug_add_cargo);
     ClassDB::bind_method(D_METHOD("found_village", "valley", "data", "seed"), &SotsSettlement::found_village);   // M63
     ClassDB::bind_method(D_METHOD("set_steward", "mode"), &SotsSettlement::set_steward);
     ClassDB::bind_method(D_METHOD("set_place", "place"), &SotsSettlement::set_place);
@@ -554,6 +557,42 @@ static String town_name_of(const sots::Settlement& s, int town) {
     return String("The town");
 }
 
+// M73: hva som mangler for å flytte en stor ting (HeavyMissing-biter), som en setning uten stor forbokstav
+static String heavy_reason(int bits) {
+    static const std::pair<int, const char*> kWhy[] = {
+        {sots::kMissDeepSnow, "the snow is too deep for horses"}, {sots::kMissHorse, "no horse"},
+        {sots::kMissVehicle, "no cart"}, {sots::kMissRoom, "no store with room"},
+        {sots::kMissStoreRoad, "no road from here to a store (or snow for a sled)"},
+        {sots::kMissValleyRoad, "no road from the trading post to the edge of the valley"},
+        {sots::kMissTownRoad, "no road on to the town"}, {sots::kMissQuay, "no quay"}};
+    String s;
+    for (const auto& w : kWhy)
+        if (bits & w.first) s += (s.is_empty() ? String() : String(", ")) + String::utf8(w.second);
+    return s;
+}
+
+void SotsSettlement::debug_add_cargo(int building, int good, int n, bool out) {
+    if (ready() && good >= 0 && good < sots::kGoodCount) sim_->debug_add_cargo(building, static_cast<sots::Good>(good), n, out);
+}
+
+String SotsSettlement::get_heavy_reason(int bits) const { return heavy_reason(bits); }
+
+// M73: lass som står igjen ute i dalen: {x, y, goods: {vareindeks: antall}}
+Array SotsSettlement::get_dropped() const {
+    Array a;
+    if (!ready()) return a;
+    for (const sots::Dropped& p : sim_->dropped()) {
+        Dictionary d, g;
+        d["x"] = p.tile % sim_->cost().w;
+        d["y"] = p.tile / sim_->cost().w;
+        for (int k = 0; k < sots::kGoodCount; ++k)
+            if (p.load[k] > 0) g[k] = p.load[k];
+        d["goods"] = g;
+        a.push_back(d);
+    }
+    return a;
+}
+
 void SotsSettlement::answer_order(int id, bool accept) { if (ready()) sim_->command_answer_order(id, accept); }
 void SotsSettlement::debug_set_rank(int r) { if (ready()) sim_->debug_set_rank(r); }
 void SotsSettlement::debug_set_money(double coins) { if (ready()) sim_->debug_set_money(static_cast<float>(coins)); }
@@ -623,10 +662,12 @@ Dictionary SotsSettlement::get_trade() const {
     d["sea_post"] = sim_->trade_post_of(true);
     d["land_post"] = sim_->trade_post_of(false);
     if (sim_->trade_post_of(false) >= 0) {
-        int carts = 0, packs = 0;
-        d["trip_capacity"] = sim_->market_capacity(&carts, &packs);
-        d["trip_carts"] = carts;
-        d["trip_packs"] = packs;
+        const sots::Settlement::Team team = sim_->market_team();
+        d["trip_capacity"] = sim_->team_room(team);   // M73: i plassenheter
+        d["trip_carts"] = team.carts;
+        d["trip_packs"] = team.packs;
+        d["trip_sleds"] = team.sleds;
+        d["trip_leads"] = team.leads;
         d["trip_days"] = sim_->market_days();
         d["trip_road"] = sim_->market_road();
         d["trip_in"] = std::max(0, sim_->next_market_day() - sim_->day_number());
@@ -673,6 +714,13 @@ Dictionary SotsSettlement::get_trade() const {
         r["sold_total"] = sim_->trade_sold(g);       // v0.99: fra grunnleggelsen
         r["bought_total"] = sim_->trade_bought(g);
         r["made_total"] = sim_->made(g);
+        r["load"] = sim_->goods()[k].load > 0 ? sim_->goods()[k].load : sim_->goods()[k].weight;   // M73
+        r["heavy"] = sim_->is_heavy(g);
+        if (sim_->is_heavy(g)) {
+            // Det som mangler for å få varen hjem, for hver vei bygda handler (HeavyMissing-biter, 0 = alt er klart)
+            if (sim_->trade_post_of(true) >= 0) r["missing_sea"] = sim_->heavy_missing(g, sea >= 0 ? &sim_->town_links()[sea] : nullptr, true);
+            if (sim_->trade_post_of(false) >= 0) r["missing_land"] = sim_->heavy_missing(g, land >= 0 ? &sim_->town_links()[land] : nullptr, false);
+        }
         goods.push_back(r);
     }
     d["goods"] = goods;
@@ -798,6 +846,7 @@ Dictionary SotsSettlement::get_weather() const {
     d["ice_unsafe"] = ready() && sim_->ice_unsafe();
     d["ice_days"] = ready() ? sim_->ice_days() : 0;
     d["sled"] = ready() && sim_->sled_on();
+    d["horse_speed"] = ready() ? sim_->horse_speed() : 1.f;   // M73: 0 = hestene kommer ikke fram
     return d;
 }
 
@@ -893,6 +942,8 @@ Dictionary SotsSettlement::get_overview() const {
         d["pack_saddles"] = static_cast<int64_t>(sim_->stock_in_stores(sots::Good::PackSaddle));
         d["carts_used"] = sim_->vehicles_in_use(sots::kVehicleCart);
         d["pack_used"] = sim_->vehicles_in_use(sots::kVehiclePack);
+        d["sled"] = sim_->sled_on();   // M73
+        d["horse_speed"] = sim_->horse_speed();
         d["town_services"] = sim_->town_services();   // M62
     }
     d["missing"] = o.missing;   // v1.05
@@ -1205,6 +1256,13 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
                 k.carry = read_int(g, "carry", k.carry);
                 k.value = static_cast<float>(static_cast<double>(g.get("value", k.value)));   // M39
                 k.load = read_int(g, "load", k.load);   // M73
+                if (g.has("freight")) {
+                    static const char* kFreight[] = {"hand", "pack", "cart", "roll", "walk"};
+                    const std::string f = utf8(g["freight"]);
+                    const auto it = std::find(std::begin(kFreight), std::end(kFreight), f);
+                    ERR_FAIL_COND_V_MSG(it == std::end(kFreight), false, "SotsSettlement: ukjent freight i goods.json");
+                    k.freight = static_cast<sots::Freight>(it - std::begin(kFreight));
+                }
                 known = true;
             }
         ERR_FAIL_COND_V_MSG(!known, false, "SotsSettlement: ukjent vare i goods.json");
@@ -2544,6 +2602,10 @@ Array SotsSettlement::take_events() {
                 text = String::num_int64(e.b) + String::utf8(e.b == 1 ? " item was put ashore at " : " goods were put ashore at ") +
                        building_label(e.a) + String::utf8(" and must be carried to a store");
                 break;
+            case sots::EventKind::HeavyWaiting: {   // M73
+                text = gstr(sim_->goods()[e.a].name) + String::utf8(" cannot be taken to a store: ") + heavy_reason(e.b);
+                break;
+            }
             case sots::EventKind::FairHeld:
                 text = e.a > 0 ? String::utf8("The autumn fair: %d goods sold for %d coins") % Array::make(e.a, e.b)
                                : String::utf8("The autumn fair was held, but there was nothing to sell");

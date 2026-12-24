@@ -324,6 +324,12 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 | 7 | 8 av 8 | 470 / 671 / 717 / 673 / 653 | 9 / 48 | 59 461 | 8 | 8 av 8 |
 | 2026 | 8 av 8 | 502 / 707 / 731 / 625 / 665 | 6 / 37 | 51 555 | 8 | 8 av 8 |
 
+## M73 fase B: store ting krever vogn på vei eller slede (24. desember 2026)
+- Ovn, slåmaskin, rive, treskeverk, plog og vogn kjøpes bare når bygda kan få dem hjem, og handelsvinduet viser hva som mangler.
+  På snø trekker hestene slede; over 1 m går de saktere, og ved 2 m settes lasset igjen. Lagringsformat 67.
+- **Målt over 35 år**, mot fase A: 24 av 24 lever, 2074 folk (1950), sult 54 (61), kulde 145 (159), inntekt 125 912 (133 072),
+  18 markedsbygder (18), alle handlet innen år 5. Frakten tar 1,3–2,2 % av arbeidstida.
+
 ## M73 fase A: last ved bua og kaia (24. desember 2026)
 - Det som kjøpes og selges, ligger ved handelsbua, kaia eller naustet og bæres til og fra lagrene (`settlement_cargo.cpp`). Handelen over
   land gjøres i tettstedet med det den reisende har med. Byggvinduet viser hva som ligger der. Lagringsformat 66.

@@ -68,7 +68,12 @@ enum class JobKind : uint8_t { None, Deliver, PickupGround, Fell, HaulToSite, Bu
 inline constexpr int kJobKindCount = static_cast<int>(JobKind::CargoOut) + 1;
 enum CargoWay : uint8_t { kCargoLanded = 1 /* fra cargo_in */, kCargoBack = 2 /* skal ikke selges likevel: fra cargo_out */ };
 // M61: hva bæreren har med seg, og hva ruta er
-enum Vehicle : uint8_t { kVehicleNone = 0, kVehiclePack = 1 /* hest med kløvsal */, kVehicleCart = 2 /* hest og vogn */ };
+enum Vehicle : uint8_t { kVehicleNone = 0, kVehiclePack = 1 /* hest med kløvsal */, kVehicleCart = 2 /* hest og vogn */,
+                         kVehicleSled = 3 /* M73: hest og slede */, kVehicleLead = 4 /* M73: hest som trekker ei ny vogn */ };
+// M73: det som mangler for at en stor ting skal komme fram
+enum HeavyMissing : int { kMissHorse = 1, kMissVehicle = 2 /* vogn (eller kløvsal) */, kMissValleyRoad = 4 /* bua til dalkanten */,
+                          kMissTownRoad = 8 /* dalkanten til stedet */, kMissStoreRoad = 16 /* bua eller kaia til et lager */,
+                          kMissQuay = 32, kMissRoom = 64 /* lager med plass */, kMissDeepSnow = 128 };
 enum Track : uint8_t { kTrackNone = 0, kTrackTrodden = 1 /* tråkk */, kTrackPath = 2 /* sti */, kTrackRoad = 3 /* vei */ };
 int skill_of_job(JobKind k);   // M53: ferdigheten arbeidet øver (-1 = ingen)
 
@@ -128,6 +133,7 @@ struct Trip {   // M73: handelsturen til et tettsted; varene hører til reisen, 
     int32_t id = -1, town = -1;   // den reisende og stedet
     Goods load{};
     int32_t sold = 0, bought = 0;
+    int32_t carts = 0, packs = 0, sleds = 0, leads = 0;   // hestene med på turen
 };
 struct Dropped {   // M73: et lass som står igjen ute i dalen
     int32_t tile = -1;
@@ -342,7 +348,8 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  OrderOffered = 72 /* v1.06: a = tettsted, b = vare */, OrderDone = 73 /* b = mynter */,
                                  OrderFailed = 74 /* b = vare */, RankReached = 75 /* a = SettlementRank */,
                                  FairHeld = 76 /* a = solgt, b = mynter */,
-                                 CargoLanded = 77 /* M73: a = bygg, b = antall varer */ };
+                                 CargoLanded = 77 /* M73: a = bygg, b = antall varer */,
+                                 HeavyWaiting = 78 /* M73: a = vare, b = HeavyMissing-biter */ };
 
 // M39: handel per vare
 inline constexpr int kTradeOff = 0, kTradeSell = 1, kTradeBuy = 2;
@@ -541,7 +548,9 @@ struct SettlementParams {
     float ice_cost = 0.8f, ice_unsafe_cost = 3.f;  // × base: trygg is er rask, usikker is unngås
     float ice_drown = 0.004f;          // per dag for hver person på usikker is
     float sled_snow = 20.f;            // cm snø for slede
-    int sled_per_horse = 4;            // bærere per hest
+    float horse_slow_snow = 100.f, horse_start_snow = 175.f, horse_stop_snow = 200.f;   // M73: hesten sakker, drar ikke ut, står fast
+    int heavy_reach = 15;              // M73: så langt fra veien kan store ting bæres
+    float heavy_offroad = 0.4f;        // farten der
     double look_mutation = 0.002;      // M58: per allel ved fødsel (± 0,25)
     // M52: rovdyr
     bool predators = true;             // av i testenes no_needs_params og barn_params
@@ -912,6 +921,7 @@ public:
     void command_build_road(std::vector<int> tiles);
     void command_remove_road(int x, int y, int w, int h);
     int road_tiles() const;
+    int road_comp_at(int x, int y) const { label_roads(); return road_comp_(x, y); }
     int road_component(float x, float y, int reach) const;   // veinettet innen reach ruter, -1 = ingen
     struct Haul { uint8_t vehicle = kVehicleNone; int carry = 1; };
     Haul haul_for(Good g, float x0, float y0, float x1, float y1) const;     // beste ledige redskap for turen
@@ -939,8 +949,24 @@ public:
     int trade_post_of(bool sea) const;                 // ferdig handelsbu ved sjøen eller i innlandet
     int market_exit_tile(bool usual = false) const;                      // der turen forlater dalen
     bool market_road(bool usual = false) const;                          // sammenhengende vei fra bua til dalkanten
-    int market_capacity(int* carts = nullptr, int* packs = nullptr) const;
-    int market_capacity_full() const;   // M73: med alle hestene hjemme
+    int market_capacity() const { return team_room(market_team()); }   // i load
+    int market_capacity_full() const { return team_room(market_team(true)); }   // M73: med alle hestene hjemme
+    // M73: frakt av store ting (settlement_freight.cpp)
+    struct Team { int carts = 0, packs = 0, sleds = 0, leads = 0; };
+    Team market_team(bool owned = false) const;
+    int team_room(const Team& t) const;
+    struct Space { int foot = 0, pack = 0, cart = 0, flat = 0 /* tar alt: slede og skip ved kai */, lead = 0 /* hester */; };
+    Space team_space(const Team& t, bool home) const;
+    Space ship_space() const;
+    int fits(const Space& s, Good g) const;            // så mange til av varen får plass
+    void fill(Space& s, Good g, int count) const;
+    bool is_heavy(Good g) const;
+    float horse_speed() const;                         // 1 til 1 m snø, 0 ved 2 m
+    struct Lot { int x = 0, y = 0, w = 1, h = 1; };
+    Lot lot_of(const Building& b) const;
+    Haul heavy_haul(Good g, const Lot& a, const Lot& b, bool owned = false) const;   // carry 0 = går ikke
+    int heavy_missing_home(Good g, const Lot& from) const;                           // HeavyMissing
+    int heavy_missing(Good g, const TownLink* l, bool sea) const;
     // M73: lasten (settlement_cargo.cpp)
     bool cargo_site(const Building& b) const;
     int cargo_room(const Building& b) const;
@@ -1229,7 +1255,6 @@ public:
     int ice_days() const { return ice_days_; }
     bool iced_water(int tile) const;                   // vann som fryser (innsjø, elv med lite vannføring)
     bool sled_on() const;                              // nok snø og hest i stallen
-    int carry_of(Good g) const;                        // bæring, dobbelt med slede for tømmer, ved og stein
     // M58: utseendet (ren funksjon; alder < 0 = nå, for døde alderen ved døden)
     Look build_look(int id, double age = -1) const;
     float weathered(int id, double age) const;   // 0–1: utearbeid gjennom livet, i tideler
@@ -1464,8 +1489,14 @@ private:
     int hold_free(const Hold& h, Good g) const;
     int hold_sell(const Hold& h, Good g, int n);   // føres som brukt
     int hold_land(const Hold& h, Good g, int n);   // føres som produsert; gir det det var plass til
-    std::pair<int, float> sell_surplus(int capacity, const TownLink* l, const Hold& from);   // antall og verdi
-    std::pair<int, float> buy_wanted(int capacity, const TownLink* l, const Hold& to);
+    std::pair<int, float> sell_surplus(Space& room, const TownLink* l, const Hold& from);   // antall og verdi
+    std::pair<int, float> buy_wanted(Space& room, const TownLink* l, const Hold& to);
+    std::vector<int> roads_near(const Lot& a) const;
+    bool share_road(const Lot& a, const Lot& b) const;
+    std::pair<int, Haul> heavy_store(Good g, const Lot& from, bool owned) const;
+    void deep_snow_day();
+    void heavy_day();
+    uint32_t heavy_warned_ = 0;       // varer det er sagt fra om (lagres, hashes)
     std::vector<Trip> trips_;         // lagres, hashes
     std::vector<Dropped> dropped_;    // lagres, hashes
     int cargo_out_free(const std::vector<int>& place, Good g) const;
@@ -1486,7 +1517,7 @@ private:
     void end_trip(int id);
     void abandon_trip(int id);
     const TownLink* link_of(int town, bool sea) const;
-    void load_trip(int id, const TownLink& l, int capacity);
+    void load_trip(int id, const TownLink& l, const Team& team);
     void settle_trip(int id);
     void grow_relation(float value);
     void note_town(const TownLink* l);
@@ -1661,6 +1692,7 @@ private:
     int access_tile(const Building& b, float x, float y, int region = -2) const;
     void check_complete(Building& b);                 // tomt → ferdig når alt er levert, bygget og ryddet
     void build_tick(int id);                          // én byggers arbeid dette ticket
+    bool deliver_to(int id, int store);               // M73: lever til akkurat dette lageret
     bool job_deliver(int id);                         // lever det som bæres til nærmeste lager med plass
     void request_path(int id, int tile);
     void arrive(int id);                              // stien er gått
@@ -1796,7 +1828,7 @@ private:
     Pcg32 order_rng_{0, kOrderSeq};
     void order_day();
     void answer_order(int id, bool accept);
-    std::pair<int, float> deliver_orders(int capacity, const TownLink* l, const Hold& from);
+    std::pair<int, float> deliver_orders(Space& room, const TownLink* l, const Hold& from);
     bool order_waiting(const TownLink& l) const;
     void rank_day();
     void inn_day();

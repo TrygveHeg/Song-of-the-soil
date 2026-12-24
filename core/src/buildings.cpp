@@ -333,18 +333,18 @@ const std::vector<GoodType>& default_goods() {
         {"ull", "Wool", 1, 5, 3.0f},   // M31
         {"skinn", "Hides", 1, 4, 4.0f},   // M35
         {"glass", "Glass", 1, 4, 4.0f},   // M42: kjøpes
-        {"ovn", "Stove", 8, 1, 40.0f},
-        {"slamaskin", "Mower", 8, 1, 50.0f},
+        {"ovn", "Stove", 8, 1, 40.0f, 20, Freight::Cart},
+        {"slamaskin", "Mower", 8, 1, 50.0f, 40, Freight::Cart},
         {"poteter", "Potatoes", 1, 5, 0.8f},   // M45
         {"torrfisk", "Stockfish", 1, 6, 8.f},   // M48
         {"kull", "Charcoal", 1, 6, 1.5f},   // M49
         {"tjaere", "Tar", 2, 2, 7.f},
-        {"hund", "Herding dog", 4, 1, 15.f},   // M52
-        {"vogn", "Cart", 8, 1, 40.f},   // M61
+        {"hund", "Herding dog", 4, 1, 15.f, 0, Freight::Walk},   // M52
+        {"vogn", "Cart", 8, 1, 40.f, 40, Freight::Roll},   // M61
         {"klovsal", "Pack saddle", 2, 1, 15.f},
-        {"hesterive", "Horse rake", 6, 1, 45.f},   // M65: fra kjøpmannen
-        {"stalplog", "Steel plough", 6, 1, 35.f},
-        {"treskeverk", "Threshing machine", 10, 1, 90.f},
+        {"hesterive", "Horse rake", 6, 1, 45.f, 30, Freight::Cart},   // M65: fra kjøpmannen
+        {"stalplog", "Steel plough", 6, 1, 35.f, 20, Freight::Pack},
+        {"treskeverk", "Threshing machine", 10, 1, 90.f, 80, Freight::Cart},
         {"redskap", "Hand tools", 1, 4, 6.f},   // M65: fra smia
         {"hestesko", "Horseshoes", 1, 4, 6.f},
     };

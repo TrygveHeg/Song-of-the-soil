@@ -134,6 +134,9 @@ Eye colour (dark/fair/red hair, brown/blue eyes).
 | tråkk / sti / vei / landevei | trodden ground / path / road / road |
 | kløvsal / kløvhest / vogn | pack saddle / pack horse / cart |
 | salmaker / vognmaker | saddler / cartwright |
+| slede (redskapen) / dyp snø | sled / deep snow |
+| store ting (ovn, slåmaskin …) | (beskrives: «cannot be brought home») |
+| veien ut av dalen / laget | the road to <town> / the road crew |
 | last ved bua (kommet / skal ut) | goods waiting to be carried to a store / ready to be shipped |
 | havneby / markedsbygd / administrasjonssted | harbour town / market village / administrative centre |
 | dampskip / dampskipsled | steamship / sea route |

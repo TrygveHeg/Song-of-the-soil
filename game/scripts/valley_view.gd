@@ -103,6 +103,7 @@ var _dir := PackedInt32Array()          # 0 = øst, så med klokka i steg på 45
 var _walked := PackedFloat32Array()     # tilbakelagt strekning (gangbilde)
 var _anim_time := 0.0                   # arbeidsbildet veksler med tiden
 const COLOR_LOG := Color(0.58, 0.40, 0.21)
+const COLOR_SLED := Color(0.42, 0.29, 0.17)
 const COLOR_FIREWOOD := Color(0.70, 0.50, 0.30)
 const COLOR_GRAIN := Color(0.90, 0.78, 0.35)
 const COLOR_STONE := Color(0.62, 0.62, 0.60)
@@ -1660,6 +1661,12 @@ func _draw_carry() -> void:
 	var goods := settlement.get_carrying_goods()
 	var needs := settlement.get_needs()
 	var vehicles := settlement.get_vehicles()   # M61
+	for d in settlement.get_dropped():   # M73: lass som står igjen ute
+		var k := 0
+		for g in d["goods"]:
+			carry_layer.draw_texture_rect_region(buildings_layer.ITEMS, Rect2(d["x"] + 0.35 * k, d["y"] + 0.2 * (k % 2), 1.0, 1.0),
+				Rect2(BuildingsLayer.item_of_good(g) * 64, 2 * 64, 64, 64))
+			k += 1
 	for i in pos.size():
 		if needs[i] & 12:   # død, eller borte på langtur eller i tettstedet
 			continue
@@ -1697,6 +1704,17 @@ func _draw_team(p: Vector2, angle: float, vehicle: int, good: int, n: int) -> vo
 	carry_layer.draw_set_transform(p, angle)
 	carry_layer.draw_texture_rect_region(items, Rect2(-2.0, -0.9, 1.8, 1.8), Rect2(BuildingsLayer.Item.HORSE * 64, 0, 64, 64))
 	var load_at := Rect2(-1.6, -0.45, 0.9, 0.9)
+	if vehicle == 4:   # M73: hesten trekker ei ny vogn hjem
+		if n > 0:
+			carry_layer.draw_texture_rect_region(items, Rect2(-3.5, -0.9, 1.8, 1.8), Rect2(BuildingsLayer.Item.CART * 64, 0, 64, 64))
+		n = 0
+	elif vehicle == 3:   # M73: slede – to meier, tverrtrær og draget fram til hesten
+		for y in [-0.45, 0.45]:
+			carry_layer.draw_line(Vector2(-3.6, y), Vector2(-1.9, y), COLOR_SLED, 0.14)
+			carry_layer.draw_line(Vector2(-1.9, y), Vector2(-1.2, y * 0.6), COLOR_SLED, 0.09)
+		for x in [-3.3, -2.75, -2.2]:
+			carry_layer.draw_line(Vector2(x, -0.5), Vector2(x, 0.5), COLOR_SLED.lightened(0.15), 0.16)
+		load_at = Rect2(-3.35, -0.55, 1.1, 1.1)
 	if vehicle == 2:
 		carry_layer.draw_texture_rect_region(items, Rect2(-3.5, -0.9, 1.8, 1.8), Rect2(BuildingsLayer.Item.CART * 64, 0, 64, 64))
 		load_at = Rect2(-3.35, -0.55, 1.1, 1.1)

@@ -125,7 +125,8 @@ static func _chosen(t: Dictionary, by_sea: bool) -> Dictionary:
 ## M62: reisen til tettstedet over land
 static func trip_text(t: Dictionary, town: String) -> String:
 	var team: Array[String] = []
-	for k in [["trip_carts", "cart", "carts"], ["trip_packs", "pack horse", "pack horses"]]:
+	for k in [["trip_carts", "cart", "carts"], ["trip_packs", "pack horse", "pack horses"],
+			["trip_sleds", "sled", "sleds"], ["trip_leads", "horse to pull a new cart home", "horses to pull new carts home"]]:
 		var n := int(t.get(k[0], 0))
 		if n > 0:
 			team.append("%d %s" % [n, k[1] if n == 1 else k[2]])
@@ -134,10 +135,10 @@ static func trip_text(t: Dictionary, town: String) -> String:
 		s = "Someone is on the way to or from %s now." % town
 	else:
 		var wait := int(t.get("trip_in", 0))
-		s = "The next trip to %s can leave %s, with room for %d goods (%s). They are away for about %d days." % [town,
+		s = "The next trip to %s can leave %s, with room for a load of %d (%s). They are away for about %d days." % [town,
 			"now" if wait <= 0 else "in %d days" % wait, int(t.get("trip_capacity", 0)),
 			", ".join(team) if not team.is_empty() else "on foot", int(t.get("trip_days", 0))]
-	if not t.get("trip_road", false):
+	if not t.get("trip_road", false) and int(t.get("trip_sleds", 0)) == 0:
 		s += " Build a road from the trading post to the sign at the edge of the valley («Road to %s») to use carts." % town
 	return s
 
@@ -178,6 +179,9 @@ func refresh() -> void:
 		row["stock"].text = str(g["stock"])
 		if g.get("shop", false):   # M65: antallet man vil ha; 0 = kjøper ikke
 			row["price"].text = "%.0f coins%s" % [float(g["buy"]), "  cheap here" if g.get("plenty", false) else ""]
+			if row.has("why"):
+				row["why"].text = missing_text(g)
+				row["why"].visible = row["why"].text != ""
 			if not row["level"].get_line_edit().has_focus():
 				row["level"].set_value_no_signal(int(g["level"]) if int(g["mode"]) == 2 else 0)
 			continue
@@ -289,6 +293,10 @@ func _make_shop_row(g: Dictionary) -> void:
 	var effect := wrap_label(12)
 	effect.text = SHOP_EFFECTS.get(g["id"], "")
 	box.add_child(effect)
+	var why := wrap_label(12)   # M73: hva som mangler for å få en stor ting hjem
+	why.add_theme_color_override("font_color", Color(0.95, 0.65, 0.4))
+	why.visible = false
+	box.add_child(why)
 	_shop.add_child(box)
 	var stock := Label.new()
 	_shop.add_child(stock)
@@ -301,7 +309,20 @@ func _make_shop_row(g: Dictionary) -> void:
 	want.custom_minimum_size = Vector2(90, 0)
 	want.value_changed.connect(func(v): order(k, int(v)))
 	_shop.add_child(want)
-	rows[k] = {"mode": [], "level": want, "stock": stock, "price": price}
+	rows[k] = {"mode": [], "level": want, "stock": stock, "price": price, "why": why}
+
+
+## M73: hvorfor en stor ting ikke kan hentes, "" når minst én vei er åpen (eller den kan bæres)
+func missing_text(g: Dictionary) -> String:
+	if not g.get("heavy", false):
+		return ""
+	var parts: Array[String] = []
+	for k in [["missing_land", "By road"], ["missing_sea", "By sea"]]:
+		if g.has(k[0]):
+			if int(g[k[0]]) == 0:
+				return ""
+			parts.append("%s: %s." % [k[1], settlement().get_heavy_reason(int(g[k[0]]))])
+	return "" if parts.is_empty() else "Cannot be brought home. " + " ".join(parts)
 
 
 ## M65: så mange vil bygda ha fra kjøpmannen (0 = ikke kjøp)

@@ -65,22 +65,34 @@ int Settlement::grass_carry() const {
 bool Settlement::job_install(int id) {
     Agent& a = agents_[id];
     for (Good g : {Good::Glass, Good::Stove}) {
-        const int s = nearest_store(a.x, a.y, g, 0, true);
-        if (s < 0) continue;
-        Building& st = buildings_[s];
-        const int avail = st.stock[gi(g)] - st.stock_reserved_out[gi(g)];
-        if (avail <= 0) continue;
+        const bool heavy = is_heavy(g);   // M73: ovnen må kjøres fram; glass kan bæres overalt
+        const int nearest = nearest_store(a.x, a.y, g, 0, true);
+        if (nearest < 0) continue;
         for (Building& h : buildings_) {
             if (h.state != BuildingState::Done || types_[h.type].housing <= 0) continue;
             const int want = g == Good::Glass ? glass_need(h) - h.glass - h.glass_reserved
                                               : (h.stove || h.stove_reserved > 0 ? 0 : 1);
             if (want <= 0) continue;
-            const int n = std::min({want, avail, goods_[gi(g)].carry});
+            int s = nearest;
+            Haul haul;
+            if (heavy) {   // det første lageret som har en ovn og vei (eller sledeføre) til huset
+                s = -1;
+                for (const Building& b : buildings_) {
+                    if (b.state != BuildingState::Done || !is_store(b) || b.unreachable_until > tick_ ||
+                        b.stock[gi(g)] - b.stock_reserved_out[gi(g)] <= 0) continue;
+                    haul = heavy_haul(g, lot_of(b), lot_of(h));
+                    if (haul.carry > 0) { s = b.id; break; }
+                }
+                if (s < 0) continue;
+            }
+            Building& st = buildings_[s];
+            const int n = std::min({want, st.stock[gi(g)] - st.stock_reserved_out[gi(g)], goods_[gi(g)].carry});
             const int tile = store_tile(st, a.x, a.y);
-            if (tile < 0 || access_tile(h, a.x, a.y) < 0) continue;
+            if (n <= 0 || tile < 0 || access_tile(h, a.x, a.y) < 0) continue;
             st.stock_reserved_out[gi(g)] += n;
             (g == Good::Glass ? h.glass_reserved : h.stove_reserved) += n;
             a.job = Job{JobKind::Install, tile, s, h.id, 0, 0, n, g};
+            if (heavy) a.job.vehicle = haul.vehicle;
             request_path(id, tile);
             return true;
         }

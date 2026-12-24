@@ -406,14 +406,14 @@ void Settlement::steward_partner(const VillageMarket& m) {
             float money = trade_credit_;
             for (int k = 0; k < kGoodCount; ++k) {
                 const int sell = std::min(m.stock[k], o->demand[k]);
-                n += sell;
+                n += sell * load_of(static_cast<Good>(k));
                 money += sell * trade_sell_price(static_cast<Good>(k), &l);
             }
             for (int k = 0; k < kGoodCount; ++k) {
                 const float price = trade_buy_price(static_cast<Good>(k), &l);
                 const int buy = std::min({m.demand[k], o->stock[k], price > 0 ? static_cast<int>(money / price) : 0});
                 if (buy <= 0) continue;
-                n += buy;
+                n += buy * load_of(static_cast<Good>(k));
                 money -= buy * price;
             }
             if (n > best_n) { best_n = n; best = static_cast<int>(i); }

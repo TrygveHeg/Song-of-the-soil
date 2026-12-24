@@ -498,6 +498,9 @@ Kodes i denne rekkefølgen: M73, M72, M74, M75, M76, M77. Spesifikasjoner: `docs
 Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før** de kodes, sammen med en kort begrunnelse. Nye ideer går til listen over parkerte ting, ikke rett inn i koden.
 
 ### Endringslogg
+- **M73 fase B (ønske fra Trygve):** store ting (ovn, slåmaskin, rive, treskeverk, plog, vogn) krever hest og vogn på sammenhengende
+  vei, eller slede på 20–175 cm snø, både på reisen og fram til lageret. Skipet setter dem bare i land ved en kai. Over 1 m går hesten
+  saktere, og ved 2 m settes lasset igjen. Plassen på en reise måles i `load`. Lagringsformat 67.
 - **M73 fase A (ønske fra Trygve):** det som kjøpes og selges, ligger ved handelsbua eller kaia og må bæres til og fra lagrene, og handelen
   gjøres i tettstedet med det den reisende har med. Lagringsformat 66.
 - **M73 fase 0 (ønske fra Trygve):** snødybden regnes av millimeter nedbør, med snøens vann som eget tall. Lagringsformat 65.

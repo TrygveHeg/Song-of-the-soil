@@ -154,6 +154,12 @@ struct Trip { int32_t id; uint8_t kind; int32_t town; Goods load{}; int32_t cart
 
 ## Fase B – Store ting krever hest og vogn på vei, eller slede på snø
 
+**Ferdig (24. desember 2026, lagringsformat 67).** Slik ble den, der den avviker fra teksten under:
+- Sleden brukes til all transport i dalen når det er føre, ikke bare til store ting. Vogna står da stille.
+- En ledig hest går med på turen for å trekke ei ny vogn hjem, når bygda har bestilt en og har råd.
+- Hendelse 78 `HeavyWaiting` kommer én gang per vare, og på nytt først når varen har vært borte fra ventelista.
+- Handelsvinduet viser i fase B bare hva som mangler. Sjekklista med knapper kommer i fase E.
+
 ### Fraktslag i `goods.json`
 
 | `freight` | Varer | Krever på reise | Krever i dalen |

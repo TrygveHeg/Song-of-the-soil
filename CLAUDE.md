@@ -46,7 +46,7 @@ core/          Ren C++17, ingen Godot-avhengighet. All simulering og kartgenerer
                  settlement_ending.cpp (slutten, ettermælet og katastrofen, M59),
                  towns.cpp (tettsteder, landeveier og skipsleder på kontinentet, M62), settlement_roads.cpp (stier, veier, kløv og vogn, M60–M61),
                  settlement_orders.cpp (oppdrag, trinn, gjestgiveri og høstmarked, M66–M67),
-                 settlement_market.cpp (handelsturer over land, M62), settlement_cargo.cpp (last ved bu, kai og naust, M73), settlement_steward.cpp (bygdestyreren og handelen mellom bygder, M63)
+                 settlement_market.cpp (handelsturer over land, M62), settlement_cargo.cpp (last ved bu, kai og naust, M73), settlement_freight.cpp (store ting, slede og dyp snø, M73), settlement_steward.cpp (bygdestyreren og handelen mellom bygder, M63)
   tools/         mapgen_cli.cpp – genererer kart fra kommandolinjen og skriver PPM-bilder
   tests/         test_core.cpp (kart) og test_sim.cpp (M3–M18) – enkle tester uten rammeverk (ctest)
 extension/     GDExtension: tynt lag mellom core og Godot
@@ -101,6 +101,7 @@ game/          Godot-prosjektet (åpne game/project.godot)
                  guide_test.gd – innføringen for nye spillere (M64), headless (`-- --out=<mappe>` i vindu)
                  growth_test.gd – oppdrag, trinn, gjestgiveri, ressurslinja og livet på kartet (M66–M69), headless (`-- --out=<mappe>` i vindu)
                  spirit_test.gd – ånden og kameraet ved dødsfall (M71), headless (`-- --out=<mappe>` i vindu)
+                 freight_test.gd – store ting: hva som mangler, varselet, sleden (M73), headless (`-- --out=<mappe>` i vindu)
                  shop_test.gd – kjøpmannens redskap og smia (M65), headless (`-- --out=<mappe>` i vindu, `-- --old=<fil>` laster en v1.03-lagring)
                  stage_check.gd – hvor lang tid trinnene tar fra dag én (`-- --seeds=42,7 --years=20`)
                  snow_check.gd – snødybde per region over noen år
@@ -223,7 +224,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M70 (kai): ferdig – dampskipet legger til ved kaia, kommer oftere og tar mer; styreren bygger smie, gjestgiveri og kai (v1.07).
 - M71 (ånden): ferdig – en ånd i svart røyk stiger opp fra den som dør, og kameraet glir dit; bare Godot-laget (v1.08).
 - Fase 0 i `docs/SPEK-M72.md` (tre feil): ferdig – slekt kjennes igjen i datterbygder, skipet tar all mat, trassige virker. Balansen på v1.08 er målt (`docs/STATUS.md`).
-- M73 fase 0 (snødybde etter nedbør) og fase A (last ved bua og kaia): ferdig. Fase B–E gjenstår.
+- M73 fase 0 (snødybde etter nedbør) og fase A (last ved bua og kaia) og fase B (store ting: vogn på vei eller slede): ferdig. Fase C–E gjenstår.
 - **Neste (planlagt, i denne rekkefølgen):** M73 frakt, snødybde og slede (`docs/SPEK-M73-M77.md`),
   M72 slekt og nabohjelp, M74 jord, M75 vennskap, M76 saker på tinget, M77 slektens vei videre.
 - Status for kartarbeidet: `docs/STATUS.md`.
@@ -777,7 +778,14 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `hold_free/hold_sell/hold_land` – bruk aldri `take_from_stores`/`store_direct` til handel. `trips_`, `dropped_` (lass på bakken).
   «Har bygda nok av varen?» = `stock_in_stores` + `goods_coming(g)`; «hva har den til overs?» = + `cargo_out_total(g)`. Hendelse 77 `CargoLanded`.
   Tester: `debug_add_cargo(bygg, vare, n, ut)`. Extension: bygg `cargo_in/cargo_out/cargo_room/cargo_free`; `InfoText.cargo_lines`. Lagringsformat 66.
-  Alle tester: `sh tools/test_all.sh [--quick] [--no-build]` (kjernen, 26 Godot-tester, balansesjekken; exit 1 ved feil).
+  M73 fase B: `settlement_freight.cpp` – `GoodType::freight` (`Freight` Hand/Pack/Cart/Roll/Walk, JSON `"freight"`) og `load`. `is_heavy(g)`,
+  `heavy_haul(g, a, b)` (redskap mellom to fotavtrykk, carry 0 = går ikke), `heavy_store`, `heavy_missing(g, lenke, sjø)` → `HeavyMissing`-biter
+  (0 = kan kjøpes og hentes hjem). Vei teller når den er innen `heavy_reach` 15 av begge fotavtrykk (`share_road`). Plassen på en reise er
+  `Space` (`team_space`, `ship_space`) med `fits`/`fill` – aldri et enkelt antall. `sled_on()` = 20–175 cm snø og en hest; `horse_speed()` ganges
+  inn i `move` når `job.vehicle` er satt; `deep_snow_day()` setter igjen lasset (`Dropped`) ved 2 m. Hendelse 78 `HeavyWaiting` (a = vare, b = biter).
+  Kjøretøy 3 slede, 4 leid hest. Extension: varene i `get_trade` har `load/heavy/missing_sea/missing_land`, `get_heavy_reason(biter)`,
+  `get_dropped()`, `trip_sleds/trip_leads`, været `horse_speed`, `debug_add_cargo`. Lagringsformat 67.
+  Alle tester: `sh tools/test_all.sh [--quick] [--no-build]` (kjernen, 27 Godot-tester, balansesjekken; exit 1 ved feil).
   Balansebot: `--save=<mappe>` (lagring per bygd, `<seed>_<sted>.bin`), `--trace=<år>` (tall hver 20. dag), `--campstore=1`.
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
   `kat:<nøkkel>` (`CATEGORY_COLORS`, navnene fra `overlay_names(o)`). `OverlayStyle.material(o, navn)` og `fill_legend(legend, o, navn)`.

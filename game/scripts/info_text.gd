@@ -132,9 +132,14 @@ static func horse_text(o: Dictionary) -> String:
 static func vehicle_text(o: Dictionary) -> String:
 	var carts := int(o.get("carts", 0))
 	var packs := int(o.get("pack_saddles", 0))
+	var sled := ""   # M73: på snø trekker hestene slede, og vognene blir stående
+	if float(o.get("horse_speed", 1.0)) <= 0.0:
+		sled = ". The snow is too deep for the horses"
+	elif o.get("sled", false):
+		sled = ". On the snow the horses pull sleds"
 	if carts + packs == 0:
-		return "Carts and pack saddles: none (with a horse they carry far more in one trip)"
-	return "Carts: %d (%d in use), pack saddles: %d (%d in use)" % [carts, int(o.get("carts_used", 0)), packs, int(o.get("pack_used", 0))]
+		return "Carts and pack saddles: none (with a horse they carry far more in one trip)" + sled
+	return "Carts: %d (%d in use), pack saddles: %d (%d in use)" % [carts, int(o.get("carts_used", 0)), packs, int(o.get("pack_used", 0))] + sled
 
 
 static func road_text(o: Dictionary) -> String:
@@ -394,6 +399,11 @@ static func weather_text(wx: Dictionary) -> String:
 		now += ", ice unsafe" if wx.get("ice_unsafe", false) else ", safe ice"
 	if wx.get("sled", false):
 		now += ", sled"
+	var horse := float(wx.get("horse_speed", 1.0))   # M73
+	if horse <= 0.0:
+		now += ", too deep for horses"
+	elif horse < 0.995:
+		now += ", horses at %d %% speed" % roundi(horse * 100.0)
 	return "%s   Forecast: %s" % [now, ", ".join(pct)]
 
 

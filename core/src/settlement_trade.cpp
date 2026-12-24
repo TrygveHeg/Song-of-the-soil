@@ -150,10 +150,9 @@ int Settlement::hold_land(const Hold& h, Good g, int n) {
 }
 
 // Varene som er satt til «selg», så mye som får plass. Gir antallet og verdien (for forholdet).
-std::pair<int, float> Settlement::sell_surplus(int capacity, const TownLink* l, const Hold& from) {
-    auto [sold, value] = deliver_orders(capacity, l, from);   // v1.06: oppdragene først
-    int left = capacity - sold;
-    for (int k = 0; k < kGoodCount && left > 0; ++k) {
+std::pair<int, float> Settlement::sell_surplus(Space& room, const TownLink* l, const Hold& from) {
+    auto [sold, value] = deliver_orders(room, l, from);   // v1.06: oppdragene først
+    for (int k = 0; k < kGoodCount; ++k) {
         if (trade_mode_[k] != kTradeSell) continue;
         const Good g = static_cast<Good>(k);
         int64_t surplus = hold_free(from, g);
@@ -162,25 +161,27 @@ std::pair<int, float> Settlement::sell_surplus(int capacity, const TownLink* l, 
             surplus = std::min<int64_t>(surplus, m ? m->demand[k] : 0);
         }
         if (surplus <= 0) continue;
-        const int n = hold_sell(from, g, static_cast<int>(std::min<int64_t>(surplus, left)));
+        const int n = hold_sell(from, g, static_cast<int>(std::min<int64_t>(surplus, fits(room, g))));
+        fill(room, g, n);
         trade_credit_ += n * trade_sell_price(g, l);
         trade_income_ += n * trade_sell_price(g, l);   // v0.99: statistikken
         sold_[k] += n;
         note_deal(l, g, n);   // M63
         value += n * goods_[k].value;
         sold += n;
-        left -= n;
     }
     return {sold, value};
 }
 
 // Opp til nivået, så langt pengene rekker
-std::pair<int, float> Settlement::buy_wanted(int capacity, const TownLink* l, const Hold& to) {
-    int bought = 0, left = capacity;
+std::pair<int, float> Settlement::buy_wanted(Space& room, const TownLink* l, const Hold& to) {
+    int bought = 0;
     float value = 0;
-    for (int k = 0; k < kGoodCount && left > 0; ++k) {
+    for (int k = 0; k < kGoodCount; ++k) {
         if (trade_mode_[k] != kTradeBuy) continue;
         const Good g = static_cast<Good>(k);
+        const int left = fits(room, g);
+        if (left <= 0 || heavy_missing(g, l, !to.trip) != 0) continue;   // M73: store ting kjøpes bare når de kan kjøres hjem
         const float price = trade_buy_price(g, l);
         int64_t need = trade_level_[k] - stock_in_stores(g) - goods_coming(g);
         if (l && l->info.kind == kTownSettlement) {   // M63: ... og selger bare det den har til overs
@@ -197,7 +198,7 @@ std::pair<int, float> Settlement::buy_wanted(int capacity, const TownLink* l, co
         trade_credit_ = std::max(0.f, trade_credit_ - n * price);
         value += n * goods_[k].value;
         bought += n;
-        left -= n;
+        fill(room, g, n);
     }
     return {bought, value};
 }
@@ -213,8 +214,9 @@ void Settlement::merchant_visit() {
     const int k = trade_partner(true);
     const TownLink* l = k >= 0 ? &v_->links[k] : nullptr;
     const Hold hold{cargo_place(true), nullptr};
-    const auto [sold, sold_value] = sell_surplus(ship_capacity(), l, hold);
-    const auto [bought, bought_value] = buy_wanted(ship_capacity(), l, hold);
+    Space out = ship_space(), in = out;
+    const auto [sold, sold_value] = sell_surplus(out, l, hold);
+    const auto [bought, bought_value] = buy_wanted(in, l, hold);
     grow_relation(sold_value + bought_value);
     note_town(l);
     ++trade_visits_;

@@ -269,23 +269,27 @@ int Settlement::road_component(float x, float y, int reach) const {
     return best;
 }
 
-// Lasset til tettstedet kan ha både vogner og kløvhester: team = vogner + 16 × kløvhester
+// Følget til tettstedet kan ha flere hester og redskaper: de står i reisen
 int Settlement::vehicles_in_use(uint8_t vehicle) const {
     int n = 0;
-    for (const Agent& a : agents_) {
-        if (a.job.kind == JobKind::Market) n += vehicle == kVehicleCart ? a.job.team & 15 : a.job.team >> 4;
-        else n += a.job.vehicle == vehicle;
-    }
+    for (const Agent& a : agents_) n += a.job.kind != JobKind::Market && a.job.vehicle == vehicle;
+    for (const Trip& t : trips_)
+        n += vehicle == kVehicleCart ? t.carts : vehicle == kVehiclePack ? t.packs : vehicle == kVehicleSled ? t.sleds : vehicle == kVehicleLead ? t.leads : 0;
     return n;
 }
 
 int Settlement::horses_free() const {
-    return std::max(0, animals_total(Animal::Horse) - vehicles_in_use(kVehiclePack) - vehicles_in_use(kVehicleCart));
+    int used = 0;
+    for (const uint8_t v : {kVehiclePack, kVehicleCart, kVehicleSled, kVehicleLead}) used += vehicles_in_use(v);
+    return std::max(0, animals_total(Animal::Horse) - used);
 }
 
 Settlement::Haul Settlement::haul_for(Good g, float x0, float y0, float x1, float y1) const {
     const int base = goods_[gi(g)].carry;
-    const Haul h{kVehicleNone, carry_of(g)};   // M57: slede
+    const Haul h{kVehicleNone, base};
+    if (animals_total(Animal::Horse) <= 0 || snow_cm_ >= p_.horse_start_snow) return h;
+    // M57, M73: på snø kjøres det med slede, uten vei. Bygda lager sledene selv, én hest per slede
+    if (snow_cm_ >= p_.sled_snow) return horses_free() > 0 ? Haul{kVehicleSled, base * p_.cart_carry} : h;
     const int64_t carts = stock_in_stores(Good::Cart), packs = stock_in_stores(Good::PackSaddle);
     if ((carts <= 0 && packs <= 0) || horses_free() <= 0) return h;
     if (carts > vehicles_in_use(kVehicleCart)) {

@@ -12,7 +12,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 66;  // M73: lasten, reisene og lassene; 65: M73: vannet i snøen; 64: SPEK-M72 fase 0: slektslinja og stedet; 63: v1.06: oppdrag og trinn; 62: v1.05: omveien hun kom; 61: M65: smia og kjøpmannens redskap; 60: M63: bygdestyreren og handelen med andre bygder
+constexpr uint32_t kSaveVersion = 67;  // M73: hestene på reisen og varslene om store ting; 66: M73: lasten, reisene og lassene; 65: M73: vannet i snøen; 64: SPEK-M72 fase 0: slektslinja og stedet; 63: v1.06: oppdrag og trinn; 62: v1.05: omveien hun kom; 61: M65: smia og kjøpmannens redskap; 60: M63: bygdestyreren og handelen med andre bygder
 // 58: M59: slutten og katastrofen
 // 57: v0.97: statistikken med mange tall; v0.99: handelen og det som er laget
 // 38: M46 mål og scenario
@@ -452,7 +452,9 @@ std::vector<uint8_t> Settlement::save(uint32_t as_version) const {
         w.f32(swe_);     // M73 (versjon 65)
         put_list(w, trips_, [](ByteWriter& bw, const Trip& t) {   // M73 (versjon 66)
             bw.i32(t.id); bw.i32(t.town); put_goods(bw, t.load); bw.i32(t.sold); bw.i32(t.bought);
+            bw.i32(t.carts); bw.i32(t.packs); bw.i32(t.sleds); bw.i32(t.leads);   // versjon 67
         });
+        w.u32(heavy_warned_);
         put_list(w, dropped_, [](ByteWriter& bw, const Dropped& d) { bw.i32(d.tile); put_goods(bw, d.load); });
         w.u8(steward_); w.u8(steward_profile_);   // M63 (versjon 60)
         w.u32(static_cast<uint32_t>(steward_failed_.size()));
@@ -873,14 +875,18 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
             s->trips_ = get_list<Trip>(r, [](ByteReader& br) {
                 Trip t;
                 t.id = br.i32(); t.town = br.i32(); t.load = get_goods(br); t.sold = br.i32(); t.bought = br.i32();
+                if (g_file_version >= 67) { t.carts = br.i32(); t.packs = br.i32(); t.sleds = br.i32(); t.leads = br.i32(); }
                 return t;
             }, 16);
+            if (version >= 67) s->heavy_warned_ = r.u32();
             s->dropped_ = get_list<Dropped>(r, [](ByteReader& br) {
                 Dropped d;
                 d.tile = br.i32(); d.load = get_goods(br);
                 return d;
             }, 4);
             for (const Trip& t : s->trips_) if (t.id < 0 || t.id >= static_cast<int>(s->agents_.size())) return fail("the file is damaged");
+            if (version < 67)   // M62: team = vogner + 16 × kløvhester
+                for (Trip& t : s->trips_) { const uint8_t team = s->agents_[t.id].job.team; t.carts = team & 15; t.packs = team >> 4; }
             for (const Dropped& d : s->dropped_) if (d.tile < 0 || d.tile >= static_cast<int>(s->cost_.size())) return fail("the file is damaged");
         }
     }

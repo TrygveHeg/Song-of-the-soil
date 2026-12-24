@@ -7959,7 +7959,11 @@ static void test_home() {
     CHECK(s.build_cost(s.type_index("kirke"), -1, -1, 0).planks == 30 && s.build_cost(s.type_index("kirke"), -1, -1, 0).timber == 40);
     CHECK(s.build_cost(s.type_index("handelsbu"), -1, -1, 0).planks == 0 && s.build_cost(s.type_index("kirke"), -1, -1, 0).planks > 0);
     CHECK(s.build_cost(s.type_index("tommerhus"), -1, -1, 0).planks == 0);   // laftet hus: bare tømmer
-    // Glass og ovn bæres til husene og settes inn
+    // Glass og ovn bæres til husene og settes inn (M73: ovnen på slede, uten vei)
+    const int stall0 = make_done(s, "stall", 86, 104, 0);
+    s.command_buy_cow(stall0);
+    s.step();
+    s.debug_set_snow(1.f);
     const int house = make_done(s, "tommerhus", 86, 80, 0);
     CHECK(house >= 0);
     if (house < 0) return;
@@ -7967,7 +7971,10 @@ static void test_home() {
     CHECK(s.glass_need(s.buildings()[house]) == 3);
     s.receive_ship(Good::Glass, 5);
     s.receive_ship(Good::Stove, 1);
-    for (int t = 0; t < 4000 && !(s.buildings()[house].glass >= 3 && s.buildings()[house].stove); ++t) s.step();
+    for (int t = 0; t < 1500; ++t) s.step();
+    CHECK(s.buildings()[house].glass == 3 && !s.buildings()[house].stove);   // bar mark uten vei: ovnen blir på lageret
+    for (int t = 0; t < 4000 && !s.buildings()[house].stove; ++t) { s.debug_set_snow(40.f); s.step(); }
+    s.debug_set_snow(0.f);
     const Building& h = s.buildings()[house];
     CHECK(h.glass == 3 && h.stove && h.glass_reserved == 0 && h.stove_reserved == 0);
     CHECK(s.stock_in_stores(Good::Glass) == 2 && s.stock_in_stores(Good::Stove) == 0 && s.books_ok());
@@ -7991,17 +7998,17 @@ static void test_home() {
     CHECK(s.horse_order() == 2 && std::abs(s.horse_buy_price() - 80.f) < 1e-3f);
     s.debug_add_cargo(shop, Good::Grain, 120, true);   // M73: varene må ligge ved bua
     s.merchant_visit();   // 48 daler: for lite
-    CHECK(s.animals_total(Animal::Horse) == 0 && s.horse_order() == 2);
+    CHECK(s.animals_total(Animal::Horse) == 1 && s.horse_order() == 2);   // den ene er kjøpt over
     s.debug_add_cargo(shop, Good::Grain, 120, true);
     s.merchant_visit();   // 96 daler: én hest
-    CHECK(s.animals_total(Animal::Horse) == 1 && s.horse_order() == 1 && s.trade_credit() < 80.f);
+    CHECK(s.animals_total(Animal::Horse) == 2 && s.horse_order() == 1 && s.trade_credit() < 80.f);
     bool came = false;
     for (const Event& e : s.take_events()) came = came || (e.kind == EventKind::HorsesCame && e.a == 1);
     CHECK(came && s.books_ok());
-    // Slåmaskin: én hest, to maskiner → én i bruk
+    // Slåmaskin: to hester, tre maskiner → to i bruk
     CHECK(s.mowers_in_use() == 0);
-    s.receive_ship(Good::Mower, 2);
-    CHECK(s.mowers_in_use() == 1);
+    s.receive_ship(Good::Mower, 3);
+    CHECK(s.mowers_in_use() == 2);
     std::printf("hjem: glass %d, ovn %d, ved ×%.2f, hester %d, daler %.1f\n", h.glass, h.stove ? 1 : 0,
                 s.burn_factor(h) / burn0, s.animals_total(Animal::Horse), s.trade_credit());
     const auto bytes = s.save();
@@ -10366,9 +10373,10 @@ static void test_m57_winter_road() {
         auto v = share(lake_band_valley(-4.f));
         auto s = std::make_unique<Settlement>(v, d, default_building_types(), 5, p);
         CHECK(s->start(30, 40));
-        const int base = s->carry_of(Good::Timber);
+        const auto carry = [&](Good g) { return s->haul_for(g, 30, 30, 50, 30).carry; };
+        const int base = s->goods()[gi(Good::Timber)].carry;
         s->debug_set_snow(30.f);
-        CHECK(s->carry_of(Good::Timber) == base);   // ingen hest
+        CHECK(carry(Good::Timber) == base);   // ingen hest
         const int stall = make_sized(*s, "stall", 30, 30, 3, 3, 0);
         CHECK(stall >= 0);
         if (stall < 0) return;
@@ -10376,10 +10384,13 @@ static void test_m57_winter_road() {
         s->step();
         CHECK(s->animals_total(Animal::Horse) == 1);
         CHECK(s->sled_on());
-        CHECK(s->carry_of(Good::Timber) == 2 * base && s->carry_of(Good::Stone) == 2 * s->goods()[gi(Good::Stone)].carry);
-        CHECK(s->carry_of(Good::Grain) == s->goods()[gi(Good::Grain)].carry);
+        // M73: sleden tar som vogna, for alle varer og uten vei
+        CHECK(carry(Good::Timber) == p.cart_carry * base && carry(Good::Grain) == p.cart_carry * s->goods()[gi(Good::Grain)].carry);
+        CHECK(s->haul_for(Good::Timber, 30, 30, 50, 30).vehicle == kVehicleSled);
         s->debug_set_snow(5.f);
-        CHECK(s->carry_of(Good::Timber) == base);
+        CHECK(carry(Good::Timber) == base && !s->sled_on());
+        s->debug_set_snow(180.f);
+        CHECK(carry(Good::Timber) == base && !s->sled_on());
     }
 }
 
@@ -10904,7 +10915,7 @@ static void test_m61_roads() {
     CHECK(books && most > base);
 }
 
-static Valley market_valley() {
+static Valley market_valley(bool road = true) {
     Valley v = make_test_valley(160, 160);
     TownLink l;
     l.town = 4;
@@ -10915,6 +10926,7 @@ static Valley market_valley() {
     l.cost = 20;
     l.exit_x = 1.f;
     l.exit_y = 0.5f;
+    l.road = road;   // M73: landevei helt fram
     v.links.push_back(l);
     return v;
 }
@@ -11064,6 +11076,134 @@ static void test_dropped_load() {
     CHECK(dropped && books && s.dropped().empty());
 }
 
+// M73 fase B: store ting krever hest og vogn på vei hele veien, eller slede på snø
+struct FreightCase { bool horse, cart, town_road, store_road; float snow; };
+static int run_freight(const FreightCase& c, Good g, bool* books, Settlement** keep = nullptr, int days = 60) {
+    static std::unique_ptr<Settlement> s;
+    PeopleData d = test_people_data();
+    SettlementParams p = calm_params(10);
+    p.start_goods = {60, 40, 900};
+    s = std::make_unique<Settlement>(share(market_valley(c.town_road)), d, default_building_types(), 5, p);
+    CHECK(s->start(80, 80));
+    for (int x = 112; x < 160; ++x) s->debug_set_track(x, 95, kTrackRoad);
+    const int post = make_done(*s, "handelsbu", 113, 96, 0);
+    CHECK(post >= 0 && s->trade_post_of(false) == post);
+    if (c.store_road) for (int x = 85; x < 112; ++x) s->debug_set_track(x, 95, kTrackRoad);
+    int store = -1;
+    for (const Building& b : s->buildings()) if (b.state == BuildingState::Done && s->is_store(b)) store = b.id;
+    const int stall = make_done(*s, "stall", 80, 112, 0);
+    if (c.horse) { s->command_buy_cow(stall); s->step(); CHECK(s->animals_total(Animal::Horse) == 1); }
+    if (c.cart) s->debug_add(store, Good::Cart, 1);
+    s->debug_set_money(500);
+    s->command_set_trade(gi(g), kTradeBuy, 1);
+    s->command_set_trade(gi(Good::Grain), kTradeSell, 400);
+    *books = true;
+    int home = -1;
+    for (int t = 0; t < 66 * days && home < 0; ++t) {
+        s->debug_set_snow(c.snow);
+        s->step();
+        *books = *books && s->books_ok();
+        if (s->stock_in_stores(g) > 0) home = t / 66;
+    }
+    if (keep) *keep = s.get();
+    return home;
+}
+
+static void test_heavy_freight() {
+    bool books = false;
+    Settlement* s = nullptr;
+    const Good mower = Good::Mower;
+    // Alt på plass: kjøpt og kjørt til lageret
+    const int day = run_freight({true, true, true, true, 0.f}, mower, &books, &s);
+    std::printf("slåmaskin med vogn: på lager dag %d\n", day);
+    CHECK(day > 0 && books && s->mowers_in_use() == 1 && s->trade_credit() < 500.f);
+    // Mangler ett ledd: ikke kjøpt, pengene er urørt
+    const FreightCase lacking[] = {{false, false, true, true, 0.f}, {true, false, true, true, 0.f}, {true, true, false, true, 0.f},
+                                   {true, true, true, false, 0.f}, {true, true, false, false, 19.f}, {true, true, true, true, 180.f}};
+    const int miss[] = {kMissHorse | kMissVehicle, kMissVehicle, kMissTownRoad, kMissStoreRoad, kMissTownRoad | kMissStoreRoad, kMissDeepSnow};
+    for (int i = 0; i < 6; ++i) {
+        CHECK(run_freight(lacking[i], mower, &books, &s, 40) < 0 && books);
+        CHECK(s->goods_in_world(mower) == 0 && s->trade_credit() >= 500.f);
+        CHECK(s->heavy_missing(mower, &s->town_links()[0], false) == miss[i]);
+    }
+    // Slede: verken vogn, landevei eller vei til lageret trengs fra 20 cm
+    const int sled = run_freight({true, false, false, false, 20.f}, mower, &books, &s);
+    std::printf("slåmaskin med slede: på lager dag %d\n", sled);
+    CHECK(sled > 0 && books);
+    // Vogna: hesten trekker den hjem på vei. Plogen: kløvsal holder uten vei
+    CHECK(run_freight({true, false, true, true, 0.f}, Good::Cart, &books) > 0 && books);
+    CHECK(run_freight({false, false, true, true, 0.f}, Good::Cart, &books, nullptr, 40) < 0);
+    // Til fots: ti korn, men bare to stokker. Gjeterhunden går selv
+    const auto foot = s->team_space({}, false);
+    CHECK(s->fits(foot, Good::Grain) == 10 && s->fits(foot, Good::Timber) == 2 && s->fits(foot, mower) == 0 && s->fits(foot, Good::Dog) > 100);
+    const auto cart = s->team_space({1, 1, 0, 0}, false);
+    CHECK(s->fits(cart, mower) == 2 && s->fits(cart, Good::Plough) == 5 && s->fits(cart, Good::Thresher) == 1 && s->fits(cart, Good::Cart) == 1);
+    CHECK(s->fits(s->team_space({0, 0, 1, 0}, false), mower) == 2);
+    // Hestens fart i snøen
+    const float speed[][2] = {{0, 1}, {100, 1}, {150, 0.5f}, {200, 0}, {260, 0}};
+    for (const auto& q : speed) { s->debug_set_snow(q[0]); CHECK(std::abs(s->horse_speed() - q[1]) < 1e-4f); }
+}
+
+// M73: 15 ruter fra veien går, 16 går ikke. Rives veien, står varen igjen med varsel til veien er der igjen. Dyp snø: lasset settes igjen
+static void test_heavy_home() {
+    PeopleData d = test_people_data();
+    SettlementParams p = calm_params(10);
+    p.start_goods = {60, 40, 900};
+    const auto vp = share(market_valley());
+    Settlement s(vp, d, default_building_types(), 5, p);
+    CHECK(s.start(80, 80));
+    for (int x = 85; x < 160; ++x) s.debug_set_track(x, 95, kTrackRoad);
+    const int post = make_done(s, "handelsbu", 113, 96, 0), stall = make_done(s, "stall", 80, 112, 0);
+    CHECK(post >= 0 && stall >= 0);
+    if (post < 0 || stall < 0) return;
+    int store = -1;
+    for (const Building& b : s.buildings()) if (b.state == BuildingState::Done && s.is_store(b)) store = b.id;
+    s.command_buy_cow(stall);
+    s.step();
+    s.debug_add(store, Good::Cart, 1);
+    const Settlement::Lot from = s.lot_of(s.buildings()[post]);
+    CHECK(s.heavy_haul(Good::Mower, from, {120, 95 + 15, 3, 3}).vehicle == kVehicleCart);
+    CHECK(s.heavy_haul(Good::Mower, from, {120, 95 + 16, 3, 3}).carry == 0);
+    CHECK(s.heavy_haul(Good::Mower, from, {120, 95 - 15 - 2, 3, 3}).carry == 2 && s.heavy_haul(Good::Mower, from, {120, 95 - 16 - 2, 3, 3}).carry == 0);
+    // Veien brytes mens maskinen ligger ved bua
+    for (int x = 90; x < 112; ++x) s.debug_set_track(x, 95, kTrackNone);
+    s.debug_add_cargo(post, Good::Mower, 1, false);
+    s.take_events();
+    int warned = 0;
+    bool books = true;
+    auto days = [&](int n, float snow) {
+        for (int t = 0; t < 66 * n; ++t) {
+            s.debug_set_snow(snow);
+            s.step();
+            books = books && s.books_ok();
+            for (const Event& e : s.take_events()) warned += e.kind == EventKind::HeavyWaiting && e.a == gi(Good::Mower) && e.b == kMissStoreRoad;
+        }
+    };
+    days(10, 0.f);
+    CHECK(warned == 1 && s.stock_in_stores(Good::Mower) == 0 && s.buildings()[post].cargo_in[gi(Good::Mower)] == 1);
+    for (int x = 90; x < 112; ++x) s.debug_set_track(x, 95, kTrackRoad);
+    days(10, 0.f);
+    CHECK(warned == 1 && s.stock_in_stores(Good::Mower) == 1);
+    // Snøen når 2 m midt på turen med slede
+    s.debug_add_cargo(post, Good::Thresher, 1, false);
+    bool left = false;
+    for (int t = 0; t < 66 * 20 && !left; ++t) {
+        s.debug_set_snow(60.f);
+        s.step();
+        for (const Agent& a : s.agents()) left = left || (a.carry > 0 && a.carry_good == Good::Thresher && a.x < 108);
+    }
+    CHECK(left);
+    days(2, 260.f);
+    CHECK(s.dropped().size() == 1 && s.dropped()[0].load[gi(Good::Thresher)] == 1 && s.stock_in_stores(Good::Thresher) == 0 && books);
+    for (const Agent& a : s.agents()) CHECK(a.job.vehicle == kVehicleNone);
+    const auto bytes = s.save();
+    std::string err;
+    auto l = Settlement::load(vp, d, default_building_types(), p, bytes.data(), bytes.size(), &err);
+    CHECK(l && l->state_hash() == s.state_hash() && l->dropped().size() == 1);
+    days(10, 60.f);
+    CHECK(s.dropped().empty() && s.stock_in_stores(Good::Thresher) == 1 && books);
+}
+
 // M70: kaia går fra stranda og ut i havet; med den kommer skipet oftere og tar mer, og folk kan gå på den
 static void test_quay() {
     Valley v = make_test_valley(160, 160);
@@ -11110,6 +11250,23 @@ static void test_quay() {
     auto l = Settlement::load(vp, d, types, p, bytes.data(), bytes.size(), &err);
     CHECK(l && l->state_hash() == s.state_hash() && l->quay() == b && l->passable(24, 61));
     CHECK(make_done(s, "handelsbu", 32, 60, 0) >= 0);
+    // M73: store ting settes bare i land ved kaia, og bare når de kan kjøres til et lager
+    const int stall = make_done(s, "stall", 60, 80, 0);
+    CHECK(make_sized(s, "lager", 70, 60, 6, 6, 0) >= 0);
+    s.command_buy_cow(stall);
+    s.command_set_trade(gi(Good::Mower), kTradeBuy, 1);
+    s.debug_set_money(300);
+    s.step();
+    s.debug_set_snow(0.f);
+    CHECK(s.heavy_missing(Good::Mower, nullptr, true) == (kMissVehicle | kMissStoreRoad));
+    s.merchant_visit();
+    CHECK(s.goods_in_world(Good::Mower) == 0 && s.trade_credit() >= 300.f);
+    s.debug_set_snow(40.f);
+    s.merchant_visit();
+    CHECK(s.buildings()[b].cargo_in[gi(Good::Mower)] == 1 && s.trade_credit() < 300.f);
+    for (int t = 0; t < 66 * 15 && s.stock_in_stores(Good::Mower) == 0; ++t) { s.debug_set_snow(40.f); s.step(); }
+    CHECK(s.stock_in_stores(Good::Mower) == 1 && s.books_ok());
+    s.command_set_trade(gi(Good::Mower), kTradeOff, 0);
     s.take_events();
     int visits = 0;
     for (int64_t t = 0; t < kTicksPerYear; ++t) {
@@ -11117,9 +11274,15 @@ static void test_quay() {
         for (const Event& e : s.take_events()) visits += e.kind == EventKind::MerchantCame;
     }
     CHECK(visits == 22);   // dag 90, 100, …, 300
+    s.command_set_trade(gi(Good::Thresher), kTradeBuy, 1);
+    s.debug_set_money(300);
     s.command_demolish(b);
     s.step();
     CHECK(s.quay() < 0 && !s.passable(24, 61) && s.ship_every() == 20);
+    s.debug_set_snow(40.f);
+    CHECK(s.heavy_missing(Good::Thresher, nullptr, true) & kMissQuay);
+    s.merchant_visit();
+    CHECK(s.goods_in_world(Good::Thresher) == 0);
 
     // Bygdestyreren legger ut en kai når bygda har handelsbu ved sjøen (testdalen har ikke stein til å bygge den ferdig)
     Settlement r(vp, d, types, 5, p);
@@ -11308,6 +11471,11 @@ static void test_m65_fetch() {
         if (b.state == BuildingState::Done && s.building_types()[b.type].capacity_per_tile > 0) { s.debug_add(b.id, Good::Clothes, 40); break; }
     s.command_set_trade(gi(Good::Clothes), kTradeSell, 0);
     s.command_set_trade(gi(Good::HorseRake), kTradeBuy, 1);
+    const int stall = make_done(s, "stall", 80, 112, 0);   // M73: riva må kjøres hjem
+    s.command_buy_cow(stall);
+    s.step();
+    for (const Building& b : s.buildings())
+        if (b.state == BuildingState::Done && s.is_store(b)) { s.debug_add(b.id, Good::Cart, 1); break; }
     int sold = 0, day = -1;
     bool books = true;
     for (int t = 0; t < 66 * 300 && day < 0; ++t) {
@@ -11317,7 +11485,7 @@ static void test_m65_fetch() {
         if (s.stock_in_stores(Good::HorseRake) > 0) day = t / 66;
     }
     std::printf("kjøpmannen: hesterive hjemme dag %d etter %d klær solgt\n", day, sold);
-    CHECK(books && day > 0 && sold > 0 && s.goods_in_world(Good::HorseRake) == 1 && s.rakes_in_use() == 0);   // ingen hest ennå
+    CHECK(books && day > 0 && sold > 0 && s.goods_in_world(Good::HorseRake) == 1 && s.rakes_in_use() == 1);
 }
 
 static void test_m62_towns() {
@@ -11750,6 +11918,8 @@ int main() {
     test_m62_market();
     test_cargo();
     test_dropped_load();
+    test_heavy_freight();
+    test_heavy_home();
     test_m62_towns();
     test_m65_smithy();
     test_m65_fetch();

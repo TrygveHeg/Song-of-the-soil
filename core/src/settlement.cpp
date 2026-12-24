@@ -1038,10 +1038,13 @@ void Settlement::move(int id) {
     Agent& a = agents_[id];
     float remaining = p_.speed * (has_trait(id, t_enduring_) ? p_.enduring_speed : 1.f) *
                       (a.job.kind == JobKind::Market && a.job.vehicle != kVehicleNone ? p_.market_ride : 1.f);   // M32: utholdende
+    if (a.job.vehicle != kVehicleNone) remaining *= horse_speed();   // M73: dyp snø
+    const bool heavy = a.carry > 0 && (a.job.vehicle == kVehicleCart || a.job.vehicle == kVehicleLead) && is_heavy(a.carry_good);
     const float x0 = a.x, y0 = a.y;   // livshistorie: strekningen telles etterpå
     while (remaining > 0 && a.path_i < a.path.size()) {
         int ix = static_cast<int>(std::floor(a.x)), iy = static_cast<int>(std::floor(a.y));
         float c = cost_.inside(ix, iy) && !std::isinf(cost_(ix, iy)) ? cost_(ix, iy) : 1.f;
+        if (heavy && track_.inside(ix, iy) && road_comp_at(ix, iy) < 0) c /= p_.heavy_offroad;   // M73: det siste stykket bæres
         int wp = a.path[a.path_i];
         if (std::isinf(cost_[wp])) {  // stien er stengt (nytt bygg): søk ny vei til samme mål
             a.path.clear();
@@ -1395,7 +1398,12 @@ uint64_t Settlement::state_hash() const {
     mix(&wetness_, sizeof wetness_);
     mix(&snow_cm_, sizeof snow_cm_);   // v0.56
     mix(&swe_, sizeof swe_);           // M73
-    for (const Trip& t : trips_) { mix(&t.id, sizeof t.id); mix(&t.town, sizeof t.town); mix(t.load.data(), sizeof t.load); }
+    for (const Trip& t : trips_) {
+        mix(&t.id, sizeof t.id); mix(&t.town, sizeof t.town); mix(t.load.data(), sizeof t.load);
+        const int32_t team[] = {t.carts, t.packs, t.sleds, t.leads};
+        mix(team, sizeof team);
+    }
+    mix(&heavy_warned_, sizeof heavy_warned_);
     for (const Dropped& d : dropped_) { mix(&d.tile, sizeof d.tile); mix(d.load.data(), sizeof d.load); }
     for (const Agent& a : agents_) {
         mix(&a.x, sizeof a.x);

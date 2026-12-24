@@ -152,7 +152,10 @@ public:
     void build_road(const PackedInt32Array& tiles);         // kommando
     void remove_road(int x, int y, int w, int h);           // kommando
     PackedInt32Array get_road_plan() const;
-    PackedByteArray get_vehicles() const;                   // per person: 0 ingen, 1 kløvhest, 2 vogn
+    PackedByteArray get_vehicles() const;                   // per person: 0 ingen, 1 kløvhest, 2 vogn, 3 slede, 4 leier en hest (M73)
+    Array get_dropped() const;                              // M73: lass som står igjen ute
+    String get_heavy_reason(int bits) const;
+    void debug_add_cargo(int building, int good, int n, bool out);
     godot::Vector2i get_market_exit() const;
     bool found_village(const godot::Ref<SotsValley>& valley, const godot::Dictionary& data, int64_t seed);   // M63
     void set_steward(int mode);

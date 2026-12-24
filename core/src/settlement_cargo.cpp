@@ -148,7 +148,8 @@ Goods Settlement::cargo_target(bool sea, const std::vector<int>& place) const {
     for (const bool rest : {false, true})
         for (int g = 0; g < kGoodCount; ++g) {
             const int load = load_of(static_cast<Good>(g));
-            const int64_t most = rest ? capacity - want[g] : std::min(capacity, std::max(1, share / load));
+            const int full = std::max(1, capacity / load);
+            const int64_t most = rest ? full - want[g] : std::min(full, std::max(1, share / load));
             if (can[g] <= 0 || most <= 0) continue;
             const int before = want[g];
             add(g, std::min(can[g], most));
@@ -166,10 +167,13 @@ bool Settlement::job_cargo_in(int id, bool food_only) {
         const int k = gi(g), weight = goods_[k].weight;
         const float sx = src >= 0 ? buildings_[src].x + buildings_[src].w * 0.5f : dropped_[drop].tile % cost_.w + 0.5f;
         const float sy = src >= 0 ? buildings_[src].y + buildings_[src].h * 0.5f : dropped_[drop].tile / cost_.w + 0.5f;
-        const int s = nearest_store(sx, sy, g, weight, false);
+        const Lot lot = src >= 0 ? lot_of(buildings_[src]) : Lot{dropped_[drop].tile % cost_.w, dropped_[drop].tile / cost_.w, 1, 1};
+        const bool heavy = is_heavy(g);   // store ting må kjøres, og bare dit det går vei (eller på sledeføre)
+        const auto [hs, hh] = heavy ? heavy_store(g, lot, false) : std::pair<int, Haul>{-1, {}};
+        const int s = heavy ? hs : nearest_store(sx, sy, g, weight, false);
         if (s < 0) return false;
         const Building& to = buildings_[s];
-        const Haul haul = haul_for(g, sx, sy, to.x + to.w * 0.5f, to.y + to.h * 0.5f);
+        const Haul haul = heavy ? hh : haul_for(g, sx, sy, to.x + to.w * 0.5f, to.y + to.h * 0.5f);
         const int n = std::min({haul.carry, avail, store_free(to) / std::max(1, weight)});
         const int tile = src >= 0 ? access_tile(buildings_[src], a.x, a.y) : dropped_[drop].tile;
         if (n <= 0 || tile < 0) return false;
@@ -178,7 +182,7 @@ bool Settlement::job_cargo_in(int id, bool food_only) {
         buildings_[s].stock_reserved_in += n * weight;
         a.job = Job{JobKind::CargoIn, tile, src, s, 0, 0, n, g};
         a.job.team = back ? kCargoBack : kCargoLanded;
-        if (n > goods_[k].carry) a.job.vehicle = haul.vehicle;
+        if (heavy || n > goods_[k].carry) a.job.vehicle = haul.vehicle;
         request_path(id, tile);
         return true;
     };
@@ -270,14 +274,16 @@ bool Settlement::job_cargo_out(int id) {
             }
             if (src < 0) continue;
             Building& s = buildings_[src];
-            const Haul haul = haul_for(g, s.x + s.w * 0.5f, s.y + s.h * 0.5f, to.x + to.w * 0.5f, to.y + to.h * 0.5f);
+            const bool heavy = is_heavy(g);
+            const Haul haul = heavy ? heavy_haul(g, lot_of(s), lot_of(to))
+                                    : haul_for(g, s.x + s.w * 0.5f, s.y + s.h * 0.5f, to.x + to.w * 0.5f, to.y + to.h * 0.5f);
             const int n = std::min({haul.carry, need, s.stock[k] - s.stock_reserved_out[k]});
             const int tile = store_tile(s, a.x, a.y);
             if (n <= 0 || tile < 0 || access_tile(to, a.x, a.y) < 0) continue;
             s.stock_reserved_out[k] += n;
             to.cargo_coming[k] += n;
             a.job = Job{JobKind::CargoOut, tile, src, to.id, 0, 0, n, g};
-            if (n > goods_[k].carry) a.job.vehicle = haul.vehicle;
+            if (heavy || n > goods_[k].carry) a.job.vehicle = haul.vehicle;
             request_path(id, tile);
             return true;
         }
@@ -302,11 +308,12 @@ void Settlement::arrive_cargo(int id) {
             dropped_[i].load[k] -= n;
             if (load_sum(dropped_[i].load) == 0) dropped_.erase(dropped_.begin() + i);
         }
-        buildings_[j.dest_building].stock_reserved_in -= n * goods_[k].weight;   // leveringen reserverer på nytt
+        const int store = j.dest_building;
+        buildings_[store].stock_reserved_in -= n * goods_[k].weight;   // leveringen reserverer på nytt
         a.carry = n;
         a.carry_good = j.good;
         j = Job{};
-        if (!job_deliver(id)) end_job(id);
+        if (!(is_heavy(a.carry_good) && deliver_to(id, store)) && !job_deliver(id)) end_job(id);
         else a.job.vehicle = vehicle;
         return;
     }

@@ -258,8 +258,8 @@ void Settlement::job_failed(int id) {
     const Job& j = a.job;
     switch (j.kind) {
         case JobKind::Deliver:
-        case JobKind::Build:
-            mark_unreachable(j.dest_building);
+        case JobKind::Build:   // er bygget alt ferdig, sier turen til byggeplassen ingenting om det
+            if (j.kind == JobKind::Deliver || buildings_[j.dest_building].state == BuildingState::Site) mark_unreachable(j.dest_building);
             break;
         case JobKind::HaulToSite:
             mark_unreachable(j.stage == 0 ? j.building : j.dest_building);
@@ -353,9 +353,17 @@ bool Settlement::job_deliver(int id) {
         drop_carry(a);
         return false;
     }
+    if (deliver_to(id, s)) return true;
+    drop_carry(a);
+    return false;
+}
+
+bool Settlement::deliver_to(int id, int s) {
+    Agent& a = agents_[id];
     Building& b = buildings_[s];
-    int tile = store_tile(b, a.x, a.y);
-    if (tile < 0) { drop_carry(a); return false; }
+    const int units = a.carry * goods_[gi(a.carry_good)].weight;
+    const int tile = store_tile(b, a.x, a.y);
+    if (tile < 0 || b.state != BuildingState::Done || store_free(b) < units) return false;
     b.stock_reserved_in += units;
     a.job = Job{JobKind::Deliver, tile, -1, s, 0, 1, units};
     request_path(id, tile);

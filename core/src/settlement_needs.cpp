@@ -358,6 +358,8 @@ void Settlement::new_day() {
     if (day_of_year() == 0) year_day();   // M18: før været og åkrene
     weather_day();
     ice_day();     // M57: etter været (dagens temperatur)
+    deep_snow_day();   // M73
+    heavy_day();
     if (p_.holidays) holiday_day();   // M55: etter været (slåttegildet krever en tørr dag)
     hay_day();
     spoil_day();

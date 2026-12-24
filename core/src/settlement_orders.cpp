@@ -70,9 +70,10 @@ bool Settlement::offer_order() {
     o.days = p_.order_days + order_rng_.integers(0, p_.order_days / 2 + 1);
     if (sea) {   // skipet går bare om sommeren: minst to anløp før fristen
         o.days = std::max(o.days, (next_merchant_day() - day_of_year() + 365) % 365 + ship_every());
+        o.amount = std::clamp(o.amount, 5, std::max(5, ship_capacity() / load_of(o.good) / 5 * 5));   // M73: får plass på ett skip
     } else {       // ikke mer enn bygda rekker å frakte på halvparten av tida, slik den reiser nå
         const int trips = o.days / 2 / (p_.market_every_days + market_days());
-        o.amount = std::clamp(o.amount, 5, std::max(5, market_capacity() * trips / 5 * 5));
+        o.amount = std::clamp(o.amount, 5, std::max(5, market_capacity() * trips / load_of(o.good) / 5 * 5));
     }
     o.due = day_number() + p_.order_answer_days;   // til den er godtatt: så lenge tilbudet står
     orders_.push_back(o);
@@ -96,16 +97,17 @@ void Settlement::answer_order(int id, bool accept) {
 }
 
 // Varene bestilt av stedet handelen går til, lastes først – uansett hva varen er satt til. Gir antallet og verdien
-std::pair<int, float> Settlement::deliver_orders(int capacity, const TownLink* l, const Hold& from) {
+std::pair<int, float> Settlement::deliver_orders(Space& room, const TownLink* l, const Hold& from) {
     const int town = l ? l->town : -1;
-    int left = capacity;
+    int sold = 0;
     float value = 0;
     for (size_t i = 0; i < orders_.size();) {
         TownOrder& o = orders_[i];
-        if (!o.accepted || o.town != town || left <= 0) { ++i; continue; }
-        const int k = static_cast<int>(o.good), n = hold_sell(from, o.good, std::min(left, o.amount - o.done));
+        if (!o.accepted || o.town != town) { ++i; continue; }
+        const int k = static_cast<int>(o.good), n = hold_sell(from, o.good, std::min(fits(room, o.good), o.amount - o.done));
         o.done += n;
-        left -= n;
+        sold += n;
+        fill(room, o.good, n);
         sold_[k] += n;
         trade_credit_ += n * o.pay;
         trade_income_ += n * o.pay;
@@ -116,13 +118,13 @@ std::pair<int, float> Settlement::deliver_orders(int capacity, const TownLink* l
         events_.push_back({tick_, EventKind::OrderDone, o.town, static_cast<int>(std::lround(o.amount * o.pay))});
         orders_.erase(orders_.begin() + static_cast<std::ptrdiff_t>(i));
     }
-    return {capacity - left, value};
+    return {sold, value};
 }
 
 bool Settlement::order_waiting(const TownLink& l) const {
     for (const TownOrder& o : orders_)
         if (o.accepted && o.town == l.town &&
-            cargo_out_free(cargo_place(false), o.good) >= std::min(p_.market_min_goods, o.amount - o.done)) return true;   // M73
+            cargo_out_free(cargo_place(false), o.good) * load_of(o.good) >= std::min(p_.market_min_goods, (o.amount - o.done) * load_of(o.good))) return true;   // M73
     return false;
 }
 
