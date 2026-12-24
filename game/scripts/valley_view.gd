@@ -577,7 +577,8 @@ func settle_at(tile: Vector2i) -> bool:
 ## M38: datterbygd – nybyggerne og startlageret kommer fra morbygda (mother). false om det ikke går.
 func found_daughter_at(tile: Vector2i, mother: SotsSettlement) -> bool:
 	var s := SotsSettlement.new()
-	if not s.found_daughter(valley, tile.x, tile.y, PeopleData.load_all(), int(valley.get_info()["seed"]), mother):
+	var by_sea := mother.has_harbour() and has_sea()   # M73: over land har de bare med det de kan bære
+	if not s.found_daughter(valley, tile.x, tile.y, PeopleData.load_all(), int(valley.get_info()["seed"]), mother, by_sea):
 		status.text = "Cannot found a daughter settlement here: too little connected land, or too few people in the mother settlement."
 		return false
 	daughter = true
@@ -1114,6 +1115,7 @@ func _refresh_animals() -> void:
 		return blocked.has(Vector2i(x, y)) or valley.get_value("ground", x, y) <= 2.0   # hav, innsjø, elv
 	animals_layer.speed = speed
 	animals_layer.refresh(list, int(buildings_layer._loose_cows), water)
+	animals_layer.drover = settlement.get_drover()   # M73
 
 
 func refresh_buildings() -> void:
@@ -1577,6 +1579,8 @@ func _update_building_panel() -> void:
 	elif b["cows_capacity"] > 0:
 		var animal_b: String = b.get("animal", "ku")   # M31, M35
 		lines.append("%s: %d/%d" % [InfoText.ANIMAL_MANY.get(animal_b, "Cows"), b["cows"], b["cows_capacity"]])
+		if int(b.get("ordered", 0)) > 0:   # M73
+			lines.append(InfoText.drover_text(int(b["ordered"]), settlement.get_drover()))
 		if b["state"] == "ferdig":
 			lines.append("Hay: %d/%d" % [b["hay"], b["hay_capacity"]])
 			if int(b["cheese_capacity"]) > 0:

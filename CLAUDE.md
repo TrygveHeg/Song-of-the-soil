@@ -46,7 +46,7 @@ core/          Ren C++17, ingen Godot-avhengighet. All simulering og kartgenerer
                  settlement_ending.cpp (slutten, ettermælet og katastrofen, M59),
                  towns.cpp (tettsteder, landeveier og skipsleder på kontinentet, M62), settlement_roads.cpp (stier, veier, kløv og vogn, M60–M61),
                  settlement_orders.cpp (oppdrag, trinn, gjestgiveri og høstmarked, M66–M67),
-                 settlement_market.cpp (handelsturer over land, M62), settlement_cargo.cpp (last ved bu, kai og naust, M73), settlement_freight.cpp (store ting, slede og dyp snø, M73), settlement_roadout.cpp (veien ut av dalen, M73), settlement_steward.cpp (bygdestyreren og handelen mellom bygder, M63)
+                 settlement_market.cpp (handelsturer over land, M62), settlement_cargo.cpp (last ved bu, kai og naust, M73), settlement_freight.cpp (store ting, slede og dyp snø, M73), settlement_roadout.cpp (veien ut av dalen, M73), settlement_drover.cpp (driftekaren med kjøpte dyr, M73), settlement_steward.cpp (bygdestyreren og handelen mellom bygder, M63)
   tools/         mapgen_cli.cpp – genererer kart fra kommandolinjen og skriver PPM-bilder
   tests/         test_core.cpp (kart) og test_sim.cpp (M3–M18) – enkle tester uten rammeverk (ctest)
 extension/     GDExtension: tynt lag mellom core og Godot
@@ -101,9 +101,11 @@ game/          Godot-prosjektet (åpne game/project.godot)
                  guide_test.gd – innføringen for nye spillere (M64), headless (`-- --out=<mappe>` i vindu)
                  growth_test.gd – oppdrag, trinn, gjestgiveri, ressurslinja og livet på kartet (M66–M69), headless (`-- --out=<mappe>` i vindu)
                  spirit_test.gd – ånden og kameraet ved dødsfall (M71), headless (`-- --out=<mappe>` i vindu)
+                 drover_test.gd – driftekaren, varene til skipet mellom bygdene, datterbygd over land (M73), headless (`-- --out=<mappe>` i vindu)
                  road_out_test.gd – veien ut av dalen: trasé, lag og ferdige km på kontinentkartet (M73), headless (`-- --out=<mappe>` i vindu)
                  freight_test.gd – store ting: hva som mangler, varselet, sleden (M73), headless (`-- --out=<mappe>` i vindu)
                  shop_test.gd – kjøpmannens redskap og smia (M65), headless (`-- --out=<mappe>` i vindu, `-- --old=<fil>` laster en v1.03-lagring)
+                 daughter_check.gd – datterbygdsjekken: overlever alle det første året, sjøveien og over land (M73, ca. 4 min)
                  stage_check.gd – hvor lang tid trinnene tar fra dag én (`-- --seeds=42,7 --years=20`)
                  snow_check.gd – snødybde per region over noen år
                  village_check.gd – styrersjekken: alle bygdene i 12 år (`-- --seeds=42,7,2026 --count=8 --years=12`)
@@ -225,7 +227,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M70 (kai): ferdig – dampskipet legger til ved kaia, kommer oftere og tar mer; styreren bygger smie, gjestgiveri og kai (v1.07).
 - M71 (ånden): ferdig – en ånd i svart røyk stiger opp fra den som dør, og kameraet glir dit; bare Godot-laget (v1.08).
 - Fase 0 i `docs/SPEK-M72.md` (tre feil): ferdig – slekt kjennes igjen i datterbygder, skipet tar all mat, trassige virker. Balansen på v1.08 er målt (`docs/STATUS.md`).
-- M73 fase 0 (snødybde etter nedbør), fase A (last ved bua og kaia), fase B (store ting: vogn på vei eller slede) og fase C (veien ut av dalen): ferdig. Fase D–E gjenstår.
+- M73 fase 0 (snødybde etter nedbør), fase A (last ved bua og kaia), fase B (store ting: vogn på vei eller slede) og fase C (veien ut av dalen) og fase D (driftekar, skip mellom bygdene, lasset til datterbygda): ferdig. Fase E gjenstår.
 - **Neste (planlagt, i denne rekkefølgen):** M73 frakt, snødybde og slede (`docs/SPEK-M73-M77.md`),
   M72 slekt og nabohjelp, M74 jord, M75 vennskap, M76 saker på tinget, M77 slektens vei videre.
 - Status for kartarbeidet: `docs/STATUS.md`.
@@ -792,7 +794,13 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `World::roads`. Hendelse 79 `RoadOutDone` (i krøniken). `job_road(id, next)`: langt ute tas neste rute med en gang. Extension: `SotsWorld.road_gap/add_road/
   get_built_roads/set_built_roads`, `SotsSettlement.update_links/order_road_out/stop_road_out/take_built_road/wants_road_out/get_road_out`. GDScript:
   `RoadsOut` (roads_out.gd, `update(world, sites)` hver dag fra `map_view._update_roads`), `built_roads` i hodet på lagringsfila. Lagringsformat 68.
-  Alle tester: `sh tools/test_all.sh [--quick] [--no-build]` (kjernen, 28 Godot-tester, balansesjekken; exit 1 ved feil).
+  M73 fase D: `settlement_drover.cpp` – `animal_orders_`/`animals_due_`/`drove_` (`Drove`: fjøs, sti, framdrift), `ordered_animals(b)`, `ordered_grain()`,
+  `drover_days_left()` (-1 = ikke bestilt), `drover_tile()`; kornet betales i `deliver_drove` (hendelse 80 `AnimalsCame`, b < 0 = tatt med igjen).
+  `buy_cow` gir altså ikke dyret straks: tester kaller `debug_set_drover_days(0)` først. Skip mellom bygdene: `plan_ship(from, to, …)` `ship_plan_days` (8)
+  før avgang → `ships_` (`ShipPlan`), folk bærer til `ship_site()`, `ship_between(from, to)` tar det som ligger der. Datterbygd: `daughter_room`,
+  `take_daughter_goods(folk, voksne, by_sea, road)`. Styreren har egen plan under `steward_small` (16) folk. Extension: `found_daughter(…, by_sea)`,
+  `plan_ship`, `get_ship_plan_days`, `get_drover()`, bygg `ordered`. Lagringsformat 69.
+  Alle tester: `sh tools/test_all.sh [--quick] [--no-build]` (kjernen, 29 Godot-tester, balansesjekken; exit 1 ved feil).
   Balansebot: `--save=<mappe>` (lagring per bygd, `<seed>_<sted>.bin`), `--trace=<år>` (tall hver 20. dag), `--campstore=1`.
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
   `kat:<nøkkel>` (`CATEGORY_COLORS`, navnene fra `overlay_names(o)`). `OverlayStyle.material(o, navn)` og `fill_legend(legend, o, navn)`.

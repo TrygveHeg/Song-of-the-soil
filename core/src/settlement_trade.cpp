@@ -222,7 +222,7 @@ void Settlement::merchant_visit() {
     ++trade_visits_;
     events_.push_back({tick_, EventKind::MerchantCame, sold, bought});
     if (bought > 0) events_.push_back({tick_, EventKind::CargoLanded, hold.place[0], bought});
-    deliver_horses();   // M42
+    if (quay() >= 0) deliver_horses();   // M42, M73: hester settes bare i land ved en kai
 }
 
 void Settlement::command_set_trade(int good, int mode, int level) {

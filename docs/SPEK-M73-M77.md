@@ -281,6 +281,16 @@ Laget slik det står over, med disse avvikene:
 **Uendret:** høstslakt og jakt legger kjøtt på nærmeste lager, og innflyttere kommer til bygda som før. Den andre siden av en
 handel med en PC-styrt bygd er også uendret (`village_trade`): der er det vår egen mann som har fraktet varene fram.
 
+### Ferdig, fase D (24. desember 2026)
+Laget slik det står over, med disse avvikene:
+- **Datterbygd over land:** hver voksen tar 40 `load`, ikke 25. Maten er høyst 14 måltider per person, og de tar 12 tømmer før veden.
+  Med tallene over døde 5 av 10 bygder ut det første året: uten tømmer blir det ingen tømmerhogst, og de fryser i hjel.
+- **Styreren** var laget for 40 folk og bygde alt på en gang. Under 16 folk (`steward_small`) rydder han nå åkeren først, bygger ett hus om
+  gangen og setter én mann i hogsten, én i åkeren og én ved veden. På 16 seeds lever alle nybygder etter ett år, både sjøveien
+  (106 → 235 folk) og over land (106 → 174). Før døde 3 og 6 av 16 ut.
+- **Driftekaren** er i fjøset etter 12 dager, senere når dalen er lang. Han kommer inn ved nærmeste kant når handelsveien er mer enn
+  150 ruter lenger unna; ellers brukte han over 40 dager gjennom dalen.
+
 ## Fase E – Grensesnitt og styrer
 
 **Handelsvinduet, «At the merchant's store»** viser en sjekkliste for hver stor ting, så spilleren ser hva som mangler:

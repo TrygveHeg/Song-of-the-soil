@@ -47,8 +47,20 @@ std::vector<int> Settlement::cargo_place(bool sea) const {
 
 int Settlement::cargo_out_free(const std::vector<int>& place, Good g) const {
     int n = 0;
-    for (int b : place) n += buildings_[b].cargo_out[gi(g)] - buildings_[b].cargo_out_reserved[gi(g)];
-    return std::max(0, n);
+    for (int b : place) n += std::max(0, buildings_[b].cargo_out[gi(g)] - buildings_[b].cargo_out_reserved[gi(g)] - ship_held(buildings_[b], gi(g), false));
+    return n;
+}
+
+// Lasten som venter på et av bygdas egne skip: den selges ikke og bæres ikke tilbake
+int Settlement::ship_held(const Building& b, int good, bool coming) const {
+    if (ships_.empty() || b.id != ship_site()) return 0;
+    return std::min(b.cargo_out[good] + (coming ? b.cargo_coming[good] : 0), ship_planned(static_cast<Good>(good)));
+}
+
+bool Settlement::trading_site(int building) const {
+    for (const bool sea : {true, false})
+        for (int b : cargo_place(sea)) if (b == building) return true;
+    return false;
 }
 
 // Bort fra lasten uten bokføring: den som kaller, fører varene videre
@@ -56,7 +68,7 @@ int Settlement::cargo_take(const std::vector<int>& place, Good g, int n) {
     int taken = 0;
     for (int id : place) {
         Building& b = buildings_[id];
-        const int m = std::min(n - taken, b.cargo_out[gi(g)] - b.cargo_out_reserved[gi(g)]);
+        const int m = std::min(n - taken, b.cargo_out[gi(g)] - b.cargo_out_reserved[gi(g)] - ship_held(b, gi(g), false));
         if (m <= 0) continue;
         b.cargo_out[gi(g)] -= m;
         taken += m;
@@ -103,7 +115,7 @@ Goods Settlement::cargo_target(bool sea, const std::vector<int>& place) const {
         const int next = next_merchant_day();
         if (next < 0 || (next - day_of_year() + 365) % 365 > p_.cargo_lead_days) {
             for (int g = 0; g < kGoodCount; ++g)
-                for (int b : place) want[g] += buildings_[b].cargo_out[g] + buildings_[b].cargo_coming[g];
+                for (int b : place) want[g] += buildings_[b].cargo_out[g] + buildings_[b].cargo_coming[g] - ship_held(buildings_[b], g, true);
             return want;
         }
     }
@@ -123,9 +135,11 @@ Goods Settlement::cargo_target(bool sea, const std::vector<int>& place) const {
     };
     auto have = [&](int g) {
         int n = 0;
-        for (int b : place) n += buildings_[b].cargo_out[g] + buildings_[b].cargo_coming[g];
+        for (int b : place) n += buildings_[b].cargo_out[g] + buildings_[b].cargo_coming[g] - ship_held(buildings_[b], g, true);
         return n;
     };
+    if (place[0] == ship_site())   // plassen bygdas egne skip trenger
+        for (const ShipPlan& s : ships_) room -= load_sum(s.goods);
     auto food = [&](int g) {
         return std::find(std::begin(kFoodGoods), std::end(kFoodGoods), static_cast<Good>(g)) != std::end(kFoodGoods);
     };
@@ -217,12 +231,13 @@ bool Settlement::job_cargo_in(int id, bool food_only) {
         if (!cargo_site(b) || b.unreachable_until > tick_ || load_sum(b.cargo_out) == 0) continue;
         for (int k = 0; k < kGoodCount; ++k) {
             const Good g = static_cast<Good>(k);
-            const int avail = b.cargo_out[k] - b.cargo_out_reserved[k];
+            const int avail = b.cargo_out[k] - b.cargo_out_reserved[k] - ship_held(b, k, false);
             if (avail <= 0) continue;
             const bool food = std::find(std::begin(kFoodGoods), std::end(kFoodGoods), g) != std::end(kFoodGoods);
             if (food_only && !food) continue;
             const bool ordered = std::any_of(orders_.begin(), orders_.end(), [&](const TownOrder& o) { return o.accepted && o.good == g; });
-            if ((hungry && food) || (trade_mode_[k] != kTradeSell && !ordered))
+            const bool next_ship = b.id == ship_site() && day_number() <= ship_plan_day_ + p_.ship_every_days + 1;   // blir med neste gang
+            if ((hungry && food) || (!next_ship && ((trade_mode_[k] != kTradeSell && !ordered) || !trading_site(b.id))))
                 if (start(b.id, -1, true, g, avail)) return true;
         }
     }
@@ -230,6 +245,7 @@ bool Settlement::job_cargo_in(int id, bool food_only) {
 }
 
 bool Settlement::cargo_due() const {
+    if (!ships_.empty()) return true;
     if (trade_post_of(false) >= 0 && day_number() + 3 >= market_next_) return true;
     if (trade_post_of(true) >= 0) {
         const int next = next_merchant_day();
@@ -246,19 +262,24 @@ bool Settlement::job_cargo_out(int id) {
     bool selling = false;
     for (int k = 0; k < kGoodCount && !selling; ++k) selling = trade_mode_[k] == kTradeSell;
     for (const TownOrder& o : orders_) selling = selling || o.accepted;
-    if (!selling) return false;
-    for (const bool sea : {true, false}) {
-        if (trade_post_of(sea) < 0) continue;
-        const std::vector<int> place = cargo_place(sea);
+    const int own = ships_.empty() ? -1 : ship_site();   // M73: bygdas egne skip først
+    if (!selling && own < 0) return false;
+    for (const int run : {0, 1, 2}) {
+        const bool ours = run == 0, sea = run == 1;
+        if (ours ? own < 0 : (!selling || trade_post_of(sea) < 0)) continue;
+        const std::vector<int> place = ours ? std::vector<int>{own} : cargo_place(sea);
         if (place.empty()) continue;
         Building& to = buildings_[place[0]];
         if (to.unreachable_until > tick_) continue;
-        const Goods want = cargo_target(sea, place);
-        const bool soon = sea && (next_merchant_day() - day_of_year() + 365) % 365 <= 3;
+        Goods want{};
+        if (!ours) want = cargo_target(sea, place);
+        else for (const ShipPlan& s : ships_) for (int k = 0; k < kGoodCount; ++k) want[k] += s.goods[k];
+        const bool soon = ours || (sea && (next_merchant_day() - day_of_year() + 365) % 365 <= 3);
         for (int k = 0; k < kGoodCount; ++k) {
             if (want[k] == 0) continue;
             int need = want[k];
-            for (int b : place) need -= buildings_[b].cargo_out[k] + buildings_[b].cargo_coming[k];
+            for (int b : place)
+                need -= buildings_[b].cargo_out[k] + buildings_[b].cargo_coming[k] - (ours ? 0 : ship_held(buildings_[b], k, true));
             // Halvfulle bører er bortkastet: vent til det er en halv bør, men ta restene hver femte dag og når skipet snart er her
             if (need <= 0 || (need * 2 < goods_[k].carry && day_number() % 5 != 0 && !soon)) continue;
             const Good g = static_cast<Good>(k);

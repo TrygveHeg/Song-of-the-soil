@@ -132,10 +132,17 @@ void Settlement::steward_plan() {
     const float winter = day < 120 ? 0.f : day >= 210 ? 365.f - day : 170.f;
     const bool wood_low = wood_days >= 0 && wood_days < winter;
     if (wood_low) shortage += 2;
+    if (pop < p_.steward_small) shortage = std::min(shortage, 1);   // M73: flere hogster hjelper ikke når ingen kan stå i dem
     auto priority = [&](WorkKind k, int p) { if (work_priority(k) != p) command_set_priority(k, p); };
     priority(WorkKind::Firewood, wood_low ? kPriorityHigh : kPriorityNormal);
     priority(WorkKind::Supply, wood_low ? kPriorityLow : kPriorityNormal);
     priority(WorkKind::Repair, wood_low ? kPriorityLow : kPriorityNormal);
+    // M73: i ei lita bygd ryddes den første åkeren før alt annet, ellers går våronna forbi
+    bool field_done = false;
+    for (const Building& b : buildings_)
+        field_done = field_done || (b.state == BuildingState::Done && !b.merged && types_[b.type].id == "aker");
+    const bool clear_first = pop < p_.steward_small && !field_done;
+    priority(WorkKind::Clear, clear_first ? kPriorityHigh : kPriorityNormal);
 
     int cap = 0, used = 0, loose = 0;
     bool store_coming = false;
@@ -210,6 +217,26 @@ void Settlement::steward_plan() {
             want.push_back({"kai", 1, turn ? 8 : 3, turn ? 3 : 8});
         }
     }
+    // M73: en håndfull nybyggere rekker ikke alt på en gang. Åker, ved og tak først; resten når det står ferdig
+    if (pop < p_.steward_small) {
+        // Ett bygg som koster tømmer om gangen: ellers tar huset stokkene hogsten trenger, og da kommer det aldri flere
+        const int side = pop < 8 ? 6 : 8;
+        const auto done = [&](const char* id) {
+            int n = 0;
+            for (const Building& b : buildings_) n += b.state == BuildingState::Done && !b.merged && types_[b.type].id == id;
+            return n;
+        };
+        const Want first[] = {{"tommerhogst", 1}, {"vedskjul", 1}, {"tommerhus", 1 + pop / 9}};
+        const auto no_room = [&](const char* id) {   // fant ikke plass nylig: gå videre til det neste
+            const int t = type_index(id);
+            return t < 0 || (t < static_cast<int>(steward_failed_.size()) && steward_failed_[t] >= 0 && today - steward_failed_[t] < 120);
+        };
+        for (const Want& q : first)
+            if (done(q.type) < q.n && !no_room(q.type)) {
+                want.assign({{"aker", 1, side, side}, q});
+                break;
+            }
+    }
     if (steward_failed_.size() != types_.size()) steward_failed_.assign(types_.size(), -1000);
     for (const Want& q : want) {
         if (open >= 4) break;
@@ -237,7 +264,7 @@ void Settlement::steward_plan() {
         for (const Building& b : buildings_) {
             const BuildingType& t = types_[b.type];
             if (b.state != BuildingState::Done || t.cows_capacity <= 0 || t.seter) continue;
-            if (b.cows < (t.animal == Animal::Horse ? 1 : 4) && buy_cow_problem(b.id) == 0) { command_buy_cow(b.id); break; }
+            if (b.cows + ordered_animals(b.id) < (t.animal == Animal::Horse ? 1 : 4) && buy_cow_problem(b.id) == 0) { command_buy_cow(b.id); break; }
         }
     steward_road(wood_low);
     if (steward_ == kStewardVillage) steward_trade();
@@ -341,6 +368,22 @@ void Settlement::steward_staff(const Overview& ov, const Goods& stock, int day) 
         {"kolmile", stock[gi(Good::Charcoal)] < 12 && timber > 60 ? 1 : 0, stock[gi(Good::Charcoal)] < 12 && timber > 60 ? 1 : 0}};
     int free = static_cast<int>(ov.adults * 0.7f);
     std::map<int, int> give;
+    if (alive_count() < p_.steward_small) {   // M73: få hender – én hogger og én i åkeren før resten fordeles,
+        // og fra høysommeren én ved hoggestabben når det er stokker å kløyve
+        const bool chop = day >= 100 && timber > 0 && (ov.firewood_days < 0 || ov.firewood_days < 250);
+        std::vector<const char*> order = {"tommerhogst", "aker", "vedskjul"};
+        if (chop) order = {"vedskjul", "tommerhogst", "aker"};
+        for (const char* first : order)
+            for (const Need& q : need) {
+                if (std::string(q.type) != first || q.least <= 0) continue;
+                for (const Building& b : buildings_)
+                    if (types_[b.type].id == first && b.state == BuildingState::Done && !b.merged && free > 0) {
+                        give[b.id] = 1;
+                        --free;
+                        break;
+                    }
+            }
+    }
     for (int step = 0; step < 2; ++step)
         for (const Need& q : need) {
             const int t = type_index(q.type);

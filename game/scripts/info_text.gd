@@ -471,3 +471,12 @@ static func sick_line(p: Dictionary) -> String:
 	if p.get("healer_near", false):
 		t += " – the herb hut helps"
 	return t
+
+
+## M73: «Ordered: 2 – the drover is here in about 9 days, and is paid in grain when he arrives»
+static func drover_text(n: int, d: Dictionary) -> String:
+	var days := maxi(1, int(d.get("days", 1)))
+	var when := "about %d day%s" % [days, "" if days == 1 else "s"]
+	if d.has("pos"):
+		return "Ordered: %d – the drover is on his way through the valley, %s left" % [n, when]
+	return "Ordered: %d – the drover is here in %s, and is paid in grain when he arrives" % [n, when]

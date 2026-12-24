@@ -220,6 +220,7 @@ func _run() -> void:
 	await _shot("quay.png")
 	# Hesten foran plogen
 	var stall := _make(s, "stall", origin + Vector2i(-6, 12))
+	s.debug_set_drover_days(0)
 	s.buy_cow(stall)
 	s.debug_add_goods(_good(t, "stalplog"), 1)
 	var field := _make(s, "aker", origin + Vector2i(12, 12))

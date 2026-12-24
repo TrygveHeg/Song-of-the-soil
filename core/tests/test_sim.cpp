@@ -803,6 +803,7 @@ static SettlementParams no_needs_params() {
     p.predators = false;  // M52
     p.holidays = false;   // M55: fridager stopper arbeidet
     p.tracks = false;   // M60: stiene endrer hvor lenge turene tar; de har egne tester
+    p.drover_days = 0;  // M73: kjøpte dyr står i fjøset straks (driftekaren har egen test)
     return p;
 }
 
@@ -2912,6 +2913,7 @@ static SettlementParams barn_params() {
     p.slaughter_day = -1;   // M35: fjøstestene gjelder vinterfôringen uten høstslakt
     p.predators = false;    // M52: rovdyr tar ikke dyr i fjøstestene
     p.holidays = false;     // M55
+    p.drover_days = 0;      // M73
     return p;
 }
 
@@ -7827,8 +7829,25 @@ static void test_daughter() {
     for (auto& pr : plan) planned += pr.second;
     CHECK(planned <= 60);
     const int64_t dg = daughter.stock_in_stores(Good::Grain);
-    const int moved = ship_between(mother, daughter, 60, 5);
-    CHECK(moved == planned && daughter.stock_in_stores(Good::Grain) > dg);
+    // M73: planen bæres til naustet; skipet tar det som ligger der og setter det i land ved det andre naustet
+    mother.set_place(100);
+    daughter.set_place(200);
+    CHECK(ship_between(mother, daughter) == 0);
+    plan_ship(mother, daughter, 60, 5);
+    CHECK(mother.ship_planned(Good::Grain) == plan[0].second && mother.ship_loaded(Good::Grain) == 0);
+    for (int i = 0; i < 66 * 16; ++i) mother.step();   // naustet ligger 75 ruter unna
+    CHECK(mother.buildings()[nm].cargo_out[gi(Good::Grain)] == plan[0].second && mother.books_ok());
+    {
+        const auto mid = mother.save();
+        std::string why;
+        auto same = Settlement::load(vp, d, default_building_types(), p, mid.data(), mid.size(), &why);
+        CHECK(same != nullptr && same->state_hash() == mother.state_hash() && same->ship_planned(Good::Grain) == plan[0].second);
+    }
+    const int moved = ship_between(mother, daughter);
+    CHECK(moved == planned && mother.ship_planned(Good::Grain) == 0);
+    CHECK(daughter.buildings()[nd].cargo_in[gi(Good::Grain)] == plan[0].second && daughter.stock_in_stores(Good::Grain) == dg);
+    for (int i = 0; i < 66 * 12; ++i) daughter.step();
+    CHECK(daughter.stock_in_stores(Good::Grain) == dg + plan[0].second);
     bool sent_ev = false, arrived_ev = false;
     for (const Event& e : mother.take_events()) sent_ev = sent_ev || e.kind == EventKind::ShipSent;
     for (const Event& e : daughter.take_events()) arrived_ev = arrived_ev || e.kind == EventKind::ShipArrived;
@@ -7841,6 +7860,91 @@ static void test_daughter() {
     auto l = Settlement::load(vp, d, default_building_types(), p, bytes.data(), bytes.size(), &err);
     CHECK(l != nullptr);
     if (l) CHECK(l->state_hash() == daughter.state_hash());
+}
+
+// M73: driftekaren kommer 12 dager etter bestillingen, går til fjøset og får kornet når han er framme
+static void test_drover() {
+    PeopleData d = test_people_data();
+    const auto vp = mild_valley();
+    SettlementParams p = barn_params();
+    p.drover_days = 12;
+    Settlement s(vp, d, default_building_types(), 21, p);
+    CHECK(s.start(80, 80));
+    const int b = barn_at(s, 0);
+    CHECK(b >= 0 && s.buy_cow_problem(b) == 0);
+    if (b < 0) return;
+    run_to_day(s, s.day_of_year() + 1);
+    const int cows = s.buildings()[b].cows, room = s.cows_capacity_of(s.buildings()[b]) - cows;
+    CHECK(room >= 2);
+    const int64_t used = s.consumed(Good::Grain);
+    s.command_buy_cow(b);
+    s.command_buy_cow(b);
+    s.step();
+    CHECK(s.ordered_animals(b) == 2 && s.buildings()[b].cows == cows && s.consumed(Good::Grain) == used && s.drover_days_left() == 12);
+    const int day0 = s.day_number_now();
+    int seen = -1, came = -1, tiles = 0;
+    bool loaded_ok = false;
+    s.take_events();
+    for (int t = 0; t < 66 * 60 && came < 0; ++t) {
+        s.step();
+        if (s.drover_tile() >= 0) {
+            if (seen < 0) {
+                seen = s.day_number_now() - day0;
+                const auto bytes = s.save();
+                std::string err;
+                auto l = Settlement::load(vp, d, default_building_types(), p, bytes.data(), bytes.size(), &err);
+                CHECK(l != nullptr && l->state_hash() == s.state_hash());
+                if (l) {
+                    for (int k = 0; k < 66 * 12; ++k) l->step();
+                    loaded_ok = l->buildings()[b].cows == cows + 2 && l->books_ok();
+                }
+            }
+            ++tiles;
+        }
+        for (const Event& e : s.take_events()) if (e.kind == EventKind::AnimalsCame && e.a == 0 && e.b == 2) came = s.day_number_now() - day0;
+    }
+    std::printf("driftekaren: ved kanten etter %d dager, i fjøset etter %d (%d tick i dalen)\n", seen, came, tiles);
+    CHECK(seen >= 4 && seen < 12 && came >= 9 && came <= 15 && tiles > 60 && loaded_ok);
+    CHECK(s.buildings()[b].cows == cows + 2 && s.consumed(Good::Grain) == used + 2 * p.cow_price && s.ordered_animals(b) == 0 && s.books_ok());
+    // Kornet er borte når han kommer: han tar dyret med igjen
+    const int b2 = make_done(s, "fjos", s.origin_x() + 14, s.origin_y() + 16, 0);
+    CHECK(b2 >= 0 && s.buy_cow_problem(b2) == 0);
+    if (b2 < 0) return;
+    s.command_buy_cow(b2);
+    s.step();
+    s.take_from_stores(Good::Grain, 1 << 20);
+    const int before = s.buildings()[b2].cows;
+    bool back = false;
+    for (int t = 0; t < 66 * 40; ++t) {
+        s.step();
+        for (const Event& e : s.take_events()) back = back || (e.kind == EventKind::AnimalsCame && e.b == -1);
+    }
+    CHECK(back && s.buildings()[b2].cows <= before && s.ordered_animals(b2) == 0);
+}
+
+// M73: lasset nybyggerne har med over land
+static void test_daughter_load() {
+    PeopleData d = test_people_data();
+    SettlementParams p = calm_params(20);
+    p.start_goods = {60, 100, 800};
+    Settlement s(mild_valley(), d, default_building_types(), 5, p);
+    CHECK(s.start(80, 80));
+    const int stall = make_done(s, "stall", 86, 104, 0);
+    CHECK(stall >= 0 && s.daughter_room(4, true) == 160);
+    s.command_buy_cow(stall);
+    s.command_buy_cow(stall);
+    s.step();
+    s.receive_ship(Good::PackSaddle, 1);
+    s.receive_ship(Good::Cart, 1);
+    CHECK(s.daughter_room(4, false) == 185 && s.daughter_room(4, true) == 265);   // kjerra trenger vei
+    const Goods land = s.take_daughter_goods(6, 4, false, false);
+    int load = 0;
+    for (int k = 0; k < kGoodCount; ++k) load += land[k] * s.load_of(static_cast<Good>(k));
+    std::printf("datterbygd over land: %d korn, %d ved, %d tømmer, last %d av 185\n", land[gi(Good::Grain)], land[gi(Good::Firewood)], land[gi(Good::Timber)], load);
+    // Mat først, så tømmer til hogsten, så ved til lasset er fullt
+    CHECK(load <= 185 && load > 180 && land[gi(Good::Grain)] == 84 && land[gi(Good::Timber)] >= 12 && land[gi(Good::Firewood)] > 0);
+    const Goods sea = s.take_daughter_goods(6, 4, true, false);
+    CHECK(sea[gi(Good::Grain)] == 300 && sea[gi(Good::Firewood)] == 40 && sea[gi(Good::Timber)] == 30 && s.books_ok());
 }
 
 // ---- M39: handel med nabolandet --------------------------------------------------------------
@@ -8000,7 +8104,9 @@ static void test_home() {
     s.merchant_visit();   // 48 daler: for lite
     CHECK(s.animals_total(Animal::Horse) == 1 && s.horse_order() == 2);   // den ene er kjøpt over
     s.debug_add_cargo(shop, Good::Grain, 120, true);
-    s.merchant_visit();   // 96 daler: én hest
+    s.merchant_visit();   // 96 daler: nok til én hest, men uten kai kommer den ikke sjøveien (M73)
+    CHECK(s.animals_total(Animal::Horse) == 1 && s.horse_order() == 2 && s.trade_credit() > 80.f);
+    s.debug_deliver_horses();
     CHECK(s.animals_total(Animal::Horse) == 2 && s.horse_order() == 1 && s.trade_credit() < 80.f);
     bool came = false;
     for (const Event& e : s.take_events()) came = came || (e.kind == EventKind::HorsesCame && e.a == 1);
@@ -11388,6 +11494,8 @@ static void test_quay() {
         r.step();
         for (const Building& o : r.buildings()) if (o.type == k && o.state != BuildingState::Removed) site = o.id;
     }
+    if (site < 0) for (const Building& o : r.buildings()) std::printf("  %s %d\n", r.building_types()[o.type].id.c_str(), static_cast<int>(o.state));
+    if (site < 0) std::printf("  folk %d\n", r.alive_count());
     std::printf("styreren: kaitomt etter %.1f år\n", static_cast<double>(t) / kTicksPerYear);
     CHECK(site >= 0 && r.books_ok());
     if (site < 0) return;
@@ -11792,6 +11900,8 @@ int main() {
     test_ship_food();
     test_stubborn();
     test_daughter();
+    test_drover();
+    test_daughter_load();
     test_trade();
     test_politics();
     test_home();

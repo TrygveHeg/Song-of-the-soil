@@ -497,8 +497,8 @@ int Settlement::buy_cow_problem(int id) const {
     const Building& b = buildings_[id];
     const BuildingType& t = types_[b.type];
     if (b.state != BuildingState::Done || t.cows_capacity <= 0 || t.seter) return 1;
-    if (b.cows >= cows_capacity_of(b)) return 2;
-    int64_t grain = 0;
+    if (b.cows + ordered_animals(id) >= cows_capacity_of(b)) return 2;
+    int64_t grain = -ordered_grain();   // M73: lovt til driftekaren
     for (const Building& s : buildings_)
         if (s.state == BuildingState::Done) grain += s.stock[gi(Good::Grain)] - s.stock_reserved_out[gi(Good::Grain)];
     if (grain < animal_price(t)) return 3;   // M31: sau er billigere
@@ -508,6 +508,11 @@ int Settlement::buy_cow_problem(int id) const {
 
 void Settlement::buy_cow(int id) {
     if (buy_cow_problem(id) != 0) return;
+    if (p_.drover_days > 0) {   // M73: driftekaren tar med alt som er bestilt før han kommer
+        if (animal_orders_.empty()) animals_due_ = day_number() + p_.drover_days;
+        animal_orders_.push_back(id);
+        return;
+    }
     const int price = animal_price(types_[buildings_[id].type]);   // M31
     int left = price;
     const int k = gi(Good::Grain);

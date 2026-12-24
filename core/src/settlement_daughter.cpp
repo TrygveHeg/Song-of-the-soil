@@ -117,6 +117,101 @@ void Settlement::receive_ship(Good g, int n) {
     if (today != epidemic_check_day_) { epidemic_check_day_ = today; maybe_epidemic(); }
 }
 
+int Settlement::daughter_room(int adults, bool road) const {
+    const int horses = horses_free();
+    const int carts = road ? std::min<int>(horses, static_cast<int>(stock_in_stores(Good::Cart)) - vehicles_in_use(kVehicleCart)) : 0;
+    const int packs = std::min<int>(horses - std::max(0, carts), static_cast<int>(stock_in_stores(Good::PackSaddle)) - vehicles_in_use(kVehiclePack));
+    return adults * p_.daughter_load_adult + std::max(0, carts) * p_.daughter_load_cart + std::max(0, packs) * p_.daughter_load_pack;
+}
+
+Goods Settlement::take_daughter_goods(int people, int adults, bool by_sea, bool road) {
+    Goods got{};
+    int room = by_sea ? 1 << 20 : daughter_room(adults, road);
+    auto take = [&](Good g, int want) {
+        const int n = take_from_stores(g, std::min(want, room / load_of(g)));
+        got[gi(g)] += n;
+        room -= n * load_of(g);
+        return n;
+    };
+    int food = p_.daughter_goods[gi(Good::Grain)];
+    if (!by_sea) food = std::min(food, people * p_.daughter_food);   // resten av lasset må bli ved og tømmer til de første husene
+    food -= take(Good::Grain, food);
+    for (Good f : kFoodGoods) if (f != Good::Grain && food > 0) food -= take(f, food);
+    // Den første hogsten koster tømmer: uten noe med seg får de aldri mer, og de fryser i hjel
+    const int first = take(Good::Timber, std::min(p_.daughter_goods[gi(Good::Timber)], p_.daughter_first_timber));
+    take(Good::Firewood, p_.daughter_goods[gi(Good::Firewood)]);
+    take(Good::Timber, p_.daughter_goods[gi(Good::Timber)] - first);
+    return got;
+}
+
+int Settlement::ship_site() const {
+    for (const Building& b : buildings_)
+        if (b.state == BuildingState::Done && !b.merged && types_[b.type].boat) return b.id;
+    return quay();
+}
+
+int Settlement::ship_planned(Good g, int not_place) const {
+    int n = 0;
+    for (const ShipPlan& s : ships_) if (s.place != not_place) n += s.goods[gi(g)];
+    return n;
+}
+
+int Settlement::ship_loaded(Good g) const {
+    const int s = ship_site();
+    return s < 0 ? 0 : ship_held(buildings_[s], gi(g), false);
+}
+
+// Planen for ett skip, høyst det det er plass til ved havna sammen med de andre planene
+void Settlement::set_ship_plan(int place, const Goods& goods) {
+    ship_gone(place);
+    const int site = ship_site();
+    if (site < 0) return;
+    int room = cargo_room(buildings_[site]) * 3 / 4;
+    for (const ShipPlan& s : ships_) room -= load_sum(s.goods);
+    ShipPlan plan;
+    plan.place = place;
+    auto add = [&](Good g) {
+        const int n = std::clamp(room / load_of(g), 0, goods[gi(g)]);
+        plan.goods[gi(g)] = n;
+        room -= n * load_of(g);
+    };
+    for (Good g : kFoodGoods) add(g);
+    for (int k = 0; k < kGoodCount; ++k)
+        if (std::find(std::begin(kFoodGoods), std::end(kFoodGoods), static_cast<Good>(k)) == std::end(kFoodGoods)) add(static_cast<Good>(k));
+    ship_plan_day_ = day_number();
+    if (load_sum(plan.goods) > 0) ships_.push_back(plan);
+}
+
+void Settlement::ship_gone(int place) {
+    ships_.erase(std::remove_if(ships_.begin(), ships_.end(), [&](const ShipPlan& s) { return s.place == place; }), ships_.end());
+}
+
+int Settlement::load_ship(int place, Good g, int n) {
+    const int s = ship_site();
+    if (s < 0) return 0;
+    Building& b = buildings_[s];
+    for (ShipPlan& plan : ships_) {
+        if (plan.place != place) continue;
+        const int m = std::clamp(std::min(plan.goods[gi(g)], b.cargo_out[gi(g)] - b.cargo_out_reserved[gi(g)]), 0, std::max(0, n));
+        plan.goods[gi(g)] -= m;
+        b.cargo_out[gi(g)] -= m;
+        consumed_[gi(g)] += m;
+        return m;
+    }
+    return 0;
+}
+
+void Settlement::land_ship(Good g, int n) {
+    const int s = ship_site();
+    if (s < 0 || n <= 0) return;
+    buildings_[s].cargo_in[gi(g)] += n;
+    produced_[gi(g)] += n;
+    shipped_in_[gi(g)] += n;
+    events_.push_back({tick_, EventKind::ShipArrived, gi(g), n});
+    const int64_t today = tick_ / ticks_per_day();
+    if (today != epidemic_check_day_) { epidemic_check_day_ = today; maybe_epidemic(); }
+}
+
 // Varene som bør gå fra a til b: for hver vare (mat først) halve forskjellen i lager per innbygger, minst ship_min,
 // til sammen høyst capacity
 std::vector<std::pair<Good, int>> ship_plan(const Settlement& a, const Settlement& b, int capacity, int min_amount) {
@@ -128,7 +223,8 @@ std::vector<std::pair<Good, int>> ship_plan(const Settlement& a, const Settlemen
     int left = capacity;
     for (Good g : kShipGoods) {
         if (left <= 0) break;
-        const int64_t sa = a.stock_in_stores(g), sb = b.stock_in_stores(g);
+        const int64_t sa = std::max<int64_t>(0, a.stock_in_stores(g) + a.ship_loaded(g) - a.ship_planned(g, b.place()));
+        const int64_t sb = b.stock_in_stores(g) + b.goods_coming(g);
         const int64_t move = (sa * pb - sb * pa) / (pa + pb);
         if (move < min_amount) continue;
         const int n = static_cast<int>(std::min<int64_t>(move, left));
@@ -138,15 +234,27 @@ std::vector<std::pair<Good, int>> ship_plan(const Settlement& a, const Settlemen
     return out;
 }
 
-int ship_between(Settlement& from, Settlement& to, int capacity, int min_amount) {
+// M73: åtte dager før avgang bestemmes lasten, og folk bærer den til naustet
+void plan_ship(Settlement& from, const Settlement& to, int capacity, int min_amount) {
+    Goods goods{};
+    for (auto [g, n] : ship_plan(from, to, capacity, min_amount)) goods[gi(g)] = n;
+    from.set_ship_plan(to.place(), goods);
+}
+
+// Skipet tar det som ligger der, og setter det i land så langt det er plass ved havna der borte
+int ship_between(Settlement& from, Settlement& to) {
     int total = 0;
-    for (auto [g, n] : ship_plan(from, to, capacity, min_amount)) {
-        const int got = from.take_from_stores(g, n);
+    const int site = to.ship_site();
+    if (from.ship_site() < 0 || site < 0) { from.ship_gone(to.place()); return 0; }
+    for (int k = 0; k < kGoodCount; ++k) {
+        const Good g = static_cast<Good>(k);
+        const int got = from.load_ship(to.place(), g, to.cargo_free(to.buildings()[site]) / to.load_of(g));
         if (got <= 0) continue;
         from.note_ship_sent(g, got);
-        to.receive_ship(g, got);
+        to.land_ship(g, got);
         total += got;
     }
+    from.ship_gone(to.place());
     return total;
 }
 

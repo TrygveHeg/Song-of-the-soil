@@ -157,7 +157,7 @@ static func partner_text(p: Dictionary) -> String:
 
 ## M42: «Hester bestilt: …»
 static func horse_order_text(t: Dictionary) -> String:
-	var s := "Horses ordered: %d (%.0f coins each, coming with the next trade)" % [int(t.get("horse_order", 0)), float(t.get("horse_price", 0.0))]
+	var s := "Horses ordered: %d (%.0f coins each, led home by the next traveller, or landed by a ship at a quay)" % [int(t.get("horse_order", 0)), float(t.get("horse_price", 0.0))]
 	if not t.get("has_stall", false):
 		s += " – build a stable first"
 	return s

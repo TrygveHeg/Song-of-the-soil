@@ -129,6 +129,7 @@ func _run() -> void:
 	# Med hest og snø kjøres den med slede
 	var stall := _make(s, "stall", origin + Vector2i(-6, 12))
 	s.debug_add_goods(_good(t, "korn"), 200)
+	s.debug_set_drover_days(0)
 	s.buy_cow(stall)
 	s.step(1)
 	assert(int(s.get_overview()["horses"]) >= 1, "ingen hest")

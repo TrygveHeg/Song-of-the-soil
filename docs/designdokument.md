@@ -498,6 +498,9 @@ Kodes i denne rekkefølgen: M73, M72, M74, M75, M76, M77. Spesifikasjoner: `docs
 Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før** de kodes, sammen med en kort begrunnelse. Nye ideer går til listen over parkerte ting, ikke rett inn i koden.
 
 ### Endringslogg
+- **M73 fase D (ønske fra Trygve):** heller ikke dyr, hester og varer mellom egne bygder dukker opp av seg selv. En driftekar kommer med
+  dyra som er kjøpt for korn og får betalt når han er framme. Skipet mellom bygdene tar det folk har båret til naustet eller kaia. Hester
+  leies hjem eller settes i land ved en kai. En datterbygd over land får bare med det folk, hester og vogner kan bære. Lagringsformat 69.
 - **M73 fase C (ønske fra Trygve):** bygda kan bygge landeveien videre fra dalkanten til et tettsted. Kontinentkartet viser traseen med
   lengde, dagsverk og tømmer; 2–6 personer drar ut i sommerhalvåret og spiser av bygdas lager. Hver ferdig km teller for alle.
   Veiarbeidere langt inne i dalen legger nå rute etter rute i stedet for å gå hjem mellom hver. Lagringsformat 68.

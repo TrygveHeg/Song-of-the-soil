@@ -79,10 +79,11 @@ var road_box: VBoxContainer         # M73: «Build the road» i panelet
 var road_label: Label
 var road_crew: SpinBox
 var road_button: Button
+var _ship_planned := -1             # M73: perioden lasten sist ble bestemt for
 var _ship_period := -1              # M38: skipsperioden sist (tick / tick per skipstur)
 const LEAVE_TEXT := "The settlement is saved (autosave) and closed before the new valley opens."
 const SETTLE_TEXT := "The settlement is saved (autosave) and left before the new settlement is founded."
-const DAUGHTER_TEXT := "Found a daughter settlement here? Whole households (at least 6 people) move from the settlement to the %s and take timber, firewood and grain with them. The settlements live on side by side."
+const DAUGHTER_TEXT := "Found a daughter settlement here? Whole households (at least 6 people) move from the settlement to the %s and take food, firewood and timber with them: by ship from a boathouse, or over land as much as people, horses and carts can carry. The settlements live on side by side."
 var autosave_path := SaveGame.dir() + SaveGame.AUTOSAVE   # testene bruker en egen fil
 const MARKER_PX := 14.0            # markørens radius på skjermen; klikk innenfor 1,5 × treffer
 
@@ -670,20 +671,38 @@ func _on_ticked(n: int, src: Node) -> void:
 		if _ship_period >= 0:
 			sail()
 		_ship_period = period
+	# M73: lasten til neste skip bestemmes åtte dager før det går, så folk rekker å bære den til naustet
+	var ahead := int(src.settlement.get_ship_plan_days() * 24000.0 / 365.0)
+	if period != _ship_planned and src.settlement.get_tick() % per >= per - ahead:
+		_ship_planned = period
+		plan_ships()
 
 
 ## M38: skipet går mellom hvert par bygder med naust (begge veier)
 func sail() -> int:
 	var moved := 0
-	var ports: Array[Node] = []
-	for v in live_villages():
-		if v.settlement.has_harbour() and not v.settlement.is_game_over():
-			ports.append(v)
+	var ports := _ports()
 	for i in ports.size():
 		for j in range(i + 1, ports.size()):
 			moved += ports[i].settlement.ship_to(ports[j].settlement)
 			moved += ports[j].settlement.ship_to(ports[i].settlement)
 	return moved
+
+
+func _ports() -> Array[Node]:
+	var out: Array[Node] = []
+	for v in live_villages():
+		if v.settlement.has_harbour() and not v.settlement.is_game_over():
+			out.append(v)
+	return out
+
+
+func plan_ships() -> void:
+	var ports := _ports()
+	for a in ports:
+		for b in ports:
+			if a != b:
+				a.settlement.plan_ship(b.settlement)
 
 
 ## M38: lagringen tar med de andre bygdene

@@ -51,6 +51,7 @@ func _run() -> void:
 	# Fjøs med kyr: vernlinja i byggvinduet (kyrne beiter hjemme)
 	var o: Vector2i = s.get_origin()
 	var barn := _make(s, "fjos", o + Vector2i(14, 0), 4, 3)
+	s.debug_set_drover_days(0)
 	s.buy_cow(barn)
 	s.step(2)
 	var b: Dictionary = s.get_buildings()[barn]

@@ -79,9 +79,13 @@ public:
     int get_neighbours_explored() const;
     // M38: datterbygd og skipsfart
     bool found_daughter(const Ref<SotsValley>& valley, int x, int y, const Dictionary& data, int64_t seed,
-                        const Ref<SotsSettlement>& mother);
+                        const Ref<SotsSettlement>& mother, bool by_sea);
     String get_daughter_reason(bool known_by_land, bool by_sea) const;
     int ship_to(const Ref<SotsSettlement>& other);
+    void debug_set_drover_days(int n) { if (ready()) sim_->debug_set_drover_days(n); }   // M73: 0 = dyra kommer straks
+    void plan_ship(const Ref<SotsSettlement>& other);   // M73
+    int get_ship_plan_days() const;
+    godot::Dictionary get_drover() const;
     bool has_harbour() const;
     int get_ship_every_days() const;
     bool is_explored(int x, int y) const;

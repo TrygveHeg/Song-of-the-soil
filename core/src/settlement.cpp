@@ -1256,6 +1256,7 @@ void Settlement::step() {
     burn_tick();
     fire_tick();   // M47
     float_tick();  // M56
+    drover_tick(); // M73
     kiln_tick();   // M49
     update_needs();
     if (tick_ % p_.assign_interval == 0) assign_workers();
@@ -1415,6 +1416,10 @@ uint64_t Settlement::state_hash() const {
         mix(&road_out_.done, sizeof road_out_.done);
         for (int c : road_built_out_) mix(&c, sizeof c);
     }
+    for (int b : animal_orders_) mix(&b, sizeof b);
+    for (int b : drove_.barns) mix(&b, sizeof b);
+    if (!animal_orders_.empty() || !drove_.barns.empty()) { mix(&animals_due_, sizeof animals_due_); mix(&drove_.progress, sizeof drove_.progress); }
+    for (const ShipPlan& s : ships_) { mix(&s.place, sizeof s.place); mix(s.goods.data(), sizeof s.goods); }
     for (const Dropped& d : dropped_) { mix(&d.tile, sizeof d.tile); mix(d.load.data(), sizeof d.load); }
     for (const Agent& a : agents_) {
         mix(&a.x, sizeof a.x);

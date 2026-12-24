@@ -476,6 +476,7 @@ func _initialize() -> void:
 	view.settlement.debug_finish_building(fold_id)
 	var why: String = view.settlement.get_buy_cow_reason(fold_id)
 	if why == "":
+		view.settlement.debug_set_drover_days(0)
 		view.settlement.buy_cow(fold_id)
 		view.settlement.step(1)
 		var fb: Dictionary = view.settlement.get_buildings()[fold_id]

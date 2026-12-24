@@ -324,6 +324,14 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 | 7 | 8 av 8 | 470 / 671 / 717 / 673 / 653 | 9 / 48 | 59 461 | 8 | 8 av 8 |
 | 2026 | 8 av 8 | 502 / 707 / 731 / 625 / 665 | 6 / 37 | 51 555 | 8 | 8 av 8 |
 
+## M73 fase D: driftekar, skip mellom bygdene og datterbygder (24. desember 2026)
+- Dyr kjøpt for korn kommer med en driftekar (`settlement_drover.cpp`). Skipet mellom egne bygder tar det folk har båret til naustet eller
+  kaia. En datterbygd over land får med det folk, hester og vogner kan bære. Lagringsformat 69.
+- **Rettet i styreren:** under 16 folk rydder han åkeren først og bygger ett hus om gangen. Før døde 9 av 32 datterbygder ut det første
+  året (3 av 16 sjøveien, 6 av 16 over land), nå ingen (`tests/daughter_check.gd`).
+- **Målt over 35 år**, mot fase C: 24 av 24 lever, 2081 folk (1950), sult 36 (34), kulde 128 (138), inntekt 138 374 (134 558),
+  22 markedsbygder (22), 23 av 24 handlet innen år 5 (24). Frakten tar 1,1–1,6 % av arbeidstida.
+
 ## M73 fase C: vei ut av dalen (24. desember 2026)
 - Fra kontinentkartet sendes 2–6 personer ut for å bygge landevei til et tettsted (`settlement_roadout.cpp`, `roads_out.gd`). Lagringsformat 68.
 - **Feil rettet:** veien inne i dalen stanset 200–300 ruter fra bygda, fordi hver rute var en egen tur hjemmefra. Nå legges rute etter rute.

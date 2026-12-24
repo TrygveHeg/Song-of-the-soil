@@ -93,9 +93,13 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("set_neighbour_dirs", "mask"), &SotsSettlement::set_neighbour_dirs);   // M37
     ClassDB::bind_method(D_METHOD("get_neighbour_dirs"), &SotsSettlement::get_neighbour_dirs);
     ClassDB::bind_method(D_METHOD("get_neighbours_explored"), &SotsSettlement::get_neighbours_explored);
-    ClassDB::bind_method(D_METHOD("found_daughter", "valley", "x", "y", "data", "seed", "mother"), &SotsSettlement::found_daughter);   // M38
+    ClassDB::bind_method(D_METHOD("found_daughter", "valley", "x", "y", "data", "seed", "mother", "by_sea"), &SotsSettlement::found_daughter, DEFVAL(true));   // M38
     ClassDB::bind_method(D_METHOD("get_daughter_reason", "known_by_land", "by_sea"), &SotsSettlement::get_daughter_reason);
     ClassDB::bind_method(D_METHOD("ship_to", "other"), &SotsSettlement::ship_to);
+    ClassDB::bind_method(D_METHOD("debug_set_drover_days", "days"), &SotsSettlement::debug_set_drover_days);
+    ClassDB::bind_method(D_METHOD("plan_ship", "other"), &SotsSettlement::plan_ship);   // M73
+    ClassDB::bind_method(D_METHOD("get_ship_plan_days"), &SotsSettlement::get_ship_plan_days);
+    ClassDB::bind_method(D_METHOD("get_drover"), &SotsSettlement::get_drover);
     ClassDB::bind_method(D_METHOD("has_harbour"), &SotsSettlement::has_harbour);
     ClassDB::bind_method(D_METHOD("get_ship_every_days"), &SotsSettlement::get_ship_every_days);
     ClassDB::bind_method(D_METHOD("is_explored", "x", "y"), &SotsSettlement::is_explored);
@@ -436,7 +440,7 @@ String SotsSettlement::get_scenario_id() const { return ready() ? String::utf8(s
 // M38: datterbygd – nybyggerne (hele husstander) og startlageret kommer fra morbygda. Dalen prøves først med en
 // vanlig oppstart, så ingen flytter ut om bygda ikke kan ligge der.
 bool SotsSettlement::found_daughter(const Ref<SotsValley>& valley, int x, int y, const Dictionary& data, int64_t seed,
-                                    const Ref<SotsSettlement>& mother) {
+                                    const Ref<SotsSettlement>& mother, bool by_sea) {
     ERR_FAIL_COND_V_MSG(valley.is_null() || mother.is_null() || !mother->ready(), false, "SotsSettlement: mangler dal eller morbygd");
     sots::PeopleData pd;
     std::vector<sots::BuildingType> types;
@@ -452,10 +456,10 @@ bool SotsSettlement::found_daughter(const Ref<SotsValley>& valley, int x, int y,
     sots::Settlement& m = *mother->sim_;
     sots::Founders f = m.send_settlers(m.params().daughter_settlers, m.params().daughter_keep);
     if (f.people.empty()) return false;
-    const sots::Goods want = m.params().daughter_goods;
-    sots::Goods got{};
-    for (sots::Good g : {sots::Good::Timber, sots::Good::Firewood, sots::Good::Grain})
-        got[sots::gi(g)] = m.take_from_stores(g, want[sots::gi(g)]);
+    int adults = 0;
+    for (const sots::Person& q : f.people) adults += -q.birth_tick >= static_cast<int64_t>(m.params().work_age_min) * sots::kTicksPerLifeYear;
+    // M73: over land bærer de varene selv, og kjerra trenger landevei gjennom begge dalene
+    const sots::Goods got = m.take_daughter_goods(static_cast<int>(f.people.size()), adults, by_sea, !m.valley().road.empty() && !valley->get_shared()->road.empty());
     sim->set_start_founders(std::move(f));
     sim->set_start_goods(got);
     sim->set_start_cows(0);
@@ -477,8 +481,33 @@ String SotsSettlement::get_daughter_reason(bool known_by_land, bool by_sea) cons
 
 int SotsSettlement::ship_to(const Ref<SotsSettlement>& other) {   // M38
     if (!ready() || other.is_null() || !other->ready()) return 0;
+    return sots::ship_between(*sim_, *other->sim_);
+}
+
+void SotsSettlement::plan_ship(const Ref<SotsSettlement>& other) {   // M73: ship_plan_days før avgang
+    if (!ready() || other.is_null() || !other->ready()) return;
     const sots::SettlementParams& p = sim_->params();
-    return sots::ship_between(*sim_, *other->sim_, p.ship_capacity, p.ship_min);
+    sots::plan_ship(*sim_, *other->sim_, p.ship_capacity, p.ship_min);
+}
+
+int SotsSettlement::get_ship_plan_days() const { return ready() ? sim_->params().ship_plan_days : 8; }
+
+// M73: driftekaren. {} uten bestilling; days til han er ved dalkanten, x/y når han er i dalen, animals = arten per dyr
+Dictionary SotsSettlement::get_drover() const {
+    Dictionary d;
+    if (!ready() || sim_->drover_days_left() < 0) return d;
+    d["days"] = sim_->drover_days_left();
+    const int tile = sim_->drover_tile();
+    if (tile >= 0) d["pos"] = Vector2(tile % sim_->cost().w + 0.5f, tile / sim_->cost().w + 0.5f);
+    const sots::Drove& dr = sim_->drove();
+    if (tile >= 0) {
+        const int next = dr.path[std::min(dr.path.size() - 1, static_cast<size_t>(dr.progress) + 3)];
+        d["to"] = Vector2(next % sim_->cost().w + 0.5f, next / sim_->cost().w + 0.5f);
+        PackedInt32Array kinds;
+        for (int b : dr.barns) kinds.push_back(static_cast<int>(sim_->building_types()[sim_->buildings()[b].type].animal));
+        d["animals"] = kinds;
+    }
+    return d;
 }
 
 bool SotsSettlement::has_harbour() const { return ready() && sim_->has_harbour(); }
@@ -2231,6 +2260,7 @@ Array SotsSettlement::get_buildings() const {
         d["quarry_capacity"] = t.quarry ? t.stack_capacity : 0;
         d["meadow"] = t.meadow;   // M9
         d["cows"] = b.cows;
+        d["ordered"] = sim_->ordered_animals(b.id);   // M73
         d["cows_capacity"] = sim_->cows_capacity_of(b);
         d["hay"] = b.hay;
         d["hay_capacity"] = sim_->hay_capacity_of(b);
@@ -2660,6 +2690,13 @@ Array SotsSettlement::take_events() {
             case sots::EventKind::RoadOutDone:   // M73
                 text = String::utf8("The road to ") + town_name_of(*sim_, e.a) + String::utf8(" is finished: %d km") % Array::make(e.b);
                 break;
+            case sots::EventKind::AnimalsCame: {   // M73
+                const int n = std::abs(e.b), k = std::clamp(e.a, 0, 4);
+                const String what = n == 1 ? String::utf8(kAnimalOne[k]) : String::num_int64(n) + " " + String::utf8(kAnimalMany[k]);
+                text = e.b > 0 ? String::utf8("The drover brought ") + what
+                               : String::utf8("The drover took ") + what + String::utf8(" away again: no room, or too little grain to pay");
+                break;
+            }
             case sots::EventKind::HeavyWaiting: {   // M73
                 text = gstr(sim_->goods()[e.a].name) + String::utf8(" cannot be taken to a store: ") + heavy_reason(e.b);
                 break;

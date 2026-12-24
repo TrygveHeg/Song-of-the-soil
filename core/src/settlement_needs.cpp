@@ -387,6 +387,7 @@ void Settlement::new_day() {
     hunt_day();    // M29
     clothes_day(); // M30
     trade_day();   // M39
+    drover_day();  // M73
     order_day();   // v1.06
     inn_day();
     fair_day();

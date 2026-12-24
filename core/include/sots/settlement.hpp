@@ -140,6 +140,14 @@ struct Dropped {   // M73: et lass som står igjen ute i dalen
     int32_t tile = -1;
     Goods load{}, reserved{};     // reserved er avledet
 };
+struct Drove {     // M73: dyrene driftekaren har med (settlement_drover.cpp)
+    std::vector<int> barns, path;   // ett fjøs per dyr; veien fra dalkanten (tom = ingen vei funnet)
+    float progress = 0;             // ruter gått
+};
+struct ShipPlan {  // M73: det som skal med skipet til en annen av bygdene
+    int32_t place = -1;             // stedet på kontinentet (Settlement::place)
+    Goods goods{};
+};
 struct RoadOut {   // M73: veien ut av dalen (settlement_roadout.cpp)
     int32_t town = -1, crew = 0;      // crew 0 = stanset
     std::vector<RoadCell> cells;      // rutene som gjenstår, sett fra dalen
@@ -359,7 +367,8 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  FairHeld = 76 /* a = solgt, b = mynter */,
                                  CargoLanded = 77 /* M73: a = bygg, b = antall varer */,
                                  HeavyWaiting = 78 /* M73: a = vare, b = HeavyMissing-biter */,
-                                 RoadOutDone = 79 /* M73: a = tettsted, b = km */ };
+                                 RoadOutDone = 79 /* M73: a = tettsted, b = km */,
+                                 AnimalsCame = 80 /* M73: a = Animal, b = antall; under 0 = driftekaren tok dem med igjen */ };
 
 // M39: handel per vare
 inline constexpr int kTradeOff = 0, kTradeSell = 1, kTradeBuy = 2;
@@ -780,6 +789,14 @@ struct SettlementParams {
     float road_far = 80;             // M73: lenger ut enn dette går høyst road_far_crew, og de legger rute etter rute
     int road_far_crew = 4;
     float road_out_steward_km = 30;  // M73: styreren begynner ikke på lengre veier ut av dalen
+    int drover_days = 12;            // M73: kjøpte dyr er i fjøset så lenge etter bestillingen, senere når dalen er lang (0 = straks)
+    float drover_speed = 0.35f;      // ruter per tick
+    float drover_detour = 150.f;     // så mange ruter lenger enn nærmeste kant går han for å følge handelsveien
+    int ship_plan_days = 8;          // M73: varene til bygdas egne skip bæres til naustet så lenge før avgang
+    int daughter_load_adult = 40, daughter_load_pack = 25, daughter_load_cart = 80;   // M73: nybyggernes lass over land (load)
+    int daughter_first_timber = 12;  // M73: tømmer til hogsten og en vegg, før veden
+    int steward_small = 16;          // M73: under dette bygger styreren åker, vedskjul og hus før alt annet
+    int daughter_food = 14;          // M73: måltider per person over land, omtrent til første avling
     int pack_meals_road = 5;         // M63: veiarbeidere langt ute
     float trip_food_min = 40.f;      // M63: så lange turer (ruter) krever at maten rekker fram og tilbake (0 = av)
     float pack_eat_at = 0.85f;
@@ -912,6 +929,26 @@ public:
     int64_t debug_disaster_tick() const { return disaster_tick_; }
     int take_from_stores(Good g, int n);              // fra lagrene (føres som brukt); gir antallet
     bool has_harbour() const;                         // ferdig naust
+    // M73: varene nybyggerne tar med, hentet fra lagrene: mat først, så ved, så tømmer. Over land bare det de kan bære
+    Goods take_daughter_goods(int people, int adults, bool by_sea, bool road);
+    int daughter_room(int adults, bool road) const;   // load over land
+    // M73: skipet mellom bygdene tar det som er båret til naustet (eller kaia)
+    void set_ship_plan(int place, const Goods& goods);
+    int ship_site() const;                            // naustet, ellers kaia; -1 = ingen havn
+    int ship_loaded(Good g) const;                    // ligger klart til skipene
+    int ship_planned(Good g, int not_place = -2) const;
+    int load_ship(int place, Good g, int n);          // om bord; føres som brukt
+    void ship_gone(int place);
+    void land_ship(Good g, int n);                    // i land ved naustet (hendelse 41)
+    int place() const { return place_; }
+    // M73: driftekaren
+    int ordered_animals(int building) const;          // bestilt til fjøset, ikke kommet
+    int drover_days_left() const;                     // omtrent til dyra er i fjøset, -1 = ikke bestilt
+    int drover_tile() const;                          // -1 = ikke i dalen
+    int day_number_now() const { return day_number(); }
+    void debug_set_drover_days(int n) { p_.drover_days = n; }   // M73: 0 = dyret kommer straks
+    void debug_deliver_horses() { deliver_horses(); }   // testene: som når den reisende kommer hjem
+    const Drove& drove() const { return drove_; }
     void receive_ship(Good g, int n);                 // til lageret nærmest naustet (hendelse 41)
     void note_ship_sent(Good g, int n);               // hendelse 42
     // M39: handel med nabolandet (settlement_trade.cpp)
@@ -1473,7 +1510,6 @@ public:
     // Slektslinja (SPEK-M72 fase 1): nær slekt kjennes igjen også når den ene er fra en annen bygd
     bool close_kin(int a, int b) const;               // også onkel/tante, ikke søskenbarn
     void set_place(int place) { place_ = place; }     // kontinentruta i midten av dalen: y * verdensbredde + x
-    int place() const { return place_; }
     uint64_t kin_id(int id) const;                    // slekts-id: lik i alle bygder
     Lineage lineage(int id) const;
     bool unmarried(int id) const;                     // lever og har ingen levende partner
@@ -1560,6 +1596,20 @@ private:
     void road_out_done();
     bool road_out_carer(int id) const;
     RoadOut road_out_;                // lagres, hashes
+    std::vector<int> animal_orders_;  // M73: ett fjøs per bestilt dyr (lagres, hashes)
+    int32_t animals_due_ = 0;         // dagen driftekaren er ved dalkanten
+    Drove drove_;
+    int64_t ordered_grain() const;
+    int drover_entry(int building) const;
+    int drover_walk(int building) const;
+    float walk_day() const;
+    void drover_day();
+    void drover_tick();
+    void deliver_drove();
+    std::vector<ShipPlan> ships_;     // M73 (lagres, hashes)
+    int32_t ship_plan_day_ = -1000;
+    bool trading_site(int building) const;
+    int ship_held(const Building& b, int good, bool coming) const;
     std::vector<int> road_built_out_; // lagres, hashes
     int road_out_retry_ = 0;          // avledet
     std::vector<TownLink> links_;     // dalens lenker, med veiene som er bygd siden
@@ -1597,7 +1647,7 @@ private:
     void politics_mood(int id, std::vector<MoodPart>& out) const;
     void home_mood(int id, std::vector<MoodPart>& out) const;   // M42
     bool job_install(int id);                         // M42: glass og ovn fra lageret til husene
-    void deliver_horses();                            // M42: fra merchant_visit
+    void deliver_horses();                            // M42: hjem fra handelsturen, eller i land ved en kai (M73)
     void trade_day();                                 // M39
     bool trade_season(int day) const;
     void set_trade(int good, int mode, int level);
@@ -2002,6 +2052,7 @@ private:
 // M38: skipsfart mellom to bygder med naust. ship_plan: varene som bør gå fra a til b (mat først, halve forskjellen
 // i lager per innbygger); ship_between flytter dem og gir antallet.
 std::vector<std::pair<Good, int>> ship_plan(const Settlement& a, const Settlement& b, int capacity, int min_amount);
-int ship_between(Settlement& from, Settlement& to, int capacity, int min_amount);
+void plan_ship(Settlement& from, const Settlement& to, int capacity, int min_amount);   // M73: åtte dager før avgang
+int ship_between(Settlement& from, Settlement& to);
 
 }  // namespace sots

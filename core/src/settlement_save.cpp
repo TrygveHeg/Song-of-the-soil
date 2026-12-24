@@ -12,7 +12,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 68;  // M73: hestene på reisen og varslene om store ting; 66: M73: lasten, reisene og lassene; 65: M73: vannet i snøen; 64: SPEK-M72 fase 0: slektslinja og stedet; 63: v1.06: oppdrag og trinn; 62: v1.05: omveien hun kom; 61: M65: smia og kjøpmannens redskap; 60: M63: bygdestyreren og handelen med andre bygder
+constexpr uint32_t kSaveVersion = 69;  // M73: driftekaren og skipsplanene; 68: M73: veien ut av dalen; 67: M73: hestene på reisen og varslene om store ting; 66: M73: lasten, reisene og lassene; 65: M73: vannet i snøen; 64: SPEK-M72 fase 0: slektslinja og stedet; 63: v1.06: oppdrag og trinn; 62: v1.05: omveien hun kom; 61: M65: smia og kjøpmannens redskap; 60: M63: bygdestyreren og handelen med andre bygder
 // 58: M59: slutten og katastrofen
 // 57: v0.97: statistikken med mange tall; v0.99: handelen og det som er laget
 // 38: M46 mål og scenario
@@ -461,6 +461,10 @@ std::vector<uint8_t> Settlement::save(uint32_t as_version) const {
         w.u8(road_out_.paid ? 1 : 0); w.i32(road_out_.built);
         put_list(w, road_out_.cells, [](ByteWriter& bw, const RoadCell& c) { bw.i32(c.cell); bw.f32(c.days); bw.i32(c.timber); });
         put_ints(w, road_built_out_);
+        put_ints(w, animal_orders_); w.i32(animals_due_);   // versjon 69
+        put_ints(w, drove_.barns); put_ints(w, drove_.path); w.f32(drove_.progress);
+        put_list(w, ships_, [](ByteWriter& bw, const ShipPlan& s) { bw.i32(s.place); put_goods(bw, s.goods); });
+        w.i32(ship_plan_day_);
         w.u8(steward_); w.u8(steward_profile_);   // M63 (versjon 60)
         w.u32(static_cast<uint32_t>(steward_failed_.size()));
         for (int d : steward_failed_) w.i32(d);
@@ -899,6 +903,20 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
                     return c;
                 }, 12);
                 s->road_built_out_ = get_ints(r);
+            }
+            if (version >= 69) {
+                s->animal_orders_ = get_ints(r); s->animals_due_ = r.i32();
+                s->drove_.barns = get_ints(r); s->drove_.path = get_ints(r); s->drove_.progress = r.f32();
+                s->ships_ = get_list<ShipPlan>(r, [](ByteReader& br) {
+                    ShipPlan p;
+                    p.place = br.i32(); p.goods = get_goods(br);
+                    return p;
+                }, 4);
+                s->ship_plan_day_ = r.i32();
+                for (const std::vector<int>* list : {&s->animal_orders_, &s->drove_.barns})
+                    for (int b : *list) if (b < 0 || b >= static_cast<int>(s->buildings_.size())) return fail("the file is damaged");
+                for (int t : s->drove_.path) if (t < 0 || t >= static_cast<int>(s->cost_.size())) return fail("the file is damaged");
+                if (!(s->drove_.progress >= 0.f)) return fail("the file is damaged");
             }
             for (const Trip& t : s->trips_) if (t.id < 0 || t.id >= static_cast<int>(s->agents_.size())) return fail("the file is damaged");
             if (version < 67)   // M62: team = vogner + 16 × kløvhester

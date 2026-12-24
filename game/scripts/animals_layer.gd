@@ -12,6 +12,7 @@ const HORSE_ITEM := 20
 const WALK := 0.25      # ruter per sekund ved 1×
 const MAX_STEP := 0.5   # ruter per bilde (høy fart skal ikke teleportere dyrene)
 
+var drover := {}        # M73: driftekaren og dyra han driver (get_drover)
 var speed := 1          # settes av dalvisningen (0 = pause)
 var _herds: Array = []                 # [{key, area: Rect2, n, item, size}]
 var _animals := {}                     # "nøkkel:i" -> {pos, target, wait, color}
@@ -83,6 +84,8 @@ func _pick(area: Rect2) -> Vector2:
 
 func _process(delta: float) -> void:
 	if _herds.is_empty():
+		if drover.has("pos"):
+			queue_redraw()
 		return
 	var dt := delta * speed
 	for h in _herds:
@@ -126,7 +129,29 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+## M73: driftekaren går først, og dyra følger etter i en liten flokk
+func _draw_drover() -> void:
+	if not drover.has("pos"):
+		return
+	var pos: Vector2 = drover["pos"]
+	var dir: Vector2 = (drover["to"] - pos).normalized() if drover["to"] != pos else Vector2.RIGHT
+	draw_set_transform(pos, dir.angle(), Vector2.ONE)
+	draw_circle(Vector2(0.05, 0.06), 0.3, Color(0, 0, 0, 0.3))
+	draw_circle(Vector2.ZERO, 0.28, Color("5a4630"))
+	draw_circle(Vector2.ZERO, 0.17, Color("2f2a24"))
+	draw_line(Vector2(0.1, 0.3), Vector2(0.75, 0.3), Color("9a7b4f"), 0.07)
+	var kinds: PackedInt32Array = drover["animals"]
+	var items := [COW_ITEM, SHEEP_ITEM, GOAT_ITEM, PIG_ITEM, HORSE_ITEM]
+	var sizes := [1.0, 0.7, 0.65, 0.6, 1.1]
+	for i in kinds.size():
+		var s: float = sizes[kinds[i]]
+		var at := pos - dir * (1.0 + 0.55 * i) + dir.orthogonal() * (0.45 if i % 2 == 0 else -0.45)
+		draw_set_transform(at, dir.angle(), Vector2.ONE)
+		draw_texture_rect_region(ITEMS, Rect2(Vector2(-s, -s) * 0.5, Vector2(s, s)), Rect2(items[kinds[i]] * 64, (i % 4) * 64, 64, 64))
+
+
 func _draw() -> void:
+	_draw_drover()
 	for h in _herds:
 		var s: float = h["size"]
 		for i in h["n"]:
