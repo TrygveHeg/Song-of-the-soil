@@ -145,6 +145,8 @@ Eye colour (dark/fair/red hair, brown/blue eyes).
 | last ved bua (kommet / skal ut) | goods waiting to be carried to a store / ready to be shipped |
 | havneby / markedsbygd / administrasjonssted | harbour town / market village / administrative centre |
 | dampskip / dampskipsled | steamship / sea route |
+| jord (åkerens tilstand) | soil: rested, good, tired, worn out |
+| brakk / vekstskifte | fallow / rotate (the settlement changes the crop itself) |
 | bygdestyrer | headman |
 | innføring, råd | first steps, tips |
 | andre bygder (PC-styrte) | other settlements |

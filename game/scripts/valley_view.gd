@@ -38,6 +38,7 @@ const OVERLAYS := [
 	["Elevation (m)", "height_m", 0.0, 1500.0, "hoyde"],
 	["Slope", "slope", 0.0, 1.0, "helning"],
 	["Fertility", "fertility", 0.0, 1.0, "gronn"],
+	["Soil (fields)", "soil", 0.4, 1.0, "gronn"],   # M74: hvor sliten åkerjorda er
 	["Soil depth", "soil_depth", 0.0, 1.0, "mengde"],
 	["Forest density", "tree_density", 0.0, 1.0, "gronn"],
 	["Growing season (days)", "grow_days", 0.0, 200.0, "gronn"],
@@ -169,6 +170,8 @@ var start_zoom := Vector2(0.8, 0.8)
 var edge_buttons := {}                      # retning → Button
 var home_button: Button
 var buy_cow_button: Button                   # M21
+var crop_pick: OptionButton                  # M74: veksten på åkeren
+var _soil_day := -1                          # dagen jordoverlegget sist ble tegnet
 var float_button: Button                     # M56: hogsten fløter tømmeret
 var graves_button: Button                     # livshistorie: de gravlagte på gravplassen
 var refit_button: MenuButton                  # v0.86: bygg om (legg til valg)
@@ -392,6 +395,15 @@ func _ready() -> void:
 			set_float_logs(_selected_building, not fb.get("float_logs", false)))
 	$UI/Building/VBox/Actions.add_child(float_button)
 	$UI/Building/VBox/Actions.move_child(float_button, $UI/Building/VBox/Actions/Gap.get_index())
+	crop_pick = OptionButton.new()   # M74
+	crop_pick.visible = false
+	crop_pick.focus_mode = Control.FOCUS_NONE
+	crop_pick.tooltip_text = "What to grow here. A change counts from the next sowing. The same crop year after year tires the soil; fallow, another crop and manure rest it."
+	for k in InfoText.CROP_NAMES:
+		crop_pick.add_item("Crop: " + InfoText.CROP_NAMES[k])
+	crop_pick.item_selected.connect(func(i): set_crop(_selected_building, InfoText.CROP_NAMES.keys()[i]))
+	$UI/Building/VBox/Actions.add_child(crop_pick)
+	$UI/Building/VBox/Actions.move_child(crop_pick, $UI/Building/VBox/Actions/Gap.get_index())
 	refit_button = MenuButton.new()   # v0.86: legg til et byggevalg på et ferdig bygg
 	refit_button.text = "Improve …"
 	refit_button.visible = false
@@ -1041,6 +1053,27 @@ func _on_demolish() -> void:
 	status.text = "The building is being demolished."
 
 
+## M74: valget av vekst i byggvinduet til en åker
+func _update_crop_pick(b: Dictionary) -> void:
+	crop_pick.visible = b["state"] == "ferdig" and b.has("crop_plan")
+	if not crop_pick.visible or crop_pick.get_popup().visible:
+		return
+	var keys: Array = InfoText.CROP_NAMES.keys()
+	for i in keys.size():
+		var ok: bool = keys[i] == "rotate" or keys[i] in b["crop_options"]
+		crop_pick.set_item_disabled(i, not ok)
+		crop_pick.get_popup().set_item_tooltip(i, "" if ok else "The summer is too short for this crop here")
+	crop_pick.select(keys.find(b["crop_plan"]))
+
+
+func set_crop(id: int, crop: String) -> void:
+	if settlement == null or id < 0:
+		return
+	settlement.set_crop(id, crop)   # kommando: gjelder fra neste tick
+	status.text = "%s – %s" % [InfoText.CROP_NAMES[crop], "the settlement changes the crop each year, and rests the field when the soil is tired" if crop == "rotate"
+		else "from the next sowing"]
+
+
 ## M56: fløting – knappen i byggvinduet til tømmerhogsten
 func _update_float_button(b: Dictionary) -> void:
 	float_button.visible = b["state"] == "ferdig" and b.has("float_logs")
@@ -1132,6 +1165,9 @@ func refresh_buildings() -> void:
 	buildings_layer.refresh(settlement)
 	if overlay.visible:
 		markers.queue_redraw()   # v0.85: omrisset av tomtene følger byggene
+	if OVERLAYS[overlay_pick.selected][1] == "soil" and settlement != null and int(settlement.get_calendar()["day"]) != _soil_day:   # M74
+		_soil_day = int(settlement.get_calendar()["day"])
+		_update_overlay()
 	_refresh_animals()
 	if build_bar.visible:
 		planner.refresh_build_availability()   # v0.72: et ferdig sagbruk eller steinbrudd låser opp bygg
@@ -1522,6 +1558,7 @@ func _update_building_panel() -> void:
 		lines.append("Built with: " + chosen)
 	_update_refit_button(b)
 	_update_float_button(b)
+	_update_crop_pick(b)
 	var fl := InfoText.float_line(b, settlement.get_float_info())   # M56
 	if fl != "":
 		lines.append(fl)
@@ -1616,7 +1653,8 @@ func _update_building_panel() -> void:
 		var f: Array = Array(b["field"])
 		lines.append("Frost-free: days %d–%d%s" % [b["sow_start"] + 1, b["frost_day"], "  (sowing time)" if b["sow_ok"] else ""])
 		lines.append("Fallow %d, sown %d, ripe %d" % [f.count(0), f.count(1), f.count(2)])
-		lines.append("%s: %d/%d" % ["Flax stack" if b.get("field_crop", "") == "lin" else "Grain stack", b["grain_stack"], b["stack_capacity"]])
+		lines.append_array(InfoText.soil_lines(b, int(settlement.get_calendar()["day"])))   # M74
+		lines.append("%s: %d/%d" % [{"lin": "Flax stack", "poteter": "Potato stack"}.get(b.get("stack_good", ""), "Grain stack"), b["grain_stack"], b["stack_capacity"]])
 	if b["timber_capacity"] > 0 and b["state"] == "ferdig":
 		lines.append("Timber in: %d/%d" % [b["timber_in"], b["timber_capacity"]])
 	if b["firewood_capacity"] > 0 and b["state"] == "ferdig":
@@ -1993,6 +2031,15 @@ func _update_overlay() -> void:
 	if o[1] == "":
 		OverlayStyle.fill_legend(legend, o, names)
 		overlay.visible = false
+		return
+	if o[1] == "soil":   # M74: hører til bygda, ikke dalen
+		OverlayStyle.fill_legend(legend, o + [{"frac": true, "unit": ""}], names)
+		var img: Image = settlement.get_soil_image(o[2], o[3]) if settlement != null else null
+		OverlayStyle.add_note(legend, "The soil in your fields. Worn soil gives less." if img != null else "No fields yet.")
+		overlay.visible = img != null
+		if img != null:
+			overlay.texture = ImageTexture.create_from_image(img)
+			overlay.material = OverlayStyle.material(o, names)
 		return
 	var fit := overlay_fit(o)
 	var shown: Array = fit["o"]

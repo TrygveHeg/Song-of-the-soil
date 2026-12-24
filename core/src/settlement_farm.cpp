@@ -43,7 +43,7 @@ int Settlement::field_frost_day(int type, int x, int y, int w, int h) const {
 
 bool Settlement::sow_allowed(const Building& b) const {
     const int d = day_of_year();
-    return d >= sow_start_day() && d + crop_days_of(types_[b.type]) < frost_day_of(b) &&   // M18: årets vår og frost
+    return b.crop != kCropFallow && d >= sow_start_day() && d + crop_days_of(crop_type_of(b)) < frost_day_of(b) &&   // M18: årets vår og frost
            snow_cm_ <= 0;                                                                 // v0.56: ikke i snø
 }
 
@@ -52,6 +52,7 @@ void Settlement::field_day_tick() {
     for (Building& b : buildings_) {
         const BuildingType& t = types_[b.type];
         if (!t.field || b.state != BuildingState::Done) continue;
+        if (d == 0 && !t.meadow) soil_year(b);   // M74
         if (d == 0) b.fertilized = 0;   // M25: gjødslingen gjelder ett år
         if (d >= frost_day_of(b)) {
             // Frosten tar alt som står; den som sår eller høster en rute, får ingenting når hun er ferdig
@@ -71,7 +72,7 @@ void Settlement::field_day_tick() {
                     if (f == FieldTile::Fallow) f = FieldTile::Ripe;
             continue;
         }
-        const int cd = crop_days_of(t);   // M45: tørkeloft
+        const int cd = crop_days_of(crop_type_of(b));   // M45: tørkeloft
         for (size_t k = 0; k < b.field.size(); ++k)
             if (b.field[k] == FieldTile::Sown && d >= b.sow_day[k] + cd) b.field[k] = FieldTile::Ripe;
     }
@@ -85,6 +86,7 @@ bool Settlement::job_farmer(int id, Building& b) {
     for (int pass = 0; pass < 2; ++pass) {
         const FieldTile want = pass == 0 ? FieldTile::Ripe : FieldTile::Fallow;
         if (pass == 0 && b.grain_stack >= stack_capacity_of(b)) continue;
+        if (pass == 0 && b.grain_stack > 0 && b.stack_good != crop_type_of(b).crop_good()) continue;   // M74: fjorårets stakk først
         if (pass == 1 && (t.meadow || !sow_allowed(b))) continue;   // slåtteng sås ikke
         int best = -1;
         float best_d = 0;
@@ -142,7 +144,7 @@ bool Settlement::job_from_field(int id) {
         if (!t.field || b.state != BuildingState::Done || b.unreachable_until > tick_) continue;
         if (b.grain_stack - b.stack_reserved <= 0) continue;
         if (t.meadow ? rack_for(b.x + b.w * 0.5f, b.y + b.h * 0.5f, 1) < 0   // M10: gras går til hesje
-                     : nearest_store(a.x, a.y, t.crop_good(), goods_[gi(t.crop_good())].weight, false) < 0) continue;
+                     : nearest_store(a.x, a.y, b.stack_good, goods_[gi(b.stack_good)].weight, false) < 0) continue;
         const int rank = hay_first && !t.meadow;
         float dx = b.x + b.w * 0.5f - a.x, dy = b.y + b.h * 0.5f - a.y, d = dx * dx + dy * dy;
         if (best < 0 || rank < best_rank || (rank == best_rank && d < best_d)) { best = b.id; best_d = d; best_rank = rank; }
@@ -150,7 +152,7 @@ bool Settlement::job_from_field(int id) {
     if (best < 0) return false;
     Building& b = buildings_[best];
     if (types_[b.type].meadow) return start_hang(id, b);
-    const Good g = types_[b.type].crop_good();
+    const Good g = b.stack_good;   // M74
     const int carry = goods_[gi(g)].carry, weight = goods_[gi(g)].weight;
     const int n = std::min(carry, b.grain_stack - b.stack_reserved);
     const int s = nearest_store(a.x, a.y, g, n * weight, false);
@@ -389,6 +391,8 @@ void Settlement::merge_extension(Building& piece) {
     const TileMask* pm = piece.mask.empty() ? nullptr : &piece.mask;
     union_footprint(t, piece.x, piece.y, piece.w, piece.h, pm, ux, uy, uw, uh, um);
     if (types_[t.type].field) {
+        const float at = static_cast<float>(t.area()), ap = static_cast<float>(piece.area());   // M74: jorda blandes etter areal
+        t.soil = (t.soil * at + piece.soil * ap) / std::max(1.f, at + ap);
         std::vector<FieldTile> field(static_cast<size_t>(uw) * uh, FieldTile::None);
         std::vector<int16_t> sow(field.size(), 0);
         std::vector<uint8_t> res(field.size(), 0);

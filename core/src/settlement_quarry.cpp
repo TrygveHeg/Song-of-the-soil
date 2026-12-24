@@ -81,7 +81,7 @@ bool Settlement::fishery_ok(int type, int x, int y, int w, int h) const {
 Settlement::StackRef Settlement::stack_of(Building& b) {
     const BuildingType& t = types_[b.type];
     if (t.hay_rack) return {Good::Hay, &b.hay, &b.hay_reserved_out};   // M10: tørt høy fra hesja (gras → høy)
-    if (t.field) return {t.crop_good(), &b.grain_stack, &b.stack_reserved};
+    if (t.field) return {b.stack_good, &b.grain_stack, &b.stack_reserved};
     if (t.quarry) return {t.quarry_good, &b.stone_stack, &b.stone_stack_reserved};   // M28: stein eller myrmalm
     if (t.fishery) return {t.catch_good(), &b.fish_stack, &b.fish_stack_reserved};   // M14, M29: kjøtt
     if (t.mill) return {b.mill_out_good, &b.mill_stack, &b.mill_stack_reserved};   // M26: mel, M27: bord

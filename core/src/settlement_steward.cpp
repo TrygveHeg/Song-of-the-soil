@@ -260,6 +260,10 @@ void Settlement::steward_plan() {
         ++open;
     }
 
+    for (const Building& b : buildings_)   // M74: vekstskifte på åkrene ingen har valgt vekst for
+        if (b.state == BuildingState::Done && types_[b.type].field && !types_[b.type].meadow && b.crop_plan == kCropOwn)
+            command_set_crop(b.id, kCropRotate);
+
     if (food_days > 300 && day < 150)   // dyr for korn når maten holder lenge
         for (const Building& b : buildings_) {
             const BuildingType& t = types_[b.type];

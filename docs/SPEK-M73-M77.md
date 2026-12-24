@@ -363,6 +363,10 @@ Laget slik det står over, med disse avvikene:
 
 # M74 – Jord som slites
 
+> **Ferdig 24. desember 2026 (v1.11, lagringsformat 71).** Avvik: Rotate legger høyst en tredel av åkrene brakk om gangen og gir høyst halvparten samme matvekst,
+> ellers skifter alle i takt. Det som ikke ble høstet, regnes som hvile. En åker som er urørt i år, bytter vekst straks. En åker får ikke ny vekst i stakken før
+> fjorårets er båret bort. Linåkre med Rotate skifter mellom lin og korn. Eldre lagringer starter med uthvilt jord.
+
 **Hvorfor:** Fruktbarheten er fast i dag, og gjødselen gjelder ett år. Den beste åkeren er den beste for alltid. (Pilar 1, 2)
 
 ### Regler

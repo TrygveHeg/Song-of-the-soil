@@ -86,7 +86,7 @@ void Settlement::remove_building(int id, bool collapsed, bool burned) {
     // M11: det som ellers hindrer riving (bare ved sammenfall), er tapt, ført på riktig vare
     for (int g = 0; g < kGoodCount; ++g) lost_[g] += b.stock[g];
     b.stock = {};
-    lost_[gi(t.crop_good())] += b.grain_stack;
+    lost_[gi(b.stack_good)] += b.grain_stack;   // M74
     lost_[gi(Good::Timber)] += b.timber_in;
     lost_[gi(t.quarry ? t.quarry_good : Good::Stone)] += b.stone_stack;   // M28
     lost_[gi(t.catch_good())] += b.fish_stack;   // M14, M29

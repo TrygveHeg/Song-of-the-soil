@@ -711,7 +711,7 @@ int64_t Settlement::goods_in_world(Good g) const {
             if (g == types_[b.type].mill_extra) n += b.mill_extra_stock;   // M49: kull
         }
         if (g == Good::Planks) n += b.planks_delivered;   // M27
-        if (b.type >= 0 && types_[b.type].field && types_[b.type].crop_good() == g) n += b.grain_stack;  // åker: korn, slåtteng: høy
+        if (b.type >= 0 && types_[b.type].field && b.stack_good == g) n += b.grain_stack;  // åker: korn, slåtteng: høy
         if (g == Good::Firewood) n += b.firewood;
         if (g == Good::Fish) n += b.rack_fish;   // M48: fisk på hjellen
         if (g == Good::Timber) n += b.timber_in;
@@ -840,6 +840,9 @@ bool Settlement::place_building(int type, int x, int y, int w, int h, int option
         b.sow_day.assign(b.field.size(), 0);
         b.reserved_tile.assign(b.field.size(), 0);
         b.frost_day = field_frost_day(type, x, y, b.w, b.h);
+        b.crop = crop_of_good(t.field_crop);   // M74
+        b.stack_good = t.crop_good();
+        b.crop_year = static_cast<int>(tick_ / kTicksPerYear) - (day_of_year() < sow_start_day());
     }
     if (t.quarry) b.quarry_richness = std::min(1.f, quarry_stone(type, x, y));
     if (t.fishery) {   // M14
@@ -1223,6 +1226,7 @@ void Settlement::apply_command(const Command& c) {
         case CommandKind::SetPolicy: set_policy(c.a); return;           // M40
         case CommandKind::SetHorseOrder: horse_order_ = std::clamp(c.a, 0, 20); return;   // M42
         case CommandKind::Refit: refit(c.a, c.b); return;   // v0.86
+        case CommandKind::SetCrop: set_crop(c.a, c.b); return;   // M74
         case CommandKind::SetFloat:   // M56
             if (c.a >= 0 && c.a < static_cast<int>(buildings_.size()) && types_[buildings_[c.a].type].floats)
                 buildings_[c.a].float_logs = c.b != 0;
@@ -1504,6 +1508,10 @@ uint64_t Settlement::state_hash() const {
                       b.glass, b.glass_reserved, b.stove ? 1 : 0, b.stove_reserved})   // M42
             mix(&v, sizeof v);
         mix(&b.manure_acc, sizeof b.manure_acc);
+        for (int v : {static_cast<int>(b.crop), static_cast<int>(b.crop_plan), static_cast<int>(b.crop_last), b.crop_years, b.crop_year,
+                      b.harvested, b.soil_told ? 1 : 0, static_cast<int>(b.stack_good)})   // M74
+            mix(&v, sizeof v);
+        mix(&b.soil, sizeof b.soil);
         mix(&b.dryness, sizeof b.dryness);
         mix(&b.condition, sizeof b.condition);   // M11
         mix(&b.fire, sizeof b.fire); mix(&b.fire_ticks, sizeof b.fire_ticks);   // M47

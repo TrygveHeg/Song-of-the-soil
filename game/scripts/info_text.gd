@@ -85,6 +85,40 @@ static func meadow_lines(b: Dictionary, day: int) -> Array[String]:
 	return out
 
 
+## M74: jorda og veksten på en åker. Nøklene er fra get_buildings (crop, crop_plan)
+const CROP_NAMES := {"grain": "Grain", "potatoes": "Potatoes", "flax": "Flax", "fallow": "Fallow", "rotate": "Rotate"}
+const NUMBER_WORDS := ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
+
+
+static func soil_word(soil: float) -> String:
+	return "rested" if soil >= 0.85 else "good" if soil >= 0.65 else "tired" if soil >= 0.5 else "worn out"
+
+
+## «Soil: tired (62 %). Grain three years in a row.» og hva som kommer neste vår
+static func soil_lines(b: Dictionary, day: int) -> Array[String]:
+	var out: Array[String] = []
+	var soil := float(b.get("soil", 1.0))
+	var s := "Soil: %s (%d %%)." % [soil_word(soil), roundi(soil * 100.0)]
+	var crop: String = b.get("crop", "grain")
+	var years := int(b.get("crop_years", 0))
+	if b.get("crop_last", "") != crop:
+		years = 0
+	if day >= int(b.get("sow_start", 0)):
+		years += 1
+	if years >= 2:
+		s += " %s %s years in a row." % [CROP_NAMES[crop], NUMBER_WORDS[years] if years < NUMBER_WORDS.size() else str(years)]
+	out.append(s)
+	var worn := roundi((1.0 - float(b.get("soil_yield", 1.0))) * 100.0)
+	if worn >= 1:
+		out.append("Tired soil gives %d %% less" % worn)
+	var plan: String = b.get("crop_plan", crop)
+	if plan == "rotate":
+		out.append("This year: %s. The settlement changes the crop itself" % CROP_NAMES[crop].to_lower())
+	elif plan != crop:
+		out.append("This year: %s. From next spring: %s" % [CROP_NAMES[crop].to_lower(), CROP_NAMES[plan].to_lower()])
+	return out
+
+
 ## Fiskebua i byggpanelet (M14): fiskevannet (hav fisker hele året, ferskvann islegges om vinteren) og stakken
 ## M48: hjellens linjer i byggvinduet
 static func stockfish_lines(b: Dictionary) -> Array[String]:

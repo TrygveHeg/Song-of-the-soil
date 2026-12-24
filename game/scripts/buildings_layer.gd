@@ -612,7 +612,8 @@ func _draw_field(b: Dictionary, r: Rect2) -> void:
 		else:
 			_draw_field_tile(FIELD_TEX["moden" if field[k] == 2 else "brakk"], x, y)
 	_draw_outline(b, r, STONE_FENCE if int(b.get("options", 0)) & OPT_FENCE else FENCE, 0.2 if int(b.get("options", 0)) & OPT_FENCE else 0.12)
-	draw_item(Item.FLAX if flax else Item.POTATO if potato else Item.GRAIN, _stack_corner(b, r), int(b["grain_stack"]), int(b["stack_capacity"]))
+	var stack: String = b.get("stack_good", b.get("field_crop", "korn"))   # M74: kan være fjorårets vekst
+	draw_item(Item.FLAX if stack == "lin" else Item.POTATO if stack == "poteter" else Item.GRAIN, _stack_corner(b, r), int(b["grain_stack"]), int(b["stack_capacity"]))
 
 
 ## Linblomster (M30): små blå prikker spredt i ruta, faste for ruta (ikke tilfeldige hver tegning)

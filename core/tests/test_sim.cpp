@@ -12198,7 +12198,156 @@ static void test_m72_player_keeps() {
     for (const Person& q : a.people()) CHECK(q.moved_to < 0);
 }
 
+// ---- M74: jord som slites ----------------------------------------------------------------
+static std::vector<BuildingType> soil_types() {
+    std::vector<BuildingType> t = default_building_types();
+    for (const BuildingType& o : t)
+        if (o.id == "aker") {
+            BuildingType p = o;
+            p.id = "potetaker"; p.field_crop = Good::Potato; p.crop_days = 55; p.yield_per_tile = 20;
+            t.push_back(p);
+            break;
+        }
+    return t;
+}
+
+// Tallene fra spesifikasjonen: korn hvert år, vekstskifte med gjødsel, vekstskifte med brakk
+static void test_m74_numbers() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, soil_types(), 21, no_needs_params());
+    CHECK(s.start(80, 80));
+    const int f = place_done(s, "aker", 100, 100, 8, 8);
+    CHECK(f >= 0);
+    if (f < 0) return;
+    auto b = [&]() -> const Building& { return s.buildings()[f]; };
+    const int n = b().area(), full = s.manure_need(b());
+    CHECK(b().soil == 1.f && b().crop == kCropGrain && std::abs(s.soil_factor(b()) - 1.f) < 1e-6f);
+    int told = 0;
+    s.take_events();
+    for (int y = 0; y < 7; ++y) s.debug_soil_year(f, kCropGrain, n, 0);
+    CHECK(std::abs(s.soil_factor(b()) - 0.64f) < 0.01f && b().crop_years == 7 && b().crop_last == kCropGrain);
+    for (const Event& e : s.take_events()) told += e.kind == EventKind::SoilTired && e.a == f;
+    CHECK(told == 1);   // bare første gang
+    s.debug_soil_year(f, kCropFallow, 0, 0);
+    CHECK(std::abs(b().soil - 0.54f) < 0.001f && b().crop_last == kCropFallow && b().crop_years == 1);
+    s.debug_set_soil(f, 0.8f);   // korn og potet annethvert år med full gjødsling holder seg
+    for (int y = 0; y < 10; ++y) s.debug_soil_year(f, y % 2 ? kCropPotato : kCropGrain, n, full);
+    CHECK(b().soil >= 0.8f);
+    s.debug_set_soil(f, 0.8f);   // korn, potet og brakk uten gjødsel også
+    for (int y = 0; y < 12; ++y) s.debug_soil_year(f, y % 3 == 0 ? kCropGrain : y % 3 == 1 ? kCropPotato : kCropFallow, y % 3 == 2 ? 0 : n, 0);
+    CHECK(b().soil >= 0.8f);
+    s.debug_set_soil(f, 0.8f);   // halve åkeren høstet: halv slitasje og halv hvile
+    s.debug_soil_year(f, kCropFlax, n / 2, 0);
+    CHECK(std::abs(b().soil - (0.8f + 0.02f + 0.06f - 0.06f)) < 0.001f);
+}
+
+// Valget gjelder med en gang på en urørt åker, ellers fra neste vår; stakken beholder fjorårets vare; lagring midt i
+static void test_m74_change() {
+    PeopleData d = test_people_data();
+    const auto vp = mild_valley();
+    SettlementParams p = no_needs_params();
+    p.start_goods = {200, 0, 0};
+    Settlement s(vp, d, soil_types(), 21, p);
+    CHECK(s.start(80, 80));
+    const int f = place_done(s, "aker", 90, 90, 4, 4);
+    CHECK(f >= 0);
+    if (f < 0) return;
+    auto b = [&]() -> const Building& { return s.buildings()[f]; };
+    s.command_set_workers(f, 4);
+    auto until = [&](auto done, int days) {
+        for (int k = 0; k < days * 66 && !done(); ++k) s.step();
+        return done();
+    };
+    CHECK(until([&] { return std::count(b().field.begin(), b().field.end(), FieldTile::Sown) == 16; }, 200));
+    s.command_set_crop(f, kCropPotato);
+    s.step();
+    CHECK(b().crop_plan == kCropPotato && b().crop == kCropGrain && s.crop_type_of(b()).crop_good() == Good::Grain);
+    CHECK(until([&] { return b().harvested == 16; }, 250));
+    CHECK(s.produced(Good::Grain) > 0 && s.produced(Good::Potato) == 0 && s.books_ok());
+    std::string err;
+    const auto bytes = s.save();
+    auto l = Settlement::load(vp, d, soil_types(), p, bytes.data(), bytes.size(), &err);
+    CHECK(l && l->state_hash() == s.state_hash());
+    CHECK(until([&] { return s.produced(Good::Potato) > 0; }, 500));
+    CHECK(b().crop == kCropPotato && b().crop_last == kCropGrain && std::abs(b().soil - 0.92f) < 0.001f && s.books_ok());
+    if (l) {
+        while (l->tick() < s.tick()) l->step();
+        CHECK(l->state_hash() == s.state_hash());
+    }
+    s.command_set_crop(f, kCropFallow);
+    CHECK(until([&] { return b().crop == kCropFallow; }, 400));
+    const int64_t before = s.produced(Good::Potato) + s.produced(Good::Grain);
+    CHECK(!s.sow_allowed(b()));
+    s.command_set_crop(f, kCropGrain);   // urørt i år: gjelder straks
+    s.step();
+    CHECK(b().crop == kCropGrain && s.produced(Good::Potato) + s.produced(Good::Grain) == before);
+    s.command_set_crop(f, 77);
+    s.step();
+    CHECK(b().crop_plan == kCropGrain);
+}
+
+// Rotate: en annen vekst enn i fjor, høyst halvparten av samme, brakk når jorda er sliten og det er mat
+static void test_m74_rotate() {
+    PeopleData d = test_people_data();
+    for (int round = 0; round < 2; ++round) {   // 0 lite mat, 1 mye mat
+        SettlementParams p = no_needs_params();
+        p.hunger_days = 30.f;
+        p.start_goods = {200, 200, round ? 30000 : 300};
+        Settlement s(mild_valley(), d, soil_types(), 21, p);
+        CHECK(s.start(80, 80));
+        int f[4];
+        for (int k = 0; k < 4; ++k) {
+            f[k] = place_done(s, "aker", 95 + 10 * k, 100, 4, 4);
+            CHECK(f[k] >= 0);
+            if (f[k] < 0) return;
+            s.command_set_crop(f[k], kCropRotate);
+        }
+        if (round) {
+            const int store = s.nearest_store(80, 80, Good::Grain, 1, false);
+            if (store >= 0) s.debug_add(store, Good::Grain, 20000);
+        }
+        s.step();
+        for (int k = 0; k < 4; ++k) {
+            s.debug_soil_year(f[k], kCropGrain, 16, 0);
+            s.debug_set_soil(f[k], k == 0 ? 0.5f : 0.9f);
+        }
+        s.debug_set_tick(kTicksPerYear + 60 * kTicksPerYear / 365);
+        for (int k = 0; k < 200; ++k) s.step();
+        int grain = 0, potato = 0, rest = 0;
+        for (int k = 0; k < 4; ++k) {
+            const uint8_t c = s.buildings()[f[k]].crop;
+            grain += c == kCropGrain; potato += c == kCropPotato; rest += c == kCropFallow;
+        }
+        CHECK(potato == 2);
+        CHECK(round ? rest == 1 && s.buildings()[f[0]].crop == kCropFallow && grain == 1 : rest == 0 && grain == 2);
+    }
+}
+
+// Påbygg blander jorda etter areal
+static void test_m74_extend() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, soil_types(), 21, no_needs_params());
+    CHECK(s.start(80, 80));
+    const int f = place_done(s, "aker", 100, 100, 8, 4);
+    CHECK(f >= 0);
+    if (f < 0) return;
+    s.debug_set_soil(f, 0.4f);
+    s.command_place(s.type_index("aker"), 100, 104, 8, 4);
+    for (int k = 0; k < 5; ++k) s.step();
+    for (const Building& o : s.buildings())
+        if (o.extends == f && o.state != BuildingState::Removed && o.id != f) s.debug_finish_building(o.id);
+    CHECK(s.buildings()[f].area() == 64 && std::abs(s.buildings()[f].soil - 0.7f) < 0.001f);
+}
+
 int main(int argc, char** argv) {
+    if (argc > 1 && std::string(argv[1]) == "soil") {   // bare M74
+        test_m74_numbers();
+        test_m74_change();
+        test_m74_rotate();
+        test_m74_extend();
+        std::printf("%d feil\n", failures);
+        return failures ? 1 : 0;
+    }
     if (argc > 1 && std::string(argv[1]) == "kin") {   // bare M72
         test_m72_take_out_in();
         test_m72_cannot_move();
@@ -12211,6 +12360,10 @@ int main(int argc, char** argv) {
         std::printf("%d feil\n", failures);
         return failures ? 1 : 0;
     }
+    test_m74_numbers();
+    test_m74_change();
+    test_m74_rotate();
+    test_m74_extend();
     test_valley_unchanged();
     test_objects();
     test_cost();

@@ -332,7 +332,7 @@ void Settlement::spoil_day() {
             stock = &b.stock[g];
             avail = b.stock[g] - b.stock_reserved_out[g];   // det noen er på vei for å hente, røres ikke
             factor = spoil_of(b);
-        } else if (t.field && t.crop_good() == Good::Grain) {   // slåttengas høy svinner ikke
+        } else if (t.field && b.stack_good == Good::Grain) {   // slåttengas høy svinner ikke
             stock = &b.grain_stack;
             avail = b.grain_stack - b.stack_reserved;
             factor = b.opt(kOptGrainRack) ? p_.grain_rack_spoil : 1.f;   // M45: kornhesje
@@ -365,6 +365,7 @@ void Settlement::new_day() {
     spoil_day();
     barn_day();
     field_day_tick();
+    crop_day();    // M74
     hazard_day();  // M17
     fire_day();    // M47
     sickness_day();   // M51

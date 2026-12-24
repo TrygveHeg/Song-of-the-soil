@@ -199,6 +199,9 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("debug_offer_order"), &SotsSettlement::debug_offer_order);
     ClassDB::bind_method(D_METHOD("set_trade_partner", "link"), &SotsSettlement::set_trade_partner);   // M62
     ClassDB::bind_method(D_METHOD("debug_set_track", "x", "y", "level"), &SotsSettlement::debug_set_track);
+    ClassDB::bind_method(D_METHOD("set_crop", "id", "crop"), &SotsSettlement::set_crop);   // M74
+    ClassDB::bind_method(D_METHOD("debug_set_soil", "id", "soil"), &SotsSettlement::debug_set_soil);
+    ClassDB::bind_method(D_METHOD("get_soil_image", "lo", "hi"), &SotsSettlement::get_soil_image);
     ClassDB::bind_method(D_METHOD("set_float_logs", "id", "on"), &SotsSettlement::set_float_logs);   // M56
     ClassDB::bind_method(D_METHOD("get_floating"), &SotsSettlement::get_floating);
     ClassDB::bind_method(D_METHOD("get_float_info"), &SotsSettlement::get_float_info);
@@ -1588,6 +1591,39 @@ Vector2i SotsSettlement::get_market_exit() const {
 void SotsSettlement::set_trade_partner(int link) { if (ready()) sim_->command_set_partner(link); }
 void SotsSettlement::debug_set_track(int x, int y, int level) { if (ready()) sim_->debug_set_track(x, y, level); }
 
+static const char* const kCropKeys[] = {"grain", "potatoes", "flax", "fallow", "rotate", "own"};   // M74: CropKind
+
+void SotsSettlement::set_crop(int id, const String& crop) {
+    if (!ready()) return;
+    for (int k = 0; k <= sots::kCropOwn; ++k)
+        if (crop == String(kCropKeys[k])) { sim_->command_set_crop(id, static_cast<uint8_t>(k)); return; }
+    ERR_FAIL_MSG("SotsSettlement: ukjent vekst");
+}
+
+void SotsSettlement::debug_set_soil(int id, float soil) { if (ready()) sim_->debug_set_soil(id, soil); }
+
+Ref<Image> SotsSettlement::get_soil_image(float lo, float hi) const {
+    ERR_FAIL_COND_V_MSG(!ready(), Ref<Image>(), "SotsSettlement: kall start() først");
+    const int w = sim_->valley().w, h = sim_->valley().h;
+    PackedByteArray bytes;
+    bool any = false;
+    for (const sots::Building& b : sim_->buildings()) {
+        const sots::BuildingType& t = sim_->building_types()[b.type];
+        if (b.state != sots::BuildingState::Done || !t.field || t.meadow) continue;
+        if (!any) { bytes.resize(static_cast<int64_t>(w) * h * 4); bytes.fill(0); any = true; }
+        const uint8_t v = static_cast<uint8_t>(std::lround(255.f * std::clamp((b.soil - lo) / std::max(0.01f, hi - lo), 0.f, 1.f)));
+        uint8_t* out = bytes.ptrw();
+        for (int y = b.y; y < b.y + b.h; ++y)
+            for (int x = b.x; x < b.x + b.w; ++x)
+                if (b.covers(x, y)) {
+                    uint8_t* p = out + (static_cast<int64_t>(y) * w + x) * 4;
+                    p[0] = p[1] = p[2] = v;
+                    p[3] = 255;
+                }
+    }
+    return any ? Image::create_from_data(w, h, false, Image::FORMAT_RGBA8, bytes) : Ref<Image>();
+}
+
 void SotsSettlement::set_float_logs(int id, bool on) {   // M56
     if (ready()) sim_->command_set_float(id, on);
 }
@@ -2072,7 +2108,7 @@ String SotsSettlement::task_text(int id) const {
         case sots::JobKind::HaulFromStack: {
             const sots::BuildingType& st = sim_->building_types()[sim_->buildings()[j.building].type];
             return String::utf8("fetching ") + good_name(static_cast<int>(st.hay_rack ? sots::Good::Hay
-                                                                           : st.field ? st.crop_good()
+                                                                           : st.field ? sim_->buildings()[j.building].stack_good   // M74
                                                                            : st.quarry ? st.quarry_good
                                                                            : st.fishery ? st.catch_good()
                                                                            : st.mill ? sim_->buildings()[j.building].mill_out_good
@@ -2568,7 +2604,7 @@ Array SotsSettlement::get_buildings() const {
         d["hunt"] = t.hunt;            // M29
         d["sheep"] = t.sheep;          // M31
         d["animal"] = kAnimalKeys[static_cast<int>(t.animal)];   // M35
-        d["field_crop"] = kGoodKeys[static_cast<int>(t.field_crop)];   // M30
+        d["field_crop"] = kGoodKeys[static_cast<int>(t.field && !t.meadow ? sim_->crop_type_of(b).field_crop : t.field_crop)];   // M30, M74: det som vokser nå
         d["game_base"] = b.game_base;
         d["mill"] = t.mill;   // M26
         d["mill_in"] = kGoodKeys[static_cast<int>(t.mill ? b.mill_in_good : t.mill_in)];    // M27, M31: varen som er inne
@@ -2658,14 +2694,27 @@ Array SotsSettlement::get_buildings() const {
             for (size_t k = 0; k < b.field.size(); ++k) {
                 field.push_back(static_cast<uint8_t>(b.field[k]));
                 growth.push_back(b.field[k] == sots::FieldTile::Sown
-                                     ? std::clamp(static_cast<float>(day - b.sow_day[k]) / t.crop_days, 0.f, 1.f)
+                                     ? std::clamp(static_cast<float>(day - b.sow_day[k]) / sim_->crop_type_of(b).crop_days, 0.f, 1.f)
                                      : b.field[k] == sots::FieldTile::Ripe ? 1.f : 0.f);
             }
             d["field"] = field;
             d["growth"] = growth;
             d["frost_day"] = sim_->frost_day_of(b);   // M18: årets frost og vår
             d["sow_start"] = sim_->sow_start_day();
-            d["crop_days"] = t.crop_days;
+            d["crop_days"] = sim_->crop_type_of(b).crop_days;
+            d["stack_good"] = kGoodKeys[static_cast<int>(b.grain_stack > 0 ? b.stack_good : sim_->crop_type_of(b).crop_good())];   // M74: tom stakk: det som vokser
+            if (!t.meadow) {   // M74
+                d["soil"] = b.soil;
+                d["soil_yield"] = sim_->soil_factor(b);
+                d["crop"] = kCropKeys[b.crop];
+                d["crop_plan"] = kCropKeys[b.crop_plan == sots::kCropOwn ? sots::crop_of_good(t.field_crop) : b.crop_plan];
+                d["crop_last"] = b.crop_last <= sots::kCropFallow ? String(kCropKeys[b.crop_last]) : String();
+                d["crop_years"] = b.crop_years;
+                PackedStringArray can;
+                for (uint8_t k = 0; k <= sots::kCropFallow; ++k)
+                    if (sim_->crop_ok(b, k)) can.push_back(kCropKeys[k]);
+                d["crop_options"] = can;
+            }
             d["day"] = sim_->day_of_year();
             d["sow_ok"] = b.state == sots::BuildingState::Done && sim_->sow_allowed(b);
             d["grain_stack"] = b.grain_stack;
@@ -2884,6 +2933,9 @@ Array SotsSettlement::take_events() {
                 break;
             case sots::EventKind::HelpGiven: text = String::num_int64(e.b) + String(" goods are promised to ") + place_name(e.a) + ". People will carry them there"; break;
             case sots::EventKind::HelpCame: text = String("Help came from ") + place_name(e.a) + ": " + String::num_int64(e.b) + " goods"; break;
+            case sots::EventKind::SoilTired:   // M74
+                text = String("The soil is tired at ") + building_label(e.a) + " (" + String::num_int64(e.b) + " %). Let it lie fallow, change the crop or spread manure";
+                break;
             case sots::EventKind::HelpRefused: text = place_name(e.a) + String(" cannot or will not help"); break;
             case sots::EventKind::HeavyWaiting: {   // M73
                 String where = String::utf8("out in the valley");   // et lass som ble satt igjen

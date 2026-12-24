@@ -202,6 +202,7 @@ func _new_tip(st: Dictionary) -> Array:
 		["death", "Someone has died. The settlement lays out a graveyard and buries the dead by itself. «Events» (H) tells what happened, and a click on a person shows how they are.", int(st["deaths"]) > 0],
 		["worn", "Some buildings are wearing out. They are repaired with timber when there is any to spare; a foundation of stone makes new ones last much longer.", int(st["worn"]) > 0],
 		["road", "You can afford machines from the merchant's store, but no road leads there yet. «Trade» shows what each of them needs to be brought home, and the way there. In winter a horse can pull a sled over the snow instead.", bool(st.get("heavy_gap", false))],
+		["soil", "The same crop year after year tires the soil. Click a field and choose «Rotate», and the settlement changes the crop itself and rests the field when it needs it.", int(st["year"]) >= 1 and int(st["day"]) < 60 and _n(st, "aker") > 0],
 		["others", "You are not alone in this land. «Back to the continent» shows other settlements and towns: click one to see what it needs, or to visit.", int(st["year"]) >= 1 and int(view.world_meta.get("options", {}).get("villages", 0)) > 0],
 	]
 	for t in tips:

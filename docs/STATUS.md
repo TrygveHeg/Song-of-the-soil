@@ -5,7 +5,7 @@ Sist oppdatert: 24. desember 2026. Samme innhold ligger i prosjektet som `status
 
 ## Hvor ting ligger
 - **Kode:** https://github.com/TrygveHeg/Song-of-the-soil (gren `main`)
-- **Design:** `docs/designdokument.md` (v1.10). Hovedkopien ligger i claude.ai-prosjektet.
+- **Design:** `docs/designdokument.md` (v1.11). Hovedkopien ligger i claude.ai-prosjektet.
 - **Python-prototype av kontinentgeneratoren:** `prototype/mapgen.py`
 - **Arbeidsliste:** `docs/PORTING.md`. **Kontekst for Claude Code:** `CLAUDE.md`
 
@@ -323,6 +323,15 @@ Sist oppdatert: 24. desember 2026. Samme innhold ligger i prosjektet som `status
 | 42 | 8 av 8 | 506 / 650 / 715 / 640 / 675 | 37 / 37 | 41 975 | 6 | 8 av 8 |
 | 7 | 8 av 8 | 470 / 671 / 717 / 673 / 653 | 9 / 48 | 59 461 | 8 | 8 av 8 |
 | 2026 | 8 av 8 | 502 / 707 / 731 / 625 / 665 | 6 / 37 | 51 555 | 8 | 8 av 8 |
+
+## Jord som slites (M74, v1.11, 24. desember 2026)
+- **Jorda:** hver åker har jord fra 40 til 100 %. Samme vekst år etter år sliter, og brakk, vekstskifte og gjødsel hviler den. Korn sju år på rad
+  uten gjødsel gir 64 % av full avling.
+- **Vekst per åker:** Grain, Potatoes, Flax, Fallow eller Rotate i byggvinduet. Et bytte gjelder fra neste såtid, eller straks når åkeren er urørt.
+- **Rotate** skifter selv. Høyst en tredel av åkrene hviler samtidig, og høyst halvparten får samme matvekst. Bygdestyreren bruker den.
+- Overlegget «Soil (fields)», og varsel første gang jorda på en åker går under 60 %.
+- **Målt over 35 år** mot v1.10: 24 av 24 lever, folk 2109 → 2047, sult 28 → 29, kulde 151 → 162, inntekt 133 903 → 139 817, markedsbygder 20 → 21.
+- Lagringsformat 71. Eldre lagringer beholder veksten sin og starter med uthvilt jord.
 
 ## Slekt og nabohjelp mellom bygdene (M72, v1.10, 24. desember 2026)
 - **Flytting og giftermål:** familier flytter til en nabobygd med ledig hus, og ungdom gifter seg på tvers. Gener, ferdigheter,

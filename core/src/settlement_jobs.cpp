@@ -976,7 +976,7 @@ void Settlement::arrive(int id) {
         case JobKind::Sow:
         case JobKind::Harvest: {
             a.state = AgentState::Working;
-            const BuildingType& t = types_[buildings_[j.building].type];
+            const BuildingType& t = crop_type_of(buildings_[j.building]);   // M74
             const int base = j.kind == JobKind::Sow ? t.sow_ticks : t.harvest_ticks;
             float speed = 1.f + horse_bonus();   // M35: hestene
             if (j.kind == JobKind::Harvest && t.meadow) speed += p_.mower_bonus * static_cast<float>(mowers_in_use());   // M42
@@ -1322,7 +1322,7 @@ void Settlement::finish_work(int id) {
         if (occupied_[j.target] >= 0) check_complete(buildings_[occupied_[j.target]]);
     } else if (j.kind == JobKind::Sow || j.kind == JobKind::Harvest) {
         Building& b = buildings_[j.building];
-        const BuildingType& t = types_[b.type];
+        const BuildingType& t = crop_type_of(b);   // M74
         const int k = (j.target / cost_.w - b.y) * b.w + j.target % cost_.w - b.x;
         // Frosten kan ha tatt ruta mens hun arbeidet: da blir det ingenting
         if (j.kind == JobKind::Sow && b.field[k] == FieldTile::Fallow && sow_allowed(b)) {
@@ -1331,12 +1331,14 @@ void Settlement::finish_work(int id) {
         } else if (j.kind == JobKind::Harvest && b.field[k] == FieldTile::Ripe) {
             // M12: på slåttenga er det kyrne har beitet, borte; ruta kan være helt nedbeitet
             const float yy = t.crop_good() == Good::Potato ? 1.f + (year_yield() - 1.f) * p_.potato_year : year_yield();   // M45
-            const float base = t.yield_per_tile * field_fertility(b, j.target) * yy * manure_factor(b) *   // M18, M25
+            const float base = t.yield_per_tile * field_fertility(b, j.target) * soil_factor(b) * yy * manure_factor(b) *   // M18, M25
                                (b.opt(kOptFence) ? p_.fence_bonus : 1.f) * (b.opt(kOptClear) ? p_.clear_bonus : 1.f) *   // M45
                                (t.crop_good() == Good::Grain && threshing() ? p_.thresher_yield : 1.f);   // M65
             const int n = t.meadow ? static_cast<int>(std::lround(base * (1.f - b.grazed)))
                                    : std::max(1, static_cast<int>(std::lround(base)));
             b.field[k] = FieldTile::Fallow;
+            b.stack_good = t.crop_good();   // M74
+            ++b.harvested;
             b.grain_stack += n;
             produced_[gi(t.crop_good())] += n;
         }

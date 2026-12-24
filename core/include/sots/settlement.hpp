@@ -378,7 +378,8 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  NeighboursCame = 83 /* a = eldste, b = sted */, LeftForNeighbour = 84 /* a = eldste, b = sted */,
                                  HelpAsked = 85 /* a = sted, b = vare */, HelpGiven = 86 /* a = sted, b = antall */,
                                  HelpCame = 87 /* a = sted, b = antall */, RefugeesAsk = 88 /* a = sted, b = antall personer */,
-                                 HelpRefused = 89 /* de vi ba, kan eller vil ikke hjelpe: a = sted */ };
+                                 HelpRefused = 89 /* de vi ba, kan eller vil ikke hjelpe: a = sted */,
+                                 SoilTired = 90 /* M74: a = åkeren, b = jorda i prosent */ };
 
 // M39: handel per vare
 inline constexpr int kTradeOff = 0, kTradeSell = 1, kTradeBuy = 2;
@@ -738,6 +739,12 @@ struct SettlementParams {
     // mat i dager; sjanse per dag til og med arrive_last_day)
     float leave_mood = 0.3f, arrive_mood = 0.65f, arrive_food_days = 20.f, arrive_per_day = 0.05f;
     int leave_days = 30, arrive_last_day = 209;
+    // M74: jorda. Avlingen × (soil_floor + (1 − soil_floor) · jorda); resten er endringen per år
+    bool soil = true;
+    float soil_floor = 0.4f, soil_least = 0.4f, soil_tired = 0.6f;
+    float soil_grain = 0.10f, soil_flax = 0.12f, soil_potato = 0.06f, soil_same = 0.02f;
+    float soil_rest = 0.12f, soil_manure = 0.07f, soil_nature = 0.02f;
+    float soil_food_days = 200.f;      // Rotate lar ingen åker ligge brakk med mindre mat enn dette
     // M72: mellom bygdene. Sjansene gjelder per møte (hver tiende dag)
     float kin_strangers = 0.6f;        // fremmede innflyttere når bygda har naboer
     float kin_move = 0.25f, kin_marry = 0.02f;
@@ -1333,6 +1340,19 @@ public:
     int mill_yield_of(const Building& b) const;      // M45: oppgangssag
     int manure_capacity_of(const Building& b) const; // M45: gjødselkum
     int crop_days_of(const BuildingType& t) const;   // M45: tørkeloft i bygda
+    // M74 (settlement_soil.cpp): spør alltid crop_type_of(b), aldri types_[b.type], om det som vokser på en åker
+    const BuildingType& crop_type_of(const Building& b) const;
+    int crop_type_index(uint8_t crop) const;
+    float soil_factor(const Building& b) const;
+    bool crop_ok(const Building& b, uint8_t crop) const;   // rekker veksten å bli moden her?
+    void command_set_crop(int building, uint8_t plan);
+    void debug_set_soil(int building, float s) { buildings_[building].soil = s; }   // bare for tester
+    void debug_soil_year(int building, uint8_t crop, int harvested, int fertilized) {   // bare for tester: oppgjøret for ett år
+        Building& b = buildings_[building];
+        b.crop = crop; b.harvested = harvested; b.fertilized = fertilized;
+        soil_year(b);
+        b.fertilized = 0;
+    }
     bool has_drying_loft() const;
     // v0.72: kan bygda skaffe varen (på lager, eller et ferdig bygg lager den)? Byggtyper og valg som trenger
     // stein eller bord bygda ikke kan skaffe, vises ikke i byggemenyen
@@ -1629,7 +1649,11 @@ private:
                                        BuildRoad /* M61: tiles */, RemoveRoad /* M61: a, b, c, d = x, y, w, h */,
                                        SetPartner /* M62: a = indeks i town_links */, RoadOut /* M73: a = tettsted (-1 = stans), b = lag, tiles = ruter */, SetSteward /* M63: a = StewardMode */,
                                        AnswerOrder /* v1.06: a = id, b = godtatt */,
-                                       AnswerAsk /* M72: a = id, b = ja */, AskHelp /* M72: a = sted */ };
+                                       AnswerAsk /* M72: a = id, b = ja */, AskHelp /* M72: a = sted */,
+                                       SetCrop /* M74: a = bygg, b = CropKind */ };
+    void set_crop(int building, int plan);            // M74
+    void crop_day();
+    void soil_year(Building& b);
     void tread(int tile);                             // M60: et steg på ruta
     void set_track(int tile, uint8_t level);
     void lower_min_cost();

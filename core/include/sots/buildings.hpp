@@ -190,6 +190,10 @@ int shape_problem(const BuildingType& t, int w, int h, const TileMask& mask);
 
 enum class BuildingState : uint8_t { Site = 0, Done = 1, Removed = 2 };  // M7: revet (id beholdes)
 
+// M74: veksten på en åker. De fire første kan vokse (eller hvile); Rotate og Own er bare valg (Own = det byggtypen gir)
+enum CropKind : uint8_t { kCropGrain, kCropPotato, kCropFlax, kCropFallow, kCropRotate, kCropOwn };
+uint8_t crop_of_good(Good g);
+
 struct Building {
     int id = -1, type = -1, x = 0, y = 0;  // (x, y) = øvre venstre hjørne
     int w = 0, h = 0;                       // M11: byggets eget fotavtrykk (valgt ved plassering)
@@ -286,6 +290,13 @@ struct Building {
     int manure = 0, manure_reserved = 0;
     float manure_acc = 0;
     int fertilized = 0, fertilize_reserved = 0;
+    // M74: jorda på åkeren, veksten i år, valget (CropKind), fjorårets vekst og hvor mange år på rad, og året veksten ble valgt
+    float soil = 1.f;
+    uint8_t crop = 0, crop_plan = 5 /* kCropOwn */, crop_last = 255;
+    int crop_years = 0, crop_year = -1;
+    int harvested = 0;                                      // ruter høstet i år
+    bool soil_told = false;
+    Good stack_good = Good::Grain;                          // varen i åkerens stakk (kan være fjorårets vekst)
     TileMask mask;                                          // v0.68: tomtas form (tom = hele rektangelet)
     int extra = 0;                                          // M45: de nye valgene (bitsett, kOptExtra)
     bool opt(int o) const { return (extra & o) != 0; }

@@ -12,7 +12,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 70;  // M72: naboene, flyttingen og hjelpen; 69: M73: driftekaren og skipsplanene; 68: M73: veien ut av dalen; 67: M73: hestene på reisen og varslene om store ting; 66: M73: lasten, reisene og lassene; 65: M73: vannet i snøen; 64: SPEK-M72 fase 0: slektslinja og stedet; 63: v1.06: oppdrag og trinn; 62: v1.05: omveien hun kom; 61: M65: smia og kjøpmannens redskap; 60: M63: bygdestyreren og handelen med andre bygder
+constexpr uint32_t kSaveVersion = 71;  // M74: jorda og veksten per åker; 70: M72: naboene, flyttingen og hjelpen; 69: M73: driftekaren og skipsplanene; 68: M73: veien ut av dalen; 67: M73: hestene på reisen og varslene om store ting; 66: M73: lasten, reisene og lassene; 65: M73: vannet i snøen; 64: SPEK-M72 fase 0: slektslinja og stedet; 63: v1.06: oppdrag og trinn; 62: v1.05: omveien hun kom; 61: M65: smia og kjøpmannens redskap; 60: M63: bygdestyreren og handelen med andre bygder
 // 58: M59: slutten og katastrofen
 // 57: v0.97: statistikken med mange tall; v0.99: handelen og det som er laget
 // 38: M46 mål og scenario
@@ -140,6 +140,11 @@ void put_building(ByteWriter& w, const Building& b) {
     for (int k = 0; k < 3; ++k) { w.i32(b.refit_need[k]); w.i32(b.refit_got[k]); w.i32(b.refit_reserved[k]); }
     w.i32(b.refit_units); w.i32(b.refit_work); w.i32(b.refit_done); w.i32(b.refit_working);
     if (g_save_goods == kGoodCount) { put_goods(w, b.cargo_in); put_goods(w, b.cargo_out); }   // M73 (versjon 66)
+    if (g_save_goods == kGoodCount) {   // M74 (versjon 71)
+        w.f32(b.soil); w.u8(b.crop); w.u8(b.crop_plan); w.u8(b.crop_last);
+        w.i32(b.crop_years); w.i32(b.crop_year); w.i32(b.harvested); w.u8(b.soil_told ? 1 : 0);
+        w.u8(static_cast<uint8_t>(b.stack_good));
+    }
 }
 Building get_building(ByteReader& r) {
     Building b;
@@ -748,6 +753,14 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
                 if (b.refit_need[k] < 0 || b.refit_got[k] < 0 || b.refit_reserved[k] < 0) br.fail();
         }
         if (version >= 66) { b.cargo_in = get_goods(br); b.cargo_out = get_goods(br); }   // M73
+        if (version >= 71) {   // M74
+            b.soil = br.f32(); b.crop = br.u8(); b.crop_plan = br.u8(); b.crop_last = br.u8();
+            b.crop_years = br.i32(); b.crop_year = br.i32(); b.harvested = br.i32(); b.soil_told = br.u8() != 0;
+            const uint8_t sg = br.u8();
+            if (!(b.soil >= 0.f && b.soil <= 1.f) || b.crop > kCropFallow || b.crop_plan > kCropOwn ||
+                (b.crop_last > kCropFallow && b.crop_last != 255) || b.harvested < 0 || sg >= kGoodCount) br.fail();
+            else b.stack_good = static_cast<Good>(sg);
+        }
         return b;
     }, 64);
     s->ground_ = get_map<int, int>(r);
@@ -1205,6 +1218,12 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     if (version < 22)   // M31: eldre lagringer har typens vare inne
         for (Building& b : s->buildings_)
             if (b.type >= 0 && b.type < static_cast<int>(s->types_.size())) b.mill_in_good = s->types_[b.type].mill_in;
+    if (version < 71)   // M74: åkrene beholder veksten sin, og jorda er uthvilt
+        for (Building& b : s->buildings_)
+            if (b.type >= 0 && b.type < static_cast<int>(s->types_.size()) && s->types_[b.type].field) {
+                b.crop = crop_of_good(s->types_[b.type].field_crop);
+                b.stack_good = s->types_[b.type].crop_good();
+            }
     if (version < 61)   // M65
         for (Building& b : s->buildings_)
             if (b.type >= 0 && b.type < static_cast<int>(s->types_.size())) b.mill_out_good = s->types_[b.type].mill_out;

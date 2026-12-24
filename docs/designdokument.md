@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v1.10
+# Song Of The Soil – Designdokument v1.11
 
 *Sist oppdatert: 24. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -485,8 +485,10 @@ Kodes i denne rekkefølgen: M73, M72, M74, M75, M76, M77. Spesifikasjoner: `docs
       temperaturen, og regn på snø tar dybde i tillegg. *(Ferdig, fase 0.)*
     - **Slede (ønske fra Trygve):** fra 20 cm snø erstatter slede både vogn og kjerrevei. Hesten holder full fart til 1 m snø, så synker
       farten jevnt til 0 ved 2 m.
-65. **M74 – Jord som slites (planlagt, v1.11).** Åkeren blir sliten av samme vekst år etter år, og hviler seg med brakk, vekstskifte
-    og gjødsel. Spilleren velger vekst per åker, eller lar bygda skifte selv.
+65. **M74 – Jord som slites (ferdig, v1.11).** Åkeren blir sliten av samme vekst år etter år, og hviler seg med brakk, vekstskifte
+    og gjødsel. Spilleren velger vekst per åker, eller lar bygda skifte selv. Grunnen: den beste åkeren var den beste for alltid, og
+    gjødselen gjaldt bare ett år (pilar 1 og 2). «Rotate» legger høyst en tredel av åkrene brakk om gangen og gir høyst halvparten av dem
+    samme matvekst, ellers ville alle åkrene hvilt samme år. Lagringsformat 71.
 66. **M75 – Vennskap og uvennskap (planlagt, v1.12).** Folk blir venner av å arbeide og bo sammen, og uvenner av ting som har
     hendt: arvestrid, brann, krangel. Det påvirker humør og hvem som gifter seg, og kan forsones.
 67. **M76 – Saker på tinget (planlagt, v1.13).** Én sak i året når det er grunn til det: arvestrid, beiterett, farsott, fattigfolk.
@@ -590,6 +592,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.78:** M48 tørrfisk og hjell: fisk som henger på kartet (brunere jo tørrere), linjene i byggvinduet, varen tørrfisk med eget ikon, hendelsen «fisken råtnet», lagringsformat 40.
 - **v0.79:** M49 kolmile og tjære: mila og tjærebrenneriet på kartet (røyk når de brenner, rødt glimt når mila står uten tilsyn), ikoner for kull og tjære, kullet i blesterovnens byggvindu, hendelsen «mila brant til aske», lagringsformat 41.
 - **v0.86:** Fra spilletest: ombygging – byggevalg kan legges til et ferdig bygg (tak over lageret, steingjerde rundt åkeren, ysteri i fjøset …). Bygget er i bruk mens folk bærer materialene og arbeider; kan avlyses, og det som er levert, går til lager igjen. Lagringsformat 47.
+- **v1.11:** M74 jord som slites: åkerjorda blir trøtt av samme vekst, og hviler seg med brakk, vekstskifte og gjødsel. Vekst velges per åker, eller «Rotate».
 - **v1.10:** M72 slekt og nabohjelp: folk flytter og gifter seg mellom bygdene, og bygder i nød ber naboene om mat, ved eller tak over hodet.
 - **v1.09.1:** Rapportvinduet (ønske fra Trygve): Ctrl+B åpner et vindu overalt i spillet, der spilleren skriver ned en feil eller en idé mens spillet står stille.
   Rapporten blir en mappe på maskinen (`user://reports/`) med teksten, fakta om spillet, et bilde av skjermen og en kopi av bygda. Ingenting sendes over nettet.
