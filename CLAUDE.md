@@ -103,6 +103,7 @@ game/          Godot-prosjektet (åpne game/project.godot)
                  spirit_test.gd – ånden og kameraet ved dødsfall (M71), headless (`-- --out=<mappe>` i vindu)
                  shop_test.gd – kjøpmannens redskap og smia (M65), headless (`-- --out=<mappe>` i vindu, `-- --old=<fil>` laster en v1.03-lagring)
                  stage_check.gd – hvor lang tid trinnene tar fra dag én (`-- --seeds=42,7 --years=20`)
+                 snow_check.gd – snødybde per region over noen år
                  village_check.gd – styrersjekken: alle bygdene i 12 år (`-- --seeds=42,7,2026 --count=8 --years=12`)
 prototype/     mapgen.py – Python-referanse for kartgeneratoren (fasit for formlene)
 tools/
@@ -222,6 +223,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M70 (kai): ferdig – dampskipet legger til ved kaia, kommer oftere og tar mer; styreren bygger smie, gjestgiveri og kai (v1.07).
 - M71 (ånden): ferdig – en ånd i svart røyk stiger opp fra den som dør, og kameraet glir dit; bare Godot-laget (v1.08).
 - Fase 0 i `docs/SPEK-M72.md` (tre feil): ferdig – slekt kjennes igjen i datterbygder, skipet tar all mat, trassige virker. Balansen på v1.08 er målt (`docs/STATUS.md`).
+- M73 fase 0 (snødybde etter nedbør): ferdig. Fase A–E gjenstår.
 - **Neste (planlagt, i denne rekkefølgen):** M73 frakt, snødybde og slede (`docs/SPEK-M73-M77.md`),
   M72 slekt og nabohjelp, M74 jord, M75 vennskap, M76 saker på tinget, M77 slektens vei videre.
 - Status for kartarbeidet: `docs/STATUS.md`.
@@ -765,7 +767,9 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   i `user://innstillinger.cfg`), `spirit.gdshader` (`t` 0–1). Ikke for savnede eller bygder i bakgrunnen (`_in_background`).
   SPEK-M72 fase 0: `Person::uid/kin/came_from/moved_to/line_place` (fylles av `carry_kin` i `send_settlers`), `place_` (`set_place`, y × verdensbredde + x,
   settes i `valley_view._begin` og `OtherVillages`), `kin_id(id)`, `lineage(id)`; bruk alltid `Settlement::close_kin`, aldri indeksene alene. `kShipGoods` skal ha
-  all mat (`test_ship_food`). Trassig: `heeds_high(id)` og ingen `sad_skip`. Lagringsformat 64. Sammendrag av styrersjekken: `python tools/balance_sum.py <logger>`.
+  all mat (`test_ship_food`). Trassig: `heeds_high(id)` og ingen `sad_skip`. Lagringsformat 64.
+  M73 fase 0: `swe_` (snøens vann i mm, lagres, hashes) ved siden av `snow_cm_`; `precip_mm()` (fast hash per dag, ingen RNG), `snow_day(mm)`
+  (snøfall, regn, smelting, setning), `new_snow_cm()`. Extension: `get_weather()` har `precip_mm`, `new_snow_cm`. Lagringsformat 65. Sammendrag av styrersjekken: `python tools/balance_sum.py <logger>`.
   Alle tester: `sh tools/test_all.sh [--quick] [--no-build]` (kjernen, 26 Godot-tester, balansesjekken; exit 1 ved feil).
   Balansebot: `--save=<mappe>` (lagring per bygd, `<seed>_<sted>.bin`), `--trace=<år>` (tall hver 20. dag), `--campstore=1`.
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller

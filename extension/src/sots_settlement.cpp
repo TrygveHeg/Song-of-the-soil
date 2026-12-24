@@ -792,6 +792,8 @@ Dictionary SotsSettlement::get_weather() const {
     d["rain_chance"] = chance;
     d["temperature"] = ready() ? sim_->temperature() : 0.f;   // v0.56: °C ved bygda
     d["snow_cm"] = ready() ? sim_->snow_cm() : 0.f;           // v0.56: snødekket
+    d["precip_mm"] = ready() ? sim_->precip_mm() : 0.f;        // M73
+    d["new_snow_cm"] = ready() ? sim_->new_snow_cm() : 0.f;
     d["ice"] = ready() && sim_->ice();                          // M57: is på innsjøer og små elver
     d["ice_unsafe"] = ready() && sim_->ice_unsafe();
     d["ice_days"] = ready() ? sim_->ice_days() : 0;

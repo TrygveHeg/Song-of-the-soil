@@ -363,13 +363,17 @@ static func weather_text(wx: Dictionary) -> String:
 	var now := w.capitalize()
 	if w == "dry":
 		now += " (%d %s)" % [wx["dry_streak"], "day" if wx["dry_streak"] == 1 else "days"]
+	elif float(wx.get("precip_mm", 0.0)) >= 0.5:   # M73
+		now += ", %d mm" % roundi(wx["precip_mm"])
+		if float(wx.get("new_snow_cm", 0.0)) >= 0.5:
+			now += " (+%d cm)" % roundi(wx["new_snow_cm"])
 	var pct: Array[String] = []
 	for c in wx["rain_chance"]:
 		pct.append("%d %%" % roundi(float(c) * 100.0))
 	now += ", %+.0f °C" % float(wx.get("temperature", 0.0))   # v0.56
 	var snow := float(wx.get("snow_cm", 0.0))
 	if snow >= 1.0:
-		now += ", snow %d cm" % roundi(snow)
+		now += ", snow depth %d cm" % roundi(snow)
 	if wx.get("ice", false):   # M57: vintervei
 		now += ", ice unsafe" if wx.get("ice_unsafe", false) else ", safe ice"
 	if wx.get("sled", false):

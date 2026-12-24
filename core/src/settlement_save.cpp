@@ -12,7 +12,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 64;  // SPEK-M72 fase 0: slektslinja og stedet; 63: v1.06: oppdrag og trinn; 62: v1.05: omveien hun kom; 61: M65: smia og kjøpmannens redskap; 60: M63: bygdestyreren og handelen med andre bygder
+constexpr uint32_t kSaveVersion = 65;  // M73: vannet i snøen; 64: SPEK-M72 fase 0: slektslinja og stedet; 63: v1.06: oppdrag og trinn; 62: v1.05: omveien hun kom; 61: M65: smia og kjøpmannens redskap; 60: M63: bygdestyreren og handelen med andre bygder
 // 58: M59: slutten og katastrofen
 // 57: v0.97: statistikken med mange tall; v0.99: handelen og det som er laget
 // 38: M46 mål og scenario
@@ -448,6 +448,7 @@ std::vector<uint8_t> Settlement::save(uint32_t as_version) const {
         w.i32(next_order_); w.i32(orders_done_); w.u8(rank_); w.i32(inn_guests_year_); w.i32(inn_news_until_);
         w.u64(order_rng_.raw_state()); w.u64(order_rng_.raw_inc());
         w.i32(place_);   // versjon 64
+        w.f32(swe_);     // M73 (versjon 65)
         w.u8(steward_); w.u8(steward_profile_);   // M63 (versjon 60)
         w.u32(static_cast<uint32_t>(steward_failed_.size()));
         for (int d : steward_failed_) w.i32(d);
@@ -710,6 +711,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     if (version >= 23) {   // v0.56: snødekke
         s->snow_cm_ = r.f32();
         if (!(s->snow_cm_ >= 0.f && s->snow_cm_ < 1e5f)) r.fail();
+        s->swe_ = 2.5f * s->snow_cm_;   // M73: eldre lagringer; versjon 65 har tallet lenger ned
     }
     if (version >= 24) {   // M32: mutasjonenes generator (eldre lagringer beholder den fra seed)
         const uint64_t gs = r.u64(), gi2 = r.u64();
@@ -857,6 +859,10 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
         const uint64_t os = r.u64(), oi = r.u64();
         s->order_rng_.set_raw(os, oi);
         if (version >= 64) s->place_ = r.i32();
+        if (version >= 65) {   // M73
+            s->swe_ = r.f32();
+            if (!(s->swe_ >= 0.f && s->swe_ < 1e6f)) r.fail();
+        }
     }
     if (version >= 60) {   // M63
         s->steward_ = r.u8(); s->steward_profile_ = r.u8();

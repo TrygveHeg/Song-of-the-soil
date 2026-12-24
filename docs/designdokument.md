@@ -224,7 +224,8 @@ Et **kompakt, oppdiktet kontinent** inspirert av norske landskap, ikke en kopi a
   kort varsel (noen dager fram, usikker som i virkeligheten).
 - Været påvirker først og fremst høyonna. Senere kan det styre andre ting (vekst, ras, flom, fiske).
 - **Temperatur og snødekke (v0.56, fra spilletest):** Hver dag har en temperatur ved bygda, fra dalens klima
-  (vinter- og sommertemperatur) med variasjon fra dag til dag. Nedbør faller som snø når det er kuldegrader,
+  (vinter- og sommertemperatur) med variasjon fra dag til dag. Fra M73 regnes nedbøren i millimeter, og snødybden
+  følger mengden: 1 mm gir 1–2 cm etter kulden. Regn på snø tar dybde i tillegg. Nedbør faller som snø når det er kuldegrader,
   ellers som regn. Snøen blir liggende på bakken og smelter bare på dager med plussgrader, fortere jo varmere
   det er og når det regner på snøen. Mye snø tar derfor lang tid å smelte. Snøen vises på kartet (mer i høyden),
   og værfeltet viser temperatur og snødybde. Åkrene kan ikke sås før snøen er borte.
@@ -479,7 +480,7 @@ Kodes i denne rekkefølgen: M73, M72, M74, M75, M76, M77. Spesifikasjoner: `docs
     vil ha realisme, og veiene, vogna og kaia får en virkelig oppgave. Målt på seks kart har bare 6 av 48 startsteder landevei
     helt fram til et tettsted i dag, og det mangler 5 km i median. Derfor hører veien ut av dalen med.
     - **Snødybde (ønske fra Trygve):** snøen regnes av millimeter nedbør på kuldegrader (1 mm gir 1–2 cm etter kulden), smelter etter
-      temperaturen, og regn på snø tar dybde i tillegg.
+      temperaturen, og regn på snø tar dybde i tillegg. *(Ferdig, fase 0.)*
     - **Slede (ønske fra Trygve):** fra 20 cm snø erstatter slede både vogn og kjerrevei. Hesten holder full fart til 1 m snø, så synker
       farten jevnt til 0 ved 2 m.
 65. **M74 – Jord som slites (planlagt, v1.11).** Åkeren blir sliten av samme vekst år etter år, og hviler seg med brakk, vekstskifte
@@ -496,6 +497,7 @@ Kodes i denne rekkefølgen: M73, M72, M74, M75, M76, M77. Spesifikasjoner: `docs
 Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før** de kodes, sammen med en kort begrunnelse. Nye ideer går til listen over parkerte ting, ikke rett inn i koden.
 
 ### Endringslogg
+- **M73 fase 0 (ønske fra Trygve):** snødybden regnes av millimeter nedbør, med snøens vann som eget tall. Lagringsformat 65.
 - **Plan 24. desember 2026:** M72–M77 lagt inn som planlagt (punkt 63–68). M73 frakt er et ønske fra Trygve og kodes først.
 - **v1.05 (ønske fra Trygve):** handelen mellom bygdene kommer i gang, og folketallet er målt og rettet over 35 år (punkt 56). Lagringsformat 62.
 - **v1.04 (M65, ønske fra Trygve):** kjøpmannen i tettstedet selger redskap bygda ikke kan lage (hesterive, stålplog, treskeverk ved siden av slåmaskin, glass og ovn), og smia lager håndverktøy og hestesko. Grunnen: penger, hester og veier trengte noe å brukes til, og smia var bare en passiv bonus.

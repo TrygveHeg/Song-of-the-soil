@@ -27,10 +27,7 @@ void Settlement::weather_day() {
     // v0.56: snø når det er kuldegrader, ellers regn (før: snø hele vinteren)
     const float temp = temperature();
     weather_ = is_forced ? forced : !w ? Weather::Dry : temp <= p_.snow_temp ? Weather::Snow : Weather::Rain;
-    // Snødekket: snøen legger seg, og smelter bare på plussgrader (regn på snøen tærer også)
-    if (weather_ == Weather::Snow) snow_cm_ += p_.snow_per_day;
-    if (temp > 0) snow_cm_ -= p_.melt_per_degree * temp + (weather_ == Weather::Rain ? p_.rain_melt : 0.f);
-    snow_cm_ = std::max(0.f, snow_cm_);
+    snow_day(!w ? 0.f : is_forced ? mean_precip_mm() : precip_mm());
     if (w) {
         ++wet_streak_;
         dry_streak_ = 0;
@@ -64,6 +61,47 @@ float Settlement::temperature(int days_ahead) const {
     const float b = hash01(key ^ static_cast<uint64_t>(knot + 1) * 0x632BE59BD9B4E019ull);
     const float daily = hash01(key * 31 ^ static_cast<uint64_t>(day) * 0x8CB92BA72F3D8DD7ull);
     return season + ((a + (b - a) * s) * 2 - 1) * p_.temp_noise + (daily * 2 - 1) * p_.temp_noise_daily;
+}
+
+// ---- M73 fase 0: nedbør i mm og snødybde ------------------------------------------------
+float Settlement::mean_precip_mm() const {
+    const float w = wetness_;
+    const float year = p_.precip_mm_base + p_.precip_mm_linear * w + p_.precip_mm_square * w * w;
+    return year / 365.f / std::max(0.01f, base_chance(p_, w));
+}
+
+// Mange små og noen store nedbørsdager. Fast hash av stedet og dagen, så ingen tilfeldig trekning legges til
+float Settlement::precip_mm() const {
+    if (!wet()) return 0;
+    const uint64_t key = static_cast<uint64_t>(ox_) * 73856093ull ^ static_cast<uint64_t>(oy_) * 19349663ull;
+    const uint64_t day = static_cast<uint64_t>(tick_ / kTicksPerYear * 365 + day_of_year());
+    const float u = hash01(key * 17 ^ day * 0xA24BAED4963EE407ull);
+    return mean_precip_mm() * std::min(p_.precip_max_factor, -std::log(1.f - u));
+}
+
+static float cm_per_mm(const SettlementParams& p, float temp) {
+    return std::clamp(1.f - p.snow_cold_factor * temp, 1.f, p.snow_max_cm);
+}
+
+float Settlement::new_snow_cm() const { return weather_ == Weather::Snow ? precip_mm() * cm_per_mm(p_, temperature()) : 0.f; }
+
+void Settlement::snow_day(float mm) {
+    const float temp = temperature();
+    if (weather_ == Weather::Snow) {
+        swe_ += mm;
+        snow_cm_ += mm * cm_per_mm(p_, temp);
+    } else if (mm > 0) {
+        snow_cm_ = std::max(0.f, snow_cm_ - p_.rain_pack * mm);   // regnet klapper snøen sammen
+    }
+    if (temp > 0 && swe_ > 0) {
+        const float melt = std::min(swe_, p_.melt_mm_degree * temp + p_.melt_mm_rain * mm * temp);
+        snow_cm_ *= (swe_ - melt) / swe_;
+        swe_ -= melt;
+    }
+    const float packed = p_.snow_packed * swe_;
+    if (snow_cm_ > packed) snow_cm_ -= p_.snow_settle * (snow_cm_ - packed);
+    snow_cm_ = std::max(snow_cm_, 0.9f * packed);
+    if (swe_ < 0.5f) swe_ = snow_cm_ = 0;
 }
 
 // P(vått om k dager) = p + (i dag − p) × r^k, der «i dag» er 1 når det er vått og 0 når det er tørt

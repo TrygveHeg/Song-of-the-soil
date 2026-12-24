@@ -622,10 +622,16 @@ struct SettlementParams {
     // M10: vær – sjanse for nedbør p = rain_base + rain_per_precip × dalens snittnedbør; vedvarenhet r gir
     // P(vått | vått i går) = p + r(1 − p) og P(vått | tørt i går) = p(1 − r)
     float rain_base = 0.12f, rain_per_precip = 0.33f, rain_persist = 0.5f;
-    // v0.56 (spilletest): dagstemperatur ved bygda og snødekke i cm. Nedbør er snø når temperaturen er ≤ snow_temp.
-    // Snøen smelter bare på plussgrader: melt_per_degree cm per grad og dag, og rain_melt cm ekstra når det regner.
-    float temp_warmest_day = 100.f, temp_noise = 3.5f, temp_noise_daily = 1.2f, snow_temp = 0.5f;
-    float snow_per_day = 2.5f, melt_per_degree = 2.f, rain_melt = 3.f;   // snøen setter seg: lite per dag
+    // v0.56 (spilletest): dagstemperatur ved bygda. Nedbør er snø når temperaturen er ≤ snow_temp.
+    float temp_warmest_day = 100.f, temp_noise = 3.5f, temp_noise_daily = 1.2f, snow_temp = 0.f;
+    // M73 fase 0: snøen regnes i to tall, vannet i den (mm) og dybden (cm). Årsnedbøren i mm er precip_mm_base + precip_mm_linear·w +
+    // precip_mm_square·w² (w = wetness); snø er 1 cm per mm ved 0 °C, og lettere jo kaldere det er.
+    float precip_mm_base = 300.f, precip_mm_linear = 300.f, precip_mm_square = 2900.f;
+    float precip_max_factor = 4.f;                     // den våteste dagen, ganger snittet av de våte dagene
+    float snow_cold_factor = 0.05f, snow_max_cm = 2.f; // cm per mm: 1 + snow_cold_factor per kuldegrad, høyst snow_max_cm
+    float rain_pack = 0.2f;                            // cm dybde regnet klapper sammen per mm
+    float melt_mm_degree = 4.5f, melt_mm_rain = 0.0125f;   // smeltevann per plussgrad og dag, og per mm regn og plussgrad
+    float snow_settle = 0.05f, snow_packed = 0.25f;    // setter seg mot tettpakket (cm per mm vann)
     // M10: nytt gras henges ikke på ei hesje som er så tørr (og har gras)
     float dry_mix_max = 0.3f;
     // M10: tørking (tørr dag +1/dry_days, våt dag −rain_setback; klar ved tørrhet 1 og dry_last_days tørre dager),
@@ -1198,7 +1204,7 @@ public:
     double look_age(int id) const;
     std::string describe_look(int id) const;           // på engelsk: hva som skiller personen fra bygda, og slektslikhet
     void debug_set_ice(bool on, int days);             // bare for tester: islegging (days = dager isen har ligget)
-    void debug_set_snow(float cm) { snow_cm_ = cm; }   // bare for tester
+    void debug_set_snow(float cm) { snow_cm_ = cm; swe_ = 2.5f * cm; }   // bare for tester
     int debug_region_at(float x, float y) const { return region_at(x, y); }   // bare for tester
     bool haymaking_done() const;
     std::pair<int, int> bonfire_spot() const;
@@ -1252,6 +1258,9 @@ public:
     Weather weather() const { return weather_; }
     bool wet() const { return weather_ != Weather::Dry; }
     float temperature(int days_ahead = 0) const;       // v0.56: °C ved bygda i dag (eller om noen dager)
+    float snow_water() const { return swe_; }         // M73: vannet i snøen, mm
+    float precip_mm() const;                          // M73: dagens nedbør i mm (0 når det er tørt)
+    float new_snow_cm() const;                        // M73: dagens snøfall i cm
     float snow_cm() const { return snow_cm_; }        // v0.56: snødybde på bakken ved bygda
     int dry_streak() const { return dry_streak_; }    // tørre dager i strekk, dagens med
     int wet_streak() const { return wet_streak_; }
@@ -1769,6 +1778,9 @@ private:
     Weather weather_ = Weather::Dry;
     int dry_streak_ = 1, wet_streak_ = 0;
     float wetness_ = 0;
+    float mean_precip_mm() const;                     // M73: snittet av en våt dag
+    void snow_day(float mm);
+    float swe_ = 0;       // M73: vannet i snøen, mm (lagres, hashes)
     float snow_cm_ = 0;   // v0.56: snødekke (lagres, hashes)
     std::deque<Weather> forced_weather_;   // bare for tester, lagres ikke
     Grid<uint8_t> objects_;

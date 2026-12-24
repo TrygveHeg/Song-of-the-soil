@@ -324,6 +324,13 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 | 7 | 8 av 8 | 470 / 671 / 717 / 673 / 653 | 9 / 48 | 59 461 | 8 | 8 av 8 |
 | 2026 | 8 av 8 | 502 / 707 / 731 / 625 / 665 | 6 / 37 | 51 555 | 8 | 8 av 8 |
 
+## M73 fase 0: snødybde etter nedbør (24. desember 2026)
+- Snøen har to tall: vannet i den (`swe_`, mm) og dybden. Nedbøren regnes i millimeter. Lagringsformat 65.
+- `snow_check.gd` måler snøen per region. Flatbygdene og nordkysten stemmer med tabellen i `docs/SPEK-M73-M77.md` (største dybde 137 og
+  121 cm i median).
+- **Målt over 35 år** (samme sjekk som under): 24 av 24 lever, 1976 folk (1993 før), sult 75 (52), kulde 130 (122), inntekt 148 118
+  (152 991), 23 markedsbygder (22), alle handlet innen år 5. Seed 42 står for det meste av økningen i sult.
+
 ## Ånden når noen dør (M71, v1.08)
 - `death_spirits.gd` og `spirit.gdshader`: en ånd i svart røyk over den døde, og kameraet glir dit. Av og på i pausemenyen
   («Move the camera to deaths»). Bare visning; lagringsformatet er uendret (63). Test: `spirit_test.gd`.

@@ -3729,11 +3729,11 @@ static double wet_share(float precip) {
     int wet = 0, n = 0;
     bool melt_ok = true;
     for (int i = 0; i < 3 * 365; ++i) {
-        const float before = s.snow_cm();
+        const float before = s.snow_water();
         next_day(s);
         ++n;
         const float t = s.temperature();
-        if (s.snow_cm() < before) melt_ok = melt_ok && t > 0;
+        if (s.snow_water() < before) melt_ok = melt_ok && t > 0;
         if (!s.wet()) { CHECK(s.weather() == Weather::Dry); continue; }
         ++wet;
         CHECK(s.weather() == (t <= p.snow_temp ? Weather::Snow : Weather::Rain));
@@ -3743,6 +3743,65 @@ static double wet_share(float precip) {
 }
 
 // v0.56: snøen legger seg om vinteren og ligger til den smelter på plussgrader; mer snø smelter senere
+// M73 fase 0: millimeter nedbør, smelting og regn på snø
+static void test_snow_depth() {
+    PeopleData d = test_people_data();
+    std::shared_ptr<const Valley> vp;
+    auto make = [&](float winter, float summer) {   // samme temperatur hele året, uten støy
+        Valley v = make_test_valley(160, 160);
+        v.t_winter = GridF(160, 160, winter);
+        v.t_summer = GridF(160, 160, summer);
+        v.precip = GridF(160, 160, 0.4f);
+        SettlementParams p = calm_params(4);
+        p.hunger_days = 100000;
+        p.temp_noise = p.temp_noise_daily = 0;
+        vp = share(v);
+        auto s = std::make_unique<Settlement>(vp, d, default_building_types(), 61, p);
+        CHECK(s->start(80, 80));
+        return s;
+    };
+    auto force = [](Settlement& s, Weather w) { s.debug_set_weather(w); next_day(s); };
+    // 1 cm per mm ved 0 °C, 1,5 ved −10 og 2 ved −20 og kaldere (før setningen: 5 % av det over tettpakket)
+    const float w = 0.4f, mm = (300 + 300 * w + 2900 * w * w) / 365.f / (0.12f + 0.33f * w);
+    for (auto [t, k] : {std::pair<float, float>{0.f, 1.f}, {-10.f, 1.5f}, {-20.f, 2.f}, {-35.f, 2.f}}) {
+        auto s = make(t, t);
+        s->debug_set_snow(0);
+        force(*s, Weather::Snow);
+        CHECK(std::fabs(s->snow_water() - mm) < 0.01f);
+        const float fresh = mm * k, settled = fresh - 0.05f * (fresh - 0.25f * mm);
+        CHECK(std::fabs(s->snow_cm() - settled) < 0.05f);
+    }
+    // Regn på snø tar mer enn samme temperatur uten regn, og regn ved plussgrader legger ingen snø
+    auto wet = make(3.f, 3.f), dry = make(3.f, 3.f);
+    for (Settlement* s : {wet.get(), dry.get()}) s->debug_set_snow(60);
+    force(*wet, Weather::Rain);
+    force(*dry, Weather::Dry);
+    CHECK(wet->snow_cm() < dry->snow_cm() - 1 && wet->snow_water() < dry->snow_water() && dry->snow_cm() < 60);
+    for (int i = 0; i < 60; ++i) {
+        force(*wet, Weather::Rain);
+        CHECK(wet->snow_cm() >= 0 && wet->snow_water() >= 0);
+    }
+    CHECK(wet->snow_cm() == 0 && wet->snow_water() == 0);
+    // Årsnedbøren stemmer omtrent, og nedbøren er 0 på tørre dager
+    auto y = make(-8.f, 15.f);
+    double sum = 0;
+    for (int i = 0; i < 365 * 12; ++i) {
+        next_day(*y);
+        CHECK(y->wet() == (y->precip_mm() > 0) || y->precip_mm() == 0);
+        sum += y->precip_mm();
+    }
+    const double year = sum / 12, want = 300 + 300 * w + 2900 * w * w;
+    std::printf("nedbør: %.0f mm i året (ventet %.0f)\n", year, want);
+    CHECK(std::fabs(year - want) < 0.15 * want);
+    // Lagring midt i vinteren
+    y->debug_set_snow(80);
+    next_day(*y);
+    const auto bytes = y->save();
+    std::string err;
+    auto l = Settlement::load(vp, d, default_building_types(), y->params(), bytes.data(), bytes.size(), &err);
+    CHECK(l && l->state_hash() == y->state_hash() && l->snow_water() == y->snow_water());
+}
+
 static void test_snow_cover() {
     PeopleData d = test_people_data();
     auto run = [&](float per_day, float* max_cm, int* melt_day) {
@@ -3751,7 +3810,7 @@ static void test_snow_cover() {
         v.precip = GridF(160, 160, 1.5f);
         SettlementParams p = calm_params(4);
         p.hunger_days = 100000;
-        p.snow_per_day = per_day;
+        p.precip_mm_base *= per_day; p.precip_mm_linear *= per_day; p.precip_mm_square *= per_day;
         Settlement s(share(v), d, default_building_types(), 61, p);
         CHECK(s.start(80, 80));
         *max_cm = 0;
@@ -3761,12 +3820,12 @@ static void test_snow_cover() {
             *max_cm = std::max(*max_cm, s.snow_cm());
             if (i > 365 && *melt_day < 0 && s.snow_cm() <= 0) *melt_day = s.day_of_year();
         }
-        std::printf("snø %.0f cm per snødag: mest %.0f cm, borte dag %d i år 2\n", per_day, *max_cm, *melt_day);
+        std::printf("snø med %.1f ganger nedbøren: mest %.0f cm, borte dag %d i år 2\n", per_day, *max_cm, *melt_day);
     };
     float max_a, max_b;
     int melt_a, melt_b;
-    run(2.5f, &max_a, &melt_a);
-    run(6.f, &max_b, &melt_b);
+    run(0.3f, &max_a, &melt_a);
+    run(0.6f, &max_b, &melt_b);
     CHECK(max_a > 30 && max_b > max_a && melt_a > 0 && melt_b > melt_a);
 }
 
@@ -11428,6 +11487,7 @@ int main() {
     test_save_barn_roundtrip();
     test_weather_share();
     test_snow_cover();
+    test_snow_depth();
     test_weather_persist();
     test_weather_forecast();
     test_weather_independent();
