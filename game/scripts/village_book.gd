@@ -44,6 +44,12 @@ const K_ORDER := 73      # M66
 const K_RANK := 75       # M67
 const K_ROAD_OUT := 79   # M73
 const K_FAIR := 76
+const K_MARRIED_IN := 81    # M72
+const K_MARRIED_OUT := 82
+const K_NEIGHBOURS_CAME := 83
+const K_LEFT := 84
+const K_HELP_GIVEN := 86
+const K_HELP_CAME := 87
 const RANKS := ["a new settlement", "a hamlet", "a village", "a parish", "a market village"]
 const DISASTER_NAMES := ["the Great Sickness", "the Great Flood", "the Great Slide", "the Years Without Summer", "the Great Fire"]
 const DISASTERS := [K_DISASTER, K_SPRING_FLOOD, K_RAIN_FLOOD, K_AVALANCHE, K_SURGE, K_LANDSLIDE, K_ROCKFALL, K_BURNED, K_EPIDEMIC, K_EPIDEMIC_END,
@@ -120,7 +126,9 @@ static func _years_text(p: Dictionary) -> String:
 	if p["dead"]:
 		return "%s, died year %d" % [born, p["died_year"]]
 	if p["moved"]:
-		return "%s, moved away" % born
+		return "%s, moved %s" % [born, "to " + String(p["moved_to"]) if p.get("moved_to", "") != "" else "away"]
+	if p.get("came_from", "") != "":   # M72
+		return "%s, came from %s" % [born, p["came_from"]]
 	return born
 
 
@@ -203,6 +211,11 @@ static func line(ctx: Dictionary, e: Dictionary) -> String:
 			return _pick(ctx, "road", e, {"count": a})
 		K_ROAD_OUT:
 			return _pick(ctx, "road_out", e, {"town": e.get("name", "town"), "km": b})
+		K_MARRIED_IN, K_MARRIED_OUT, K_NEIGHBOURS_CAME, K_LEFT:   # M72
+			var key: String = {K_MARRIED_IN: "married_in", K_MARRIED_OUT: "married_out", K_NEIGHBOURS_CAME: "neighbours_came", K_LEFT: "left_for_neighbour"}[int(e["kind"])]
+			return _pick(ctx, key, e, {"person": _name(ctx, a), "place": e.get("name", "another settlement"), "season": season})
+		K_HELP_GIVEN, K_HELP_CAME:
+			return _pick(ctx, "help_given" if int(e["kind"]) == K_HELP_GIVEN else "help_came", e, {"place": e.get("name", "another settlement"), "count": b, "season": season})
 		K_REMAINS:
 			return _pick(ctx, "remains", e, {"person": _name(ctx, a), "finder": _name(ctx, b)})
 		K_ORDER:

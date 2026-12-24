@@ -99,6 +99,7 @@ struct Person {
     int32_t came_from = -1;               // stedet hen sist flyttet fra
     int32_t moved_to = -1;                // stedet hen flyttet til (når death_cause = MovedAway)
     int32_t line_place = -1;              // stedet der hen er av grunnleggernes slekt (M59)
+    uint64_t promised_to = 0;             // M72: lovet bort til denne slekts-id-en i en annen bygd (0 = ingen)
 };
 
 struct Household {
@@ -107,6 +108,7 @@ struct Household {
     int home_x = 0, home_y = 0;
     int unhappy_days = 0;   // M16: dager i strekk med trist snitthumør
     int64_t burned_until = -1;   // M47: huset brant – sorg over huset til dette ticket
+    bool leaving = false;        // M72: misfornøyd og på vei til en nabobygd (mingle finner stedet)
 };
 
 struct Founders { std::vector<Person> people; std::vector<Household> households; };

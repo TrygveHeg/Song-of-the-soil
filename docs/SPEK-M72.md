@@ -22,6 +22,13 @@ kommer ikke fram i samme øyeblikk.
 **Rekkefølge:** fase 0 (feil), 1 (slektslinje), 2 (flytting), 3 (giftermål), 4 (nabohjelp), 5 (grensesnitt).
 Hver fase kan committes for seg med grønne tester. Lagringsformatet økes én gang, i fase 1.
 
+> **Ferdig 24. desember 2026 (v1.10, lagringsformat 70).** Avvik fra teksten under:
+> - `kin_marry` er 0,02 i stedet for 0,06, som ga 10–15 giftermål på tvers per bygd og tiår. Nå er det 5–8.
+> - De som drar, går selv til dalkanten (`JobKind::Depart`) og har seks dager på seg.
+> - Uten vei eller sjø mellom bygdene koster reisen 1,6 × (`kin_own_cost`).
+> - Hendelse 89 `HelpRefused` er ny, så numrene i M74–M77 er flyttet ett opp.
+> - PC-styrte bygder kom aldri i nød på 35 år, så hjelp mellom dem er bare sett i testene.
+
 ---
 
 ## Fase 0 – Tre feil som rettes først

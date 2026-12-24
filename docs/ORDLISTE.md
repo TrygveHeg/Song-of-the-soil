@@ -26,6 +26,10 @@ Personnavn og patronymer (Olavsson, Olavsdotter) er norske.
 | bygd | settlement |
 | datterbygd / morbygd | daughter settlement / mother settlement |
 | dal, nabodal | valley, neighbouring valley |
+| nabohjelp (M72) | help from neighbours |
+| flyktninger (M72) | refugees (vises som «people from …») |
+| naboforhold (M72) | goodwill (vises i ord: «They think well of you.») |
+| hjembygd / datterbygd som nabo (M72) | your home settlement / your daughter settlement |
 | kontinentkart / dalkart | continent map / valley map |
 | Fjordlandet / Flatbygdene / Nordkysten | Fjordland / Lowlands / North Coast |
 | nabolandet | the neighbouring land |

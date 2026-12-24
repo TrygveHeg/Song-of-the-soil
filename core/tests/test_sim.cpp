@@ -11836,7 +11836,381 @@ static void test_m63_village_trade() {
     CHECK(s.trade_partner(false) == -1);
 }
 
-int main() {
+// ---- M72: slekt og nabohjelp ----
+
+static SettlementParams kin_params(int count) {
+    SettlementParams p = calm_params(count);
+    p.start_goods = {60, 40, 900};
+    p.kin_move = 0.f;
+    p.kin_marry = 0.f;
+    p.arrive_per_day = 0.f;   // ingen fremmede: da kan folk telles
+    p.arrive_mood = 0.f;
+    p.old_age_base = 0.f;
+    return p;
+}
+static MingleParty kin_party(Settlement& s, int x, bool player, int other) {
+    MingleParty q;
+    q.s = &s;
+    q.x = x;
+    q.y = 100;
+    q.place = 100 * 320 + x;
+    q.town = player ? -1 : x;
+    q.name = player ? "Heim" : "Granbygd";
+    q.player = player;
+    q.neighbours = {100 * 320 + other};
+    s.set_place(q.place);
+    return q;
+}
+static void kin_days(std::vector<MingleParty>& ps, int days) {
+    for (int d = 0; d < days; ++d) {
+        for (MingleParty& q : ps) for (int64_t t = 0; t < q.s->ticks_per_day(); ++t) q.s->step();
+        if (d % 10 == 9) mingle(ps);
+    }
+}
+static int kin_living(const std::vector<MingleParty>& ps) {   // også dem som er på reise
+    int n = 0;
+    for (const MingleParty& q : ps) {
+        n += q.s->alive_count();
+        for (const Convoy& c : q.s->convoys()) n += static_cast<int>(c.people.people.size());
+    }
+    return n;
+}
+static std::vector<int> kin_family(const Settlement& s, size_t least) {   // en hel husstand med barn
+    for (const Household& h : s.households()) {
+        std::vector<int> ids;
+        bool kid = false;
+        for (int id : h.members) if (!s.people()[id].dead) { ids.push_back(id); kid = kid || s.people()[id].mother >= 0; }
+        if (kid && ids.size() >= least && s.can_move(ids)) return ids;
+    }
+    return {};
+}
+
+static void test_m72_take_out_in() {
+    PeopleData d = test_people_data();
+    const auto vp = share(make_test_valley(160, 160));
+    Settlement a(vp, d, default_building_types(), 5, kin_params(30)), b(vp, d, default_building_types(), 6, kin_params(20));
+    CHECK(a.start(80, 80) && b.start(60, 60));
+    a.set_place(1000);
+    b.set_place(2000);
+    for (int i = 0; i < 3000; ++i) a.step();   // ulik klokke
+    for (int i = 0; i < 200; ++i) b.step();
+    const std::vector<int> ids = kin_family(a, 3);
+    CHECK(!ids.empty());
+    if (ids.empty()) return;
+    a.debug_person(ids[0]).skills[0] = 77;
+    a.debug_person(ids[0]).marks = 1;
+    std::vector<Person> old;
+    std::vector<uint64_t> uid;
+    std::vector<double> age;
+    for (int id : ids) { old.push_back(a.people()[id]); uid.push_back(a.kin_id(id)); age.push_back(a.life_age(id)); }
+    std::vector<std::vector<bool>> kin;
+    for (int i : ids) { kin.emplace_back(); for (int j : ids) kin.back().push_back(a.close_kin(i, j)); }
+    const int before = a.alive_count() + b.alive_count();
+    MovingGroup g = a.take_out(ids, 2000);
+    CHECK(static_cast<int>(g.people.size()) + a.alive_count() + b.alive_count() == before);
+    const std::vector<int> in = b.take_in(std::move(g), -1);
+    CHECK(a.alive_count() + b.alive_count() == before && in.size() == ids.size());
+    std::vector<int> now(ids.size(), -1);
+    for (size_t i = 0; i < ids.size(); ++i)
+        for (int n : in) if (b.kin_id(n) == uid[i]) now[i] = n;
+    for (size_t i = 0; i < ids.size(); ++i) {
+        CHECK(now[i] >= 0);
+        if (now[i] < 0) return;
+        const Person& p = b.people()[now[i]];
+        CHECK(p.first_name == old[i].first_name && p.sex == old[i].sex && p.skills == old[i].skills && p.marks == old[i].marks);
+        CHECK(p.genome.genes == old[i].genome.genes && p.genome.looks == old[i].genome.looks);
+        CHECK(std::abs(b.life_age(now[i]) - age[i]) < 0.01);
+        CHECK(p.came_from == 1000 && a.people()[ids[i]].moved_to == 2000 && a.people()[ids[i]].dead);
+        for (size_t j = 0; j < ids.size(); ++j) CHECK(b.close_kin(now[i], now[j]) == kin[i][j]);
+    }
+    // Hjem igjen: samme slekts-id, og fortsatt av grunnleggernes slekt i den første bygda
+    for (int i = 0; i < 100; ++i) b.step();
+    CHECK(b.can_move(in));
+    const std::vector<int> back = a.take_in(b.take_out(in, 1000), -1);
+    CHECK(back.size() == ids.size() && a.alive_count() + b.alive_count() == before);
+    for (int id : back) {
+        CHECK(std::find(uid.begin(), uid.end(), a.kin_id(id)) != uid.end());
+        CHECK(a.people()[id].line_place == 1000);
+    }
+    for (int i = 0; i < 500; ++i) { a.step(); b.step(); }
+    CHECK(a.books_ok() && b.books_ok());
+    for (Settlement* s : {&a, &b}) {
+        const auto bytes = s->save();
+        std::string err;
+        auto l = Settlement::load(vp, d, default_building_types(), kin_params(30), bytes.data(), bytes.size(), &err);
+        CHECK(l && l->state_hash() == s->state_hash());
+    }
+}
+
+static void test_m72_cannot_move() {
+    PeopleData d = test_people_data();
+    Settlement a(share(make_test_valley(160, 160)), d, default_building_types(), 5, kin_params(30));
+    CHECK(a.start(80, 80));
+    const std::vector<int> ids = kin_family(a, 3);
+    CHECK(!ids.empty() && !a.can_move({}));
+    if (ids.empty()) return;
+    int kid = -1, father = -1, mother = -1;
+    for (int id : ids) if (a.people()[id].mother >= 0) { kid = id; mother = a.people()[id].mother; father = a.people()[id].father; }
+    a.debug_set_age(kid, 3);
+    std::vector<int> grown;
+    for (int id : ids) if (a.life_age(id) >= 14) grown.push_back(id);
+    CHECK(!a.can_move(grown));          // et lite barn blir ikke igjen alene
+    a.debug_person(mother).pregnant_until = a.tick() + 5000;
+    a.debug_person(mother).pregnancy_father = father;
+    CHECK(a.can_move(ids));
+    std::vector<int> no_father;
+    for (int id : ids) if (id != father) no_father.push_back(id);
+    CHECK(!a.can_move(no_father));
+    a.debug_person(mother).pregnant_until = -1;
+    CHECK(a.depart(ids, 2000, kMoveUnhappy, 5, -1) && !a.can_move(ids));   // allerede på vei
+}
+
+static void test_m72_marriage() {
+    PeopleData d = test_people_data();
+    const auto vp = share(make_test_valley(160, 160));
+    SettlementParams p = kin_params(30);
+    p.kin_marry = 1.f;
+    Settlement a(vp, d, default_building_types(), 5, p), b(vp, d, default_building_types(), 6, p);
+    CHECK(a.start(80, 80) && b.start(80, 80));
+    // Én ugift kvinne med et lite barn i a, én ugift mann i b
+    int w = -1, kid = -1, man = -1;
+    for (const Person& q : a.people()) if (q.mother >= 0) { kid = q.id; w = q.mother; }
+    for (const Person& q : b.people()) if (q.sex == Sex::Male && q.mother < 0) man = q.id;
+    CHECK(w >= 0 && man >= 0);
+    if (w < 0 || man < 0) return;
+    for (const Person& q : a.people()) if (q.id != w && q.id != kid && q.partner < 0) a.debug_set_age(q.id, 5);
+    for (const Person& q : b.people()) if (q.id != man && q.partner < 0) b.debug_set_age(q.id, 5);
+    a.kill(a.people()[w].partner, DeathCause::Hunger);
+    if (b.people()[man].partner >= 0) b.kill(b.people()[man].partner, DeathCause::Hunger);
+    a.debug_set_age(w, 30);
+    a.debug_set_age(kid, 5);
+    b.debug_set_age(man, 32);
+    std::vector<MingleParty> ps{kin_party(a, 100, true, 110), kin_party(b, 110, false, 100)};
+    const uint64_t wid = a.kin_id(w), kin = a.kin_id(kid);
+    const int total = kin_living(ps);
+    int out = 0, in = 0;
+    for (int k = 0; k < 6; ++k) {
+        kin_days(ps, 10);
+        CHECK(kin_living(ps) == total);
+        for (const Event& e : a.take_events()) out += e.kind == EventKind::MarriedOut;
+        for (const Event& e : b.take_events()) in += e.kind == EventKind::MarriedIn;
+    }
+    CHECK(out == 1 && in == 1);
+    int bride = -1, child = -1;
+    for (const Person& q : b.people()) { if (b.kin_id(q.id) == wid) bride = q.id; if (b.kin_id(q.id) == kin) child = q.id; }
+    CHECK(bride >= 0 && child >= 0);
+    if (bride < 0 || child < 0) return;
+    CHECK(b.people()[man].partner == bride && b.people()[bride].partner == man);
+    CHECK(b.people()[child].household == b.people()[bride].household && b.people()[man].household == b.people()[bride].household);
+    CHECK(b.people()[bride].promised_to == 0 && b.people()[man].promised_to == 0);
+    CHECK(a.neighbours().at(ps[1].place).goodwill > 4.f && a.books_ok() && b.books_ok());
+}
+
+static void test_m72_help() {
+    PeopleData d = test_people_data();
+    const auto vp = share(make_test_valley(160, 160));
+    SettlementParams rich = kin_params(20), poor = kin_params(20);
+    poor.start_goods = {60, 40, 0};
+    rich.hunger_days = poor.hunger_days = 30.f;
+    Settlement a(vp, d, default_building_types(), 5, rich), b(vp, d, default_building_types(), 6, poor);
+    CHECK(a.start(80, 80) && b.start(80, 80));
+    const int store = a.nearest_store(80, 80, Good::Grain, 1, false);
+    if (store >= 0) a.debug_add(store, Good::Grain, 4000);
+    std::vector<MingleParty> ps{kin_party(a, 100, true, 110), kin_party(b, 110, false, 100)};
+    CHECK(a.help_need() == 0 && b.help_need() == 1 && a.help_surplus(Good::Grain) > 100);
+    kin_days(ps, 10);
+    CHECK(a.asks().size() == 1);   // PC-bygda ber spilleren
+    if (a.asks().size() != 1) return;
+    const NeighbourAsk ask = a.asks()[0];
+    CHECK(ask.place == ps[1].place && ask.amount >= 5 && ask.kind == AskKind::Goods);
+    int64_t gone = 0;
+    a.command_answer_ask(ask.id, true);
+    int64_t left_at = -1, came_at = -1;
+    int came = 0;
+    for (int k = 0; k < 10; ++k) {
+        for (int day = 0; day < 10; ++day) {
+            kin_days(ps, 1);
+            if (left_at < 0 && !a.convoys().empty()) left_at = a.tick();
+        }
+        mingle(ps);
+        CHECK(a.books_ok() && b.books_ok());
+        for (const Event& e : b.take_events()) if (e.kind == EventKind::HelpCame) { came += e.b; if (came_at < 0) came_at = b.tick(); }
+        int64_t now = came;
+        for (const Convoy& c : a.convoys()) now += c.goods[gi(ask.good)];
+        CHECK(now >= gone && now <= ask.amount);   // ingenting blir borte underveis
+        gone = now;
+    }
+    CHECK(left_at >= 0 && came_at >= 0 && came == ask.amount);
+    CHECK(came_at - left_at >= (a.neighbours().at(ps[1].place).days - 1) * a.ticks_per_day());
+    CHECK(b.neighbours().at(ps[0].place).goodwill > 0.f);
+    std::printf("nabohjelp: %d av %d varer fram på %d dager\n", came, ask.amount, static_cast<int>((came_at - left_at) / a.ticks_per_day()));
+}
+
+static void test_m72_help_refused() {
+    PeopleData d = test_people_data();
+    const auto vp = share(make_test_valley(160, 160));
+    for (int round = 0; round < 3; ++round) {   // 0 nei til PC-bygda, 1 spilleren ber og får, 2 forholdet er for dårlig
+        SettlementParams rich = kin_params(20), poor = kin_params(20);
+        poor.start_goods = {60, 40, 0};
+    rich.hunger_days = poor.hunger_days = 30.f;
+        Settlement a(vp, d, default_building_types(), 5, rich), b(vp, d, default_building_types(), 6, poor);
+        CHECK(a.start(80, 80) && b.start(80, 80));
+        const int store = a.nearest_store(80, 80, Good::Grain, 1, false);
+        if (store >= 0) a.debug_add(store, Good::Grain, 4000);
+        std::vector<MingleParty> ps{kin_party(a, 100, round == 0, 110), kin_party(b, 110, round != 0, 100)};
+        mingle(ps);
+        const int pa = ps[0].place, pb = ps[1].place;
+        if (round == 0) {
+            CHECK(a.asks().size() == 1);
+            if (a.asks().empty()) continue;
+            const float was = b.neighbours().at(pa).goodwill;
+            a.command_answer_ask(a.asks()[0].id, false);
+            kin_days(ps, 10);
+            CHECK(a.asks().empty() && a.promises().empty() && std::abs(b.neighbours().at(pa).goodwill - (was - 3.f)) < 0.2f);
+            continue;
+        }
+        CHECK(b.help_problem(pa) == 0 && b.help_problem(12345) == 1 && a.help_problem(pb) == 2);
+        if (round == 2) a.change_goodwill(pb, -40.f);
+        b.command_ask_help(pa);
+        b.step();
+        CHECK(b.help_problem(pa) == 5);
+        mingle(ps);
+        CHECK(b.help_problem(pa) == 3);
+        int refused = 0;
+        for (const Event& e : b.take_events()) refused += e.kind == EventKind::HelpRefused;
+        CHECK(a.promises().empty() == (round == 2) && refused == (round == 2 ? 1 : 0));
+    }
+}
+
+// Redskapen: vogn bare på vei, slede bare på snø
+static void test_m72_help_vehicle() {
+    PeopleData d = test_people_data();
+    for (int round = 0; round < 3; ++round) {   // 0 ingen vei, 1 vei, 2 snø
+        const auto vp = share(make_test_valley(160, 160));
+        SettlementParams p = kin_params(20);
+        Settlement a(vp, d, default_building_types(), 5, p);
+        CHECK(a.start(80, 80));
+        a.set_place(1000);
+        const int stall = make_done(a, "stall", 90, 84, 0);
+        CHECK(stall >= 0);
+        if (stall < 0) return;
+        a.debug_set_money(200.f);
+        a.command_buy_cow(stall);   // for korn
+        a.step();
+        CHECK(a.animals_total(Animal::Horse) == 1);
+        const int store = a.nearest_store(80, 80, Good::Grain, 1, false);
+        CHECK(store >= 0);
+        if (store < 0) return;
+        a.debug_add(store, Good::Cart, 1);
+        if (round == 1) {
+            const Building& s = a.buildings()[store];
+            for (int x = s.x; x < 160; ++x) a.debug_set_track(x, s.y + s.h, kTrackRoad);
+        }
+        if (round == 2) a.debug_set_snow(40.f);
+        HelpPromise h;
+        h.to = 2000;
+        h.left = 60;
+        h.until = 90;
+        h.days = 4;
+        h.exit_x = 1.f;
+        h.exit_y = (a.buildings()[store].y + a.buildings()[store].h + 0.5f) / 160.f;
+        h.road = true;
+        a.promise_help(h);
+        bool cart = false, sled = false, any = false;
+        for (int t = 0; t < 300; ++t) {
+            a.step();
+            for (const Agent& q : a.agents())
+                if (q.job.kind == JobKind::Aid) { any = true; cart = cart || q.job.vehicle == kVehicleCart; sled = sled || q.job.vehicle == kVehicleSled; }
+        }
+        CHECK(any && cart == (round == 1) && sled == (round == 2));
+        CHECK(a.books_ok());
+    }
+}
+
+// Samme resultat uansett rekkefølge i lista, og når alle lagres og lastes midtveis
+static void test_m72_mingle_order() {
+    PeopleData d = test_people_data();
+    const auto vp = share(make_test_valley(160, 160));
+    SettlementParams p = kin_params(30);
+    p.kin_marry = 0.5f;
+    p.kin_move = 1.f;
+    p.kin_keep = 5;
+    std::vector<std::vector<uint64_t>> hashes;
+    int moved = 0;
+    for (int round = 0; round < 3; ++round) {
+        std::vector<std::unique_ptr<Settlement>> ss;
+        for (int i = 0; i < 3; ++i) {
+            ss.push_back(std::make_unique<Settlement>(vp, d, default_building_types(), 5 + i, p));
+            CHECK(ss.back()->start(80, 80));
+            for (int k = 0; k < 16 && i == 0; ++k) CHECK(make_done(*ss.back(), "tommerhus", 92 + 7 * (k % 4), 70 + 7 * (k / 4), 0) >= 0);   // ledige hus bare her
+        }
+        auto parties = [&]() {
+            std::vector<MingleParty> ps;
+            for (int i = 0; i < 3; ++i) {
+                ps.push_back(kin_party(*ss[i], 100 + 10 * i, i == 0, 110));
+                ps.back().neighbours = {100 * 320 + 100, 100 * 320 + 110, 100 * 320 + 120};
+            }
+            if (round == 1) std::reverse(ps.begin(), ps.end());
+            return ps;
+        };
+        std::vector<MingleParty> ps = parties();
+        const int total = kin_living(ps);
+        kin_days(ps, 30);
+        if (round == 2) {
+            for (auto& s : ss) {
+                const auto bytes = s->save();
+                std::string err;
+                auto l = Settlement::load(vp, d, default_building_types(), p, bytes.data(), bytes.size(), &err);
+                CHECK(l && l->state_hash() == s->state_hash());
+                if (!l) return;
+                s = std::move(l);
+            }
+            ps = parties();
+        }
+        CHECK(kin_living(ps) == total);
+        kin_days(ps, 60);
+        CHECK(kin_living(ps) == total);
+        hashes.emplace_back();
+        for (auto& s : ss) {
+            hashes.back().push_back(s->state_hash());
+            CHECK(s->books_ok());
+            for (const Person& q : s->people()) moved += q.came_from >= 0;
+        }
+    }
+    CHECK(hashes[0] == hashes[1] && hashes[0] == hashes[2]);
+    CHECK(moved > 0);
+    std::printf("mingle: %d flyttet på 90 dager\n", moved / 3);
+}
+
+// Fornøyde husstander i spillerens bygd blir der de er
+static void test_m72_player_keeps() {
+    PeopleData d = test_people_data();
+    const auto vp = share(make_test_valley(160, 160));
+    SettlementParams p = kin_params(20);
+    p.kin_move = 1.f;
+    p.kin_keep = 1;
+    Settlement a(vp, d, default_building_types(), 5, p), b(vp, d, default_building_types(), 6, p);
+    CHECK(a.start(80, 80) && b.start(80, 80));
+    for (int i = 0; i < 3; ++i) CHECK(make_done(b, "tommerhus", 95 + 10 * i, 80, 0) >= 0);   // ledige hus hos naboen
+    std::vector<MingleParty> ps{kin_party(a, 100, true, 110), kin_party(b, 110, false, 100)};
+    kin_days(ps, 200);
+    CHECK(a.departures().empty() && a.convoys().empty());
+    for (const Person& q : a.people()) CHECK(q.moved_to < 0);
+}
+
+int main(int argc, char** argv) {
+    if (argc > 1 && std::string(argv[1]) == "kin") {   // bare M72
+        test_m72_take_out_in();
+        test_m72_cannot_move();
+        test_m72_marriage();
+        test_m72_help();
+        test_m72_help_refused();
+        test_m72_help_vehicle();
+        test_m72_mingle_order();
+        test_m72_player_keeps();
+        std::printf("%d feil\n", failures);
+        return failures ? 1 : 0;
+    }
     test_valley_unchanged();
     test_objects();
     test_cost();
@@ -12163,6 +12537,14 @@ int main() {
     test_m63_steward();
     test_quay();
     test_orders_and_ranks();
+    test_m72_take_out_in();
+    test_m72_cannot_move();
+    test_m72_marriage();
+    test_m72_help();
+    test_m72_help_refused();
+    test_m72_help_vehicle();
+    test_m72_mingle_order();
+    test_m72_player_keeps();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;

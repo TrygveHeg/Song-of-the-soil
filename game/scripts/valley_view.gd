@@ -1928,8 +1928,10 @@ func _update_person_panel() -> void:
 		", ".join(p["traits"]) if p["traits"].size() > 0 else "none", genes_text(p), p["household"], p.get("class", "")]
 	if p.get("retired", false):   # M54
 		text += "Retired – has handed over the farm\n"
+	if p.get("came_from", "") != "":   # M72
+		text += "Moved here from %s in year %d\n" % [p["came_from"], p["came_year"]]
 	if p["moved"]:
-		text += "Moved away from the settlement"
+		text += "Moved to " + String(p["moved_to"]) if p.get("moved_to", "") != "" else "Moved away from the settlement"
 	elif p["dead"]:
 		text += "Missing – never came home" if p.get("missing", false) else "Died of %s" % p["death_cause"]
 	else:

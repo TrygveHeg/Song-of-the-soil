@@ -1,9 +1,9 @@
 extends SceneTree
 ## M63: balansesjekk for bygdestyreren: alle de PC-styrte bygdene går i noen år, og folketallet skrives per år.
-## -- --seeds=42,7,2026 --count=8 --years=12
+## -- --seeds=42,7,2026 --count=8 --years=12. M72: --player=1 lar den første bygda få forespørsler som spillerens (ingen svarer)
 
 func _initialize() -> void:
-	var arg := {"seeds": "42", "count": "8", "years": "12", "stats": "0"}
+	var arg := {"seeds": "42", "count": "8", "years": "12", "stats": "0", "player": "0"}
 	for a in OS.get_cmdline_user_args():
 		var p := a.trim_prefix("--").split("=")
 		if p.size() == 2:
@@ -15,6 +15,8 @@ func _initialize() -> void:
 		w.generate(int(sd), {"villages": int(arg["count"])})
 		var o := OtherVillages.new()
 		o.found(w, int(sd))
+		if arg["player"] == "1":
+			o.as_player = int(o.villages[0]["town"])
 		var rows := {}
 		var road15 := 0
 		var early := 0    # M73: bygder som har handlet innen år 5
@@ -28,7 +30,7 @@ func _initialize() -> void:
 			for k in 36:
 				o.step(24000 / 36)
 				RoadsOut.update(w, o.villages)   # M73
-				o.exchange([])
+				o.exchange([], null, true)   # M72: også flytting, giftermål og hjelp
 				for v in o.villages:
 					for j in v["settlement"].get_job_kinds():
 						work += int(not j in [0, 8, 9, 24])
@@ -56,6 +58,11 @@ func _initialize() -> void:
 			if arg["stats"] == "1":
 				_stats(s, tr, ov)
 		print("varer flyttet mellom bygdene: ", o.moved)
+		var k_ := o.tally
+		print("M72: giftermål på tvers %d (%.2f per bygd og tiår), husstander flyttet %d, hjelp gitt %d, kommet fram %d, avslått %d" % [k_.get(81, 0),
+			k_.get(81, 0) * 10.0 / maxf(1.0, o.villages.size() * float(arg["years"])), k_.get(83, 0), k_.get(86, 0), k_.get(87, 0), k_.get(89, 0)])
+		if arg["player"] == "1":
+			print("M72: forespørsler til «spilleren»: %.2f per år" % (float(k_.get(85, 0) + k_.get(88, 0)) / float(arg["years"])))
 		print("handlet innen år 5: %d" % early)
 		print("vei til et tettsted innen år 15: %d, km bygd %d" % [road15, w.get_built_roads().size()])
 		print("frakt til og fra handelsstedet: %.1f %% av arbeidstida" % (100.0 * freight / maxi(1, work)))

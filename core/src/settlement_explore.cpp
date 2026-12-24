@@ -158,6 +158,7 @@ int Settlement::expedition_dir(int id) const {
 bool Settlement::away(int id) const {
     if (agents_[id].job.kind == JobKind::Market && agents_[id].job.stage == 2) return true;   // M62: på handelsreise
     if (agents_[id].job.kind == JobKind::RoadOut && agents_[id].job.stage == 1) return true;   // M73: bygger vei utenfor dalen
+    if (agents_[id].job.kind == JobKind::Aid && agents_[id].job.stage == 2) return true;      // M72: hos en nabobygd
     return expedition_dir(id) >= 0 && agents_[id].state == AgentState::Working;
 }
 

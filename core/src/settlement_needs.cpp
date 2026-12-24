@@ -380,6 +380,7 @@ void Settlement::new_day() {
     decay_day();   // M11
     mood_day();    // M15
     migrate_day(); // M16
+    depart_day();  // M72
     goals_day();   // M46
     house_homeless();   // M21: husløse inn der det er senger
     corpse_day();  // M23
@@ -557,7 +558,7 @@ Settlement::TripCheck Settlement::check_path(int id, int path_tiles) const {
     const Job& j = a.job;
     if (p_.path_tiles_per_day <= 0 || a.carry > 0 || path_tiles <= p_.detour_min) return TripCheck::Ok;
     if (j.kind == JobKind::None || j.kind == JobKind::Eat || j.kind == JobKind::WarmUp || j.kind == JobKind::FightFire ||
-        j.kind == JobKind::Market || j.kind == JobKind::RoadOut || j.kind == JobKind::Mourn || j.kind == JobKind::HaulFirewood || j.kind == JobKind::BuildRoad)
+        j.kind == JobKind::Market || j.kind == JobKind::RoadOut || j.kind == JobKind::Aid || j.kind == JobKind::Depart || j.kind == JobKind::Mourn || j.kind == JobKind::HaulFirewood || j.kind == JobKind::BuildRoad)
         return TripCheck::Ok;
     auto dist = [](float x0, float y0, float x1, float y1) { return std::sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)); };
     const float px = a.tx + 0.5f, py = a.ty + 0.5f;
@@ -627,7 +628,7 @@ bool Settlement::trip_too_cold(int id) const {
     if (house < 0) return false;
     const Agent& a = agents_[id];
     const Job& j = a.job;
-    if (j.kind == JobKind::None || j.kind == JobKind::WarmUp || j.kind == JobKind::FightFire)
+    if (j.kind == JobKind::None || j.kind == JobKind::WarmUp || j.kind == JobKind::FightFire || j.kind == JobKind::Aid)   // M72: dest_building er et sted
         return false;
     auto dist = [](float x0, float y0, float x1, float y1) { return std::sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)); };
     float px = a.tx + 0.5f, py = a.ty + 0.5f;
@@ -702,7 +703,7 @@ bool Settlement::trip_too_hungry(int id) const {
     if (p_.eat_far_tiles_per_day <= 0 || p_.trip_food_min <= 0) return false;
     const Agent& a = agents_[id];
     const JobKind k = a.job.kind;
-    if (k == JobKind::None || k == JobKind::Eat || k == JobKind::WarmUp || k == JobKind::Explore || k == JobKind::Market || k == JobKind::RoadOut ||
+    if (k == JobKind::None || k == JobKind::Eat || k == JobKind::WarmUp || k == JobKind::Explore || k == JobKind::Market || k == JobKind::RoadOut || k == JobKind::Aid || k == JobKind::Depart ||
         k == JobKind::FightFire) return false;
     auto dist = [](float x0, float y0, float x1, float y1) { return std::sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)); };
     const float px = a.tx + 0.5f, py = a.ty + 0.5f;

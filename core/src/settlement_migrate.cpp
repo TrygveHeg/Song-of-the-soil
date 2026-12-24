@@ -61,29 +61,35 @@ int eldest(const std::vector<Person>& people, const std::vector<int>& ids) {
 }
 }  // namespace
 
+void Settlement::emigrate(int household) {
+    std::vector<int> going;
+    for (int m : founders_.households[household].members)
+        if (!founders_.people[m].dead) going.push_back(m);
+    const int head = eldest(founders_.people, going);
+    for (int m : going) {
+        life(m, LifeKind::Emigrated);   // livshistorie
+        leave(m);
+    }
+    founders_.households[household].unhappy_days = 0;
+    founders_.households[household].leaving = false;
+    events_.push_back({tick_, EventKind::Emigrated, head, static_cast<int>(going.size())});
+}
+
 void Settlement::migrate_day() {
     // 1. Utflytting, i husholdnings-id-rekkefølge
     const int sad = hundredths(p_.leave_mood);
     for (size_t h = 0; h < founders_.households.size(); ++h) {
         const int mood = household_mood(static_cast<int>(h));
         Household& hh = founders_.households[h];
-        if (mood < 0) { hh.unhappy_days = 0; continue; }
+        if (mood < 0) { hh.unhappy_days = 0; hh.leaving = false; continue; }
         hh.unhappy_days = mood < sad ? hh.unhappy_days + 1 : 0;
-        if (hh.unhappy_days < p_.leave_days) continue;
-        std::vector<int> going;
-        for (int m : hh.members)
-            if (!founders_.people[m].dead) going.push_back(m);
-        const int head = eldest(founders_.people, going);
-        for (int m : going) {
-            life(m, LifeKind::Emigrated);   // livshistorie
-            leave(m);
-        }
-        founders_.households[h].unhappy_days = 0;
-        events_.push_back({tick_, EventKind::Emigrated, head, static_cast<int>(going.size())});
+        hh.leaving = hh.unhappy_days >= p_.leave_days && has_neighbour();   // M72: til en nabobygd ved neste møte
+        if (hh.unhappy_days < p_.leave_days || hh.leaving) continue;
+        emigrate(static_cast<int>(h));
     }
     // 2. Innflytting: høyst én husholdning per dag
     if (!arrival_allowed()) return;
-    if (migrate_rng_.uniform() >= p_.arrive_per_day * (rank_ >= kRankHamlet ? p_.hamlet_arrive : 1.f)) return;   // v1.06
+    if (migrate_rng_.uniform() >= p_.arrive_per_day * (rank_ >= kRankHamlet ? p_.hamlet_arrive : 1.f) * (has_neighbour() ? p_.kin_strangers : 1.f)) return;   // v1.06
     immigrate(free_house());
 }
 

@@ -109,6 +109,7 @@ void Settlement::give_birth(int mother) {
     c.household = founders_.people[mother].household;
     c.mother = mother;
     c.father = father;
+    c.line_place = founders_.people[mother].line_place >= 0 ? founders_.people[mother].line_place : f.line_place;   // M72
     c.genome = inherit_genome(founders_.people[mother].genome, f.genome, rng_);
     mutate_genome(data_, c.genome, p_.mutation_rate, gene_rng_);   // M32
     c.traits = traits_from_genome(data_, c.genome, rng_);
@@ -188,11 +189,13 @@ void Settlement::pair_day() {
     for (size_t wi = 0; wi < founders_.people.size(); ++wi) {
         const Person& w = founders_.people[wi];
         if (w.sex != Sex::Female || !unmarried(w.id) || life_age(w.id) < p_.pair_age_min) continue;
+        if (w.promised_to != 0 || departing(w.id)) continue;   // M72
         if (rng_.uniform() >= chance) continue;
         int best = -1;
         int64_t best_d = 0;
         for (const Person& m : founders_.people) {
             if (m.sex != Sex::Male || !unmarried(m.id) || life_age(m.id) < p_.pair_age_min) continue;
+            if (m.promised_to != 0 || departing(m.id)) continue;
             const int64_t d = std::abs(m.birth_tick - w.birth_tick);
             if (d > gap || close_kin(w.id, m.id)) continue;
             if (best < 0 || d < best_d) { best = m.id; best_d = d; }

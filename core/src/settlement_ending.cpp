@@ -35,7 +35,7 @@ std::vector<uint8_t> Settlement::founder_line() const {
     std::vector<uint8_t> line(ppl.size(), 0);
     for (size_t i = 0; i < ppl.size(); ++i) {
         const Person& p = ppl[i];
-        line[i] = static_cast<int>(i) < founder_count_ ||
+        line[i] = static_cast<int>(i) < founder_count_ || (place_ >= 0 && p.line_place == place_) ||   // M72: kommet hjem igjen
                   (p.mother >= 0 && p.mother < static_cast<int>(i) && line[p.mother]) ||
                   (p.father >= 0 && p.father < static_cast<int>(i) && line[p.father]);
     }
@@ -83,7 +83,7 @@ Legacy Settlement::legacy() const {
     l.alive = alive_count();
     l.peak = std::max(peak_alive_, l.alive);
     for (const Person& p : founders_.people) {
-        if (p.mother >= 0 && p.birth_tick >= 0) ++l.born;
+        if (p.mother >= 0 && p.birth_tick >= 0 && p.came_from < 0) ++l.born;   // M72: ikke de som flyttet hit
         if (p.dead && p.death_cause == DeathCause::MovedAway) ++l.moved_away;
         else if (p.dead) ++l.died;
         if (disaster_struck_ >= 0 && p.dead && p.death_cause != DeathCause::MovedAway && p.death_tick >= disaster_struck_ &&

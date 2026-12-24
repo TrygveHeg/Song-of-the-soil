@@ -12,11 +12,11 @@ commit-serie med eget lagringsformat og egne tester.
 | Rekkefølge | Milepæl | Versjon | Format | `EventKind` | `MoodReason` | `LifeKind` |
 |---|---|---|---|---|---|---|
 | 1 | M73 Frakt på ordentlig | v1.09 | 65 og ett per fase | 77–80 | – | – |
-| 2 | M72 Slekt og nabohjelp (egen fil) | v1.10 | neste ledige | 81–88 | – | 15–16 |
-| 3 | M74 Jord som slites | v1.11 | neste ledige | 89 | – | – |
-| 4 | M75 Vennskap og uvennskap | v1.12 | neste ledige | 90–91 | 20–21 | 17–18 |
-| 5 | M76 Saker på tinget | v1.13 | neste ledige | 92–93 | 22 | – |
-| 6 | M77 Slektens vei videre | v1.14 | neste ledige | 94 | – | – |
+| 2 | M72 Slekt og nabohjelp (egen fil) | v1.10 | 70 | 81–89 | – | 15–16 |
+| 3 | M74 Jord som slites | v1.11 | neste ledige | 90 | – | – |
+| 4 | M75 Vennskap og uvennskap | v1.12 | neste ledige | 91–92 | 20–21 | 17–18 |
+| 5 | M76 Saker på tinget | v1.13 | neste ledige | 93–94 | 22 | – |
+| 6 | M77 Slektens vei videre | v1.14 | neste ledige | 95 | – | – |
 
 Fase 0 i `SPEK-M72.md` (tre feil) kan tas før alt annet.
 
@@ -393,7 +393,7 @@ I dag er veksten låst til byggtypen (`aker`, `potetaker`, `linaker`). Ny `Build
   velges aldri brakk. Styreren bruker Rotate.
 
 ### Grensesnitt, tester
-Åkervinduet: «Soil: tired (62 %). Grain three years in a row.» og valg av vekst. Overlegg «Soil». Hendelse **89 `SoilTired`**
+Åkervinduet: «Soil: tired (62 %). Grain three years in a row.» og valg av vekst. Overlegg «Soil». Hendelse **90 `SoilTired`**
 (a = åkeren) første gang den går under 0,6. Tester: tallene over, bytte midt i sesongen gjelder neste vår, påbygg blander jord
 etter areal, og 35 år i balansesjekken uten flere sultedødsfall enn før.
 
@@ -419,7 +419,7 @@ etter areal, og 35 år i balansesjekken uten flere sultedødsfall enn før.
 - Egen `bond_rng_`. Regnes hver tiende dag og bare for naboer og arbeidskamerater, så kostnaden ikke vokser med kvadratet av folketallet.
 
 ### Grensesnitt, tester
-Personvinduet: «Friends» og «At odds with», med grunnen. Hendelser **90 `Quarrel`** og **91 `Reconciled`** (a og b = personene),
+Personvinduet: «Friends» og «At odds with», med grunnen. Hendelser **91 `Quarrel`** og **92 `Reconciled`** (a og b = personene),
 begge i krøniken og bygdeboka. `LifeKind` 17 `Friend`, 18 `Foe`. Spilleren griper aldri inn direkte, men kan flytte noen til en
 annen arbeidsplass gjennom antallet arbeidere eller bygge hus et annet sted.
 Tester: gjensidighet, tak på seks, uvenner gifter seg ikke, bånd følger med i datterbygd bare når begge drar, 300 folk
@@ -454,7 +454,7 @@ fortsatt under 2 ms i snitt per tick.
 - Virkningene varer til neste ting hvis ikke annet står, og ligger i `case_effect_` med sluttdag.
 
 ### Grensesnitt, tester
-Varsel med lyd når saken reises (**92 `CaseRaised`**), og resultatet i loggen og bygdeboka (**93 `CaseDecided`**, a = sak, b = valg).
+Varsel med lyd når saken reises (**93 `CaseRaised`**), og resultatet i loggen og bygdeboka (**94 `CaseDecided`**, a = sak, b = valg).
 Tester: hver sak kan reises og avgjøres begge veier, ingen reises uten vilkårene, virkningen slutter når den skal, og uten valg
 følges flertallet.
 
@@ -486,7 +486,7 @@ Kan også velges fra pausemenyen etter ti år, uten at spillet er slutt.
 - Overtakelse: `set_steward(kStewardOff)`, og flytt oppføringen fra `OtherVillages.villages` til spillerens bygder. Overlevering er
   det motsatte. Bygdas klokke røres ikke.
 - `founder_count_` og målene nullstilles ikke. Et kapittel har sin egen startdag og sine egne mål.
-- Hendelse **94 `HandedOver`** (a = sted) i krøniken til begge bygdene.
+- Hendelse **95 `HandedOver`** (a = sted) i krøniken til begge bygdene.
 
 ### Tester
 Alle tre valgene, lagring og lasting etterpå, den gamle bygda går videre i samme takt, slekta kjennes igjen på `uid`, og en

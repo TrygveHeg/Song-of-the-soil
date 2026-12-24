@@ -60,6 +60,7 @@ var _home_button: Button
 var _town_list: Array = []         # M62: tettstedene (world.get_towns())
 var _town_roads: Array = []
 var _town_lanes: Array = []
+var ask_button: Button              # M72: «Ask for help»
 var town_panel: PanelContainer     # opplysninger om tettstedet som er klikket
 var town_label: Label
 var _towns: Node2D                 # bygdemarkørene (alltid synlige på kartet, uavhengig av «Vis markører»)
@@ -425,6 +426,11 @@ func _make_town_panel() -> void:
 	visit_button.focus_mode = Control.FOCUS_NONE
 	visit_button.pressed.connect(func(): visit_village(_shown_town))
 	box.add_child(visit_button)
+	ask_button = Button.new()   # M72
+	ask_button.text = "Ask for help"
+	ask_button.focus_mode = Control.FOCUS_NONE
+	ask_button.pressed.connect(ask_for_help)
+	box.add_child(ask_button)
 	road_box = VBoxContainer.new()   # M73
 	box.add_child(road_box)
 	road_label = Label.new()
@@ -469,8 +475,9 @@ static func town_text(t: Dictionary) -> String:
 
 func show_town(i: int) -> void:
 	var v := others.at_town(i)
-	town_label.text = town_text(_town_list[i]) if v.is_empty() else OtherVillages.text(v)
+	town_label.text = town_text(_town_list[i]) if v.is_empty() else OtherVillages.text(v, _home_view.settlement if is_village(_home_view) else null)
 	_shown_town = i
+	_refresh_ask()
 	visit_button.visible = not v.is_empty()
 	_gap = {}
 	var link := _road_link(i)
@@ -484,6 +491,35 @@ func hide_town() -> void:
 	town_panel.visible = false
 	_gap = {}
 	_towns.queue_redraw()
+
+
+## M72: nabobygda i panelet slik bygda som venter kjenner den, {} når de ikke er naboer
+func _neighbour() -> Dictionary:
+	var v := others.at_town(_shown_town)
+	if v.is_empty() or not is_village(_home_view):
+		return {}
+	for n in _home_view.settlement.get_neighbours():
+		if int(n["place"]) == v["settlement"].get_place():
+			return n
+	return {}
+
+
+func _refresh_ask() -> void:
+	var n := _neighbour()
+	ask_button.visible = not n.is_empty()
+	if ask_button.visible:
+		ask_button.disabled = n["reason"] != ""
+		ask_button.tooltip_text = n["reason"] if n["reason"] != "" else "Ask %s for food or firewood. The better they think of you, the more they give. They are %d days away." % [n["name"], n["days"]]
+
+
+## M72: bygda som venter, ber stedet i panelet om hjelp; svaret kommer ved neste møte
+func ask_for_help() -> void:
+	var n := _neighbour()
+	if n.is_empty() or n["reason"] != "":
+		return
+	_home_view.settlement.ask_help(int(n["place"]))
+	_home_view.settlement.step(1)   # kommandoen gjelder med en gang, så panelet viser det
+	_refresh_ask()
 
 
 ## M73: landveien fra bygda som venter til stedet, {} når den ikke finnes
@@ -565,6 +601,17 @@ func others_wanted() -> bool:
 
 func _player_settlements() -> Array:
 	return live_villages().map(func(v): return v.settlement)
+
+
+## M72: spillerens bygder med navn til naboene: den eldste er hjembygda, resten er datterbygder
+func _homes() -> Array:
+	var list := live_villages()
+	list.sort_custom(func(a, b): return a.settlement.get_tick() > b.settlement.get_tick())
+	var out: Array = []
+	for i in list.size():
+		var name := "your home settlement" if i == 0 else ("your daughter settlement" if list.size() == 2 else "your daughter settlement no. %d" % i)
+		out.append({"settlement": list[i].settlement, "cell": list[i].cell(), "name": name})
+	return out
 
 
 ## M62: tettstedet ved punktet (markøren på skjermen, eller dalen rundt), -1 = ingen
@@ -662,7 +709,7 @@ func _on_ticked(n: int, src: Node) -> void:
 	if day != _road_day:   # M73
 		_road_day = day
 		_update_roads()
-	others.tick(src.settlement.get_tick(), _player_settlements(), _valley_view.settlement if _valley_view != null else null)
+	others.tick(src.settlement.get_tick(), _player_settlements(), _valley_view.settlement if _valley_view != null else null, _homes())
 	while not others.news.is_empty():
 		src.add_news(others.news.pop_front())
 	var per := maxi(1, int(src.settlement.get_ship_every_days() * 24000.0 / 365.0))

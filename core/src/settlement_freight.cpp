@@ -238,7 +238,7 @@ void Settlement::deep_snow_day() {
     for (size_t i = 0; i < agents_.size(); ++i) {
         Agent& a = agents_[i];
         if (a.state == AgentState::Dead || a.job.vehicle == kVehicleNone) continue;
-        if (a.job.kind == JobKind::Market && a.job.stage == 2) continue;   // utenfor dalen: venter der til føret er bedre
+        if ((a.job.kind == JobKind::Market || a.job.kind == JobKind::Aid) && a.job.stage == 2) continue;   // utenfor dalen: venter der til føret er bedre
         if (a.job.kind == JobKind::Market) market_next_ = day_number() + p_.market_every_days;
         release_job(a);   // reisen legger lasset fra seg selv
         if (a.carry > 0) {

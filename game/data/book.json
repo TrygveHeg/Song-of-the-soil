@@ -102,6 +102,30 @@
    "{person} never came home, {age} years old. No one knew where to look.",
    "In the {season} {person} went out and was not seen again, {age} years old."
   ],
+  "married_in": [
+    "{person} came from {place} to marry here.",
+    "In the {season} {person} left {place} behind and married into the settlement."
+  ],
+  "married_out": [
+    "{person} left to marry in {place}.",
+    "In the {season} {person} moved to {place} for a wedding."
+  ],
+  "neighbours_came": [
+    "The household of {person} moved here from {place}.",
+    "In the {season} {person} and the household came from {place} to stay."
+  ],
+  "left_for_neighbour": [
+    "The household of {person} moved to {place}.",
+    "{person} and the household packed up and went to {place}."
+  ],
+  "help_given": [
+    "{place} was in need, and the settlement promised {count} goods.",
+    "In the {season} the settlement sent help to {place}."
+  ],
+  "help_came": [
+    "Help came from {place}: {count} goods.",
+    "In the {season} the people of {place} brought {count} goods when they were needed."
+  ],
   "remains": [
    "{finder} came upon the remains of {person} and brought them home.",
    "What was left of {person} was found by {finder} and laid in the graveyard."

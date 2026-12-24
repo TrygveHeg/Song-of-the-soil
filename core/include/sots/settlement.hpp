@@ -35,6 +35,7 @@ inline constexpr uint64_t kSickSeq = 0x5eed51c400ULL;     // M51: egen sekvens f
 inline constexpr uint64_t kPredatorSeq = 0x5eedb0a100ULL; // M52: egen sekvens for rovdyr
 inline constexpr uint64_t kIceSeq = 0x5eed1ce000ULL;      // M57: egen sekvens for usikker is
 inline constexpr uint64_t kOrderSeq = 0x5eed0de500ULL;   // v1.06: egen sekvens for oppdrag og gjester
+inline constexpr uint64_t kKinSeq = 0x5eed71a500ULL;      // M72: egen sekvens for flytting og giftermål mellom bygdene
 inline constexpr uint64_t kLookSeq = 0x5eed10c500ULL;     // M58: egen sekvens for utseendet
 inline constexpr uint64_t kDisasterSeq = 0x5eedd15a57ULL; // M59: egen sekvens for katastrofen
 
@@ -65,8 +66,11 @@ enum class JobKind : uint8_t { None, Deliver, PickupGround, Fell, HaulToSite, Bu
                                          stage 0 til bua, 1 til dalkanten, 2 borte, 3 hjem */,
                                CargoIn /* M73: building = bua/kaia (-1 = lasset ved target), dest_building = lager; team = CargoWay */,
                                CargoOut /* M73: building = lager, dest_building = bua/kaia; stage 0 hent, 1 bær */,
-                               RoadOut /* M73: landeveien ut av dalen; stage 0 til dalkanten, 1 borte, 2 hjem */ };
-inline constexpr int kJobKindCount = static_cast<int>(JobKind::RoadOut) + 1;
+                               RoadOut /* M73: landeveien ut av dalen; stage 0 til dalkanten, 1 borte, 2 hjem */,
+                               Depart /* M72: flytter til en nabobygd; stage 0 til dalkanten, 1 venter på de andre */,
+                               Aid /* M72: hjelp til en nabobygd: building = lageret, dest_building = stedet; stage 0 til lageret,
+                                      1 til dalkanten, 2 borte, 3 hjem */ };
+inline constexpr int kJobKindCount = static_cast<int>(JobKind::Aid) + 1;
 enum CargoWay : uint8_t { kCargoLanded = 1 /* fra cargo_in */, kCargoBack = 2 /* skal ikke selges likevel: fra cargo_out */ };
 // M61: hva bæreren har med seg, og hva ruta er
 enum Vehicle : uint8_t { kVehicleNone = 0, kVehiclePack = 1 /* hest med kløvsal */, kVehicleCart = 2 /* hest og vogn */,
@@ -86,7 +90,8 @@ enum class LifeKind : uint8_t { Arrived = 0 /* grunnlegger */, Born = 1 /* a = m
                                 Immigrated = 9, Widowed = 10 /* a = partneren */,
                                 Skilled = 11 /* M53: a = ferdighet × 100 + nivå (50 eller 80) */,
                                 TookFarm = 12 /* M54: a = huset */, Retired = 13 /* M54: a = kårstua (−1 = innerst) */,
-                                Marked = 14 /* M58: a = PersonMark */ };
+                                Marked = 14 /* M58: a = PersonMark */,
+                                MovedFrom = 15 /* M72: kom hit, a = stedet */, MovedTo = 16 /* M72: dro herfra, a = stedet */ };
 struct LifeEvent { int64_t tick = 0; LifeKind kind = LifeKind::Arrived; int32_t a = -1; };
 struct PersonLog {
     std::array<int32_t, kJobKindCount> done{};   // fullførte arbeidsøkter per JobKind (finish_work)
@@ -368,7 +373,12 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  CargoLanded = 77 /* M73: a = bygg, b = antall varer */,
                                  HeavyWaiting = 78 /* M73: a = vare, b = HeavyMissing-biter */,
                                  RoadOutDone = 79 /* M73: a = tettsted, b = km */,
-                                 AnimalsCame = 80 /* M73: a = Animal, b = antall; under 0 = driftekaren tok dem med igjen */ };
+                                 AnimalsCame = 80 /* M73: a = Animal, b = antall; under 0 = driftekaren tok dem med igjen */,
+                                 MarriedIn = 81 /* M72: a = den som kom, b = sted */, MarriedOut = 82 /* a = den som dro, b = sted */,
+                                 NeighboursCame = 83 /* a = eldste, b = sted */, LeftForNeighbour = 84 /* a = eldste, b = sted */,
+                                 HelpAsked = 85 /* a = sted, b = vare */, HelpGiven = 86 /* a = sted, b = antall */,
+                                 HelpCame = 87 /* a = sted, b = antall */, RefugeesAsk = 88 /* a = sted, b = antall personer */,
+                                 HelpRefused = 89 /* de vi ba, kan eller vil ikke hjelpe: a = sted */ };
 
 // M39: handel per vare
 inline constexpr int kTradeOff = 0, kTradeSell = 1, kTradeBuy = 2;
@@ -728,6 +738,19 @@ struct SettlementParams {
     // mat i dager; sjanse per dag til og med arrive_last_day)
     float leave_mood = 0.3f, arrive_mood = 0.65f, arrive_food_days = 20.f, arrive_per_day = 0.05f;
     int leave_days = 30, arrive_last_day = 209;
+    // M72: mellom bygdene. Sjansene gjelder per møte (hver tiende dag)
+    float kin_strangers = 0.6f;        // fremmede innflyttere når bygda har naboer
+    float kin_move = 0.25f, kin_marry = 0.02f;
+    int kin_keep = 25;                 // så mange skal være igjen når trangbodde drar
+    int kin_walk_days = 6;             // så lenge venter de på hverandre ved dalkanten
+    int kin_walk_max = 150;            // er veien inn i dalen lengre, møter de opp i bygda
+    float kin_own_cost = 1.6f;         // reisekostnad per km uten kjent vei (spillerens egne bygder)
+    float help_need_days = 30.f, help_amount_days = 40.f, help_keep_days = 150.f;
+    int help_every = 90, help_every_player = 180, help_answer_days = 20, help_until = 90;
+    int help_crew = 4, help_min = 5, refugee_few = 5;
+    float goodwill_help = 25.f, goodwill_refugees = 15.f, goodwill_no = 3.f, goodwill_marry = 5.f;
+    float goodwill_fade = 2.f;         // per år mot 0
+    float goodwill_least = -20.f, goodwill_friend = 40.f, goodwill_price = 0.1f;
     // M17: naturfarer – vårflom (dagene og sjanse per dag), regnflom (regndager i strekk, sjanse per dag), flomstyrke
     // fra flood_min_strength til 1, skade på et bygg helt under vann; snøskred (snødager i strekk, sjanse per dag,
     // treffsjanse per bygg/person = avalanche_hit · fare)
@@ -847,6 +870,55 @@ struct FishingWater {
     float richness = 0;
     int count = 0;
     bool sea = false;
+};
+
+// M72: slekt og nabohjelp mellom bygdene (settlement_kin.cpp). «Sted» er kontinentruta: y * verdensbredde + x
+enum MoveWhy : uint8_t { kMoveUnhappy = 0, kMoveCrowded = 1, kMoveMarriage = 2, kMoveRefugee = 3 };
+struct MovingGroup {                 // id, mor, far, partner og barn er indekser i gruppen, -1 = ikke med
+    std::vector<Person> people;
+    std::vector<PersonLog> logs;
+    std::vector<Needs> needs;
+    std::vector<Sickness> sick;
+    int32_t from = -1;               // stedet de forlot
+    int64_t tick = 0;                // klokka i bygda de forlot
+};
+struct Departure {                   // går mot dalkanten; blir en Convoy når alle er der
+    std::vector<int> ids;
+    int32_t to = -1, tile = -1, day = 0, days = 0;   // målet, ruta der de forlater dalen, dagen de begynte, reisetida
+    uint8_t why = kMoveUnhappy;
+};
+struct Convoy {                      // på reise: hører til bygda de forlot til de er framme
+    int32_t from = -1, to = -1;
+    int64_t arrive = 0;
+    Goods goods{};
+    MovingGroup people;
+    uint8_t why = kMoveUnhappy;
+    bool sick = false;               // det var farsott der de kom fra
+};
+struct Neighbour {                   // forholdet slik denne bygda ser det
+    std::string name;
+    int32_t town = -1;               // indeks i World::towns, -1 = en av spillerens egne bygder
+    float goodwill = 0, theirs = 0;  // -100 til 100; theirs = slik de ser oss (fra forrige møte)
+    int32_t asked_day = -100000;     // sist vi ba dem om hjelp
+    int32_t days = 0;                // reisetida dit
+    bool alive = true;
+};
+enum class AskKind : uint8_t { Goods = 0, Refugees = 1 };
+struct NeighbourAsk {                // forespørsel til spilleren
+    int32_t id = 0, place = -1;
+    AskKind kind = AskKind::Goods;
+    Good good = Good::Grain;
+    int32_t amount = 0, until = 0;   // antall varer eller personer; siste dagen for svar
+    bool accepted = false;
+    int32_t household = -1;          // flyktninger: husstanden (-1 = alle i bygda)
+};
+struct HelpPromise {                 // varer bygda har lovet bort, og som gjenstår å bringe
+    int32_t to = -1;
+    Good good = Good::Grain;
+    int32_t left = 0, until = 0, days = 0;
+    int32_t town = -1;
+    float exit_x = 0.5f, exit_y = 0.5f;
+    bool sea = false, road = false;
 };
 
 class Settlement {
@@ -1514,6 +1586,29 @@ public:
     bool close_kin(int a, int b) const;               // også onkel/tante, ikke søskenbarn
     void set_place(int place) { place_ = place; }     // kontinentruta i midten av dalen: y * verdensbredde + x
     uint64_t kin_id(int id) const;                    // slekts-id: lik i alle bygder
+    // M72: flytting og hjelp mellom bygdene (settlement_kin.cpp); mingle() under klassen binder dem sammen
+    bool can_move(const std::vector<int>& ids) const; // friske, hjemme, ingen gravide uten barnefaren, ingen små barn igjen alene
+    MovingGroup take_out(const std::vector<int>& ids, int to);
+    std::vector<int> take_in(MovingGroup g, int house, int tile = -1);   // house -1 = uten hus; gir de nye id-ene
+    bool depart(const std::vector<int>& ids, int to, uint8_t why, int days, int tile);
+    bool departing(int id) const;
+    const std::vector<Departure>& departures() const { return departures_; }
+    const std::vector<Convoy>& convoys() const { return convoys_; }
+    const std::map<int, Neighbour>& neighbours() const { return neighbours_; }
+    void set_neighbour(int place, const std::string& name, int town);
+    void change_goodwill(int place, float d);
+    bool has_neighbour() const;                       // minst én levende nabobygd
+    int help_surplus(Good g) const;                   // det bygda har utover help_keep_days eget forbruk
+    int help_need() const;                            // 0 ingen, 1 mat, 2 ved
+    int help_amount(int need) const;                  // nok til help_amount_days
+    int help_problem(int place) const;                // 0 kan be, 1 ukjent, 2 ikke i nød, 3 spurt nylig, 4 forlatt, 5 venter på svar
+    const std::vector<NeighbourAsk>& asks() const { return asks_; }
+    const std::vector<HelpPromise>& promises() const { return promises_; }
+    void promise_help(const HelpPromise& p);
+    void gift_in(const Goods& goods, int from);
+    void command_answer_ask(int id, bool accept) { commands_.push_back({CommandKind::AnswerAsk, id, accept ? 1 : 0, 0}); }
+    void command_ask_help(int place) { commands_.push_back({CommandKind::AskHelp, place, 0, 0}); }
+    void debug_ask(const NeighbourAsk& a) { asks_.push_back(a); }
     Lineage lineage(int id) const;
     bool unmarried(int id) const;                     // lever og har ingen levende partner
     bool has_trait(int id, int trait) const;
@@ -1533,7 +1628,8 @@ private:
                                        SetFloat /* M56: a = bygg, b = på */,
                                        BuildRoad /* M61: tiles */, RemoveRoad /* M61: a, b, c, d = x, y, w, h */,
                                        SetPartner /* M62: a = indeks i town_links */, RoadOut /* M73: a = tettsted (-1 = stans), b = lag, tiles = ruter */, SetSteward /* M63: a = StewardMode */,
-                                       AnswerOrder /* v1.06: a = id, b = godtatt */ };
+                                       AnswerOrder /* v1.06: a = id, b = godtatt */,
+                                       AnswerAsk /* M72: a = id, b = ja */, AskHelp /* M72: a = sted */ };
     void tread(int tile);                             // M60: et steg på ruta
     void set_track(int tile, uint8_t level);
     void lower_min_cost();
@@ -2050,7 +2146,38 @@ private:
     bool heeds_high(int id) const { return !has_trait(id, t_stubborn_) || (day_number() + id) % 3 != 0; }   // SPEK-M72 0.3
     int t_stubborn_ = -1;                   // trassig
     int place_ = -1;                        // SPEK-M72: stedet på kontinentet (-1 = ikke satt)
+    // M72 (lagres, hashes)
+    friend struct Mingler;
+    std::map<int, Neighbour> neighbours_;   // sted → forholdet
+    std::vector<Departure> departures_;
+    std::vector<Convoy> convoys_;
+    std::vector<NeighbourAsk> asks_;
+    std::vector<HelpPromise> promises_;
+    int32_t next_ask_ = 1, ask_place_ = -1; // stedet spilleren vil be om hjelp (utføres ved neste møte)
+    int32_t help_day_ = -100000, refugee_day_ = -100000, kin_day_ = -1;
+    Pcg32 kin_rng_{0, kKinSeq};
+    void emigrate(int household);           // ut av spillet, som før M72
+    void depart_day();
+    bool job_depart(int id);
+    bool job_aid(int id);
+    void arrive_aid(int id);
+    void finish_aid(int id);
+    void aid_leaves(int id, float extra_days);
+    int free_houses() const;
+    bool owns_house(int id) const;
 };
+
+// M72: møtet mellom bygdene, hver tiende dag på hovedtråden. Rekkefølgen i parties spiller ingen rolle (sorteres etter sted).
+// Naboer: to bygder der minst én har den andre blant sine town_links, spillerens egne bygder med hverandre, og neighbours.
+struct MingleParty {
+    Settlement* s = nullptr;
+    int place = -1, x = 0, y = 0;    // kontinentruta
+    int town = -1;                   // indeks i World::towns (PC-styrte bygder)
+    std::string name;
+    bool player = false;
+    std::vector<int> neighbours{};   // steder i tillegg til dem fra town_links
+};
+void mingle(std::vector<MingleParty>& parties);
 
 // M38: skipsfart mellom to bygder med naust. ship_plan: varene som bør gå fra a til b (mat først, halve forskjellen
 // i lager per innbygger); ship_between flytter dem og gir antallet.

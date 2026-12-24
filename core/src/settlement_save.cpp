@@ -12,7 +12,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 69;  // M73: driftekaren og skipsplanene; 68: M73: veien ut av dalen; 67: M73: hestene på reisen og varslene om store ting; 66: M73: lasten, reisene og lassene; 65: M73: vannet i snøen; 64: SPEK-M72 fase 0: slektslinja og stedet; 63: v1.06: oppdrag og trinn; 62: v1.05: omveien hun kom; 61: M65: smia og kjøpmannens redskap; 60: M63: bygdestyreren og handelen med andre bygder
+constexpr uint32_t kSaveVersion = 70;  // M72: naboene, flyttingen og hjelpen; 69: M73: driftekaren og skipsplanene; 68: M73: veien ut av dalen; 67: M73: hestene på reisen og varslene om store ting; 66: M73: lasten, reisene og lassene; 65: M73: vannet i snøen; 64: SPEK-M72 fase 0: slektslinja og stedet; 63: v1.06: oppdrag og trinn; 62: v1.05: omveien hun kom; 61: M65: smia og kjøpmannens redskap; 60: M63: bygdestyreren og handelen med andre bygder
 // 58: M59: slutten og katastrofen
 // 57: v0.97: statistikken med mange tall; v0.99: handelen og det som er laget
 // 38: M46 mål og scenario
@@ -210,6 +210,7 @@ void put_person(ByteWriter& w, const Person& p) {
         w.u64(p.uid);
         for (uint64_t k : p.kin) w.u64(k);
         w.i32(p.came_from); w.i32(p.moved_to); w.i32(p.line_place);
+        w.u64(p.promised_to);   // versjon 70
     }
 }
 Person get_person(ByteReader& r) {
@@ -257,6 +258,7 @@ Person get_person(ByteReader& r) {
         p.uid = r.u64();
         for (uint64_t& k : p.kin) k = r.u64();
         p.came_from = r.i32(); p.moved_to = r.i32(); p.line_place = r.i32();
+        if (g_file_version >= 70) p.promised_to = r.u64();
     }
     return p;
 }
@@ -284,6 +286,67 @@ Agent get_agent(ByteReader& r) {
     a.job = get_job(r);
     if (g_file_version >= 62) a.detour = std::clamp(r.f32(), 1.f, 10.f);
     return a;
+}
+
+// M72: folk på reise
+void put_log(ByteWriter& w, const PersonLog& lg) {
+    w.u8(static_cast<uint8_t>(kJobKindCount));
+    for (int32_t v : lg.done) w.i32(v);
+    w.u8(static_cast<uint8_t>(kGoodCount));
+    for (int32_t v : lg.carried) w.i32(v);
+    w.i32(lg.build_ticks);
+    w.f32(lg.walked);
+    w.u32(static_cast<uint32_t>(lg.events.size()));
+    for (const LifeEvent& e : lg.events) { w.i64(e.tick); w.u8(static_cast<uint8_t>(e.kind)); w.i32(e.a); }
+}
+PersonLog get_log(ByteReader& r) {
+    PersonLog lg;
+    const int kinds = r.u8();
+    for (int k = 0; k < kinds; ++k) { const int32_t v = r.i32(); if (k < kJobKindCount) lg.done[k] = v; }
+    const int goods = r.u8();
+    for (int k = 0; k < goods; ++k) { const int32_t v = r.i32(); if (k < kGoodCount) lg.carried[k] = v; }
+    lg.build_ticks = r.i32();
+    lg.walked = r.f32();
+    const uint32_t n = r.u32();
+    if (n > r.left() / 13) { r.fail(); return lg; }
+    for (uint32_t k = 0; k < n; ++k) {
+        LifeEvent e;
+        e.tick = r.i64(); e.kind = static_cast<LifeKind>(r.u8()); e.a = r.i32();
+        lg.events.push_back(e);
+    }
+    return lg;
+}
+void put_group(ByteWriter& w, const MovingGroup& g) {
+    w.i32(g.from); w.i64(g.tick);
+    w.u32(static_cast<uint32_t>(g.people.size()));
+    for (size_t i = 0; i < g.people.size(); ++i) {
+        put_person(w, g.people[i]);
+        put_log(w, g.logs[i]);
+        const Needs& n = g.needs[i];
+        w.f32(n.hunger); w.f32(n.warmth); w.f32(n.health); w.f32(n.mood); w.f32(n.grief); w.i32(n.grief_for);
+        for (int d : g.sick[i].immune_until) w.i32(d);
+    }
+}
+MovingGroup get_group(ByteReader& r) {
+    MovingGroup g;
+    g.from = r.i32(); g.tick = r.i64();
+    const uint32_t n = r.u32();
+    if (n > r.left() / 32) { r.fail(); return g; }
+    const int size = static_cast<int>(n);
+    for (uint32_t i = 0; i < n && r.ok(); ++i) {
+        Person p = get_person(r);
+        for (int v : {p.mother, p.father, p.partner, p.pregnancy_father}) if (v < -1 || v >= size) r.fail();
+        for (int c : p.children) if (c < 0 || c >= size) r.fail();
+        g.people.push_back(std::move(p));
+        g.logs.push_back(get_log(r));
+        Needs nd;
+        nd.hunger = r.f32(); nd.warmth = r.f32(); nd.health = r.f32(); nd.mood = r.f32(); nd.grief = r.f32(); nd.grief_for = r.i32();
+        g.needs.push_back(nd);
+        Sickness s;
+        for (int& d : s.immune_until) d = r.i32();
+        g.sick.push_back(s);
+    }
+    return g;
 }
 
 template <class K, class V>
@@ -465,6 +528,31 @@ std::vector<uint8_t> Settlement::save(uint32_t as_version) const {
         put_ints(w, drove_.barns); put_ints(w, drove_.path); w.f32(drove_.progress);
         put_list(w, ships_, [](ByteWriter& bw, const ShipPlan& s) { bw.i32(s.place); put_goods(bw, s.goods); });
         w.i32(ship_plan_day_);
+        w.u32(static_cast<uint32_t>(neighbours_.size()));   // M72 (versjon 70)
+        for (const auto& [p, n] : neighbours_) {
+            w.i32(p); w.str(n.name); w.i32(n.town); w.f32(n.goodwill); w.f32(n.theirs); w.i32(n.asked_day); w.i32(n.days); w.u8(n.alive ? 1 : 0);
+        }
+        put_list(w, departures_, [](ByteWriter& bw, const Departure& d) {
+            put_ints(bw, d.ids); bw.i32(d.to); bw.i32(d.tile); bw.i32(d.day); bw.i32(d.days); bw.u8(d.why);
+        });
+        put_list(w, convoys_, [](ByteWriter& bw, const Convoy& c) {
+            bw.i32(c.from); bw.i32(c.to); bw.i64(c.arrive); put_goods(bw, c.goods); put_group(bw, c.people); bw.u8(c.why); bw.u8(c.sick ? 1 : 0);
+        });
+        put_list(w, asks_, [](ByteWriter& bw, const NeighbourAsk& a) {
+            bw.i32(a.id); bw.i32(a.place); bw.u8(static_cast<uint8_t>(a.kind)); bw.u8(static_cast<uint8_t>(a.good));
+            bw.i32(a.amount); bw.i32(a.until); bw.u8(a.accepted ? 1 : 0); bw.i32(a.household);
+        });
+        put_list(w, promises_, [](ByteWriter& bw, const HelpPromise& p) {
+            bw.i32(p.to); bw.u8(static_cast<uint8_t>(p.good)); bw.i32(p.left); bw.i32(p.until); bw.i32(p.days); bw.i32(p.town);
+            bw.f32(p.exit_x); bw.f32(p.exit_y); bw.u8(p.sea ? 1 : 0); bw.u8(p.road ? 1 : 0);
+        });
+        w.i32(next_ask_); w.i32(ask_place_); w.i32(help_day_); w.i32(refugee_day_); w.i32(kin_day_);
+        w.u64(kin_rng_.raw_state()); w.u64(kin_rng_.raw_inc());
+        {
+            std::vector<int> leaving;
+            for (const Household& h : founders_.households) if (h.leaving) leaving.push_back(h.id);
+            put_ints(w, leaving);
+        }
         w.u8(steward_); w.u8(steward_profile_);   // M63 (versjon 60)
         w.u32(static_cast<uint32_t>(steward_failed_.size()));
         for (int d : steward_failed_) w.i32(d);
@@ -547,6 +635,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     s->tick_ = r.i64();
     const uint64_t st = r.u64(), inc = r.u64();
     s->rng_.set_raw(st, inc);
+    s->kin_rng_ = Pcg32(st, kKinSeq);   // M72: eldre lagringer; versjon 70 har den lenger ned
     s->ox_ = r.i32(); s->oy_ = r.i32(); s->home_region_ = r.i32();
     s->base_cold_ = r.f32(); s->min_cost_ = r.f32();
     s->last_day_ = r.i32();
@@ -913,6 +1002,52 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
                     return p;
                 }, 4);
                 s->ship_plan_day_ = r.i32();
+                if (version >= 70) {   // M72
+                    const uint32_t nb = r.u32();
+                    if (nb > 10000) return fail("the file is damaged");
+                    for (uint32_t k = 0; k < nb && r.ok(); ++k) {
+                        Neighbour& q = s->neighbours_[r.i32()];
+                        q.name = r.str(); q.town = r.i32(); q.goodwill = r.f32(); q.theirs = r.f32(); q.asked_day = r.i32(); q.days = r.i32(); q.alive = r.u8() != 0;
+                    }
+                    s->departures_ = get_list<Departure>(r, [](ByteReader& br) {
+                        Departure d;
+                        d.ids = get_ints(br); d.to = br.i32(); d.tile = br.i32(); d.day = br.i32(); d.days = br.i32(); d.why = br.u8();
+                        return d;
+                    }, 25);
+                    s->convoys_ = get_list<Convoy>(r, [](ByteReader& br) {
+                        Convoy c;
+                        c.from = br.i32(); c.to = br.i32(); c.arrive = br.i64(); c.goods = get_goods(br); c.people = get_group(br); c.why = br.u8(); c.sick = br.u8() != 0;
+                        return c;
+                    }, 32);
+                    auto good = [](ByteReader& br) {
+                        const int g = br.u8();
+                        if (g >= kGoodCount) { br.fail(); return Good::Grain; }
+                        return static_cast<Good>(g);
+                    };
+                    s->asks_ = get_list<NeighbourAsk>(r, [&](ByteReader& br) {
+                        NeighbourAsk a;
+                        a.id = br.i32(); a.place = br.i32(); a.kind = br.u8() == 1 ? AskKind::Refugees : AskKind::Goods; a.good = good(br);
+                        a.amount = br.i32(); a.until = br.i32(); a.accepted = br.u8() != 0; a.household = br.i32();
+                        return a;
+                    }, 23);
+                    s->promises_ = get_list<HelpPromise>(r, [&](ByteReader& br) {
+                        HelpPromise p;
+                        p.to = br.i32(); p.good = good(br); p.left = br.i32(); p.until = br.i32(); p.days = br.i32(); p.town = br.i32();
+                        p.exit_x = br.f32(); p.exit_y = br.f32(); p.sea = br.u8() != 0; p.road = br.u8() != 0;
+                        return p;
+                    }, 31);
+                    s->next_ask_ = r.i32(); s->ask_place_ = r.i32(); s->help_day_ = r.i32(); s->refugee_day_ = r.i32(); s->kin_day_ = r.i32();
+                    const uint64_t ks = r.u64(), ki = r.u64();
+                    s->kin_rng_.set_raw(ks, ki);
+                    for (int h : get_ints(r)) {
+                        if (h < 0 || h >= static_cast<int>(s->founders_.households.size())) return fail("the file is damaged");
+                        s->founders_.households[h].leaving = true;
+                    }
+                    for (const Departure& d : s->departures_) {
+                        if (d.tile >= static_cast<int>(s->cost_.size())) return fail("the file is damaged");
+                        for (int i : d.ids) if (i < 0 || i >= static_cast<int>(s->agents_.size())) return fail("the file is damaged");
+                    }
+                }
                 for (const std::vector<int>* list : {&s->animal_orders_, &s->drove_.barns})
                     for (int b : *list) if (b < 0 || b >= static_cast<int>(s->buildings_.size())) return fail("the file is damaged");
                 for (int t : s->drove_.path) if (t < 0 || t >= static_cast<int>(s->cost_.size())) return fail("the file is damaged");

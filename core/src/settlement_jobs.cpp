@@ -146,6 +146,12 @@ void Settlement::release_job(Agent& a) {
         case JobKind::CargoOut:
             release_cargo(j);
             break;
+        case JobKind::Aid:           // M72: det som ikke kom av gårde, står fortsatt igjen å bringe
+            if (j.stage == 0) buildings_[j.building].stock_reserved_out[gi(j.good)] -= j.amount;
+            if (j.stage <= 1)
+                for (HelpPromise& p : promises_)
+                    if (p.to == j.dest_building && p.good == j.good) { p.left += j.amount; break; }
+            break;
         case JobKind::Market:        // M73: lasset blir stående der den reisende er
             if (j.stage >= 1) abandon_trip(static_cast<int>(&a - agents_.data()));
             break;
@@ -291,6 +297,17 @@ void Settlement::job_failed(int id) {
         case JobKind::RoadOut:   // M73
             if (j.stage == 0) { road_out_no_path(id); return; }
             break;
+        case JobKind::Aid:       // M72
+            if (j.stage == 0) { mark_unreachable(j.building); break; }
+            if (j.stage == 1) { aid_leaves(id, road_out_walk(a.x, a.y, j.target)); return; }
+            break;
+        case JobKind::Depart:    // venter der hen er; de andre tar hen med når de drar
+            a.path.clear();
+            a.path_i = 0;
+            a.job.stage = 1;
+            a.state = AgentState::Working;
+            a.job.ticks_left = static_cast<int>(ticks_per_day());
+            return;
         case JobKind::Market:   // M62: kommer ikke fram – prøv igjen om noen dager
             // v1.05: med varene lastet er de alt solgt. Før forsvant turen her (veisøket rakk ikke til en fjern dalkant),
             // og ingenting ble kjøpt. Nå er hun borte til hun ville vært hjemme, og handelen gjøres opp
@@ -753,7 +770,7 @@ bool Settlement::try_work(int id, WorkKind w) {
         case WorkKind::Firewood: return season != Season::Spring && season != Season::Summer && ok(job_firewood_house(id));
         case WorkKind::Field: return ok(job_from_field(id));
         case WorkKind::Hay: return season != Season::Winter && ok(job_from_rack(id));
-        case WorkKind::Supply: return ok(job_market(id)) || (cargo_due() && (ok(job_cargo_out(id)) || ok(job_cargo_in(id, false)))) ||   // M62: turen til tettstedet; M73: varene til og fra bua når det haster
+        case WorkKind::Supply: return ok(job_aid(id)) || ok(job_market(id)) || (cargo_due() && (ok(job_cargo_out(id)) || ok(job_cargo_in(id, false)))) ||   // M62: turen til tettstedet; M73: varene til og fra bua når det haster
                                       ok(job_supply(id));
         case WorkKind::Build: return ok(job_build(id)) || ok(job_install(id)) || ok(job_refit(id)) || ok(job_road(id));   // M42: glass og ovn; v0.86: ombygging
         case WorkKind::Repair: return ok(job_repair(id));
@@ -852,6 +869,14 @@ void Settlement::arrive(int id) {
             return;
         case JobKind::RoadOut:     // M73
             arrive_road_out(id);
+            return;
+        case JobKind::Aid:         // M72
+            arrive_aid(id);
+            return;
+        case JobKind::Depart:
+            j.stage = 1;
+            a.state = AgentState::Working;
+            j.ticks_left = static_cast<int>(ticks_per_day()) / 4 + 1;
             return;
         case JobKind::HangFish:      // M48
         case JobKind::TakeDownFish:
@@ -1274,6 +1299,8 @@ void Settlement::finish_work(int id) {
         return;
     }
     if (j.kind == JobKind::RoadOut) { finish_road_out(id); return; }              // M73
+    if (j.kind == JobKind::Aid) { finish_aid(id); return; }                       // M72
+    if (j.kind == JobKind::Depart) { end_job(id); return; }                       // spiser om hen trenger det, og venter videre
     if (j.kind == JobKind::Market) { finish_market(id); return; }                  // M62
     if (j.kind == JobKind::Install && is_refit_good(j.good)) { finish_refit_work(id); end_job(id); return; }   // v0.86
     if (j.kind == JobKind::Clear && object_kind(objects_[j.target]) == kOBoulder) {

@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v1.09.1
+# Song Of The Soil – Designdokument v1.10
 
 *Sist oppdatert: 24. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -467,11 +467,12 @@ Etter MVP:
 
 Kodes i denne rekkefølgen: M73, M72, M74, M75, M76, M77. Spesifikasjoner: `docs/SPEK-M72.md` og `docs/SPEK-M73-M77.md`.
 
-63. **M72 – Slekt og nabohjelp mellom bygdene (planlagt, v1.10).** Folk flytter mellom bygdene på kontinentet og gifter seg på
+63. **M72 – Slekt og nabohjelp mellom bygdene (ferdig, v1.10, ønske fra Trygve).** Folk flytter mellom bygdene på kontinentet og gifter seg på
     tvers, med gener, ferdigheter og slekt i behold. En bygd som mangler mat eller ved, ber naboene om hjelp, og folk som har mistet
     hjemmet, kan be om å få komme. Spilleren svarer ja eller nei, og naboene husker det når spilleren selv trenger hjelp. Fremmede
     kommer fortsatt, men sjeldnere. Folk og varer er på reise, med fraktreglene fra M73. Grunnen: de andre bygdene er fullt
-    simulert, men var bare handelssteder.
+    simulert, men var bare handelssteder. De som drar, går selv til dalkanten og venter på hverandre, og de som bærer hjelp, er borte til de har
+    gått begge veier. Sier naboen nei når spilleren ber, får spilleren beskjed. Lagringsformat 70.
 64. **M73 – Frakt på ordentlig (ferdig, v1.09, ønske fra Trygve).** Ingen vare dukker opp på gården av seg selv. Det som kjøpes,
     ligger ved handelsbua eller kaia til noen har båret eller kjørt det til et lager, og det som selges, må fraktes dit først. Store
     ting (slåmaskin, hesterive, treskeverk, vedovn) krever hest, vogn og sammenhengende kjerrevei hele veien, og kai når de kommer
@@ -589,6 +590,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.78:** M48 tørrfisk og hjell: fisk som henger på kartet (brunere jo tørrere), linjene i byggvinduet, varen tørrfisk med eget ikon, hendelsen «fisken råtnet», lagringsformat 40.
 - **v0.79:** M49 kolmile og tjære: mila og tjærebrenneriet på kartet (røyk når de brenner, rødt glimt når mila står uten tilsyn), ikoner for kull og tjære, kullet i blesterovnens byggvindu, hendelsen «mila brant til aske», lagringsformat 41.
 - **v0.86:** Fra spilletest: ombygging – byggevalg kan legges til et ferdig bygg (tak over lageret, steingjerde rundt åkeren, ysteri i fjøset …). Bygget er i bruk mens folk bærer materialene og arbeider; kan avlyses, og det som er levert, går til lager igjen. Lagringsformat 47.
+- **v1.10:** M72 slekt og nabohjelp: folk flytter og gifter seg mellom bygdene, og bygder i nød ber naboene om mat, ved eller tak over hodet.
 - **v1.09.1:** Rapportvinduet (ønske fra Trygve): Ctrl+B åpner et vindu overalt i spillet, der spilleren skriver ned en feil eller en idé mens spillet står stille.
   Rapporten blir en mappe på maskinen (`user://reports/`) med teksten, fakta om spillet, et bilde av skjermen og en kopi av bygda. Ingenting sendes over nettet.
 - **v1.09:** M73 frakt på ordentlig: varene bæres fra bua og kaia, store ting trenger vei eller slede, bygda kan bygge landeveien ut av dalen, og kjøpte dyr kommer med driftekaren.

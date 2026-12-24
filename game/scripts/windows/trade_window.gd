@@ -21,6 +21,8 @@ var _shop: GridContainer          # M65: «At the merchant's store»
 var _head: Label
 var order_box: VBoxContainer      # M66: oppdragene fra tettstedene
 var _order_key := ""
+var ask_box: VBoxContainer         # M72: «Neighbours»: bygder som ber om hjelp eller om å få komme
+var _ask_key := ""
 var _road_town := -1              # M73: stedet «Build the road to …» gjelder
 var _gap_town := -1               # km som mangler dit, regnet høyst hvert 5. sekund
 var _gap_km := 0
@@ -58,6 +60,8 @@ static func create(owner_view: Node) -> TradeWindow:
 	var lists := VBoxContainer.new()
 	lists.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(lists)
+	w.ask_box = VBoxContainer.new()
+	lists.add_child(w.ask_box)
 	w.order_box = VBoxContainer.new()
 	lists.add_child(w.order_box)
 	lists.add_child(_heading("At the merchant's store – things your people cannot make"))
@@ -174,6 +178,7 @@ func refresh() -> void:
 		_make_rows(t)
 	_head.text = head_text(t, int(s.get_calendar()["day"]))
 	_refresh_partners(t)
+	_refresh_asks()
 	_refresh_orders(t)
 	_horse_label.text = horse_order_text(t)
 	if not _horse_spin.get_line_edit().has_focus():
@@ -199,6 +204,59 @@ func refresh() -> void:
 		if not row["level"].get_line_edit().has_focus():
 			row["level"].set_value_no_signal(int(g["level"]))
 		show_choice(row["mode"], int(g["mode"]))
+
+
+## M72: «Granbygd is short of food and asks for 80 grain. You have 640, enough for 210 days. …»
+static func ask_text(a: Dictionary) -> String:
+	var s := ""
+	var n := int(a["amount"])
+	if a["refugees"]:
+		s = "%s %s " % ["One person" if n == 1 else "%d people" % n, "from " + String(a["name"])]
+		s += ("%s all who are left there, and %s" if a.get("everyone", false) else "%s lost the house in a fire, and %s") % [
+			("is" if n == 1 else "are") if a.get("everyone", false) else ("has" if n == 1 else "have"), "asks" if n == 1 else "ask"]
+		s += " to live here. You have %d free bed%s." % [a["free_beds"], "" if int(a["free_beds"]) == 1 else "s"]
+	else:
+		s = "%s is short of %s and asks for %d %s. You have %d" % [a["name"], "firewood" if a["firewood"] else "food", n, String(a["good"]).to_lower(), a["stock"]]
+		var days := int(a["enough_for"])
+		s += "." if days < 0 else ". Your %s lasts %d days." % ["firewood" if a["firewood"] else "food", days]
+	s += " %s can be there in %d day%s." % ["Your people" if not a["refugees"] else "They", a["days"], "" if int(a["days"]) == 1 else "s"]
+	return s + (" You have said yes." if a["accepted"] else " They wait %d days for an answer." % maxi(0, int(a["left"])))
+
+
+func _refresh_asks() -> void:
+	var asks: Array = settlement().get_asks()
+	var key := ""
+	for a in asks:
+		key += "%d:%s " % [a["id"], a["accepted"]]
+	if key != _ask_key:   # bare når noe endrer seg, så knappene ikke forsvinner under et klikk
+		_ask_key = key
+		for c in ask_box.get_children():
+			ask_box.remove_child(c)
+			c.queue_free()
+		if not asks.is_empty():
+			ask_box.add_child(_heading("Neighbours"))
+		for a in asks:
+			var row := HBoxContainer.new()
+			var l := wrap_label(13)
+			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(l)
+			if not a["accepted"]:
+				for yes in [true, false]:
+					var b := Button.new()
+					b.text = "Accept" if yes else "Decline"
+					b.focus_mode = Control.FOCUS_NONE
+					b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+					b.pressed.connect(func(): answer_ask(int(a["id"]), yes))
+					row.add_child(b)
+			ask_box.add_child(row)
+	for i in asks.size():
+		(ask_box.get_child(i + 1).get_child(0) as Label).text = ask_text(asks[i])
+
+
+## M72: ja eller nei til en nabo (kommando, gjelder fra neste tick)
+func answer_ask(id: int, yes: bool) -> void:
+	if settlement() != null:
+		settlement().answer_ask(id, yes)
 
 
 ## M66: «Storvik asks for 40 stockfish …» eller hvor langt et godtatt oppdrag er kommet

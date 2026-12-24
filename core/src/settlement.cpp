@@ -23,6 +23,7 @@ Settlement::Settlement(std::shared_ptr<const Valley> v, const PeopleData& data, 
     ice_rng_ = Pcg32(seed, kIceSeq);             // M57
     look_rng_ = Pcg32(seed, kLookSeq);           // M58
     order_rng_ = Pcg32(seed, kOrderSeq);         // v1.06
+    kin_rng_ = Pcg32(seed, kKinSeq);             // M72
     disaster_rng_ = Pcg32(seed, kDisasterSeq);   // M59
 }
 
@@ -984,6 +985,7 @@ void Settlement::update_idle(int id) {
     if (fires_ > 0 && can_work(id) && a.carry == 0 && !needs_urgent(id) && job_fight_fire(id)) return;
     // Behov først (alle aldre), så ser arbeidsføre etter jobb før de vandrer
     if (job_needs(id)) return;
+    if (a.carry == 0 && !departures_.empty() && job_depart(id)) return;   // M72
     // Den som ikke lenger kan arbeide (for gammel) leverer det hun bærer før hun går ledig
     if (!can_work(id) && a.carry > 0 && job_deliver(id)) return;
     // M23: følg den døde til graven (alle aldre)
@@ -1207,6 +1209,16 @@ void Settlement::apply_command(const Command& c) {
                 (links_[c.a].sea ? partner_sea_ : partner_land_) = links_[c.a].town;
             return;
         case CommandKind::AnswerOrder: answer_order(c.a, c.b != 0); return;   // v1.06
+        case CommandKind::AnswerAsk:                                   // M72
+            for (NeighbourAsk& a : asks_)
+                if (a.id == c.a && !a.accepted) {
+                    if (c.b != 0) a.accepted = true;
+                    else a.until = -1;                                 // nei: mingle fører det ved neste møte
+                }
+            return;
+        case CommandKind::AskHelp:
+            if (help_problem(c.a) == 0) ask_place_ = c.a;
+            return;
         case CommandKind::SetSteward: set_steward(c.a); return;        // M63
         case CommandKind::SetPolicy: set_policy(c.a); return;           // M40
         case CommandKind::SetHorseOrder: horse_order_ = std::clamp(c.a, 0, 20); return;   // M42
@@ -1457,6 +1469,7 @@ uint64_t Settlement::state_hash() const {
         mix(&p.came_of_age, sizeof p.came_of_age);
         mix(&p.kaar, sizeof p.kaar);   // M54
         mix(&p.marks, sizeof p.marks);   // M58
+        mix(&p.promised_to, sizeof p.promised_to);
         mix(&p.uid, sizeof p.uid); mix(p.kin.data(), sizeof p.kin); mix(&p.line_place, sizeof p.line_place);   // SPEK-M72
         for (int t : p.traits) mix(&t, sizeof t);
     }
@@ -1571,6 +1584,20 @@ uint64_t Settlement::state_hash() const {
     }
     mix(&rank_, sizeof rank_);
     mix(&inn_news_until_, sizeof inn_news_until_);
+    {   // M72
+        auto num = [&](int64_t v) { mix(&v, sizeof v); };
+        for (const Household& hh : founders_.households) if (hh.leaving) num(hh.id);
+        for (const auto& [p, n] : neighbours_) { num(p); num(n.town); mix(&n.goodwill, sizeof n.goodwill); mix(&n.theirs, sizeof n.theirs); num(n.asked_day); num(n.alive); }
+        for (const Departure& d : departures_) { for (int i : d.ids) num(i); num(d.to); num(d.tile); num(d.day); num(d.days); num(d.why); }
+        for (const Convoy& c : convoys_) {
+            num(c.to); num(c.arrive); num(c.why); mix(c.goods.data(), sizeof c.goods);
+            for (const Person& p : c.people.people) { num(p.birth_tick); num(static_cast<int64_t>(p.uid)); }
+        }
+        for (const NeighbourAsk& a : asks_) { num(a.id); num(a.place); num(static_cast<int>(a.kind)); num(gi(a.good)); num(a.amount); num(a.until); num(a.accepted); }
+        for (const HelpPromise& p : promises_) { num(p.to); num(gi(p.good)); num(p.left); num(p.until); }
+        num(ask_place_); num(help_day_); num(refugee_day_); num(kin_day_);
+        num(static_cast<int64_t>(kin_rng_.raw_state()));
+    }
     const uint64_t odr = order_rng_.raw_state();
     mix(&odr, sizeof odr);
     const uint64_t sr = sick_rng_.raw_state();     // M51

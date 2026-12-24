@@ -1,11 +1,11 @@
 # Status – kartgenerering, nybyggere, økonomi, behov, familier og spillbar MVP (M0–M25)
 
 *Oppsummering for nye tråder, både i Claude Code og i claude.ai-prosjektet «Song Of The Soil».
-Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/kartgenerering-status.md`.*
+Sist oppdatert: 24. desember 2026. Samme innhold ligger i prosjektet som `status/kartgenerering-status.md`.*
 
 ## Hvor ting ligger
 - **Kode:** https://github.com/TrygveHeg/Song-of-the-soil (gren `main`)
-- **Design:** `docs/designdokument.md` (v1.09). Hovedkopien ligger i claude.ai-prosjektet.
+- **Design:** `docs/designdokument.md` (v1.10). Hovedkopien ligger i claude.ai-prosjektet.
 - **Python-prototype av kontinentgeneratoren:** `prototype/mapgen.py`
 - **Arbeidsliste:** `docs/PORTING.md`. **Kontekst for Claude Code:** `CLAUDE.md`
 
@@ -323,6 +323,18 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 | 42 | 8 av 8 | 506 / 650 / 715 / 640 / 675 | 37 / 37 | 41 975 | 6 | 8 av 8 |
 | 7 | 8 av 8 | 470 / 671 / 717 / 673 / 653 | 9 / 48 | 59 461 | 8 | 8 av 8 |
 | 2026 | 8 av 8 | 502 / 707 / 731 / 625 / 665 | 6 / 37 | 51 555 | 8 | 8 av 8 |
+
+## Slekt og nabohjelp mellom bygdene (M72, v1.10, 24. desember 2026)
+- **Flytting og giftermål:** familier flytter til en nabobygd med ledig hus, og ungdom gifter seg på tvers. Gener, ferdigheter,
+  historie og slekt følger med. De går til dalkanten og er på reise i flere dager.
+- **Nabohjelp:** en bygd som har mat eller ved til under 30 dager, spør en nabo. Spilleren svarer i handelsvinduet og kan selv trykke
+  «Ask for help» på kartet. Hjelpen bæres eller kjøres etter reglene i M73. Flyktninger ber om å få komme etter brann.
+- **Målt over 35 år** (`village_check.gd -- --seeds=42,7,2026 --count=8 --years=35 --stats=1`), mot v1.09: 24 av 24 lever, folk 2057 → 2109,
+  sult 39 → 28, kulde 137 → 151, inntekt 134 599 → 133 903, markedsbygder 21 → 20. 5–8 giftermål på tvers per bygd og tiår,
+  15–29 husstander flyttet per seed.
+- **Verdt å vite:** ingen ba om hjelp i løpet av de 35 årene. Styreren holder lagre for flere hundre dager, så nøden oppstår nesten bare
+  etter brann eller katastrofe. Nabohjelpen er derfor bare prøvd i testene (`sots_sim_tests kin`, `kin_test.gd`).
+- En lagring fra format 37 lastes, lever et år videre og kan lagres på nytt. Lagringsformat 70.
 
 ## M73 fase E: grensesnittet, og M73 er ferdig (v1.09, 24. desember 2026)
 - Handelsvinduet viser hva som er klart og hva som mangler for hver stor ting, med «Show me» og «Build the road to …». Veiverktøyet gir grønt

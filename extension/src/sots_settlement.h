@@ -174,6 +174,18 @@ public:
     bool found_village(const godot::Ref<SotsValley>& valley, const godot::Dictionary& data, int64_t seed);   // M63
     void set_steward(int mode);
     void set_place(int place);   // SPEK-M72: kontinentruta, y * verdensbredde + x
+    // M72: slekt og nabohjelp. mingle: møtet mellom bygdene hver tiende dag, [{settlement, x, y, town, name, player}] (hovedtråden)
+    static void mingle(const Array& parties);
+    Array get_neighbours() const;                // {place, name, town, goodwill, theirs, days, alive, reason ("" = kan be om hjelp)}
+    Array get_asks() const;                      // forespørslene: {id, place, name, kind, good, amount, left, days, enough_for, free_beds …}
+    void answer_ask(int id, bool accept);        // kommando
+    void ask_help(int place);                    // kommando; utføres ved neste møte
+    int get_help_need() const;                   // 0 ingen, 1 mat, 2 ved
+    int count_from(int place) const;             // levende her som sist flyttet fra stedet
+    void change_goodwill(int place, float d);
+    void debug_ask(int place, bool refugees, int amount);   // bare for tester
+    int debug_move_to(const Ref<SotsSettlement>& other, int min_people);   // bare for tester: en husstand flytter straks; gir den eldstes id her
+    String place_name(int place) const;
     int get_place() const;
     int get_steward() const;
     godot::Dictionary get_village_summary() const;

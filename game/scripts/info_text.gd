@@ -468,7 +468,9 @@ static func mood_lines(p: Dictionary) -> Array[String]:
 static func gone_mark(ref: Dictionary) -> String:
 	if not ref["dead"]:
 		return ""
-	return " (moved away)" if ref.get("moved", false) else " †"
+	if not ref.get("moved", false):
+		return " †"
+	return " (moved to %s)" % ref["moved_to"] if ref.get("moved_to", "") != "" else " (moved away)"   # M72
 
 
 static func skills_text(sk: PackedInt32Array) -> String:

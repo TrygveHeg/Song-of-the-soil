@@ -175,6 +175,16 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("found_village", "valley", "data", "seed"), &SotsSettlement::found_village);   // M63
     ClassDB::bind_method(D_METHOD("set_steward", "mode"), &SotsSettlement::set_steward);
     ClassDB::bind_method(D_METHOD("set_place", "place"), &SotsSettlement::set_place);
+    ClassDB::bind_static_method("SotsSettlement", D_METHOD("mingle", "parties"), &SotsSettlement::mingle);   // M72
+    ClassDB::bind_method(D_METHOD("get_neighbours"), &SotsSettlement::get_neighbours);
+    ClassDB::bind_method(D_METHOD("get_asks"), &SotsSettlement::get_asks);
+    ClassDB::bind_method(D_METHOD("answer_ask", "id", "accept"), &SotsSettlement::answer_ask);
+    ClassDB::bind_method(D_METHOD("ask_help", "place"), &SotsSettlement::ask_help);
+    ClassDB::bind_method(D_METHOD("get_help_need"), &SotsSettlement::get_help_need);
+    ClassDB::bind_method(D_METHOD("count_from", "place"), &SotsSettlement::count_from);
+    ClassDB::bind_method(D_METHOD("change_goodwill", "place", "d"), &SotsSettlement::change_goodwill);
+    ClassDB::bind_method(D_METHOD("debug_move_to", "other", "min_people"), &SotsSettlement::debug_move_to);
+    ClassDB::bind_method(D_METHOD("debug_ask", "place", "refugees", "amount"), &SotsSettlement::debug_ask);
     ClassDB::bind_method(D_METHOD("get_place"), &SotsSettlement::get_place);
     ClassDB::bind_method(D_METHOD("get_steward"), &SotsSettlement::get_steward);
     ClassDB::bind_method(D_METHOD("get_village_summary"), &SotsSettlement::get_village_summary);
@@ -254,6 +264,127 @@ bool SotsSettlement::found_village(const Ref<SotsValley>& valley, const Dictiona
 }
 
 void SotsSettlement::set_place(int place) { if (ready()) sim_->set_place(place); }
+
+// ---- M72: slekt og nabohjelp ----
+
+void SotsSettlement::mingle(const Array& parties) {
+    std::vector<sots::MingleParty> ps;
+    for (int i = 0; i < parties.size(); ++i) {
+        const Dictionary d = parties[i];
+        const Ref<SotsSettlement> s = d.get("settlement", Variant());
+        if (s.is_null() || !s->ready()) continue;
+        sots::MingleParty p;
+        p.s = s->sim_.get();
+        p.place = s->sim_->place();
+        p.x = int(d.get("x", 0));
+        p.y = int(d.get("y", 0));
+        p.town = int(d.get("town", -1));
+        p.name = String(d.get("name", "")).utf8().get_data();
+        p.player = bool(d.get("player", false));
+        ps.push_back(std::move(p));
+    }
+    sots::mingle(ps);
+}
+
+String SotsSettlement::place_name(int place) const {
+    if (!ready() || place < 0) return String();
+    const auto it = sim_->neighbours().find(place);
+    return it == sim_->neighbours().end() || it->second.name.empty() ? String("another settlement") : gstr(it->second.name);
+}
+
+Array SotsSettlement::get_neighbours() const {
+    Array out;
+    if (!ready()) return out;
+    const sots::SettlementParams& p = sim_->params();
+    for (const auto& [place, n] : sim_->neighbours()) {
+        Dictionary d;
+        d["place"] = place;
+        d["name"] = gstr(n.name);
+        d["town"] = n.town;
+        d["goodwill"] = n.goodwill;
+        d["theirs"] = n.theirs;
+        d["days"] = n.days;
+        d["alive"] = n.alive;
+        String why;
+        switch (sim_->help_problem(place)) {
+            case 0: break;
+            case 2: why = "You have food and firewood enough. You can ask when either is running out."; break;
+            case 3: why = String("You asked them not long ago. Wait %d days.") %
+                          Array::make(std::max(1, n.asked_day + p.help_every_player - sim_->day_number_now())); break;
+            case 5: why = "Word has been sent. They answer within ten days."; break;
+            default: why = "No one lives there any more."; break;
+        }
+        d["reason"] = why;
+        out.push_back(d);
+    }
+    return out;
+}
+
+Array SotsSettlement::get_asks() const {
+    Array out;
+    if (!ready()) return out;
+    const sots::Overview o = sim_->overview();
+    int beds = 0;
+    for (const sots::Building& b : sim_->buildings())
+        if (b.state == sots::BuildingState::Done && sim_->building_types()[b.type].housing > 0 && !sim_->building_types()[b.type].retire_house)
+            beds += std::max(0, sim_->house_beds_free(b));
+    for (const sots::NeighbourAsk& a : sim_->asks()) {
+        Dictionary d;
+        const auto it = sim_->neighbours().find(a.place);
+        d["id"] = a.id;
+        d["place"] = a.place;
+        d["name"] = place_name(a.place);
+        d["refugees"] = a.kind == sots::AskKind::Refugees;
+        d["everyone"] = a.kind == sots::AskKind::Refugees && a.household < 0;
+        d["good"] = good_name(static_cast<int>(a.good));
+        d["firewood"] = a.good == sots::Good::Firewood;
+        d["amount"] = a.amount;
+        d["left"] = a.until - sim_->day_number_now();
+        d["accepted"] = a.accepted;
+        d["stock"] = static_cast<int>(sim_->stock_in_stores(a.good));
+        d["enough_for"] = a.good == sots::Good::Firewood ? static_cast<int>(o.firewood_days) : static_cast<int>(o.food_days);
+        d["free_beds"] = beds;
+        d["days"] = it == sim_->neighbours().end() ? 0 : it->second.days;
+        out.push_back(d);
+    }
+    return out;
+}
+
+void SotsSettlement::answer_ask(int id, bool accept) { if (ready()) sim_->command_answer_ask(id, accept); }
+void SotsSettlement::ask_help(int place) { if (ready()) sim_->command_ask_help(place); }
+int SotsSettlement::get_help_need() const { return ready() ? sim_->help_need() : 0; }
+void SotsSettlement::change_goodwill(int place, float d) { if (ready()) sim_->change_goodwill(place, d); }
+
+int SotsSettlement::count_from(int place) const {
+    int n = 0;
+    if (ready() && place >= 0)
+        for (const sots::Person& p : sim_->people()) n += !p.dead && p.came_from == place;
+    return n;
+}
+
+int SotsSettlement::debug_move_to(const Ref<SotsSettlement>& other, int min_people) {
+    if (!ready() || other.is_null() || !other->ready()) return -1;
+    for (const sots::Household& h : sim_->households()) {
+        std::vector<int> ids;
+        for (int id : h.members) if (!sim_->people()[id].dead) ids.push_back(id);
+        if (static_cast<int>(ids.size()) < min_people || !sim_->can_move(ids)) continue;
+        other->sim_->take_in(sim_->take_out(ids, other->sim_->place()), -1);
+        return *std::min_element(ids.begin(), ids.end(), [&](int a, int b) { return sim_->people()[a].birth_tick < sim_->people()[b].birth_tick; });
+    }
+    return -1;
+}
+
+void SotsSettlement::debug_ask(int place, bool refugees, int amount) {
+    if (!ready()) return;
+    sots::NeighbourAsk a;
+    a.id = 1000 + static_cast<int>(sim_->asks().size());
+    a.place = place;
+    a.kind = refugees ? sots::AskKind::Refugees : sots::AskKind::Goods;
+    a.amount = amount;
+    a.until = sim_->day_number_now() + sim_->params().help_answer_days;
+    sim_->debug_ask(a);
+}
+
 int SotsSettlement::get_place() const { return ready() ? sim_->place() : -1; }
 void SotsSettlement::set_steward(int mode) { if (ready()) sim_->command_set_steward(mode); }
 int SotsSettlement::get_steward() const { return ready() ? sim_->steward() : 0; }
@@ -367,6 +498,8 @@ Array SotsSettlement::get_chronicle() const {
         d["a"] = e.a;
         d["b"] = e.b;
         if (e.kind == sots::EventKind::RoadOutDone) d["name"] = town_name_of(*sim_, e.a);   // M73
+        if (e.kind >= sots::EventKind::MarriedIn && e.kind <= sots::EventKind::LeftForNeighbour) d["name"] = place_name(e.b);   // M72
+        if (e.kind >= sots::EventKind::HelpAsked && e.kind <= sots::EventKind::HelpRefused) d["name"] = place_name(e.a);
         out.push_back(d);
     }
     return out;
@@ -388,6 +521,8 @@ Array SotsSettlement::get_roster() const {
         const bool moved = p.dead && p.death_cause == sots::DeathCause::MovedAway;
         d["dead"] = p.dead && !moved;
         d["moved"] = moved;
+        d["moved_to"] = place_name(p.moved_to);   // M72: "" når de dro ut av spillet
+        d["came_from"] = place_name(p.came_from);
         const int64_t end = p.dead && p.death_tick >= 0 ? p.death_tick : now;
         d["age"] = static_cast<int>((end - born) / sots::kTicksPerLifeYear);
         d["missing"] = p.dead && sim_->missing(p.id);   // v1.05
@@ -1553,6 +1688,7 @@ Variant SotsSettlement::person_ref(int id) const {
     d["name"] = gstr(p.first_name + " " + p.patronym);
     d["dead"] = p.dead;
     d["moved"] = p.death_cause == sots::DeathCause::MovedAway;   // M16
+    d["moved_to"] = place_name(p.moved_to);   // M72
     return d;
 }
 
@@ -1573,7 +1709,8 @@ Dictionary SotsSettlement::get_life(int id) const {
         "Logs put in the river",   // M56
         "Road tiles built", "Trade trips to town",   // M61, M62
         "Loads carried from the trading post", "Loads carried to the trading post",
-        "Days of work on the road out of the valley"};   // M73
+        "Days of work on the road out of the valley",   // M73
+        "Journeys to a new home", "Trips with help for a neighbour"};   // M72
     static_assert(sizeof(kWork) / sizeof(kWork[0]) == sots::kJobKindCount, "ett navn per JobKind");
     Array work;
     for (int k = 1; k < sots::kJobKindCount; ++k) {
@@ -1641,6 +1778,8 @@ Dictionary SotsSettlement::get_life(int id) const {
                 break;
             case sots::LifeKind::Emigrated: text = String::utf8("Moved away from the settlement"); break;
             case sots::LifeKind::Immigrated: text = String::utf8("Moved to the settlement"); break;
+            case sots::LifeKind::MovedFrom: text = String("Moved here from ") + (e.a == sim_->place() ? String("this settlement") : place_name(e.a)); break;   // M72
+            case sots::LifeKind::MovedTo: text = e.a == sim_->place() ? String("Moved to this settlement") : String("Moved to ") + place_name(e.a); break;
         }
         ev["text"] = text;
         events.push_back(ev);
@@ -1785,6 +1924,12 @@ Dictionary SotsSettlement::get_person(int id) const {
     d["death_cause"] = String::utf8(kDeathCauses[static_cast<int>(p.death_cause)]);
     // M16: flyttet, og hvor lenge husstanden har vært misfornøyd (dager igjen = leave_days − unhappy_days)
     d["moved"] = p.death_cause == sots::DeathCause::MovedAway;
+    d["moved_to"] = place_name(p.moved_to);   // M72
+    d["came_from"] = place_name(p.came_from);
+    d["came_year"] = 0;
+    for (const sots::LifeEvent& e : sim_->life_log(id).events)
+        if (e.kind == sots::LifeKind::MovedFrom) d["came_year"] = static_cast<int>(e.tick / sots::kTicksPerYear) + 1;
+    d["leaving"] = sim_->departing(id);
     const int hh = p.household;
     const int unhappy = hh >= 0 && hh < static_cast<int>(sim_->households().size()) ? sim_->households()[hh].unhappy_days : 0;
     d["unhappy_days"] = unhappy;
@@ -2008,6 +2153,13 @@ String SotsSettlement::task_text(int id) const {
                                 : String::utf8("spreading manure on ") + building_label(j.dest_building);
         case sots::JobKind::BuildRoad:   // M61
             return String::utf8("building the road");
+        case sots::JobKind::Depart:   // M72
+            return j.stage == 0 ? String("leaving for a new home") : String("waiting for the others at the edge of the valley");
+        case sots::JobKind::Aid: {
+            const String to = place_name(j.dest_building);
+            return j.stage == 0 ? String("fetching help for ") + to : j.stage == 1 ? String("setting out with help for ") + to
+                 : j.stage == 2 ? String("away with help for ") + to : String("coming home from ") + to;
+        }
         case sots::JobKind::RoadOut: {   // M73
             const String to = String::utf8("the road to ") + town_name_of(*sim_, sim_->road_out().town);
             return j.stage == 0 ? String::utf8("leaving to build ") + to
@@ -2711,6 +2863,28 @@ Array SotsSettlement::take_events() {
                                : String::utf8("The drover took ") + what + String::utf8(" away again: no room, or too little grain to pay");
                 break;
             }
+            case sots::EventKind::MarriedIn: case sots::EventKind::MarriedOut:   // M72
+            case sots::EventKind::NeighboursCame: case sots::EventKind::LeftForNeighbour: {
+                const sots::Person& p = sim_->people()[e.a];
+                const String who = gstr(p.first_name + " " + p.patronym);
+                if (e.b == sim_->place()) text = who + String(" has come home again: no one lived there any more");
+                else if (e.kind == sots::EventKind::MarriedIn) text = who + String(" came from ") + place_name(e.b) + " to marry here";
+                else if (e.kind == sots::EventKind::MarriedOut) text = who + String(" left to marry in ") + place_name(e.b);
+                else if (e.kind == sots::EventKind::NeighboursCame) text = String("The household of ") + who + " moved here from " + place_name(e.b);
+                else text = String("The household of ") + who + " moved to " + place_name(e.b);
+                break;
+            }
+            case sots::EventKind::HelpAsked:
+                text = place_name(e.a) + (static_cast<sots::Good>(e.b) == sots::Good::Firewood ? String(" is short of firewood") : String(" is short of food")) +
+                       " and asks for help. Answer in the trade window";
+                break;
+            case sots::EventKind::RefugeesAsk:
+                text = String::num_int64(e.b) + (e.b == 1 ? String(" person from ") : String(" people from ")) + place_name(e.a) +
+                       (e.b == 1 ? String(" asks") : String(" ask")) + " to live here. Answer in the trade window";
+                break;
+            case sots::EventKind::HelpGiven: text = String::num_int64(e.b) + String(" goods are promised to ") + place_name(e.a) + ". People will carry them there"; break;
+            case sots::EventKind::HelpCame: text = String("Help came from ") + place_name(e.a) + ": " + String::num_int64(e.b) + " goods"; break;
+            case sots::EventKind::HelpRefused: text = place_name(e.a) + String(" cannot or will not help"); break;
             case sots::EventKind::HeavyWaiting: {   // M73
                 String where = String::utf8("out in the valley");   // et lass som ble satt igjen
                 for (const sots::Building& b : sim_->buildings())
@@ -2942,6 +3116,8 @@ Array SotsSettlement::take_events() {
             case sots::EventKind::Birth: case sots::EventKind::Marriage: who.push_back(e.a); who.push_back(e.b); break;
             case sots::EventKind::NeighbourExplored: case sots::EventKind::FarmTaken: who.push_back(e.b); break;
             case sots::EventKind::Emigrated: case sots::EventKind::Immigrated: who.push_back(e.a); break;
+            case sots::EventKind::MarriedIn: case sots::EventKind::MarriedOut: case sots::EventKind::NeighboursCame:   // M72
+            case sots::EventKind::LeftForNeighbour: who.push_back(e.a); break;
             default: break;
         }
         d["people"] = who;

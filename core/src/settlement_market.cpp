@@ -49,6 +49,9 @@ float Settlement::town_price(Good g, bool selling, const TownLink* l) const {
     const uint32_t b = 1u << gi(g);
     float f = (link_wants(*l) & b) ? p_.town_wants : (link_makes(*l) & b) ? p_.town_makes : 1.f;
     if (selling && (l->info.services & kServiceBank)) f *= p_.bank_bonus;
+    if (l->info.kind == kTownSettlement)   // M72: gode naboer gir bedre pris begge veier
+        for (const auto& [p, n] : neighbours_)
+            if (n.town == l->town && n.theirs >= p_.goodwill_friend) f *= selling ? 1.f + p_.goodwill_price : 1.f - p_.goodwill_price;
     return f;
 }
 
@@ -109,7 +112,7 @@ int Settlement::market_traveller() const {
 
 bool Settlement::on_market_trip(int id) const {
     const Job& j = agents_[id].job;
-    return (j.kind == JobKind::Market && j.stage >= 1) || j.kind == JobKind::RoadOut;   // M73: laget får maten sin fra bygda (finish_road_out)
+    return ((j.kind == JobKind::Market || j.kind == JobKind::Aid) && j.stage >= 1) || j.kind == JobKind::RoadOut;   // M73: laget får maten sin fra bygda (finish_road_out)
 }
 
 // Verdt en tur: nok å selge, noe å kjøpe for pengene, eller hester bestilt og betalt
