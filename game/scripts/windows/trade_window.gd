@@ -21,6 +21,10 @@ var _shop: GridContainer          # M65: «At the merchant's store»
 var _head: Label
 var order_box: VBoxContainer      # M66: oppdragene fra tettstedene
 var _order_key := ""
+var _road_town := -1              # M73: stedet «Build the road to …» gjelder
+var _gap_town := -1               # km som mangler dit, regnet høyst hvert 5. sekund
+var _gap_km := 0
+var _gap_ms := 0
 var _horse_label: Label
 var _horse_spin: SpinBox
 var partner_rows := {}        # M62: true (sjø) / false (land) → {row, pick: OptionButton, info: Label, links: [indeks]}
@@ -180,13 +184,18 @@ func refresh() -> void:
 		if g.get("shop", false):   # M65: antallet man vil ha; 0 = kjøper ikke
 			row["price"].text = "%.0f coins%s" % [float(g["buy"]), "  cheap here" if g.get("plenty", false) else ""]
 			if row.has("why"):
-				row["why"].text = missing_text(g)
-				row["why"].visible = row["why"].text != ""
+				_refresh_freight(g, row, t)
 			if not row["level"].get_line_edit().has_focus():
 				row["level"].set_value_no_signal(int(g["level"]) if int(g["mode"]) == 2 else 0)
 			continue
 		row["price"].text = "%.1f / %.1f%s" % [float(g["sell"]), float(g["buy"]),
 			"  wanted" if g.get("wanted", false) else ("  plenty" if g.get("plenty", false) else "")]
+		if g.get("heavy", false) and int(g["mode"]) == 2:   # M73: vogna er også en stor ting
+			var no_way := freight_text(g, _chosen(t, false), _chosen(t, true), 0, float(s.get_weather()["snow_cm"]))
+			row["price"].tooltip_text = no_way
+			row["price"].mouse_filter = Control.MOUSE_FILTER_STOP
+			if no_way != "":
+				row["price"].text += "  no way home yet"
 		if not row["level"].get_line_edit().has_focus():
 			row["level"].set_value_no_signal(int(g["level"]))
 		show_choice(row["mode"], int(g["mode"]))
@@ -293,10 +302,22 @@ func _make_shop_row(g: Dictionary) -> void:
 	var effect := wrap_label(12)
 	effect.text = SHOP_EFFECTS.get(g["id"], "")
 	box.add_child(effect)
-	var why := wrap_label(12)   # M73: hva som mangler for å få en stor ting hjem
+	var why := wrap_label(12)   # M73: hva som er klart og hva som mangler for å få en stor ting hjem
 	why.add_theme_color_override("font_color", Color(0.95, 0.65, 0.4))
 	why.visible = false
 	box.add_child(why)
+	var help := HBoxContainer.new()
+	help.visible = false
+	box.add_child(help)
+	var show_me := Button.new()
+	show_me.text = "Show me"
+	show_me.focus_mode = Control.FOCUS_NONE
+	show_me.pressed.connect(func(): show_break(k))
+	help.add_child(show_me)
+	var road := Button.new()
+	road.focus_mode = Control.FOCUS_NONE
+	road.pressed.connect(func(): if _road_town >= 0: view.town_requested.emit(_road_town))
+	help.add_child(road)
 	_shop.add_child(box)
 	var stock := Label.new()
 	_shop.add_child(stock)
@@ -307,22 +328,95 @@ func _make_shop_row(g: Dictionary) -> void:
 	want.min_value = 0
 	want.max_value = 500
 	want.custom_minimum_size = Vector2(90, 0)
+	want.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	want.value_changed.connect(func(v): order(k, int(v)))
 	_shop.add_child(want)
-	rows[k] = {"mode": [], "level": want, "stock": stock, "price": price, "why": why}
+	rows[k] = {"mode": [], "level": want, "stock": stock, "price": price, "why": why, "help": help, "show": show_me, "road": road}
 
 
-## M73: hvorfor en stor ting ikke kan hentes, "" når minst én vei er åpen (eller den kan bæres)
-func missing_text(g: Dictionary) -> String:
-	if not g.get("heavy", false):
+## M73: sjekklista for én vei: [klart, mangler]. bits = HeavyMissing, km = landeveien som mangler på kontinentet
+static func checklist(bits: int, sea: bool, town: String, km: int) -> Array:
+	var rows_ := [[1, "horse"], [2, "cart"], [32, "quay"]] if sea else [[1, "horse"], [2, "cart"], [4, "road to the edge of the valley"],
+		[8, "road on to %s%s" % [town, " (%d km)" % km if km > 0 and bits & 8 else ""]]]
+	rows_.append_array([[16, "road to a store"], [64, "store with room"]])
+	var ready: Array[String] = []
+	var missing: Array[String] = []
+	for r in rows_:
+		(missing if bits & int(r[0]) else ready).append(r[1])
+	if bits & 128:
+		missing.append("less snow (too deep for horses)")
+	return [ready, missing]
+
+
+## M73: hva som mangler for å hente en stor ting, "" når minst én vei er åpen (eller den kan bæres)
+static func freight_text(g: Dictionary, land: Dictionary, sea: Dictionary, km: int, snow: float) -> String:
+	if not g.get("heavy", false) or int(g.get("missing_land", -1)) == 0 or int(g.get("missing_sea", -1)) == 0:
 		return ""
-	var parts: Array[String] = []
-	for k in [["missing_land", "By road"], ["missing_sea", "By sea"]]:
-		if g.has(k[0]):
-			if int(g[k[0]]) == 0:
-				return ""
-			parts.append("%s: %s." % [k[1], settlement().get_heavy_reason(int(g[k[0]]))])
-	return "" if parts.is_empty() else "Cannot be brought home. " + " ".join(parts)
+	var lines: Array[String] = []
+	for by_sea in [false, true]:
+		var key := "missing_sea" if by_sea else "missing_land"
+		if not g.has(key):
+			continue
+		var bits := int(g[key])
+		var list := checklist(bits, by_sea, land.get("name", "the town"), km)
+		var how := "By ship" if by_sea else "By road to %s" % land.get("name", "the town")
+		lines.append("%s – missing: %s." % [how, ", ".join(list[1])])
+		if not list[0].is_empty():
+			lines.append("   Ready: %s." % ", ".join(list[0]))
+		if not by_sea and bits & (2 | 4 | 8 | 16) and not bits & (1 | 128):
+			lines.append("   Or wait for snow: a sled needs 20 cm (now %d cm) and no road." % roundi(snow))
+	if lines.is_empty():
+		return ""
+	if int(g.get("mode", 0)) == 2 and int(g.get("level", 0)) > int(g.get("stock", 0)):
+		lines.append("Ordered: it is bought on the first trip when everything is ready.")
+	return "Cannot be brought home yet.\n" + "\n".join(lines)
+
+
+func _refresh_freight(g: Dictionary, row: Dictionary, t: Dictionary) -> void:
+	var land := _chosen(t, false)
+	var bits := int(g.get("missing_land", 0))
+	var town := int(land.get("town", -1)) if bits & 8 else -1
+	if town >= 0 and view.road_gap.is_valid() and (town != _gap_town or Time.get_ticks_msec() - _gap_ms > 5000):
+		_gap_town = town
+		_gap_ms = Time.get_ticks_msec()
+		_gap_km = int(view.road_gap.call(town).get("km", 0))
+	if town >= 0:
+		_road_town = town
+	row["why"].text = freight_text(g, land, _chosen(t, true), _gap_km if town == _gap_town else 0, float(settlement().get_weather()["snow_cm"]))
+	row["why"].visible = row["why"].text != ""
+	row["show"].visible = not break_of(g).is_empty()
+	row["road"].visible = town >= 0 and view.road_gap.is_valid() and view.foreign == ""
+	row["road"].text = "Build the road to %s" % land.get("name", "")
+	row["help"].visible = row["why"].visible and (row["show"].visible or row["road"].visible)
+
+
+## M73: det «Show me» kan vise i dalen: {sea, bits}, {} når det ikke er noe sted å vise
+static func break_of(g: Dictionary) -> Dictionary:
+	for key in ["missing_land", "missing_sea"]:
+		var bits := int(g.get(key, 0))
+		if bits & (4 | 16 | 32):
+			return {"sea": key == "missing_sea", "bits": bits}
+	return {}
+
+
+## M73: kameraet til bruddet i veien, med veiverktøyet klart – eller kaia klar til å legges ut
+func show_break(k: int) -> void:
+	for g in settlement().get_trade()["goods"]:
+		if int(g["index"]) != k:
+			continue
+		var b := break_of(g)
+		if b.is_empty():
+			return
+		var at := settlement().get_road_break(b["sea"], b["bits"])
+		set_open(false)   # vinduet ligger ellers over stedet
+		if at.x >= 0:
+			view.camera.position = Vector2(at) + Vector2(0.5, 0.5)
+			view.camera.zoom = Vector2.ONE * maxf(view.camera.zoom.x, 6.0)
+			view._update_object_detail()
+			view.road_tool.begin("road")
+		elif int(b["bits"]) & 32:
+			view.planner.begin_placement("kai")
+		return
 
 
 ## M65: så mange vil bygda ha fra kjøpmannen (0 = ikke kjøp)

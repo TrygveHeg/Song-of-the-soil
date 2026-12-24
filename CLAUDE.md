@@ -227,9 +227,9 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M70 (kai): ferdig – dampskipet legger til ved kaia, kommer oftere og tar mer; styreren bygger smie, gjestgiveri og kai (v1.07).
 - M71 (ånden): ferdig – en ånd i svart røyk stiger opp fra den som dør, og kameraet glir dit; bare Godot-laget (v1.08).
 - Fase 0 i `docs/SPEK-M72.md` (tre feil): ferdig – slekt kjennes igjen i datterbygder, skipet tar all mat, trassige virker. Balansen på v1.08 er målt (`docs/STATUS.md`).
-- M73 fase 0 (snødybde etter nedbør), fase A (last ved bua og kaia), fase B (store ting: vogn på vei eller slede) og fase C (veien ut av dalen) og fase D (driftekar, skip mellom bygdene, lasset til datterbygda): ferdig. Fase E gjenstår.
-- **Neste (planlagt, i denne rekkefølgen):** M73 frakt, snødybde og slede (`docs/SPEK-M73-M77.md`),
-  M72 slekt og nabohjelp, M74 jord, M75 vennskap, M76 saker på tinget, M77 slektens vei videre.
+- M73 fase 0 (snødybde etter nedbør), fase A (last ved bua og kaia), fase B (store ting: vogn på vei eller slede), fase C (veien ut av dalen), fase D (driftekar, skip mellom bygdene, lasset til datterbygda) og fase E (sjekklista i handelsvinduet, omriss i veiverktøyet, varene synlige ved bua): ferdig (v1.09).
+- **Neste (planlagt, i denne rekkefølgen):** M72 slekt og nabohjelp (`docs/SPEK-M72.md`),
+  M74 jord (`docs/SPEK-M73-M77.md`), M75 vennskap, M76 saker på tinget, M77 slektens vei videre.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -800,6 +800,11 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   før avgang → `ships_` (`ShipPlan`), folk bærer til `ship_site()`, `ship_between(from, to)` tar det som ligger der. Datterbygd: `daughter_room`,
   `take_daughter_goods(folk, voksne, by_sea, road)`. Styreren har egen plan under `steward_small` (16) folk. Extension: `found_daughter(…, by_sea)`,
   `plan_ship`, `get_ship_plan_days`, `get_drover()`, bygg `ordered`. Lagringsformat 69.
+  M73 fase E: `road_break(sjø, biter)` (enden av veien eller lageret den mangler til), `near_roads()` (lagre, hus, buer og kaier innen `heavy_reach`),
+  `heavy_waiting(b)`; extension `get_road_break`, `get_near_roads`, bygg `cargo_missing`. GDScript: `TradeWindow.checklist/freight_text/break_of`
+  (statiske), `show_break(k)`, `view.road_gap` (Callable fra kartvisningen), signalet `town_requested(town)`, `RoadTool.near`,
+  `BuildingsLayer._draw_cargo` (`GOOD_KEYS` = kGoodKeys: nye varer legges til her også), `InfoText.cargo_wait_text`, `Guide.heavy_gap`.
+  Setter du `camera.zoom` i kode, kall `view._update_object_detail()` etterpå, ellers tegnes trærne som firkanter. Lagringsformat 69.
   Alle tester: `sh tools/test_all.sh [--quick] [--no-build]` (kjernen, 29 Godot-tester, balansesjekken; exit 1 ved feil).
   Balansebot: `--save=<mappe>` (lagring per bygd, `<seed>_<sted>.bin`), `--trace=<år>` (tall hver 20. dag), `--campstore=1`.
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller

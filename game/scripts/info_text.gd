@@ -42,7 +42,21 @@ static func cargo_lines(b: Dictionary) -> PackedStringArray:
 			out.append("%s: %s" % [part[1], ", ".join(items)])
 	if not out.is_empty():
 		out.append("Room for goods: %d of %d free" % [b["cargo_free"], b["cargo_room"]])
+	if String(b.get("cargo_missing", "")) != "":   # store ting som ikke kommer videre
+		out.append("Cannot be taken to a store yet: %s" % b["cargo_missing"])
 	return out
+
+
+## M73: når det som ligger klart, blir hentet (t = get_trade(), today = årets dag)
+static func cargo_wait_text(b: Dictionary, t: Dictionary, today: int) -> String:
+	if b.get("cargo_out", {}).is_empty():
+		return ""
+	if int(t.get("land_post", -1)) == int(b["id"]):
+		var wait := int(t.get("trip_in", 0))
+		return "Waits for the next trip to town, %s" % ("which can leave now" if wait <= 0 else "in %d days" % wait)
+	if b.get("quay", false) or int(t.get("sea_post", -1)) == int(b["id"]):
+		return "Waits for the next steamship, in %d days" % posmod(int(t.get("next_day", today)) - today, 365)
+	return "Waits for the ship between your settlements"
 
 
 ## M35: dyreartene i fjøsene – entall, flertall og når de får unger

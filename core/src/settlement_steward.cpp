@@ -403,7 +403,26 @@ void Settlement::steward_staff(const Overview& ov, const Goods& stock, int day) 
 void Settlement::steward_road(bool busy) {
     if (calendar().year < 1 || busy || !road_plan_.empty() || day_number() % (p_.steward_every * 5) != 0) return;
     const int day = day_of_year();
-    if (day < 20 || day > 200 || trade_post_of(true) >= 0 || trade_partner(false, true) < 0) return;
+    if (day < 20 || day > 200) return;
+    // M73: først vei mellom bua eller kaia og lageret, så det som kjøpes kan kjøres hjem
+    if (animals_total(Animal::Horse) > 0)
+        for (const bool sea : {true, false}) {
+            const std::vector<int> place = cargo_place(sea);
+            if (place.empty() || (sea && trade_post_of(true) < 0)) continue;
+            const Building& a = buildings_[place[0]];
+            const int to = road_break(sea, kMissStoreRoad), tx = to % cost_.w, ty = to / cost_.w;
+            bool linked = false;
+            for (const Building& b : buildings_)
+                if (b.state == BuildingState::Done && !b.merged && is_store(b) && !linked) linked = share_road(lot_of(a), lot_of(b));
+            if (linked || to < 0) continue;
+            std::vector<int> part;
+            for (int i : road_route(a.x + a.w / 2, a.y + a.h / 2, tx, ty))
+                if (track_[i] != kTrackRoad && static_cast<int>(part.size()) < p_.steward_road_step) part.push_back(i);
+            if (part.empty()) continue;
+            command_build_road(part);
+            return;
+        }
+    if (trade_post_of(true) >= 0 || trade_partner(false, true) < 0) return;
     const int exit = market_exit_tile(true), post = trade_post_of(false);
     if (exit < 0 || (post >= 0 && market_road(true))) return;
     if (post < 0) {
@@ -470,6 +489,13 @@ void Settlement::steward_partner(const VillageMarket& m) {
 // Selger det bygda har til overs, og kjøper litt av det den ikke lager
 void Settlement::steward_trade() {
     if (trade_post() < 0) return;
+    const auto can_fetch = [&](Good g) {
+        for (const bool sea : {true, false}) {
+            const int k = trade_partner(sea);
+            if (trade_post_of(sea) >= 0 && heavy_missing(g, k < 0 ? nullptr : &links_[k], sea) == 0) return true;
+        }
+        return false;
+    };
     const VillageMarket m = market_state();
     steward_partner(m);
     for (int k = 0; k < kGoodCount; ++k) {
@@ -495,6 +521,7 @@ void Settlement::steward_trade() {
             mode = kTradeBuy;
             level = static_cast<int>(stock_in_stores(g)) + m.demand[k];
         }
+        if (mode == kTradeBuy && is_heavy(g) && !can_fetch(g)) mode = kTradeOff;   // M73: store ting først når de kan hentes hjem
         if (mode != trade_mode_[k] || (mode != kTradeOff && level != trade_level_[k])) command_set_trade(k, mode, level);
     }
 }

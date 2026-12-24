@@ -59,7 +59,9 @@ func _run() -> void:
 	assert(not to.is_empty(), "fant ingen dal med kort vei igjen")
 	var s: SotsSettlement = view.settlement
 	view.set_speed(0)
-	map._park_valley()
+	assert(view.road_gap.call(to["town"])["km"] == to["gap"]["km"])
+	view.town_requested.emit(to["town"])   # fase E: «Build the road to …» i handelsvinduet åpner stedet på kontinentkartet
+	assert(map._valley_view == null and map.town_panel.visible and map.road_box.visible)
 	await process_frame
 	# Panelet: hva som mangler, og knappen
 	map.show_town(to["town"])

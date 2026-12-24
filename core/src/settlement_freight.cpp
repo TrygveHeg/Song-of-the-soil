@@ -106,6 +106,53 @@ int Settlement::heavy_missing(Good g, const TownLink* l, bool sea) const {
     return m;
 }
 
+// M73 fase E: lageret veien mangler til, eller enden av veinettet ved bua som er nærmest dalkanten
+int Settlement::road_break(bool sea, int missing) const {
+    const std::vector<int> place = cargo_place(sea);
+    if (place.empty()) return -1;
+    const Building& a = buildings_[place[0]];
+    const int at = (a.y + a.h / 2) * cost_.w + a.x + a.w / 2;
+    if (missing & kMissStoreRoad) {
+        int best = at;
+        float best_d = 0;
+        for (const Building& b : buildings_) {
+            if (b.state != BuildingState::Done || b.merged || !is_store(b)) continue;
+            const float d = std::hypot(b.x - a.x, b.y - a.y);
+            if (best == at || d < best_d) { best = (b.y + b.h / 2) * cost_.w + b.x + b.w / 2; best_d = d; }
+        }
+        return best;
+    }
+    if (!(missing & kMissValleyRoad)) return -1;
+    const int exit = market_exit_tile();
+    const std::vector<int> near = roads_near(lot_of(a));
+    if (exit < 0 || near.empty()) return at;
+    int best = at;
+    float best_d = std::hypot(at % cost_.w - exit % cost_.w, at / cost_.w - exit / cost_.w);
+    for (int i = 0; i < static_cast<int>(road_comp_.size()); ++i) {
+        if (road_comp_[i] < 0 || std::find(near.begin(), near.end(), road_comp_[i]) == near.end()) continue;
+        const float d = std::hypot(i % cost_.w - exit % cost_.w, i / cost_.w - exit / cost_.w);
+        if (d < best_d) { best = i; best_d = d; }
+    }
+    return best;
+}
+
+int Settlement::heavy_waiting(const Building& b) const {
+    int m = 0;
+    for (int k = 0; k < kGoodCount; ++k)
+        if (b.cargo_in[k] > 0) m |= heavy_missing_home(static_cast<Good>(k), lot_of(b));
+    return m;
+}
+
+std::vector<int> Settlement::near_roads() const {
+    std::vector<int> out;
+    for (const Building& b : buildings_) {
+        if (b.state != BuildingState::Done || b.merged) continue;
+        if (!is_store(b) && !cargo_site(b) && types_[b.type].housing <= 0) continue;
+        if (!roads_near(lot_of(b)).empty()) out.push_back(b.id);
+    }
+    return out;
+}
+
 // ---- Plassen på en reise ----
 
 int Settlement::fits(const Space& s, Good g) const {

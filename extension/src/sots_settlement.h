@@ -167,6 +167,8 @@ public:
     Dictionary get_road_out() const;                        // {} når ingen vei er bestilt
     Array get_dropped() const;                              // M73: lass som står igjen ute
     String get_heavy_reason(int bits) const;
+    godot::Vector2i get_road_break(bool sea, int missing) const;   // M73
+    godot::PackedInt32Array get_near_roads() const;
     void debug_add_cargo(int building, int good, int n, bool out);
     godot::Vector2i get_market_exit() const;
     bool found_village(const godot::Ref<SotsValley>& valley, const godot::Dictionary& data, int64_t seed);   // M63

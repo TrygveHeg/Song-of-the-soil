@@ -7,12 +7,14 @@ extends RefCounted
 const COL_ROUTE := Color(0.95, 0.78, 0.3, 0.75)
 const COL_PLAN := Color(0.95, 0.85, 0.55, 0.55)
 const COL_REMOVE := Color(0.95, 0.25, 0.2, 0.35)
+const COL_NEAR := Color(0.45, 0.95, 0.4, 0.95)   # M73: nær nok veinettet til at store ting kan kjøres dit
 const REROUTE_MS := 80   # traseen regnes ikke oftere enn dette mens musa flyttes
 
 var view: ValleyView
 var mode := ""                          # "" av, "road" bygg, "remove" fjern
 var route := PackedInt32Array()         # traseen som vises mens det dras
 var plan := PackedInt32Array()          # det som er planlagt og ikke bygd ennå
+var near := PackedInt32Array()          # M73: byggene innen 15 ruter fra veinettet (bare mens verktøyet er i bruk)
 var _from := Vector2i(-1, -1)
 var _to := Vector2i(-1, -1)
 var _dragging := false
@@ -33,6 +35,7 @@ func begin(m: String) -> void:
 		return
 	view.planner.cancel_placement()
 	mode = m
+	near = view.settlement.get_near_roads()
 	_reset()
 	view.status.text = status_text()
 
@@ -53,7 +56,7 @@ func _reset() -> void:
 func status_text() -> String:
 	if mode == "remove":
 		return "Remove road: drag over the road or the planned road. Esc cancels."
-	return "Road: drag from where it starts to where it ends. The workers build it tile by tile. Esc cancels."
+	return "Road: drag from start to end, Esc cancels. Green: close enough to a road for heavy goods."
 
 
 static func _tile(p: Vector2) -> Vector2i:
@@ -162,6 +165,11 @@ func refresh() -> void:
 	if now != plan:
 		plan = now
 		view.preview.queue_redraw()
+	if active() and view.settlement != null:
+		var by_road := view.settlement.get_near_roads()
+		if by_road != near:
+			near = by_road
+			view.preview.queue_redraw()
 
 
 func draw() -> void:
@@ -170,6 +178,13 @@ func draw() -> void:
 	var w := view.valley.get_width()
 	for i in plan:
 		view.preview.draw_rect(Rect2(i % w + 0.2, i / w + 0.2, 0.6, 0.6), COL_PLAN)
+	if active():
+		for b in view.buildings_layer.lots():
+			if int(b["id"]) not in near:
+				continue
+			for s in view.buildings_layer.mask_outline(Vector2i(int(b["x"]), int(b["y"])), Vector2i(int(b["w"]), int(b["h"])), b.get("mask", PackedByteArray())):
+				view.preview.draw_line(s[0], s[1], Color(0, 0, 0, 0.6), 0.36)
+				view.preview.draw_line(s[0], s[1], COL_NEAR, 0.2)
 	if not _dragging:
 		return
 	if mode == "remove":

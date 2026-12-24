@@ -5,7 +5,7 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 
 ## Hvor ting ligger
 - **Kode:** https://github.com/TrygveHeg/Song-of-the-soil (gren `main`)
-- **Design:** `docs/designdokument.md` (v1.08). Hovedkopien ligger i claude.ai-prosjektet.
+- **Design:** `docs/designdokument.md` (v1.09). Hovedkopien ligger i claude.ai-prosjektet.
 - **Python-prototype av kontinentgeneratoren:** `prototype/mapgen.py`
 - **Arbeidsliste:** `docs/PORTING.md`. **Kontekst for Claude Code:** `CLAUDE.md`
 
@@ -323,6 +323,14 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 | 42 | 8 av 8 | 506 / 650 / 715 / 640 / 675 | 37 / 37 | 41 975 | 6 | 8 av 8 |
 | 7 | 8 av 8 | 470 / 671 / 717 / 673 / 653 | 9 / 48 | 59 461 | 8 | 8 av 8 |
 | 2026 | 8 av 8 | 502 / 707 / 731 / 625 / 665 | 6 / 37 | 51 555 | 8 | 8 av 8 |
+
+## M73 fase E: grensesnittet, og M73 er ferdig (v1.09, 24. desember 2026)
+- Handelsvinduet viser hva som er klart og hva som mangler for hver stor ting, med «Show me» og «Build the road to …». Veiverktøyet gir grønt
+  omriss til bygg nær nok veien, varene ligger synlig ved bua og kaia, og innføringen har fått ett råd. Lagringsformatet er uendret (69).
+- **Målt over 35 år**, mot fase D: 24 av 24 lever, 2057 folk (2081), sult 39 (36), kulde 137 (128), inntekt 134 599 (138 374),
+  21 markedsbygder (22), 23 av 24 handlet innen år 5 (23), 22 av 24 har vei til et tettsted innen år 15. Frakten tar 1,0–1,5 % av arbeidstida.
+- **M73 samlet**, mot v1.08: folk 1993 → 2057, sult 52 → 39, kulde 122 → 137, inntekt 152 991 → 134 599, markedsbygder 22 → 21.
+  Bygdene tjener altså 12 % mindre, fordi varene må fraktes.
 
 ## M73 fase D: driftekar, skip mellom bygdene og datterbygder (24. desember 2026)
 - Dyr kjøpt for korn kommer med en driftekar (`settlement_drover.cpp`). Skipet mellom egne bygder tar det folk har båret til naustet eller

@@ -1085,11 +1085,17 @@ func _make_valley_view(v: SotsValley, foreign := "") -> Node:
 	view.setup(v)
 	view.foreign = foreign   # M63
 	view.world_meta = {"seed": world_seed, "options": world_options, "world": world}
+	view.road_gap = func(town: int) -> Dictionary: return world.road_gap(view.cell().x, view.cell().y, town)   # M73
 	if live_villages().is_empty() and _home_view == null:   # M46: scenariet gjelder bare den første bygda
 		view.scenario = scenario
 		view.ending = ending
 	view.closed.connect(_close_valley)
 	view.to_map.connect(_park_valley)
+	view.town_requested.connect(func(town: int):   # M73: «Build the road to …» i handelsvinduet
+		view.leave_to_map()
+		if _valley_view == null and _home_view == view:
+			show_town(town)
+			camera.position = cell_center(Vector2i(_town_list[town]["x"], _town_list[town]["y"])))
 	view.to_main_menu.connect(func(): get_tree().change_scene_to_file(MAIN_MENU))
 	view.load_requested.connect(func(info): open_saved_bg.call_deferred(info))
 	var c: Vector2i = Vector2i(v.get_info()["cx"], v.get_info()["cy"])   # M20: nabodaler og veien hjem

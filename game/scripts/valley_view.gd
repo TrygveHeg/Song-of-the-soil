@@ -26,6 +26,7 @@ signal to_map   # bygda holdes i live (pauset og skjult) mens kontinentkartet vi
 signal to_neighbour(dir: Vector2i, cam: Vector2)   # M20: nabodalen i retning dir; cam = kameraets posisjon her
 signal home_requested                              # M20: tilbake til bygda som venter
 signal settle_requested(tile: Vector2i)            # M20: «Bosett» mens bygda venter (kartvisningen spør først)
+signal town_requested(town: int)                   # M73: vis tettstedet på kontinentkartet
 signal settled                                     # M38: dalen har fått en bygd (grunnlagt eller lastet)
 signal ticked(n: int)                              # M38: klokka gikk n tick (de andre bygdene går i takt)
 
@@ -163,6 +164,7 @@ const NEIGHBOUR_DIRS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, -1), Vecto
 	Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 0), Vector2i(-1, -1)]
 var home_dir := ""                          # M20: retning til bygda som venter ("" = ingen bygd venter)
 var start_camera := Vector2(-1, -1)         # M20: kameraets start (fortsetter fra dalen man kom fra)
+var road_gap := Callable()                         # M73: (tettsted) -> veien som mangler på kontinentet (fra kartvisningen)
 var start_zoom := Vector2(0.8, 0.8)
 var edge_buttons := {}                      # retning → Button
 var home_button: Button
@@ -1544,6 +1546,8 @@ func _update_building_panel() -> void:
 	if b.get("trade", false) and b["state"] == "ferdig":   # M39
 		lines.append(TradeWindow.head_text(settlement.get_trade(), int(settlement.get_calendar()["day"])))
 	lines.append_array(InfoText.cargo_lines(b))   # M73
+	if not b.get("cargo_out", {}).is_empty():
+		lines.append(InfoText.cargo_wait_text(b, settlement.get_trade(), int(settlement.get_calendar()["day"])))
 	if b.get("graveyard", false):   # M23
 		lines.append_array(InfoText.graveyard_lines(b))
 	if int(b.get("trees_left", -1)) >= 0:   # v0.94: skogen rundt hogsten

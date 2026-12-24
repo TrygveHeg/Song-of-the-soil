@@ -1,4 +1,4 @@
-# Song Of The Soil – Designdokument v1.08
+# Song Of The Soil – Designdokument v1.09
 
 *Sist oppdatert: 24. desember 2026. Hovedkopien ligger i Claude-prosjektet «Song Of The Soil»; hold denne i takt.*
 
@@ -472,7 +472,7 @@ Kodes i denne rekkefølgen: M73, M72, M74, M75, M76, M77. Spesifikasjoner: `docs
     hjemmet, kan be om å få komme. Spilleren svarer ja eller nei, og naboene husker det når spilleren selv trenger hjelp. Fremmede
     kommer fortsatt, men sjeldnere. Folk og varer er på reise, med fraktreglene fra M73. Grunnen: de andre bygdene er fullt
     simulert, men var bare handelssteder.
-64. **M73 – Frakt på ordentlig (planlagt, v1.09, ønske fra Trygve).** Ingen vare dukker opp på gården av seg selv. Det som kjøpes,
+64. **M73 – Frakt på ordentlig (ferdig, v1.09, ønske fra Trygve).** Ingen vare dukker opp på gården av seg selv. Det som kjøpes,
     ligger ved handelsbua eller kaia til noen har båret eller kjørt det til et lager, og det som selges, må fraktes dit først. Store
     ting (slåmaskin, hesterive, treskeverk, vedovn) krever hest, vogn og sammenhengende kjerrevei hele veien, og kai når de kommer
     med skip. Stålplogen kan også tas med kløv. Mangler et ledd, blir varen ikke kjøpt, og handelsvinduet viser hva som mangler.
@@ -498,6 +498,9 @@ Kodes i denne rekkefølgen: M73, M72, M74, M75, M76, M77. Spesifikasjoner: `docs
 Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før** de kodes, sammen med en kort begrunnelse. Nye ideer går til listen over parkerte ting, ikke rett inn i koden.
 
 ### Endringslogg
+- **M73 fase E (ønske fra Trygve):** handelsvinduet viser for hver stor ting hva som er klart og hva som mangler, med «Show me» og «Build the
+  road to …». Veiverktøyet viser hvilke lagre og hus som ligger nær nok veien. Varene ligger synlig ved bua og kaia, innføringen gir ett råd,
+  og bygdestyreren bestiller store ting først når de kan hentes hjem, og legger vei mellom bu, kai og lager først. M73 er ferdig (v1.09).
 - **M73 fase D (ønske fra Trygve):** heller ikke dyr, hester og varer mellom egne bygder dukker opp av seg selv. En driftekar kommer med
   dyra som er kjøpt for korn og får betalt når han er framme. Skipet mellom bygdene tar det folk har båret til naustet eller kaia. Hester
   leies hjem eller settes i land ved en kai. En datterbygd over land får bare med det folk, hester og vogner kan bære. Lagringsformat 69.

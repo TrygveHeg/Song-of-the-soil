@@ -99,6 +99,11 @@ const GOOD_ITEMS := [Item.TIMBER, Item.FIREWOOD, Item.GRAIN, Item.STONE, Item.HA
 	Item.ORE, Item.IRON, Item.MEAT, Item.FLAX, Item.CLOTHES, Item.WOOL, Item.HIDE, Item.GLASS, Item.STOVE, Item.MOWER, Item.POTATO,
 	Item.STOCKFISH, Item.CHARCOAL, Item.TAR, Item.DOG, Item.CART, Item.PACK_SADDLE,
 	Item.HORSE_RAKE, Item.PLOUGH, Item.THRESHER, Item.HAND_TOOLS, Item.HORSESHOES]
+## Varenøklene i samme rekkefølge (kGoodKeys i extension)
+const GOOD_KEYS := ["tommer", "ved", "korn", "stein", "hoy", "ost", "gras", "fisk", "mel", "bord", "myrmalm", "jern", "kjott", "lin", "klaer",
+	"ull", "skinn", "glass", "ovn", "slamaskin", "poteter", "torrfisk", "kull", "tjaere", "hund", "vogn", "klovsal", "hesterive", "stalplog",
+	"treskeverk", "redskap", "hestesko"]
+const BIG_GOODS := ["ovn", "slamaskin", "vogn", "hesterive", "stalplog", "treskeverk"]
 # Grafikk 5: lange bygg som sømløse striper (tools/blender/build_structures.py), 64 px per rute, 4 ruter langs lengden.
 # <navn>_ns: (bredde + 1) ruter bred, stripa til venstre; <navn>_ew: (bredde + 1) ruter høy, stripa øverst.
 const STRUCT_DIR := "res://assets/structures/"
@@ -162,6 +167,9 @@ func _draw() -> void:
 	for b in _buildings:
 		if b["state"] != "revet":
 			_draw_building(b)
+	for b in _buildings:   # M73
+		if b["state"] == "ferdig" and b.has("cargo_in"):
+			_draw_cargo(b)
 	_draw_joins()
 	for g in _ground:
 		_draw_logs(Vector2(g["x"], g["y"]), int(g["count"]))
@@ -952,6 +960,27 @@ func _draw_quay(b: Dictionary, r: Rect2) -> void:
 	var mid := r.get_center() - out * (len_ / 2.0 - 2.2)
 	draw_item(Item.PLANKS, mid + across * half - Vector2(0.5, 0.5), 3, 4)
 	draw_item(Item.GRAIN, mid + out * 1.1 + across * half - Vector2(0.5, 0.5), 3, 4)
+
+
+## M73: kasser, stokker og redskap som ligger ved bua, kaia og naustet: det som er kommet først, så det som skal ut
+func _draw_cargo(b: Dictionary) -> void:
+	var r := Rect2(b["x"], b["y"], b["w"], b["h"])
+	var list: Array = []
+	for part in ["cargo_in", "cargo_out"]:
+		for k in b[part]:
+			list.append([GOOD_KEYS.find(k), int(b[part][k])])
+	var out := Vector2(b.get("berth_out", Vector2i(0, 1)))
+	var along := Vector2(1, 0) if not b.get("quay", false) else out   # på kaia ligger det innover dekket
+	var room := int(absf(r.size.dot(along.abs())))
+	for i in mini(list.size(), maxi(2, room) * 2):
+		var step := float(i / 2) + 0.1
+		var p: Vector2
+		if b.get("quay", false):
+			p = r.get_center() - out * (r.size.dot(out.abs()) / 2.0 - 1.0 - step) + Vector2(-out.y, out.x) * (0.45 if i % 2 == 0 else -0.45)
+		else:   # på bakken foran veggen
+			p = Vector2(r.position.x + 0.5 + step, r.end.y + 0.45 + 0.85 * (i % 2))
+		var big: bool = GOOD_KEYS[list[i][0]] in BIG_GOODS
+		draw_item(item_of_good(list[i][0]), p - Vector2(0.45, 0.45), list[i][1], 1 if big else 20, 1.15 if big else 0.9)
 
 
 func _draw_bridge(r: Rect2) -> void:

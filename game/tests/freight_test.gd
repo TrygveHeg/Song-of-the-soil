@@ -105,7 +105,34 @@ func _run() -> void:
 	var row: Dictionary = view.trade_panel.rows[mower]
 	# Uten hest, vogn og kai: grunnene står under varen; det som kan bæres, har ingen
 	print(row["why"].text)
-	assert(row["why"].visible and row["why"].text.contains("no horse") and row["why"].text.contains("no quay"))
+	assert(row["why"].visible and row["why"].text.contains("By ship – missing: horse, cart, quay"))
+	# M73 fase E: sjekklista, «Show me» og omrisset ved veien
+	assert(row["help"].visible and row["show"].visible and TradeWindow.break_of({"missing_land": 9}).is_empty())
+	var land := {"name": "Storvik"}
+	var text := TradeWindow.freight_text({"heavy": true, "missing_land": 8, "mode": 2, "level": 1, "stock": 0}, land, {}, 5, 12.0)
+	assert(text.contains("By road to Storvik – missing: road on to Storvik (5 km).") and text.contains("now 12 cm") and text.contains("Ordered:"), text)
+	assert(text.contains("Ready: horse, cart, road to the edge of the valley, road to a store, store with room."), text)
+	assert(TradeWindow.freight_text({"heavy": true, "missing_land": 8, "missing_sea": 0}, land, {}, 5, 0.0) == "")
+	assert(Guide.heavy_gap({"post": 1, "credit": 500.0, "goods": [{"heavy": true, "shop": true, "buy": 80.0, "missing_land": 4}]}))
+	assert(not Guide.heavy_gap({"post": 1, "credit": 10.0, "goods": [{"heavy": true, "shop": true, "buy": 80.0, "missing_land": 4}]}))
+	view.trade_panel.show_break(mower)
+	assert(not view.trade_panel.visible and view.road_tool.active() and s.get_near_roads().is_empty())
+	var store := {}
+	for b in s.get_buildings():
+		if b["type"] == "lager" and b["state"] == "ferdig":
+			store = b
+	assert(view.camera.position.distance_to(Vector2(store["x"] + 3, store["y"] + 3)) < 12.0, "Show me gikk ikke til lageret")
+	for i in 6:   # en veistubb ved lageret: innen 15 ruter
+		s.debug_set_track(int(store["x"]) - 10, int(store["y"]) + i, 3)
+	view.road_tool.refresh()
+	assert(int(store["id"]) in view.road_tool.near)
+	view.camera.position = Vector2(store["x"], store["y"])
+	view.camera.zoom = Vector2(12, 12)
+	view._update_object_detail()
+	await _shot("near_road.png")
+	for i in 6:
+		s.debug_set_track(int(store["x"]) - 10, int(store["y"]) + i, 0)
+	view.road_tool.cancel()
 	assert(not view.trade_panel.rows[_good(t, "glass")]["why"].visible and not view.trade_panel.rows[_good(t, "hund")]["why"].visible)
 	for g in t["goods"]:
 		if g["id"] == "treskeverk":
@@ -121,11 +148,24 @@ func _run() -> void:
 	for i in 5:
 		s.step(66)
 		for e in s.take_events():
-			if String(e["text"]).contains("Mower cannot be taken to a store"):
+			if String(e["text"]).contains("The mower is at the trading post, but cannot be taken to a store"):
 				warned += 1
 				print(e["text"])
 				assert(String(e["text"]).contains("no horse"))
 	assert(warned == 1)
+	s.debug_add_cargo(post, _good(t, "korn"), 40, true)
+	s.debug_add_cargo(post, _good(t, "stein"), 6, false)
+	var pb := _building(s, post)
+	assert(String(pb["cargo_missing"]).contains("no horse"))
+	view._selected_building = post
+	view.refresh_buildings()
+	view._update_building_panel()
+	print(view.building_text.text)
+	assert(view.building_text.text.contains("Cannot be taken to a store yet: no horse") and view.building_text.text.contains("Waits for the next steamship"))
+	view.camera.position = Vector2(pb["x"] + 2.0, pb["y"] + 3.0)
+	view.camera.zoom = Vector2(40, 40)
+	view._update_object_detail()
+	await _shot("cargo.png")
 	# Med hest og snø kjøres den med slede
 	var stall := _make(s, "stall", origin + Vector2i(-6, 12))
 	s.debug_add_goods(_good(t, "korn"), 200)

@@ -1031,6 +1031,9 @@ public:
     Haul heavy_haul(Good g, const Lot& a, const Lot& b, bool owned = false) const;   // carry 0 = går ikke
     int heavy_missing_home(Good g, const Lot& from) const;                           // HeavyMissing
     int heavy_missing(Good g, const TownLink* l, bool sea) const;
+    int road_break(bool sea, int missing) const;   // ruta der veien stopper (kMissStoreRoad, kMissValleyRoad), -1 = ingen
+    int heavy_waiting(const Building& b) const;    // hva de store tingene som ligger her, mangler for å komme til et lager
+    std::vector<int> near_roads() const;           // lagre, hus, buer og kaier nær nok veinettet for store ting
     // M73: lasten (settlement_cargo.cpp)
     bool cargo_site(const Building& b) const;
     int cargo_room(const Building& b) const;

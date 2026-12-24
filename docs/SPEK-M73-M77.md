@@ -310,6 +310,15 @@ veiverktøyet er i bruk. **Kartet:** kasser, stokker og redskap ligger synlig ve
 
 **Styreren** kjøper store ting bare når sjekklista er oppfylt, og legger vei mellom bu, kai og lager først.
 
+### Ferdig, fase E (24. desember 2026)
+Laget slik det står over, med disse avvikene:
+- **Sjekklista** er skrevet som «missing: …» og «Ready: …» og ikke med haker, fordi skrifta mangler tegnene. Den vises så lenge varen ikke
+  kan hentes, for hver vei bygda handler. Linja «Or wait for snow» sier hvor mye snø som ligger, og at sleden trenger 20 cm.
+- **«Show me»** lukker handelsvinduet, flytter kameraet til enden av veien (eller lageret veien mangler til) og setter i gang veiverktøyet.
+  Mangler bare kaia, er kaia klar til å legges ut. «Build the road to …» åpner stedet på kontinentkartet.
+- **Styreren** legger vei mellom bu, kai og lager når bygda har hest.
+- **Lagringen** er uendret (69). En lagring fra v1.08 (format 63) med hest, slåmaskin og vogn er lastet og kjørt et år videre.
+
 ### Nye hendelser
 
 | Nr. | Navn | Innhold |

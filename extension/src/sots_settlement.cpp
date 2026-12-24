@@ -169,6 +169,8 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("wants_road_out"), &SotsSettlement::wants_road_out);
     ClassDB::bind_method(D_METHOD("get_road_out"), &SotsSettlement::get_road_out);
     ClassDB::bind_method(D_METHOD("get_heavy_reason", "bits"), &SotsSettlement::get_heavy_reason);
+    ClassDB::bind_method(D_METHOD("get_road_break", "sea", "missing"), &SotsSettlement::get_road_break);
+    ClassDB::bind_method(D_METHOD("get_near_roads"), &SotsSettlement::get_near_roads);
     ClassDB::bind_method(D_METHOD("debug_add_cargo", "building", "good", "n", "out"), &SotsSettlement::debug_add_cargo);
     ClassDB::bind_method(D_METHOD("found_village", "valley", "data", "seed"), &SotsSettlement::found_village);   // M63
     ClassDB::bind_method(D_METHOD("set_steward", "mode"), &SotsSettlement::set_steward);
@@ -611,6 +613,17 @@ static String heavy_reason(int bits) {
 
 void SotsSettlement::debug_add_cargo(int building, int good, int n, bool out) {
     if (ready() && good >= 0 && good < sots::kGoodCount) sim_->debug_add_cargo(building, static_cast<sots::Good>(good), n, out);
+}
+
+Vector2i SotsSettlement::get_road_break(bool sea, int missing) const {
+    const int i = ready() ? sim_->road_break(sea, missing) : -1;
+    return i < 0 ? Vector2i(-1, -1) : Vector2i(i % sim_->cost().w, i / sim_->cost().w);
+}
+
+PackedInt32Array SotsSettlement::get_near_roads() const {
+    PackedInt32Array a;
+    if (ready()) for (int id : sim_->near_roads()) a.push_back(id);
+    return a;
 }
 
 String SotsSettlement::get_heavy_reason(int bits) const { return heavy_reason(bits); }
@@ -2318,6 +2331,7 @@ Array SotsSettlement::get_buildings() const {
             }
             d["cargo_in"] = in;
             d["cargo_out"] = out_goods;
+            d["cargo_missing"] = heavy_reason(sim_->heavy_waiting(b));
             d["cargo_room"] = sim_->cargo_room(b);
             d["cargo_free"] = sim_->cargo_free(b);
         }
@@ -2698,7 +2712,12 @@ Array SotsSettlement::take_events() {
                 break;
             }
             case sots::EventKind::HeavyWaiting: {   // M73
-                text = gstr(sim_->goods()[e.a].name) + String::utf8(" cannot be taken to a store: ") + heavy_reason(e.b);
+                String where = String::utf8("out in the valley");   // et lass som ble satt igjen
+                for (const sots::Building& b : sim_->buildings())
+                    if (b.cargo_in[e.a] > 0) where = String::utf8("at the ") + gstr(sim_->building_types()[b.type].name).to_lower();
+                const String thing = gstr(sim_->goods()[e.a].name).to_lower();
+                text = String::utf8("The ") + thing + (thing.ends_with("s") ? String(" are ") : String(" is ")) + where +
+                       String::utf8(", but cannot be taken to a store: ") + heavy_reason(e.b);
                 break;
             }
             case sots::EventKind::FairHeld:

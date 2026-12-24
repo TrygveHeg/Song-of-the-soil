@@ -127,7 +127,19 @@ func state() -> Dictionary:
 	var cal := s.get_calendar()
 	return {"count": count, "workers": workers, "worn": worn, "homeless": int(ov["homeless"]), "food": float(ov["food_days"]),
 		"wood": float(ov["firewood_days"]), "day": int(cal["day"]), "year": int(cal["year"]), "deaths": int(ov["deaths_year"]),
-		"snow": float(s.get_weather()["snow_cm"]), "timber": int(s.get_stock_totals()["tommer"])}
+		"snow": float(s.get_weather()["snow_cm"]), "timber": int(s.get_stock_totals()["tommer"]),
+		"heavy_gap": not _seen.has("road") and heavy_gap(s.get_trade())}
+
+
+## M73: råd til en stor ting som mangler vei hjem
+static func heavy_gap(t: Dictionary) -> bool:
+	if int(t.get("post", -1)) < 0 and int(t.get("land_post", -1)) < 0:
+		return false
+	for g in t["goods"]:
+		if g.get("heavy", false) and g.get("shop", false) and float(t["credit"]) >= float(g["buy"]) and TradeWindow.freight_text(g, {}, {}, 0, 0.0) != "" \
+				and (int(g.get("missing_land", 0)) & (4 | 8 | 16) or int(g.get("missing_sea", 0)) & (16 | 32)):
+			return true
+	return false
 
 
 static func _n(st: Dictionary, type_id: String) -> int:
@@ -189,6 +201,7 @@ func _new_tip(st: Dictionary) -> Array:
 		["snow", "The first snow. Fields rest until spring, so move the field workers to timber, firewood or the quarry. The lakes freeze after some cold weeks and can be crossed.", float(st["snow"]) > 1.0 and int(st["day"]) > 180],
 		["death", "Someone has died. The settlement lays out a graveyard and buries the dead by itself. «Events» (H) tells what happened, and a click on a person shows how they are.", int(st["deaths"]) > 0],
 		["worn", "Some buildings are wearing out. They are repaired with timber when there is any to spare; a foundation of stone makes new ones last much longer.", int(st["worn"]) > 0],
+		["road", "You can afford machines from the merchant's store, but no road leads there yet. «Trade» shows what each of them needs to be brought home, and the way there. In winter a horse can pull a sled over the snow instead.", bool(st.get("heavy_gap", false))],
 		["others", "You are not alone in this land. «Back to the continent» shows other settlements and towns: click one to see what it needs, or to visit.", int(st["year"]) >= 1 and int(view.world_meta.get("options", {}).get("villages", 0)) > 0],
 	]
 	for t in tips:
