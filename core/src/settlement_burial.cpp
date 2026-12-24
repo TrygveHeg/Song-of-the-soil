@@ -59,7 +59,7 @@ void Settlement::remains_tick() {
             if (founders_.people[i].dead || a.carry > 0 || !can_work(id) || away(id) || time_to_eat(id) || time_to_warm(id)) continue;
             const JobKind j = a.job.kind;
             if (j == JobKind::Eat || j == JobKind::WarmUp || j == JobKind::FightFire || j == JobKind::Bury || j == JobKind::Mourn ||
-                j == JobKind::Market) continue;
+                j == JobKind::Market || j == JobKind::RoadOut) continue;
             const int g = ensure_graveyard();
             if (g < 0 || access_tile(buildings_[g], a.x, a.y) < 0) break;
             Corpse& c = corpses_[k];

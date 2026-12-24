@@ -17,6 +17,7 @@
 
 #include "sots/settlement.hpp"
 #include "sots_valley.h"
+#include "sots_world.h"
 
 namespace godot {
 
@@ -153,6 +154,13 @@ public:
     void remove_road(int x, int y, int w, int h);           // kommando
     PackedInt32Array get_road_plan() const;
     PackedByteArray get_vehicles() const;                   // per person: 0 ingen, 1 kløvhest, 2 vogn, 3 slede, 4 leier en hest (M73)
+    // M73: veien ut av dalen. (x, y) er dalens kontinentrute
+    void update_links(const Ref<SotsWorld>& world, int x, int y);   // etter at noen har bygd vei på kontinentet
+    void order_road_out(const Ref<SotsWorld>& world, int x, int y, int town, int crew);
+    void stop_road_out();
+    PackedInt32Array take_built_road();
+    int wants_road_out() const;
+    Dictionary get_road_out() const;                        // {} når ingen vei er bestilt
     Array get_dropped() const;                              // M73: lass som står igjen ute
     String get_heavy_reason(int bits) const;
     void debug_add_cargo(int building, int good, int n, bool out);

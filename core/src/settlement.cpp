@@ -15,6 +15,7 @@ Settlement::Settlement(std::shared_ptr<const Valley> v, const PeopleData& data, 
 Settlement::Settlement(std::shared_ptr<const Valley> v, const PeopleData& data, std::vector<BuildingType> types,
                        uint64_t seed, const SettlementParams& p, std::vector<GoodType> goods)
     : v_(std::move(v)), data_(data), p_(p), rng_(seed), weather_rng_(seed, kWeatherSeq), migrate_rng_(seed, kMigrateSeq), hazard_rng_(seed, kHazardSeq), year_rng_(seed, kYearSeq), gene_rng_(seed, kGeneSeq), types_(std::move(types)), goods_(std::move(goods)) {
+    links_ = v_->links;
     data_.region = v_ ? v_->region : -1;   // M32: regionens allelfrekvenser
     fire_rng_ = Pcg32(seed, kFireSeq);     // M47
     sick_rng_ = Pcg32(seed, kSickSeq);     // M51
@@ -1142,8 +1143,11 @@ void Settlement::process_paths() {
                 }
                 continue;
             }
+            // M73: veiarbeid langt ute (og hjem derfra) trenger et langt søk, ellers stanser veien 200–300 ruter fra bygda
+            const JobKind k = a.job.kind;
+            const bool lang = k == JobKind::None || k == JobKind::BuildRoad || k == JobKind::Eat || k == JobKind::WarmUp;
             pf_->begin(static_cast<int>(std::floor(a.x)), static_cast<int>(std::floor(a.y)), a.tx, a.ty,
-                       a.job.kind != JobKind::None ? p_.job_max_expansions : p_.max_expansions);
+                       lang ? p_.max_expansions : p_.job_max_expansions);
             active_search_ = id;
         }
         Agent& a = agents_[active_search_];
@@ -1196,10 +1200,11 @@ void Settlement::apply_command(const Command& c) {
         case CommandKind::BuyCow: buy_cow(c.a); return;   // M21
         case CommandKind::SetTrade: set_trade(c.a, c.b, c.c); return;   // M39
         case CommandKind::BuildRoad: build_road(c.tiles); return;       // M61
+        case CommandKind::RoadOut: order_road_out(c.a, c.b, c.tiles); return;   // M73
         case CommandKind::RemoveRoad: remove_road(c.a, c.b, c.c, c.d); return;
         case CommandKind::SetPartner:                                  // M62
-            if (c.a >= 0 && c.a < static_cast<int>(v_->links.size()))
-                (v_->links[c.a].sea ? partner_sea_ : partner_land_) = v_->links[c.a].town;
+            if (c.a >= 0 && c.a < static_cast<int>(links_.size()))
+                (links_[c.a].sea ? partner_sea_ : partner_land_) = links_[c.a].town;
             return;
         case CommandKind::AnswerOrder: answer_order(c.a, c.b != 0); return;   // v1.06
         case CommandKind::SetSteward: set_steward(c.a); return;        // M63
@@ -1404,6 +1409,12 @@ uint64_t Settlement::state_hash() const {
         mix(team, sizeof team);
     }
     mix(&heavy_warned_, sizeof heavy_warned_);
+    {
+        const int32_t ro[] = {road_out_.town, road_out_.crew, road_out_.built, road_out_.paid, static_cast<int32_t>(road_out_.cells.size())};
+        mix(ro, sizeof ro);
+        mix(&road_out_.done, sizeof road_out_.done);
+        for (int c : road_built_out_) mix(&c, sizeof c);
+    }
     for (const Dropped& d : dropped_) { mix(&d.tile, sizeof d.tile); mix(d.load.data(), sizeof d.load); }
     for (const Agent& a : agents_) {
         mix(&a.x, sizeof a.x);

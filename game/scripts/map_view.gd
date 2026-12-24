@@ -73,6 +73,12 @@ var visit_button: Button            # M63: i tettstedspanelet
 var _shown_town := -1
 var _daughter_dialog: ConfirmationDialog
 var _daughter_action := Callable()
+var _road_day := -1                 # M73: dagen veiene på kontinentet sist ble sett over
+var _gap := {}                      # M73: veien som mangler til stedet i panelet (world.road_gap)
+var road_box: VBoxContainer         # M73: «Build the road» i panelet
+var road_label: Label
+var road_crew: SpinBox
+var road_button: Button
 var _ship_period := -1              # M38: skipsperioden sist (tick / tick per skipstur)
 const LEAVE_TEXT := "The settlement is saved (autosave) and closed before the new valley opens."
 const SETTLE_TEXT := "The settlement is saved (autosave) and left before the new settlement is founded."
@@ -242,6 +248,20 @@ func generate_world(seed: int, opts: Dictionary) -> void:
 	_show_world(Time.get_ticks_msec() - t0)
 
 
+## M73: spillerens bygder og de andre, med dalens rute, til veiene på kontinentet
+func _road_sites() -> Array:
+	var out: Array = live_villages().map(func(v): return {"settlement": v.settlement, "cell": v.cell()})
+	out.append_array(others.villages)
+	return out
+
+
+## M73: nye kilometer på kartet, og lag til dem som vil bygge videre
+func _update_roads() -> void:
+	if RoadsOut.update(world, _road_sites()):
+		_town_roads = world.get_roads()
+		_towns.queue_redraw()
+
+
 func _show_world(ms: int) -> void:
 	terrain.texture = ImageTexture.create_from_image(world.get_terrain_image())
 	_update_overlay()
@@ -362,6 +382,13 @@ func _draw_towns(font: Font) -> void:
 		if pts.size() > 1:
 			_towns.draw_polyline(pts, Color(0.15, 0.10, 0.05, 0.6), 4.0 * k)
 			_towns.draw_polyline(pts, COL_ROAD, 2.2 * k)
+	if not _gap.is_empty() and town_panel.visible:   # M73: traseen som mangler, stiplet
+		var line: PackedVector2Array = _gap["route"]
+		for i in range(0, line.size() - 1):
+			var a := line[i] * TILE_PX
+			var b := line[i + 1] * TILE_PX
+			for d in 3:
+				_towns.draw_line(a.lerp(b, d / 3.0), a.lerp(b, (d + 0.55) / 3.0), Color(1.0, 0.85, 0.35), 3.0 * k)
 	for t in _town_list:
 		var col: Color = TOWN_COLORS.get(t["kind"], Color.WHITE)
 		_towns.draw_set_transform(cell_center(Vector2i(t["x"], t["y"])), 0.0, Vector2(k, k))
@@ -383,6 +410,7 @@ func _make_town_panel() -> void:
 	town_panel.custom_minimum_size = Vector2(340, 0)
 	town_panel.anchor_left = 1.0
 	town_panel.anchor_right = 1.0
+	town_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN   # M73: raden med knapp og antall er bredere enn panelet
 	town_panel.offset_left = -348.0
 	town_panel.offset_right = -8.0
 	town_panel.offset_top = 8.0
@@ -396,10 +424,31 @@ func _make_town_panel() -> void:
 	visit_button.focus_mode = Control.FOCUS_NONE
 	visit_button.pressed.connect(func(): visit_village(_shown_town))
 	box.add_child(visit_button)
+	road_box = VBoxContainer.new()   # M73
+	box.add_child(road_box)
+	road_label = Label.new()
+	road_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	road_box.add_child(road_label)
+	var row := HBoxContainer.new()
+	road_box.add_child(row)
+	road_button = Button.new()
+	road_button.focus_mode = Control.FOCUS_NONE
+	road_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	road_button.pressed.connect(toggle_road)
+	row.add_child(road_button)
+	var people := Label.new()
+	people.text = "People:"
+	row.add_child(people)
+	road_crew = SpinBox.new()
+	road_crew.min_value = 2
+	road_crew.max_value = 6
+	road_crew.value = 4
+	road_crew.value_changed.connect(func(_v): _refresh_road())
+	row.add_child(road_crew)
 	var close := Button.new()
 	close.text = "Close"
 	close.focus_mode = Control.FOCUS_NONE
-	close.pressed.connect(func(): town_panel.visible = false)
+	close.pressed.connect(hide_town)
 	box.add_child(close)
 	$UI.add_child(town_panel)
 
@@ -422,7 +471,57 @@ func show_town(i: int) -> void:
 	town_label.text = town_text(_town_list[i]) if v.is_empty() else OtherVillages.text(v)
 	_shown_town = i
 	visit_button.visible = not v.is_empty()
+	_gap = {}
+	var link := _road_link(i)
+	if not link.is_empty() and not link["road"]:
+		_gap = world.road_gap(_home_view.cell().x, _home_view.cell().y, i)
 	town_panel.visible = true
+	_refresh_road()
+
+
+func hide_town() -> void:
+	town_panel.visible = false
+	_gap = {}
+	_towns.queue_redraw()
+
+
+## M73: landveien fra bygda som venter til stedet, {} når den ikke finnes
+func _road_link(town: int) -> Dictionary:
+	if not is_village(_home_view):
+		return {}
+	for p in _home_view.settlement.get_trade().get("partners", []):
+		if int(p["town"]) == town and not p["sea"]:
+			return p
+	return {}
+
+
+func _refresh_road() -> void:
+	road_box.visible = not _gap.is_empty() and int(_gap["km"]) > 0
+	_towns.queue_redraw()
+	if not road_box.visible:
+		return
+	var o: Dictionary = _home_view.settlement.get_road_out()
+	var mine: bool = int(o.get("town", -1)) == _shown_town
+	var working: bool = mine and int(o["crew"]) > 0
+	road_label.text = RoadsOut.status_text(o) if mine else RoadsOut.gap_text(_gap, int(road_crew.value))
+	if not o.is_empty() and not mine:
+		road_label.text += " The people building the road to %s would stop." % o["name"]
+	road_button.text = "Stop the road work" if working else ("Take up the work again" if mine else "Build the road to %s" % _town_list[_shown_town]["name"])
+	road_crew.editable = not working
+
+
+## M73: bestiller veien til stedet i panelet, eller stanser arbeidet
+func toggle_road() -> void:
+	if _gap.is_empty() or not is_village(_home_view):
+		return
+	var s: SotsSettlement = _home_view.settlement
+	var o: Dictionary = s.get_road_out()
+	if int(o.get("town", -1)) == _shown_town and int(o["crew"]) > 0:
+		s.stop_road_out()
+	else:
+		s.order_road_out(world, _home_view.cell().x, _home_view.cell().y, _shown_town, int(road_crew.value))
+	s.step(1)   # kommandoen gjelder med en gang, så panelet viser det
+	_refresh_road()
 
 
 ## M63: på besøk i en av de andre bygdene. Spillerens bygd venter (men tiden går der også)
@@ -558,6 +657,10 @@ func _on_ticked(n: int, src: Node) -> void:
 		src = _home_view   # på besøk i en annen bygd: bygda som venter, bestemmer takten
 	if not is_village(src):
 		return
+	var day: int = src.settlement.get_tick() / RoadsOut.DAY_TICKS
+	if day != _road_day:   # M73
+		_road_day = day
+		_update_roads()
 	others.tick(src.settlement.get_tick(), _player_settlements(), _valley_view.settlement if _valley_view != null else null)
 	while not others.news.is_empty():
 		src.add_news(others.news.pop_front())
@@ -707,6 +810,9 @@ func open_saved(info: Dictionary) -> bool:
 	if not world.is_generated() or world_seed != int(data["seed"]) or world_options != data["options"]:
 		generate_world(int(data["seed"]), data["options"])
 		regenerated = true
+	var old_built: PackedInt32Array = world.get_built_roads()   # M73: veiene bygdene hadde bygd
+	world.set_built_roads(data.get("built_roads", PackedInt32Array()))
+	_town_roads = world.get_roads()
 	var view := _make_valley_view(_valley(int(data["valley_x"]), int(data["valley_y"])))
 	add_child(view)
 	_loading += 1
@@ -719,6 +825,9 @@ func open_saved(info: Dictionary) -> bool:
 		if regenerated and had_world:
 			generate_world(old_seed, old_options)
 			others = old_others
+		if not regenerated or not had_world:
+			world.set_built_roads(old_built)
+		_town_roads = world.get_roads()
 		if _valley_view != null:
 			_valley_view.camera.make_current()
 		else:
@@ -758,6 +867,8 @@ func open_saved(info: Dictionary) -> bool:
 		else:
 			w.queue_free()
 	_valley_cache.clear()
+	_road_day = -1
+	RoadsOut.refresh(world, _road_sites())   # M73
 	others.exchange(_player_settlements())
 	view.camera.make_current()
 	_set_map_visible(false)
@@ -954,7 +1065,7 @@ func _make_valley_view(v: SotsValley, foreign := "") -> Node:
 	var view := VALLEY_SCENE.instantiate()
 	view.setup(v)
 	view.foreign = foreign   # M63
-	view.world_meta = {"seed": world_seed, "options": world_options}
+	view.world_meta = {"seed": world_seed, "options": world_options, "world": world}
 	if live_villages().is_empty() and _home_view == null:   # M46: scenariet gjelder bare den første bygda
 		view.scenario = scenario
 		view.ending = ending

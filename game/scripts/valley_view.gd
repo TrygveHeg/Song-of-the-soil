@@ -668,6 +668,8 @@ func save_now(path := "") -> String:
 		"valley_x": i["cx"], "valley_y": i["cy"], "tick": settlement.get_tick(),
 		"settlement": settlement.save_state(),
 	}
+	if world_meta.has("world"):   # M73
+		info["built_roads"] = world_meta["world"].get_built_roads()
 	if save_extras.is_valid():   # M38: de andre bygdene
 		info["villages"] = save_extras.call(self)
 	if SaveGame.save(path, info) != OK:

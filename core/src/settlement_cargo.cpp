@@ -107,7 +107,7 @@ Goods Settlement::cargo_target(bool sea, const std::vector<int>& place) const {
             return want;
         }
     }
-    const TownLink* l = k >= 0 ? &v_->links[k] : nullptr;
+    const TownLink* l = k >= 0 ? &links_[k] : nullptr;
     const int capacity = sea ? ship_capacity() : market_capacity_full();
     int room = (cargo_room(buildings_[place[0]]) - load_sum(buildings_[place[0]].cargo_in)) * 3 / 4;   // litt plass til det som kommer
     const bool hungry = food_short();
@@ -418,7 +418,7 @@ void Settlement::abandon_trip(int id) {
 }
 
 const TownLink* Settlement::link_of(int town, bool sea) const {
-    for (const TownLink& l : v_->links)
+    for (const TownLink& l : links_)
         if (l.town == town && l.sea == sea) return &l;
     return nullptr;
 }

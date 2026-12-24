@@ -158,6 +158,12 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_road_plan"), &SotsSettlement::get_road_plan);
     ClassDB::bind_method(D_METHOD("get_vehicles"), &SotsSettlement::get_vehicles);
     ClassDB::bind_method(D_METHOD("get_dropped"), &SotsSettlement::get_dropped);
+    ClassDB::bind_method(D_METHOD("update_links", "world", "x", "y"), &SotsSettlement::update_links);
+    ClassDB::bind_method(D_METHOD("order_road_out", "world", "x", "y", "town", "crew"), &SotsSettlement::order_road_out);
+    ClassDB::bind_method(D_METHOD("stop_road_out"), &SotsSettlement::stop_road_out);
+    ClassDB::bind_method(D_METHOD("take_built_road"), &SotsSettlement::take_built_road);
+    ClassDB::bind_method(D_METHOD("wants_road_out"), &SotsSettlement::wants_road_out);
+    ClassDB::bind_method(D_METHOD("get_road_out"), &SotsSettlement::get_road_out);
     ClassDB::bind_method(D_METHOD("get_heavy_reason", "bits"), &SotsSettlement::get_heavy_reason);
     ClassDB::bind_method(D_METHOD("debug_add_cargo", "building", "good", "n", "out"), &SotsSettlement::debug_add_cargo);
     ClassDB::bind_method(D_METHOD("found_village", "valley", "data", "seed"), &SotsSettlement::found_village);   // M63
@@ -341,6 +347,8 @@ void SotsSettlement::apply_goals(const Dictionary& data) {
     sim_->set_goals(std::move(goals));
 }
 
+static String town_name_of(const sots::Settlement& s, int town);
+
 Array SotsSettlement::get_chronicle() const {
     Array out;
     if (!ready()) return out;
@@ -352,6 +360,7 @@ Array SotsSettlement::get_chronicle() const {
         d["kind"] = static_cast<int>(e.kind);
         d["a"] = e.a;
         d["b"] = e.b;
+        if (e.kind == sots::EventKind::RoadOutDone) d["name"] = town_name_of(*sim_, e.a);   // M73
         out.push_back(d);
     }
     return out;
@@ -593,6 +602,44 @@ Array SotsSettlement::get_dropped() const {
     return a;
 }
 
+void SotsSettlement::update_links(const Ref<SotsWorld>& world, int x, int y) {
+    if (!ready() || world.is_null() || !world->is_generated()) return;
+    sim_->set_links(sots::town_links(world->world(), x, y));
+    if (sim_->road_out().town >= 0) sim_->set_road_out_cells(sots::road_gap(world->world(), x, y, sim_->road_out().town));
+}
+
+void SotsSettlement::order_road_out(const Ref<SotsWorld>& world, int x, int y, int town, int crew) {
+    if (!ready() || world.is_null() || !world->is_generated()) return;
+    const std::vector<sots::RoadCell> gap = sots::road_gap(world->world(), x, y, town);
+    if (!gap.empty()) sim_->command_road_out(town, crew, gap);
+}
+
+void SotsSettlement::stop_road_out() { if (ready()) sim_->command_stop_road_out(); }
+
+PackedInt32Array SotsSettlement::take_built_road() {
+    PackedInt32Array a;
+    if (ready()) for (int c : sim_->take_built_road()) a.push_back(c);
+    return a;
+}
+
+int SotsSettlement::wants_road_out() const { return ready() ? sim_->wants_road_out() : -1; }
+
+Dictionary SotsSettlement::get_road_out() const {
+    Dictionary d;
+    if (!ready() || sim_->road_out().town < 0) return d;
+    const sots::RoadOut& o = sim_->road_out();
+    d["town"] = o.town;
+    d["name"] = town_name_of(*sim_, o.town);
+    d["crew"] = o.crew;
+    d["out"] = sim_->road_out_crew();
+    d["built"] = o.built;
+    d["left"] = static_cast<int64_t>(o.cells.size());
+    d["days_left"] = sim_->road_out_days_left();
+    d["timber"] = o.cells.empty() || o.paid ? 0 : o.cells[0].timber;
+    d["wait"] = sim_->road_out_wait();   // 1 stanset, 2 vinter, 4 mat, 8 tømmer
+    return d;
+}
+
 void SotsSettlement::answer_order(int id, bool accept) { if (ready()) sim_->command_answer_order(id, accept); }
 void SotsSettlement::debug_set_rank(int r) { if (ready()) sim_->debug_set_rank(r); }
 void SotsSettlement::debug_set_money(double coins) { if (ready()) sim_->debug_set_money(static_cast<float>(coins)); }
@@ -651,6 +698,7 @@ Dictionary SotsSettlement::get_trade() const {
         info.makes = sim_->link_makes(l);
         Dictionary r = town_dict(info);
         r["index"] = static_cast<int64_t>(i);
+        r["town"] = l.town;
         r["sea"] = l.sea;
         r["road"] = l.road;
         r["km"] = l.cost;
@@ -1482,7 +1530,8 @@ Dictionary SotsSettlement::get_life(int id) const {
         "Times fought a fire", "Loads of fish hung on the drying rack", "Loads of stockfish taken down",   // M47, M48
         "Logs put in the river",   // M56
         "Road tiles built", "Trade trips to town",   // M61, M62
-        "Loads carried from the trading post", "Loads carried to the trading post"};   // M73
+        "Loads carried from the trading post", "Loads carried to the trading post",
+        "Days of work on the road out of the valley"};   // M73
     static_assert(sizeof(kWork) / sizeof(kWork[0]) == sots::kJobKindCount, "ett navn per JobKind");
     Array work;
     for (int k = 1; k < sots::kJobKindCount; ++k) {
@@ -1917,6 +1966,12 @@ String SotsSettlement::task_text(int id) const {
                                 : String::utf8("spreading manure on ") + building_label(j.dest_building);
         case sots::JobKind::BuildRoad:   // M61
             return String::utf8("building the road");
+        case sots::JobKind::RoadOut: {   // M73
+            const String to = String::utf8("the road to ") + town_name_of(*sim_, sim_->road_out().town);
+            return j.stage == 0 ? String::utf8("leaving to build ") + to
+                 : j.stage == 1 ? String::utf8("away building ") + to
+                                : String::utf8("coming home from the road work");
+        }
         case sots::JobKind::Market: {   // M62
             const int k = sim_->trade_partner(false);
             const String town = k >= 0 ? gstr(sim_->town_links()[k].info.name) : String("town");
@@ -2601,6 +2656,9 @@ Array SotsSettlement::take_events() {
             case sots::EventKind::CargoLanded:   // M73
                 text = String::num_int64(e.b) + String::utf8(e.b == 1 ? " item was put ashore at " : " goods were put ashore at ") +
                        building_label(e.a) + String::utf8(" and must be carried to a store");
+                break;
+            case sots::EventKind::RoadOutDone:   // M73
+                text = String::utf8("The road to ") + town_name_of(*sim_, e.a) + String::utf8(" is finished: %d km") % Array::make(e.b);
                 break;
             case sots::EventKind::HeavyWaiting: {   // M73
                 text = gstr(sim_->goods()[e.a].name) + String::utf8(" cannot be taken to a store: ") + heavy_reason(e.b);

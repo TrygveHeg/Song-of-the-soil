@@ -64,8 +64,9 @@ enum class JobKind : uint8_t { None, Deliver, PickupGround, Fell, HaulToSite, Bu
                                Market /* M62: building = handelsbua, amount = plass til varer, dest_building = solgt;
                                          stage 0 til bua, 1 til dalkanten, 2 borte, 3 hjem */,
                                CargoIn /* M73: building = bua/kaia (-1 = lasset ved target), dest_building = lager; team = CargoWay */,
-                               CargoOut /* M73: building = lager, dest_building = bua/kaia; stage 0 hent, 1 bær */ };
-inline constexpr int kJobKindCount = static_cast<int>(JobKind::CargoOut) + 1;
+                               CargoOut /* M73: building = lager, dest_building = bua/kaia; stage 0 hent, 1 bær */,
+                               RoadOut /* M73: landeveien ut av dalen; stage 0 til dalkanten, 1 borte, 2 hjem */ };
+inline constexpr int kJobKindCount = static_cast<int>(JobKind::RoadOut) + 1;
 enum CargoWay : uint8_t { kCargoLanded = 1 /* fra cargo_in */, kCargoBack = 2 /* skal ikke selges likevel: fra cargo_out */ };
 // M61: hva bæreren har med seg, og hva ruta er
 enum Vehicle : uint8_t { kVehicleNone = 0, kVehiclePack = 1 /* hest med kløvsal */, kVehicleCart = 2 /* hest og vogn */,
@@ -139,6 +140,14 @@ struct Dropped {   // M73: et lass som står igjen ute i dalen
     int32_t tile = -1;
     Goods load{}, reserved{};     // reserved er avledet
 };
+struct RoadOut {   // M73: veien ut av dalen (settlement_roadout.cpp)
+    int32_t town = -1, crew = 0;      // crew 0 = stanset
+    std::vector<RoadCell> cells;      // rutene som gjenstår, sett fra dalen
+    float done = 0, meal = 0;         // dagsverk på den første ruta; påbegynt måltid
+    bool paid = false;                // tømmeret til brua på den første ruta er tatt
+    int32_t built = 0;                // ferdige ruter
+};
+enum RoadOutWait : int { kRoadOutStopped = 1, kRoadOutWinter = 2, kRoadOutFood = 4, kRoadOutTimber = 8 };
 struct TownOrder {
     int32_t id = 0, town = -1;
     bool sea = false, accepted = false;
@@ -349,7 +358,8 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  OrderFailed = 74 /* b = vare */, RankReached = 75 /* a = SettlementRank */,
                                  FairHeld = 76 /* a = solgt, b = mynter */,
                                  CargoLanded = 77 /* M73: a = bygg, b = antall varer */,
-                                 HeavyWaiting = 78 /* M73: a = vare, b = HeavyMissing-biter */ };
+                                 HeavyWaiting = 78 /* M73: a = vare, b = HeavyMissing-biter */,
+                                 RoadOutDone = 79 /* M73: a = tettsted, b = km */ };
 
 // M39: handel per vare
 inline constexpr int kTradeOff = 0, kTradeSell = 1, kTradeBuy = 2;
@@ -584,6 +594,9 @@ struct SettlementParams {
     int steward_spare_houses = 2, steward_max_people = 90;   // v1.05: ledige hus til unge par og innflyttere
     int steward_village_days = 40;      // v1.05: så lenge til neste handel med samme bygd
     int steward_road_step = 30;         // ruter vei som bestilles om gangen mot dalkanten
+    // M73: veien ut av dalen: laget, sommerhalvåret, og maten som må være igjen på lager
+    int road_out_crew_min = 2, road_out_crew_max = 6, road_out_from = 60, road_out_to = 209;
+    float road_out_food_days = 30;
     int road_snap = 6;                  // M61: ende på et bygg eller vann: så langt unna letes det etter en ledig rute
     int cart_carry = 5, pack_carry = 2;     // bæring ganges med dette
     int cart_reach = 5;                     // veien må gå så nær der det hentes og leveres
@@ -764,6 +777,9 @@ struct SettlementParams {
     // v0.93: niste. Den som spiser ved et lager, tar med mat til én gang til (utforskeren til to) når det er minst ett
     // måltid per innbygger igjen, og spiser den der hun er når sulten når pack_eat_at
     int pack_meals = 1, pack_meals_explorer = 2;
+    float road_far = 80;             // M73: lenger ut enn dette går høyst road_far_crew, og de legger rute etter rute
+    int road_far_crew = 4;
+    float road_out_steward_km = 30;  // M73: styreren begynner ikke på lengre veier ut av dalen
     int pack_meals_road = 5;         // M63: veiarbeidere langt ute
     float trip_food_min = 40.f;      // M63: så lange turer (ruter) krever at maten rekker fram og tilbake (0 = av)
     float pack_eat_at = 0.85f;
@@ -942,7 +958,18 @@ public:
     uint32_t link_wants(const TownLink& l) const;
     uint32_t link_makes(const TownLink& l) const;
     // M62: handel over land (settlement_market.cpp)
-    const std::vector<TownLink>& town_links() const { return v_->links; }
+    const std::vector<TownLink>& town_links() const { return links_; }
+    // M73: veiene på kontinentet vokser mens spillet går. Den som eier kontinentet, regner lenkene om (ikke lagret her)
+    void set_links(std::vector<TownLink> links) { links_ = std::move(links); }
+    void command_road_out(int town, int crew, const std::vector<RoadCell>& cells);
+    void command_stop_road_out();
+    const RoadOut& road_out() const { return road_out_; }
+    void set_road_out_cells(const std::vector<RoadCell>& cells);   // etter at noen har bygd vei; tomt = alt er bygd
+    std::vector<int> take_built_road();                            // ferdige kontinentruter siden sist
+    float road_out_days_left() const;
+    int road_out_crew() const;                                     // så mange er ute eller på vei ut
+    int road_out_wait() const;                                     // RoadOutWait-biter
+    int wants_road_out() const;                                    // styreren: stedet han vil ha vei til, -1 = ingen
     int trade_partner(bool sea, bool usual = false) const;                 // indeks i town_links, -1 = ingen
     void command_set_partner(int link);
     bool land_post(const Building& b) const;           // handelsbu uten sjø ved seg
@@ -1466,7 +1493,7 @@ private:
                                        Refit /* v0.86: a = bygg, b = valg */, CancelRefit /* v0.86: a = bygg */,
                                        SetFloat /* M56: a = bygg, b = på */,
                                        BuildRoad /* M61: tiles */, RemoveRoad /* M61: a, b, c, d = x, y, w, h */,
-                                       SetPartner /* M62: a = indeks i town_links */, SetSteward /* M63: a = StewardMode */,
+                                       SetPartner /* M62: a = indeks i town_links */, RoadOut /* M73: a = tettsted (-1 = stans), b = lag, tiles = ruter */, SetSteward /* M63: a = StewardMode */,
                                        AnswerOrder /* v1.06: a = id, b = godtatt */ };
     void tread(int tile);                             // M60: et steg på ruta
     void set_track(int tile, uint8_t level);
@@ -1479,7 +1506,7 @@ private:
     int road_tile_work(int tile) const;
     void build_road(const std::vector<int>& tiles);
     void remove_road(int x, int y, int w, int h);
-    bool job_road(int id);
+    bool job_road(int id, bool next = false);
     void finish_road(int id);
     void label_roads() const;
     void vehicle_day();
@@ -1523,6 +1550,19 @@ private:
     void note_town(const TownLink* l);
     bool market_wanted() const;
     bool job_market(int id);
+    int exit_tile(const TownLink& l) const;
+    bool job_road_out(int id);        // M73
+    void arrive_road_out(int id);
+    void road_out_no_path(int id);
+    float road_out_walk(float x, float y, int tile) const;
+    void finish_road_out(int id);
+    void order_road_out(int town, int crew, const std::vector<int>& packed);
+    void road_out_done();
+    bool road_out_carer(int id) const;
+    RoadOut road_out_;                // lagres, hashes
+    std::vector<int> road_built_out_; // lagres, hashes
+    int road_out_retry_ = 0;          // avledet
+    std::vector<TownLink> links_;     // dalens lenker, med veiene som er bygd siden
     void arrive_market(int id);
     void finish_market(int id);
     void start_holiday(int kind);                     // M55

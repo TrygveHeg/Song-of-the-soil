@@ -59,14 +59,19 @@ std::vector<int> trace(const Reach& r, int goal) {
     return p;
 }
 
+// Km flat vei gjennom ruta uten vei
+float terrain_cost(const World& w, size_t i) {
+    if (w.lakes[i]) return 5.f;
+    return 1.f + 10.f * std::max(0.f, w.slope[i] - 0.08f) + (w.bog[i] ? 0.6f : 0.f) + (w.river[i] ? 0.4f : 0.f) +
+           (w.elev_m[i] > 800.f ? 2.f : 0.f);
+}
+
 // Km flat vei per rute; en landevei gjør turen nesten tre ganger så lett
 GridF land_cost(const World& w) {
     GridF c(w.w, w.h, kInf);
     for (size_t i = 0; i < c.size(); ++i) {
         if (!w.land[i] || !w.playable[i]) continue;
-        float v = 1.f + 10.f * std::max(0.f, w.slope[i] - 0.08f) + (w.bog[i] ? 0.6f : 0.f) + (w.river[i] ? 0.4f : 0.f) +
-                  (w.elev_m[i] > 800.f ? 2.f : 0.f);
-        if (w.lakes[i]) v = 5.f;
+        float v = terrain_cost(w, i);
         if (w.road.size() && w.road[i]) v *= 0.35f;
         c[i] = v;
     }
@@ -167,6 +172,7 @@ void place_towns(World& w) {
     w.roads.clear();
     w.sea_lanes.clear();
     w.road = GridB(W, H, 0);
+    w.built.clear();
     const GridF sea = sea_cost(w);
     const GridF farm = box_blur(w.farmable, 9);
     GridB dry(W, H);
@@ -370,20 +376,57 @@ void place_villages(World& w, int count) {
         while (placed < count && add_best(sep, [](int, int) { return true; })) ++placed;
 }
 
+// Kildene for landveien ut av dalen: midten når den er land, ellers all land i dalens 3 × 3 ruter
+static std::vector<int> land_sources(const World& w, const GridF& land, int cx, int cy) {
+    const int mid = cy * w.w + cx;
+    if (w.land.inside(cx, cy) && !std::isinf(land[mid])) return {mid};
+    std::vector<int> out;
+    for (int y = std::max(0, cy - 1); y <= std::min(w.h - 1, cy + 1); ++y)
+        for (int x = std::max(0, cx - 1); x <= std::min(w.w - 1, cx + 1); ++x)
+            if (!std::isinf(land(x, y))) out.push_back(y * w.w + x);
+    return out;
+}
+
+std::vector<RoadCell> road_gap(const World& w, int cx, int cy, int town, std::vector<int>* route) {
+    std::vector<RoadCell> out;
+    if (town < 0 || town >= static_cast<int>(w.towns.size())) return out;
+    const GridF land = land_cost(w);
+    const std::vector<int> src = land_sources(w, land, cx, cy);
+    const int goal = w.towns[town].y * w.w + w.towns[town].x;
+    if (src.empty()) return out;
+    const Reach r = spread(land, src, kInf, goal);
+    if (std::isinf(r.dist[goal])) return out;
+    std::vector<int> path = trace(r, goal);
+    size_t k = 0;   // som i town_links: fra den siste ruta i dalen
+    while (k < path.size() && std::abs(path[k] % w.w - cx) <= 1 && std::abs(path[k] / w.w - cy) <= 1) ++k;
+    path.erase(path.begin(), path.begin() + (k > 0 ? k - 1 : 0));
+    constexpr float kDaysPerKm = 40.f;
+    for (int c : path)
+        if (!w.road[c]) out.push_back({c, kDaysPerKm * std::clamp(terrain_cost(w, c), 1.f, 3.f), w.river[c] || w.lakes[c] ? 10 : 0});
+    if (route) *route = std::move(path);
+    return out;
+}
+
+void add_road(World& w, const std::vector<int>& cells) {
+    for (int c : cells)
+        if (c >= 0 && c < static_cast<int>(w.road.size()) && !w.road[c]) {
+            w.road[c] = 1;
+            w.built.push_back(c);
+        }
+}
+
 std::vector<TownLink> town_links(const World& w, int cx, int cy) {
     std::vector<TownLink> out;
     if (w.towns.empty()) return out;
     auto inside = [&](int c) { return std::abs(c % w.w - cx) <= 1 && std::abs(c / w.w - cy) <= 1; };
-    std::vector<int> land_src, sea_src;
+    std::vector<int> sea_src;
     const GridF land = land_cost(w), sea = sea_cost(w);
     for (int y = std::max(0, cy - 1); y <= std::min(w.h - 1, cy + 1); ++y)
         for (int x = std::max(0, cx - 1); x <= std::min(w.w - 1, cx + 1); ++x) {
             const int i = y * w.w + x;
             if (!std::isinf(sea[i])) sea_src.push_back(i);
-            if (!std::isinf(land[i])) land_src.push_back(i);
         }
-    const int mid = cy * w.w + cx;
-    if (w.land.inside(cx, cy) && !std::isinf(land[mid])) land_src = {mid};   // midten når den er land
+    const std::vector<int> land_src = land_sources(w, land, cx, cy);
     auto nearest = [&](const GridF& cost, const std::vector<int>& src, float limit, bool by_sea) {
         if (src.empty()) return;
         const Reach r = spread(cost, src, limit);

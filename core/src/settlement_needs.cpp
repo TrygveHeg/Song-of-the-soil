@@ -556,7 +556,7 @@ Settlement::TripCheck Settlement::check_path(int id, int path_tiles) const {
     const Job& j = a.job;
     if (p_.path_tiles_per_day <= 0 || a.carry > 0 || path_tiles <= p_.detour_min) return TripCheck::Ok;
     if (j.kind == JobKind::None || j.kind == JobKind::Eat || j.kind == JobKind::WarmUp || j.kind == JobKind::FightFire ||
-        j.kind == JobKind::Market || j.kind == JobKind::Mourn || j.kind == JobKind::HaulFirewood || j.kind == JobKind::BuildRoad)
+        j.kind == JobKind::Market || j.kind == JobKind::RoadOut || j.kind == JobKind::Mourn || j.kind == JobKind::HaulFirewood || j.kind == JobKind::BuildRoad)
         return TripCheck::Ok;
     auto dist = [](float x0, float y0, float x1, float y1) { return std::sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)); };
     const float px = a.tx + 0.5f, py = a.ty + 0.5f;
@@ -701,7 +701,7 @@ bool Settlement::trip_too_hungry(int id) const {
     if (p_.eat_far_tiles_per_day <= 0 || p_.trip_food_min <= 0) return false;
     const Agent& a = agents_[id];
     const JobKind k = a.job.kind;
-    if (k == JobKind::None || k == JobKind::Eat || k == JobKind::WarmUp || k == JobKind::Explore || k == JobKind::Market ||
+    if (k == JobKind::None || k == JobKind::Eat || k == JobKind::WarmUp || k == JobKind::Explore || k == JobKind::Market || k == JobKind::RoadOut ||
         k == JobKind::FightFire) return false;
     auto dist = [](float x0, float y0, float x1, float y1) { return std::sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)); };
     const float px = a.tx + 0.5f, py = a.ty + 0.5f;
@@ -710,7 +710,9 @@ bool Settlement::trip_too_hungry(int id) const {
     const int s = food_store(px, py).first;
     if (s < 0) return false;
     tiles += dist(px, py, buildings_[s].x + buildings_[s].w * 0.5f, buildings_[s].y + buildings_[s].h * 0.5f);
-    const float need = needs_[id].hunger + tiles / p_.eat_far_tiles_per_day * hunger_rate(id) * static_cast<float>(ticks_per_day());
+    // M73: veiarbeideren følger veien hun selv har lagt og går minst dobbelt så fort som den forsiktige gangfarten
+    const float speed = p_.eat_far_tiles_per_day * (k == JobKind::BuildRoad ? 2.f : 1.f);
+    const float need = needs_[id].hunger + tiles / speed * hunger_rate(id) * static_cast<float>(ticks_per_day());
     return need > p_.eat_far_margin + needs_[id].packed * p_.pack_eat_at;
 }
 

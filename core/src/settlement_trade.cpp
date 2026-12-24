@@ -212,7 +212,7 @@ void Settlement::grow_relation(float value) {
 void Settlement::merchant_visit() {
     maybe_epidemic();   // M51
     const int k = trade_partner(true);
-    const TownLink* l = k >= 0 ? &v_->links[k] : nullptr;
+    const TownLink* l = k >= 0 ? &links_[k] : nullptr;
     const Hold hold{cargo_place(true), nullptr};
     Space out = ship_space(), in = out;
     const auto [sold, sold_value] = sell_surplus(out, l, hold);

@@ -11,11 +11,11 @@ namespace sots {
 int Settlement::trade_partner(bool sea, bool usual) const {   // usual: det faste stedet, uansett valget nå (v1.05)
     const int want = usual ? -1 : sea ? partner_sea_ : partner_land_;
     int first = -1;
-    for (size_t i = 0; i < v_->links.size(); ++i) {
-        if (v_->links[i].sea != sea || !link_open(v_->links[i])) continue;
-        if (v_->links[i].town == want) return static_cast<int>(i);
-        const bool village = v_->links[i].info.kind == kTownSettlement;
-        if (first < 0 || (!village && v_->links[first].info.kind == kTownSettlement)) first = static_cast<int>(i);   // M63: helst et tettsted
+    for (size_t i = 0; i < links_.size(); ++i) {
+        if (links_[i].sea != sea || !link_open(links_[i])) continue;
+        if (links_[i].town == want) return static_cast<int>(i);
+        const bool village = links_[i].info.kind == kTownSettlement;
+        if (first < 0 || (!village && links_[first].info.kind == kTownSettlement)) first = static_cast<int>(i);   // M63: helst et tettsted
     }
     return first;
 }
@@ -41,7 +41,7 @@ const TownLink* Settlement::price_link() const {
     bool sea = trade_post_of(true) >= 0;
     if (!sea && trade_post_of(false) < 0) sea = trade_partner(false) < 0;   // ingen bu ennå: det bygda kan nå
     const int l = trade_partner(sea);
-    return l >= 0 ? &v_->links[l] : nullptr;
+    return l >= 0 ? &links_[l] : nullptr;
 }
 
 float Settlement::town_price(Good g, bool selling, const TownLink* l) const {
@@ -58,7 +58,7 @@ void Settlement::note_town(const TownLink* l) {
 
 int Settlement::town_services() const {
     int s = 0;
-    for (const TownLink& l : v_->links) {
+    for (const TownLink& l : links_) {
         auto it = town_visits_.find(l.town);
         if (it != town_visits_.end() && day_number() - it->second <= p_.service_days) s |= l.info.services;
     }
@@ -68,8 +68,10 @@ int Settlement::town_services() const {
 // Framkommelig rute på dalkanten i bygdas område, nærmest der veien til stedet går ut; helst en rute med vei
 int Settlement::market_exit_tile(bool usual) const {
     const int k = trade_partner(false, usual);
-    if (k < 0) return -1;
-    const TownLink& l = v_->links[k];
+    return k < 0 ? -1 : exit_tile(links_[k]);
+}
+
+int Settlement::exit_tile(const TownLink& l) const {
     const int W = cost_.w, H = cost_.h;
     const float ex = l.exit_x * (W - 1), ey = l.exit_y * (H - 1);
     int best = -1;
@@ -96,7 +98,7 @@ bool Settlement::market_road(bool usual) const {
 int Settlement::market_days() const {
     const int k = trade_partner(false);
     if (k < 0) return 0;
-    return std::min(p_.market_days_max, static_cast<int>(std::lround(p_.market_days_base + p_.market_days_per_km * v_->links[k].cost)));
+    return std::min(p_.market_days_max, static_cast<int>(std::lround(p_.market_days_base + p_.market_days_per_km * links_[k].cost)));
 }
 
 int Settlement::market_traveller() const {
@@ -107,14 +109,14 @@ int Settlement::market_traveller() const {
 
 bool Settlement::on_market_trip(int id) const {
     const Job& j = agents_[id].job;
-    return j.kind == JobKind::Market && j.stage >= 1;
+    return (j.kind == JobKind::Market && j.stage >= 1) || j.kind == JobKind::RoadOut;   // M73: laget får maten sin fra bygda (finish_road_out)
 }
 
 // Verdt en tur: nok å selge, noe å kjøpe for pengene, eller hester bestilt og betalt
 bool Settlement::market_wanted() const {
     const int k = trade_partner(false);
     if (k < 0) return false;
-    if (order_waiting(v_->links[k])) return true;   // v1.06
+    if (order_waiting(links_[k])) return true;   // v1.06
     const std::vector<int> place = cargo_place(false);
     int64_t surplus = 0, waiting = 0;   // M73: båret til bua / fortsatt på lager
     bool errand = horse_order_ > 0 && trade_credit_ >= horse_buy_price();
@@ -126,7 +128,7 @@ bool Settlement::market_wanted() const {
             waiting += std::max<int64_t>(0, stock - trade_level_[g]) * load_of(good);
         }
         if (trade_mode_[g] == kTradeBuy && stock + goods_coming(good) < trade_level_[g] &&
-            trade_credit_ >= trade_buy_price(good, &v_->links[k]) && heavy_missing(good, &v_->links[k], false) == 0)
+            trade_credit_ >= trade_buy_price(good, &links_[k]) && heavy_missing(good, &links_[k], false) == 0)
             errand = true;
     }
     if (surplus >= p_.market_min_goods) return true;
@@ -161,7 +163,7 @@ void Settlement::arrive_market(int id) {
         const Team team = market_team();
         j.amount = team_room(team);
         j.vehicle = team.carts > 0 ? kVehicleCart : team.sleds > 0 ? kVehicleSled : team.packs > 0 ? kVehiclePack : team.leads > 0 ? kVehicleLead : kVehicleNone;
-        load_trip(id, v_->links[k], team);   // M73: varene er med på reisen
+        load_trip(id, links_[k], team);   // M73: varene er med på reisen
         j.stage = 1;
         j.target = exit;
         request_path(id, exit);

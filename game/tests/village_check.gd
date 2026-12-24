@@ -16,6 +16,7 @@ func _initialize() -> void:
 		var o := OtherVillages.new()
 		o.found(w, int(sd))
 		var rows := {}
+		var road15 := 0
 		var early := 0    # M73: bygder som har handlet innen år 5
 		var ranks := {}   # v1.07: året bygda nådde hvert trinn
 		for v in o.villages:
@@ -26,6 +27,7 @@ func _initialize() -> void:
 		for y in int(arg["years"]):
 			for k in 36:
 				o.step(24000 / 36)
+				RoadsOut.update(w, o.villages)   # M73
 				o.exchange([])
 				for v in o.villages:
 					for j in v["settlement"].get_job_kinds():
@@ -34,6 +36,8 @@ func _initialize() -> void:
 			for v in o.villages:
 				rows[v["town"]].append(v["settlement"].get_alive_count())
 				var reached: Array = ranks.get_or_add(v["town"], [])
+				if y == 14:   # M73
+					road15 += int(v["settlement"].get_trade()["partners"].any(func(p): return p["road"] and p["kind"] != "settlement"))
 				if y == 4:
 					early += int(int(v["settlement"].get_trade()["visits"]) > 0)
 				while reached.size() < int(v["settlement"].get_rank()["rank"]):
@@ -53,6 +57,7 @@ func _initialize() -> void:
 				_stats(s, tr, ov)
 		print("varer flyttet mellom bygdene: ", o.moved)
 		print("handlet innen år 5: %d" % early)
+		print("vei til et tettsted innen år 15: %d, km bygd %d" % [road15, w.get_built_roads().size()])
 		print("frakt til og fra handelsstedet: %.1f %% av arbeidstida" % (100.0 * freight / maxi(1, work)))
 		print("seed %s: %d ms for %s år; statisk minne %.0f MB" % [sd, Time.get_ticks_msec() - t0, arg["years"], OS.get_static_memory_usage() / 1e6])
 	print("%d av %d bygder lever" % [alive, total])

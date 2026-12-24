@@ -157,13 +157,13 @@ Settlement::Team Settlement::market_team(bool owned) const {
     if (snow_cm_ >= p_.sled_snow) { t.sleds = horses; return t; }
     auto have = [&](Good g, uint8_t kind) { return static_cast<int>(stock_in_stores(g)) - (owned ? 0 : vehicles_in_use(kind)); };
     const int k = trade_partner(false);
-    const bool road = k >= 0 && v_->links[k].road && market_road();
+    const bool road = k >= 0 && links_[k].road && market_road();
     if (road) t.carts = std::clamp(have(Good::Cart, kVehicleCart), 0, horses);
     t.packs = std::clamp(have(Good::PackSaddle, kVehiclePack), 0, horses - t.carts);
     // En ledig hest går med for å trekke ei ny vogn hjem
     const int c = gi(Good::Cart);
     if (road && t.packs == 0 && horses > t.carts && trade_mode_[c] == kTradeBuy &&
-        stock_in_stores(Good::Cart) + goods_coming(Good::Cart) < trade_level_[c] && trade_credit_ >= trade_buy_price(Good::Cart, &v_->links[k]))
+        stock_in_stores(Good::Cart) + goods_coming(Good::Cart) < trade_level_[c] && trade_credit_ >= trade_buy_price(Good::Cart, &links_[k]))
         t.leads = 1;
     return t;
 }

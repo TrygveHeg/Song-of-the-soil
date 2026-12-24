@@ -42,6 +42,7 @@ const K_TOWN_TRIP := 70  # M62
 const K_REMAINS := 71    # v1.05
 const K_ORDER := 73      # M66
 const K_RANK := 75       # M67
+const K_ROAD_OUT := 79   # M73
 const K_FAIR := 76
 const RANKS := ["a new settlement", "a hamlet", "a village", "a parish", "a market village"]
 const DISASTER_NAMES := ["the Great Sickness", "the Great Flood", "the Great Slide", "the Years Without Summer", "the Great Fire"]
@@ -200,6 +201,8 @@ static func line(ctx: Dictionary, e: Dictionary) -> String:
 			return _pick(ctx, "merchant", e, {"visits": a})
 		K_ROAD:
 			return _pick(ctx, "road", e, {"count": a})
+		K_ROAD_OUT:
+			return _pick(ctx, "road_out", e, {"town": e.get("name", "town"), "km": b})
 		K_REMAINS:
 			return _pick(ctx, "remains", e, {"person": _name(ctx, a), "finder": _name(ctx, b)})
 		K_ORDER:

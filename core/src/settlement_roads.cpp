@@ -182,7 +182,8 @@ void Settlement::remove_road(int x, int y, int w, int h) {
 }
 
 // Fellesarbeid (under «Bygging»): den nærmeste planlagte ruta
-bool Settlement::job_road(int id) {
+// next: hun er ferdig med én rute og tar den neste bare når hun står langt ute
+bool Settlement::job_road(int id, bool next) {
     if (road_plan_.empty()) return false;
     Agent& a = agents_[id];
     const int region = region_at(a.x, a.y);
@@ -197,6 +198,13 @@ bool Settlement::job_road(int id) {
         if (best < 0 || d < best_d) { best = i; best_d = d; }
     }
     if (best < 0) return false;
+    const Building* home = nullptr;   // avstanden regnes fra bygda, ikke fra der hun står
+    const int hh = founders_.people[id].household, house = hh >= 0 ? house_of(hh) : -1;
+    if (house >= 0) home = &buildings_[house];
+    const float fx = best % cost_.w - (home ? home->x : ox_), fy = best / cost_.w - (home ? home->y : oy_);
+    const bool far = fx * fx + fy * fy > p_.road_far * p_.road_far;
+    if (next && (!far || best_d > 40.f * 40.f)) return false;
+    if (far && static_cast<int>(road_reserved_.size()) >= p_.road_far_crew) return false;
     road_reserved_.insert(best);
     a.job = Job{JobKind::BuildRoad, best, -1, -1, 0, 1};
     request_path(id, best);

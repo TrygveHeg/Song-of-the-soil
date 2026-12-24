@@ -44,7 +44,12 @@ public:
     Array get_fish_features() const;   // [{type, x, y, radius, quality, season}]
     void place_villages(int count);   // M63
     Array get_towns() const;           // M62: se town_dict.h, med index
-    Array get_roads() const;           // PackedVector2Array per vei (rutemidter)
+    Array get_roads() const;           // PackedVector2Array per vei (rutemidter), også de bygdene har bygd (M73)
+    Dictionary road_gap(int cx, int cy, int town) const;   // M73: {cells, route, km, days, timber} – det som mangler av vei
+    void add_road(const PackedInt32Array& cells);
+    PackedInt32Array get_built_roads() const;
+    void set_built_roads(const PackedInt32Array& cells);   // i stedet for dem som er bygd (ved lasting)
+    const sots::World& world() const { return world_; }
     Array get_sea_lanes() const;
     int town_at(int x, int y, int r) const;   // tettstedet innen r ruter, -1 = ingen
     Array get_start_sites() const;     // [{x, y, score, region}]

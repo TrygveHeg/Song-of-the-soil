@@ -324,6 +324,13 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 | 7 | 8 av 8 | 470 / 671 / 717 / 673 / 653 | 9 / 48 | 59 461 | 8 | 8 av 8 |
 | 2026 | 8 av 8 | 502 / 707 / 731 / 625 / 665 | 6 / 37 | 51 555 | 8 | 8 av 8 |
 
+## M73 fase C: vei ut av dalen (24. desember 2026)
+- Fra kontinentkartet sendes 2–6 personer ut for å bygge landevei til et tettsted (`settlement_roadout.cpp`, `roads_out.gd`). Lagringsformat 68.
+- **Feil rettet:** veien inne i dalen stanset 200–300 ruter fra bygda, fordi hver rute var en egen tur hjemmefra. Nå legges rute etter rute.
+- **Målt over 35 år**, mot fase B: 24 av 24 lever, 1950 folk (2074), sult 34 (54), kulde 138 (145), inntekt 134 558 (125 912),
+  22 markedsbygder (18), alle handlet innen år 5. 22 av 24 bygder har vei til et tettsted innen år 15 (de fleste lå ved landevei fra før;
+  17 km er bygd). Frakten tar 1,1–1,7 % av arbeidstida.
+
 ## M73 fase B: store ting krever vogn på vei eller slede (24. desember 2026)
 - Ovn, slåmaskin, rive, treskeverk, plog og vogn kjøpes bare når bygda kan få dem hjem, og handelsvinduet viser hva som mangler.
   På snø trekker hestene slede; over 1 m går de saktere, og ved 2 m settes lasset igjen. Lagringsformat 67.

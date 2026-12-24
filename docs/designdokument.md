@@ -498,6 +498,9 @@ Kodes i denne rekkefølgen: M73, M72, M74, M75, M76, M77. Spesifikasjoner: `docs
 Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før** de kodes, sammen med en kort begrunnelse. Nye ideer går til listen over parkerte ting, ikke rett inn i koden.
 
 ### Endringslogg
+- **M73 fase C (ønske fra Trygve):** bygda kan bygge landeveien videre fra dalkanten til et tettsted. Kontinentkartet viser traseen med
+  lengde, dagsverk og tømmer; 2–6 personer drar ut i sommerhalvåret og spiser av bygdas lager. Hver ferdig km teller for alle.
+  Veiarbeidere langt inne i dalen legger nå rute etter rute i stedet for å gå hjem mellom hver. Lagringsformat 68.
 - **M73 fase B (ønske fra Trygve):** store ting (ovn, slåmaskin, rive, treskeverk, plog, vogn) krever hest og vogn på sammenhengende
   vei, eller slede på 20–175 cm snø, både på reisen og fram til lageret. Skipet setter dem bare i land ved en kai. Over 1 m går hesten
   saktere, og ved 2 m settes lasset igjen. Plassen på en reise måles i `load`. Lagringsformat 67.

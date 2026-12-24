@@ -94,6 +94,10 @@
    "The first road was finished, {count} tiles long.",
    "The road was ready, {count} tiles of it, and the carts could roll."
   ],
+  "road_out": [
+   "The road to {town} was finished, {km} km through forest and over hills. It was a great day.",
+   "After long summers of digging, {km} km of road joined the settlement to {town}."
+  ],
   "missing": [
    "{person} never came home, {age} years old. No one knew where to look.",
    "In the {season} {person} went out and was not seen again, {age} years old."

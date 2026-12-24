@@ -27,6 +27,7 @@ bool Settlement::chronicle_kind(EventKind k) {
         case EventKind::Disaster:   // M59
         case EventKind::RemainsFound:   // v1.05
         case EventKind::OrderDone: case EventKind::RankReached: case EventKind::FairHeld:   // v1.06
+        case EventKind::RoadOutDone:   // M73
             return true;
         default:
             return false;

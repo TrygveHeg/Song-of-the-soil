@@ -12,7 +12,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 67;  // M73: hestene på reisen og varslene om store ting; 66: M73: lasten, reisene og lassene; 65: M73: vannet i snøen; 64: SPEK-M72 fase 0: slektslinja og stedet; 63: v1.06: oppdrag og trinn; 62: v1.05: omveien hun kom; 61: M65: smia og kjøpmannens redskap; 60: M63: bygdestyreren og handelen med andre bygder
+constexpr uint32_t kSaveVersion = 68;  // M73: hestene på reisen og varslene om store ting; 66: M73: lasten, reisene og lassene; 65: M73: vannet i snøen; 64: SPEK-M72 fase 0: slektslinja og stedet; 63: v1.06: oppdrag og trinn; 62: v1.05: omveien hun kom; 61: M65: smia og kjøpmannens redskap; 60: M63: bygdestyreren og handelen med andre bygder
 // 58: M59: slutten og katastrofen
 // 57: v0.97: statistikken med mange tall; v0.99: handelen og det som er laget
 // 38: M46 mål og scenario
@@ -381,6 +381,7 @@ std::vector<uint8_t> Settlement::save(uint32_t as_version) const {
     put_ints(w, queue);
     put_list(w, commands_, [](ByteWriter& bw, const Command& c) {
         bw.u8(static_cast<uint8_t>(c.kind)); bw.i32(c.a); bw.i32(c.b); bw.i32(c.c); bw.i32(c.d); bw.i32(c.e); bw.i32(c.f);
+        put_ints(bw, c.tiles);   // versjon 68: veien som er bestilt i samme øyeblikk som det lagres
     });
     put_list(w, events_, [](ByteWriter& bw, const Event& e) {
         bw.i64(e.tick); bw.u8(static_cast<uint8_t>(e.kind)); bw.i32(e.a); bw.i32(e.b);
@@ -456,6 +457,10 @@ std::vector<uint8_t> Settlement::save(uint32_t as_version) const {
         });
         w.u32(heavy_warned_);
         put_list(w, dropped_, [](ByteWriter& bw, const Dropped& d) { bw.i32(d.tile); put_goods(bw, d.load); });
+        w.i32(road_out_.town); w.i32(road_out_.crew); w.f32(road_out_.done); w.f32(road_out_.meal);   // versjon 68
+        w.u8(road_out_.paid ? 1 : 0); w.i32(road_out_.built);
+        put_list(w, road_out_.cells, [](ByteWriter& bw, const RoadCell& c) { bw.i32(c.cell); bw.f32(c.days); bw.i32(c.timber); });
+        put_ints(w, road_built_out_);
         w.u8(steward_); w.u8(steward_profile_);   // M63 (versjon 60)
         w.u32(static_cast<uint32_t>(steward_failed_.size()));
         for (int d : steward_failed_) w.i32(d);
@@ -683,6 +688,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
         Command c;
         c.kind = static_cast<CommandKind>(br.u8()); c.a = br.i32(); c.b = br.i32(); c.c = br.i32();
         c.d = br.i32(); c.e = br.i32(); c.f = br.i32();
+        if (g_file_version >= 68) c.tiles = get_ints(br);
         return c;
     }, 13);
     s->events_ = get_list<Event>(r, [](ByteReader& br) {
@@ -884,6 +890,16 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
                 d.tile = br.i32(); d.load = get_goods(br);
                 return d;
             }, 4);
+            if (version >= 68) {
+                RoadOut& o = s->road_out_;
+                o.town = r.i32(); o.crew = r.i32(); o.done = r.f32(); o.meal = r.f32(); o.paid = r.u8() != 0; o.built = r.i32();
+                o.cells = get_list<RoadCell>(r, [](ByteReader& br) {
+                    RoadCell c;
+                    c.cell = br.i32(); c.days = br.f32(); c.timber = br.i32();
+                    return c;
+                }, 12);
+                s->road_built_out_ = get_ints(r);
+            }
             for (const Trip& t : s->trips_) if (t.id < 0 || t.id >= static_cast<int>(s->agents_.size())) return fail("the file is damaged");
             if (version < 67)   // M62: team = vogner + 16 × kløvhester
                 for (Trip& t : s->trips_) { const uint8_t team = s->agents_[t.id].job.team; t.carts = team & 15; t.packs = team >> 4; }

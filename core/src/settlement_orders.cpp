@@ -40,15 +40,15 @@ bool Settlement::offer_order() {
     };
     // Ingen havneby innen rekkevidde: kjøpmannen selv ber om varen (town = -1)
     if (trade_post_of(true) >= 0 && trade_partner(true) < 0 && !asked(-1)) from.push_back(-1);
-    for (size_t i = 0; i < v_->links.size(); ++i) {
-        const TownLink& l = v_->links[i];
+    for (size_t i = 0; i < links_.size(); ++i) {
+        const TownLink& l = links_[i];
         if (l.info.kind == kTownSettlement || trade_post_of(l.sea) < 0) continue;
         if (asked(l.town)) continue;
         from.push_back(static_cast<int>(i));
     }
     if (from.empty()) return false;
     const int pick = from[order_rng_.integers(0, static_cast<int>(from.size()))];
-    const TownLink* l = pick >= 0 ? &v_->links[pick] : nullptr;
+    const TownLink* l = pick >= 0 ? &links_[pick] : nullptr;
     const bool sea = !l || l->sea;
     std::vector<int> pool;
     for (int k = 0; k < kGoodCount; ++k) {

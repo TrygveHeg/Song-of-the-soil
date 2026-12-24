@@ -77,6 +77,8 @@ struct TownLink {
 };
 
 
+struct RoadCell { int32_t cell = -1; float days = 0; int32_t timber = 0; };   // M73: dagsverk og tømmer til bru
+
 struct World {
     int w = 0, h = 0;
     uint64_t seed = 0;
@@ -130,6 +132,7 @@ struct World {
     std::vector<Town> towns;
     std::vector<TownRoute> roads, sea_lanes;
     GridB road;                    // rutene med landevei
+    std::vector<int> built;        // M73: rutene bygdene har bygd vei i siden (add_road); dalkartene bruker bare roads
 };
 
 enum Biome : uint8_t {
@@ -162,6 +165,9 @@ int town_near(const World& w, int cx, int cy, int r = 1);   // tettstedet innen 
 // M63: legger ut count PC-styrte bygder sist i World::towns (de forrige fjernes). Endrer ikke noe annet på kartet
 void place_villages(World& w, int count);
 std::vector<TownLink> town_links(const World& w, int cx, int cy);
+// M73: rutene uten vei på den billigste traseen fra dalen til stedet, sett fra dalen. Tomt når TownLink::road er sann
+std::vector<RoadCell> road_gap(const World& w, int cx, int cy, int town, std::vector<int>* route = nullptr);
+void add_road(World& w, const std::vector<int>& cells);
 const char* town_kind_name(int kind);
 
 }  // namespace sots

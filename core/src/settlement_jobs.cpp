@@ -288,6 +288,9 @@ void Settlement::job_failed(int id) {
         case JobKind::Mourn:
             needs_[id].mourn_for = -1;
             break;
+        case JobKind::RoadOut:   // M73
+            if (j.stage == 0) { road_out_no_path(id); return; }
+            break;
         case JobKind::Market:   // M62: kommer ikke fram – prøv igjen om noen dager
             // v1.05: med varene lastet er de alt solgt. Før forsvant turen her (veisøket rakk ikke til en fjern dalkant),
             // og ingenting ble kjøpt. Nå er hun borte til hun ville vært hjemme, og handelen gjøres opp
@@ -446,6 +449,7 @@ bool Settlement::choose_job(int id) {
     if (holiday_today_ != 0) return holiday_job(id);   // M55: fri – bare ved, dyrestell og gravferd
     // M24: fellesarbeid på høy prioritet går foran arbeidsplassen (begravelse står på høy fra start)
     if (job_labourer(id, true)) return true;
+    if (job_road_out(id)) return true;   // M73: laget spilleren har bedt om, dra ut
     // Arbeidsplassen først; har den ingenting å gjøre, tar hun arbeidsfolk-jobber og beholder plassen
     if (workplace_[id] >= 0) {
         Building& wp = buildings_[workplace_[id]];
@@ -845,6 +849,9 @@ void Settlement::arrive(int id) {
         }
         case JobKind::Market:      // M62
             arrive_market(id);
+            return;
+        case JobKind::RoadOut:     // M73
+            arrive_road_out(id);
             return;
         case JobKind::HangFish:      // M48
         case JobKind::TakeDownFish:
@@ -1259,7 +1266,14 @@ void Settlement::finish_work(int id) {
     ++logs_[id].done[static_cast<int>(j.kind)];   // livshistorie
     practice(id, skill_of_job(j.kind));            // M53
     if (j.kind == JobKind::FightFire) { finish_fire(id); end_job(id); return; }   // M47
-    if (j.kind == JobKind::BuildRoad) { finish_road(id); end_job(id); return; }   // M61
+    if (j.kind == JobKind::BuildRoad) {   // M61
+        finish_road(id);
+        end_job(id);
+        // M73: før gikk hun hele veien hjem etter hver rute, og veien stanset 300 ruter ute
+        if (!time_to_eat(id, false) && !time_to_warm(id, false)) job_road(id, true);
+        return;
+    }
+    if (j.kind == JobKind::RoadOut) { finish_road_out(id); return; }              // M73
     if (j.kind == JobKind::Market) { finish_market(id); return; }                  // M62
     if (j.kind == JobKind::Install && is_refit_good(j.good)) { finish_refit_work(id); end_job(id); return; }   // v0.86
     if (j.kind == JobKind::Clear && object_kind(objects_[j.target]) == kOBoulder) {

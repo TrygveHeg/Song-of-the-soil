@@ -43,6 +43,7 @@ static func save(path: String, info: Dictionary) -> Error:
 		"valley_y": int(info.get("valley_y", 0)),
 		"tick": int(info.get("tick", 0)),
 		"saved_at": Time.get_datetime_string_from_system(false, true),
+		"built_roads": info.get("built_roads", PackedInt32Array()),   # M73: landeveien bygdene har bygd (kontinentruter)
 	}
 	f.store_var(head)
 	f.store_var(info.get("settlement", PackedByteArray()))

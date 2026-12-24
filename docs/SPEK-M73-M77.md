@@ -259,6 +259,14 @@ Bygda kan bygge landeveien videre, fra dalkanten til nærmeste landevei eller he
 - PC-styrte bygder gjør det samme: `steward_road` fortsetter med veien ut når veien i dalen er ferdig, med to personer.
   To bygder som bygger mot hverandre, deler veien.
 
+### Ferdig, fase C (24. desember 2026)
+Laget slik det står over, med disse avvikene:
+- **Maten** tas fra lageret for hvert dagsverk, ikke som niste ved avreise. Er det for lite mat eller tømmer, kommer laget hjem og venter.
+- **Avreisen** er tidsberegnet: de går hjemmefra så de er framme dag 60. Turen til dalkanten tar opptil 40 dager.
+- **Styreren** bygger veien ut også i spillerens egen dal når han er slått på, men aldri veier på over 30 km (`road_out_steward_km`).
+- **Veien inne i dalen** stanset 200–300 ruter fra bygda, fordi hver rute var en egen tur hjemmefra. Da kom heller ikke veien ut i gang.
+  Den som er langt ute (`road_far` 80), tar nå neste rute med en gang, og høyst `road_far_crew` 4 går så langt samtidig.
+
 ## Fase D – Det som ellers dukker opp av seg selv
 
 - **Skip mellom egne bygder** (`ship_between`): åtte dager før avgang lages planen, og folk bærer varene til naustet eller

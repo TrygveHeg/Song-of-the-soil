@@ -396,8 +396,8 @@ void Settlement::steward_partner(const VillageMarket& m) {
     if (market_traveller() >= 0) return;
     for (const bool sea : {false, true}) {
         int best = -1, best_n = p_.market_min_goods - 1;
-        for (size_t i = 0; i < v_->links.size(); ++i) {
-            const TownLink& l = v_->links[i];
+        for (size_t i = 0; i < links_.size(); ++i) {
+            const TownLink& l = links_[i];
             const VillageMarket* o = l.sea == sea ? village_market(l) : nullptr;
             if (!o || !o->alive) continue;
             const auto last = town_visits_.find(l.town);
@@ -419,7 +419,7 @@ void Settlement::steward_partner(const VillageMarket& m) {
             if (n > best_n) { best_n = n; best = static_cast<int>(i); }
         }
         if (best < 0) best = trade_partner(sea, true);
-        const int town = best >= 0 ? v_->links[best].town : -1;
+        const int town = best >= 0 ? links_[best].town : -1;
         if (town >= 0 && town != (sea ? partner_sea_ : partner_land_)) command_set_partner(best);
     }
 }

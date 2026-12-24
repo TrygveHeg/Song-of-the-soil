@@ -127,6 +127,10 @@ void SotsWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("place_villages", "count"), &SotsWorld::place_villages);   // M63
     ClassDB::bind_method(D_METHOD("get_towns"), &SotsWorld::get_towns);   // M62
     ClassDB::bind_method(D_METHOD("get_roads"), &SotsWorld::get_roads);
+    ClassDB::bind_method(D_METHOD("road_gap", "cx", "cy", "town"), &SotsWorld::road_gap);   // M73
+    ClassDB::bind_method(D_METHOD("add_road", "cells"), &SotsWorld::add_road);
+    ClassDB::bind_method(D_METHOD("get_built_roads"), &SotsWorld::get_built_roads);
+    ClassDB::bind_method(D_METHOD("set_built_roads", "cells"), &SotsWorld::set_built_roads);
     ClassDB::bind_method(D_METHOD("get_sea_lanes"), &SotsWorld::get_sea_lanes);
     ClassDB::bind_method(D_METHOD("town_at", "x", "y", "r"), &SotsWorld::town_at, DEFVAL(1));
     ClassDB::bind_method(D_METHOD("get_start_sites"), &SotsWorld::get_start_sites);
@@ -306,7 +310,61 @@ static Array route_lines(const std::vector<sots::TownRoute>& routes, int w) {
     return a;
 }
 
-Array SotsWorld::get_roads() const { return route_lines(world_.roads, world_.w); }
+Array SotsWorld::get_roads() const {
+    Array a = route_lines(world_.roads, world_.w);
+    const int w = world_.w;
+    auto road = [&](int x, int y) { return world_.road.inside(x, y) && world_.road(x, y); };
+    for (int c : world_.built)   // M73: fra hver bygd rute til naboene med vei; på skrå bare når det ikke går rett
+        for (int dy = -1; dy <= 1; ++dy)
+            for (int dx = -1; dx <= 1; ++dx) {
+                const int x = c % w, y = c / w;
+                if ((dx == 0 && dy == 0) || !road(x + dx, y + dy)) continue;
+                if (dx != 0 && dy != 0 && (road(x + dx, y) || road(x, y + dy))) continue;
+                PackedVector2Array line;
+                line.push_back(Vector2(x + 0.5f, y + 0.5f));
+                line.push_back(Vector2(x + dx + 0.5f, y + dy + 0.5f));
+                a.push_back(line);
+            }
+    return a;
+}
+
+Dictionary SotsWorld::road_gap(int cx, int cy, int town) const {
+    Dictionary d;
+    if (!generated_) return d;
+    std::vector<int> route;
+    const std::vector<sots::RoadCell> gap = sots::road_gap(world_, cx, cy, town, &route);
+    PackedInt32Array cells;
+    PackedVector2Array line;
+    float days = 0;
+    int timber = 0;
+    for (const sots::RoadCell& c : gap) { cells.push_back(c.cell); days += c.days; timber += c.timber; }
+    for (int c : route) line.push_back(Vector2(c % world_.w + 0.5f, c / world_.w + 0.5f));
+    d["cells"] = cells;
+    d["route"] = line;
+    d["km"] = static_cast<int64_t>(gap.size());
+    d["days"] = days;
+    d["timber"] = timber;
+    return d;
+}
+
+void SotsWorld::add_road(const PackedInt32Array& cells) {
+    std::vector<int> v;
+    for (int64_t i = 0; i < cells.size(); ++i) v.push_back(cells[i]);
+    if (generated_) sots::add_road(world_, v);
+}
+
+PackedInt32Array SotsWorld::get_built_roads() const {
+    PackedInt32Array a;
+    for (int c : world_.built) a.push_back(c);
+    return a;
+}
+
+void SotsWorld::set_built_roads(const PackedInt32Array& cells) {
+    if (!generated_) return;
+    for (int c : world_.built) world_.road[c] = 0;
+    world_.built.clear();
+    add_road(cells);
+}
 Array SotsWorld::get_sea_lanes() const { return route_lines(world_.sea_lanes, world_.w); }
 int SotsWorld::town_at(int x, int y, int r) const { return sots::town_near(world_, x, y, r); }
 

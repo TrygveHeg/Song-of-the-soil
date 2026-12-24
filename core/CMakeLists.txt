@@ -23,6 +23,7 @@ add_library(sots_core STATIC
   src/settlement_orders.cpp
   src/settlement_cargo.cpp
   src/settlement_freight.cpp
+  src/settlement_roadout.cpp
   src/hazards.cpp
   src/objects.cpp
   src/pathfinding.cpp

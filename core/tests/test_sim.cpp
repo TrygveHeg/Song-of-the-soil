@@ -10989,6 +10989,99 @@ static void test_m62_market() {
     CHECK(s.market_capacity() == p.market_foot + p.market_cart + p.market_pack);
 }
 
+// M73 fase C: laget bygger veien ut av dalen, rute for rute, og kommer hjem til vinteren
+// M73: vei 420 ruter fra bygda (dalen er 1000 ruter bred). Før stanset den etter 200–300: hver rute var en egen tur hjemmefra
+static void test_far_road() {
+    PeopleData d = test_people_data();
+    const auto vp = share(forest_valley(620, 0.0, 4, 3));
+    SettlementParams p = calm_params(20);
+    p.tracks = true;
+    p.start_goods = {80, 40, 4000};
+    Settlement s(vp, d, default_building_types(), 5, p);
+    CHECK(s.start(80, 300));
+    for (int x = 90; x < 480; ++x) s.debug_set_track(x, 300, kTrackRoad);
+    std::vector<int> tiles;
+    for (int x = 480; x < 510; ++x) tiles.push_back(300 * 620 + x);
+    s.command_build_road(tiles);
+    s.step();
+    CHECK(s.road_plan().size() == 30);
+    bool starved = false;
+    int day = 0, most = 0;
+    for (; day < 180 && !s.road_plan().empty(); ++day) {
+        for (int t = 0; t < 66; ++t) s.step();
+        int out = 0;
+        for (const Agent& a : s.agents()) out += a.job.kind == JobKind::BuildRoad;
+        most = std::max(most, out);
+        for (const Person& pr : s.people()) starved = starved || pr.dead;
+    }
+    std::printf("vei langt ute: 30 ruter på %d dager, høyst %d på veien\n", day, most);
+    CHECK(s.road_plan().empty() && !starved && most <= p.road_far_crew && s.books_ok());
+}
+
+static void test_road_out() {
+    PeopleData d = test_people_data();
+    Valley mild = *mild_valley();   // ingen hus her: ellers fryser alle om høsten
+    mild.links = market_valley(false).links;
+    const auto vp = share(std::move(mild));
+    SettlementParams p = calm_params(12);
+    p.start_goods = {60, 40, 2000};
+    Settlement s(vp, d, default_building_types(), 5, p);
+    CHECK(s.start(80, 80));
+    CHECK(!s.town_links()[0].road && s.wants_road_out() == -1);
+    s.command_road_out(4, 3, {{100, 40, 0}, {101, 60, 10}, {102, 400, 0}});
+    s.step();
+    CHECK(s.road_out().town == 4 && s.road_out().crew == 3 && s.road_out().cells.size() == 3);
+    CHECK((s.road_out_wait() & kRoadOutWinter) != 0);   // dag 0: for tidlig på året
+    const int64_t timber = s.stock_in_stores(Good::Timber);
+    bool books = true, compared = false, early = false, late = false, starved = false;
+    int most = 0;
+    std::vector<int> built;
+    for (int t = 0; t < 66 * 240; ++t) {
+        s.step();
+        books = books && s.books_ok();
+        const int out = s.road_out_crew(), day = s.day_of_year();
+        most = std::max(most, out);
+        early = early || (s.road_out().done > 0 && day < p.road_out_from);   // de kan være på vei ut
+        late = late || (out > 0 && day > p.road_out_to + 3);
+        for (int c : s.take_built_road()) built.push_back(c);
+        if (out == 3 && !compared && s.road_out().done > 5) {
+            compared = true;
+            const auto bytes = s.save();
+            std::string err;
+            auto l = Settlement::load(vp, d, default_building_types(), p, bytes.data(), bytes.size(), &err);
+            CHECK(l != nullptr && l->state_hash() == s.state_hash());
+            if (l) {
+                l->set_links(s.town_links());
+                for (int q = 0; q < 600; ++q) l->step();
+                Settlement& r = *l;
+                CHECK(r.books_ok() && r.road_out().town == 4);
+            }
+        }
+        for (const Person& pr : s.people()) starved = starved || pr.dead;
+    }
+    std::printf("vei ut: lag på %d, %zu ruter bygd, %.0f dagsverk igjen\n", most, built.size(), s.road_out_days_left());
+    CHECK(books && compared && !early && !late && !starved && most == 3);
+    CHECK(built.size() == 2 && built[0] == 100 && built[1] == 101 && s.road_out().cells.size() == 1);
+    CHECK(s.stock_in_stores(Good::Timber) <= timber - 10 && s.road_out_crew() == 0);
+    // Resten bygges av naboen: veien er ferdig, med beskjed
+    s.take_events();
+    std::vector<TownLink> links = s.town_links();
+    links[0].road = true;
+    s.set_links(links);
+    s.set_road_out_cells({});
+    CHECK(s.road_out().town == -1 && s.town_links()[0].road);
+    bool told = false;
+    for (const Event& e : s.take_events()) told = told || (e.kind == EventKind::RoadOutDone && e.a == 4 && e.b == 2);
+    CHECK(told);
+    // Stans, og uten mat drar ingen
+    s.command_road_out(4, 9, {{102, 50, 0}});
+    s.step();
+    CHECK(s.road_out().crew == p.road_out_crew_max);
+    s.command_stop_road_out();
+    s.step();
+    CHECK(s.road_out().town == 4 && s.road_out().crew == 0 && s.road_out_wait() == kRoadOutStopped);
+}
+
 // M73 fase A: en vare finnes ett sted, og flyttes bare når noen bærer den
 static void test_cargo() {
     PeopleData d = test_people_data();
@@ -11132,7 +11225,7 @@ static void test_heavy_freight() {
     CHECK(sled > 0 && books);
     // Vogna: hesten trekker den hjem på vei. Plogen: kløvsal holder uten vei
     CHECK(run_freight({true, false, true, true, 0.f}, Good::Cart, &books) > 0 && books);
-    CHECK(run_freight({false, false, true, true, 0.f}, Good::Cart, &books, nullptr, 40) < 0);
+    CHECK(run_freight({false, false, true, true, 0.f}, Good::Cart, &books, &s, 40) < 0);   // s: den forrige bygda er borte
     // Til fots: ti korn, men bare to stokker. Gjeterhunden går selv
     const auto foot = s->team_space({}, false);
     CHECK(s->fits(foot, Good::Grain) == 10 && s->fits(foot, Good::Timber) == 2 && s->fits(foot, mower) == 0 && s->fits(foot, Good::Dog) > 100);
@@ -11518,6 +11611,37 @@ static void test_m62_towns() {
     for (int i : v.road) edge += i % v.w == 0 || i / v.w == 0 || i % v.w == v.w - 1 || i / v.w == v.h - 1;
     std::printf("tettsteder: %zu, landevei i startdal %d: %zu ruter, %d på kanten\n", a.towns.size(), road_start, v.road.size(), edge);
     CHECK(v.road.size() > 500 && edge >= 2 && !v.links.empty());
+    // M73: rutene som mangler av vei, er tomme når og bare når lenka har vei; bygges de, gjelder veien for alle
+    int gaps = 0;
+    const int roads = static_cast<int>(std::count(a.road.d.begin(), a.road.d.end(), 1));
+    World c = generate(gp);
+    for (size_t i = 0; i < a.starts.size(); ++i) {
+        bool added = false;
+        for (const TownLink& l : town_links(c, a.starts[i].x, a.starts[i].y)) {
+            if (l.sea) continue;
+            std::vector<int> route;
+            const auto gap = road_gap(c, a.starts[i].x, a.starts[i].y, l.town, &route);
+            if (!added) CHECK(gap.empty() == l.road);   // lenkene er regnet før denne startdalen bygde noe
+            CHECK(route.size() >= gap.size() && !route.empty());
+            if (gap.empty() || added || gaps >= 3) continue;
+            ++gaps;
+            added = true;
+            float days = 0;
+            std::vector<int> cells;
+            for (const RoadCell& q : gap) {
+                CHECK(q.days >= 40.f && q.days <= 120.f && (q.timber == 0 || q.timber == 10) && !c.road[q.cell]);
+                days += q.days;
+                cells.push_back(q.cell);
+            }
+            std::printf("vei ut: startdal %zu til %s, %zu km, %.0f dagsverk\n", i, l.info.name.c_str(), gap.size(), days);
+            add_road(c, {cells[0]});
+            CHECK(road_gap(c, a.starts[i].x, a.starts[i].y, l.town).size() == gap.size() - 1);
+            add_road(c, cells);
+            CHECK(road_gap(c, a.starts[i].x, a.starts[i].y, l.town).empty());
+            for (const TownLink& n : town_links(c, a.starts[i].x, a.starts[i].y)) if (n.town == l.town && !n.sea) CHECK(n.road);
+        }
+    }
+    CHECK(gaps > 0 && static_cast<int>(std::count(c.road.d.begin(), c.road.d.end(), 1)) == roads + static_cast<int>(c.built.size()));
 }
 
 // M63: bygdestyreren driver en bygd i flere år i en ekte dal, og handelen mellom to bygder flytter ekte varer
@@ -11917,6 +12041,8 @@ int main() {
     test_m61_roads();
     test_m62_market();
     test_cargo();
+    test_far_road();
+    test_road_out();
     test_dropped_load();
     test_heavy_freight();
     test_heavy_home();
