@@ -214,7 +214,8 @@ void Settlement::barn_day() {
         if (b.state != BuildingState::Done || t.cows_capacity <= 0 || b.hungry_days > 0) continue;
         if (t.animal != Animal::Cow && t.animal != Animal::Goat) continue;   // M35: bare kyr og geiter melkes
         b.milk_acc += b.cows * p_.cheese_per_cow_day * (t.seter ? p_.seter_milk_factor : 1.f) *
-                      (t.animal == Animal::Goat ? p_.goat_milk_factor : 1.f) * upgraded(b, t.upgrade_milk);   // M45: ysteri
+                      (t.animal == Animal::Goat ? p_.goat_milk_factor : 1.f) * upgraded(b, t.upgrade_milk) *   // M45: ysteri
+                      (t.animal == Animal::Cow && !t.seter && case_on(kCaseGrazing, kCaseA) ? p_.case_cheese : 1.f);   // M76
         const int whole = static_cast<int>(b.milk_acc);
         b.milk_acc -= whole;
         b.milk_ready = std::min(b.milk_ready + whole, std::max(b.milk_reserved, stack_capacity_of(b) - b.cheese_stack));
@@ -262,7 +263,7 @@ void Settlement::seter_day(int d) {
 void Settlement::graze_day(int d) {
     if (d == 0)
         for (Building& b : buildings_) b.grazed = 0;
-    if (d < p_.graze_start || season() == Season::Winter) return;
+    if (d < p_.graze_start || season() == Season::Winter || case_on(kCaseGrazing, kCaseA)) return;   // M76
     int cows = loose_cows_;
     for (const Building& b : buildings_) {
         const BuildingType& t = types_[b.type];

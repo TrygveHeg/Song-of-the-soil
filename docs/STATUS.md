@@ -5,7 +5,7 @@ Sist oppdatert: 24. desember 2026. Samme innhold ligger i prosjektet som `status
 
 ## Hvor ting ligger
 - **Kode:** https://github.com/TrygveHeg/Song-of-the-soil (gren `main`)
-- **Design:** `docs/designdokument.md` (v1.12). Hovedkopien ligger i claude.ai-prosjektet.
+- **Design:** `docs/designdokument.md` (v1.13). Hovedkopien ligger i claude.ai-prosjektet.
 - **Python-prototype av kontinentgeneratoren:** `prototype/mapgen.py`
 - **Arbeidsliste:** `docs/PORTING.md`. **Kontekst for Claude Code:** `CLAUDE.md`
 
@@ -323,6 +323,18 @@ Sist oppdatert: 24. desember 2026. Samme innhold ligger i prosjektet som `status
 | 42 | 8 av 8 | 506 / 650 / 715 / 640 / 675 | 37 / 37 | 41 975 | 6 | 8 av 8 |
 | 7 | 8 av 8 | 470 / 671 / 717 / 673 / 653 | 9 / 48 | 59 461 | 8 | 8 av 8 |
 | 2026 | 8 av 8 | 502 / 707 / 731 / 625 / 665 | 6 / 37 | 51 555 | 8 | 8 av 8 |
+
+## Saker på tinget (M76, v1.13, 24. desember 2026)
+- **Én sak i året** kan reises dag 161, og avgjøres på tinget dag 171: arvestrid, beite på enga, farsott i landet, skogen, veien ut, fattigfolk,
+  skolen og kornlån. Bare saker det er grunn til, og samme sak tidligst hvert fjerde år. PC-styrte bygder får ingen.
+- **Tinget-vinduet** viser saken, de to valgene med virkning og hvor mange husstander som er for hvert, og det som gjelder nå. Uten valg avgjør flertallet.
+  Går spilleren mot flertallet, får taperne −6 humør i 60 dager.
+- **To lover samtidig** når bygda har tingstue.
+- **Målt** med saker i alle bygdene, avgjort av flertallet (`village_check.gd -- --cases=1`): sak omtrent tre av fire år. Beite, arvestrid og skole er
+  vanligst; fattigfolk og kornlån kommer bare i vanskelige tider. 24 av 24 bygder lever.
+- **Balansen:** PC-bygdene er uendret over 35 år (de får ingen saker). Med saker i alle bygdene i 35 år: folk 2056 → 2061, sult 28 → 33, kulde 157 → 179.
+  Botens bygder over 12 år: 24 av 24 lever, 69 døde av sult og kulde mot 46 i v1.12 (0,24 per bygd og år, krav 1,5), med 14 % flere folk.
+- Lagringsformat 73.
 
 ## Vennskap og uvennskap (M75, v1.12, 24. desember 2026)
 - **Forhold:** hver voksen husker opptil seks andre. Arbeidskamerater og naboer blir venner over tid, og den som slukker brannen eller kommer i

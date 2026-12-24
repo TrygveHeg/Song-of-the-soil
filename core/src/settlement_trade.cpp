@@ -113,7 +113,7 @@ int Settlement::next_merchant_day() const {
 void Settlement::trade_day() {
     const int d = day_of_year();
     if (!trade_season(d) || (d - p_.trade_season_start) % ship_every() != 0) return;
-    if (trade_post_of(true) < 0) return;
+    if (trade_post_of(true) < 0 || case_on(kCaseEpidemic, kCaseA)) return;   // M76: handelen er stengt
     merchant_visit();
 }
 

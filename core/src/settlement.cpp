@@ -20,6 +20,7 @@ Settlement::Settlement(std::shared_ptr<const Valley> v, const PeopleData& data, 
     fire_rng_ = Pcg32(seed, kFireSeq);     // M47
     sick_rng_ = Pcg32(seed, kSickSeq);     // M51
     bond_rng_ = Pcg32(seed, kBondSeq);     // M75
+    case_rng_ = Pcg32(seed, kCaseSeq);     // M76
     predator_rng_ = Pcg32(seed, kPredatorSeq);   // M52
     ice_rng_ = Pcg32(seed, kIceSeq);             // M57
     look_rng_ = Pcg32(seed, kLookSeq);           // M58
@@ -994,7 +995,7 @@ void Settlement::update_idle(int id) {
     if (!can_work(id) && a.carry > 0 && job_deliver(id)) return;
     // M23: følg den døde til graven (alle aldre)
     if (a.carry == 0 && job_mourn(id)) return;
-    if (can_work(id) && (!founders_.people[id].kaar || workplace_[id] >= 0) && choose_job(id)) {   // M54: kår
+    if ((can_work(id) || summer_help(id)) && (!founders_.people[id].kaar || workplace_[id] >= 0) && choose_job(id)) {   // M54: kår
         // v0.94: rekker ikke varmen turen, slippes jobben: hun varmer seg først, eller blir hjemme (full varme)
         if (a.carry == 0 && trip_too_cold(id)) {
             release_job(a);
@@ -1228,6 +1229,9 @@ void Settlement::apply_command(const Command& c) {
         case CommandKind::SetHorseOrder: horse_order_ = std::clamp(c.a, 0, 20); return;   // M42
         case CommandKind::Refit: refit(c.a, c.b); return;   // v0.86
         case CommandKind::SetCrop: set_crop(c.a, c.b); return;   // M74
+        case CommandKind::DecideCase:   // M76
+            if (case_kind_ != kCaseNone && c.a >= 0 && c.a <= kCaseB) case_choice_ = c.a;
+            return;
         case CommandKind::SetFloat:   // M56
             if (c.a >= 0 && c.a < static_cast<int>(buildings_.size()) && types_[buildings_[c.a].type].floats)
                 buildings_[c.a].float_logs = c.b != 0;
@@ -1303,7 +1307,7 @@ void Settlement::step() {
                                   !has_trait(static_cast<int>(i), t_stubborn_);   // den trassige gir ikke opp
             const bool happy_extra = paced && mood >= p_.mood_happy - 0.005f && (tick_ + i + 1) % p_.mood_happy_every == 0;
             // M40: dugnad – bygging, reparasjon og rydding går raskere (eget mønster)
-            const bool dugnad_extra = policy_ == Policy::Dugnad && (tick_ + i + 5) % p_.dugnad_every == 0 &&
+            const bool dugnad_extra = has_policy(Policy::Dugnad) && (tick_ + i + 5) % p_.dugnad_every == 0 &&
                                       (a.job.kind == JobKind::Build || a.job.kind == JobKind::Repair || a.job.kind == JobKind::Clear);
             const bool skilled_extra = paced && skill_extra(i, a.job.kind);   // M53: øvd arbeid går raskere
             if (sad_skip) {
@@ -1408,6 +1412,17 @@ uint64_t Settlement::state_hash() const {
     mix(trade_mode_.data(), sizeof trade_mode_); mix(trade_level_.data(), sizeof trade_level_);   // M39
     mix(&trade_credit_, sizeof trade_credit_); mix(&trade_relation_, sizeof trade_relation_); mix(&trade_visits_, sizeof trade_visits_);
     mix(&policy_, sizeof policy_);   // M40
+    {   // M76
+        mix(&policy2_, sizeof policy2_);
+        const int32_t cs[] = {case_kind_, case_choice_, case_a_, case_b_, case_losers_until_, case_house_, case_sibling_,
+                              case_road_days_, case_road_town_, case_road_only_, case_rumour_};
+        mix(cs, sizeof cs);
+        mix(case_effect_.data(), sizeof case_effect_); mix(case_until_.data(), sizeof case_until_);
+        for (int h : case_losers_) mix(&h, sizeof h);
+        for (const GrainLoan& l : loans_) { const int32_t v[] = {l.place, l.amount, l.sent, l.due, l.promised, l.late}; mix(v, sizeof v); }
+        const uint64_t cr = case_rng_.raw_state();
+        mix(&cr, sizeof cr);
+    }
     mix(&horse_order_, sizeof horse_order_);   // M42
     mix(&daughters_sent_, sizeof daughters_sent_);   // M46
     for (const Goal& g : goals_) { mix(&g.kind, sizeof g.kind); mix(&g.target, sizeof g.target); mix(&g.done, sizeof g.done); }
@@ -1596,7 +1611,7 @@ uint64_t Settlement::state_hash() const {
     {   // M72
         auto num = [&](int64_t v) { mix(&v, sizeof v); };
         for (const Household& hh : founders_.households) if (hh.leaving) num(hh.id);
-        for (const auto& [p, n] : neighbours_) { num(p); num(n.town); mix(&n.goodwill, sizeof n.goodwill); mix(&n.theirs, sizeof n.theirs); num(n.asked_day); num(n.alive); }
+        for (const auto& [p, n] : neighbours_) { num(p); num(n.town); mix(&n.goodwill, sizeof n.goodwill); mix(&n.theirs, sizeof n.theirs); num(n.asked_day); num(n.alive); num(n.epidemic); num(n.hungry); }
         for (const Departure& d : departures_) { for (int i : d.ids) num(i); num(d.to); num(d.tile); num(d.day); num(d.days); num(d.why); }
         for (const Convoy& c : convoys_) {
             num(c.to); num(c.arrive); num(c.why); mix(c.goods.data(), sizeof c.goods);

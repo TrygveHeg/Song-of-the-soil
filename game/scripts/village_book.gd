@@ -52,6 +52,7 @@ const K_HELP_GIVEN := 86
 const K_HELP_CAME := 87
 const K_QUARREL := 91       # M75
 const K_RECONCILED := 92
+const K_CASE_DECIDED := 94   # M76
 const RANKS := ["a new settlement", "a hamlet", "a village", "a parish", "a market village"]
 const DISASTER_NAMES := ["the Great Sickness", "the Great Flood", "the Great Slide", "the Years Without Summer", "the Great Fire"]
 const DISASTERS := [K_DISASTER, K_SPRING_FLOOD, K_RAIN_FLOOD, K_AVALANCHE, K_SURGE, K_LANDSLIDE, K_ROCKFALL, K_BURNED, K_EPIDEMIC, K_EPIDEMIC_END,
@@ -218,6 +219,9 @@ static func line(ctx: Dictionary, e: Dictionary) -> String:
 			return _pick(ctx, key, e, {"person": _name(ctx, a), "place": e.get("name", "another settlement"), "season": season})
 		K_QUARREL, K_RECONCILED:   # M75
 			return _pick(ctx, "quarrel" if int(e["kind"]) == K_QUARREL else "reconciled", e, {"one": _name(ctx, a), "other": _name(ctx, b), "season": season})
+		K_CASE_DECIDED:   # M76
+			var matter: Dictionary = TingWindow.case_def(SotsSettlement.case_id(a))
+			return "" if matter.is_empty() else _pick(ctx, "case_decided", e, {"what": matter["a" if b == 1 else "b"]["book"]})
 		K_HELP_GIVEN, K_HELP_CAME:
 			return _pick(ctx, "help_given" if int(e["kind"]) == K_HELP_GIVEN else "help_came", e, {"place": e.get("name", "another settlement"), "count": b, "season": season})
 		K_REMAINS:

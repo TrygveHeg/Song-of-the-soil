@@ -82,10 +82,10 @@ void Settlement::debug_make_sick(int person, int kind, float days, float severit
 }
 
 void Settlement::maybe_epidemic() {
-    if (!p_.sickness || epidemic_active()) return;
+    if (!p_.sickness || epidemic_active() || case_on(kCaseEpidemic, kCaseA)) return;   // M76: ingen smitte utenfra
     const int year = static_cast<int>(tick_ / kTicksPerYear);
     if (year - last_epidemic_year_ < p_.epidemic_min_years || alive_count() < p_.epidemic_min_people) return;
-    if (sick_rng_.uniform() >= p_.epidemic_chance) return;
+    if (sick_rng_.uniform() >= p_.epidemic_chance * (case_on(kCaseEpidemic, kCaseB) ? p_.case_epidemic_risk : 1.f)) return;
     epidemic_until_ = tick_ + static_cast<int64_t>(p_.epidemic_days) * ticks_per_day();
     last_epidemic_year_ = year;
     epidemic_deaths_ = 0;

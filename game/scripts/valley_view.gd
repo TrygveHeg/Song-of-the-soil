@@ -1449,6 +1449,9 @@ func warnings_text() -> String:
 		parts.append(", ".join(who))
 	if ill > 0:   # M51
 		parts.append("%d sick%s" % [ill, " – epidemic" if settlement.get_overview().get("epidemic", false) else ""])
+	var matter := settlement.get_case()   # M76
+	if not matter.is_empty() and int(matter["choice"]) == 0:
+		parts.append("the assembly waits for your choice (%d days)" % int(matter["days"]))
 	var ov := settlement.get_overview()
 	parts.append_array(InfoText.season_warnings(int(cal["day"]), float(ov["food_days"]), float(ov["firewood_days"])))   # v0.96
 	var bare := 0   # v0.94: tømmerhogster uten trær igjen

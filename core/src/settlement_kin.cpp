@@ -380,6 +380,9 @@ void Settlement::aid_leaves(int id, float extra_days) {
     c.to = j.dest_building;
     c.arrive = tick_ + one_way;
     c.goods[gi(j.good)] = a.carry;
+    if (j.good == Good::Grain)   // M76: det som er sendt, skal betales tilbake
+        for (GrainLoan& l : loans_)
+            if (l.place == j.dest_building && l.promised && !l.late) l.sent = std::min(l.amount, l.sent + a.carry);
     consumed_[gi(j.good)] += a.carry;   // føres som produsert hos mottakeren (gift_in)
     a.carry = 0;
     convoys_.push_back(std::move(c));
@@ -552,6 +555,8 @@ struct Mingler {
                 q.set_neighbour(p[j]->place, p[j]->name, p[j]->town);
                 Neighbour& n = q.neighbours_[p[j]->place];
                 n.alive = alive(j);
+                n.epidemic = n.alive && s(j).epidemic_active();   // M76
+                n.hungry = n.alive && s(j).food_days_now() < q.params().case_short_days ? s(j).help_amount(1) : 0;
                 n.days = days(static_cast<int>(i), way(static_cast<int>(i), j));
             }
         }
@@ -663,6 +668,47 @@ struct Mingler {
         h.sea = w.sea;
         h.road = w.road;
         q.promise_help(h);
+    }
+    // M76: kornlånene. Først blir lånet et løfte som bæres ut. Ved forfall sender låntakeren kornet tilbake med rentene, så langt
+    // de har mat selv; det som mangler, får vente ett år
+    void loans() {
+        for (size_t i = 0; i < p.size(); ++i) {
+            const int me = static_cast<int>(i);
+            Settlement& q = s(me);
+            for (size_t k = 0; k < q.loans_.size();) {
+                GrainLoan& l = q.loans_[k];
+                const int j = index(l.place);
+                bool over = j < 0 || !alive(j);
+                if (!over && !l.promised) {
+                    const int n = static_cast<int>(std::min<int64_t>(l.amount, q.stock_in_stores(Good::Grain)));
+                    over = n <= 0 || !reachable(me, j);
+                    if (!over) {
+                        l.amount = n;
+                        l.promised = true;
+                        promise(me, j, Good::Grain, n);
+                    }
+                } else if (!over && q.day_number() >= l.due) {
+                    const int owed = l.late ? l.sent : static_cast<int>(std::ceil(static_cast<float>(l.sent) * (1.f + q.p_.case_loan_interest)));
+                    Settlement& b = s(j);
+                    const double spare = static_cast<double>(b.stock_in_stores(Good::Grain)) - b.p_.help_need_days * b.grain_per_day();
+                    const int n = b.take_from_stores(Good::Grain, static_cast<int>(std::clamp(spare, 0.0, static_cast<double>(owed))));
+                    if (n > 0) {
+                        Convoy c;
+                        c.from = p[j]->place;
+                        c.to = p[i]->place;
+                        c.arrive = b.tick_ + static_cast<int64_t>(days(j, way(j, me))) * b.ticks_per_day();
+                        c.goods[gi(Good::Grain)] = n;
+                        b.convoys_.push_back(std::move(c));
+                    }
+                    over = l.late || n >= owed;
+                    l.sent = owed - n;
+                    l.late = true;
+                    l.due += 365;
+                }
+                if (over) q.loans_.erase(q.loans_.begin() + static_cast<std::ptrdiff_t>(k));
+                else ++k;
+            }
+        }
     }
     void answers() {
         for (size_t i = 0; i < p.size(); ++i) {
@@ -907,6 +953,7 @@ struct Mingler {
         deliver();
         free_promises();
         answers();
+        loans();   // M76
         help();
         refugees();
         unhappy();

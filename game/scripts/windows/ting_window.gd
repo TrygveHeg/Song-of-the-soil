@@ -1,6 +1,7 @@
 class_name TingWindow
 extends SideWindow
 ## M40: tinget – bygdeloven (fire knapper), klassene og oppslutningen. M54: arveregelen. M55: høytidene som sedvane.
+## M76: årets sak med to valg, og to lover når bygda har tingstue. Tekstene om sakene ligger i data/cases.json.
 
 const POLICY_NAMES := ["No law", "Dugnad", "Poor relief", "Church duty"]
 const POLICY_HELP := [
@@ -16,16 +17,31 @@ const HOLIDAY_HELP := [
 	"The first dry day after all the hay is in (from day 131): a day off and +8 mood. Costs 1 cheese or meat per household.",
 ]
 
+var case_box: VBoxContainer   # M76: saken (skjult når ingen er reist)
+var case_title: Label
+var case_text: Label
+var case_buttons: Array = []    # A, B, la flertallet avgjøre
+var case_effects: Array = []    # virkningen av A og B, med stemmene
+var case_now: Label             # det som gjelder nå, og lånene
 var policy_buttons: Array = []
 var holiday_checks: Array = []   # jul, sankthans, slåttegilde
 var heir_button: Button
 var steward_check: CheckBox   # M63: bygdestyreren tar seg av bygda
 var _text: Label
+var _scroll: ScrollContainer
 
 
 static func create(owner_view: Node) -> TingWindow:
 	var w := TingWindow.new()
-	var box := w.make_box(owner_view, 520.0, "The assembly and the settlement law")
+	var outer := w.make_box(owner_view, 540.0, "The assembly and the settlement law")
+	w._scroll = ScrollContainer.new()   # M76: saken, lovene og det som gjelder kan bli høyere enn skjermen
+	w._scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	outer.add_child(w._scroll)
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	w._scroll.add_child(box)
+	box.minimum_size_changed.connect(func(): w._fit.call_deferred())
+	w._make_case(box)
 	var row := HBoxContainer.new()
 	box.add_child(row)
 	for i in 4:
@@ -63,14 +79,125 @@ static func create(owner_view: Node) -> TingWindow:
 	w._text = wrap_label()
 	w._text.custom_minimum_size = Vector2(480, 0)
 	box.add_child(w._text)
-	w.add_close(box)
+	w.add_close(outer)
 	return w
+
+
+## Så høyt som innholdet, men aldri høyere enn at «Close» er på skjermen
+func _fit() -> void:
+	if not is_inside_tree():
+		return
+	var want: float = _scroll.get_child(0).get_combined_minimum_size().y
+	_scroll.custom_minimum_size.y = minf(want, get_viewport_rect().size.y - 220.0)
+	size.y = 0.0
+
+
+func _make_case(box: VBoxContainer) -> void:
+	case_box = VBoxContainer.new()
+	box.add_child(case_box)
+	case_title = wrap_label()
+	case_title.add_theme_font_size_override("font_size", 18)
+	case_box.add_child(case_title)
+	case_text = wrap_label()
+	case_box.add_child(case_text)
+	for i in 3:
+		var b := Button.new()
+		b.toggle_mode = true
+		b.focus_mode = Control.FOCUS_NONE
+		var choice: int = [1, 2, 0][i]
+		b.pressed.connect(func(): decide(choice))
+		case_box.add_child(b)
+		case_buttons.append(b)
+		if i < 2:
+			var l := wrap_label()
+			case_box.add_child(l)
+			case_effects.append(l)
+	case_buttons[2].text = "Let the majority decide"
+	case_box.add_child(HSeparator.new())
+	case_now = wrap_label()
+	box.add_child(case_now)
+
+
+static var _cases := {}
+
+
+## M76: tekstene om en sak ({} når id-en er ukjent)
+static func case_def(id: String) -> Dictionary:
+	if _cases.is_empty():
+		for c in JSON.parse_string(FileAccess.get_file_as_string("res://data/cases.json")):
+			_cases[c["id"]] = c
+	return _cases.get(id, {})
+
+
+static func _households(n: int) -> String:
+	return "1 household" if n == 1 else "%d households" % n
+
+
+## M76: tekstene for saken som er reist: tittel, forklaring, og navn og virkning for de to valgene
+static func case_words(c: Dictionary) -> Dictionary:
+	var t := case_def(c["id"])
+	var days := int(c["days"])
+	var when := "today" if days == 0 else "in 1 day" if days == 1 else "in %d days" % days
+	return {
+		"title": "This year's matter: " + t["title"],
+		"text": "%s The assembly decides %s." % [String(t["text"]).format(c), when],
+		"labels": [String(t["a"]["label"]).format(c), String(t["b"]["label"]).format(c)],
+		"effects": ["%s (%s for it)" % [String(t["a"]["effect"]).format(c), _households(int(c["votes_a"]))],
+			"%s (%s for it)" % [String(t["b"]["effect"]).format(c), _households(int(c["votes_b"]))]],
+	}
+
+
+## M76: det som gjelder nå etter tidligere saker, og kornet som er lånt bort ("" = ingenting)
+static func effects_text(effects: Array, loans: Array) -> String:
+	var lines: Array[String] = []
+	for e in effects:
+		var active := String(case_def(e["id"])["a" if int(e["choice"]) == 1 else "b"].get("active", ""))
+		if int(e.get("road_days", 0)) > 0:
+			active = "%d days of shared road work are left" % int(e["road_days"])
+		if active != "":
+			lines.append("• %s – %d days left" % [active, int(e["days"])])
+	for l in loans:
+		lines.append("• %s has borrowed %d grain, to be paid back %s%s" % [l["name"], int(l["amount"]),
+			"in %d days" % int(l["days"]) if int(l["days"]) > 0 else "now", " (they are late)" if l["late"] else ""])
+	return "" if lines.is_empty() else "Decided by the assembly:\n" + "\n".join(lines)
+
+
+func _refresh_case(s: SotsSettlement) -> void:
+	var c: Dictionary = s.get_case()
+	case_box.visible = not c.is_empty()
+	if not c.is_empty():
+		var t := case_words(c)
+		case_title.text = t["title"]
+		case_text.text = t["text"]
+		for i in 2:
+			case_buttons[i].text = t["labels"][i]
+			case_effects[i].text = t["effects"][i]
+		_show_case_choice(int(c["choice"]))
+	case_now.text = effects_text(s.get_case_effects(), s.get_loans())
+	case_now.visible = case_now.text != ""
+
+
+func _show_case_choice(choice: int) -> void:
+	show_choice(case_buttons, [2, 0, 1][choice])
+
+
+## M76: valget i saken (kommando, gjelder fra neste tick). 0 = la flertallet avgjøre
+func decide(choice: int) -> void:
+	if settlement() == null:
+		return
+	settlement().decide_case(choice)
+	_show_case_choice(choice)
 
 
 ## M40: teksten i tingvinduet
 static func ting_text(pol: Dictionary, today: int) -> String:
 	var k := int(pol.get("policy", 0))
+	var k2 := int(pol.get("policy2", 0))   # M76
 	var lines: Array[String] = [POLICY_HELP[k]]
+	if k2 != 0:
+		lines.append(POLICY_HELP[k2])
+	if pol.get("hall", false):
+		lines.append("The assembly hall allows two laws at once. Click a law again to end it.")
 	lines.append("")
 	lines.append("Farmers (own house): %d people in %d households" % [int(pol["farmers"]), int(pol["farmer_households"])])
 	lines.append("Cottars (lodgers or without a house): %d people in %d households" % [int(pol["cottars"]), int(pol["cottar_households"])])
@@ -80,6 +207,8 @@ static func ting_text(pol: Dictionary, today: int) -> String:
 		lines.append("")
 		lines.append("The assembly meets on day %d (in %d days). Now %d %% of the households would vote for the law; under 50 %% it is repealed." % [
 			ting + 1, posmod(ting - today, 365), int(pol["support"])])
+		if k2 != 0:
+			lines.append("%d %% would vote for %s." % [int(pol["support2"]), POLICY_NAMES[k2].to_lower()])
 		lines.append("A household votes for it if it gains from the law, or if it is content (mood at least 70).")
 	return "\n".join(lines)
 
@@ -92,7 +221,11 @@ func refresh() -> void:
 	var s := settlement()
 	var pol: Dictionary = s.get_politics()
 	_text.text = ting_text(pol, int(s.get_calendar()["day"]))
-	show_choice(policy_buttons, int(pol["policy"]))
+	var laws: Array = [int(pol["policy"])]
+	if int(pol["policy2"]) != 0:
+		laws.append(int(pol["policy2"]))
+	show_choices(policy_buttons, laws)
+	_refresh_case(s)
 	heir_button.text = heir_rule_text(s.get_heir_rule())
 	steward_check.set_pressed_no_signal(s.get_steward() != 0)
 	var hol_on := int(s.get_holidays().get("on", 7))
@@ -129,4 +262,5 @@ func set_policy(k: int) -> void:
 	if settlement() == null:
 		return
 	settlement().set_policy(k)
-	show_choice(policy_buttons, k)
+	if k == 0 or not settlement().get_politics()["hall"]:   # med tingstue viser neste oppdatering hvilke som gjelder
+		show_choice(policy_buttons, k)

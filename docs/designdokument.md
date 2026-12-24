@@ -495,8 +495,11 @@ Kodes i denne rekkefølgen: M73, M72, M74, M75, M76, M77. Spesifikasjoner: `docs
     alt er nag, krangler naboene lettere igjen, og en krangel gir nag med en gang når de to ikke er venner, ellers ble nesten ingen uvenner. Venner av den døde følger til graven.
     Samtidig rettes en feil fra M40: kirke, lov, vinduer, røyk, pynt, høytider, brann, sykdom og kår sto som humørgrunner i
     personvinduet, men flyttet aldri humøret. Nå gjelder alle grunnene som vises.
-67. **M76 – Saker på tinget (planlagt, v1.13).** Én sak i året når det er grunn til det: arvestrid, beiterett, farsott, fattigfolk.
-    Husstandene mener noe, og spilleren velger. To lover samtidig med tingstue.
+67. **M76 – Saker på tinget (ferdig, v1.13).** Høyst én sak i året, og bare når det er grunn til det: arvestrid, beite på enga, farsott i landet,
+    skogen, veien ut, fattigfolk, skolen og kornlån til en nabobygd. Hver husstand mener det den tjener på, og spilleren velger fram til tinget. Velger
+    spilleren ikke, avgjør flertallet; går spilleren mot flertallet, blir taperne misfornøyde i 60 dager. Samme sak kommer tidligst hvert fjerde år, ellers
+    gikk de tre vanligste på rundgang. Uenighet gjør kjente fra hver sin side litt dårligere venner. To lover kan gjelde samtidig når bygda har tingstue.
+    Skogsaken reises når en tømmerhogst har under 400 trær innen rekkevidde (ikke 200 trær innen 100 ruter: det skjer aldri, for skogen vokser igjen).
 68. **M77 – Slektens vei videre (planlagt, v1.14).** Når et spill slutter, kan slekta fortsette i en datterbygd, en nabobygd eller en
     ny dal på samme kontinent. Slektsboka følger med.
 
@@ -596,6 +599,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.78:** M48 tørrfisk og hjell: fisk som henger på kartet (brunere jo tørrere), linjene i byggvinduet, varen tørrfisk med eget ikon, hendelsen «fisken råtnet», lagringsformat 40.
 - **v0.79:** M49 kolmile og tjære: mila og tjærebrenneriet på kartet (røyk når de brenner, rødt glimt når mila står uten tilsyn), ikoner for kull og tjære, kullet i blesterovnens byggvindu, hendelsen «mila brant til aske», lagringsformat 41.
 - **v0.86:** Fra spilletest: ombygging – byggevalg kan legges til et ferdig bygg (tak over lageret, steingjerde rundt åkeren, ysteri i fjøset …). Bygget er i bruk mens folk bærer materialene og arbeider; kan avlyses, og det som er levert, går til lager igjen. Lagringsformat 47.
+- **v1.13:** M76 saker på tinget: åtte saker med to valg hver, stemmer fra husstandene, og to lover samtidig med tingstue. Lagringsformat 73.
 - **v1.12:** M75 vennskap og uvennskap, med virkning på humør, giftermål og gravferd. Alle humørgrunnene som vises, flytter nå humøret. Versjonen står tydelig på startsiden. Lagringsformat 72.
 - **v1.11:** M74 jord som slites: åkerjorda blir trøtt av samme vekst, og hviler seg med brakk, vekstskifte og gjødsel. Vekst velges per åker, eller «Rotate».
 - **v1.10:** M72 slekt og nabohjelp: folk flytter og gifter seg mellom bygdene, og bygder i nød ber naboene om mat, ved eller tak over hodet.

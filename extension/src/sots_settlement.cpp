@@ -6,6 +6,8 @@
 #include <cmath>
 #include <cstring>
 
+#include <godot_cpp/classes/file_access.hpp>
+#include <godot_cpp/classes/json.hpp>
 #include <godot_cpp/core/class_db.hpp>
 
 #include "sots/world.hpp"   // M32: regionnavn for genfrekvensene
@@ -142,6 +144,14 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("debug_set_neighbours_explored", "mask"), &SotsSettlement::debug_set_neighbours_explored);   // M37
     ClassDB::bind_method(D_METHOD("get_work_priorities"), &SotsSettlement::get_work_priorities);   // M24
     ClassDB::bind_method(D_METHOD("get_trade"), &SotsSettlement::get_trade);   // M39
+    ClassDB::bind_method(D_METHOD("get_case"), &SotsSettlement::get_case);   // M76
+    ClassDB::bind_static_method("SotsSettlement", D_METHOD("case_id", "kind"), &SotsSettlement::case_id);
+    ClassDB::bind_method(D_METHOD("get_case_effects"), &SotsSettlement::get_case_effects);
+    ClassDB::bind_method(D_METHOD("get_loans"), &SotsSettlement::get_loans);
+    ClassDB::bind_method(D_METHOD("decide_case", "choice"), &SotsSettlement::decide_case);
+    ClassDB::bind_method(D_METHOD("debug_raise_case", "kind", "a", "b"), &SotsSettlement::debug_raise_case);
+    ClassDB::bind_method(D_METHOD("debug_cases_in_villages"), &SotsSettlement::debug_cases_in_villages);
+    ClassDB::bind_method(D_METHOD("debug_decide_case"), &SotsSettlement::debug_decide_case);
     ClassDB::bind_method(D_METHOD("get_politics"), &SotsSettlement::get_politics);   // M40
     ClassDB::bind_method(D_METHOD("get_predators"), &SotsSettlement::get_predators);   // M52
     ClassDB::bind_method(D_METHOD("debug_set_predators", "wolf", "bear"), &SotsSettlement::debug_set_predators);
@@ -971,12 +981,115 @@ Dictionary SotsSettlement::get_predators() const {
     return d;
 }
 
+// M76: titlene og utfallene fra res://data/cases.json, for hendelsesloggen (lest én gang)
+struct CaseTexts {
+    std::string title[sots::kCaseKinds], book[sots::kCaseKinds][3];
+};
+static const CaseTexts& case_texts() {
+    static const CaseTexts t = [] {
+        CaseTexts x;
+        const String path = "res://data/cases.json";
+        if (!FileAccess::file_exists(path)) return x;
+        const Variant root = JSON::parse_string(FileAccess::get_file_as_string(path));
+        if (root.get_type() != Variant::ARRAY) return x;
+        const Array list = root;
+        for (int i = 0; i < list.size(); ++i) {
+            const Dictionary c = list[i];
+            const std::string id = utf8(c.get("id", ""));
+            for (int k = 1; k < sots::kCaseKinds; ++k) {
+                if (id != sots::case_id(k)) continue;
+                x.title[k] = utf8(c.get("title", ""));
+                x.book[k][1] = utf8(Dictionary(c.get("a", Dictionary())).get("book", ""));
+                x.book[k][2] = utf8(Dictionary(c.get("b", Dictionary())).get("book", ""));
+            }
+        }
+        return x;
+    }();
+    return t;
+}
+
+Dictionary SotsSettlement::get_case() const {
+    Dictionary d;
+    if (!ready() || sim_->case_kind() == sots::kCaseNone) return d;
+    const int kind = sim_->case_kind(), a = sim_->case_subject(), b = sim_->case_other();
+    auto name = [&](int id) {
+        if (id < 0 || id >= get_person_count()) return String("someone");
+        const sots::Person& p = sim_->people()[id];
+        return gstr(p.first_name + " " + p.patronym);
+    };
+    const auto [va, vb] = sim_->case_votes();
+    d["id"] = String(sots::case_id(kind));
+    d["choice"] = sim_->case_choice();
+    d["votes_a"] = va;
+    d["votes_b"] = vb;
+    d["days"] = std::max(0, sim_->params().ting_day - static_cast<int>(sim_->day_of_year()));
+    if (kind == sots::kCaseInheritance) {
+        d["head"] = name(a >= 0 ? sim_->household_head(a) : -1);
+        d["heir"] = name(b);
+        d["sibling"] = name(sim_->case_sibling());
+    } else if (kind == sots::kCaseEpidemic) {
+        d["sick_place"] = a >= 0 ? place_name(a) : String("A town along the trade route");
+    } else if (kind == sots::kCaseRoad) {
+        d["town"] = town_name_of(*sim_, a);
+    } else if (kind == sots::kCasePoor) {
+        d["homeless"] = sim_->homeless_people();
+    } else if (kind == sots::kCaseGrainLoan) {
+        d["place"] = place_name(a);
+        d["amount"] = b;
+    }
+    return d;
+}
+
+String SotsSettlement::case_id(int kind) { return String(sots::case_id(kind)); }
+
+Array SotsSettlement::get_case_effects() const {
+    Array out;
+    if (!ready()) return out;
+    for (int k = 1; k < sots::kCaseKinds; ++k) {
+        const int c = sim_->case_effect(k);
+        if (c == 0 || !sim_->case_on(k, c)) continue;
+        Dictionary d;
+        d["id"] = String(sots::case_id(k));
+        d["choice"] = c;
+        d["days"] = sim_->case_until(k) - static_cast<int>(sim_->day_number_now());
+        d["road_days"] = k == sots::kCaseRoad ? sim_->case_road_days() : 0;
+        out.push_back(d);
+    }
+    return out;
+}
+
+Array SotsSettlement::get_loans() const {
+    Array out;
+    if (!ready()) return out;
+    for (const sots::GrainLoan& l : sim_->loans()) {
+        Dictionary d;
+        d["name"] = place_name(l.place);
+        d["amount"] = l.amount;
+        d["sent"] = l.sent;
+        d["days"] = l.due - static_cast<int>(sim_->day_number_now());
+        d["late"] = l.late;
+        out.push_back(d);
+    }
+    return out;
+}
+
+void SotsSettlement::decide_case(int choice) { if (ready()) sim_->command_decide_case(choice); }
+void SotsSettlement::debug_raise_case(int kind, int a, int b) { if (ready() && kind > 0 && kind < sots::kCaseKinds) sim_->debug_raise_case(kind, a, b); }
+void SotsSettlement::debug_cases_in_villages() { if (ready()) sim_->debug_cases_in_villages(); }
+void SotsSettlement::debug_decide_case() { if (ready()) sim_->debug_decide_case(); }
+
 Dictionary SotsSettlement::get_politics() const {
     Dictionary d;
     if (!ready()) return d;
     d["policy"] = static_cast<int>(sim_->policy());
     d["policy_name"] = String::utf8(sots::policy_name(sim_->policy()));
-    d["support"] = sim_->policy_support();
+    d["support"] = sim_->policy_support(sim_->policy());
+    d["policy2"] = static_cast<int>(sim_->policy2());   // M76: med tingstue kan to lover gjelde
+    d["policy2_name"] = String::utf8(sots::policy_name(sim_->policy2()));
+    d["support2"] = sim_->policy_support(sim_->policy2());
+    d["hall"] = std::any_of(sim_->buildings().begin(), sim_->buildings().end(), [&](const sots::Building& b) {
+        return b.state == sots::BuildingState::Done && sim_->building_types()[b.type].thing_hall;
+    });
     d["ting_day"] = sim_->params().ting_day;
     d["church"] = sim_->has_church();
     int farmers = 0, cottars = 0, farmer_hh = 0, cottar_hh = 0;
@@ -2045,6 +2158,7 @@ PackedStringArray SotsSettlement::get_mood_reasons(int id) const {
             case sots::MoodReason::Fire: reasons.push_back(String::utf8("the house burned down")); break;   // M47
             case sots::MoodReason::Sickness: reasons.push_back(String::utf8("someone at home is sick")); break;   // M51
             case sots::MoodReason::News: reasons.push_back(String::utf8("letters and news from town")); break;   // M62
+            case sots::MoodReason::Case: reasons.push_back(String("what the assembly decided")); break;   // M76
             case sots::MoodReason::Friends: reasons.push_back(String("good friends")); break;   // M75
             case sots::MoodReason::Feud: reasons.push_back(String("an enemy close by")); break;
             case sots::MoodReason::Holiday:   // M55
@@ -2056,6 +2170,7 @@ PackedStringArray SotsSettlement::get_mood_reasons(int id) const {
                 break;
             case sots::MoodReason::Policy:
                 reasons.push_back(String::utf8("settlement law: ") + String::utf8(sots::policy_name(sim_->policy())) +
+                                  (sim_->policy2() == sots::Policy::None ? String() : String(" and ") + String::utf8(sots::policy_name(sim_->policy2()))) +
                                   String::utf8(m.value > 0 ? " (gains from it)" : " (loses from it)"));
                 break;
         }
@@ -2973,6 +3088,13 @@ Array SotsSettlement::take_events() {
                        String(e.kind == sots::EventKind::Quarrel ? " have quarrelled" : " have made peace");
                 break;
             }
+            case sots::EventKind::CaseRaised:   // M76
+                text = String("A matter for the assembly: ") + gstr(case_texts().title[std::clamp(e.a, 0, sots::kCaseKinds - 1)]) +
+                       ". Choose in the Assembly window before day " + String::num_int64(sim_->params().ting_day + 1);
+                break;
+            case sots::EventKind::CaseDecided:
+                text = String("The assembly decided: ") + gstr(case_texts().book[std::clamp(e.a, 0, sots::kCaseKinds - 1)][std::clamp(e.b, 0, 2)]);
+                break;
             case sots::EventKind::SoilTired:   // M74
                 text = String("The soil is tired at ") + building_label(e.a) + " (" + String::num_int64(e.b) + " %). Let it lie fallow, change the crop or spread manure";
                 break;

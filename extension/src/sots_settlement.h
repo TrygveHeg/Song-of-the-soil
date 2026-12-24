@@ -142,6 +142,14 @@ public:
     int debug_disaster_planned() const;
     Dictionary get_predators() const;                       // M52: {wolf, bear, wolf_base, bear_base, taken_year, dogs}
     void debug_set_predators(float wolf, float bear) { if (ready()) sim_->debug_set_predators(wolf, bear); }
+    Dictionary get_case() const;                            // M76: saken på tinget ({} = ingen): {id, choice, votes_a, votes_b, days, names…}
+    static String case_id(int kind);
+    Array get_case_effects() const;                         // det som gjelder nå: {id, choice, days}
+    Array get_loans() const;                                // korn lånt bort: {name, amount, sent, days, late}
+    void decide_case(int choice);                           // 0 = la flertallet avgjøre, 1 = A, 2 = B
+    void debug_raise_case(int kind, int a, int b);
+    void debug_decide_case();
+    void debug_cases_in_villages();
     Dictionary get_politics() const;                        // M40: {policy, policy_name, support, ting_day, church, farmers, cottars, …}
     bool was_rebased() const;                               // lastet i en dal som lages annerledes nå
     void set_horse_order(int n);                            // M42: hester kjøpmannen skal ha med

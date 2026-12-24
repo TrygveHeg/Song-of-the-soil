@@ -22,7 +22,7 @@ const BUILD_HELP := {
 	"potetaker": "Potatoes: ripen faster than grain (55 days) and give 20 per tile. Good and bad years count only half.",
 	"smie": "Smithy: 1 iron and 1 charcoal become 2 hand tools (all work goes 33 % faster) or 2 sets of horseshoes (shod horses are half as useful again in the fields). The smith makes what the settlement lacks, and more if you sell it. Tools wear out half as fast. Needs stone.",
 	"skolestue": "Children who live within 40 tiles for half a year become handy when they grow up. Needs planks.",
-	"tingstue": "The assembly meets indoors: laws get 15 percentage points more support. Needs planks.",
+	"tingstue": "The assembly meets indoors: laws get 15 percentage points more support, and two laws can apply at once. Needs planks.",
 	"kolmile": "Charcoal kiln: 6 timber burn slowly into 4 charcoal over two days. The bloomery needs charcoal. Someone must tend the kiln – left alone for half a day, half the charcoal burns to ash.",
 	"tjarebrenneri": "Tar kiln: 5 timber become 1 tar in three days. Needs pine forest around it. Tar makes roofs last longer and boats catch more, and sells well.",
 	"hjell": "Drying rack: fish hung here in late winter dries in the wind into stockfish (2 fish make 1). Stockfish never rots and sells well. Needs open ground.",

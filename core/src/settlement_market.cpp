@@ -117,6 +117,7 @@ bool Settlement::on_market_trip(int id) const {
 
 // Verdt en tur: nok å selge, noe å kjøpe for pengene, eller hester bestilt og betalt
 bool Settlement::market_wanted() const {
+    if (case_on(kCaseEpidemic, kCaseA)) return false;   // M76: handelen er stengt
     const int k = trade_partner(false);
     if (k < 0) return false;
     if (order_waiting(links_[k])) return true;   // v1.06
@@ -143,7 +144,7 @@ bool Settlement::job_market(int id) {
     if (day_number() < market_next_) return false;
     const int p = trade_post_of(false);
     if (p < 0 || market_traveller() >= 0) return false;
-    if (pregnant(id) || sick(id) || !market_wanted()) return false;
+    if (!can_work(id) || pregnant(id) || sick(id) || !market_wanted()) return false;
     Agent& a = agents_[id];
     const Building& post = buildings_[p];
     const int tile = access_tile(post, a.x, a.y);

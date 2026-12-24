@@ -276,18 +276,20 @@ void Settlement::old_age_day() {
 void Settlement::school_day() {
     const int need = static_cast<int>(p_.school_years * kTicksPerYear / ticks_per_day());
     const bool any = has_done(&BuildingType::school);
+    const bool summer = case_on(kCaseSchool, kCaseB) && season() == Season::Summer;   // M76: barna arbeider
+    const int step = case_on(kCaseSchool, kCaseA) ? 2 : 1;                              // M76: full skole
     const float r2 = static_cast<float>(p_.school_reach) * p_.school_reach;
     for (Person& p : founders_.people) {
         if (p.dead) continue;
         const bool child = life_age(p.id) < p_.work_age_min;
-        if (child && any && p.school_days < need) {
+        if (child && any && p.school_days < need && !(summer && life_age(p.id) >= p_.case_child_age)) {
             const int h = house_of(p.household);
             if (h < 0) continue;
             const float hx = buildings_[h].x + buildings_[h].w * 0.5f, hy = buildings_[h].y + buildings_[h].h * 0.5f;
             for (const Building& b : buildings_) {
                 if (b.state != BuildingState::Done || !types_[b.type].school) continue;
                 const float dx = b.x + b.w * 0.5f - hx, dy = b.y + b.h * 0.5f - hy;
-                if (dx * dx + dy * dy <= r2) { ++p.school_days; break; }
+                if (dx * dx + dy * dy <= r2) { p.school_days += step; break; }
             }
         } else if (!child && p.school_days >= need && t_handy_ >= 0 && !has_trait(p.id, t_handy_)) {
             p.traits.push_back(t_handy_);

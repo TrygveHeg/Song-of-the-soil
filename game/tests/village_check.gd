@@ -1,9 +1,10 @@
 extends SceneTree
 ## M63: balansesjekk for bygdestyreren: alle de PC-styrte bygdene går i noen år, og folketallet skrives per år.
-## -- --seeds=42,7,2026 --count=8 --years=12. M72: --player=1 lar den første bygda få forespørsler som spillerens (ingen svarer)
+## -- --seeds=42,7,2026 --count=8 --years=12. M72: --player=1 lar den første bygda få forespørsler som spillerens (ingen svarer).
+## M76: --cases=1 reiser saker på tinget i alle bygdene
 
 func _initialize() -> void:
-	var arg := {"seeds": "42", "count": "8", "years": "12", "stats": "0", "player": "0"}
+	var arg := {"seeds": "42", "count": "8", "years": "12", "stats": "0", "player": "0", "cases": "0"}
 	for a in OS.get_cmdline_user_args():
 		var p := a.trim_prefix("--").split("=")
 		if p.size() == 2:
@@ -17,6 +18,9 @@ func _initialize() -> void:
 		o.found(w, int(sd))
 		if arg["player"] == "1":
 			o.as_player = int(o.villages[0]["town"])
+		if arg["cases"] == "1":   # M76: saker på tinget også her, avgjort av flertallet
+			for v in o.villages:
+				v["settlement"].debug_cases_in_villages()
 		var rows := {}
 		var road15 := 0
 		var early := 0    # M73: bygder som har handlet innen år 5
@@ -63,6 +67,16 @@ func _initialize() -> void:
 			k_.get(81, 0) * 10.0 / maxf(1.0, o.villages.size() * float(arg["years"])), k_.get(83, 0), k_.get(86, 0), k_.get(87, 0), k_.get(89, 0)])
 		if arg["player"] == "1":
 			print("M72: forespørsler til «spilleren»: %.2f per år" % (float(k_.get(85, 0) + k_.get(88, 0)) / float(arg["years"])))
+		if arg["cases"] == "1":
+			var n_a := {}
+			var n_b := {}
+			for v in o.villages:
+				for e in v["settlement"].get_chronicle():
+					if int(e["kind"]) == 94:
+						var n_: Dictionary = n_a if int(e["b"]) == 1 else n_b
+						var id_ := SotsSettlement.case_id(int(e["a"]))
+						n_[id_] = n_.get(id_, 0) + 1
+			print("M76: saker avgjort med A %s og B %s (%d bygdeår)" % [n_a, n_b, o.villages.size() * int(arg["years"])])
 		print("handlet innen år 5: %d" % early)
 		print("vei til et tettsted innen år 15: %d, km bygd %d" % [road15, w.get_built_roads().size()])
 		print("frakt til og fra handelsstedet: %.1f %% av arbeidstida" % (100.0 * freight / maxi(1, work)))

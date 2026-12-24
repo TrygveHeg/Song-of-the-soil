@@ -370,6 +370,7 @@ void Settlement::complete(Building& b) {
                 if (b.covers(xx, yy)) cost_(xx, yy) = c;
         relabel_regions();
     }
+    case_house_done(b);   // M76
     if (types_[b.type].housing > 0 && b.household < 0) assign_house(b);
     if (types_[b.type].prospect > 0) prospect(b);   // M33
 }
@@ -462,6 +463,7 @@ int Settlement::house_beds_free(const Building& b) const {
 // M21: hver husløs husstand (id-rekkefølge) tar et tomt hus (lavest id), ellers huset med flest ledige senger
 // som rommer den (lik: lavest id). Husstander uten plass forblir husløse.
 void Settlement::house_homeless() {
+    const int squeeze = case_on(kCasePoor, kCaseA) ? p_.case_poor_beds : 0;   // M76: bøndene gjør plass
     std::vector<char> housed(founders_.households.size(), 0);
     for (const Building& o : buildings_) {
         if (o.state != BuildingState::Done) continue;
@@ -474,12 +476,12 @@ void Settlement::house_homeless() {
         if (size == 0) continue;
         Building* target = nullptr;
         bool main = false;
-        int best_free = -1;
+        int best_free = -1000;
         for (Building& b : buildings_) {
             if (b.state != BuildingState::Done || types_[b.type].housing <= 0 || types_[b.type].retire_house) continue;   // M54
             if (b.household < 0) { target = &b; main = true; break; }
             const int free = house_beds_free(b);
-            if (free >= size && free > best_free) { target = &b; best_free = free; }
+            if (free + squeeze >= size && free > best_free) { target = &b; best_free = free; }
         }
         if (!target) continue;
         if (main) target->household = h.id;

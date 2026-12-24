@@ -64,6 +64,10 @@
    "That winter it was a poor Yule – there was no grain for the ale.",
    "Yule came, but the stores were thin and nobody brewed."
   ],
+  "case_decided": [
+   "The assembly decided: {what}.",
+   "The households met, and {what}."
+  ],
   "quarrel": [
    "{one} and {other} quarrelled, and the whole settlement heard it.",
    "That {season} there was bad blood between {one} and {other}."

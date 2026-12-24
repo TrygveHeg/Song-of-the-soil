@@ -82,6 +82,7 @@ std::vector<MoodPart> Settlement::mood_parts(int id, const MoodContext& c) const
     for (int m : founders_.households[founders_.people[id].household].members)   // M51: syke i husstanden
         if (!founders_.people[m].dead && sick(m)) { out.push_back({MoodReason::Sickness, p_.mood_sick}); break; }
     bonds_mood(id, out);   // M75
+    if (const int cm = case_mood(founders_.people[id].household); cm != 0) out.push_back({MoodReason::Case, cm});   // M76
     return out;
 }
 
@@ -392,6 +393,7 @@ void Settlement::new_day() {
     track_day();   // M60
     vehicle_day(); // M61
     shoe_day();   // M65
+    case_day();    // M76: saken avgjøres før det stemmes over lovene
     ting_day();    // M40
     school_day();  // M45
     skills_day();  // M53
@@ -465,7 +467,7 @@ void Settlement::update_needs() {
 }
 
 void Settlement::pack_meal(int id, Building& st, int meals) {
-    if (!can_work(id)) return;   // barn og gamle er aldri langt hjemmefra
+    if (!can_work(id) && !summer_help(id)) return;   // barn og gamle er aldri langt hjemmefra
     const int w = workplace_[id];
     const int want = std::max(meals, w >= 0 && types_[buildings_[w].type].explorer ? p_.pack_meals_explorer : p_.pack_meals);
     Needs& n = needs_[id];

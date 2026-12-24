@@ -4,6 +4,7 @@
 #include "sots/settlement.hpp"
 
 #include <algorithm>
+#include <utility>
 
 namespace sots {
 
@@ -50,17 +51,18 @@ void Settlement::politics_mood(int id, std::vector<MoodPart>& out) const {
     const bool church = has_church();
     if (church) {
         if (const int lv = church_level(h); lv > 0)
-            out.push_back({MoodReason::Church, (policy_ == Policy::ChurchDuty ? p_.mood_church_duty : p_.mood_church) +
+            out.push_back({MoodReason::Church, (has_policy(Policy::ChurchDuty) ? p_.mood_church_duty : p_.mood_church) +
                                                    (lv == 2 ? p_.mood_tower : 0)});
-        else if (policy_ == Policy::ChurchDuty)
+        else if (has_policy(Policy::ChurchDuty))
             out.push_back({MoodReason::Church, p_.mood_far_church});
     }
-    const int pol = policy_mood(household_class(h));
+    int pol = 0;
+    for (Policy p : {policy_, policy2_}) pol += policy_mood(household_class(h), p);
     if (pol != 0) out.push_back({MoodReason::Policy, pol});
 }
 
-int Settlement::policy_mood(HouseholdClass c) const {
-    switch (policy_) {
+int Settlement::policy_mood(HouseholdClass c, Policy p) const {
+    switch (p) {
         case Policy::Dugnad: return p_.mood_dugnad;
         case Policy::PoorRelief: return c == HouseholdClass::Cottar ? p_.mood_relief_cottar : p_.mood_relief_farmer;
         default: return 0;
@@ -68,47 +70,68 @@ int Settlement::policy_mood(HouseholdClass c) const {
 }
 
 // Husstanden stemmer for loven om den tjener på den, eller om den er fornøyd
-bool Settlement::votes_for(int household) const {
-    if (policy_ == Policy::None) return true;
+bool Settlement::votes_for(int household, Policy p) const {
+    if (p == Policy::None) return true;
     const int mood = household_mood(household);
     if (mood < 0) return false;
-    int gain = policy_mood(household_class(household));
-    if (policy_ == Policy::ChurchDuty && has_church())
+    int gain = policy_mood(household_class(household), p);
+    if (p == Policy::ChurchDuty && has_church())
         gain += near_church(household) ? p_.mood_church_duty - p_.mood_church : p_.mood_far_church;
     return gain > 0 || mood >= p_.ting_content;
 }
 
 // Andel av husstandene (med noen i live) som ville stemt for loven nå (0–100)
-int Settlement::policy_support() const {
+int Settlement::policy_support(Policy p) const {
     int yes = 0, n = 0;
     for (size_t h = 0; h < founders_.households.size(); ++h) {
         if (household_mood(static_cast<int>(h)) < 0) continue;
         ++n;
-        yes += votes_for(static_cast<int>(h)) ? 1 : 0;
+        yes += votes_for(static_cast<int>(h), p) ? 1 : 0;
     }
     const int base = n > 0 ? yes * 100 / n : 0;
     return n > 0 && has_done(&BuildingType::thing_hall) ? std::min(100, base + p_.thing_hall_support) : base;   // M45
 }
 
 void Settlement::ting_day() {
-    if (day_of_year() != p_.ting_day || policy_ == Policy::None) return;
-    const int support = policy_support();
-    if (support * 2 < 100) {
-        events_.push_back({tick_, EventKind::PolicyRepealed, static_cast<int>(policy_), support});
-        policy_ = Policy::None;
-    } else
-        events_.push_back({tick_, EventKind::TingHeld, static_cast<int>(policy_), support});
+    if (day_of_year() != p_.ting_day) return;
+    if (!has_done(&BuildingType::thing_hall)) policy2_ = Policy::None;   // M76: to lover krever tingstue
+    for (Policy p : {policy_, policy2_}) {
+        if (p == Policy::None) continue;
+        const int support = policy_support(p);
+        if (support * 2 < 100) {
+            events_.push_back({tick_, EventKind::PolicyRepealed, static_cast<int>(p), support});
+            if (policy_ == p) policy_ = std::exchange(policy2_, Policy::None);
+            else policy2_ = Policy::None;
+        } else
+            events_.push_back({tick_, EventKind::TingHeld, static_cast<int>(p), support});
+    }
 }
 
 void Settlement::command_set_policy(int policy) {
     commands_.push_back({CommandKind::SetPolicy, policy, 0, 0});
 }
 
+// Uten tingstue erstatter den nye loven den gamle. Med tingstue kan to gjelde (M76): velges en lov som gjelder, slås den av,
+// og en tredje tar plassen til den eldste
 void Settlement::set_policy(int policy) {
     if (policy < 0 || policy > static_cast<int>(Policy::ChurchDuty)) return;
-    if (static_cast<Policy>(policy) == policy_) return;
-    policy_ = static_cast<Policy>(policy);
-    if (policy_ != Policy::None) events_.push_back({tick_, EventKind::PolicySet, policy, 0});
+    const Policy p = static_cast<Policy>(policy);
+    if (p == Policy::None) { policy_ = policy2_ = Policy::None; return; }
+    const bool hall = has_done(&BuildingType::thing_hall);
+    if (has_policy(p)) {
+        if (!hall) return;
+        if (policy_ == p) policy_ = policy2_;
+        policy2_ = Policy::None;
+        return;
+    }
+    if (!hall || policy_ == Policy::None) {
+        policy_ = p;
+        policy2_ = Policy::None;
+    } else {
+        if (policy2_ != Policy::None) policy_ = policy2_;
+        policy2_ = p;
+    }
+    events_.push_back({tick_, EventKind::PolicySet, policy, 0});
 }
 
 }  // namespace sots

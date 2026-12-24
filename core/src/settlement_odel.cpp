@@ -78,39 +78,41 @@ void Settlement::odel_day() {
         const Person& hp = founders_.people[heir];
         if (hp.household != h || hp.partner < 0 || founders_.people[hp.partner].dead || founders_.people[hp.partner].household != h)
             continue;
-        // Skiftet: arvingen, ektefellen og barna deres blir en ny husstand som eier huset
-        const int nh = new_household(founders_.households[h].home_x, founders_.households[h].home_y);
-        std::vector<int> movers{heir, hp.partner};
-        for (int c : founders_.people[heir].children)
-            if (!founders_.people[c].dead && founders_.people[c].household == h) movers.push_back(c);
-        for (int c : founders_.people[hp.partner].children)
-            if (!founders_.people[c].dead && founders_.people[c].household == h &&
-                std::find(movers.begin(), movers.end(), c) == movers.end()) movers.push_back(c);
-        for (int m : movers) move_to_household(m, nh);
-        buildings_[bi].household = nh;
-        // Foreldrene blir kårfolk: til en ledig kårstue innen kaar_reach, ellers innerster i huset
-        int stue = -1;
-        const float cx = b.x + b.w * 0.5f, cy = b.y + b.h * 0.5f, r2 = static_cast<float>(p_.kaar_reach) * p_.kaar_reach;
-        for (const Building& o : buildings_) {
-            if (!is_kaar_house(o) || o.household >= 0) continue;
-            const float dx = o.x + o.w * 0.5f - cx, dy = o.y + o.h * 0.5f - cy;
-            if (dx * dx + dy * dy <= r2) { stue = o.id; break; }
-        }
-        if (stue >= 0) {
-            buildings_[stue].household = h;
-            set_home(h, buildings_[stue]);
-        } else {
-            buildings_[bi].lodgers.push_back(h);
-        }
-        for (int m : {head, partner})
-            if (m >= 0 && !founders_.people[m].dead && founders_.people[m].household == h) {
-                founders_.people[m].kaar = true;
-                life(m, LifeKind::Retired, stue);
-            }
-        life(heir, LifeKind::TookFarm, static_cast<int>(bi));
-        events_.push_back({tick_, EventKind::FarmTaken, static_cast<int>(bi), heir});
-        bonds_heir(heir);   // M75
+        hand_over_farm(static_cast<int>(bi), heir);
     }
+}
+
+// Skiftet: arvingen, ektefellen og barna deres blir en ny husstand som eier huset. De gamle blir kårfolk: til en ledig
+// kårstue innen kaar_reach, ellers innerster i huset. M76: etter en sak på tinget kan foreldrene være for unge til kår
+void Settlement::hand_over_farm(int bi, int heir) {
+    const int h = buildings_[bi].household, head = household_head(h), partner = founders_.people[head].partner;
+    const bool old = life_age(head) >= p_.retire_age ||
+                     (partner >= 0 && !founders_.people[partner].dead && life_age(partner) >= p_.retire_age);
+    const int nh = new_household(founders_.households[h].home_x, founders_.households[h].home_y);
+    for (int m : family_of(heir)) move_to_household(m, nh);
+    buildings_[bi].household = nh;
+    const Building& b = buildings_[bi];
+    int stue = -1;
+    const float cx = b.x + b.w * 0.5f, cy = b.y + b.h * 0.5f, r2 = static_cast<float>(p_.kaar_reach) * p_.kaar_reach;
+    for (const Building& o : buildings_) {
+        if (!old || !is_kaar_house(o) || o.household >= 0) continue;
+        const float dx = o.x + o.w * 0.5f - cx, dy = o.y + o.h * 0.5f - cy;
+        if (dx * dx + dy * dy <= r2) { stue = o.id; break; }
+    }
+    if (stue >= 0) {
+        buildings_[stue].household = h;
+        set_home(h, buildings_[stue]);
+    } else {
+        buildings_[bi].lodgers.push_back(h);
+    }
+    for (int m : {head, partner})
+        if (old && m >= 0 && !founders_.people[m].dead && founders_.people[m].household == h) {
+            founders_.people[m].kaar = true;
+            life(m, LifeKind::Retired, stue);
+        }
+    life(heir, LifeKind::TookFarm, bi);
+    events_.push_back({tick_, EventKind::FarmTaken, bi, heir});
+    bonds_heir(heir);   // M75
 }
 
 // Alle i husstanden er døde: arvingens husstand tar over om den bor i bygda uten eget hus. Gir true når huset gikk videre.

@@ -147,6 +147,8 @@ Eye colour (dark/fair/red hair, brown/blue eyes).
 | dampskip / dampskipsled | steamship / sea route |
 | jord (åkerens tilstand) | soil: rested, good, tired, worn out |
 | venner / uvenner | friends / at odds with |
+| sak (på tinget) / flertallet | matter / the majority |
+| lån av korn | a loan of grain |
 | krangel / forsoning | quarrel / make peace |
 | brakk / vekstskifte | fallow / rotate (the settlement changes the crop itself) |
 | bygdestyrer | headman |

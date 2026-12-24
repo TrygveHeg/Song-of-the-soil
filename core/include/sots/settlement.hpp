@@ -32,6 +32,7 @@ enum HeirRule : uint8_t { kHeirEldestChild = 0, kHeirEldestSon = 1 };   // M54
 enum HolidayBit : uint8_t { kHolidayYule = 1, kHolidayMidsummer = 2, kHolidayHayFeast = 4, kHolidayAll = 7 };
 enum HolidayKind : int { kHolidayKindYule = 0, kHolidayKindMidsummer = 1, kHolidayKindHayFeast = 2 };
 inline constexpr uint64_t kSickSeq = 0x5eed51c400ULL;     // M51: egen sekvens for sykdom
+inline constexpr uint64_t kCaseSeq = 0x5eedca5e00ULL;     // M76: egen sekvens for sakene på tinget
 inline constexpr uint64_t kBondSeq = 0x5eedb0bd00ULL;     // M75: egen sekvens for krangel og forsoning
 inline constexpr uint64_t kPredatorSeq = 0x5eedb0a100ULL; // M52: egen sekvens for rovdyr
 inline constexpr uint64_t kIceSeq = 0x5eed1ce000ULL;      // M57: egen sekvens for usikker is
@@ -305,7 +306,13 @@ enum class MoodReason : uint8_t { House = 0, NoHouse = 1, Hungry = 2, Cold = 3, 
                                   Kaar = 17 /* M54: kårfolk med eller uten kårstue */,
                                   Holiday = 18 /* M55: høytid (minus etter fattig jul) */,
                                   News = 19 /* M62: post og nytt fra tettstedet */,
-                                  Friends = 20 /* M75: minst én venn */, Feud = 21 /* M75: uvenn på arbeidet eller i nabolaget */ };
+                                  Friends = 20 /* M75: minst én venn */, Feud = 21 /* M75: uvenn på arbeidet eller i nabolaget */,
+                                  Case = 22 /* M76: en avgjørelse på tinget */ };
+// M76: sakene på tinget (tekstene i cases.json, nøklene i case_id) og de to valgene
+enum CaseKind : uint8_t { kCaseNone = 0, kCaseInheritance = 1, kCaseGrazing = 2, kCaseEpidemic = 3, kCaseForest = 4, kCaseRoad = 5,
+                          kCasePoor = 6, kCaseSchool = 7, kCaseGrainLoan = 8 };
+inline constexpr int kCaseKinds = 9, kCaseA = 1, kCaseB = 2;
+const char* case_id(int kind);
 // M40: bygdeloven og husstandens klasse (avledet av boligen)
 enum class Policy : uint8_t { None = 0, Dugnad = 1, PoorRelief = 2, ChurchDuty = 3 };
 enum class HouseholdClass : uint8_t { Farmer = 0 /* bonde: eget hus */, Cottar = 1 /* husmann: innerst eller uten hus */ };
@@ -388,7 +395,8 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  HelpCame = 87 /* a = sted, b = antall */, RefugeesAsk = 88 /* a = sted, b = antall personer */,
                                  HelpRefused = 89 /* de vi ba, kan eller vil ikke hjelpe: a = sted */,
                                  SoilTired = 90 /* M74: a = åkeren, b = jorda i prosent */,
-                                 Quarrel = 91 /* M75: a og b er blitt uvenner eller har kranglet */, Reconciled = 92 /* M75: a, b */ };
+                                 Quarrel = 91 /* M75: a og b er blitt uvenner eller har kranglet */, Reconciled = 92 /* M75: a, b */,
+                                 CaseRaised = 93 /* M76: a = CaseKind, b = det den gjelder */, CaseDecided = 94 /* M76: a = CaseKind, b = valg */ };
 
 // M39: handel per vare
 inline constexpr int kTradeOff = 0, kTradeSell = 1, kTradeBuy = 2;
@@ -759,6 +767,16 @@ struct SettlementParams {
     float quarrel_stubborn = 2.f, quarrel_grudge = 8.f;   // ganger med en trassig, og når det alt er nag
     float reconcile = 0.1f;
     int mood_friends = 3, mood_feud = -4;
+    // M76: saker på tinget
+    bool cases = true;
+    int case_day = 160, case_mood_days = 60, mood_case_lost = -6, mood_case_poor = -3, bond_case = -5;
+    int case_sibling_age = 18, case_child_age = 10, case_timber = 20, case_homeless = 3;
+    int case_rest_years = 3;           // så mange år går det før samme sak kan reises igjen
+    int case_short_days = 365;         // en nabobygd med mindre mat enn dette spør om å låne korn
+    int case_poor_beds = 4;            // så mange flere enn sengene tar bøndene inn
+    int case_forest_trees = 400, case_closed_days = 60, case_road_work = 5, case_loan_due = 220;
+    float case_winter_days = 155.f, case_food_days = 120.f, case_cheese = 0.85f, case_forest_grow = 1.5f;
+    float case_rumour = 0.25f, case_epidemic_risk = 2.f, case_loan_interest = 1.f / 3.f;
     // M74: jorda. Avlingen × (soil_floor + (1 − soil_floor) · jorda); resten er endringen per år
     bool soil = true;
     float soil_floor = 0.4f, soil_least = 0.4f, soil_tired = 0.6f;
@@ -929,6 +947,8 @@ struct Neighbour {                   // forholdet slik denne bygda ser det
     int32_t asked_day = -100000;     // sist vi ba dem om hjelp
     int32_t days = 0;                // reisetida dit
     bool alive = true;
+    bool epidemic = false;           // M76: farsott der ved forrige møte
+    int32_t hungry = 0;              // M76: kornet de trengte da (0 = de har nok)
 };
 enum class AskKind : uint8_t { Goods = 0, Refugees = 1 };
 struct NeighbourAsk {                // forespørsel til spilleren
@@ -946,6 +966,12 @@ struct HelpPromise {                 // varer bygda har lovet bort, og som gjens
     int32_t town = -1;
     float exit_x = 0.5f, exit_y = 0.5f;
     bool sea = false, road = false;
+};
+
+struct GrainLoan {                   // M76: korn lånt bort til en nabobygd, betales tilbake med renter
+    int32_t place = -1, amount = 0, sent = 0, due = 0;   // sent = det som er kommet av gårde (etter forfall: resten)
+    bool promised = false;           // mingle har gjort lånet om til et løfte som bæres ut
+    bool late = false;               // betalte ikke alt i tide: får ett år til
 };
 
 class Settlement {
@@ -1196,10 +1222,32 @@ public:
     int church_level(int household) const;   // M45: 0 ingen kirke nær, 1 kirke, 2 kirke med tårn
     bool has_church() const;
     Policy policy() const { return policy_; }
+    Policy policy2() const { return policy2_; }       // M76: lov nummer to (med tingstue)
+    bool has_policy(Policy p) const { return p != Policy::None && (policy_ == p || policy2_ == p); }
+    // M76: sakene på tinget (settlement_cases.cpp)
+    int case_kind() const { return case_kind_; }
+    int case_choice() const { return case_choice_; }
+    int case_subject() const { return case_a_; }
+    int case_other() const { return case_b_; }
+    std::pair<int, int> case_votes() const;           // husstander for A og for B
+    bool case_on(int kind, int choice) const;         // virkningen gjelder nå
+    int case_until(int kind) const { return case_until_[kind]; }
+    int case_effect(int kind) const { return case_effect_[kind]; }
+    bool case_possible(int kind, int& a, int& b) const;
+    void command_decide_case(int choice);             // 0 = la flertallet avgjøre
+    const std::vector<GrainLoan>& loans() const { return loans_; }
+    int case_road_days() const { return case_road_days_; }
+    bool summer_help(int id) const;                   // barn som hjelper til om sommeren
+    int case_sibling() const;                         // arvestriden: den bygda kan hjelpe med å bygge (-1 = ingen)
+    int homeless_people() const;
+    void debug_raise_case(int kind, int a = -1, int b = -1) { raise_case(kind, a, b); }
+    void debug_decide_case() { decide_case(); }
+    void debug_cases_in_villages() { debug_cases_ = true; }   // styrersjekken: saker også i PC-styrte bygder (lagres ikke)
     void command_set_policy(int policy);
-    int policy_support() const;                       // % av husstandene som ville stemt for loven nå
-    bool votes_for(int household) const;
-    int policy_mood(HouseholdClass c) const;
+    int policy_support(Policy p) const;               // % av husstandene som ville stemt for loven nå
+    int policy_support() const { return policy_support(policy_); }
+    bool votes_for(int household, Policy p) const;
+    int policy_mood(HouseholdClass c, Policy p) const;
     int expedition_dir(int id) const;                 // M37: retningen til langturen personen er på vei til (-1 = ingen)
     int boat_trips() const { return boat_trips_; }
     bool skrei_season() const;                        // M34: skreisesong og dalen har skreifelt
@@ -1468,6 +1516,7 @@ public:
     Person& debug_person(int id) { return founders_.people[id]; }   // bare for tester
     void debug_marry(int woman, int man) { marry(woman, man); }        // bare for tester (M54)
     void debug_move(int person, int household) { move_to_household(person, household); }   // bare for tester (M54)
+    void debug_set_loose_cows(int n) { loose_cows_ = n; }
     float wolf_pressure() const { return wolf_pressure_; }          // M52
     float bear_pressure() const { return bear_pressure_; }
     float wolf_base() const { return wolf_base_; }
@@ -1679,7 +1728,8 @@ private:
                                        SetPartner /* M62: a = indeks i town_links */, RoadOut /* M73: a = tettsted (-1 = stans), b = lag, tiles = ruter */, SetSteward /* M63: a = StewardMode */,
                                        AnswerOrder /* v1.06: a = id, b = godtatt */,
                                        AnswerAsk /* M72: a = id, b = ja */, AskHelp /* M72: a = sted */,
-                                       SetCrop /* M74: a = bygg, b = CropKind */ };
+                                       SetCrop /* M74: a = bygg, b = CropKind */,
+                                       DecideCase /* M76: a = valg */ };
     void set_crop(int building, int plan);            // M74
     void crop_day();
     void soil_year(Building& b);
@@ -1795,6 +1845,21 @@ private:
     void release_refit(const Job& j);
     static int& delivered_of(Building& b, int k);     // v0.86: tømmer, stein eller bord levert til bygget
     void ting_day();                                  // M40
+    void raise_case(int kind, int a, int b);          // M76
+    void case_day();
+    void decide_case();
+    bool case_votes_a(int household) const;
+    int case_mood(int household) const;
+    void bonds_case();
+    std::vector<int> grown_at_home(int household) const;
+    std::vector<int> family_of(int id) const;
+    void hand_over_farm(int building, int heir);
+    void case_farm_to_heir();
+    void case_house_for_sibling();
+    void case_house_done(Building& b);
+    bool is_farm(const Building& b) const;            // ferdig hus (ikke kårstue) med en husstand
+    int house_type() const;
+    int road_out_wanted() const;                      // så mange kan være ute på veien
     void set_policy(int policy);
     void politics_mood(int id, std::vector<MoodPart>& out) const;
     void home_mood(int id, std::vector<MoodPart>& out) const;   // M42
@@ -2150,6 +2215,19 @@ private:
     std::array<int64_t, kGoodCount> sold_{}, bought_{}, shipped_in_{};
     float trade_income_ = 0.f, trade_spent_ = 0.f;
     Policy policy_ = Policy::None;   // M40 (lagres, hashes)
+    Policy policy2_ = Policy::None;  // M76 (lagres, hashes)
+    // M76: saken som er reist, og virkningene fram til dagen case_until_ (alt lagres og hashes)
+    int32_t case_kind_ = 0, case_choice_ = 0, case_a_ = -1, case_b_ = -1;
+    std::array<int32_t, kCaseKinds> case_effect_{}, case_until_{}, case_raised_{};   // case_raised_ = året + 1 den sist ble reist
+    std::vector<int> case_losers_;   // husstandene som tapte da spilleren gikk mot flertallet (stigende)
+    int32_t case_losers_until_ = 0;
+    int32_t case_house_ = -1, case_sibling_ = -1;        // huset bygda ga tømmer til, og hvem som skal ha det
+    int32_t case_road_days_ = 0, case_road_town_ = -1;   // dagsverkene husstandene skylder veien
+    bool case_road_only_ = false;    // bare dugnaden: laget går hjem når den er gjort
+    bool case_rumour_ = false;
+    bool debug_cases_ = false;
+    std::vector<GrainLoan> loans_;
+    Pcg32 case_rng_{0, kCaseSeq};
     int32_t horse_order_ = 0;        // M42: bestilte hester (lagres, hashes)
     bool rebased_ = false;           // feilliste: trær og veikart laget på nytt ved lasting (lagres ikke)
     int boat_trips_ = 0;          // M34: båtturer i alt (lagres, hashes)

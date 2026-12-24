@@ -66,9 +66,14 @@ func add_open_button(row: Container, node_name: String, text: String, tip: Strin
 
 ## Rad med knapper der den valgte er trykket inn og de andre dempet (prioriteter, handel, bygdelov)
 static func show_choice(buttons: Array, chosen: int) -> void:
+	show_choices(buttons, [chosen])
+
+
+## Som show_choice, men flere kan være valgt samtidig (to lover, M76)
+static func show_choices(buttons: Array, chosen: Array) -> void:
 	for i in buttons.size():
-		buttons[i].set_pressed_no_signal(i == chosen)
-		buttons[i].modulate = Color(1, 1, 1) if i == chosen else Color(1, 1, 1, 0.45)
+		buttons[i].set_pressed_no_signal(chosen.has(i))
+		buttons[i].modulate = Color(1, 1, 1) if chosen.has(i) else Color(1, 1, 1, 0.45)
 
 
 static func wrap_label(font_size := 0) -> Label:

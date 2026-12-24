@@ -44,6 +44,7 @@ void Settlement::add_stump(int tile, uint8_t old_object) {
 void Settlement::forest_day() {
     if (!p_.regrow || regrow_.empty()) return;
     const int today = day_number();
+    const int grow = std::max(1, static_cast<int>(p_.regrow_grow_days / (case_on(kCaseForest, kCaseA) ? p_.case_forest_grow : 1.f)));   // M76
     size_t keep = 0;
     for (size_t k = 0; k < regrow_.size(); ++k) {
         Regrow r = regrow_[k];
@@ -57,7 +58,7 @@ void Settlement::forest_day() {
                     object_changes_.push_back(r.tile);
                     cost_[i] = tile_cost_now(i);
                     r.stage = 1;
-                    r.day = today + p_.regrow_grow_days;
+                    r.day = today + grow;
                 } else {
                     alive = false;
                 }
@@ -70,7 +71,7 @@ void Settlement::forest_day() {
                 object_changes_.push_back(r.tile);
                 if (size >= p_.fell_min_size && young_.size() == objects_.size()) young_[i] = 0;
                 if (size >= r.max_size) alive = false;
-                else r.day = today + p_.regrow_grow_days;
+                else r.day = today + grow;
             }
         }
         if (alive) regrow_[keep++] = r;

@@ -433,6 +433,7 @@ bool Settlement::job_woodcutter(int id, const Building& wp) {
             return true;
         }
     }
+    if (case_on(kCaseForest, kCaseA) && day_number() % 2 != 0) return false;   // M76: halv hogst – annenhver dag gjør hoggerne annet arbeid
     // 2. Nærmeste ureserverte tre innenfor arbeidsområdet (ikke på byggetomter)
     int x0 = std::max(0, static_cast<int>(std::floor(cx - R))), x1 = std::min(cost_.w - 1, static_cast<int>(std::floor(cx + R)));
     int y0 = std::max(0, static_cast<int>(std::floor(cy - R))), y1 = std::min(cost_.h - 1, static_cast<int>(std::floor(cy + R)));

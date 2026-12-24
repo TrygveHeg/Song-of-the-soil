@@ -22,6 +22,7 @@ const EVENT_SOUNDS := {
 	49: "maal",                                      # M46: et mål er nådd
 	50: "varsel", 52: "klokke",                      # M47: brann, nedbrent
 	57: "varsel", 58: "klokke",                      # M51: farsott
+	93: "varsel", 94: "klokke",                      # M76: sak på tinget, avgjort
 	59: "varsel",                                    # M52: rovdyr tok dyr
 }
 ## Jobbslag (JobKind) → arbeidslyd

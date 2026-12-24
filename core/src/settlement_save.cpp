@@ -12,7 +12,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 72;  // M75: vennskap og uvennskap; 71: M74: jorda og veksten per åker; 70: M72: naboene, flyttingen og hjelpen; 69: M73: driftekaren og skipsplanene; 68: M73: veien ut av dalen; 67: M73: hestene på reisen og varslene om store ting; 66: M73: lasten, reisene og lassene; 65: M73: vannet i snøen; 64: SPEK-M72 fase 0: slektslinja og stedet; 63: v1.06: oppdrag og trinn; 62: v1.05: omveien hun kom; 61: M65: smia og kjøpmannens redskap; 60: M63: bygdestyreren og handelen med andre bygder
+constexpr uint32_t kSaveVersion = 73;  // M76: saker på tinget; 72: M75: vennskap og uvennskap; 71: M74: jorda og veksten per åker; 70: M72: naboene, flyttingen og hjelpen; 69: M73: driftekaren og skipsplanene; 68: M73: veien ut av dalen; 67: M73: hestene på reisen og varslene om store ting; 66: M73: lasten, reisene og lassene; 65: M73: vannet i snøen; 64: SPEK-M72 fase 0: slektslinja og stedet; 63: v1.06: oppdrag og trinn; 62: v1.05: omveien hun kom; 61: M65: smia og kjøpmannens redskap; 60: M63: bygdestyreren og handelen med andre bygder
 // 58: M59: slutten og katastrofen
 // 57: v0.97: statistikken med mange tall; v0.99: handelen og det som er laget
 // 38: M46 mål og scenario
@@ -550,6 +550,7 @@ std::vector<uint8_t> Settlement::save(uint32_t as_version) const {
         w.u32(static_cast<uint32_t>(neighbours_.size()));   // M72 (versjon 70)
         for (const auto& [p, n] : neighbours_) {
             w.i32(p); w.str(n.name); w.i32(n.town); w.f32(n.goodwill); w.f32(n.theirs); w.i32(n.asked_day); w.i32(n.days); w.u8(n.alive ? 1 : 0);
+            w.u8(n.epidemic ? 1 : 0); w.i32(n.hungry);   // versjon 73
         }
         put_list(w, departures_, [](ByteWriter& bw, const Departure& d) {
             put_ints(bw, d.ids); bw.i32(d.to); bw.i32(d.tile); bw.i32(d.day); bw.i32(d.days); bw.u8(d.why);
@@ -572,6 +573,15 @@ std::vector<uint8_t> Settlement::save(uint32_t as_version) const {
             for (const Household& h : founders_.households) if (h.leaving) leaving.push_back(h.id);
             put_ints(w, leaving);
         }
+        w.u8(static_cast<uint8_t>(policy2_));   // M76 (versjon 73)
+        for (int32_t v : {case_kind_, case_choice_, case_a_, case_b_, case_losers_until_, case_house_, case_sibling_, case_road_days_, case_road_town_}) w.i32(v);
+        w.u8(case_road_only_ ? 1 : 0); w.u8(case_rumour_ ? 1 : 0);
+        for (int k = 0; k < kCaseKinds; ++k) { w.i32(case_effect_[k]); w.i32(case_until_[k]); w.i32(case_raised_[k]); }
+        put_ints(w, case_losers_);
+        put_list(w, loans_, [](ByteWriter& bw, const GrainLoan& l) {
+            bw.i32(l.place); bw.i32(l.amount); bw.i32(l.sent); bw.i32(l.due); bw.u8(l.promised ? 1 : 0); bw.u8(l.late ? 1 : 0);
+        });
+        w.u64(case_rng_.raw_state()); w.u64(case_rng_.raw_inc());
         w.u8(steward_); w.u8(steward_profile_);   // M63 (versjon 60)
         w.u32(static_cast<uint32_t>(steward_failed_.size()));
         for (int d : steward_failed_) w.i32(d);
@@ -1036,6 +1046,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
                     for (uint32_t k = 0; k < nb && r.ok(); ++k) {
                         Neighbour& q = s->neighbours_[r.i32()];
                         q.name = r.str(); q.town = r.i32(); q.goodwill = r.f32(); q.theirs = r.f32(); q.asked_day = r.i32(); q.days = r.i32(); q.alive = r.u8() != 0;
+                        if (version >= 73) { q.epidemic = r.u8() != 0; q.hungry = r.i32(); }
                     }
                     s->departures_ = get_list<Departure>(r, [](ByteReader& br) {
                         Departure d;
@@ -1070,6 +1081,25 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
                     for (int h : get_ints(r)) {
                         if (h < 0 || h >= static_cast<int>(s->founders_.households.size())) return fail("the file is damaged");
                         s->founders_.households[h].leaving = true;
+                    }
+                    if (version >= 73) {   // M76
+                        const int pol = r.u8();
+                        for (int32_t* v : {&s->case_kind_, &s->case_choice_, &s->case_a_, &s->case_b_, &s->case_losers_until_, &s->case_house_,
+                                           &s->case_sibling_, &s->case_road_days_, &s->case_road_town_}) *v = r.i32();
+                        s->case_road_only_ = r.u8() != 0; s->case_rumour_ = r.u8() != 0;
+                        for (int k = 0; k < kCaseKinds; ++k) { s->case_effect_[k] = r.i32(); s->case_until_[k] = r.i32(); s->case_raised_[k] = r.i32(); }
+                        s->case_losers_ = get_ints(r);
+                        s->loans_ = get_list<GrainLoan>(r, [](ByteReader& br) {
+                            GrainLoan l;
+                            l.place = br.i32(); l.amount = br.i32(); l.sent = br.i32(); l.due = br.i32(); l.promised = br.u8() != 0; l.late = br.u8() != 0;
+                            return l;
+                        }, 18);
+                        const uint64_t cs = r.u64(), ci = r.u64();
+                        s->case_rng_.set_raw(cs, ci);
+                        if (pol > static_cast<int>(Policy::ChurchDuty) || s->case_kind_ < 0 || s->case_kind_ >= kCaseKinds || s->case_choice_ < 0 || s->case_choice_ > kCaseB ||
+                            s->case_house_ >= static_cast<int>(s->buildings_.size()) || s->case_sibling_ >= static_cast<int>(s->agents_.size()) ||
+                            (s->case_kind_ == kCaseInheritance && s->case_a_ >= static_cast<int>(s->founders_.households.size()))) return fail("the file is damaged");
+                        s->policy2_ = static_cast<Policy>(pol);
                     }
                     for (const Departure& d : s->departures_) {
                         if (d.tile >= static_cast<int>(s->cost_.size())) return fail("the file is damaged");

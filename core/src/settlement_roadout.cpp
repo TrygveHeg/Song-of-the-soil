@@ -26,11 +26,13 @@ void Settlement::command_stop_road_out() { commands_.push_back({CommandKind::Roa
 void Settlement::order_road_out(int town, int crew, const std::vector<int>& packed) {
     if (town < 0 || packed.size() < 3) {   // stans: det som er bygd, ligger der. Laget går hjem
         road_out_.crew = 0;
+        case_road_days_ = 0;   // M76
         return;
     }
     std::vector<RoadCell> cells;
     for (size_t i = 0; i + 2 < packed.size(); i += 3)
         cells.push_back({packed[i], std::max(1, packed[i + 1]) / static_cast<float>(kScale), std::max(0, packed[i + 2])});
+    case_road_only_ = case_road_days_ > 0 && case_road_town_ == town && road_out_.town < 0;   // M76
     if (road_out_.town != town) { road_out_ = RoadOut{}; road_out_.town = town; }
     road_out_.crew = std::clamp(crew, p_.road_out_crew_min, p_.road_out_crew_max);
     set_road_out_cells(cells);
@@ -48,6 +50,8 @@ void Settlement::road_out_done() {
     if (road_out_.town < 0) return;
     if (road_out_.built > 0) events_.push_back({tick_, EventKind::RoadOutDone, road_out_.town, road_out_.built});
     road_out_ = RoadOut{};
+    case_road_days_ = 0;   // M76
+    case_road_only_ = false;
 }
 
 float Settlement::road_out_days_left() const {
@@ -60,6 +64,12 @@ int Settlement::road_out_crew() const {
     int n = 0;
     for (const Agent& a : agents_) n += a.job.kind == JobKind::RoadOut && a.job.stage < 2;
     return n;
+}
+
+// M76: mens husstandene gjør dagsverkene sine, kan flere være ute
+int Settlement::road_out_wanted() const {
+    if (road_out_.crew <= 0 || case_road_days_ <= 0) return road_out_.crew;
+    return std::max(road_out_.crew, std::clamp(alive_count() / 10, p_.road_out_crew_min, p_.road_out_crew_max));
 }
 
 bool Settlement::road_out_carer(int id) const {   // eneste voksne hjemme hos små barn
@@ -91,7 +101,7 @@ float Settlement::road_out_walk(float x, float y, int tile) const {
 }
 
 bool Settlement::job_road_out(int id) {
-    if (road_out_.town < 0 || road_out_crew() >= road_out_.crew || day_number() < road_out_retry_ || (road_out_wait() & ~kRoadOutWinter) != 0) return false;
+    if (road_out_.town < 0 || road_out_crew() >= road_out_wanted() || day_number() < road_out_retry_ || (road_out_wait() & ~kRoadOutWinter) != 0) return false;
     if (day_of_year() > p_.road_out_to) return false;
     if (!can_work(id) || pregnant(id) || sick(id) || road_out_carer(id)) return false;
     if (workplace_[id] >= 0) {   // folk uten arbeidsplass først
@@ -149,6 +159,7 @@ void Settlement::finish_road_out(int id) {
         RoadCell& c = road_out_.cells[0];
         if (!road_out_.paid) { take_from_stores(Good::Timber, c.timber); road_out_.paid = true; }
         road_out_.done += 1.f;
+        if (case_road_days_ > 0 && --case_road_days_ == 0 && case_road_only_) { case_road_only_ = false; road_out_.crew = 0; }   // M76
         if (road_out_.done >= c.days) {
             road_out_.done -= c.days;
             road_out_.paid = false;
@@ -178,6 +189,7 @@ std::vector<int> Settlement::take_built_road() { return std::exchange(road_built
 
 // Styreren vil ha vei videre når veien i dalen er ferdig og det er folk og mat til det
 int Settlement::wants_road_out() const {
+    if (case_road_days_ > 0 && road_out_.town < 0) return case_road_town_;   // M76: tinget har vedtatt det
     if (steward_ == kStewardOff || road_out_.town >= 0 || calendar().year < 1) return -1;
     const int day = day_of_year(), k = trade_partner(false, true);
     if (day < 40 || day > 120 || k < 0 || links_[k].road || links_[k].cost > p_.road_out_steward_km || trade_post_of(false) < 0 || !market_road(true)) return -1;

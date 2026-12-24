@@ -438,6 +438,11 @@ fortsatt under 2 ms i snitt per tick.
 
 # M76 – Saker på tinget
 
+> **Ferdig 24. desember 2026 (v1.13, lagringsformat 73).** Avvik: `cases.json` har bare tekstene; vilkår og virkninger er faste slag i C++
+> (`settlement_cases.cpp`). Samme sak hviler i tre år (`case_rest_years`), ikke bare ett. Skogsaken reises når en tømmerhogst har under 400 trær innen
+> rekkevidde, og «halv hogst» er hogst annenhver dag. Farsott reises også på rykter (25 % per år) når bygda har handelsbu. Kornlån: nabobygda har mat til
+> under et år. Naget på −5 gjelder dem som alt kjenner hverandre.
+
 **Hvorfor:** Det finnes tre lover, og en gang innført er det lite å ta stilling til. (Pilar 3, 4, 5)
 
 ### Regler

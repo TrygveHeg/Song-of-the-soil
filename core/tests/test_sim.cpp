@@ -12490,7 +12490,393 @@ static void test_m75_mood_applies() {
     }
 }
 
+// ---- M76: saker på tinget ------------------------------------------------------------------
+static std::vector<BuildingType> case_types() {   // standardtypene, skolestue og tingstue
+    std::vector<BuildingType> t = default_building_types();
+    for (int k = 0; k < 2; ++k) {
+        BuildingType n{k ? "tingstue" : "skolestue", k ? "Hall" : "School", 2, 2, 4, 100, 0, false, 0, 0, 0};
+        (k ? n.thing_hall : n.school) = true;
+        t.push_back(n);
+    }
+    return t;
+}
+static int case_events(Settlement& s, EventKind k, int a, int b = -99) {
+    int n = 0;
+    for (const Event& e : s.take_events()) n += e.kind == k && e.a == a && (b == -99 || e.b == b);
+    return n;
+}
+static void to_day(Settlement& s, int day) {   // hopper til døgnet før, så ny dag kommer på vanlig vis
+    s.debug_set_tick(s.tick() / kTicksPerYear * kTicksPerYear + (static_cast<int64_t>(day) * kTicksPerYear) / 365 - 1);
+    for (int k = 0; k < 200 && s.day_of_year() != day; ++k) s.step();
+    for (int k = 0; k < 70; ++k) s.step();   // døgnskiftet kommer noen tick etter at datoen skifter
+}
+static bool case_can(const Settlement& s, int kind) { int a, b; return s.case_possible(kind, a, b); }
+
+// Et hus med foreldre og to voksne barn. Gir husstanden
+static int case_family(Settlement& s, int& house) {
+    house = place_done(s, "tommerhus", 95, 95);
+    if (house < 0) return -1;
+    const int h = s.buildings()[house].household;
+    if (h < 0) return -1;
+    const std::vector<int> m = s.households()[h].members;
+    if (m.size() < 2) return -1;
+    std::vector<int> kids;
+    for (const Person& p : s.people()) if (p.household != h && p.partner < 0 && kids.size() < 2) kids.push_back(p.id);
+    if (kids.size() < 2) return -1;
+    for (int id : m) s.debug_set_age(id, 45);
+    int age = 24;
+    for (int k : kids) {
+        s.debug_move(k, h);
+        s.debug_set_age(k, age);
+        age -= 3;
+        Person& p = s.debug_person(k);
+        p.mother = m[0];
+        p.father = -1;
+        s.debug_person(m[0]).children.push_back(k);
+    }
+    for (int id : m) if (id != m[0] && s.people()[id].partner != m[0]) s.debug_set_age(id, 5);
+    return h;
+}
+
+// Én sak i året dag 160, aldri i PC-styrte bygder, og uten valg avgjør flertallet dag 170
+static void test_m76_year() {
+    PeopleData d = test_people_data();
+    for (int round = 0; round < 3; ++round) {   // 0 spilleren, 1 PC-bygd, 2 saker av
+        SettlementParams p = no_needs_params();
+        p.cases = round != 2;
+        Settlement s(mild_valley(), d, case_types(), 21, p);
+        CHECK(s.start(80, 80));
+        if (round == 1) s.set_steward(kStewardVillage);
+        CHECK(place_done(s, "skolestue", 90, 70) >= 0);
+        s.debug_set_age(0, 12);
+        CHECK(case_can(s, kCaseSchool));
+        to_day(s, 157);
+        s.take_events();
+        CHECK(s.case_kind() == kCaseNone);
+        to_day(s, 160);
+        if (round != 0) { CHECK(s.case_kind() == kCaseNone); continue; }
+        CHECK(s.case_kind() != kCaseNone);
+        const int kind = s.case_kind();
+        CHECK(case_events(s, EventKind::CaseRaised, kind) == 1);
+        const auto [a, b] = s.case_votes();
+        int homes = 0;
+        for (const Household& h : s.households()) homes += s.living_members(h.id) > 0;
+        CHECK(a + b == homes);
+        std::string err;
+        const auto bytes = s.save();
+        auto l = Settlement::load(mild_valley(), d, case_types(), p, bytes.data(), bytes.size(), &err);
+        CHECK(l && l->state_hash() == s.state_hash() && l->case_kind() == kind);
+        to_day(s, 170);
+        CHECK(s.case_kind() == kCaseNone && s.case_effect(kind) == (a > b ? kCaseA : kCaseB));
+        CHECK(case_events(s, EventKind::CaseDecided, kind) == 1);
+    }
+}
+
+// Ingen sak uten vilkårene
+static void test_m76_conditions() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, case_types(), 21, no_needs_params());
+    CHECK(s.start(80, 80));
+    for (int k = 1; k < kCaseKinds; ++k) {
+        if (k == kCaseForest) continue;
+        if (case_can(s, k)) std::printf("sak %d kan reises uten vilkår\n", k);
+        CHECK(!case_can(s, k));
+    }
+    // Fattigfolk: alle er husløse, men ingen bønder; så ett hus
+    CHECK(place_done(s, "tommerhus", 95, 95) >= 0);
+    CHECK(case_can(s, kCasePoor));
+    // Beite: kyr og slåtteng uten høy
+    s.debug_set_loose_cows(4);
+    CHECK(!case_can(s, kCaseGrazing));
+    CHECK(place_done(s, "slatteng", 110, 80, 8, 8) >= 0);
+    CHECK(case_can(s, kCaseGrazing));
+    const int store = s.nearest_store(80, 80, Good::Hay, 1, false);
+    if (store >= 0) s.debug_add(store, Good::Hay, 5000);
+    CHECK(!case_can(s, kCaseGrazing));
+    // Skog: få trær i testdalen
+    CHECK(!case_can(s, kCaseForest));
+    CHECK(place_done(s, "tommerhogst", 60, 110) >= 0);
+    CHECK(case_can(s, kCaseForest));
+}
+
+static void test_m76_inheritance() {
+    PeopleData d = test_people_data();
+    for (int choice : {kCaseA, kCaseB}) {
+        SettlementParams p = no_needs_params();
+        Settlement s(mild_valley(), d, case_types(), 21, p);
+        CHECK(s.start(80, 80));
+        int house = -1;
+        const int h = case_family(s, house);
+        CHECK(h >= 0);
+        if (h < 0) return;
+        const int store = s.nearest_store(80, 80, Good::Timber, 1, false);
+        CHECK(!case_can(s, kCaseInheritance));   // uten tømmer er det ikke noe valg
+        s.debug_add(store, Good::Timber, 60);
+        int a = -1, b = -1;
+        CHECK(s.case_possible(kCaseInheritance, a, b) && a == h && s.life_age(b) == 24);
+        int young = -1;
+        for (int m : s.households()[h].members) if (s.life_age(m) == 21) young = m;
+        CHECK(young >= 0);
+        if (young < 0) return;
+        s.debug_raise_case(kCaseInheritance, a, b);
+        s.command_decide_case(choice);
+        s.step();
+        CHECK(s.case_choice() == choice);
+        const size_t before = s.buildings().size();
+        s.debug_decide_case();
+        CHECK(s.books_ok());
+        if (choice == kCaseA) {
+            CHECK(s.buildings()[house].household == s.people()[b].household && s.people()[b].household != h);
+            CHECK(s.bond(b, young) == -25);
+            for (int m : s.households()[h].members) CHECK(!s.people()[m].kaar);   // 45 år: ikke kårfolk ennå
+        } else {
+            CHECK(s.buildings().size() == before + 1);
+            const Building& n = s.buildings().back();
+            CHECK(n.state == BuildingState::Site && n.timber_delivered == 20);
+            CHECK(!case_can(s, kCaseInheritance));   // huset er ikke ferdig
+            const auto bytes = s.save();
+            std::string err;
+            auto l = Settlement::load(mild_valley(), d, case_types(), p, bytes.data(), bytes.size(), &err);
+            CHECK(l && l->state_hash() == s.state_hash());
+            s.debug_finish_building(n.id);
+            CHECK(s.buildings().back().household == s.people()[young].household && s.people()[young].household != h);
+            CHECK(s.bond(b, young) == 0 && s.people()[b].household == h);
+        }
+        for (int k = 0; k < 400; ++k) s.step();
+        CHECK(s.books_ok());
+    }
+}
+
+// Går spilleren mot flertallet, taper de som ville noe annet humør i 60 dager; med flertallet skjer ingenting
+static void test_m76_mood() {
+    PeopleData d = test_people_data();
+    auto count = [](const Settlement& s, int value) {
+        int n = 0;
+        for (const Person& p : s.people()) {
+            if (p.dead) continue;
+            for (const MoodPart& m : s.mood_parts(p.id)) n += m.reason == MoodReason::Case && m.value == value;
+        }
+        return n;
+    };
+    for (int against = 0; against < 2; ++against) {
+        Settlement s(mild_valley(), d, case_types(), 21, no_needs_params());
+        CHECK(s.start(80, 80));
+        for (int k = 1; k < 40; ++k)
+            if (s.people()[k].household != s.people()[0].household) s.debug_bond(0, k, 20, kBondWork);   // høyst seks blir igjen
+        auto known = [&] { int n = 0; for (const Bond& k : s.people()[0].bonds) n += k.value; return n; };
+        const int before = known();
+        s.debug_raise_case(kCaseGrazing);
+        const auto [a, b] = s.case_votes();
+        CHECK(a != b);
+        const int majority = a > b ? kCaseA : kCaseB;
+        s.command_decide_case(against ? kCaseA + kCaseB - majority : majority);
+        s.step();
+        const int now = known();
+        s.debug_decide_case();
+        CHECK(now == before && (known() - now) % 5 == 0 && known() <= now);   // de som mente noe annet, −5
+        CHECK((count(s, -6) > 0) == (against == 1));
+        for (int k = 0; k < 66 * 61 + 10; ++k) s.step();
+        CHECK(count(s, -6) == 0);
+    }
+    // Fattigfolk: bøndene −3 til våren, og husløse får plass over sengene
+    Settlement s(mild_valley(), d, case_types(), 21, no_needs_params());
+    CHECK(s.start(80, 80));
+    CHECK(place_done(s, "tommerhus", 95, 95) >= 0);
+    for (int k = 0; k < 70; ++k) s.step();
+    auto lodged = [&] { size_t n = 0; for (const Building& b : s.buildings()) n += b.lodgers.size(); return n; };
+    const size_t was = lodged();
+    s.debug_set_tick(170 * kTicksPerYear / 365);
+    s.debug_raise_case(kCasePoor);
+    s.command_decide_case(kCaseA);
+    s.step();
+    s.debug_decide_case();
+    CHECK(lodged() > was && count(s, -3) + count(s, -9) > 0);
+    CHECK(s.case_on(kCasePoor, kCaseA));
+    s.debug_set_tick(kTicksPerYear + 10);
+    CHECK(!s.case_on(kCasePoor, kCaseA));
+}
+
+// Virkningene av de andre sakene, og at de slutter når de skal
+static void test_m76_effects() {
+    PeopleData d = test_people_data();
+    auto decide = [](Settlement& s, int kind, int choice) {
+        s.debug_raise_case(kind);
+        s.command_decide_case(choice);
+        s.step();
+        s.debug_decide_case();
+    };
+    // Skolen: barna hjelper til om sommeren, bare med valg B
+    for (int choice : {kCaseA, kCaseB}) {
+        Settlement s(mild_valley(), d, case_types(), 21, no_needs_params());
+        CHECK(s.start(80, 80));
+        CHECK(place_done(s, "skolestue", 90, 70) >= 0 && place_done(s, "tommerhus", 95, 80) >= 0);
+        const int h = [&] { for (const Building& b : s.buildings()) if (b.household >= 0) return b.household; return -1; }();
+        CHECK(h >= 0);
+        if (h < 0) return;
+        const int kid = s.households()[h].members[0];
+        s.debug_set_tick(80 * kTicksPerYear / 365);
+        s.debug_set_age(kid, 11);
+        decide(s, kCaseSchool, choice);
+        CHECK(s.summer_help(kid) == (choice == kCaseB) && !s.can_work(kid));
+        const int days = s.people()[kid].school_days;
+        for (int k = 0; k < 67; ++k) s.step();
+        CHECK(s.people()[kid].school_days >= days + (choice == kCaseA ? 2 : 0) && (choice == kCaseA || s.people()[kid].school_days == days));
+        s.debug_set_tick(s.tick() + kTicksPerYear);
+        CHECK(!s.case_on(kCaseSchool, choice));
+    }
+    // Farsott i landet: stengt handel stopper smitten i 60 dager, åpen handel gjør den mer sannsynlig
+    int came[2] = {0, 0};
+    for (int choice : {kCaseA, kCaseB})
+        for (int seed = 1; seed <= 60; ++seed) {
+            SettlementParams p = no_needs_params();
+            p.sickness = true;
+            p.epidemic_min_years = 0;
+            p.epidemic_min_people = 1;
+            p.epidemic_chance = 0.3f;
+            Settlement s(mild_valley(), d, case_types(), seed, p);
+            CHECK(s.start(80, 80));
+            decide(s, kCaseEpidemic, choice);
+            s.maybe_epidemic();
+            came[choice - 1] += s.epidemic_active();
+            if (choice == kCaseA && seed == 1) {
+                s.debug_set_tick(s.tick() + 61 * kTicksPerYear / 365);
+                CHECK(!s.case_on(kCaseEpidemic, kCaseA));
+            }
+        }
+    CHECK(came[0] == 0 && came[1] >= 25);   // 60 % mot 30
+    // Beiteretten: enga beites ikke
+    for (int choice : {kCaseA, kCaseB}) {
+        Settlement s(mild_valley(), d, case_types(), 21, no_needs_params());
+        CHECK(s.start(80, 80));
+        const int f = place_done(s, "slatteng", 100, 80, 8, 8);
+        s.debug_set_loose_cows(6);
+        s.debug_set_tick(62 * kTicksPerYear / 365);
+        decide(s, kCaseGrazing, choice);
+        for (int k = 0; k < 66 * 20; ++k) s.step();
+        CHECK(f >= 0 && (s.buildings()[f].grazed > 0.1f) == (choice == kCaseB));
+    }
+}
+
+// Kornlånet bæres ut, og neste høst kommer det tilbake med en tredel ekstra
+static void test_m76_loan() {
+    PeopleData d = test_people_data();
+    const auto vp = mild_valley();
+    SettlementParams rich = kin_params(20), poor = kin_params(20);
+    rich.hunger_days = poor.hunger_days = 30.f;
+    poor.start_goods = {60, 40, 0};
+    rich.cases = false;
+    rich.help_every_player = 10000;
+    Settlement a(vp, d, case_types(), 5, rich), b(vp, d, case_types(), 6, poor);
+    CHECK(a.start(80, 80) && b.start(80, 80));
+    const int store = a.nearest_store(80, 80, Good::Grain, 1, false);
+    if (store >= 0) a.debug_add(store, Good::Grain, 3000);
+    std::vector<MingleParty> ps{kin_party(a, 100, true, 110), kin_party(b, 110, false, 100)};
+    mingle(ps);
+    CHECK(a.neighbours().at(ps[1].place).hungry > 0);
+    CHECK(!case_can(a, kCaseGrainLoan));   // de har alt spurt oss
+    if (!a.asks().empty()) { a.command_answer_ask(a.asks()[0].id, false); kin_days(ps, 10); }
+    int place = -1, n = -1;
+    CHECK(a.case_possible(kCaseGrainLoan, place, n) && place == ps[1].place && n >= 5);
+    a.debug_raise_case(kCaseGrainLoan, place, n);
+    a.command_decide_case(kCaseA);
+    a.step();
+    a.debug_decide_case();
+    CHECK(a.loans().size() == 1);
+    if (a.loans().size() != 1) return;
+    const int bs = b.nearest_store(80, 80, Good::Grain, 1, false);
+    kin_days(ps, 20);
+    if (bs >= 0) b.debug_add(bs, Good::Grain, 600);
+    kin_days(ps, 80);
+    CHECK(a.loans().size() == 1 && a.loans()[0].promised && a.loans()[0].sent == a.loans()[0].amount && b.produced(Good::Grain) >= n);
+    const int sent = a.loans()[0].sent;
+    if (bs >= 0) b.debug_add(bs, Good::Grain, 2000);
+    const std::vector<uint8_t> bytes = a.save();
+    std::string err;
+    auto l = Settlement::load(vp, d, case_types(), rich, bytes.data(), bytes.size(), &err);
+    CHECK(l && l->state_hash() == a.state_hash());
+    a.take_events();
+    int back = 0;
+    for (int k = 0; k < 60 && a.loans().size() == 1; ++k) kin_days(ps, 10);
+    kin_days(ps, 30);
+    for (const Event& e : a.take_events()) if (e.kind == EventKind::HelpCame) back += e.b;
+    if (back != (sent * 4 + 2) / 3) std::printf("lån: sendt %d, tilbake %d, lån %zu, folk %d/%d, korn %lld, dag %d\n", sent, back, a.loans().size(), a.alive_count(), b.alive_count(), static_cast<long long>(b.stock_in_stores(Good::Grain)), a.loans().empty() ? 0 : a.loans()[0].due);
+    CHECK(a.loans().empty() && back == (sent * 4 + 2) / 3 && a.books_ok() && b.books_ok());
+}
+
+// Veien ut: husstandene gjør fem dagsverk hver, så går laget hjem
+static void test_m76_road() {
+    PeopleData d = test_people_data();
+    Valley mild = *mild_valley();
+    mild.links = market_valley(false).links;
+    const auto vp = share(std::move(mild));
+    SettlementParams p = calm_params(12);
+    p.start_goods = {60, 40, 3000};
+    p.cases = false;
+    Settlement s(vp, d, case_types(), 5, p);
+    CHECK(s.start(80, 80));
+    CHECK(!case_can(s, kCaseRoad));   // ingen handelsbu
+    for (int x = 85; x < 160; ++x) s.debug_set_track(x, 95, kTrackRoad);
+    CHECK(place_done(s, "handelsbu", 90, 96) >= 0);
+    int town = -1, b = -1;
+    CHECK(s.case_possible(kCaseRoad, town, b) && town == 4);
+    s.debug_raise_case(kCaseRoad, town);
+    s.command_decide_case(kCaseA);
+    s.step();
+    s.debug_decide_case();
+    const int owed = s.case_road_days();
+    CHECK(owed >= 5 && owed % 5 == 0 && s.wants_road_out() == 4);
+    s.command_road_out(4, 2, {{100, 4000, 0}});
+    s.step();
+    CHECK(s.wants_road_out() == -1);
+    float done = 0;
+    for (int t = 0; t < 66 * 200 && s.road_out().crew > 0; ++t) { s.step(); done = std::max(done, s.road_out().done); }
+    CHECK(s.road_out().crew == 0 && s.case_road_days() == 0 && std::abs(done - owed) < 0.01f && s.books_ok());
+}
+
+// To lover med tingstue
+static void test_m76_two_laws() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, case_types(), 21, no_needs_params());
+    CHECK(s.start(80, 80));
+    auto set = [&](Policy p) { s.command_set_policy(static_cast<int>(p)); s.step(); };
+    set(Policy::Dugnad);
+    set(Policy::PoorRelief);
+    CHECK(s.policy() == Policy::PoorRelief && s.policy2() == Policy::None);
+    CHECK(place_done(s, "tingstue", 90, 70) >= 0);
+    set(Policy::Dugnad);
+    CHECK(s.has_policy(Policy::Dugnad) && s.has_policy(Policy::PoorRelief));
+    int law = 0;
+    for (const MoodPart& m : s.mood_parts(0)) if (m.reason == MoodReason::Policy) law = m.value;
+    CHECK(law == s.policy_mood(s.household_class(s.people()[0].household), Policy::Dugnad) + s.policy_mood(s.household_class(s.people()[0].household), Policy::PoorRelief));
+    set(Policy::ChurchDuty);   // den eldste må vike
+    CHECK(s.policy() == Policy::Dugnad && s.policy2() == Policy::ChurchDuty);
+    const auto bytes = s.save();
+    std::string err;
+    auto l = Settlement::load(mild_valley(), d, case_types(), no_needs_params(), bytes.data(), bytes.size(), &err);
+    CHECK(l && l->state_hash() == s.state_hash() && l->policy2() == Policy::ChurchDuty);
+    set(Policy::Dugnad);       // av igjen
+    CHECK(s.policy() == Policy::ChurchDuty && s.policy2() == Policy::None);
+    set(Policy::None);
+    CHECK(s.policy() == Policy::None);
+}
+
+static void test_m76() {
+    test_m76_year();
+    test_m76_conditions();
+    test_m76_inheritance();
+    test_m76_mood();
+    test_m76_effects();
+    test_m76_loan();
+    test_m76_road();
+    test_m76_two_laws();
+}
+
 int main(int argc, char** argv) {
+    if (argc > 1 && std::string(argv[1]) == "cases") {   // bare M76
+        test_m76();
+        std::printf("%d feil\n", failures);
+        return failures ? 1 : 0;
+    }
     if (argc > 1 && std::string(argv[1]) == "bonds") {   // bare M75
         test_m75_rules();
         test_m75_heir();
@@ -12865,6 +13251,7 @@ int main(int argc, char** argv) {
     test_m72_help_vehicle();
     test_m72_mingle_order();
     test_m72_player_keeps();
+    test_m76();
     if (failures) { std::printf("%d feil\n", failures); return 1; }
     std::printf("Alle M3-tester OK\n");
     return 0;

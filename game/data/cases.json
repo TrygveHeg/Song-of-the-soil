@@ -1,0 +1,50 @@
+[
+	{
+		"id": "inheritance", "title": "The inheritance quarrel",
+		"text": "In the household of {head} the grown children still live at home, and only one of them can have the farm.",
+		"a": {"label": "{heir} gets the farm", "effect": "{heir} takes over the farm now. Brothers and sisters without a farm of their own will hold a grudge.", "book": "the heir got the farm, and the others got nothing"},
+		"b": {"label": "Help another build", "effect": "The settlement gives 20 timber and marks out a new house for {sibling}. No quarrel.", "book": "the settlement gave timber for a new house, and the family stayed friends"}
+	},
+	{
+		"id": "grazing", "title": "Cows on the hay meadow",
+		"text": "There is not enough hay for the winter, and the cows at home eat grass that could have been hay.",
+		"a": {"label": "Keep the cows off", "effect": "For a year the cows at home do not graze the hay meadows. They give 15 % less cheese.", "book": "the cows were to be kept off the hay meadows", "active": "The cows are kept off the hay meadows (15 % less cheese)"},
+		"b": {"label": "Let them graze", "effect": "Nothing changes.", "book": "the cows could graze where they always had"}
+	},
+	{
+		"id": "epidemic", "title": "Sickness in the land",
+		"text": "{sick_place} is hit by an epidemic. Traders may bring it here.",
+		"a": {"label": "Close the trade", "effect": "No trade by land or sea for 60 days. No epidemic can come from outside.", "book": "nobody was to trade until the sickness had passed", "active": "The trade is closed"},
+		"b": {"label": "Trade as before", "effect": "Trade goes on. For 60 days visitors are twice as likely to bring an epidemic.", "book": "the trade was to go on in spite of the sickness", "active": "Visitors are twice as likely to bring an epidemic"}
+	},
+	{
+		"id": "forest", "title": "The forest is running out",
+		"text": "Few big trees are left around the woodcutters.",
+		"a": {"label": "Fell half as much", "effect": "For a year the woodcutters fell trees only every other day, and the young forest grows 50 % faster.", "book": "the forest was to rest, and only half as much was felled", "active": "The forest rests: half as much felling, young trees grow faster"},
+		"b": {"label": "Fell as before", "effect": "Nothing changes.", "book": "the felling was to go on as before"}
+	},
+	{
+		"id": "road", "title": "The road out of the valley",
+		"text": "There is no road all the way to {town}.",
+		"a": {"label": "Everyone works on it", "effect": "Every household gives five days of work to the road. People work on it between day 60 and day 210 and eat from the stores.", "book": "every household was to give five days of work to the road"},
+		"b": {"label": "No shared work", "effect": "Only the people you send yourself build the road.", "book": "nobody had to work on the road"}
+	},
+	{
+		"id": "poor", "title": "People without a home",
+		"text": "{homeless} people have no house, and winter is coming.",
+		"a": {"label": "The farmers take them in", "effect": "Farmers make room for up to four people more than they have beds for. Farmers get −3 mood until spring.", "book": "the farmers were to take in those who had no home", "active": "The farmers house those without a home (−3 mood for farmers)"},
+		"b": {"label": "They must manage alone", "effect": "Nothing changes. Those without a house may freeze this winter.", "book": "those without a home had to manage alone"}
+	},
+	{
+		"id": "school", "title": "School or work",
+		"text": "Should children from the age of ten go to school in summer, or help with the work?",
+		"a": {"label": "Full school", "effect": "For a year children learn twice as fast at school, and do not work.", "book": "the children were to go to school all year", "active": "The children go to school all year"},
+		"b": {"label": "Work in summer", "effect": "For a year children from the age of ten help with the shared work in summer, and learn nothing then.", "book": "the older children were to help with the summer work", "active": "Children from the age of ten help with the work in summer"}
+	},
+	{
+		"id": "grain_loan", "title": "A loan of grain",
+		"text": "{place} has too little food for the year ahead. They ask to borrow {amount} grain.",
+		"a": {"label": "Lend them grain", "effect": "Your people carry the grain there. Next autumn they pay it back with a third more, if they can.", "book": "grain was to be lent to a settlement in need"},
+		"b": {"label": "Keep the grain", "effect": "Nothing changes.", "book": "the grain was to stay at home"}
+	}
+]

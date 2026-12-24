@@ -28,6 +28,7 @@ add_library(sots_core STATIC
   src/settlement_kin.cpp
   src/settlement_soil.cpp
   src/settlement_bonds.cpp
+  src/settlement_cases.cpp
   src/hazards.cpp
   src/objects.cpp
   src/pathfinding.cpp
