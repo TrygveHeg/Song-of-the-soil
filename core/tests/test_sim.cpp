@@ -2140,6 +2140,25 @@ static void test_no_close_kin() {
     CHECK(s.close_kin(mother, bro) && s.close_kin(bro, mother));
     auto [w, m] = woman_and_man(s);
     CHECK(!s.close_kin(w, m));
+    // SPEK-M72: slektslinja gir samme svar som regelen på indeksene, også med tre ledd og søskenbarn
+    const int n = static_cast<int>(s.people().size());
+    for (int k = 0; k < n; ++k) {   // lager flere ledd: de siste ti får foreldre blant de andre barna
+        if (k < n - 10) continue;
+        auto pick = [&](int from, Sex sex) {
+            for (int i = 0; i < n - 10; ++i)
+                if (s.people()[(from + i) % (n - 10)].sex == sex) return (from + i) % (n - 10);
+            return -1;
+        };
+        s.debug_person(k).mother = pick(k * 7, Sex::Female);
+        s.debug_person(k).father = pick(k * 5 + 3, Sex::Male);
+    }
+    int kin = 0;
+    for (int a = 0; a < n; ++a)
+        for (int b = 0; b < n; ++b) {
+            CHECK(s.close_kin(a, b) == close_kin(s.people(), a, b));
+            kin += a < b && s.close_kin(a, b);
+        }
+    CHECK(kin > 20);
     // Bror og søster som eneste ugifte voksne: gifter seg aldri
     keep_only(s, {bro, sis});
     s.debug_set_age(bro, 22);
@@ -5826,7 +5845,7 @@ static void set_all_moods(Settlement& s, float mood) {
 }
 
 // Fisk fra ei fiskebu ved innsjøen på 3000 tick med fast humør for alle
-static long long fish_with_mood(float mood) {
+static long long fish_with_mood(float mood, int stubborn = -1) {   // 0 ingen trassige, 1 alle
     PeopleData d = test_people_data();
     SettlementParams p = calm_params(10);
     p.mood_rate = 0.f;
@@ -5834,14 +5853,18 @@ static long long fish_with_mood(float mood) {
     CHECK(s.start(80, 80));
     CHECK(make_done(s, "fiskebu", 97, 82, 2) >= 0);
     set_all_moods(s, mood);
+    if (stubborn >= 0)
+        for (const Person& q : s.people()) s.debug_set_traits(q.id, stubborn ? std::vector<int>{6} : std::vector<int>{});
     for (int t = 0; t < 3000; ++t) s.step();
     return s.produced(Good::Fish);
 }
 
 static void test_mood_work_speed() {
-    const long long sad = fish_with_mood(0.2f), neutral = fish_with_mood(0.6f), happy = fish_with_mood(0.9f);
+    const long long sad = fish_with_mood(0.2f, 0), neutral = fish_with_mood(0.6f, 0), happy = fish_with_mood(0.9f, 0);
     std::printf("humør og arbeid: trist %lld, nøytral %lld, glad %lld fisk\n", sad, neutral, happy);
     CHECK(sad * 100 <= neutral * 85 && happy * 100 >= neutral * 108);
+    // SPEK-M72 0.3: den trassige gir ikke opp; godt humør virker som før
+    CHECK(fish_with_mood(0.2f, 1) == neutral && fish_with_mood(0.9f, 1) == happy);
     // Glade byggere gjør huset ferdig uten feil
     PeopleData d = test_people_data();
     SettlementParams p;
@@ -7439,6 +7462,36 @@ static void test_corpse_rot() {
 
 
 // ---- M24: arbeidsprioriteter ---------------------------------------------------------------
+// SPEK-M72 0.3: trassige følger «høy» prioritet to av tre dager
+static void test_stubborn() {
+    PeopleData d = test_people_data();
+    int total[2] = {};
+    for (int stubborn = 0; stubborn < 2; ++stubborn) {
+        SettlementParams p = calm_params(12);
+        p.start_goods = {60, 0, 0};
+        const auto vp = share(forest_valley(160, 0.3, 4, 21));
+        Settlement s(vp, d, default_building_types(), 24, p);
+        CHECK(s.start(80, 80));
+        for (const Person& q : s.people()) s.debug_set_traits(q.id, stubborn ? std::vector<int>{6} : std::vector<int>{});
+        for (int k = 0; k < 2; ++k) s.command_set_workers(make_done(s, "tommerhogst", 70, 80 + 12 * k, 0), 6);
+        s.command_set_priority(WorkKind::Build, kPriorityOff);   // tømmeret blir liggende på tomtene
+        s.command_set_priority(WorkKind::Supply, kPriorityHigh);
+        const int house = s.type_index("tommerhus");
+        for (int k = 0; k < 4; ++k) {
+            auto [x, y] = find_place(s, house, 95, 70 + 12 * k);
+            s.command_place(house, x, y);
+            s.step();
+        }
+        for (int t = 0; t < 600; ++t) {
+            s.step();
+            for (size_t i = 0; i < s.agents().size(); ++i)
+                total[stubborn] += s.workplace(static_cast<int>(i)) >= 0 && s.agents()[i].job.kind == JobKind::HaulToSite;
+        }
+    }
+    std::printf("trassig: %d tick på høy prioritet, andre %d\n", total[1], total[0]);
+    CHECK(total[1] > 0 && total[1] * 100 < total[0] * 90);
+}
+
 static void test_work_priority() {
     PeopleData d = test_people_data();
     SettlementParams p = calm_params(12);
@@ -7597,6 +7650,74 @@ static void test_prospecting() {
 
 // M34: naust ved sjøen – båtene finner banken etter noen turer og får mer fisk; skreien om vinteren
 // ---- M38: datterbygd og skipsfart -----------------------------------------------------------
+// SPEK-M72 0.1: søsken uten levende foreldre er fortsatt nær slekt etter flyttingen til en datterbygd
+static void test_daughter_kin() {
+    PeopleData d = test_people_data();
+    const auto vp = share(fish_valley());
+    SettlementParams p = calm_params(30);
+    int pairs = 0;
+    for (uint64_t seed : {5, 9, 14, 21, 33}) {
+        Settlement mother(vp, d, default_building_types(), seed, p);
+        CHECK(mother.start(80, 80));
+        mother.set_place(1000);
+        // Alle barn blir voksne foreldreløse
+        std::vector<int> kids, old;
+        for (const Person& q : mother.people()) (q.mother >= 0 ? kids : old).push_back(q.id);
+        for (int k : kids) mother.debug_set_age(k, 20);
+        for (int o : old)
+            if (!mother.people()[o].children.empty()) mother.kill(o, DeathCause::Hunger);
+        std::vector<Person> before = mother.people();
+        Founders f = mother.send_settlers(12, 0);
+        CHECK(!f.people.empty());
+        std::vector<int> from(f.people.size(), -1);   // den nye id-en → den gamle
+        for (const Person& q : f.people)
+            for (const Person& b : before)
+                if (!b.dead && b.first_name == q.first_name && b.patronym == q.patronym && b.birth_tick - mother.tick() == q.birth_tick)
+                    from[q.id] = b.id;
+        Settlement daughter(vp, d, default_building_types(), seed + 1, p);
+        daughter.set_start_founders(f);
+        CHECK(daughter.start(30, 60));
+        daughter.set_place(2000);
+        for (size_t a = 0; a < from.size(); ++a)
+            for (size_t b = 0; b < from.size(); ++b) {
+                CHECK(from[a] >= 0 && from[b] >= 0);
+                if (from[a] < 0 || from[b] < 0) continue;
+                CHECK(daughter.close_kin(static_cast<int>(a), static_cast<int>(b)) == close_kin(before, from[a], from[b]));
+                pairs += a < b && close_kin(before, from[a], from[b]);
+            }
+        // Slektskapet overlever lagring
+        const auto bytes = daughter.save();
+        std::string err;
+        auto l = Settlement::load(vp, d, default_building_types(), p, bytes.data(), bytes.size(), &err);
+        CHECK(l != nullptr);
+        if (!l) continue;
+        CHECK(l->state_hash() == daughter.state_hash() && l->place() == 2000);
+        for (size_t a = 0; a < from.size(); ++a)
+            for (size_t b = 0; b < from.size(); ++b)
+                CHECK(l->close_kin(static_cast<int>(a), static_cast<int>(b)) == daughter.close_kin(static_cast<int>(a), static_cast<int>(b)));
+    }
+    std::printf("datterbygd: %d par foreldreløse søsken er fortsatt nær slekt\n", pairs);
+    CHECK(pairs > 0);
+}
+
+// SPEK-M72 0.2: all mat kan sendes med skipet
+static void test_ship_food() {
+    PeopleData d = test_people_data();
+    const auto vp = share(fish_valley());
+    SettlementParams p = calm_params(20);
+    p.start_goods = {};
+    Settlement a(vp, d, default_building_types(), 5, p), b(vp, d, default_building_types(), 6, p);
+    CHECK(a.start(80, 80) && b.start(80, 80));
+    CHECK(make_done(a, "naust", 6, 50, 0) >= 0 && make_done(b, "naust", 6, 50, 0) >= 0);
+    for (Good g : kFoodGoods) a.debug_add(0, g, 20);
+    const auto plan = ship_plan(a, b, 100000, 1);
+    for (Good g : kFoodGoods) {
+        bool found = false;
+        for (auto& q : plan) found = found || q.first == g;
+        CHECK(found);
+    }
+}
+
 static void test_daughter() {
     PeopleData d = test_people_data();
     const auto vp = share(fish_valley());
@@ -11222,6 +11343,9 @@ int main() {
     test_new_hazard_maps();
     test_new_hazards();
     test_expedition();
+    test_daughter_kin();
+    test_ship_food();
+    test_stubborn();
     test_daughter();
     test_trade();
     test_politics();

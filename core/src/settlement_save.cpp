@@ -12,7 +12,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 63;  // v1.06: oppdrag og trinn; 62: v1.05: omveien hun kom; 61: M65: smia og kjøpmannens redskap; 60: M63: bygdestyreren og handelen med andre bygder
+constexpr uint32_t kSaveVersion = 64;  // SPEK-M72 fase 0: slektslinja og stedet; 63: v1.06: oppdrag og trinn; 62: v1.05: omveien hun kom; 61: M65: smia og kjøpmannens redskap; 60: M63: bygdestyreren og handelen med andre bygder
 // 58: M59: slutten og katastrofen
 // 57: v0.97: statistikken med mange tall; v0.99: handelen og det som er laget
 // 38: M46 mål og scenario
@@ -205,6 +205,11 @@ void put_person(ByteWriter& w, const Person& p) {
     w.u32(static_cast<uint32_t>(p.genome.looks.size()));   // M58 (versjon 51)
     for (const auto& a : p.genome.looks) { w.f32(a[0]); w.f32(a[1]); }
     w.u32(p.marks);   // M58 (versjon 52)
+    if (g_save_goods == kGoodCount) {   // versjon 64 (ikke i det gamle formatet testen skriver)
+        w.u64(p.uid);
+        for (uint64_t k : p.kin) w.u64(k);
+        w.i32(p.came_from); w.i32(p.moved_to); w.i32(p.line_place);
+    }
 }
 Person get_person(ByteReader& r) {
     Person p;
@@ -247,6 +252,11 @@ Person get_person(ByteReader& r) {
             }
     }
     if (g_file_version >= 52) p.marks = static_cast<uint16_t>(r.u32() & kMarkAll);
+    if (g_file_version >= 64) {
+        p.uid = r.u64();
+        for (uint64_t& k : p.kin) k = r.u64();
+        p.came_from = r.i32(); p.moved_to = r.i32(); p.line_place = r.i32();
+    }
     return p;
 }
 
@@ -437,6 +447,7 @@ std::vector<uint8_t> Settlement::save(uint32_t as_version) const {
         });
         w.i32(next_order_); w.i32(orders_done_); w.u8(rank_); w.i32(inn_guests_year_); w.i32(inn_news_until_);
         w.u64(order_rng_.raw_state()); w.u64(order_rng_.raw_inc());
+        w.i32(place_);   // versjon 64
         w.u8(steward_); w.u8(steward_profile_);   // M63 (versjon 60)
         w.u32(static_cast<uint32_t>(steward_failed_.size()));
         for (int d : steward_failed_) w.i32(d);
@@ -845,6 +856,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
         s->inn_guests_year_ = r.i32(); s->inn_news_until_ = r.i32();
         const uint64_t os = r.u64(), oi = r.u64();
         s->order_rng_.set_raw(os, oi);
+        if (version >= 64) s->place_ = r.i32();
     }
     if (version >= 60) {   // M63
         s->steward_ = r.u8(); s->steward_profile_ = r.u8();
@@ -1021,6 +1033,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     s->t_handy_ = trait_index(s->data_, "flink_med_hendene");
     s->t_sickly_ = trait_index(s->data_, "sykelig");      // M32
     s->t_enduring_ = trait_index(s->data_, "utholdende");
+    s->t_stubborn_ = trait_index(s->data_, "trassig");
     if (version < 33)   // eldre lagringer: trær i vann viser at dalen er laget med en annen generator
         for (size_t i = 0; i < s->objects_.size() && !stale_valley; ++i)
             stale_valley = s->objects_[i] != 0 && (v->ocean[i] || v->lake[i] || v->river[i]);

@@ -752,6 +752,7 @@ bool Settlement::hay_urgent() const {
 }
 
 bool Settlement::job_labourer(int id, bool only_high) {
+    if (only_high && !heeds_high(id)) return false;   // trassig: gjør sitt eget hver tredje dag
     // Rekkefølgen innen samme prioritet: fast, men høy foran åker når høyet haster
     std::array<int, kWorkKinds> order;
     for (int w = 0; w < kWorkKinds; ++w) order[w] = w;

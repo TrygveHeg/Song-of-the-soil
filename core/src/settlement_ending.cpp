@@ -30,17 +30,22 @@ int Settlement::generations_ever() const {
     return best;
 }
 
-int Settlement::founder_line_alive() const {
+std::vector<uint8_t> Settlement::founder_line() const {
     const auto& ppl = founders_.people;
     std::vector<uint8_t> line(ppl.size(), 0);
-    int n = 0;
     for (size_t i = 0; i < ppl.size(); ++i) {
         const Person& p = ppl[i];
         line[i] = static_cast<int>(i) < founder_count_ ||
                   (p.mother >= 0 && p.mother < static_cast<int>(i) && line[p.mother]) ||
                   (p.father >= 0 && p.father < static_cast<int>(i) && line[p.father]);
-        n += line[i] && !p.dead;
     }
+    return line;
+}
+
+int Settlement::founder_line_alive() const {
+    const std::vector<uint8_t> line = founder_line();
+    int n = 0;
+    for (size_t i = 0; i < line.size(); ++i) n += line[i] && !founders_.people[i].dead;
     return n;
 }
 

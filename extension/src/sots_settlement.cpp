@@ -159,6 +159,8 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_vehicles"), &SotsSettlement::get_vehicles);
     ClassDB::bind_method(D_METHOD("found_village", "valley", "data", "seed"), &SotsSettlement::found_village);   // M63
     ClassDB::bind_method(D_METHOD("set_steward", "mode"), &SotsSettlement::set_steward);
+    ClassDB::bind_method(D_METHOD("set_place", "place"), &SotsSettlement::set_place);
+    ClassDB::bind_method(D_METHOD("get_place"), &SotsSettlement::get_place);
     ClassDB::bind_method(D_METHOD("get_steward"), &SotsSettlement::get_steward);
     ClassDB::bind_method(D_METHOD("get_village_summary"), &SotsSettlement::get_village_summary);
     ClassDB::bind_method(D_METHOD("set_village_market", "town", "village"), &SotsSettlement::set_village_market);
@@ -236,6 +238,8 @@ bool SotsSettlement::found_village(const Ref<SotsValley>& valley, const Dictiona
     return false;
 }
 
+void SotsSettlement::set_place(int place) { if (ready()) sim_->set_place(place); }
+int SotsSettlement::get_place() const { return ready() ? sim_->place() : -1; }
 void SotsSettlement::set_steward(int mode) { if (ready()) sim_->command_set_steward(mode); }
 int SotsSettlement::get_steward() const { return ready() ? sim_->steward() : 0; }
 

@@ -125,7 +125,46 @@ void Settlement::give_birth(int mother) {
 }
 
 // ---- Partnere --------------------------------------------------------------------------
-bool Settlement::close_kin(int a, int b) const { return sots::close_kin(founders_.people, a, b); }
+uint64_t Settlement::kin_id(int id) const {
+    const Person& p = founders_.people[id];
+    return p.uid != 0 ? p.uid : (static_cast<uint64_t>(static_cast<uint32_t>(place_)) << 32) | static_cast<uint32_t>(id + 1);
+}
+
+// Foreldrene finnes i bygda når indeksen er kjent, ellers i det hen hadde med seg da hen flyttet
+Lineage Settlement::lineage(int id) const {
+    auto parents = [&](int person, uint64_t out[2], int index[2]) {
+        const Person& p = founders_.people[person];
+        index[0] = p.mother;
+        index[1] = p.father;
+        for (int k = 0; k < 2; ++k) out[k] = index[k] >= 0 ? kin_id(index[k]) : p.kin[k];
+    };
+    Lineage l;
+    l.self = kin_id(id);
+    int index[2];
+    parents(id, l.parent, index);
+    const Person& p = founders_.people[id];
+    for (int k = 0; k < 2; ++k) {
+        l.grand[2 * k] = p.kin[2 + 2 * k];
+        l.grand[2 * k + 1] = p.kin[3 + 2 * k];
+        if (index[k] < 0) continue;
+        uint64_t g[2];
+        int none[2];
+        parents(index[k], g, none);
+        for (int j = 0; j < 2; ++j)
+            if (g[j] != 0) l.grand[2 * k + j] = g[j];
+    }
+    return l;
+}
+
+// Fyller slektsfeltene hos en som flytter (p er kopien som er med på reisen)
+void Settlement::carry_kin(int id, Person& p) const {
+    const Lineage l = lineage(id);
+    p.uid = l.self;
+    p.kin = {l.parent[0], l.parent[1], l.grand[0], l.grand[1], l.grand[2], l.grand[3]};
+    p.came_from = place_;
+}
+
+bool Settlement::close_kin(int a, int b) const { return sots::close_kin(lineage(a), lineage(b)); }
 
 bool Settlement::unmarried(int id) const {
     const Person& p = founders_.people[id];

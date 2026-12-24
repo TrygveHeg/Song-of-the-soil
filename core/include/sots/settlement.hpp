@@ -852,6 +852,7 @@ public:
     int disaster_struck_kind() const { return disaster_struck_ >= 0 ? disaster_kind_ : -1; }   // -1 før den kom
     int64_t disaster_struck_tick() const { return disaster_struck_; }
     bool plague_active() const { return plague_now(); }   // den store farsotten pågår
+    std::vector<uint8_t> founder_line() const;       // per person: av grunnleggernes slekt
     int founder_line_alive() const;                  // levende med grunnleggernes blod
     int founder_count() const { return founder_count_; }
     int generations_ever() const;                    // flest slektsledd i dalen, døde medregnet
@@ -1375,7 +1376,12 @@ public:
     std::vector<int> siblings(int id) const;          // felles forelder, id-rekkefølge
     int beds_free(int household) const;               // -1 uten hus; ellers husets house_beds_free (M21: med innerster)
     void debug_set_age(int id, double life_years);    // bare for tester
-    bool close_kin(int a, int b) const;               // sots::close_kin (people.hpp): også onkel/tante, ikke søskenbarn
+    // Slektslinja (SPEK-M72 fase 1): nær slekt kjennes igjen også når den ene er fra en annen bygd
+    bool close_kin(int a, int b) const;               // også onkel/tante, ikke søskenbarn
+    void set_place(int place) { place_ = place; }     // kontinentruta i midten av dalen: y * verdensbredde + x
+    int place() const { return place_; }
+    uint64_t kin_id(int id) const;                    // slekts-id: lik i alle bygder
+    Lineage lineage(int id) const;
     bool unmarried(int id) const;                     // lever og har ingen levende partner
     bool has_trait(int id, int trait) const;
     // M7: oversikt (settlement_needs.cpp)
@@ -1843,6 +1849,10 @@ private:
     // M6: egenskaper med virkning (indeks i traits.json, -1 om de mangler)
     int t_short_ = -1, t_frugal_ = -1, t_healthy_ = -1, t_strong_ = -1, t_handy_ = -1;
     int t_sickly_ = -1, t_enduring_ = -1;   // M32
+    void carry_kin(int id, Person& p) const;
+    bool heeds_high(int id) const { return !has_trait(id, t_stubborn_) || (day_number() + id) % 3 != 0; }   // SPEK-M72 0.3
+    int t_stubborn_ = -1;                   // trassig
+    int place_ = -1;                        // SPEK-M72: stedet på kontinentet (-1 = ikke satt)
 };
 
 // M38: skipsfart mellom to bygder med naust. ship_plan: varene som bør gå fra a til b (mat først, halve forskjellen

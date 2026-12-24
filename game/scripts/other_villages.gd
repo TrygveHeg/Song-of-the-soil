@@ -36,6 +36,7 @@ func found(world: SotsWorld, world_seed: int) -> void:
 		if not s.found_village(valley, data, world_seed * 1000 + int(t["index"])):
 			return
 		s.step(24000 * ((world_seed + i) % HEAD_START))
+		s.set_place(int(t["y"]) * world.get_width() + int(t["x"]))
 		made[i] = _entry(t, valley, s))
 	for e in made:
 		if e != null:
@@ -129,6 +130,7 @@ func load_saves(world: SotsWorld, list: Array, valleys: Dictionary) -> int:
 			valley = world.generate_valley(cell.x, cell.y)
 		var s := SotsSettlement.new()
 		if s.load_state(valley, data, (e["settlement"] as PackedByteArray).decompress(int(e["size"]), FileAccess.COMPRESSION_ZSTD)):
+			s.set_place(cell.y * world.get_width() + cell.x)
 			made[i] = _entry(towns[int(e["town"])], valley, s))
 	for e in made:
 		if e != null:

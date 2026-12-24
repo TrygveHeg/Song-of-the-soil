@@ -66,8 +66,11 @@ Founders Settlement::send_settlers(int min_people, int keep) {
     for (int id : going) new_id[id] = static_cast<int>(new_id.size());
     auto remap = [&](int id) { auto it = new_id.find(id); return it == new_id.end() ? -1 : it->second; };
     out.people.resize(going.size());
+    const std::vector<uint8_t> line = founder_line();
     for (int id : going) {
         Person p = founders_.people[id];
+        carry_kin(id, p);   // SPEK-M72: slekta kjennes igjen også når foreldrene ikke er med
+        if (p.line_place < 0 && line[id]) p.line_place = place_;
         const int h = p.household;
         if (!new_household.count(h)) {
             new_household[h] = static_cast<int>(out.households.size());
@@ -117,8 +120,8 @@ void Settlement::receive_ship(Good g, int n) {
 // Varene som bør gå fra a til b: for hver vare (mat først) halve forskjellen i lager per innbygger, minst ship_min,
 // til sammen høyst capacity
 std::vector<std::pair<Good, int>> ship_plan(const Settlement& a, const Settlement& b, int capacity, int min_amount) {
-    static constexpr Good kShipGoods[] = {Good::Grain, Good::Flour, Good::Fish, Good::Meat, Good::Cheese, Good::Firewood,
-                                          Good::Timber, Good::Planks, Good::Stone, Good::Iron, Good::Clothes};
+    static constexpr Good kShipGoods[] = {Good::Grain, Good::Flour, Good::Fish, Good::Meat, Good::Cheese, Good::Stockfish,
+                                          Good::Potato, Good::Firewood, Good::Timber, Good::Planks, Good::Stone, Good::Iron, Good::Clothes};
     std::vector<std::pair<Good, int>> out;
     const int64_t pa = a.alive_count(), pb = b.alive_count();
     if (pa == 0 || pb == 0 || !a.has_harbour() || !b.has_harbour()) return out;

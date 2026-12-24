@@ -963,6 +963,7 @@ func _make_valley_view(v: SotsValley, foreign := "") -> Node:
 	view.to_main_menu.connect(func(): get_tree().change_scene_to_file(MAIN_MENU))
 	view.load_requested.connect(func(info): open_saved_bg.call_deferred(info))
 	var c: Vector2i = Vector2i(v.get_info()["cx"], v.get_info()["cy"])   # M20: nabodaler og veien hjem
+	view.place = c.y * world.get_width() + c.x
 	for d in [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]:
 		if neighbour_ok(c + d * 3):
 			view.neighbours.append(d)

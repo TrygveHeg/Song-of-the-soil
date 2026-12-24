@@ -156,6 +156,8 @@ public:
     godot::Vector2i get_market_exit() const;
     bool found_village(const godot::Ref<SotsValley>& valley, const godot::Dictionary& data, int64_t seed);   // M63
     void set_steward(int mode);
+    void set_place(int place);   // SPEK-M72: kontinentruta, y * verdensbredde + x
+    int get_place() const;
     int get_steward() const;
     godot::Dictionary get_village_summary() const;
     void set_village_market(int town, const godot::Ref<SotsSettlement>& village);

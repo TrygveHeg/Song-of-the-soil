@@ -26,6 +26,10 @@ Hver fase kan committes for seg med grønne tester. Lagringsformatet økes én g
 
 ## Fase 0 – Tre feil som rettes først
 
+> **Ferdig 24. desember 2026 (lagringsformat 64).** Feil 0.1 trengte slektslinja, så hoveddelen av fase 1 er kodet her: `uid`, `kin`,
+> `came_from`, `moved_to`, `line_place`, `place_`, `lineage()` og ny `close_kin`. `came_from`, `moved_to` og `line_place` er lagret, men
+> brukes ikke ennå. Fase 1 er dermed ferdig, og alle seinere formater er flyttet ett hakk.
+
 De to første er gjenskapt mot den kompilerte kjernen 24. desember 2026. Den tredje er funnet ved søk i koden.
 
 ### 0.1 Søsken kan gifte seg i en datterbygd
@@ -90,7 +94,7 @@ Søskenbarn kan fortsatt gifte seg. `Settlement::close_kin(a, b)` bruker den nye
 testene kan sammenligne: de to skal gi samme svar for alle par i en bygd ingen har flyttet til eller fra.
 
 ### Lagring
-Format **65** (M73 tar 64). `put_person`/`get_person`: de fem feltene, sist. Bygda: `place_`, og feltene fra fase 2–4. Eldre
+Format **66** (fase 0 tok 64 for slektslinja, M73 tar 65). `put_person`/`get_person`: de fem feltene, sist. Bygda: `place_`, og feltene fra fase 2–4. Eldre
 lagringer får standardverdiene. `uid`, `kin`, `line_place`, naboforholdene og den nye generatoren skal med i `state_hash`.
 
 ---
@@ -336,6 +340,6 @@ Bommer det, juster `kin_move`, `kin_marry`, `kin_strangers` og `help_every` før
 >     naboene om hjelp, og folk som har mistet hjemmet, kan be om å få komme. Spilleren svarer ja eller nei, og naboene
 >     husker det når spilleren selv trenger hjelp. Fremmede kommer fortsatt, men sjeldnere. Grunnen: de andre bygdene er
 >     fullt simulert, men var bare handelssteder. Folk og varer er på reise, med
->     fraktreglene fra M73. Lagringsformat 65. Spesifikasjon: `docs/SPEK-M72.md`.
+>     fraktreglene fra M73. Lagringsformat 66. Spesifikasjon: `docs/SPEK-M72.md`.
 
 Oppdater også CLAUDE.md (ny fil, ny test, status) og `docs/STATUS.md` når milepælen er ferdig.

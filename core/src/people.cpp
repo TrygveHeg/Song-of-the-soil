@@ -300,4 +300,21 @@ bool close_kin(const std::vector<Person>& people, int a, int b) {
     return false;
 }
 
+bool close_kin(const Lineage& a, const Lineage& b) {
+    auto same = [](uint64_t x, uint64_t y) { return x != 0 && x == y; };
+    if (same(a.self, b.self)) return true;
+    for (uint64_t p : a.parent) {
+        if (same(p, b.self)) return true;                          // b er forelder
+        for (uint64_t q : b.parent) if (same(p, q)) return true;   // felles forelder
+        for (uint64_t q : b.grand) if (same(p, q)) return true;    // a er onkel eller tante
+    }
+    for (uint64_t g : a.grand) {
+        if (same(g, b.self)) return true;                          // b er besteforelder
+        for (uint64_t q : b.parent) if (same(g, q)) return true;   // b er onkel eller tante
+    }
+    for (uint64_t q : b.parent) if (same(q, a.self)) return true;
+    for (uint64_t q : b.grand) if (same(q, a.self)) return true;
+    return false;
+}
+
 }  // namespace sots

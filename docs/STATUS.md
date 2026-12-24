@@ -314,6 +314,16 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 - Balansen sjekkes med balansebot-en (v0.96): `godot --headless --path game --script res://tests/balance_bot.gd -- --seeds=42,7,2026 --years=12 --check=1` (24 bygder, tre seeds, exit 1 når kravene ikke holder); juster ellers etter spilling.
 - Plassholdergrafikk som gjenstår: hesjer, broer, voller og gravplassen tegnes fortsatt med `_draw`.
 
+## Tre feil rettet, og balansen før M73 (24. desember 2026)
+- **Rettet:** foreldreløse søsken kunne gifte seg i en datterbygd; skipet tok ikke tørrfisk og poteter; egenskapen «Stubborn» gjorde ingenting.
+- **Målt på v1.08** med `village_check.gd -- --seeds=42,7,2026 --count=8 --years=35 --stats=1` (tallene M73 og M72 skal måles mot):
+
+| Seed | Lever | Folk år 0 / 5 / 12 / 20 / 35 | Døde av sult / kulde | Inntekt | Markedsbygd | Handlet innen år 5 |
+|---|---|---|---|---|---|---|
+| 42 | 8 av 8 | 506 / 650 / 715 / 640 / 675 | 37 / 37 | 41 975 | 6 | 8 av 8 |
+| 7 | 8 av 8 | 470 / 671 / 717 / 673 / 653 | 9 / 48 | 59 461 | 8 | 8 av 8 |
+| 2026 | 8 av 8 | 502 / 707 / 731 / 625 / 665 | 6 / 37 | 51 555 | 8 | 8 av 8 |
+
 ## Ånden når noen dør (M71, v1.08)
 - `death_spirits.gd` og `spirit.gdshader`: en ånd i svart røyk over den døde, og kameraet glir dit. Av og på i pausemenyen
   («Move the camera to deaths»). Bare visning; lagringsformatet er uendret (63). Test: `spirit_test.gd`.

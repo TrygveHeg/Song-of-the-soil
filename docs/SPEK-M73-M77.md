@@ -11,12 +11,12 @@ commit-serie med eget lagringsformat og egne tester.
 
 | Rekkefølge | Milepæl | Versjon | Format | `EventKind` | `MoodReason` | `LifeKind` |
 |---|---|---|---|---|---|---|
-| 1 | M73 Frakt på ordentlig | v1.09 | 64 | 77–80 | – | – |
-| 2 | M72 Slekt og nabohjelp (egen fil) | v1.10 | 65 | 81–88 | – | 15–16 |
-| 3 | M74 Jord som slites | v1.11 | 66 | 89 | – | – |
-| 4 | M75 Vennskap og uvennskap | v1.12 | 67 | 90–91 | 20–21 | 17–18 |
-| 5 | M76 Saker på tinget | v1.13 | 68 | 92–93 | 22 | – |
-| 6 | M77 Slektens vei videre | v1.14 | 69 | 94 | – | – |
+| 1 | M73 Frakt på ordentlig | v1.09 | 65 | 77–80 | – | – |
+| 2 | M72 Slekt og nabohjelp (egen fil) | v1.10 | 66 | 81–88 | – | 15–16 |
+| 3 | M74 Jord som slites | v1.11 | 67 | 89 | – | – |
+| 4 | M75 Vennskap og uvennskap | v1.12 | 68 | 90–91 | 20–21 | 17–18 |
+| 5 | M76 Saker på tinget | v1.13 | 69 | 92–93 | 22 | – |
+| 6 | M77 Slektens vei videre | v1.14 | 70 | 94 | – | – |
 
 Fase 0 i `SPEK-M72.md` (tre feil) kan tas før alt annet.
 

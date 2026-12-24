@@ -93,6 +93,12 @@ struct Person {
     bool came_of_age = false;             // M53: har fått arv og grunnlag som voksen
     bool kaar = false;                    // M54: kårfolk – har gitt fra seg garden
     uint16_t marks = 0;                   // M58: PersonMark; forsvinner aldri
+    // SPEK-M72 fase 1: slekt på tvers av bygder. Fylles når hen flytter; den som aldri har flyttet, har uid 0
+    uint64_t uid = 0;                     // slekts-id fra den første bygda (0 = født eller grunnlagt her)
+    std::array<uint64_t, 6> kin{};        // mor, far, mormor, morfar, farmor, farfar (slekts-id), 0 = ukjent
+    int32_t came_from = -1;               // stedet hen sist flyttet fra
+    int32_t moved_to = -1;                // stedet hen flyttet til (når death_cause = MovedAway)
+    int32_t line_place = -1;              // stedet der hen er av grunnleggernes slekt (M59)
 };
 
 struct Household {
@@ -153,5 +159,10 @@ Founders generate_founders(const PeopleData& data, int count, int64_t now_tick, 
 // For nær slekt til å gifte seg: forelder/barn, besteforelder/barnebarn, søsken (felles forelder) og
 // onkel/tante–nevø/niese. Søskenbarn kan gifte seg (designdokumentet); innavlen følger da av genene (M32).
 bool close_kin(const std::vector<Person>& people, int a, int b);
+
+// SPEK-M72: slekts-id-ene til en person, forelderne (mor, far) og besteforelderne (mormor, morfar, farmor, farfar).
+// Id-ene er like i alle bygder. 0 = ukjent, og teller aldri som slekt.
+struct Lineage { uint64_t self = 0, parent[2] = {}, grand[4] = {}; };
+bool close_kin(const Lineage& a, const Lineage& b);   // samme regler som over
 
 }  // namespace sots

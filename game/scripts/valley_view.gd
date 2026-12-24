@@ -134,6 +134,7 @@ var market_town := ""
 var _object_image: Image
 var _events: Array = []            # [{text, left}] siste hendelser, nyeste sist
 var _ending_seen := ""             # M59: slutten som alt er vist (siden kommer ikke igjen for den)
+var place := -1                    # SPEK-M72: kontinentruta (y * verdensbredde + x), settes av kartvisningen
 var foreign := ""                  # M63: navnet på den PC-styrte bygda spilleren er på besøk i ("" = egen bygd)
 var daughter := false             # M64: datterbygd (ingen innføring der)
 var guide: Guide                   # M64: innføringen for nye spillere (guide.gd)
@@ -732,6 +733,8 @@ func _show_load_list() -> void:
 ## Felles for ny og lastet bosetting: tegning, byggemeny og paneler
 func _begin(s: SotsSettlement) -> void:
 	settlement = s
+	if place >= 0:
+		s.set_place(place)
 	_ending_seen = ""   # M59
 	if foreign == "":
 		settlement.set_neighbour_dirs(neighbour_mask())   # M37: utforskeren kan dra dit

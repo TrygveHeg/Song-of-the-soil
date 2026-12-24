@@ -221,8 +221,9 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M68 (kartliv) og M69 (ressurslinja med ikoner): ferdig – bare Godot-laget.
 - M70 (kai): ferdig – dampskipet legger til ved kaia, kommer oftere og tar mer; styreren bygger smie, gjestgiveri og kai (v1.07).
 - M71 (ånden): ferdig – en ånd i svart røyk stiger opp fra den som dør, og kameraet glir dit; bare Godot-laget (v1.08).
-- **Neste (planlagt, i denne rekkefølgen):** fase 0 i `docs/SPEK-M72.md` (tre feil), så M73 frakt, snødybde og slede (`docs/SPEK-M73-M77.md`),
-  M72 slekt og nabohjelp, M74 jord, M75 vennskap, M76 saker på tinget, M77 slektens vei videre. Mål balansen på `main` før M73 begynner.
+- Fase 0 i `docs/SPEK-M72.md` (tre feil): ferdig – slekt kjennes igjen i datterbygder, skipet tar all mat, trassige virker. Balansen på v1.08 er målt (`docs/STATUS.md`).
+- **Neste (planlagt, i denne rekkefølgen):** M73 frakt, snødybde og slede (`docs/SPEK-M73-M77.md`),
+  M72 slekt og nabohjelp, M74 jord, M75 vennskap, M76 saker på tinget, M77 slektens vei videre.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -762,6 +763,9 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   `MapLife.merchant_way/merchant_at`, `BuildingsLayer._draw_quay`. Lagringsformatet er uendret (63).
   v1.08: `DeathSpirits` (death_spirits.gd, `view.death_spirits`: `on_death(person, tick)` fra `_collect_events`, `may_move()`, `follow()`/`set_follow`
   i `user://innstillinger.cfg`), `spirit.gdshader` (`t` 0–1). Ikke for savnede eller bygder i bakgrunnen (`_in_background`).
+  SPEK-M72 fase 0: `Person::uid/kin/came_from/moved_to/line_place` (fylles av `carry_kin` i `send_settlers`), `place_` (`set_place`, y × verdensbredde + x,
+  settes i `valley_view._begin` og `OtherVillages`), `kin_id(id)`, `lineage(id)`; bruk alltid `Settlement::close_kin`, aldri indeksene alene. `kShipGoods` skal ha
+  all mat (`test_ship_food`). Trassig: `heeds_high(id)` og ingen `sad_skip`. Lagringsformat 64. Sammendrag av styrersjekken: `python tools/balance_sum.py <logger>`.
   Alle tester: `sh tools/test_all.sh [--quick] [--no-build]` (kjernen, 26 Godot-tester, balansesjekken; exit 1 ved feil).
   Balansebot: `--save=<mappe>` (lagring per bygd, `<seed>_<sted>.bin`), `--trace=<år>` (tall hver 20. dag), `--campstore=1`.
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller

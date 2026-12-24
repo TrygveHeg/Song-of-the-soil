@@ -104,6 +104,7 @@ bool Settlement::start(int origin_x, int origin_y) {
     t_handy_ = trait_index(data_, "flink_med_hendene");
     t_sickly_ = trait_index(data_, "sykelig");      // M32
     t_enduring_ = trait_index(data_, "utholdende");
+    t_stubborn_ = trait_index(data_, "trassig");    // SPEK-M72 0.3
     for (auto& h : founders_.households) { h.home_x = ox_; h.home_y = oy_; }
     workplace_.assign(founders_.people.size(), -1);
     const int home_region = regions_(ox_, oy_);
@@ -1271,7 +1272,8 @@ void Settlement::step() {
             // M28: jernverktøy – hver tool_every-te tick teller dobbelt (eget mønster)
             const bool tool_extra = paced && tools_on_ && a.job.kind != JobKind::Mourn && (tick_ + i + 3) % (fine_tools_ ? p_.tool_fine_every : p_.tool_every) == 0;   // M65
             const float mood = needs_[id].mood;
-            const bool sad_skip = paced && mood < p_.mood_sad - 0.005f && (tick_ + i + 2) % p_.mood_sad_every == 0;
+            const bool sad_skip = paced && mood < p_.mood_sad - 0.005f && (tick_ + i + 2) % p_.mood_sad_every == 0 &&
+                                  !has_trait(static_cast<int>(i), t_stubborn_);   // den trassige gir ikke opp
             const bool happy_extra = paced && mood >= p_.mood_happy - 0.005f && (tick_ + i + 1) % p_.mood_happy_every == 0;
             // M40: dugnad – bygging, reparasjon og rydding går raskere (eget mønster)
             const bool dugnad_extra = policy_ == Policy::Dugnad && (tick_ + i + 5) % p_.dugnad_every == 0 &&
@@ -1427,6 +1429,7 @@ uint64_t Settlement::state_hash() const {
         mix(&p.came_of_age, sizeof p.came_of_age);
         mix(&p.kaar, sizeof p.kaar);   // M54
         mix(&p.marks, sizeof p.marks);   // M58
+        mix(&p.uid, sizeof p.uid); mix(p.kin.data(), sizeof p.kin); mix(&p.line_place, sizeof p.line_place);   // SPEK-M72
         for (int t : p.traits) mix(&t, sizeof t);
     }
     for (int w : workplace_) mix(&w, sizeof w);
