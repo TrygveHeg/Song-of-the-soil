@@ -132,6 +132,8 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("cancel_refit", "building_id"), &SotsSettlement::cancel_refit);
     ClassDB::bind_method(D_METHOD("get_overview"), &SotsSettlement::get_overview);
     ClassDB::bind_method(D_METHOD("get_corpses"), &SotsSettlement::get_corpses);   // M23
+    ClassDB::bind_method(D_METHOD("debug_bond", "a", "b", "delta", "cause"), &SotsSettlement::debug_bond);
+    ClassDB::bind_method(D_METHOD("debug_reconcile", "a", "b"), &SotsSettlement::debug_reconcile);
     ClassDB::bind_method(D_METHOD("debug_kill", "id"), &SotsSettlement::debug_kill);
     ClassDB::bind_method(D_METHOD("debug_finish_building", "id"), &SotsSettlement::debug_finish_building);
     ClassDB::bind_method(D_METHOD("debug_ignite", "id"), &SotsSettlement::debug_ignite);   // M47
@@ -1029,6 +1031,14 @@ void SotsSettlement::debug_finish_building(int id) {
     if (ready() && id >= 0 && id < static_cast<int>(sim_->buildings().size())) sim_->debug_finish_building(id);
 }
 
+void SotsSettlement::debug_bond(int a, int b, int delta, int cause) {   // M75
+    if (ready() && std::min(a, b) >= 0 && std::max(a, b) < get_person_count()) sim_->debug_bond(a, b, delta, static_cast<uint8_t>(cause));
+}
+
+bool SotsSettlement::debug_reconcile(int a, int b) {
+    return ready() && std::min(a, b) >= 0 && std::max(a, b) < get_person_count() && sim_->debug_reconcile(a, b);
+}
+
 void SotsSettlement::debug_kill(int id) {
     if (ready() && id >= 0 && id < static_cast<int>(sim_->people().size()) && !sim_->people()[id].dead)
         sim_->kill(id, sots::DeathCause::OldAge);
@@ -1814,6 +1824,8 @@ Dictionary SotsSettlement::get_life(int id) const {
                 break;
             case sots::LifeKind::Emigrated: text = String::utf8("Moved away from the settlement"); break;
             case sots::LifeKind::Immigrated: text = String::utf8("Moved to the settlement"); break;
+            case sots::LifeKind::Friend: text = String("Became friends with ") + name(e.a); break;   // M75
+            case sots::LifeKind::Foe: text = String("Fell out with ") + name(e.a); break;
             case sots::LifeKind::MovedFrom: text = String("Moved here from ") + (e.a == sim_->place() ? String("this settlement") : place_name(e.a)); break;   // M72
             case sots::LifeKind::MovedTo: text = e.a == sim_->place() ? String("Moved to this settlement") : String("Moved to ") + place_name(e.a); break;
         }
@@ -1966,6 +1978,24 @@ Dictionary SotsSettlement::get_person(int id) const {
     for (const sots::LifeEvent& e : sim_->life_log(id).events)
         if (e.kind == sots::LifeKind::MovedFrom) d["came_year"] = static_cast<int>(e.tick / sots::kTicksPerYear) + 1;
     d["leaving"] = sim_->departing(id);
+    static const char* const kBondWhy[] = {"", "work together", "neighbours", "put out the fire", "came to the funeral", "the inheritance",
+                                           "the fire that spread", "the assembly", "a quarrel"};   // M75, BondCause
+    Array friends, foes;   // {id, name, value, why}, sterkest først
+    std::vector<sots::Bond> bonds = p.dead ? std::vector<sots::Bond>{} : p.bonds;
+    std::stable_sort(bonds.begin(), bonds.end(), [](const sots::Bond& a, const sots::Bond& b) { return std::abs(a.value) > std::abs(b.value); });
+    for (const sots::Bond& b : bonds) {
+        const bool friendly = b.value >= sim_->params().bond_friend;
+        if (!friendly && b.value > sim_->params().bond_foe) continue;
+        const sots::Person& o = sim_->people()[b.other];
+        Dictionary k;
+        k["id"] = b.other;
+        k["name"] = gstr(o.first_name + " " + o.patronym);
+        k["value"] = static_cast<int>(b.value);
+        k["why"] = String(kBondWhy[std::min<size_t>(b.cause, std::size(kBondWhy) - 1)]);
+        (friendly ? friends : foes).push_back(k);
+    }
+    d["friends"] = friends;
+    d["foes"] = foes;
     const int hh = p.household;
     const int unhappy = hh >= 0 && hh < static_cast<int>(sim_->households().size()) ? sim_->households()[hh].unhappy_days : 0;
     d["unhappy_days"] = unhappy;
@@ -2009,12 +2039,14 @@ PackedStringArray SotsSettlement::get_mood_reasons(int id) const {
             case sots::MoodReason::Windows: reasons.push_back(String::utf8("bright windows")); break;   // M42
             case sots::MoodReason::Smoke: reasons.push_back(String::utf8("smoke in the house (open hearth)")); break;
             case sots::MoodReason::FineHouse: reasons.push_back(String::utf8("fine house")); break;
-            case sots::MoodReason::Gallery: reasons.push_back(String::utf8("svalgang")); break;   // M45
-            case sots::MoodReason::Privy: reasons.push_back(String::utf8("utedo")); break;
+            case sots::MoodReason::Gallery: reasons.push_back(String("the gallery")); break;   // M45
+            case sots::MoodReason::Privy: reasons.push_back(String("the privy")); break;
             case sots::MoodReason::Decor: reasons.push_back(String::utf8("decoration and rose painting nearby")); break;
             case sots::MoodReason::Fire: reasons.push_back(String::utf8("the house burned down")); break;   // M47
             case sots::MoodReason::Sickness: reasons.push_back(String::utf8("someone at home is sick")); break;   // M51
             case sots::MoodReason::News: reasons.push_back(String::utf8("letters and news from town")); break;   // M62
+            case sots::MoodReason::Friends: reasons.push_back(String("good friends")); break;   // M75
+            case sots::MoodReason::Feud: reasons.push_back(String("an enemy close by")); break;
             case sots::MoodReason::Holiday:   // M55
                 reasons.push_back(String::utf8(m.value > 0 ? "the holiday" : "a poor Yule"));
                 break;
@@ -2933,6 +2965,14 @@ Array SotsSettlement::take_events() {
                 break;
             case sots::EventKind::HelpGiven: text = String::num_int64(e.b) + String(" goods are promised to ") + place_name(e.a) + ". People will carry them there"; break;
             case sots::EventKind::HelpCame: text = String("Help came from ") + place_name(e.a) + ": " + String::num_int64(e.b) + " goods"; break;
+            case sots::EventKind::Quarrel: case sots::EventKind::Reconciled: {   // M75
+                const auto& pp = sim_->people();
+                const sots::Person& pa = pp[std::clamp(e.a, 0, get_person_count() - 1)];
+                const sots::Person& pb = pp[std::clamp(e.b, 0, get_person_count() - 1)];
+                text = gstr(pa.first_name + " " + pa.patronym) + String(" and ") + gstr(pb.first_name + " " + pb.patronym) +
+                       String(e.kind == sots::EventKind::Quarrel ? " have quarrelled" : " have made peace");
+                break;
+            }
             case sots::EventKind::SoilTired:   // M74
                 text = String("The soil is tired at ") + building_label(e.a) + " (" + String::num_int64(e.b) + " %). Let it lie fallow, change the crop or spread manure";
                 break;
@@ -3165,6 +3205,7 @@ Array SotsSettlement::take_events() {
         switch (e.kind) {
             case sots::EventKind::Death: who.push_back(e.a); break;
             case sots::EventKind::RemainsFound: who.push_back(e.a); who.push_back(e.b); break;
+            case sots::EventKind::Quarrel: case sots::EventKind::Reconciled:   // M75
             case sots::EventKind::Birth: case sots::EventKind::Marriage: who.push_back(e.a); who.push_back(e.b); break;
             case sots::EventKind::NeighbourExplored: case sots::EventKind::FarmTaken: who.push_back(e.b); break;
             case sots::EventKind::Emigrated: case sots::EventKind::Immigrated: who.push_back(e.a); break;

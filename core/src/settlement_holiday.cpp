@@ -80,7 +80,7 @@ void Settlement::holiday_day() {
                 }
             }
             if (!yule_poor_) {
-                if (d == p_.yule_first) start_holiday(kHolidayKindYule);
+                if (d == p_.yule_first) { start_holiday(kHolidayKindYule); bonds_yule(); }
                 else holiday_today_ = 1 + kHolidayKindYule;
                 holiday_mood_ = p_.mood_yule;
                 holiday_mood_hold_ = 0;

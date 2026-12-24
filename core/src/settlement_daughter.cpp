@@ -87,6 +87,7 @@ Founders Settlement::send_settlers(int min_people, int keep) {
         for (int c : p.children)
             if (remap(c) >= 0) kids.push_back(remap(c));
         p.children = kids;
+        remap_bonds(p.bonds, remap);   // M75
         p.birth_tick -= tick_;   // den nye bygda begynner på tick 0
         if (p.pregnant_until >= 0) {
             p.pregnant_until -= tick_;

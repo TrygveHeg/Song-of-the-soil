@@ -32,6 +32,7 @@ enum HeirRule : uint8_t { kHeirEldestChild = 0, kHeirEldestSon = 1 };   // M54
 enum HolidayBit : uint8_t { kHolidayYule = 1, kHolidayMidsummer = 2, kHolidayHayFeast = 4, kHolidayAll = 7 };
 enum HolidayKind : int { kHolidayKindYule = 0, kHolidayKindMidsummer = 1, kHolidayKindHayFeast = 2 };
 inline constexpr uint64_t kSickSeq = 0x5eed51c400ULL;     // M51: egen sekvens for sykdom
+inline constexpr uint64_t kBondSeq = 0x5eedb0bd00ULL;     // M75: egen sekvens for krangel og forsoning
 inline constexpr uint64_t kPredatorSeq = 0x5eedb0a100ULL; // M52: egen sekvens for rovdyr
 inline constexpr uint64_t kIceSeq = 0x5eed1ce000ULL;      // M57: egen sekvens for usikker is
 inline constexpr uint64_t kOrderSeq = 0x5eed0de500ULL;   // v1.06: egen sekvens for oppdrag og gjester
@@ -91,7 +92,13 @@ enum class LifeKind : uint8_t { Arrived = 0 /* grunnlegger */, Born = 1 /* a = m
                                 Skilled = 11 /* M53: a = ferdighet × 100 + nivå (50 eller 80) */,
                                 TookFarm = 12 /* M54: a = huset */, Retired = 13 /* M54: a = kårstua (−1 = innerst) */,
                                 Marked = 14 /* M58: a = PersonMark */,
-                                MovedFrom = 15 /* M72: kom hit, a = stedet */, MovedTo = 16 /* M72: dro herfra, a = stedet */ };
+                                MovedFrom = 15 /* M72: kom hit, a = stedet */, MovedTo = 16 /* M72: dro herfra, a = stedet */,
+                                Friend = 17 /* M75: a = vennen */, Foe = 18 /* M75: a = uvennen */ };
+// a i livshendelsen er en person (regnes om når folk flytter)
+constexpr bool life_about_person(LifeKind k) {
+    return k == LifeKind::Born || k == LifeKind::Married || k == LifeKind::Child || k == LifeKind::LostKin || k == LifeKind::Widowed ||
+           k == LifeKind::Friend || k == LifeKind::Foe;
+}
 struct LifeEvent { int64_t tick = 0; LifeKind kind = LifeKind::Arrived; int32_t a = -1; };
 struct PersonLog {
     std::array<int32_t, kJobKindCount> done{};   // fullførte arbeidsøkter per JobKind (finish_work)
@@ -297,7 +304,8 @@ enum class MoodReason : uint8_t { House = 0, NoHouse = 1, Hungry = 2, Cold = 3, 
                                   Sickness = 16 /* M51: noen i husstanden er syke */,
                                   Kaar = 17 /* M54: kårfolk med eller uten kårstue */,
                                   Holiday = 18 /* M55: høytid (minus etter fattig jul) */,
-                                  News = 19 /* M62: post og nytt fra tettstedet */ };
+                                  News = 19 /* M62: post og nytt fra tettstedet */,
+                                  Friends = 20 /* M75: minst én venn */, Feud = 21 /* M75: uvenn på arbeidet eller i nabolaget */ };
 // M40: bygdeloven og husstandens klasse (avledet av boligen)
 enum class Policy : uint8_t { None = 0, Dugnad = 1, PoorRelief = 2, ChurchDuty = 3 };
 enum class HouseholdClass : uint8_t { Farmer = 0 /* bonde: eget hus */, Cottar = 1 /* husmann: innerst eller uten hus */ };
@@ -379,7 +387,8 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  HelpAsked = 85 /* a = sted, b = vare */, HelpGiven = 86 /* a = sted, b = antall */,
                                  HelpCame = 87 /* a = sted, b = antall */, RefugeesAsk = 88 /* a = sted, b = antall personer */,
                                  HelpRefused = 89 /* de vi ba, kan eller vil ikke hjelpe: a = sted */,
-                                 SoilTired = 90 /* M74: a = åkeren, b = jorda i prosent */ };
+                                 SoilTired = 90 /* M74: a = åkeren, b = jorda i prosent */,
+                                 Quarrel = 91 /* M75: a og b er blitt uvenner eller har kranglet */, Reconciled = 92 /* M75: a, b */ };
 
 // M39: handel per vare
 inline constexpr int kTradeOff = 0, kTradeSell = 1, kTradeBuy = 2;
@@ -739,6 +748,17 @@ struct SettlementParams {
     // mat i dager; sjanse per dag til og med arrive_last_day)
     float leave_mood = 0.3f, arrive_mood = 0.65f, arrive_food_days = 20.f, arrive_per_day = 0.05f;
     int leave_days = 30, arrive_last_day = 209;
+    // M75: vennskap og uvennskap (hundredeler, per steg på bond_every dager)
+    bool bonds = true;
+    int bond_every = 10, bond_reach = 15;      // dager mellom hvert steg; naboer (ruter mellom husene)
+    int bond_neighbour_steps = 3;              // naboer: +1 hvert tredje steg
+    int bond_fade_steps = 18;                  // 1 mot 0 så ofte (2 per år); nag under bond_deep og de trassige halvt så fort
+    int bond_deep = -50, bond_friend = 40, bond_foe = -40, bond_grudge = -20;   // bond_grudge: nag som kan forsones
+    int bond_fire = 20, bond_funeral = 5, bond_heir = -25, bond_spread = -20, bond_quarrel = -30;
+    float quarrel_per_year = 0.01f;            // per par av nabohusstander
+    float quarrel_stubborn = 2.f, quarrel_grudge = 8.f;   // ganger med en trassig, og når det alt er nag
+    float reconcile = 0.1f;
+    int mood_friends = 3, mood_feud = -4;
     // M74: jorda. Avlingen × (soil_floor + (1 − soil_floor) · jorda); resten er endringen per år
     bool soil = true;
     float soil_floor = 0.4f, soil_least = 0.4f, soil_tired = 0.6f;
@@ -1222,7 +1242,16 @@ public:
     int ship_capacity() const { return quay() >= 0 ? p_.quay_capacity : p_.trade_capacity; }
     int home_region() const { return home_region_; }
     // M15: bidragene til humørmålet og målet (hundredeler, 0–100); mood_day flytter humøret mot målet
-    std::vector<MoodPart> mood_parts(int id) const;
+    struct MoodContext { int kinds = 0, rot = 0; bool news = false; double food = 0, per_day = 0; };   // likt for alle samme dag
+    MoodContext mood_context() const;
+    std::vector<MoodPart> mood_parts(int id, const MoodContext& c) const;
+    std::vector<MoodPart> mood_parts(int id) const { return mood_parts(id, mood_context()); }
+    // M75: vennskap og uvennskap (settlement_bonds.cpp)
+    int bond(int a, int b) const;   // −100 … 100, 0 = ikke noe forhold
+    void debug_bond(int a, int b, int delta, uint8_t cause) { bond_add(a, b, delta, cause); }   // bare for tester
+    bool debug_reconcile(int a, int b) { return reconcile(a, b, 2.f); }
+    void debug_bond_step(int64_t step) { bond_step(step); }
+    void debug_bonds_heir(int heir) { bonds_heir(heir); }
     int mood_target(int id) const;
     void mood_day();
     void give_grief(int dead);   // M15: kalles fra kill
@@ -1975,6 +2004,23 @@ private:
     int last_epidemic_year_ = -1000; // M51
     int64_t epidemic_check_day_ = -1;// M51: skipene en dag teller som ett besøk
     int epidemic_deaths_ = 0;        // M51: døde under farsotten som pågår
+    Pcg32 bond_rng_{0, kBondSeq};    // M75 (lagres, hashes)
+    void bond_add(int a, int b, int delta, uint8_t cause);
+    void bond_drop(int a, int b);
+    void bonds_forget(int id);       // den som er borte, forsvinner fra de andres forhold
+    void bond_day();
+    void bond_step(int64_t step);
+    void bond_fade(int64_t step);
+    void quarrel(const std::vector<int>& as, const std::vector<int>& bs);
+    bool reconcile(int a, int b, float chance);
+    void bonds_yule();
+    void bonds_heir(int heir);       // søsken uten egen gard
+    void bonds_fire_out(int building);
+    void bonds_fire_spread(int from, int to);
+    void bonds_funeral(int dead, const std::vector<int>& present);
+    void bonds_mood(int id, std::vector<MoodPart>& out) const;
+    int house_gap(int house_a, int house_b) const;
+    std::vector<int> household_adults(int household) const;
     Pcg32 predator_rng_{0, kPredatorSeq};   // M52 (lagres, hashes)
     float wolf_pressure_ = 0, bear_pressure_ = 0, wolf_base_ = 0, bear_base_ = 0;   // M52 (lagres, hashes)
     int predator_taken_year_ = 0;    // M52: dyr tatt i år (lagres)

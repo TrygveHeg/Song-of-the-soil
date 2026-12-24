@@ -118,7 +118,10 @@ void Settlement::fire_tick() {
                 const int gap = edge_gap(b, o);
                 if (gap > p_.fire_spread_dist) continue;
                 const double p = p_.fire_spread * (1.0 - gap / (p_.fire_spread_dist + 1.0)) * snow;
-                if (fire_rng_.uniform() < p) ignite(static_cast<int>(n));
+                if (fire_rng_.uniform() < p) {
+                    ignite(static_cast<int>(n));
+                    bonds_fire_spread(static_cast<int>(k), static_cast<int>(n));   // M75
+                }
             }
         if (b.fire >= 1.f) burn_down(static_cast<int>(k));
     }
@@ -214,6 +217,7 @@ void Settlement::finish_fire(int id) {
         b.fire = 0;
         b.fire_ticks = 0;
         events_.push_back({tick_, EventKind::FireOut, b.id, 0});
+        bonds_fire_out(b.id);   // M75
     }
 }
 

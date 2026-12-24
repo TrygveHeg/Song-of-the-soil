@@ -146,6 +146,8 @@ Eye colour (dark/fair/red hair, brown/blue eyes).
 | havneby / markedsbygd / administrasjonssted | harbour town / market village / administrative centre |
 | dampskip / dampskipsled | steamship / sea route |
 | jord (åkerens tilstand) | soil: rested, good, tired, worn out |
+| venner / uvenner | friends / at odds with |
+| krangel / forsoning | quarrel / make peace |
 | brakk / vekstskifte | fallow / rotate (the settlement changes the crop itself) |
 | bygdestyrer | headman |
 | innføring, råd | first steps, tips |

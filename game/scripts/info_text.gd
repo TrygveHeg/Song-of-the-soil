@@ -507,6 +507,18 @@ static func gone_mark(ref: Dictionary) -> String:
 	return " (moved to %s)" % ref["moved_to"] if ref.get("moved_to", "") != "" else " (moved away)"   # M72
 
 
+## M75: venner og uvenner med grunnen ("" = ingen)
+static func bonds_text(p: Dictionary) -> String:
+	var out := ""
+	for row in [["friends", "Friends"], ["foes", "At odds with"]]:
+		var names: Array = []
+		for b in p.get(row[0], []):
+			names.append("%s (%s)" % [b["name"], b["why"]])
+		if not names.is_empty():
+			out += "%s: %s\n" % [row[1], ", ".join(names)]
+	return out
+
+
 static func skills_text(sk: PackedInt32Array) -> String:
 	var parts: Array[String] = []
 	for k in mini(sk.size(), SKILL_NAMES.size()):

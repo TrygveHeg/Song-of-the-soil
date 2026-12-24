@@ -405,6 +405,11 @@ etter areal, og 35 år i balansesjekken uten flere sultedødsfall enn før.
 
 # M75 – Vennskap og uvennskap
 
+> **Ferdig 24. desember 2026 (v1.12, lagringsformat 72).** Avvik: krangel trekkes per par av nabohusstander, ikke per par av personer (ellers ble det mange i uka).
+> Gammelt nag gjør en ny krangel åtte ganger så sannsynlig, og en krangel mellom to som ikke er venner, gir nag på −30 uansett hvor godt de kjente hverandre.
+> Arbeid og naboskap leger ikke nag. Familie og husstand regnes ikke som venner. En arbeidskamerat går foran en nabo når de seks plassene er fulle. Søsken med egen gard får ikke nag
+> til arvingen. Venner av den døde blir bedt med i gravfølget. Forsoning gjelder nag på −20 og nedover.
+
 **Hvorfor:** `pair_day` velger partner bare etter alder, og ingen har et forhold til andre enn familien. (Pilar 4, 5)
 
 ### Regler

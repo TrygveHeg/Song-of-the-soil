@@ -12339,7 +12339,168 @@ static void test_m74_extend() {
     CHECK(s.buildings()[f].area() == 64 && std::abs(s.buildings()[f].soil - 0.7f) < 0.001f);
 }
 
+// ---- M75: vennskap og uvennskap ------------------------------------------------------------
+static bool bonds_mutual(const Settlement& s) {
+    for (const Person& p : s.people()) {
+        if (p.dead) continue;
+        if (static_cast<int>(p.bonds.size()) > kBondMax) return false;
+        for (const Bond& b : p.bonds)
+            if (b.other == p.id || s.people()[b.other].dead || b.value == 0 || s.bond(b.other, p.id) != b.value) return false;
+    }
+    return true;
+}
+static int life_count(const Settlement& s, int id, LifeKind k) {
+    int n = 0;
+    for (const LifeEvent& e : s.life_log(id).events) n += e.kind == k;
+    return n;
+}
+
+static void test_m75_rules() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 21, no_needs_params());
+    CHECK(s.start(80, 80));
+    s.take_events();
+    for (int i = 1; i <= 6; ++i) s.debug_bond(0, i, 10 + i, kBondFire);
+    CHECK(s.people()[0].bonds.size() == 6 && s.bond(3, 0) == 13);
+    s.debug_bond(0, 7, 5, kBondFuneral);   // svakere enn alle: får ikke plass
+    CHECK(s.bond(0, 7) == 0 && s.people()[7].bonds.empty());
+    s.debug_bond(0, 7, -30, kBondQuarrel);   // sterkere: den svakeste glemmes av begge
+    CHECK(s.bond(0, 7) == -30 && s.bond(0, 1) == 0 && s.people()[1].bonds.empty() && s.people()[0].bonds.size() == 6);
+    s.debug_bond(0, 6, 40, kBondFire);
+    s.debug_bond(0, 6, -20, kBondCase);
+    s.debug_bond(0, 6, 20, kBondFire);   // venn igjen: ikke fortalt to ganger
+    CHECK(s.bond(6, 0) == 56 && life_count(s, 0, LifeKind::Friend) == 1 && life_count(s, 6, LifeKind::Friend) == 1);
+    s.debug_bond(0, 7, -20, kBondSpread);
+    int quarrels = 0;
+    for (const Event& e : s.take_events()) quarrels += e.kind == EventKind::Quarrel && e.a == 0 && e.b == 7;
+    CHECK(quarrels == 1 && life_count(s, 7, LifeKind::Foe) == 1);
+    CHECK(!s.debug_reconcile(0, 6) && s.debug_reconcile(0, 7) && s.bond(7, 0) == 0);
+    s.debug_bond(2, 0, 500, kBondFire);
+    CHECK(s.bond(0, 2) == 100 && bonds_mutual(s));
+    s.kill(2, DeathCause::OldAge);   // glemt av de andre, men den døde beholder sine til gravferden
+    CHECK(s.bond(0, 2) == 0 && s.bond(2, 0) == 100 && bonds_mutual(s));
+}
+
+// Søsken uten egen gard får nag til arvingen
+static void test_m75_heir() {
+    PeopleData d = test_people_data();
+    Settlement s(mild_valley(), d, default_building_types(), 21, no_needs_params());
+    CHECK(s.start(80, 80));
+    for (int i : {1, 2}) { s.debug_person(i).mother = 0; }
+    s.debug_bonds_heir(1);
+    CHECK(s.bond(1, 2) == -25 && s.bond(1, 3) == 0);
+}
+
+// Av to like gode menn velges vennen, og aldri uvennen
+static void test_m75_marriage() {
+    PeopleData d = test_people_data();
+    SettlementParams p = no_needs_params();
+    p.pair_per_year = 1000.f;
+    Settlement s(mild_valley(), d, default_building_types(), 21, p);
+    CHECK(s.start(80, 80));
+    std::vector<int> men;
+    int woman = -1;
+    for (const Person& q : s.people()) {
+        Person& w = s.debug_person(q.id);
+        w.partner = -1; w.children.clear(); w.mother = w.father = -1;
+        if (q.sex == Sex::Female && woman < 0) { woman = q.id; w.birth_tick = -25 * kTicksPerLifeYear; }
+        else if (q.sex == Sex::Male && men.size() < 3) { w.birth_tick = -(25 + static_cast<int64_t>(men.size())) * kTicksPerLifeYear; men.push_back(q.id); }
+        else w.birth_tick = -5 * kTicksPerLifeYear;
+    }
+    CHECK(woman >= 0 && men.size() == 3);
+    if (men.size() != 3) return;
+    s.debug_bond(woman, men[0], -60, kBondQuarrel);   // nærmest i alder, men uvenn
+    s.debug_bond(woman, men[2], 10, kBondWork);
+    for (int i = 0; i < 200 && s.people()[woman].partner < 0; ++i) s.step();
+    CHECK(s.people()[woman].partner == men[2]);
+}
+
+// Arbeidskamerater blir venner på litt over et år, og det kjennes i humøret; lagring midt i
+static void test_m75_growth() {
+    PeopleData d = test_people_data();
+    const auto vp = mild_valley();
+    Settlement s(vp, d, default_building_types(), 21, no_needs_params());
+    CHECK(s.start(80, 80));
+    const int f = place_done(s, "aker", 90, 90, 8, 8);
+    s.command_set_workers(f, 6);
+    for (int i = 0; i < 200; ++i) s.step();
+    const std::vector<int> team = s.buildings()[f].workers;
+    CHECK(team.size() >= 3);
+    int friends = 0;
+    for (int k = 1; k <= 45; ++k) s.debug_bond_step(k);
+    CHECK(bonds_mutual(s));
+    for (size_t i = 0; i < team.size(); ++i)
+        for (size_t j = i + 1; j < team.size(); ++j) friends += s.bond(team[i], team[j]) >= 40;
+    CHECK(friends > 0);
+    int glad = 0;
+    for (int id : team) for (const MoodPart& m : s.mood_parts(id)) glad += m.reason == MoodReason::Friends;
+    CHECK(glad > 0);
+    std::vector<uint8_t> bytes = s.save();
+    std::string err;
+    auto t = Settlement::load(vp, d, default_building_types(), no_needs_params(), bytes.data(), bytes.size(), &err);
+    CHECK(t != nullptr);
+    if (!t) { std::printf("%s\n", err.c_str()); return; }
+    CHECK(t->state_hash() == s.state_hash());
+    for (int i = 0; i < 3000; ++i) { s.step(); t->step(); }
+    CHECK(t->state_hash() == s.state_hash() && bonds_mutual(s));
+    for (int k = 1; k <= 18 * 120; ++k) s.debug_bond_step(3 * k + 1);   // ingen deler hus her: bare arbeid og glemsel
+    CHECK(bonds_mutual(s));
+}
+
+// Båndene følger med når begge flytter, og bare da
+static void test_m75_move() {
+    PeopleData d = test_people_data();
+    const auto vp = share(make_test_valley(160, 160));
+    Settlement a(vp, d, default_building_types(), 5, kin_params(30)), b(vp, d, default_building_types(), 6, kin_params(20));
+    CHECK(a.start(80, 80) && b.start(60, 60));
+    a.set_place(1000);
+    b.set_place(2000);
+    const std::vector<int> ids = kin_family(a, 3);
+    CHECK(ids.size() >= 2);
+    if (ids.size() < 2) return;
+    int stays = 0;
+    while (std::find(ids.begin(), ids.end(), stays) != ids.end()) ++stays;
+    a.debug_bond(ids[0], ids[1], 50, kBondFire);
+    a.debug_bond(ids[0], stays, 60, kBondFire);
+    const uint64_t u0 = a.kin_id(ids[0]), u1 = a.kin_id(ids[1]);
+    const std::vector<int> in = b.take_in(a.take_out(ids, 2000), -1);
+    CHECK(a.people()[stays].bonds.empty() && bonds_mutual(a) && bonds_mutual(b));
+    int n0 = -1, n1 = -1;
+    for (int i : in) { if (b.kin_id(i) == u0) n0 = i; if (b.kin_id(i) == u1) n1 = i; }
+    CHECK(n0 >= 0 && n1 >= 0);
+    if (n0 < 0 || n1 < 0) return;
+    CHECK(b.bond(n0, n1) == 50 && b.people()[n0].bonds.size() == 1);
+    CHECK(life_count(b, n0, LifeKind::Friend) == 1);   // vennen som ble igjen, er borte fra historien også
+}
+
+// Alle grunnene som vises, flytter humøret (feil siden M40: bare de fra M15 og M23 gjaldt)
+static void test_m75_mood_applies() {
+    PeopleData d = test_people_data();
+    SettlementParams p = no_needs_params();
+    Settlement s(mild_valley(), d, default_building_types(), 21, p);
+    CHECK(s.start(80, 80));
+    s.debug_bond(0, 1, 90, kBondFire);
+    s.command_set_policy(static_cast<int>(Policy::Dugnad));
+    for (int i = 0; i < 66 * 12; ++i) s.step();
+    CHECK(s.bond(0, 1) >= 40);
+    for (int id = 0; id < 4; ++id) {
+        const int now = static_cast<int>(std::lround(s.needs()[id].mood * 100));
+        if (std::abs(now - s.mood_target(id)) > 1) std::printf("humør %d, mål %d\n", now, s.mood_target(id));
+        CHECK(std::abs(now - s.mood_target(id)) <= 1);
+    }
+}
+
 int main(int argc, char** argv) {
+    if (argc > 1 && std::string(argv[1]) == "bonds") {   // bare M75
+        test_m75_rules();
+        test_m75_heir();
+        test_m75_marriage();
+        test_m75_growth();
+        test_m75_move();
+        test_m75_mood_applies();
+        std::printf("%d feil\n", failures);
+        return failures ? 1 : 0;
+    }
     if (argc > 1 && std::string(argv[1]) == "soil") {   // bare M74
         test_m74_numbers();
         test_m74_change();
@@ -12360,6 +12521,12 @@ int main(int argc, char** argv) {
         std::printf("%d feil\n", failures);
         return failures ? 1 : 0;
     }
+    test_m75_rules();
+    test_m75_heir();
+    test_m75_marriage();
+    test_m75_growth();
+    test_m75_move();
+    test_m75_mood_applies();
     test_m74_numbers();
     test_m74_change();
     test_m74_rotate();

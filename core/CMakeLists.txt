@@ -27,6 +27,7 @@ add_library(sots_core STATIC
   src/settlement_drover.cpp
   src/settlement_kin.cpp
   src/settlement_soil.cpp
+  src/settlement_bonds.cpp
   src/hazards.cpp
   src/objects.cpp
   src/pathfinding.cpp

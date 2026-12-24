@@ -109,6 +109,7 @@ void Settlement::odel_day() {
             }
         life(heir, LifeKind::TookFarm, static_cast<int>(bi));
         events_.push_back({tick_, EventKind::FarmTaken, static_cast<int>(bi), heir});
+        bonds_heir(heir);   // M75
     }
 }
 
@@ -129,6 +130,7 @@ bool Settlement::inherit_house(Building& b, int household) {
     set_home(hh, b);
     life(heir, LifeKind::TookFarm, b.id);
     events_.push_back({tick_, EventKind::FarmTaken, b.id, heir});
+    bonds_heir(heir);   // M75
     return true;
 }
 

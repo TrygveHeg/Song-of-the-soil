@@ -12,7 +12,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 71;  // M74: jorda og veksten per åker; 70: M72: naboene, flyttingen og hjelpen; 69: M73: driftekaren og skipsplanene; 68: M73: veien ut av dalen; 67: M73: hestene på reisen og varslene om store ting; 66: M73: lasten, reisene og lassene; 65: M73: vannet i snøen; 64: SPEK-M72 fase 0: slektslinja og stedet; 63: v1.06: oppdrag og trinn; 62: v1.05: omveien hun kom; 61: M65: smia og kjøpmannens redskap; 60: M63: bygdestyreren og handelen med andre bygder
+constexpr uint32_t kSaveVersion = 72;  // M75: vennskap og uvennskap; 71: M74: jorda og veksten per åker; 70: M72: naboene, flyttingen og hjelpen; 69: M73: driftekaren og skipsplanene; 68: M73: veien ut av dalen; 67: M73: hestene på reisen og varslene om store ting; 66: M73: lasten, reisene og lassene; 65: M73: vannet i snøen; 64: SPEK-M72 fase 0: slektslinja og stedet; 63: v1.06: oppdrag og trinn; 62: v1.05: omveien hun kom; 61: M65: smia og kjøpmannens redskap; 60: M63: bygdestyreren og handelen med andre bygder
 // 58: M59: slutten og katastrofen
 // 57: v0.97: statistikken med mange tall; v0.99: handelen og det som er laget
 // 38: M46 mål og scenario
@@ -216,6 +216,8 @@ void put_person(ByteWriter& w, const Person& p) {
         for (uint64_t k : p.kin) w.u64(k);
         w.i32(p.came_from); w.i32(p.moved_to); w.i32(p.line_place);
         w.u64(p.promised_to);   // versjon 70
+        w.u8(static_cast<uint8_t>(p.bonds.size()));   // M75 (versjon 72)
+        for (const Bond& b : p.bonds) { w.i32(b.other); w.u8(static_cast<uint8_t>(b.value)); w.u8(b.cause); }
     }
 }
 Person get_person(ByteReader& r) {
@@ -264,6 +266,17 @@ Person get_person(ByteReader& r) {
         for (uint64_t& k : p.kin) k = r.u64();
         p.came_from = r.i32(); p.moved_to = r.i32(); p.line_place = r.i32();
         if (g_file_version >= 70) p.promised_to = r.u64();
+        if (g_file_version >= 72) {   // M75
+            const int n = r.u8();
+            if (n > kBondMax) { r.fail(); return p; }
+            for (int i = 0; i < n; ++i) {
+                Bond b;
+                b.other = r.i32();
+                b.value = static_cast<int8_t>(r.u8());
+                b.cause = r.u8();
+                p.bonds.push_back(b);
+            }
+        }
     }
     return p;
 }
@@ -469,6 +482,7 @@ std::vector<uint8_t> Settlement::save(uint32_t as_version) const {
         bw.i64(e.tick); bw.u8(static_cast<uint8_t>(e.kind)); bw.i32(e.a); bw.i32(e.b);
     });
     w.u64(sick_rng_.raw_state()); w.u64(sick_rng_.raw_inc());   // M51 (versjon 43)
+    if (g_save_goods == kGoodCount) { w.u64(bond_rng_.raw_state()); w.u64(bond_rng_.raw_inc()); }   // M75 (versjon 72)
     w.i64(epidemic_until_); w.i32(last_epidemic_year_); w.i64(epidemic_check_day_); w.i32(epidemic_deaths_);
     put_list(w, sick_, [](ByteWriter& bw, const Sickness& k) {
         bw.u8(k.kind); bw.f32(k.progress); bw.f32(k.length); bw.f32(k.severity);
@@ -850,6 +864,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     if (version >= 43) {   // M51: sykdom (eldre lagringer: alle friske)
         const uint64_t ss = r.u64(), si = r.u64();
         s->sick_rng_.set_raw(ss, si);
+        if (version >= 72) { const uint64_t bs = r.u64(), bi = r.u64(); s->bond_rng_.set_raw(bs, bi); }   // M75
         s->epidemic_until_ = r.i64(); s->last_epidemic_year_ = r.i32(); s->epidemic_check_day_ = r.i64();
         s->epidemic_deaths_ = r.i32();
         s->sick_ = get_list<Sickness>(r, [](ByteReader& br) {
@@ -1234,6 +1249,9 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
                           s->objects_.w == w && s->objects_.h == h && s->cost_.w == w && s->cost_.h == h &&
                           s->regions_.w == w && s->regions_.h == h && s->occupied_.w == w && s->occupied_.h == h;
     if (!sizes_ok) return fail("the file is damaged");
+    for (const Person& p : s->founders_.people)   // M75
+        for (const Bond& b : p.bonds)
+            if (b.other < 0 || b.other >= static_cast<int>(people)) return fail("the file is damaged");
     for (const Building& b : s->buildings_)
         if (b.type < 0 || b.type >= static_cast<int>(s->types_.size())) return fail("the file is damaged");
     for (const Building& b : s->buildings_)

@@ -71,17 +71,12 @@ MovingGroup Settlement::take_out(const std::vector<int>& ids, int to) {
         std::vector<int> kids;
         for (int c : p.children) if (remap(c) >= 0) kids.push_back(remap(c));
         p.children = std::move(kids);
+        remap_bonds(p.bonds, remap);   // M75: bare de som drar sammen, husker hverandre
         PersonLog lg = logs_[id];
         std::vector<LifeEvent> keep;
         for (LifeEvent e : lg.events) {
-            switch (e.kind) {
-                case LifeKind::Workplace: case LifeKind::TookFarm: case LifeKind::Retired: continue;   // bygg i den gamle bygda
-                case LifeKind::Born: case LifeKind::Married: case LifeKind::Child: case LifeKind::LostKin: case LifeKind::Widowed:
-                    e.a = remap(e.a);
-                    if (e.a < 0) continue;
-                    break;
-                default: break;
-            }
+            if (e.kind == LifeKind::Workplace || e.kind == LifeKind::TookFarm || e.kind == LifeKind::Retired) continue;   // bygg i den gamle bygda
+            if (life_about_person(e.kind) && (e.a = remap(e.a)) < 0) continue;
             keep.push_back(e);
         }
         lg.events = std::move(keep);
@@ -124,6 +119,7 @@ std::vector<int> Settlement::take_in(MovingGroup g, int house, int tile) {
         p.partner = id_of(p.partner);
         p.pregnancy_father = id_of(p.pregnancy_father);
         for (int& c : p.children) c = id_of(c);
+        remap_bonds(p.bonds, id_of);   // M75
         p.birth_tick += shift;
         if (p.pregnant_until >= 0) p.pregnant_until = std::max(tick_, p.pregnant_until + shift);
         p.household = hid;
@@ -144,8 +140,7 @@ std::vector<int> Settlement::take_in(MovingGroup g, int house, int tile) {
         lg = std::move(g.logs[i]);
         for (LifeEvent& e : lg.events) {
             e.tick += shift;
-            if (e.kind == LifeKind::Born || e.kind == LifeKind::Married || e.kind == LifeKind::Child || e.kind == LifeKind::LostKin ||
-                e.kind == LifeKind::Widowed) e.a = id_of(e.a);
+            if (life_about_person(e.kind)) e.a = id_of(e.a);
         }
         needs_[id] = g.needs[i];
         needs_[id].grief_for = id_of(needs_[id].grief_for);

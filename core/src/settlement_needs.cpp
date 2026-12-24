@@ -45,29 +45,35 @@ int food_kinds_in(const Settlement& s) {
 int hundredths(float x) { return static_cast<int>(std::lround(x * 100.f)); }
 }  // namespace
 
-std::vector<MoodPart> Settlement::mood_parts(int id) const {
+Settlement::MoodContext Settlement::mood_context() const {
+    MoodContext c;
+    c.kinds = food_kinds_in(*this);
+    c.rot = std::min(p_.rot_mood_max, p_.rot_mood * rotting_corpses());   // M23
+    c.news = (town_services() & kServicePost) || inn_news();   // M62
+    for (Good g : kFoodGoods) c.food += static_cast<double>(goods_in_world(g));
+    c.per_day = grain_per_day();
+    return c;
+}
+
+std::vector<MoodPart> Settlement::mood_parts(int id, const MoodContext& c) const {
     std::vector<MoodPart> out;
     const Needs& n = needs_[id];
     const bool housed = house_of(founders_.people[id].household) >= 0;
     out.push_back({housed ? MoodReason::House : MoodReason::NoHouse, housed ? 10 : -10});
     if (n.hunger >= p_.mood_hungry) out.push_back({MoodReason::Hungry, -20});
     if (n.warmth < p_.warm_up_at) out.push_back({MoodReason::Cold, -20});
-    const int kinds = food_kinds_in(*this);
-    if (kinds >= 2) out.push_back({MoodReason::Variety, kinds >= 3 ? 10 : 5});
+    if (c.kinds >= 2) out.push_back({MoodReason::Variety, c.kinds >= 3 ? 10 : 5});
     if (n.grief > 0.f) out.push_back({MoodReason::Grief, -hundredths(n.grief)});
-    const int rot = std::min(p_.rot_mood_max, p_.rot_mood * rotting_corpses());   // M23
-    if (rot > 0) out.push_back({MoodReason::Corpses, -rot});
+    if (c.rot > 0) out.push_back({MoodReason::Corpses, -c.rot});
     politics_mood(id, out);   // M40: kirke og bygdelov
     home_mood(id, out);       // M42: vinduer, røyk og fint hus
-    if ((town_services() & kServicePost) || inn_news()) out.push_back({MoodReason::News, p_.mood_news});   // M62
+    if (c.news) out.push_back({MoodReason::News, p_.mood_news});   // M62
     if (founders_.households[founders_.people[id].household].burned_until > tick_)   // M47: huset brant
         out.push_back({MoodReason::Fire, p_.mood_fire});
     if (founders_.people[id].kaar) {   // M54: kår
         const int hb = house_of(founders_.people[id].household);
         if (hb >= 0 && buildings_[hb].household == founders_.people[id].household && types_[buildings_[hb].type].retire_house) {
-            double food = 0;
-            for (Good g : kFoodGoods) food += static_cast<double>(goods_in_world(g));
-            if (food >= p_.kaar_food_days * grain_per_day()) out.push_back({MoodReason::Kaar, p_.mood_kaar});
+            if (c.food >= p_.kaar_food_days * c.per_day) out.push_back({MoodReason::Kaar, p_.mood_kaar});
         } else {
             out.push_back({MoodReason::Kaar, -p_.mood_kaar});
         }
@@ -75,6 +81,7 @@ std::vector<MoodPart> Settlement::mood_parts(int id) const {
     if (holiday_mood_ != 0) out.push_back({MoodReason::Holiday, holiday_mood_});   // M55
     for (int m : founders_.households[founders_.people[id].household].members)   // M51: syke i husstanden
         if (!founders_.people[m].dead && sick(m)) { out.push_back({MoodReason::Sickness, p_.mood_sick}); break; }
+    bonds_mood(id, out);   // M75
     return out;
 }
 
@@ -103,27 +110,14 @@ int Settlement::mood_target(int id) const {
 }
 
 void Settlement::mood_day() {
-    // Én gang per dag: hus per husholdning og antall matvarer (samme regel som mood_parts)
-    std::vector<char> housed(founders_.households.size(), 0);
-    for (const Building& b : buildings_) {
-        if (b.state != BuildingState::Done) continue;
-        if (b.household >= 0) housed[b.household] = 1;
-        for (int h : b.lodgers) housed[h] = 1;   // M21: innerster har også hus
-    }
-    const int kinds = food_kinds_in(*this);
-    const int rot = std::min(p_.rot_mood_max, p_.rot_mood * rotting_corpses());   // M23
+    const MoodContext c = mood_context();   // det som er likt for alle, regnes én gang per dag
     const int rate = hundredths(p_.mood_rate);
     for (size_t id = 0; id < needs_.size(); ++id) {
         if (founders_.people[id].dead) continue;
         Needs& n = needs_[id];
         n.grief = std::max(0.f, n.grief - p_.grief_decay);
-        const int hh = founders_.people[id].household;
-        int t = 60 + (hh >= 0 && housed[hh] ? 10 : -10);
-        if (n.hunger >= p_.mood_hungry) t -= 20;
-        if (n.warmth < p_.warm_up_at) t -= 20;
-        if (kinds >= 2) t += kinds >= 3 ? 10 : 5;
-        t -= hundredths(n.grief);
-        t -= rot;
+        int t = 60;
+        for (const MoodPart& m : mood_parts(static_cast<int>(id), c)) t += m.value;   // alle grunnene som vises, gjelder
         t = std::clamp(t, 0, 100);
         const int m = hundredths(n.mood);
         n.mood = static_cast<float>(m + std::clamp(t - m, -rate, rate)) / 100.f;
@@ -191,6 +185,7 @@ void Settlement::remove_person(int id, DeathCause cause) {
     p.dead = true;
     p.death_tick = tick_;
     p.death_cause = cause;
+    bonds_forget(id);   // M75
 }
 
 float Settlement::hunger_rate(int id) const {
@@ -400,6 +395,7 @@ void Settlement::new_day() {
     ting_day();    // M40
     school_day();  // M45
     skills_day();  // M53
+    bond_day();    // M75
     steward_day(); // M63
     peak_alive_ = std::max(peak_alive_, alive_count());   // M59
     history_day(); // v0.96: sist, bare lesing

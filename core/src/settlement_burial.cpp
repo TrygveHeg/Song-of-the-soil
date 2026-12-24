@@ -212,13 +212,14 @@ bool Settlement::job_bury(int id) {
     return true;
 }
 
-// Nær familie (som får sorg, M15) og husstanden
+// Nær familie (som får sorg, M15), husstanden og vennene (M75)
 bool Settlement::mourning_relation(int dead, int other) const {
     const Person& p = founders_.people[dead];
     const Person& o = founders_.people[other];
     if (o.id == p.partner || o.partner == dead) return true;
     if (o.id == p.mother || o.id == p.father || o.mother == dead || o.father == dead) return true;
     if ((p.mother >= 0 && o.mother == p.mother) || (p.father >= 0 && o.father == p.father)) return true;
+    for (const Bond& b : p.bonds) if (b.other == other && b.value >= p_.bond_friend) return true;
     return p.household >= 0 && o.household == p.household;
 }
 
@@ -280,6 +281,7 @@ void Settlement::bury(int carrier, int corpse) {
     --g.graves_reserved;
     g.graves.push_back(c.person);
     int present = 0;
+    std::vector<int> followers;   // M75
     for (size_t id = 0; id < needs_.size(); ++id) {
         Needs& n = needs_[id];
         if (n.mourn_for != corpse) continue;
@@ -288,12 +290,15 @@ void Settlement::bury(int carrier, int corpse) {
         if (founders_.people[id].dead || a.job.kind != JobKind::Mourn || a.state != AgentState::Working) continue;
         n.grief *= p_.funeral_relief;
         ++present;
+        followers.push_back(static_cast<int>(id));
         end_job(static_cast<int>(id));
     }
     if (mourning_relation(c.person, carrier)) {   // nær familie kan bære selv, og er da med i følget
         needs_[carrier].grief *= p_.funeral_relief;
         ++present;
+        followers.push_back(carrier);
     }
+    bonds_funeral(c.person, followers);
     events_.push_back({tick_, EventKind::Funeral, c.person, present});
     life(c.person, LifeKind::Funeral, present);   // livshistorie
     end_job(carrier);

@@ -99,6 +99,25 @@ func _stats(s: SotsSettlement, tr: Dictionary, ov: Dictionary) -> void:
 		var m: Dictionary = by_id.get(p["partner"], {})
 		if m.is_empty() or m["dead"] or m["moved"]:
 			single += 1
+	var friends := 0   # M75
+	var foes := 0
+	var alone := 0
+	var adults := 0
+	for p in by_id.values():
+		if p["dead"] or p["moved"] or p["age"] < 15:
+			continue
+		var q := s.get_person(p["id"])
+		adults += 1
+		friends += q["friends"].size()
+		foes += q["foes"].size()
+		alone += int(q["friends"].is_empty())
+	var quarrels := 0
+	var peace := 0
+	for e in s.get_chronicle():
+		quarrels += int(e["kind"] == 91)
+		peace += int(e["kind"] == 92)
+	print("    M75: voksne %d, vennepar %d, uten venner %d, uvennepar %d, krangler %d, forsoninger %d, humør %.2f" % [adults, friends / 2, alone, foes / 2,
+		quarrels, peace, ov["mood_avg"]])
 	var n := {}
 	for b in s.get_buildings():
 		if b["state"] == "ferdig":

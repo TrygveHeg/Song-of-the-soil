@@ -5,7 +5,7 @@ Sist oppdatert: 24. desember 2026. Samme innhold ligger i prosjektet som `status
 
 ## Hvor ting ligger
 - **Kode:** https://github.com/TrygveHeg/Song-of-the-soil (gren `main`)
-- **Design:** `docs/designdokument.md` (v1.11). Hovedkopien ligger i claude.ai-prosjektet.
+- **Design:** `docs/designdokument.md` (v1.12). Hovedkopien ligger i claude.ai-prosjektet.
 - **Python-prototype av kontinentgeneratoren:** `prototype/mapgen.py`
 - **Arbeidsliste:** `docs/PORTING.md`. **Kontekst for Claude Code:** `CLAUDE.md`
 
@@ -323,6 +323,17 @@ Sist oppdatert: 24. desember 2026. Samme innhold ligger i prosjektet som `status
 | 42 | 8 av 8 | 506 / 650 / 715 / 640 / 675 | 37 / 37 | 41 975 | 6 | 8 av 8 |
 | 7 | 8 av 8 | 470 / 671 / 717 / 673 / 653 | 9 / 48 | 59 461 | 8 | 8 av 8 |
 | 2026 | 8 av 8 | 502 / 707 / 731 / 625 / 665 | 6 / 37 | 51 555 | 8 | 8 av 8 |
+
+## Vennskap og uvennskap (M75, v1.12, 24. desember 2026)
+- **Forhold:** hver voksen husker opptil seks andre. Arbeidskamerater og naboer blir venner over tid, og den som slukker brannen eller kommer i
+  gravfølget, blir godt likt. Arvestrid, brann som smitter og krangel gir nag. Jul og felles gravferd kan gi forsoning.
+- **Virkning:** en venn gir +3 humør, en uvenn i nærheten −4. Folk gifter seg helst med den de liker best, og aldri med en uvenn.
+- **Personvinduet** viser «Friends» og «At odds with» med grunnen. Krangel og forsoning står i loggen, krøniken og bygdeboka.
+- **Rettet feil fra M40:** kirke, lov, vinduer, røyk, pynt, høytider, brann, sykdom, kår og nytt fra byen sto som humørgrunner, men flyttet aldri humøret.
+- **Startsiden** viser versjonen tydelig nede til venstre.
+- **Målt over 35 år** mot v1.11: 24 av 24 lever, folk 2047 → 2056, sult 29 → 28, kulde 162 → 157, inntekt 139 817 → 130 198, markedsbygder 21 → 20.
+  Snitthumøret er rundt 0,85. Per bygd: 48 vennepar, 1–3 krangler i året, 0–4 uvennepar om gangen. Ekte uvennskap er altså sjeldent.
+- Lagringsformat 72. I eldre lagringer kjenner ingen hverandre ennå.
 
 ## Jord som slites (M74, v1.11, 24. desember 2026)
 - **Jorda:** hver åker har jord fra 40 til 100 %. Samme vekst år etter år sliter, og brakk, vekstskifte og gjødsel hviler den. Korn sju år på rad

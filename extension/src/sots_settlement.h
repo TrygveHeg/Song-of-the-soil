@@ -225,6 +225,8 @@ public:
         if (ready() && id >= 0 && id < static_cast<int>(sim_->buildings().size())) sim_->debug_set_fish_rack(id, fish, dry);
     }
     void debug_set_neighbours_explored(int mask);   // M37: bare for tester og skjermbilder
+    void debug_bond(int a, int b, int delta, int cause);   // M75: bare for tester (cause = BondCause)
+    bool debug_reconcile(int a, int b);
     void debug_kill(int id);                                // M23: bare for tester og skjermbilder                              // M23: lik som ligger ute eller bæres
     int get_loose_cows() const;                            // M9: kyr uten fjøs                       // nøklene fra sots::Overview
 

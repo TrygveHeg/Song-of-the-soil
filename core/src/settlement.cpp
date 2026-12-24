@@ -19,6 +19,7 @@ Settlement::Settlement(std::shared_ptr<const Valley> v, const PeopleData& data, 
     data_.region = v_ ? v_->region : -1;   // M32: regionens allelfrekvenser
     fire_rng_ = Pcg32(seed, kFireSeq);     // M47
     sick_rng_ = Pcg32(seed, kSickSeq);     // M51
+    bond_rng_ = Pcg32(seed, kBondSeq);     // M75
     predator_rng_ = Pcg32(seed, kPredatorSeq);   // M52
     ice_rng_ = Pcg32(seed, kIceSeq);             // M57
     look_rng_ = Pcg32(seed, kLookSeq);           // M58
@@ -1608,6 +1609,10 @@ uint64_t Settlement::state_hash() const {
     }
     const uint64_t odr = order_rng_.raw_state();
     mix(&odr, sizeof odr);
+    const uint64_t bdr = bond_rng_.raw_state();    // M75
+    mix(&bdr, sizeof bdr);
+    for (const Person& p : founders_.people)
+        for (const Bond& b : p.bonds) { mix(&b.other, sizeof b.other); mix(&b.value, sizeof b.value); mix(&b.cause, sizeof b.cause); }
     const uint64_t sr = sick_rng_.raw_state();     // M51
     mix(&sr, sizeof sr);
     for (const Sickness& sk : sick_) {

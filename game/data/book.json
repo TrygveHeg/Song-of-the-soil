@@ -64,6 +64,14 @@
    "That winter it was a poor Yule – there was no grain for the ale.",
    "Yule came, but the stores were thin and nobody brewed."
   ],
+  "quarrel": [
+   "{one} and {other} quarrelled, and the whole settlement heard it.",
+   "That {season} there was bad blood between {one} and {other}."
+  ],
+  "reconciled": [
+   "{one} and {other} made peace.",
+   "{one} and {other} shook hands and let the old quarrel lie."
+  ],
   "farm_taken": [
    "{heir} took over {farm}, and the old folk retired.",
    "The old couple handed {farm} over to {heir}."

@@ -70,6 +70,13 @@ enum SkillKind : int { kSkillWood = 0, kSkillFarm = 1, kSkillBuild = 2, kSkillCr
 enum PersonMark : uint16_t { kMarkScar = 1 /* skred */, kMarkBurn = 2 /* brann */, kMarkPox = 4 /* farsott */, kMarkFrost = 8 /* frost */ };
 inline constexpr uint16_t kMarkAll = 15;
 
+// M75: et forhold til en annen i bygda. Alltid gjensidig (samme verdi hos begge); ≥ 40 venn, ≤ −40 uvenn
+enum BondCause : uint8_t { kBondWork = 1, kBondNeighbour = 2, kBondFire = 3 /* slukket brannen */, kBondFuneral = 4,
+                           kBondHeir = 5 /* arvestrid */, kBondSpread = 6 /* brannen smittet */, kBondCase = 7 /* M76: tinget */,
+                           kBondQuarrel = 8 };
+struct Bond { int32_t other = -1; int8_t value = 0; uint8_t cause = 0; };
+inline constexpr int kBondMax = 6;
+
 struct Person {
     int id = -1;
     std::string first_name, patronym;
@@ -100,6 +107,7 @@ struct Person {
     int32_t moved_to = -1;                // stedet hen flyttet til (når death_cause = MovedAway)
     int32_t line_place = -1;              // stedet der hen er av grunnleggernes slekt (M59)
     uint64_t promised_to = 0;             // M72: lovet bort til denne slekts-id-en i en annen bygd (0 = ingen)
+    std::vector<Bond> bonds;              // M75: høyst kBondMax. Den døde beholder sine (følget til graven)
 };
 
 struct Household {
@@ -110,6 +118,15 @@ struct Household {
     int64_t burned_until = -1;   // M47: huset brant – sorg over huset til dette ticket
     bool leaving = false;        // M72: misfornøyd og på vei til en nabobygd (mingle finner stedet)
 };
+
+// M75: nye id-er etter flytting; de som ikke er med (−1), glemmes
+template <class F>
+void remap_bonds(std::vector<Bond>& bonds, F&& id_of) {
+    std::vector<Bond> keep;
+    for (Bond b : bonds)
+        if ((b.other = id_of(b.other)) >= 0) keep.push_back(b);
+    bonds = std::move(keep);
+}
 
 struct Founders { std::vector<Person> people; std::vector<Household> households; };
 

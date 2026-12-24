@@ -193,12 +193,15 @@ void Settlement::pair_day() {
         if (rng_.uniform() >= chance) continue;
         int best = -1;
         int64_t best_d = 0;
+        int best_v = 0;   // M75: det beste forholdet først, så den nærmeste i alder
         for (const Person& m : founders_.people) {
             if (m.sex != Sex::Male || !unmarried(m.id) || life_age(m.id) < p_.pair_age_min) continue;
             if (m.promised_to != 0 || departing(m.id)) continue;
             const int64_t d = std::abs(m.birth_tick - w.birth_tick);
             if (d > gap || close_kin(w.id, m.id)) continue;
-            if (best < 0 || d < best_d) { best = m.id; best_d = d; }
+            const int v = bond(w.id, m.id);
+            if (v <= p_.bond_foe) continue;   // uvenner gifter seg aldri
+            if (best < 0 || v > best_v || (v == best_v && d < best_d)) { best = m.id; best_d = d; best_v = v; }
         }
         if (best >= 0) marry(w.id, best);
     }
