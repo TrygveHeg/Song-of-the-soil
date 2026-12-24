@@ -36,6 +36,8 @@ std::string Settlement::demolish_block_reason(int id) const {
         return t.sheep ? "The sheep shed has wool in the stack" : t.seter ? "The seter has cheese in the stack"
              : t.animal == Animal::Goat ? "The goat shed has cheese in the stack" : "The cowshed has cheese in the stack";
     if (t.hay_rack && b.hay > 0) return "The hesje holds hay";
+    if (cargo_site(b) && load_sum(b.cargo_in) + load_sum(b.cargo_out) > 0)   // M73
+        return t.quay ? "Goods are waiting on the quay" : t.boat ? "Goods are waiting at the boathouse" : "Goods are waiting at the trading post";
     return "";
 }
 
@@ -63,6 +65,7 @@ void Settlement::remove_building(int id, bool collapsed, bool burned) {
         set_idle(a);
         a.wait = 0;
     }
+    spill_cargo(b);   // M73: lasten til nærmeste lager
     // 2. Arbeidere mister arbeidsplassen
     for (int w : b.workers) workplace_[w] = -1;
     b.workers.clear();

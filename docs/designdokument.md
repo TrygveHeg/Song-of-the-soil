@@ -479,6 +479,7 @@ Kodes i denne rekkefølgen: M73, M72, M74, M75, M76, M77. Spesifikasjoner: `docs
     Bygda kan bygge landeveien videre ut av dalen. Dyr drives til bygda i stedet for å stå i fjøset med en gang. Grunnen: Trygve
     vil ha realisme, og veiene, vogna og kaia får en virkelig oppgave. Målt på seks kart har bare 6 av 48 startsteder landevei
     helt fram til et tettsted i dag, og det mangler 5 km i median. Derfor hører veien ut av dalen med.
+    - **Last ved bua og kaia:** 160 plasser ved handelsbua og naustet, 400 på kaia. *(Ferdig, fase A.)*
     - **Snødybde (ønske fra Trygve):** snøen regnes av millimeter nedbør på kuldegrader (1 mm gir 1–2 cm etter kulden), smelter etter
       temperaturen, og regn på snø tar dybde i tillegg. *(Ferdig, fase 0.)*
     - **Slede (ønske fra Trygve):** fra 20 cm snø erstatter slede både vogn og kjerrevei. Hesten holder full fart til 1 m snø, så synker
@@ -497,6 +498,8 @@ Kodes i denne rekkefølgen: M73, M72, M74, M75, M76, M77. Spesifikasjoner: `docs
 Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før** de kodes, sammen med en kort begrunnelse. Nye ideer går til listen over parkerte ting, ikke rett inn i koden.
 
 ### Endringslogg
+- **M73 fase A (ønske fra Trygve):** det som kjøpes og selges, ligger ved handelsbua eller kaia og må bæres til og fra lagrene, og handelen
+  gjøres i tettstedet med det den reisende har med. Lagringsformat 66.
 - **M73 fase 0 (ønske fra Trygve):** snødybden regnes av millimeter nedbør, med snøens vann som eget tall. Lagringsformat 65.
 - **Plan 24. desember 2026:** M72–M77 lagt inn som planlagt (punkt 63–68). M73 frakt er et ønske fra Trygve og kodes først.
 - **v1.05 (ønske fra Trygve):** handelen mellom bygdene kommer i gang, og folketallet er målt og rettet over 35 år (punkt 56). Lagringsformat 62.

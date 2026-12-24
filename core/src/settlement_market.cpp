@@ -102,6 +102,13 @@ int Settlement::market_capacity(int* carts, int* packs) const {
     return p_.market_foot + c * p_.market_cart + s * p_.market_pack;
 }
 
+int Settlement::market_capacity_full() const {
+    const int horses = std::min(p_.market_horses, animals_total(Animal::Horse));
+    const int c = std::clamp(static_cast<int>(stock_in_stores(Good::Cart)), 0, horses);
+    const int s = std::clamp(static_cast<int>(stock_in_stores(Good::PackSaddle)), 0, horses - c);
+    return p_.market_foot + c * p_.market_cart + s * p_.market_pack;
+}
+
 int Settlement::market_days() const {
     const int k = trade_partner(false);
     if (k < 0) return 0;
@@ -124,15 +131,23 @@ bool Settlement::market_wanted() const {
     const int k = trade_partner(false);
     if (k < 0) return false;
     if (order_waiting(v_->links[k])) return true;   // v1.06
-    int64_t surplus = 0;
+    const std::vector<int> place = cargo_place(false);
+    int64_t surplus = 0, waiting = 0;   // M73: båret til bua / fortsatt på lager
+    bool errand = horse_order_ > 0 && trade_credit_ >= horse_buy_price();
     for (int g = 0; g < kGoodCount; ++g) {
-        const int64_t stock = stock_in_stores(static_cast<Good>(g));
-        if (trade_mode_[g] == kTradeSell) surplus += std::max<int64_t>(0, stock - trade_level_[g]);
-        if (trade_mode_[g] == kTradeBuy && stock < trade_level_[g] &&
-            trade_credit_ >= trade_buy_price(static_cast<Good>(g), &v_->links[k]))
-            return true;
+        const Good good = static_cast<Good>(g);
+        const int64_t stock = stock_in_stores(good);
+        if (trade_mode_[g] == kTradeSell) {
+            surplus += cargo_out_free(place, good);
+            waiting += std::max<int64_t>(0, stock - trade_level_[g]);
+        }
+        if (trade_mode_[g] == kTradeBuy && stock + goods_coming(good) < trade_level_[g] &&
+            trade_credit_ >= trade_buy_price(good, &v_->links[k]))
+            errand = true;
     }
-    return surplus >= p_.market_min_goods || (horse_order_ > 0 && trade_credit_ >= horse_buy_price());
+    if (surplus >= p_.market_min_goods) return true;
+    // Et ærend alene: vent litt på varene som skal bæres til bua, så turen ikke går tom
+    return errand && (waiting < p_.market_min_goods || day_number() >= market_next_ + p_.cargo_wait_days);
 }
 
 bool Settlement::job_market(int id) {
@@ -156,16 +171,14 @@ void Settlement::arrive_market(int id) {
     Agent& a = agents_[id];
     Job& j = a.job;
     const int k = trade_partner(false);
-    if (j.stage == 0) {   // ved bua: lass på (varene regnes som solgt når de forlater bygda)
+    if (j.stage == 0) {   // ved bua: lass på
         const int exit = market_exit_tile();
         if (buildings_[j.building].state != BuildingState::Done || k < 0 || exit < 0) { end_job(id); return; }
         int carts = 0, packs = 0;
         j.amount = market_capacity(&carts, &packs);
         j.vehicle = carts > 0 ? kVehicleCart : packs > 0 ? kVehiclePack : kVehicleNone;
         j.team = static_cast<uint8_t>(carts + 16 * packs);
-        const auto [n, value] = sell_surplus(j.amount, &v_->links[k]);
-        grow_relation(value);
-        j.dest_building = n;   // antallet solgt, til meldingen
+        load_trip(id, v_->links[k], j.amount);   // M73: varene er med på reisen
         j.stage = 1;
         j.target = exit;
         request_path(id, exit);
@@ -174,13 +187,16 @@ void Settlement::arrive_market(int id) {
         a.state = AgentState::Working;
         j.ticks_left = static_cast<int>(std::lround(market_days() * ticks_per_day() / (j.vehicle ? p_.market_ride : 1.f)));
     } else {   // hjemme igjen
-        const int sold = j.dest_building;
-        const TownLink* l = k >= 0 ? &v_->links[k] : nullptr;
-        const auto [n, value] = buy_wanted(j.amount, buildings_[j.building], l);
-        grow_relation(value);
-        note_town(l);
+        const Trip* t = trip_of(id);
+        const int sold = t ? t->sold : 0, bought = t ? t->bought : 0;
+        if (t) {   // M73: lasset settes av ved bua, eller der hun står om bua er borte
+            Building& post = buildings_[j.building];
+            if (post.state == BuildingState::Done) for (int g = 0; g < kGoodCount; ++g) post.cargo_in[g] += t->load[g];
+            else drop_load(static_cast<int>(a.y) * cost_.w + static_cast<int>(a.x), t->load);
+            end_trip(id);
+        }
         ++trade_visits_;
-        events_.push_back({tick_, EventKind::MarketTrip, sold, n});
+        events_.push_back({tick_, EventKind::MarketTrip, sold, bought});
         deliver_horses();
         maybe_epidemic();   // M51: smitten kan følge med hjem
         market_next_ = day_number() + p_.market_every_days;
@@ -188,10 +204,59 @@ void Settlement::arrive_market(int id) {
     }
 }
 
+// M73: laster det stedet vil ha: oppdragene først, så varene satt til «selg»
+void Settlement::load_trip(int id, const TownLink& l, int capacity) {
+    Trip t;
+    t.id = id;
+    t.town = l.town;
+    const std::vector<int> place = cargo_place(false);
+    int left = capacity;
+    auto load = [&](Good g, int64_t want) {
+        const int n = cargo_take(place, g, static_cast<int>(std::min<int64_t>(want, left)));
+        t.load[gi(g)] += n;
+        left -= n;
+    };
+    for (const TownOrder& o : orders_)
+        if (o.accepted && o.town == l.town) load(o.good, o.amount - o.done);
+    std::array<int, kGoodCount> order{};   // det mest verdifulle først: lasset er lite
+    for (int k = 0; k < kGoodCount; ++k) order[k] = k;
+    std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return goods_[a].value > goods_[b].value; });
+    for (int k : order) {
+        if (left <= 0) break;
+        if (trade_mode_[k] != kTradeSell) continue;
+        int64_t want = capacity;
+        if (l.info.kind == kTownSettlement) {
+            const VillageMarket* m = village_market(l);
+            want = m ? m->demand[k] : 0;
+        }
+        if (want > 0) load(static_cast<Good>(k), want);
+    }
+    end_trip(id);
+    trips_.push_back(t);
+}
+
+// M73: handelen gjøres mens hun er i tettstedet: hun selger det hun har med, og kjøper det hun har penger til og får hjem
+void Settlement::settle_trip(int id) {
+    Trip* t = trip_of(id);
+    if (!t) return;
+    const TownLink* l = link_of(t->town, false);
+    const int capacity = agents_[id].job.amount;
+    const Hold hold{{}, t};
+    const auto [sold, sold_value] = sell_surplus(capacity, l, hold);
+    int used = 0;
+    for (int n : t->load) used += n;   // det stedet ikke ville ha, tas med hjem
+    const auto [bought, bought_value] = buy_wanted(std::max(0, capacity - used), l, hold);
+    t->sold = sold;
+    t->bought = bought;
+    grow_relation(sold_value + bought_value);
+    note_town(l);
+}
+
 // Borte-tida er over: hjem fra dalkanten
 void Settlement::finish_market(int id) {
     Agent& a = agents_[id];
     Job& j = a.job;
+    settle_trip(id);
     const int tile = access_tile(buildings_[j.building], a.x, a.y);
     j.stage = 3;
     if (tile < 0) {   // bua er borte eller stengt inne: handelen gjøres opp ved dalkanten

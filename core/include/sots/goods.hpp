@@ -33,6 +33,7 @@ struct GoodType {
     std::string id, name;
     int weight = 1, carry = 1;
     float value = 1.f;   // M39: verdi i handel (korn = 1)
+    int load = 0;        // M73: hvor mye varen fyller på en reise (0 = weight)
 };
 
 const std::vector<GoodType>& default_goods();  // tommer, ved, korn, stein, hoy, ost, gras, fisk, mel, bord, myrmalm, jern, kjott, lin, klaer (i Good-rekkefølge)

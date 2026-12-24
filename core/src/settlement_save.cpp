@@ -12,7 +12,7 @@ namespace sots {
 namespace {
 
 constexpr char kMagic[4] = {'S', 'O', 'T', 'S'};
-constexpr uint32_t kSaveVersion = 65;  // M73: vannet i snøen; 64: SPEK-M72 fase 0: slektslinja og stedet; 63: v1.06: oppdrag og trinn; 62: v1.05: omveien hun kom; 61: M65: smia og kjøpmannens redskap; 60: M63: bygdestyreren og handelen med andre bygder
+constexpr uint32_t kSaveVersion = 66;  // M73: lasten, reisene og lassene; 65: M73: vannet i snøen; 64: SPEK-M72 fase 0: slektslinja og stedet; 63: v1.06: oppdrag og trinn; 62: v1.05: omveien hun kom; 61: M65: smia og kjøpmannens redskap; 60: M63: bygdestyreren og handelen med andre bygder
 // 58: M59: slutten og katastrofen
 // 57: v0.97: statistikken med mange tall; v0.99: handelen og det som er laget
 // 38: M46 mål og scenario
@@ -139,6 +139,7 @@ void put_building(ByteWriter& w, const Building& b) {
     w.i32(b.refit);   // v0.86 (versjon 47)
     for (int k = 0; k < 3; ++k) { w.i32(b.refit_need[k]); w.i32(b.refit_got[k]); w.i32(b.refit_reserved[k]); }
     w.i32(b.refit_units); w.i32(b.refit_work); w.i32(b.refit_done); w.i32(b.refit_working);
+    if (g_save_goods == kGoodCount) { put_goods(w, b.cargo_in); put_goods(w, b.cargo_out); }   // M73 (versjon 66)
 }
 Building get_building(ByteReader& r) {
     Building b;
@@ -449,6 +450,10 @@ std::vector<uint8_t> Settlement::save(uint32_t as_version) const {
         w.u64(order_rng_.raw_state()); w.u64(order_rng_.raw_inc());
         w.i32(place_);   // versjon 64
         w.f32(swe_);     // M73 (versjon 65)
+        put_list(w, trips_, [](ByteWriter& bw, const Trip& t) {   // M73 (versjon 66)
+            bw.i32(t.id); bw.i32(t.town); put_goods(bw, t.load); bw.i32(t.sold); bw.i32(t.bought);
+        });
+        put_list(w, dropped_, [](ByteWriter& bw, const Dropped& d) { bw.i32(d.tile); put_goods(bw, d.load); });
         w.u8(steward_); w.u8(steward_profile_);   // M63 (versjon 60)
         w.u32(static_cast<uint32_t>(steward_failed_.size()));
         for (int d : steward_failed_) w.i32(d);
@@ -642,6 +647,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
             for (int k = 0; k < 3; ++k)
                 if (b.refit_need[k] < 0 || b.refit_got[k] < 0 || b.refit_reserved[k] < 0) br.fail();
         }
+        if (version >= 66) { b.cargo_in = get_goods(br); b.cargo_out = get_goods(br); }   // M73
         return b;
     }, 64);
     s->ground_ = get_map<int, int>(r);
@@ -863,6 +869,20 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
             s->swe_ = r.f32();
             if (!(s->swe_ >= 0.f && s->swe_ < 1e6f)) r.fail();
         }
+        if (version >= 66) {
+            s->trips_ = get_list<Trip>(r, [](ByteReader& br) {
+                Trip t;
+                t.id = br.i32(); t.town = br.i32(); t.load = get_goods(br); t.sold = br.i32(); t.bought = br.i32();
+                return t;
+            }, 16);
+            s->dropped_ = get_list<Dropped>(r, [](ByteReader& br) {
+                Dropped d;
+                d.tile = br.i32(); d.load = get_goods(br);
+                return d;
+            }, 4);
+            for (const Trip& t : s->trips_) if (t.id < 0 || t.id >= static_cast<int>(s->agents_.size())) return fail("the file is damaged");
+            for (const Dropped& d : s->dropped_) if (d.tile < 0 || d.tile >= static_cast<int>(s->cost_.size())) return fail("the file is damaged");
+        }
     }
     if (version >= 60) {   // M63
         s->steward_ = r.u8(); s->steward_profile_ = r.u8();
@@ -1048,6 +1068,7 @@ std::unique_ptr<Settlement> Settlement::load(std::shared_ptr<const Valley> v, co
     s->rebuild_young();
     s->block_footprints();   // spilletest: kornlåve og stabbur var gåbare før
     s->rebuild_fish_rack_reservations();   // M48
+    s->rebuild_cargo_reservations();       // M73
     s->compute_float_receivers();          // M56
     s->pf_ = std::make_unique<Pathfinder>(s->cost_, s->min_cost_);
     s->active_search_ = -1;

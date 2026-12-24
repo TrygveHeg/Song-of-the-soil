@@ -94,7 +94,7 @@ Søskenbarn kan fortsatt gifte seg. `Settlement::close_kin(a, b)` bruker den nye
 testene kan sammenligne: de to skal gi samme svar for alle par i en bygd ingen har flyttet til eller fra.
 
 ### Lagring
-Format **66** (fase 0 tok 64 for slektslinja, M73 tar 65). `put_person`/`get_person`: de fem feltene, sist. Bygda: `place_`, og feltene fra fase 2–4. Eldre
+Format **neste ledige** (fase 0 tok 64 for slektslinja, M73 tar 65 og ett per fase). `put_person`/`get_person`: de fem feltene, sist. Bygda: `place_`, og feltene fra fase 2–4. Eldre
 lagringer får standardverdiene. `uid`, `kin`, `line_place`, naboforholdene og den nye generatoren skal med i `state_hash`.
 
 ---

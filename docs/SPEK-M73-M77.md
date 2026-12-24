@@ -11,14 +11,17 @@ commit-serie med eget lagringsformat og egne tester.
 
 | Rekkefølge | Milepæl | Versjon | Format | `EventKind` | `MoodReason` | `LifeKind` |
 |---|---|---|---|---|---|---|
-| 1 | M73 Frakt på ordentlig | v1.09 | 65 | 77–80 | – | – |
-| 2 | M72 Slekt og nabohjelp (egen fil) | v1.10 | 66 | 81–88 | – | 15–16 |
-| 3 | M74 Jord som slites | v1.11 | 67 | 89 | – | – |
-| 4 | M75 Vennskap og uvennskap | v1.12 | 68 | 90–91 | 20–21 | 17–18 |
-| 5 | M76 Saker på tinget | v1.13 | 69 | 92–93 | 22 | – |
-| 6 | M77 Slektens vei videre | v1.14 | 70 | 94 | – | – |
+| 1 | M73 Frakt på ordentlig | v1.09 | 65 og ett per fase | 77–80 | – | – |
+| 2 | M72 Slekt og nabohjelp (egen fil) | v1.10 | neste ledige | 81–88 | – | 15–16 |
+| 3 | M74 Jord som slites | v1.11 | neste ledige | 89 | – | – |
+| 4 | M75 Vennskap og uvennskap | v1.12 | neste ledige | 90–91 | 20–21 | 17–18 |
+| 5 | M76 Saker på tinget | v1.13 | neste ledige | 92–93 | 22 | – |
+| 6 | M77 Slektens vei videre | v1.14 | neste ledige | 94 | – | – |
 
 Fase 0 i `SPEK-M72.md` (tre feil) kan tas før alt annet.
+
+**Endret 24. desember 2026:** hver fase av M73 får sitt eget lagringsformat (fase 0: 65, fase A: 66), så formatnumrene for M72 og
+M74–M77 er det neste ledige når de kodes.
 
 ---
 
@@ -105,6 +108,14 @@ seinere i median i Lowlands og North Coast, og åkrene kan ikke sås før den er
 smeltetallet 4,5 opp.
 
 ## Fase A – Last ved bua og kaia
+
+**Ferdig (24. desember 2026).** Slik ble den, der den avviker fra teksten under:
+- `CargoIn`/`CargoOut` prøves under `WorkKind::Supply` når en tur eller et skip er nær (`cargo_due`), ellers under `Haul`. Bare under
+  `Haul` ble det nesten aldri båret noe, og de reisende dro tomhendt.
+- Ved bua ligger det et utvalg av alt som er til salgs, høyst én full tur av hver vare. Hva stedet vil ha, avgjøres når den reisende laster.
+- Den reisende laster det mest verdifulle først.
+- Styreren velger en annen bygd bare når det er nok å selge der, eller nok bygda har råd til å kjøpe.
+- Er bua borte når den reisende kommer hjem, blir lasset liggende på bakken (`Dropped`) til noen henter det.
 
 ### Data
 Hvert ferdig bygg med `trade`, `quay` eller `boat` får to beholdninger, holdt utenfor `stock`:

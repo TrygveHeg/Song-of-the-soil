@@ -96,14 +96,14 @@ void Settlement::answer_order(int id, bool accept) {
 }
 
 // Varene bestilt av stedet handelen går til, lastes først – uansett hva varen er satt til. Gir antallet og verdien
-std::pair<int, float> Settlement::deliver_orders(int capacity, const TownLink* l) {
+std::pair<int, float> Settlement::deliver_orders(int capacity, const TownLink* l, const Hold& from) {
     const int town = l ? l->town : -1;
     int left = capacity;
     float value = 0;
     for (size_t i = 0; i < orders_.size();) {
         TownOrder& o = orders_[i];
         if (!o.accepted || o.town != town || left <= 0) { ++i; continue; }
-        const int k = static_cast<int>(o.good), n = take_from_stores(o.good, std::min(left, o.amount - o.done));
+        const int k = static_cast<int>(o.good), n = hold_sell(from, o.good, std::min(left, o.amount - o.done));
         o.done += n;
         left -= n;
         sold_[k] += n;
@@ -122,7 +122,7 @@ std::pair<int, float> Settlement::deliver_orders(int capacity, const TownLink* l
 bool Settlement::order_waiting(const TownLink& l) const {
     for (const TownOrder& o : orders_)
         if (o.accepted && o.town == l.town &&
-            stock_in_stores(o.good) >= std::min(p_.market_min_goods, o.amount - o.done)) return true;
+            cargo_out_free(cargo_place(false), o.good) >= std::min(p_.market_min_goods, o.amount - o.done)) return true;   // M73
     return false;
 }
 

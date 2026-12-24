@@ -20,12 +20,17 @@ func _initialize() -> void:
 		var ranks := {}   # v1.07: året bygda nådde hvert trinn
 		for v in o.villages:
 			rows[v["town"]] = [v["settlement"].get_alive_count()]
-		var sold := 0
+		var freight := 0   # M73: tida brukt på last til og fra bua og kaia, av alt arbeid (JobKind 36 og 37)
+		var work := 0
 		var t0 := Time.get_ticks_msec()
 		for y in int(arg["years"]):
 			for k in 36:
 				o.step(24000 / 36)
 				o.exchange([])
+				for v in o.villages:
+					for j in v["settlement"].get_job_kinds():
+						work += int(not j in [0, 8, 9, 24])
+						freight += int(j in [36, 37])
 			for v in o.villages:
 				rows[v["town"]].append(v["settlement"].get_alive_count())
 				var reached: Array = ranks.get_or_add(v["town"], [])
@@ -48,6 +53,7 @@ func _initialize() -> void:
 				_stats(s, tr, ov)
 		print("varer flyttet mellom bygdene: ", o.moved)
 		print("handlet innen år 5: %d" % early)
+		print("frakt til og fra handelsstedet: %.1f %% av arbeidstida" % (100.0 * freight / maxi(1, work)))
 		print("seed %s: %d ms for %s år; statisk minne %.0f MB" % [sd, Time.get_ticks_msec() - t0, arg["years"], OS.get_static_memory_usage() / 1e6])
 	print("%d av %d bygder lever" % [alive, total])
 	quit()

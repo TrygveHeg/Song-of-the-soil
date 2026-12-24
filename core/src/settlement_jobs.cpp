@@ -142,6 +142,13 @@ void Settlement::release_job(Agent& a) {
             buildings_[j.building].stock_reserved_out[gi(j.good)] -= j.amount;
             buildings_[j.dest_building].stock_reserved_in -= j.amount * goods_[gi(j.good)].weight;
             break;
+        case JobKind::CargoIn:       // M73
+        case JobKind::CargoOut:
+            release_cargo(j);
+            break;
+        case JobKind::Market:        // M73: lasset blir stående der den reisende er
+            if (j.stage >= 1) abandon_trip(static_cast<int>(&a - agents_.data()));
+            break;
         case JobKind::HangFish:      // M48
         case JobKind::TakeDownFish:
             release_fish_rack(j);
@@ -310,6 +317,14 @@ void Settlement::job_failed(int id) {
         case JobKind::Repair:
         case JobKind::FetchManure:   // M25
         case JobKind::FetchToMill:    // M26
+        case JobKind::CargoIn:        // M73
+        case JobKind::CargoOut:
+            if (j.building < 0) {
+                unreachable_tiles_[j.target] = tick_ + p_.unreachable_ticks;
+                break;
+            }
+            mark_unreachable(j.stage == 0 ? j.building : j.dest_building);
+            break;
         case JobKind::Restock:
         case JobKind::Install:        // M42
         case JobKind::HangFish:       // M48
@@ -650,10 +665,12 @@ bool Settlement::job_clear(int id) {
 // M24 «Varer til lager»: ved fra vedskjul, stein, fisk, ost og stokker på bakken
 bool Settlement::job_haul(int id) {
     Agent& a = agents_[id];
+    if (food_short() && job_cargo_in(id, true)) return true;   // M73: mat inn går foran annen frakt når den er knapp
     // Ved fra vedskjulets stakk til lager, stein fra steinbruddet (M8)
     if (job_from_shed(id)) return true;
     if (job_from_stack(id)) return true;
     if (job_from_barn(id)) return true;
+    if (job_cargo_in(id, false) || job_cargo_out(id)) return true;   // M73: lasten ved bua og kaia
     // 4. Stokker på bakken hvor som helst → nærmeste lager med plass
     if (nearest_store(a.x, a.y, Good::Timber, goods_[gi(Good::Timber)].weight, false) >= 0) {
         int best = -1;
@@ -724,7 +741,8 @@ bool Settlement::try_work(int id, WorkKind w) {
         case WorkKind::Firewood: return season != Season::Spring && season != Season::Summer && ok(job_firewood_house(id));
         case WorkKind::Field: return ok(job_from_field(id));
         case WorkKind::Hay: return season != Season::Winter && ok(job_from_rack(id));
-        case WorkKind::Supply: return ok(job_market(id)) || ok(job_supply(id));   // M62: turen til tettstedet
+        case WorkKind::Supply: return ok(job_market(id)) || (cargo_due() && (ok(job_cargo_out(id)) || ok(job_cargo_in(id, false)))) ||   // M62: turen til tettstedet; M73: varene til og fra bua når det haster
+                                      ok(job_supply(id));
         case WorkKind::Build: return ok(job_build(id)) || ok(job_install(id)) || ok(job_refit(id)) || ok(job_road(id));   // M42: glass og ovn; v0.86: ombygging
         case WorkKind::Repair: return ok(job_repair(id));
         case WorkKind::Clear: return ok(job_clear(id));
@@ -802,6 +820,10 @@ void Settlement::arrive(int id) {
         }
         case JobKind::FightFire:   // M47
             arrive_fire(id);
+            return;
+        case JobKind::CargoIn:     // M73
+        case JobKind::CargoOut:
+            arrive_cargo(id);
             return;
         case JobKind::DropLogs:    // M56
             arrive_drop_logs(id);

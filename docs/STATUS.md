@@ -324,6 +324,15 @@ Sist oppdatert: 9. desember 2026. Samme innhold ligger i prosjektet som `status/
 | 7 | 8 av 8 | 470 / 671 / 717 / 673 / 653 | 9 / 48 | 59 461 | 8 | 8 av 8 |
 | 2026 | 8 av 8 | 502 / 707 / 731 / 625 / 665 | 6 / 37 | 51 555 | 8 | 8 av 8 |
 
+## M73 fase A: last ved bua og kaia (24. desember 2026)
+- Det som kjøpes og selges, ligger ved handelsbua, kaia eller naustet og bæres til og fra lagrene (`settlement_cargo.cpp`). Handelen over
+  land gjøres i tettstedet med det den reisende har med. Byggvinduet viser hva som ligger der. Lagringsformat 66.
+- **Styreren:** velger ikke lenger en annen bygd for varer han ikke har råd til (100 av 138 slike turer gikk tomme), og legger mer åker
+  når maten rekker kort.
+- **Målt over 35 år** (samme sjekk som under), mot fase 0: 24 av 24 lever, 1950 folk (1976), sult 61 (75), kulde 159 (130), inntekt
+  133 072 (148 118), 18 markedsbygder (23), alle handlet innen år 5. Frakten tar 1,4–2,5 % av arbeidstida. Handelen gir altså litt mindre
+  og bygdene når siste trinn noe seinere. Uten den ekstra åkeren var tallene 145 771 og 20, men da sultet 59 i hjel i én bygd.
+
 ## M73 fase 0: snødybde etter nedbør (24. desember 2026)
 - Snøen har to tall: vannet i den (`swe_`, mm) og dybden. Nedbøren regnes i millimeter. Lagringsformat 65.
 - `snow_check.gd` måler snøen per region. Flatbygdene og nordkysten stemmer med tabellen i `docs/SPEK-M73-M77.md` (største dybde 137 og

@@ -243,6 +243,9 @@ struct Building {
     int fire_water = -1;    // M47: ruta folk henter vann ved (-1 = ikke vann i nærheten: granbar)
     int rack_fish = 0;      // M48: fisk på hjellen
     float rack_dry = 0;     // M48: tørkedager (snitt for fisken som henger)
+    // M73: last ved handelsbua, kaia og naustet, utenfor stock: kommet, men ikke båret bort / skal ut
+    Goods cargo_in{}, cargo_out{};
+    Goods cargo_in_reserved{}, cargo_out_reserved{}, cargo_coming{};   // på vei bort / tilbake / hit (avledet, regnes om ved lasting)
     int rack_in = 0, rack_out = 0;   // M48: fisk på vei opp / reservert til nedtaking (avledet, regnes om ved lasting)
     int mill_extra_stock = 0, mill_extra_reserved = 0;   // M49: kull inne i blesterovnen (og på vei)
     int kiln_left = 0;              // M49: tick igjen av en avbrutt brenning i mila

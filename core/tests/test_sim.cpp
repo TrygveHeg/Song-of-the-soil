@@ -7866,12 +7866,16 @@ static void test_trade() {
     const int post = make_done(s, "handelsbu", 6, 50, 0);
     CHECK(post >= 0 && s.trade_post() == post);
     const int64_t grain0 = s.stock_in_stores(Good::Grain);
+    s.merchant_visit();   // M73: ingenting er båret til bua ennå, så ingenting er solgt
+    CHECK(s.stock_in_stores(Good::Grain) == grain0 && s.trade_credit() == 0.f && s.trade_visits() == 1);
+    s.debug_add_cargo(post, Good::Grain, 120, true);
     s.merchant_visit();
     // 120 korn solgt for 0,4 = 48 tilgode; jern koster 12,8 → 3 jern
-    CHECK(s.stock_in_stores(Good::Grain) == grain0 - 120);
-    CHECK(s.stock_in_stores(Good::Iron) == 3);
+    CHECK(s.stock_in_stores(Good::Grain) == grain0 && s.buildings()[post].cargo_out[gi(Good::Grain)] == 0);
+    CHECK(s.stock_in_stores(Good::Iron) == 0 && s.buildings()[post].cargo_in[gi(Good::Iron)] == 3);   // M73: ligger ved bua
+    CHECK(!s.demolish_block_reason(post).empty());
     CHECK(std::abs(s.trade_credit() - (48.f - 3 * 12.8f)) < 1e-3f);
-    CHECK(s.trade_relation() > 0.f && s.trade_visits() == 1 && s.books_ok());
+    CHECK(s.trade_relation() > 0.f && s.trade_visits() == 2 && s.books_ok());
     // v0.99: statistikken – solgt, kjøpt, penger inn og ut; kjøpt jern er ikke laget i bygda
     CHECK(s.trade_sold(Good::Grain) == 120 && s.trade_bought(Good::Iron) == 3 && s.trade_bought(Good::Grain) == 0);
     CHECK(std::abs(s.trade_income() - 48.f) < 1e-3f && std::abs(s.trade_spent() - 3 * 12.8f) < 1e-3f);
@@ -7977,15 +7981,18 @@ static void test_home() {
         CHECK(!s.house_smoky(s.people()[resident].household));
     }
     // Penger: salg gir daler, bestilte hester kommer med kjøpmannen når pengene rekker
-    CHECK(make_done(s, "handelsbu", 6, 50, 0) >= 0);
+    const int shop = make_done(s, "handelsbu", 6, 50, 0);
+    CHECK(shop >= 0);
     const int stall = make_done(s, "stall", 86, 92, 0);
     CHECK(stall >= 0);
     s.command_set_trade(gi(Good::Grain), kTradeSell, 0);
     s.command_set_horse_order(2);
     s.step();
     CHECK(s.horse_order() == 2 && std::abs(s.horse_buy_price() - 80.f) < 1e-3f);
+    s.debug_add_cargo(shop, Good::Grain, 120, true);   // M73: varene må ligge ved bua
     s.merchant_visit();   // 48 daler: for lite
     CHECK(s.animals_total(Animal::Horse) == 0 && s.horse_order() == 2);
+    s.debug_add_cargo(shop, Good::Grain, 120, true);
     s.merchant_visit();   // 96 daler: én hest
     CHECK(s.animals_total(Animal::Horse) == 1 && s.horse_order() == 1 && s.trade_credit() < 80.f);
     bool came = false;
@@ -10970,6 +10977,93 @@ static void test_m62_market() {
     CHECK(s.market_capacity() == p.market_foot + p.market_cart + p.market_pack);
 }
 
+// M73 fase A: en vare finnes ett sted, og flyttes bare når noen bærer den
+static void test_cargo() {
+    PeopleData d = test_people_data();
+    const auto vp = share(fish_valley());
+    SettlementParams p = calm_params(10);
+    p.start_goods = {60, 40, 900};
+    const int grain = gi(Good::Grain), iron = gi(Good::Iron);
+    Settlement s(vp, d, default_building_types(), 5, p);
+    CHECK(s.start(80, 80));
+    const int post = make_done(s, "handelsbu", 6, 50, 0);
+    CHECK(post >= 0);
+    if (post < 0) return;
+    s.command_set_trade(grain, kTradeSell, 400);
+    s.command_set_trade(iron, kTradeBuy, 3);
+    bool books = true, room = true, compared = false, landed = false, carried = false;
+    auto step = [&](Settlement& q) {
+        q.step();
+        books = books && q.books_ok();
+        room = room && q.load_sum(q.buildings()[post].cargo_out) <= q.cargo_room(q.buildings()[post]);
+    };
+    int sold = 0;
+    for (int t = 0; t < 66 * 200; ++t) {
+        step(s);
+        const Building& b = s.buildings()[post];
+        if (s.day_of_year() < 45) CHECK(b.cargo_out[grain] == 0);   // skipet er langt unna: ingen bærer ennå
+        for (const Event& e : s.take_events()) {
+            if (e.kind != EventKind::MerchantCame) continue;
+            sold += e.a;
+            if (e.b > 0 && !landed) {
+                landed = true;   // jernet ligger ved bua, ikke på lager
+                CHECK(b.cargo_in[iron] == e.b && s.stock_in_stores(Good::Iron) == 0);
+            }
+        }
+        carried = carried || (landed && s.stock_in_stores(Good::Iron) > 0);
+        if (!compared && b.cargo_out[grain] > 0 && b.cargo_coming[grain] > 0) {   // lagring midt i bæringen
+            compared = true;
+            const auto bytes = s.save();
+            std::string err;
+            auto l = Settlement::load(vp, d, default_building_types(), p, bytes.data(), bytes.size(), &err);
+            CHECK(l != nullptr && l->state_hash() == s.state_hash());
+            if (l) {
+                for (int q = 0; q < 300; ++q) { step(s); step(*l); }
+                CHECK(l->state_hash() == s.state_hash());
+            }
+        }
+    }
+    std::printf("last: %d korn solgt, %d ved bua, jern på lager %d\n", sold, s.buildings()[post].cargo_out[grain],
+                static_cast<int>(s.stock_in_stores(Good::Iron)));
+    CHECK(books && room && compared && landed && carried && sold > 100 && s.stock_in_stores(Good::Iron) >= 2);   // verktøyet sliter på jernet
+    // Skal ikke selges likevel: varene bæres tilbake
+    s.debug_add_cargo(post, Good::Grain, 30, true);
+    s.command_set_trade(grain, kTradeOff, 0);
+    for (int t = 0; t < 66 * 20; ++t) step(s);
+    CHECK(s.buildings()[post].cargo_out[grain] == 0 && books && s.demolish_block_reason(post).empty());
+    // Bua faller sammen: lasten til nærmeste lager, og alt stemmer
+    s.debug_add_cargo(post, Good::Iron, 4, false);
+    const int64_t iron0 = s.stock_in_stores(Good::Iron);
+    s.collapse(post);
+    CHECK(s.books_ok() && s.cargo_total(Good::Iron) == 0 && s.stock_in_stores(Good::Iron) == iron0 + 4);
+}
+
+// M73: dør den reisende i dalen, står lasset igjen til noen henter det
+static void test_dropped_load() {
+    PeopleData d = test_people_data();
+    const auto vp = share(market_valley());
+    SettlementParams p = calm_params(10);
+    p.start_goods = {60, 40, 900};
+    Settlement s(vp, d, default_building_types(), 5, p);
+    CHECK(s.start(80, 80));
+    for (int x = 85; x < 160; ++x) s.debug_set_track(x, 95, kTrackRoad);
+    CHECK(make_done(s, "handelsbu", 90, 96, 0) >= 0);
+    s.command_set_trade(gi(Good::Grain), kTradeSell, 400);
+    bool dropped = false, books = true;
+    for (int t = 0; t < 66 * 40 && !dropped; ++t) {
+        s.step();
+        const int who = s.market_traveller();
+        if (who < 0 || s.agents()[who].job.stage != 1 || s.agents()[who].x < 110) continue;
+        CHECK(s.trips().size() == 1 && s.trips()[0].load[gi(Good::Grain)] == p.market_foot);
+        s.kill(who, DeathCause::OldAge);
+        CHECK(s.trips().empty() && s.dropped().size() == 1 && s.books_ok());
+        dropped = true;
+    }
+    s.command_set_trade(gi(Good::Grain), kTradeOff, 0);
+    for (int t = 0; t < 66 * 20; ++t) { s.step(); books = books && s.books_ok(); }
+    CHECK(dropped && books && s.dropped().empty());
+}
+
 // M70: kaia går fra stranda og ut i havet; med den kommer skipet oftere og tar mer, og folk kan gå på den
 static void test_quay() {
     Valley v = make_test_valley(160, 160);
@@ -11101,7 +11195,7 @@ static void test_orders_and_ranks() {
     CHECK(s.offer_order());
     s.command_answer_order(s.orders()[0].id, true);
     s.step();
-    s.command_demolish(post);
+    s.collapse(post);   // M73: rives kan den ikke mens varene venter der
     const float before = s.trade_relation();
     bool failed = false;
     for (int t = 0; t < 66 * 330 && !failed; ++t) {
@@ -11654,6 +11748,8 @@ int main() {
     test_m60_tracks();
     test_m61_roads();
     test_m62_market();
+    test_cargo();
+    test_dropped_load();
     test_m62_towns();
     test_m65_smithy();
     test_m65_fetch();

@@ -716,6 +716,7 @@ int64_t Settlement::goods_in_world(Good g) const {
         if (b.type >= 0 && g == (types_[b.type].hay_rack ? Good::Grass : Good::Hay)) n += b.hay;   // M9: fjøs, M10: gras på hesje
         if (b.type >= 0 && g == types_[b.type].stack_good()) n += b.cheese_stack;   // M31: ull i sauefjøset
     }
+    n += cargo_total(g);   // M73: ved bua og kaia, på reise og i lass som står igjen
     if (g == Good::Timber) {
         for (auto& [i, c] : ground_) n += c;
         for (const FloatGroup& f : floating_) n += f.count;   // M56: i elva
@@ -1394,6 +1395,8 @@ uint64_t Settlement::state_hash() const {
     mix(&wetness_, sizeof wetness_);
     mix(&snow_cm_, sizeof snow_cm_);   // v0.56
     mix(&swe_, sizeof swe_);           // M73
+    for (const Trip& t : trips_) { mix(&t.id, sizeof t.id); mix(&t.town, sizeof t.town); mix(t.load.data(), sizeof t.load); }
+    for (const Dropped& d : dropped_) { mix(&d.tile, sizeof d.tile); mix(d.load.data(), sizeof d.load); }
     for (const Agent& a : agents_) {
         mix(&a.x, sizeof a.x);
         mix(&a.y, sizeof a.y);
@@ -1468,6 +1471,7 @@ uint64_t Settlement::state_hash() const {
         mix(&b.condition, sizeof b.condition);   // M11
         mix(&b.fire, sizeof b.fire); mix(&b.fire_ticks, sizeof b.fire_ticks);   // M47
         mix(&b.rack_fish, sizeof b.rack_fish); mix(&b.rack_dry, sizeof b.rack_dry);   // M48
+        mix(b.cargo_in.data(), sizeof b.cargo_in); mix(b.cargo_out.data(), sizeof b.cargo_out);   // M73
         mix(&b.mill_extra_stock, sizeof b.mill_extra_stock); mix(&b.kiln_left, sizeof b.kiln_left);   // M49
         mix(&b.kiln_idle_from, sizeof b.kiln_idle_from); mix(&b.tar, sizeof b.tar);
         { const uint8_t bt = b.boat_tarred ? 1 : 0; mix(&bt, 1); }

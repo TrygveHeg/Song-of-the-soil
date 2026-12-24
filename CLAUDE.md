@@ -46,7 +46,7 @@ core/          Ren C++17, ingen Godot-avhengighet. All simulering og kartgenerer
                  settlement_ending.cpp (slutten, ettermælet og katastrofen, M59),
                  towns.cpp (tettsteder, landeveier og skipsleder på kontinentet, M62), settlement_roads.cpp (stier, veier, kløv og vogn, M60–M61),
                  settlement_orders.cpp (oppdrag, trinn, gjestgiveri og høstmarked, M66–M67),
-                 settlement_market.cpp (handelsturer over land, M62), settlement_steward.cpp (bygdestyreren og handelen mellom bygder, M63)
+                 settlement_market.cpp (handelsturer over land, M62), settlement_cargo.cpp (last ved bu, kai og naust, M73), settlement_steward.cpp (bygdestyreren og handelen mellom bygder, M63)
   tools/         mapgen_cli.cpp – genererer kart fra kommandolinjen og skriver PPM-bilder
   tests/         test_core.cpp (kart) og test_sim.cpp (M3–M18) – enkle tester uten rammeverk (ctest)
 extension/     GDExtension: tynt lag mellom core og Godot
@@ -223,7 +223,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M70 (kai): ferdig – dampskipet legger til ved kaia, kommer oftere og tar mer; styreren bygger smie, gjestgiveri og kai (v1.07).
 - M71 (ånden): ferdig – en ånd i svart røyk stiger opp fra den som dør, og kameraet glir dit; bare Godot-laget (v1.08).
 - Fase 0 i `docs/SPEK-M72.md` (tre feil): ferdig – slekt kjennes igjen i datterbygder, skipet tar all mat, trassige virker. Balansen på v1.08 er målt (`docs/STATUS.md`).
-- M73 fase 0 (snødybde etter nedbør): ferdig. Fase A–E gjenstår.
+- M73 fase 0 (snødybde etter nedbør) og fase A (last ved bua og kaia): ferdig. Fase B–E gjenstår.
 - **Neste (planlagt, i denne rekkefølgen):** M73 frakt, snødybde og slede (`docs/SPEK-M73-M77.md`),
   M72 slekt og nabohjelp, M74 jord, M75 vennskap, M76 saker på tinget, M77 slektens vei videre.
 - Status for kartarbeidet: `docs/STATUS.md`.
@@ -770,6 +770,13 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   all mat (`test_ship_food`). Trassig: `heeds_high(id)` og ingen `sad_skip`. Lagringsformat 64.
   M73 fase 0: `swe_` (snøens vann i mm, lagres, hashes) ved siden av `snow_cm_`; `precip_mm()` (fast hash per dag, ingen RNG), `snow_day(mm)`
   (snøfall, regn, smelting, setning), `new_snow_cm()`. Extension: `get_weather()` har `precip_mm`, `new_snow_cm`. Lagringsformat 65. Sammendrag av styrersjekken: `python tools/balance_sum.py <logger>`.
+  M73 fase A: `settlement_cargo.cpp` – `Building::cargo_in/cargo_out` (kommet / skal ut; lagres, hashes) ved bygg med `trade`, `quay` eller `boat`
+  (`cargo_site`), utenfor `stock`: `stock_in_stores`/`take_from_stores` ser dem ikke, `goods_in_world` gjør. Plass i `load_of(g)`
+  (`GoodType::load`, ellers `weight`), `cargo_room`. `cargo_place(sjø)` = byggene på handelsstedet. `JobKind::CargoIn/CargoOut` (36–37),
+  `cargo_due()` flytter dem fra `Haul` til `Supply`. All handel går gjennom `Hold` (lasten ved bua, eller `Trip::load` på reisen):
+  `hold_free/hold_sell/hold_land` – bruk aldri `take_from_stores`/`store_direct` til handel. `trips_`, `dropped_` (lass på bakken).
+  «Har bygda nok av varen?» = `stock_in_stores` + `goods_coming(g)`; «hva har den til overs?» = + `cargo_out_total(g)`. Hendelse 77 `CargoLanded`.
+  Tester: `debug_add_cargo(bygg, vare, n, ut)`. Extension: bygg `cargo_in/cargo_out/cargo_room/cargo_free`; `InfoText.cargo_lines`. Lagringsformat 66.
   Alle tester: `sh tools/test_all.sh [--quick] [--no-build]` (kjernen, 26 Godot-tester, balansesjekken; exit 1 ved feil).
   Balansebot: `--save=<mappe>` (lagring per bygd, `<seed>_<sted>.bin`), `--trace=<år>` (tall hver 20. dag), `--campstore=1`.
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller

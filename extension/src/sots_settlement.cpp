@@ -1204,6 +1204,7 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
                 k.weight = read_int(g, "weight", k.weight);
                 k.carry = read_int(g, "carry", k.carry);
                 k.value = static_cast<float>(static_cast<double>(g.get("value", k.value)));   // M39
+                k.load = read_int(g, "load", k.load);   // M73
                 known = true;
             }
         ERR_FAIL_COND_V_MSG(!known, false, "SotsSettlement: ukjent vare i goods.json");
@@ -1422,7 +1423,8 @@ Dictionary SotsSettlement::get_life(int id) const {
         "Loads of grain moved to the granary", "Window panes and stoves fitted",
         "Times fought a fire", "Loads of fish hung on the drying rack", "Loads of stockfish taken down",   // M47, M48
         "Logs put in the river",   // M56
-        "Road tiles built", "Trade trips to town"};   // M61, M62
+        "Road tiles built", "Trade trips to town",   // M61, M62
+        "Loads carried from the trading post", "Loads carried to the trading post"};   // M73
     static_assert(sizeof(kWork) / sizeof(kWork[0]) == sots::kJobKindCount, "ett navn per JobKind");
     Array work;
     for (int k = 1; k < sots::kJobKindCount; ++k) {
@@ -1808,6 +1810,16 @@ String SotsSettlement::task_text(int id) const {
                                       building_label(j.dest_building)
                                 : String::utf8(j.good == sots::Good::Glass ? "fitting glass in " : "fitting a stove in ") +
                                       building_label(j.dest_building);
+        case sots::JobKind::CargoIn: {   // M73
+            const String g = good_name(static_cast<int>(j.good)).to_lower();
+            return j.building >= 0 ? String::utf8("fetching ") + g + String::utf8(" at ") + building_label(j.building)
+                                   : String::utf8("fetching ") + g + String::utf8(" that was left behind");
+        }
+        case sots::JobKind::CargoOut: {
+            const String g = good_name(static_cast<int>(j.good)).to_lower();
+            return (j.stage == 0 ? String::utf8("fetching ") : String::utf8("carrying ")) + g +
+                   (j.stage == 0 ? String::utf8(" for ") : String::utf8(" to ")) + building_label(j.dest_building);
+        }
         case sots::JobKind::Restock:   // spilletest: korn til kornlåven
             return String::utf8("fetching ") + good_name(static_cast<int>(j.good)).to_lower() + " for " +
                    building_label(j.dest_building);
@@ -2154,6 +2166,17 @@ Array SotsSettlement::get_buildings() const {
             d["quay"] = true;
             d["berth"] = Vector2(berth.x, berth.y);
             d["berth_out"] = kOut[berth.side & 3];
+        }
+        if (sim_->cargo_site(b)) {   // M73: lasten som venter, og plassen
+            Dictionary in, out_goods;
+            for (int g = 0; g < sots::kGoodCount; ++g) {
+                if (b.cargo_in[g] > 0) in[kGoodKeys[g]] = b.cargo_in[g];
+                if (b.cargo_out[g] > 0) out_goods[kGoodKeys[g]] = b.cargo_out[g];
+            }
+            d["cargo_in"] = in;
+            d["cargo_out"] = out_goods;
+            d["cargo_room"] = sim_->cargo_room(b);
+            d["cargo_free"] = sim_->cargo_free(b);
         }
         d["fishery"] = t.fishery;   // M14
         d["explorer"] = t.explorer;   // M22
@@ -2516,6 +2539,10 @@ Array SotsSettlement::take_events() {
                 break;
             case sots::EventKind::RankReached:   // M67
                 text = String::utf8("The settlement has grown: it is now a ") + String(sots::rank_name(e.a)).to_lower();
+                break;
+            case sots::EventKind::CargoLanded:   // M73
+                text = String::num_int64(e.b) + String::utf8(e.b == 1 ? " item was put ashore at " : " goods were put ashore at ") +
+                       building_label(e.a) + String::utf8(" and must be carried to a store");
                 break;
             case sots::EventKind::FairHeld:
                 text = e.a > 0 ? String::utf8("The autumn fair: %d goods sold for %d coins") % Array::make(e.a, e.b)

@@ -62,8 +62,11 @@ enum class JobKind : uint8_t { None, Deliver, PickupGround, Fell, HaulToSite, Bu
                                DropLogs /* M56: building = hogsten, dest_building = elveruta */,
                                BuildRoad /* M61: target = ruta */,
                                Market /* M62: building = handelsbua, amount = plass til varer, dest_building = solgt;
-                                         stage 0 til bua, 1 til dalkanten, 2 borte, 3 hjem */ };
-inline constexpr int kJobKindCount = static_cast<int>(JobKind::Market) + 1;
+                                         stage 0 til bua, 1 til dalkanten, 2 borte, 3 hjem */,
+                               CargoIn /* M73: building = bua/kaia (-1 = lasset ved target), dest_building = lager; team = CargoWay */,
+                               CargoOut /* M73: building = lager, dest_building = bua/kaia; stage 0 hent, 1 bær */ };
+inline constexpr int kJobKindCount = static_cast<int>(JobKind::CargoOut) + 1;
+enum CargoWay : uint8_t { kCargoLanded = 1 /* fra cargo_in */, kCargoBack = 2 /* skal ikke selges likevel: fra cargo_out */ };
 // M61: hva bæreren har med seg, og hva ruta er
 enum Vehicle : uint8_t { kVehicleNone = 0, kVehiclePack = 1 /* hest med kløvsal */, kVehicleCart = 2 /* hest og vogn */ };
 enum Track : uint8_t { kTrackNone = 0, kTrackTrodden = 1 /* tråkk */, kTrackPath = 2 /* sti */, kTrackRoad = 3 /* vei */ };
@@ -121,6 +124,15 @@ enum StewardProfile : uint8_t { kProfileFarming = 0, kProfileFishing = 1, kProfi
 const char* steward_profile_name(int p);
 std::vector<std::pair<int, int>> village_origins(const Valley& v);   // steder å grunnlegge en bygd, best først
 // v1.06: et tettsted ber om en vare (settlement_orders.cpp)
+struct Trip {   // M73: handelsturen til et tettsted; varene hører til reisen, ikke bygda
+    int32_t id = -1, town = -1;   // den reisende og stedet
+    Goods load{};
+    int32_t sold = 0, bought = 0;
+};
+struct Dropped {   // M73: et lass som står igjen ute i dalen
+    int32_t tile = -1;
+    Goods load{}, reserved{};     // reserved er avledet
+};
 struct TownOrder {
     int32_t id = 0, town = -1;
     bool sea = false, accepted = false;
@@ -329,7 +341,8 @@ enum class EventKind : uint8_t { Death = 0, FrostLoss = 1, NoFirewood = 2, NewSe
                                  RemainsFound = 71 /* v1.05: a = den savnede, b = finneren */,
                                  OrderOffered = 72 /* v1.06: a = tettsted, b = vare */, OrderDone = 73 /* b = mynter */,
                                  OrderFailed = 74 /* b = vare */, RankReached = 75 /* a = SettlementRank */,
-                                 FairHeld = 76 /* a = solgt, b = mynter */ };
+                                 FairHeld = 76 /* a = solgt, b = mynter */,
+                                 CargoLanded = 77 /* M73: a = bygg, b = antall varer */ };
 
 // M39: handel per vare
 inline constexpr int kTradeOff = 0, kTradeSell = 1, kTradeBuy = 2;
@@ -567,6 +580,12 @@ struct SettlementParams {
     int cart_reach = 5;                     // veien må gå så nær der det hentes og leveres
     float cart_wear = 0.004f, pack_wear = 0.002f;   // slitasje per redskap i bruk og dag
     // M62: handel over land med tettstedene
+    int cargo_room = 160, cargo_room_quay = 400;   // M73: plass til last ved bua og naustet / kaia (i load)
+    int cargo_near = 40;                           // kai og bu innen dette er samme handelssted
+    int cargo_food_days = 30;                      // rekker maten kortere, bæres mat inn først og aldri ut
+    int cargo_lead_days = 40;                      // så lenge før skipet begynner bæringen til kaia
+    int cargo_due_days = 10;                       // skipet er så nær: varene bæres til kaia foran annen bæring
+    int cargo_wait_days = 6;                       // en handelstur venter så lenge på at varene er båret til bua
     int market_every_days = 12, market_min_goods = 8;
     int market_horses = 3, market_foot = 10, market_pack = 25, market_cart = 80;   // plass til varer
     float market_days_base = 4.f, market_days_per_km = 0.35f;   // borte så lenge (etter kostnaden til stedet)
@@ -921,6 +940,20 @@ public:
     int market_exit_tile(bool usual = false) const;                      // der turen forlater dalen
     bool market_road(bool usual = false) const;                          // sammenhengende vei fra bua til dalkanten
     int market_capacity(int* carts = nullptr, int* packs = nullptr) const;
+    int market_capacity_full() const;   // M73: med alle hestene hjemme
+    // M73: lasten (settlement_cargo.cpp)
+    bool cargo_site(const Building& b) const;
+    int cargo_room(const Building& b) const;
+    int cargo_free(const Building& b) const;      // ledig plass i load
+    int load_of(Good g) const;
+    int load_sum(const Goods& goods) const;
+    std::vector<int> cargo_place(bool sea) const;
+    int64_t cargo_total(Good g) const;            // i lasten, på reise og i lass som står igjen
+    int64_t cargo_out_total(Good g) const;        // ligger klar til salg ved alle handelsstedene
+    int64_t goods_coming(Good g) const;           // kjøpt, men ikke på lager ennå
+    const std::vector<Trip>& trips() const { return trips_; }
+    const std::vector<Dropped>& dropped() const { return dropped_; }
+    void debug_add_cargo(int building, Good g, int n, bool out);   // for tester (føres som produsert)
     int market_days() const;
     int next_market_day() const { return market_next_; }   // dagnummer
     bool on_market_trip(int id) const;                 // har niste og klær for hele turen
@@ -1426,8 +1459,35 @@ private:
     void label_roads() const;
     void vehicle_day();
     void shoe_day();                                  // M65
-    std::pair<int, float> sell_surplus(int capacity, const TownLink* l);   // antall og verdi
-    std::pair<int, float> buy_wanted(int capacity, const Building& post, const TownLink* l);
+    // M73: hvor varene som selges tas fra, og de kjøpte legges: lasten ved handelsstedet, eller lasset på reisen
+    struct Hold { std::vector<int> place; Trip* trip = nullptr; };
+    int hold_free(const Hold& h, Good g) const;
+    int hold_sell(const Hold& h, Good g, int n);   // føres som brukt
+    int hold_land(const Hold& h, Good g, int n);   // føres som produsert; gir det det var plass til
+    std::pair<int, float> sell_surplus(int capacity, const TownLink* l, const Hold& from);   // antall og verdi
+    std::pair<int, float> buy_wanted(int capacity, const TownLink* l, const Hold& to);
+    std::vector<Trip> trips_;         // lagres, hashes
+    std::vector<Dropped> dropped_;    // lagres, hashes
+    int cargo_out_free(const std::vector<int>& place, Good g) const;
+    int cargo_take(const std::vector<int>& place, Good g, int n);
+    Goods cargo_target(bool sea, const std::vector<int>& place) const;
+    bool food_short() const;
+    bool job_cargo_in(int id, bool food_only);
+    bool job_cargo_out(int id);
+    bool cargo_due() const;   // en handelstur eller et skip er nær, eller noe er kommet: frakten går foran annen bæring
+    void arrive_cargo(int id);
+    void release_cargo(const Job& j);
+    void rebuild_cargo_reservations();
+    void spill_cargo(Building& b);
+    int dropped_at(int tile) const;
+    void drop_load(int tile, const Goods& load);
+    Trip* trip_of(int id);
+    const Trip* trip_of(int id) const;
+    void end_trip(int id);
+    void abandon_trip(int id);
+    const TownLink* link_of(int town, bool sea) const;
+    void load_trip(int id, const TownLink& l, int capacity);
+    void settle_trip(int id);
     void grow_relation(float value);
     void note_town(const TownLink* l);
     bool market_wanted() const;
@@ -1736,7 +1796,7 @@ private:
     Pcg32 order_rng_{0, kOrderSeq};
     void order_day();
     void answer_order(int id, bool accept);
-    std::pair<int, float> deliver_orders(int capacity, const TownLink* l);
+    std::pair<int, float> deliver_orders(int capacity, const TownLink* l, const Hold& from);
     bool order_waiting(const TownLink& l) const;
     void rank_day();
     void inn_day();

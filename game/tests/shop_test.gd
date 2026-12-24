@@ -119,6 +119,9 @@ func _run() -> void:
 			assert("\n".join(InfoText.mill_lines(b)).contains("Iron inside"))
 	for g in ["hesterive", "stalplog", "treskeverk", "hestesko"]:
 		s.debug_add_goods(GoodIndex(t, g), 2)
+	# M73: lasten i byggvinduet, på engelsk
+	var cargo := InfoText.cargo_lines({"cargo_in": {"ved": 3, "slamaskin": 1}, "cargo_out": {"korn": 40}, "cargo_room": 160, "cargo_free": 80})
+	assert(cargo.size() == 3 and cargo[0].contains("3 firewood, 1 mower") and cargo[1].contains("40 grain"))
 	view.refresh_buildings()
 	view.camera.position = Vector2(origin)
 	view.camera.zoom = Vector2(18, 18)

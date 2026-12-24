@@ -1538,6 +1538,7 @@ func _update_building_panel() -> void:
 		lines.append_array(InfoText.mill_lines(b))
 	if b.get("trade", false) and b["state"] == "ferdig":   # M39
 		lines.append(TradeWindow.head_text(settlement.get_trade(), int(settlement.get_calendar()["day"])))
+	lines.append_array(InfoText.cargo_lines(b))   # M73
 	if b.get("graveyard", false):   # M23
 		lines.append_array(InfoText.graveyard_lines(b))
 	if int(b.get("trees_left", -1)) >= 0:   # v0.94: skogen rundt hogsten

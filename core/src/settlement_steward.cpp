@@ -153,7 +153,9 @@ void Settlement::steward_plan() {
     const int prof = steward_profile_;
     const auto is = [&](int p) { return prof == p ? 1 : 0; };
     want.push_back({"tommerhogst", (pop > 30 ? 2 : 1) + shortage});
-    want.push_back({"aker", (pop + 24) / 25, 8, 8});
+    // Skrinn jord gir mindre enn folketallet tilsier: mer åker når maten rekker kort, også etter innhøstingen
+    const int lean = year < 1 ? 0 : food_days < 150 ? 2 : food_days < 300 ? 1 : 0;
+    want.push_back({"aker", (pop + 24) / 25 + lean, 8, 8});
     want.push_back({"vedskjul", 1 + pop / 45 + shortage});
     want.push_back({"tommerhus", 2});
     want.push_back({"slatteng", 1, 8, 8});
@@ -172,7 +174,7 @@ void Settlement::steward_plan() {
     want.push_back({"fiskebu", 1});
     want.push_back({"lager", stores_full ? std::max(2 + pop / 60, have["lager"] + 1) : 2 + pop / 60, 6, 6});
     want.push_back({"steinbrudd", 1});
-    want.push_back({"potetaker", 1 + pop / 80, 6, 6});
+    want.push_back({"potetaker", 1 + pop / 80 + lean, 6, 6});
     want.push_back({"stabbur", 1 + pop / 50, 3, 3});
     if (year >= 1) {
         want.push_back({"handelsbu", 1});   // v1.05: tidlig, så bygda kan kjøpe det den mangler
@@ -191,7 +193,7 @@ void Settlement::steward_plan() {
         want.push_back({"vevstue", 1});
         want.push_back({"naust", 1 + is(kProfileFishing)});
         want.push_back({"ulvegrav", 1});
-        want.push_back({"aker", (pop + 24) / 25 + is(kProfileFarming), 8, 8});
+        want.push_back({"aker", (pop + 24) / 25 + lean + is(kProfileFarming), 8, 8});
         want.push_back({"tommerhogst", (pop > 30 ? 2 : 1) + shortage + is(kProfileForestry)});
         if (is(kProfileLivestock)) { want.push_back({"geitefjos", 1}); want.push_back({"slatteng", 3, 8, 8}); want.push_back({"hesje", 9}); }
     }
@@ -400,9 +402,20 @@ void Settlement::steward_partner(const VillageMarket& m) {
             if (!o || !o->alive) continue;
             const auto last = town_visits_.find(l.town);
             if (last != town_visits_.end() && day_number() - last->second < p_.steward_village_days) continue;
-            int n = 0;   // varer som kan skifte eier
-            for (int k = 0; k < kGoodCount; ++k)
-                n += std::min(m.stock[k], o->demand[k]) + (trade_credit_ > 0 ? std::min(m.demand[k], o->stock[k]) : 0);
+            int n = 0;   // varer som kan skifte eier: det de vil ha, og det bygda har råd til å kjøpe for pengene
+            float money = trade_credit_;
+            for (int k = 0; k < kGoodCount; ++k) {
+                const int sell = std::min(m.stock[k], o->demand[k]);
+                n += sell;
+                money += sell * trade_sell_price(static_cast<Good>(k), &l);
+            }
+            for (int k = 0; k < kGoodCount; ++k) {
+                const float price = trade_buy_price(static_cast<Good>(k), &l);
+                const int buy = std::min({m.demand[k], o->stock[k], price > 0 ? static_cast<int>(money / price) : 0});
+                if (buy <= 0) continue;
+                n += buy;
+                money -= buy * price;
+            }
             if (n > best_n) { best_n = n; best = static_cast<int>(i); }
         }
         if (best < 0) best = trade_partner(sea, true);
@@ -421,7 +434,8 @@ void Settlement::steward_trade() {
         int mode = kTradeOff, level = trade_level_[k];
         if (m.stock[k] >= 10) {
             mode = kTradeSell;
-            level = static_cast<int>(std::max<int64_t>(0, stock_in_stores(g) - m.stock[k]));
+            // M73: det som alt er båret til bua, er en del av overskuddet
+            level = static_cast<int>(std::max<int64_t>(0, stock_in_stores(g) - std::max<int64_t>(0, m.stock[k] - cargo_out_total(g))));
         } else if (g == Good::Stove || g == Good::Glass) {
             mode = kTradeBuy;
             level = g == Good::Stove ? 1 : 6;
@@ -463,12 +477,12 @@ VillageMarket Settlement::market_state() const {
         if (m.demand[k] >= 8) m.wants |= 1u << k;
     };
     for (const auto& [g, per] : kKeep) {
-        const int64_t have = stock_in_stores(g), keep = static_cast<int64_t>(std::ceil(per * pop));
+        const int64_t have = stock_in_stores(g) + cargo_out_total(g), keep = static_cast<int64_t>(std::ceil(per * pop));
         put(g, have - keep * 3 / 2, keep - have);
     }
     const double days = food_days_now(), per_day = grain_per_day();
     for (Good g : kFoodGoods) {
-        const int64_t have = stock_in_stores(g);
+        const int64_t have = stock_in_stores(g) + cargo_out_total(g);
         const int64_t extra = days > 250 ? static_cast<int64_t>(have * (1.0 - 250.0 / days)) : 0;
         put(g, extra, days < 200 ? static_cast<int64_t>((200 - days) * per_day / 4) : 0);
     }

@@ -27,7 +27,23 @@ static func bar(v: float) -> String:
 
 
 # ---- Varer, dyr og ferdigheter ---------------------------------------------------------------------------
-const GOOD_NAMES := {"korn": "Grain", "mel": "Flour", "tommer": "Timber", "bord": "Planks", "myrmalm": "Bog ore", "jern": "Iron", "lin": "Flax", "klaer": "Clothes", "ull": "Wool", "skinn": "Hides", "glass": "Glass", "ovn": "Stove", "slamaskin": "Mower", "poteter": "Potatoes", "torrfisk": "Stockfish", "kull": "Charcoal", "tjaere": "Tar", "hund": "Herding dog", "vogn": "Carts", "klovsal": "Pack saddles", "hesterive": "Horse rake", "stalplog": "Steel plough", "treskeverk": "Threshing machine", "redskap": "Hand tools", "hestesko": "Horseshoes"}
+const GOOD_NAMES := {"korn": "Grain", "ved": "Firewood", "stein": "Stone", "hoy": "Hay", "ost": "Cheese", "gras": "Grass", "fisk": "Fish", "kjott": "Meat", "mel": "Flour", "tommer": "Timber", "bord": "Planks", "myrmalm": "Bog ore", "jern": "Iron", "lin": "Flax", "klaer": "Clothes", "ull": "Wool", "skinn": "Hides", "glass": "Glass", "ovn": "Stove", "slamaskin": "Mower", "poteter": "Potatoes", "torrfisk": "Stockfish", "kull": "Charcoal", "tjaere": "Tar", "hund": "Herding dog", "vogn": "Carts", "klovsal": "Pack saddles", "hesterive": "Horse rake", "stalplog": "Steel plough", "treskeverk": "Threshing machine", "redskap": "Hand tools", "hestesko": "Horseshoes"}
+
+## M73: lasten ved handelsbua, kaia og naustet: det som er kommet og må bæres til et lager, og det som skal ut
+static func cargo_lines(b: Dictionary) -> PackedStringArray:
+	var out := PackedStringArray()
+	if not b.has("cargo_in"):
+		return out
+	for part in [["cargo_in", "Waiting to be carried to a store"], ["cargo_out", "Ready to be shipped"]]:
+		var items := PackedStringArray()
+		for k in b[part[0]]:
+			items.append("%d %s" % [b[part[0]][k], String(GOOD_NAMES.get(k, k)).to_lower()])
+		if not items.is_empty():
+			out.append("%s: %s" % [part[1], ", ".join(items)])
+	if not out.is_empty():
+		out.append("Room for goods: %d of %d free" % [b["cargo_free"], b["cargo_room"]])
+	return out
+
 
 ## M35: dyreartene i fjøsene – entall, flertall og når de får unger
 const ANIMAL_ONE := {"ku": "cow", "sau": "sheep", "geit": "goat", "gris": "pig", "hest": "horse"}
