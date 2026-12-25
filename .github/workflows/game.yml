@@ -19,6 +19,7 @@ concurrency:
 env:
   GODOT_VERSION: 4.6.2-stable
   TEST_LOGS: ${{ github.workspace }}/testlogger
+  SCONS_CACHE: ${{ github.workspace }}/.scons_cache
 
 jobs:
   godot:
@@ -37,7 +38,7 @@ jobs:
           key: scons-${{ runner.os }}-${{ hashFiles('.gitmodules', 'extension/SConstruct') }}-${{ github.sha }}
           restore-keys: scons-${{ runner.os }}-${{ hashFiles('.gitmodules', 'extension/SConstruct') }}-
       - name: Bygg extension
-        run: cd extension && scons platform=linux target=template_debug cache_path="$GITHUB_WORKSPACE/.scons_cache" -j"$(nproc)"
+        run: cd extension && scons platform=linux target=template_debug -j"$(nproc)"
       - name: Hent Godot
         run: |
           curl -fsSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
