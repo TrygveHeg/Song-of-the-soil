@@ -519,6 +519,8 @@ bygd som er tatt over, kan gis ordre mens den gamle ikke kan.
 
 # Teknisk opprydding
 
+**Ferdig 25. desember 2026 (v1.14.1), alle tre punktene.** Se `docs/STATUS.md`.
+
 Tas mellom milepælene, ikke i samme commit som nytt spillinnhold.
 
 1. **CI for Godot-delen.** `core.yml` bygger og tester bare kjernen. Lag en jobb som bygger extension på Linux og kjører testene i

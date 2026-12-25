@@ -62,6 +62,19 @@ func _run() -> void:
 	var p := _make(view, "potetaker", o + Vector2i(12, 6))
 	var e := _make(view, "slatteng", o + Vector2i(0, 16))
 	assert(a >= 0 and p >= 0 and e >= 0)
+	# v1.14.1: modent korn uten folk gir varsel, og klikket går til åkeren. Enga teller ikke med
+	assert(not "nobody to harvest" in view.warnings_text())
+	s.debug_ripen(e)
+	assert(not "nobody to harvest" in view.warnings_text())
+	s.debug_ripen(a)
+	assert("give the field workers" in view.warnings_text(), view.warnings_text())
+	var ripe: Dictionary = s.get_buildings()[a]
+	assert(Vector2(ripe["x"] + 3.0, ripe["y"] + 3.0) in view.warning_targets)
+	await _shot("0_modent")
+	s.debug_ripen(p)
+	assert("give the 2 fields workers" in view.warnings_text())
+	for f in [a, p, e]:
+		s.debug_ripen(f, false)
 	view.select_building(e)
 	view.refresh_buildings()
 	assert(not view.crop_pick.visible)   # slåttenga har ingen vekst å velge

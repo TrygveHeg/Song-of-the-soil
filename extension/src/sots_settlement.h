@@ -213,6 +213,7 @@ public:
     void debug_set_track(int x, int y, int level);
     void set_crop(int id, const String& crop);              // M74: grain, potatoes, flax, fallow, rotate (kommando)
     void debug_set_soil(int id, float soil);
+    void debug_ripen(int id, bool on);   // v1.14.1: bare for tester
     Ref<Image> get_soil_image(float lo, float hi) const;    // M74: jorda på åkrene (RGBA, gjennomsiktig ellers); null uten åkrer
     void set_float_logs(int id, bool on);                   // M56: hogsten fløter tømmeret (kommando)
     Array get_floating() const;                             // M56: [Vector3i(x, y, stokker)] i elva

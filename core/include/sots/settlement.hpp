@@ -1436,7 +1436,7 @@ public:
     bool crop_ok(const Building& b, uint8_t crop) const;   // rekker veksten å bli moden her?
     void command_set_crop(int building, uint8_t plan);
     void debug_set_soil(int building, float s) { buildings_[building].soil = s; }   // bare for tester
-    void debug_ripen(int building) { for (FieldTile& f : buildings_[building].field) if (f != FieldTile::None) f = FieldTile::Ripe; }   // bare for tester
+    void debug_ripen(int building, bool on = true) { for (FieldTile& f : buildings_[building].field) if (f != FieldTile::None) f = on ? FieldTile::Ripe : FieldTile::Fallow; }   // bare for tester
     void debug_soil_year(int building, uint8_t crop, int harvested, int fertilized) {   // bare for tester: oppgjøret for ett år
         Building& b = buildings_[building];
         b.crop = crop; b.harvested = harvested; b.fertilized = fertilized;

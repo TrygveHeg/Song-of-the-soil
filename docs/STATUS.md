@@ -1,11 +1,11 @@
 # Status – kartgenerering, nybyggere, økonomi, behov, familier og spillbar MVP (M0–M25)
 
 *Oppsummering for nye tråder, både i Claude Code og i claude.ai-prosjektet «Song Of The Soil».
-Sist oppdatert: 24. desember 2026. Samme innhold ligger i prosjektet som `status/kartgenerering-status.md`.*
+Sist oppdatert: 25. desember 2026. Samme innhold ligger i prosjektet som `status/kartgenerering-status.md`.*
 
 ## Hvor ting ligger
 - **Kode:** https://github.com/TrygveHeg/Song-of-the-soil (gren `main`)
-- **Design:** `docs/designdokument.md` (v1.14). Hovedkopien ligger i claude.ai-prosjektet.
+- **Design:** `docs/designdokument.md` (v1.14.1). Hovedkopien ligger i claude.ai-prosjektet.
 - **Python-prototype av kontinentgeneratoren:** `prototype/mapgen.py`
 - **Arbeidsliste:** `docs/PORTING.md`. **Kontekst for Claude Code:** `CLAUDE.md`
 
@@ -323,6 +323,18 @@ Sist oppdatert: 24. desember 2026. Samme innhold ligger i prosjektet som `status
 | 42 | 8 av 8 | 506 / 650 / 715 / 640 / 675 | 37 / 37 | 41 975 | 6 | 8 av 8 |
 | 7 | 8 av 8 | 470 / 671 / 717 / 673 / 653 | 9 / 48 | 59 461 | 8 | 8 av 8 |
 | 2026 | 8 av 8 | 502 / 707 / 731 / 625 / 665 | 6 / 37 | 51 555 | 8 | 8 av 8 |
+
+## Små bygder over tid og teknisk opprydding (v1.14.1, 25. desember 2026)
+- **Målt:** morbygda i ti år, så bryter slekta opp og den nye dalen følges i seks år (15 seeds, sjøveien og over land). Før: 3 av 30 døde ut,
+  og i seed 15 frøs over 50 i hjel. Kommando: `daughter_check.gd -- --family=1 --mother=10 --years=6`.
+- **Ved:** «hvor lenge veden rekker» var et snitt over alle hus. Nå er det dagen det første bebodde huset går tomt (`firewood_days_now`).
+  Styreren, varslene, statistikken og hjelpen fra naboene bruker det. Seed 15: fra 95 frosne til ingen.
+- **Modent korn:** styreren bemanner åkeren først når noe er modent i en liten bygd, og spilleren får varsel når ingen høster.
+- **Følget:** minst fire arbeidsføre når de finnes (`daughter_adults`). **Brann:** halve vedstabelen følger familien.
+- **GitHub:** `core.yml` hadde vært rød siden 8. desember. Sjekksummen for dalen gjelder bare MinGW (matematikkfunksjonene avrunder ulikt),
+  andre systemer sammenlignes med slingring. `game.yml` bygger extension på Linux og kjører Godot-testene ved push til `main`, og
+  balanse- og datterbygdsjekken om natta.
+- **Varelistene:** `test_goods_lists` (kjernen) og `goods_test.gd` krever at hver ny vare er vurdert. **`sots_settlement.cpp`** er delt i seks filer.
 
 ## Slektens vei videre (M77, v1.14, 24. desember 2026)
 

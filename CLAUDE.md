@@ -52,7 +52,8 @@ core/          Ren C++17, ingen Godot-avhengighet. All simulering og kartgenerer
 extension/     GDExtension: tynt lag mellom core og Godot
   godot-cpp/     git-submodul (gren 4.5, fungerer med Godot 4.5+ inkl. 4.7)
   src/           register_types.cpp, sots_world.{h,cpp} (SotsWorld), sots_valley.{h,cpp} (SotsValley),
-                 sots_settlement.{h,cpp} (SotsSettlement)
+                 sots_settlement.{h,cpp} (SotsSettlement: metodelista, oppstart, lagring, klokka) og settlement_*.cpp etter tema
+                 (buildings, people, trade, events, stats; delte navn i settlement_shared.h)
   SConstruct     bygger core + extension til game/bin/
 game/          Godot-prosjektet (åpne game/project.godot)
   bin/           sots.gdextension + kompilerte biblioteker (ikke i git)
@@ -111,7 +112,9 @@ game/          Godot-prosjektet (åpne game/project.godot)
                  kin_test.gd – forespørsler fra naboene, «Ask for help», hvor folk kom fra (M72), headless (`-- --out=<mappe>` i vindu)
                  bug_report_test.gd – rapportvinduet (Ctrl+B), headless (`-- --out=<mappe>` i vindu)
                  shop_test.gd – kjøpmannens redskap og smia (M65), headless (`-- --out=<mappe>` i vindu, `-- --old=<fil>` laster en v1.03-lagring)
-                 daughter_check.gd – datterbygdsjekken: overlever alle det første året, sjøveien og over land (M73, ca. 4 min)
+                 daughter_check.gd – datterbygdsjekken: overlever alle det første året, sjøveien og over land (M73, ca. 4 min);
+                                    `-- --family=1 --mother=10 --years=6` = slekta som bryter opp (M77)
+                 goods_test.gd – hver vare har navn, bilde og plass i ressurslinja (ny vare: også en rad i kGoodTable i test_sim.cpp), headless
                  stage_check.gd – hvor lang tid trinnene tar fra dag én (`-- --seeds=42,7 --years=20`)
                  snow_check.gd – snødybde per region over noen år
                  village_check.gd – styrersjekken: alle bygdene i 12 år (`-- --seeds=42,7,2026 --count=8 --years=12`)
@@ -239,7 +242,8 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M75 (vennskap og uvennskap): ferdig – gjensidige forhold som påvirker humør, giftermål og gravfølge (v1.12).
 - M76 (saker på tinget): ferdig – åtte saker med to valg, husstandene stemmer, to lover med tingstue (v1.13).
 - M77 (slektens vei videre): ferdig – nytt kapittel i en datterbygd, nabobygd eller ny dal, den gamle bygda med styrer, slektsboka (v1.14).
-- **Neste:** ingen milepæl er planlagt. «Teknisk opprydding» nederst i `docs/SPEK-M73-M77.md` gjenstår.
+- v1.14.1: ferdig – små bygder klarer seg over tid, ved regnes til første tomme hus, og den tekniske oppryddingen er gjort.
+- **Neste:** ingen milepæl er planlagt.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
 
@@ -851,7 +855,9 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   Rapporter fra spilleren (v1.09.1): Ctrl+B, `scripts/bug_report.gd` (autoload, `get_node("/root/BugReport")`; `open/close/save_report`, `facts()`) pauser treet og skriver
   `user://reports/<tid>_<bug|idea>/` (`report.txt`, `screen.png`, `village.sots`) = `%APPDATA%\Godot\app_userdata\Song Of The Soil\reports\`. **Se der når Trygve ber deg rette
   det som er rapportert**; `village.sots` er en vanlig lagring. Dalvisningene er i gruppa `valley_views`. Versjonen står i project.godot (`config/version`): øk den ved hver utgave.
-  Alle tester: `sh tools/test_all.sh [--quick] [--no-build]` (kjernen, 35 Godot-tester, balansesjekken; exit 1 ved feil).
+  Alle tester: `sh tools/test_all.sh [--quick] [--no-build]` (kjernen, 36 Godot-tester, balansesjekken; exit 1 ved feil).
+  GitHub: `core.yml` (kjernen på Linux og Windows) og `game.yml` (Godot-testene på Linux ved push til main, balansen om natta). Se etter push: `gh run list`.
+  v1.14.1: `firewood_days` = dager til det første bebodde huset går tomt (`firewood_days_now`), aldri snittet. Dalens sjekksum gjelder bare MinGW.
   Balansebot: `--save=<mappe>` (lagring per bygd, `<seed>_<sted>.bin`), `--trace=<år>` (tall hver 20. dag), `--campstore=1`.
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
   `kat:<nøkkel>` (`CATEGORY_COLORS`, navnene fra `overlay_names(o)`). `OverlayStyle.material(o, navn)` og `fill_legend(legend, o, navn)`.
