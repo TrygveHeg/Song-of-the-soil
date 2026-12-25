@@ -49,16 +49,17 @@ std::vector<int> Settlement::pick_settlers(int min_people, int keep, int family)
             const auto& m = founders_.households[h].members;
             return std::any_of(m.begin(), m.end(), [&](int id) { return !founders_.people[id].dead && fam[id]; });
         });
+    int workers = 0;   // v1.14.1: to voksne og fire unger rekker ikke både åker, hus og ved
     for (int h : order) {
-        if (static_cast<int>(going.size()) >= min_people) break;
+        if (static_cast<int>(going.size()) >= min_people && workers >= p_.daughter_adults) break;
         std::vector<int> members;
-        bool adult = false;
+        int adults = 0;
         for (int m : founders_.households[h].members)
             if (!founders_.people[m].dead) {
                 members.push_back(m);
-                adult = adult || can_work(m);
+                adults += can_work(m);
             }
-        if (members.empty() || !adult) continue;
+        if (adults == 0) continue;
         if (alive - static_cast<int>(going.size() + members.size()) < keep) continue;
         bool stuck = false;
         for (int m : members) {
@@ -68,6 +69,7 @@ std::vector<int> Settlement::pick_settlers(int min_people, int keep, int family)
         }
         if (stuck) continue;
         going.insert(going.end(), members.begin(), members.end());
+        workers += adults;
     }
     if (static_cast<int>(going.size()) < min_people) return {};
     if (family >= 0) {

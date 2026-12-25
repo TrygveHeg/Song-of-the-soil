@@ -377,6 +377,12 @@ void Settlement::steward_staff(const Overview& ov, const Goods& stock, int day) 
         const bool chop = day >= 100 && timber > 0 && (ov.firewood_days < 0 || ov.firewood_days < 250);
         std::vector<const char*> order = {"tommerhogst", "aker", "vedskjul"};
         if (chop) order = {"vedskjul", "tommerhogst", "aker"};
+        for (const Building& b : buildings_)   // v1.14.1: modent korn venter ikke, frosten tar det
+            if (b.state == BuildingState::Done && !b.merged && types_[b.type].id == "aker" &&
+                std::count(b.field.begin(), b.field.end(), FieldTile::Ripe) > 0) {
+                order = {"aker", "vedskjul", "tommerhogst"};
+                break;
+            }
         for (const char* first : order)
             for (const Need& q : need) {
                 if (std::string(q.type) != first || q.least <= 0) continue;

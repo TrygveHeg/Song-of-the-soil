@@ -505,8 +505,12 @@ Kodes i denne rekkefølgen: M73, M72, M74, M75, M76, M77. Spesifikasjoner: `docs
     spilleren har, en nabobygd der slekta bor (spilleren tar over fra styreren), eller en ny dal (en husstand på minst seks bryter opp). Den gamle
     bygda går videre med en bygdestyrer og kan besøkes og handles med. Kontinentet, veiene og naboforholdene er som før. Hver bygd er ett kapittel
     med egen startdag, egne mål og egne poeng; slektsboka samler dem. Er hele slekta borte, er ettermælet det siste.
-68. **M77 – Slektens vei videre (planlagt, v1.14).** Når et spill slutter, kan slekta fortsette i en datterbygd, en nabobygd eller en
-    ny dal på samme kontinent. Slektsboka følger med.
+69. **Små bygder over tid (v1.14.1).** Målt på 15 daler: seks folk som bryter opp over land, døde ut i tre av dem. Tre regler retter det.
+    De som bryter opp (også til en datterbygd), er minst seks folk *og* minst fire arbeidsføre når bygda har så mange å avse. Bygdestyreren
+    setter alltid noen i åkeren når det står modent korn, også i en liten bygd: før sto det til frosten tok det. Og når et hus brenner, reddes
+    halvparten av veden i huset og følger familien til det nye. Spilleren får varsel når modent korn står uten folk til å høste.
+    Hvor lenge veden rekker, regnes nå til det første bebodde huset går tomt når veden i skjulene deles best mulig. Før ble ved i andre hus regnet
+    med, enda ingen flytter den: i en mild dal sto det «nok for flere år» mens nye familier frøs i hjel hver vinter.
 
 ## Regel for endringer
 
@@ -605,6 +609,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.79:** M49 kolmile og tjære: mila og tjærebrenneriet på kartet (røyk når de brenner, rødt glimt når mila står uten tilsyn), ikoner for kull og tjære, kullet i blesterovnens byggvindu, hendelsen «mila brant til aske», lagringsformat 41.
 - **v0.86:** Fra spilletest: ombygging – byggevalg kan legges til et ferdig bygg (tak over lageret, steingjerde rundt åkeren, ysteri i fjøset …). Bygget er i bruk mens folk bærer materialene og arbeider; kan avlyses, og det som er levert, går til lager igjen. Lagringsformat 47.
 - **v1.14:** M77 slektens vei videre: et nytt kapittel i en datterbygd, en nabobygd eller en ny dal, den gamle bygda med styrer, og slektsboka. Lagringsformat 74.
+- **v1.14.1:** små bygder klarer seg bedre: nok arbeidsføre i følget, modent korn blir høstet, og ved reddes ut av et hus som brenner.
 - **v1.13:** M76 saker på tinget: åtte saker med to valg hver, stemmer fra husstandene, og to lover samtidig med tingstue. Lagringsformat 73.
 - **v1.12:** M75 vennskap og uvennskap, med virkning på humør, giftermål og gravferd. Alle humørgrunnene som vises, flytter nå humøret. Versjonen står tydelig på startsiden. Lagringsformat 72.
 - **v1.11:** M74 jord som slites: åkerjorda blir trøtt av samme vekst, og hviler seg med brakk, vekstskifte og gjødsel. Vekst velges per åker, eller «Rotate».

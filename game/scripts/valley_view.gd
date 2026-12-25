@@ -1496,10 +1496,14 @@ func warnings_text() -> String:
 	var ov := settlement.get_overview()
 	parts.append_array(InfoText.season_warnings(int(cal["day"]), float(ov["food_days"]), float(ov["firewood_days"])))   # v0.96
 	var bare := 0   # v0.94: tømmerhogster uten trær igjen
+	var unharvested := 0   # v1.14.1: modent korn uten folk
 	var timber_room := 0   # v0.97: plass til stokker i lagrene (vektenheter)
 	for b in settlement.get_buildings():
 		if int(b.get("trees_left", -1)) == 0:
 			bare += 1
+			warning_targets.append(Vector2(b["x"] + b["w"] * 0.5, b["y"] + b["h"] * 0.5))
+		if b["state"] == "ferdig" and not b.get("meadow", false) and b["workers"].is_empty() and b.get("field", PackedByteArray()).count(2) >= RIPE_WARN:
+			unharvested += 1
 			warning_targets.append(Vector2(b["x"] + b["w"] * 0.5, b["y"] + b["h"] * 0.5))
 		var acc: PackedStringArray = b.get("accepts", PackedStringArray())
 		if b["state"] == "ferdig" and int(b.get("capacity", 0)) > 0 and int(b.get("beds", 0)) == 0 and (acc.is_empty() or acc.has("tommer")):   # ikke jordkjeller
@@ -1508,6 +1512,8 @@ func warnings_text() -> String:
 	if bare > 0:
 		parts.append("%s no trees left to fell – build a new camp in the forest" % ("A woodcutter's camp has" if bare == 1
 			else "%d woodcutter's camps have" % bare))
+	if unharvested > 0:
+		parts.append("ripe crops and nobody to harvest – give the %s workers before the frost" % ("field" if unharvested == 1 else "%d fields" % unharvested))
 	for e in _events:
 		parts.append(e["text"])
 	return "   ·   ".join(parts)
@@ -1516,6 +1522,7 @@ func warnings_text() -> String:
 # v0.97: stokker blir liggende på bakken når lagrene er fulle (vedskjulene henter bare dem som ligger nær).
 # Varselet kommer når det ligger minst GROUND_LOGS_WARN stokker og det ikke er plass til én stokk til.
 const GROUND_LOGS_WARN := 20
+const RIPE_WARN := 8   # så mange modne ruter uten arbeidere gir varsel
 
 
 func ground_logs_warning(timber_room: int) -> Array[String]:

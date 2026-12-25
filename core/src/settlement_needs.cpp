@@ -213,6 +213,32 @@ float Settlement::firewood_per_day(bool winter) const {
     return houses * p_.burn_per_cold * c;
 }
 
+// v1.14.1: ved som ligger i et hus, brennes der. Bare veden i skjul, lager og på vei kan deles ut, og den går til husene
+// som har minst igjen. Et snitt over alle husene sa «nok i flere år» mens et nytt hus sto uten
+float Settlement::firewood_days_now() const {
+    std::vector<std::pair<double, double>> homes;   // (dager huset har ved til, ved per dag)
+    int64_t loose = goods_in_world(Good::Firewood);
+    const double rate = p_.burn_per_cold * base_cold_;
+    for (const Building& b : buildings_) {
+        if (b.state != BuildingState::Done || types_[b.type].housing <= 0) continue;
+        loose -= b.firewood;
+        if (b.household < 0) continue;
+        const double r = rate * area_factor(b);
+        if (r > 0) homes.push_back({b.firewood / r, r});
+    }
+    if (homes.empty()) return -1.f;
+    std::sort(homes.begin(), homes.end());
+    double left = static_cast<double>(std::max<int64_t>(0, loose)), sum = 0, days = homes[0].first;
+    for (size_t i = 0; i < homes.size(); ++i) {   // fyll opp husene med minst til de når det neste
+        sum += homes[i].second;
+        const double next = i + 1 < homes.size() ? homes[i + 1].first : 1e9, need = (next - days) * sum;
+        if (need >= left) return static_cast<float>(days + left / sum);
+        left -= need;
+        days = next;
+    }
+    return static_cast<float>(days);
+}
+
 Overview Settlement::overview() const {
     Overview o;
     for (const Person& p : founders_.people) {
@@ -263,7 +289,7 @@ Overview Settlement::overview() const {
         for (Good g : kFoodGoods) food += goods_in_world(g);
         o.food_days = static_cast<float>(food / o.grain_per_day);
     }
-    if (o.firewood_per_day > 0) o.firewood_days = o.firewood / o.firewood_per_day;
+    o.firewood_days = firewood_days_now();
     o.births_year = births_year_;
     o.deaths_year = deaths_year_;
     // Stein som kan brukes: i lager og i steinbruddenes stakker, ikke det som er bygd inn eller ligger på tomter

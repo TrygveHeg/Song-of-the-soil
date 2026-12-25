@@ -155,9 +155,20 @@ void Settlement::burn_down(int id) {
     for (int h : households)   // sorg over huset
         founders_.households[h].burned_until = tick_ + static_cast<int64_t>(p_.fire_mood_days) * ticks_per_day();
     b.fire = 0;
+    int saved = b.firewood / 2;   // v1.14.1: halve vedstabelen reddes og følger familiene til de nye husene
+    b.firewood -= saved;
     remove_building(id, true, true);
     events_.push_back({tick_, EventKind::BurnedDown, id, dead});
     house_homeless();
+    for (size_t i = 0; i < households.size() && saved > 0; ++i) {
+        const int to = house_of(households[i]);
+        if (to < 0 || living_members(households[i]) == 0) continue;
+        const int left = static_cast<int>(households.size() - i);
+        const int n = std::clamp((saved + left - 1) / left, 0, std::max(0, firewood_capacity_of(buildings_[to]) - buildings_[to].firewood));
+        buildings_[to].firewood += n;
+        saved -= n;
+    }
+    lost_[gi(Good::Firewood)] += saved;
 }
 
 bool Settlement::any_fire() const { return fires_ > 0; }

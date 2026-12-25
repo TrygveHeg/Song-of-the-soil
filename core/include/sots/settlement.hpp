@@ -469,6 +469,7 @@ struct SettlementParams {
     int expedition_days = 30;               // M37: langtur til en nabodal
     int daughter_min_mother = 16;           // M38: innbyggere som trengs for å grunnlegge en datterbygd
     int daughter_settlers = 6;              // M38: minst så mange flytter (hele husstander)
+    int daughter_adults = 4;                // v1.14.1: og helst så mange arbeidsføre
     int daughter_keep = 10;                 // M38: minst så mange blir igjen
     Goods daughter_goods = {30, 40, 300};   // M38: tømmer, ved og korn nybyggerne tar med (det som finnes)
     int ship_capacity = 60;                 // M38: varer per skipstur (hver vei)
@@ -1435,6 +1436,7 @@ public:
     bool crop_ok(const Building& b, uint8_t crop) const;   // rekker veksten å bli moden her?
     void command_set_crop(int building, uint8_t plan);
     void debug_set_soil(int building, float s) { buildings_[building].soil = s; }   // bare for tester
+    void debug_ripen(int building) { for (FieldTile& f : buildings_[building].field) if (f != FieldTile::None) f = FieldTile::Ripe; }   // bare for tester
     void debug_soil_year(int building, uint8_t crop, int harvested, int fertilized) {   // bare for tester: oppgjøret for ett år
         Building& b = buildings_[building];
         b.crop = crop; b.harvested = harvested; b.fertilized = fertilized;
@@ -1724,7 +1726,8 @@ public:
     // M7: oversikt (settlement_needs.cpp)
     float hunger_rate(int id) const;                  // sult per tick (barn, nøysom)
     float grain_per_day() const;                      // alle levende: korn per dag
-    float firewood_per_day(bool winter) const;        // bebodde hus: ved per dag (winter: full vinterkulde, ellers kulden nå)
+    float firewood_per_day(bool winter) const;
+    float firewood_days_now() const;   // v1.14.1: vinterdager til det første bebodde huset går tomt (-1 = ingen hus)        // bebodde hus: ved per dag (winter: full vinterkulde, ellers kulden nå)
     Overview overview() const;
     void spoil_day();                                 // M8: kornsvinn i lager og åkerstakker, én gang per dag
     void debug_set_traits(int id, std::vector<int> traits) { founders_.people[id].traits = std::move(traits); }

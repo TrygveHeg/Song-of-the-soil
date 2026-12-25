@@ -7801,6 +7801,58 @@ static void test_ship_food() {
     }
 }
 
+// Hver vare må være vurdert i varelistene. Ny vare: bygget stopper her til den har en rad, og testen feiler til
+// listene i koden (kShipGoods i ship_plan, kKeep i market_state, freight i default_goods og kShopGoods) sier det samme
+struct GoodRow {
+    Good good;
+    bool ships;      // går med skipet mellom spillerens egne bygder
+    bool villages;   // kjøpes og selges av de styrte bygdene
+    bool shop;       // bare hos kjøpmannen
+    Freight freight;
+};
+static constexpr GoodRow kGoodTable[] = {
+    {Good::Timber, true, true, false, Freight::Hand},     {Good::Firewood, true, false, false, Freight::Hand},
+    {Good::Grain, true, true, false, Freight::Hand},      {Good::Stone, true, true, false, Freight::Hand},
+    {Good::Hay, false, false, false, Freight::Hand},      {Good::Cheese, true, true, false, Freight::Hand},
+    {Good::Grass, false, false, false, Freight::Hand},    {Good::Fish, true, true, false, Freight::Hand},
+    {Good::Flour, true, true, false, Freight::Hand},      {Good::Planks, true, true, false, Freight::Hand},
+    {Good::Ore, false, false, false, Freight::Hand},      {Good::Iron, true, true, false, Freight::Hand},
+    {Good::Meat, true, true, false, Freight::Hand},       {Good::Flax, false, true, false, Freight::Hand},
+    {Good::Clothes, true, true, false, Freight::Hand},    {Good::Wool, false, true, false, Freight::Hand},
+    {Good::Hide, false, true, false, Freight::Hand},      {Good::Glass, false, false, true, Freight::Hand},
+    {Good::Stove, false, false, true, Freight::Cart},     {Good::Mower, false, false, true, Freight::Cart},
+    {Good::Potato, true, true, false, Freight::Hand},     {Good::Stockfish, true, true, false, Freight::Hand},
+    {Good::Charcoal, false, true, false, Freight::Hand},  {Good::Tar, false, true, false, Freight::Hand},
+    {Good::Dog, false, false, true, Freight::Walk},       {Good::Cart, false, false, false, Freight::Roll},
+    {Good::PackSaddle, false, false, false, Freight::Hand}, {Good::HorseRake, false, false, true, Freight::Cart},
+    {Good::Plough, false, false, true, Freight::Pack},    {Good::Thresher, false, false, true, Freight::Cart},
+    {Good::HandTools, false, false, false, Freight::Hand}, {Good::Horseshoes, false, false, false, Freight::Hand},
+};
+static_assert(sizeof(kGoodTable) / sizeof(kGoodTable[0]) == kGoodCount, "ny vare: skriv en rad i kGoodTable");
+
+static void test_goods_lists() {
+    PeopleData d = test_people_data();
+    const auto vp = share(fish_valley());
+    SettlementParams p = calm_params(20);
+    p.start_goods = {};
+    p.hunger_days = SettlementParams().hunger_days;   // styreren kjøper mat etter det folk spiser
+    Settlement full(vp, d, default_building_types(), 5, p), empty(vp, d, default_building_types(), 6, p);
+    CHECK(full.start(80, 80) && empty.start(80, 80));
+    CHECK(make_done(full, "naust", 6, 50, 0) >= 0 && make_done(empty, "naust", 6, 50, 0) >= 0);
+    for (int k = 0; k < kGoodCount; ++k) full.debug_add(0, static_cast<Good>(k), 20);
+    const auto plan = ship_plan(full, empty, 100000, 1);
+    const VillageMarket m = empty.market_state();
+    for (int k = 0; k < kGoodCount; ++k) {
+        const GoodRow& r = kGoodTable[k];
+        const GoodType& t = default_goods()[k];
+        const bool ships = std::any_of(plan.begin(), plan.end(), [&](auto& q) { return q.first == r.good; });
+        const bool shop = std::find(std::begin(kShopGoods), std::end(kShopGoods), r.good) != std::end(kShopGoods);
+        const bool ok = gi(r.good) == k && ships == r.ships && (m.demand[k] > 0) == r.villages && shop == r.shop && t.freight == r.freight;
+        if (!ok) std::printf("varelista: %s (skip %d, bygder %d, kjøpmann %d, frakt %d)\n", t.name.c_str(), ships, m.demand[k] > 0, shop, static_cast<int>(t.freight));
+        CHECK(ok);
+    }
+}
+
 static void test_daughter() {
     PeopleData d = test_people_data();
     const auto vp = share(fish_valley());
@@ -9222,6 +9274,7 @@ static void test_m47_fire() {
     CHECK(s.fire_risk_near(ba.x, ba.y, ba.w, ba.h) >= 2);
     // Ingen vann og ingen folk i nærheten: huset brenner ned, naboen tar fyr, den fjerne gjør ikke det
     s.debug_set_fire_reach(0);   // ingen slukker
+    s.debug_set_firewood(a, 12);
     s.debug_ignite(a);
     bool spread = false;
     for (int t = 0; t < 2000 && s.buildings()[a].state != BuildingState::Removed; ++t) {
@@ -13007,7 +13060,87 @@ static void test_m77_movers() {
     CHECK(static_cast<int>(s.pick_settlers(6, 0, 1000).size()) == s.alive_count());
 }
 
+// v1.14.1: små bygder – nok arbeidsføre i følget, modent korn blir høstet, og ved reddes ut av et hus som brenner
+static void test_small_villages() {
+    PeopleData d = test_people_data();
+    {
+        SettlementParams p = no_needs_params();
+        p.settler_count = 30;
+        Settlement s(mild_valley(), d, default_building_types(), 21, p);
+        CHECK(s.start(80, 80));
+        const auto workers = [&](const std::vector<int>& ids) { return std::count_if(ids.begin(), ids.end(), [&](int id) { return s.can_work(id); }); };
+        // Én voksen i hver husstand: fire husstander må med for å få fire arbeidsføre
+        for (const Household& h : s.households())
+            for (size_t i = 0; i < h.members.size(); ++i) s.debug_set_age(h.members[i], i == 0 ? 30 : 5);
+        const std::vector<int> going = s.pick_settlers(6, 0);
+        CHECK(going.size() >= 6 && workers(going) == 4);
+    }
+    {
+        SettlementParams p = calm_params(4);
+        p.hunger_days = SettlementParams().hunger_days;   // uten sult er det alltid nok mat, og da dyrker ingen
+        Settlement s(mild_valley(), d, default_building_types(), 22, p);
+        CHECK(s.start(80, 80));
+        for (const Person& q : std::vector<Person>(s.people())) s.debug_set_age(q.id, q.id < 4 ? 30 : 5);   // fire voksne
+        const int field = make_done(s, "aker", 100, 80, 0);
+        CHECK(field >= 0 && make_done(s, "tommerhogst", 100, 100, 0) >= 0 && make_done(s, "vedskjul", 70, 100, 0) >= 0);
+        s.debug_add(0, Good::Timber, 60);
+        s.set_steward(kStewardPlayer);
+        s.debug_set_tick(tick_of_day(0, 120));
+        s.debug_ripen(field);
+        int asked = 0;   // første gang styreren bemanner, skal åkeren være med
+        while (s.day_of_year() < 130 && asked == 0) {
+            s.step();
+            for (const Building& b : s.buildings()) asked += b.workers_wanted;
+        }
+        CHECK(asked > 0 && s.buildings()[field].workers_wanted > 0);
+        while (s.day_of_year() < 140) s.step();
+        CHECK(s.produced(Good::Grain) > 0);
+    }
+    {
+        SettlementParams p = calm_params(12);
+        Settlement s(mild_valley(), d, m47_types(), 5, p);
+        CHECK(s.start(80, 80));
+        const int ox = s.origin_x(), oy = s.origin_y();
+        const int a = make_sized(s, "tommerhus", ox + 14, oy, 3, 3, 0, 0);
+        while (s.tick() < 200) s.step();   // de husløse flytter inn ved neste døgn
+        const int home = s.buildings()[a].household;
+        CHECK(home >= 0);
+        std::vector<int> spare;
+        for (int k = 0; k < 6; ++k) spare.push_back(make_sized(s, "tommerhus", ox - 30 + 6 * k, oy + 20, 3, 3, 0, 0));
+        s.debug_set_firewood(a, 12);
+        s.debug_set_fire_reach(0);
+        s.debug_ignite(a);
+        for (int t = 0; t < 2000 && s.buildings()[a].state != BuildingState::Removed; ++t) s.step();
+        const int to = s.house_of(home);
+        CHECK(to >= 0 && to != a && s.buildings()[to].firewood > 0 && s.books_ok());
+    }
+}
+
+// v1.14.1: ved i et annet hus hjelper ikke den som bor i et tomt
+static void test_firewood_days() {
+    PeopleData d = test_people_data();
+    SettlementParams p = calm_params(12);
+    auto v = make_test_valley(160, 160);   // kald vinter: uten kulde brenner ingen ved
+    v.t_winter = GridF(160, 160, -10.f);
+    Settlement s(share(std::move(v)), d, m47_types(), 5, p);
+    CHECK(s.start(80, 80));
+    CHECK(s.overview().firewood_days < 0);
+    std::vector<int> homes;
+    for (int k = 0; k < 4; ++k) homes.push_back(make_sized(s, "tommerhus", s.origin_x() - 14 + 6 * k, s.origin_y() + 16, 3, 3, 0, 0));
+    while (s.tick() < 200) s.step();
+    int lived_in = 0, full = -1;
+    for (int h : homes) if (s.buildings()[h].household >= 0) { ++lived_in; full = h; }
+    CHECK(lived_in >= 2);
+    s.debug_set_firewood(full, 12);
+    const float none = s.overview().firewood_days;
+    s.debug_add(0, Good::Firewood, 10);
+    const float some = s.overview().firewood_days;
+    CHECK(none == 0.f && some > 0.f && some < 22.f / (s.firewood_per_day(true) / lived_in));
+}
+
 static void test_m77() {
+    test_firewood_days();
+    test_small_villages();
     test_m77_chapter();
     test_m77_take_over();
     test_m77_movers();
@@ -13125,6 +13258,7 @@ int main(int argc, char** argv) {
     test_expedition();
     test_daughter_kin();
     test_ship_food();
+    test_goods_lists();
     test_stubborn();
     test_daughter();
     test_drover();
