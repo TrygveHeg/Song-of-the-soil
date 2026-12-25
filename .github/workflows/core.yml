@@ -9,11 +9,12 @@ on:
 jobs:
   build-and-test:
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Konfigurer
         run: cmake -S core -B core/build -DCMAKE_BUILD_TYPE=Release
       - name: Bygg

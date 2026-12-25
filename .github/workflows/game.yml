@@ -1,0 +1,59 @@
+name: game
+
+# Spillet på Linux: extension bygges, og Godot-testene kjøres uten vindu ved hver push til main.
+# Balansesjekken og datterbygdsjekken tar lengre tid og kjøres om natta (eller for hånd: «Run workflow»).
+on:
+  push:
+    branches: [main]
+    paths: ["core/**", "extension/**", "game/**", "tools/test_all.sh", ".github/workflows/game.yml"]
+  pull_request:
+    paths: ["core/**", "extension/**", "game/**", "tools/test_all.sh", ".github/workflows/game.yml"]
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: game-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: 4.6.2-stable
+  TEST_LOGS: ${{ github.workspace }}/testlogger
+
+jobs:
+  godot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+      - name: scons
+        run: pipx install scons
+      - name: Mellomlager for bygget
+        uses: actions/cache@v4
+        with:
+          path: .scons_cache
+          key: scons-${{ runner.os }}-${{ hashFiles('.gitmodules', 'extension/SConstruct') }}-${{ github.sha }}
+          restore-keys: scons-${{ runner.os }}-${{ hashFiles('.gitmodules', 'extension/SConstruct') }}-
+      - name: Bygg extension
+        run: cd extension && scons platform=linux target=template_debug cache_path="$GITHUB_WORKSPACE/.scons_cache" -j"$(nproc)"
+      - name: Hent Godot
+        run: |
+          curl -fsSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q godot.zip -d "$RUNNER_TEMP/godot"
+          echo "GODOT=$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}_linux.x86_64" >> "$GITHUB_ENV"
+      - name: Importer ressursene
+        run: timeout 900 "$GODOT" --headless --path game --import
+      - name: Godot-testene
+        run: bash tools/test_all.sh --no-build --no-core --quick
+      - name: Balansesjekken
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: bash tools/test_all.sh --no-build --no-core --only-balance
+      - name: Ta vare på loggene
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: testlogger
+          path: testlogger
+          if-no-files-found: ignore

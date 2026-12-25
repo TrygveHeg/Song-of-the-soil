@@ -47,12 +47,34 @@ static const Valley& valley42() {
 
 // Dalens eksisterende lag skal ikke endres av M3 (objektene bruker egen RNG)
 static constexpr uint64_t kValleyChecksum = 0x1c8625ed318e4ca6ULL;   // v0.85: vinterklimaet
+static constexpr double kValleyHeight = 421.21, kValleyTrees = 0.5603;
+static const std::vector<double> kValleyGround{0, 0, 3.3, 59.5, 198.3, 731.9, 0, 0, 7.0}, kValleyVeg{62.7, 0, 919.2, 0, 11.0, 0, 7.0};
 
 static void test_valley_unchanged() {
     const Valley& a = valley42();
     uint64_t sum = fnv(a.height_m.d) ^ fnv(a.ground.d) ^ fnv(a.vegetation.d) ^ fnv(a.tree_density.d);
     if (sum != kValleyChecksum) std::printf("dal-sjekksum: 0x%016llxULL\n", static_cast<unsigned long long>(sum));
+#ifdef __MINGW32__   // pow/exp/sin rundes ulikt i hvert standardbibliotek: bit for bit bare der summen er laget
     CHECK(sum == kValleyChecksum);
+#endif
+    // Alle systemer: samme dal, med litt slingring. Andelene er promille av rutene per bakke- og vegetasjonsslag
+    double height = 0, trees = 0;
+    std::vector<double> ground(kValleyGround.size()), veg(kValleyVeg.size());
+    for (size_t i = 0; i < a.height_m.d.size(); ++i) {
+        height += a.height_m.d[i];
+        trees += a.tree_density.d[i];
+        if (a.ground.d[i] < ground.size()) ground[a.ground.d[i]] += 1;
+        if (a.vegetation.d[i] < veg.size()) veg[a.vegetation.d[i]] += 1;
+    }
+    const double n = static_cast<double>(a.height_m.d.size());
+    std::printf("dal: snitthøyde %.2f, trær %.4f, bakke", height / n, trees / n);
+    for (double g : ground) std::printf(" %.1f", 1000 * g / n);
+    std::printf(", vegetasjon");
+    for (double g : veg) std::printf(" %.1f", 1000 * g / n);
+    std::printf("\n");
+    CHECK(std::abs(height / n - kValleyHeight) < 2.0 && std::abs(trees / n - kValleyTrees) < 0.01);
+    for (size_t i = 0; i < ground.size(); ++i) CHECK(std::abs(1000 * ground[i] / n - kValleyGround[i]) < 5.0);
+    for (size_t i = 0; i < veg.size(); ++i) CHECK(std::abs(1000 * veg[i] / n - kValleyVeg[i]) < 5.0);
 }
 
 
@@ -7366,8 +7388,8 @@ static void test_history() {
     const auto vp = mild_valley();
     Settlement s(vp, d, default_building_types(), 77, p);
     CHECK(s.start(80, 80));
-    while (s.tick() < kTicksPerYear * 3 / 2) s.step();
-    const auto& h = s.history();
+    while (s.tick() < kTicksPerYear * 3 / 2 && (s.history().empty() || s.history().back().day < 540)) s.step();
+    const auto& h = s.history();   // stopper på et punkt: ellers teller vi dødsfall etter det siste
     bool days_up = true, totals_up = true, parts_ok = true;
     for (size_t i = 1; i < h.size(); ++i) {
         days_up = days_up && h[i].day > h[i - 1].day;
@@ -7385,7 +7407,7 @@ static void test_history() {
     const float by_cause = last[S::DiedHunger] + last[S::DiedCold] + last[S::DiedOldAge] + last[S::DiedSickness] + last[S::DiedAccident];
     std::printf("historie: %zu punkter, siste dag %d, %.0f folk, %.0f fødte (%d), %.0f døde (%d, etter årsak %.0f)\n", h.size(),
                 last.day, last[S::People], last[S::Births], births, last[S::Deaths], deaths, by_cause);
-    CHECK(h.size() >= 54 && h.size() <= 56);   // 547 dager: dag 0, 10 … 540 og dag 364
+    CHECK(h.size() >= 54 && h.size() <= 56);   // dag 0, 10 … 540 og dag 364
     CHECK(days_up && totals_up && parts_ok);
     CHECK(!h.empty() && last[S::Births] == births && last[S::Deaths] == deaths && deaths > 0 && last[S::People] == s.alive_count());
     CHECK(by_cause <= deaths && last[S::Houses] >= 0 && last[S::Households] > 0);
