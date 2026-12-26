@@ -194,7 +194,12 @@ var _cow_price := 60
 var _sheep_price := 20   # M31
 var _animal_prices := {"ku": 60, "sau": 20, "geit": 15, "gris": 25, "hest": 80}   # M35: pris i korn per dyreart
 const LOG_MAX := 2000                       # hendelsesloggen: så mange hendelser huskes
-var event_log: Array[Dictionary] = []       # {date, text}, eldste først (siden bygda ble åpnet)
+const LOG_SAVED := 500                      # v1.15: så mange av dem lagres med bygda, og de siste LOG_SAVED_FACES med portretter
+const LOG_SAVED_FACES := 200
+var event_log: Array[Dictionary] = []       # meldingene, eldste først (feltene står i message_help.gd)
+var _case_seen := {}                        # M76: saken på tinget slik den sto sist, for forklaringen av vedtaket
+var news_box: VBoxContainer                 # v1.15: de siste meldingene øverst på skjermen, som kan klikkes
+var advice_panel: AdviceWindow         # v1.15: rådene (N), windows/advice_window.gd
 var log_panel: LogWindow               # hendelsesloggen (H), windows/log_window.gd
 var priority_panel: PriorityWindow     # M24: arbeidsprioriteter (P)
 var trade_panel: TradeWindow           # M39: handel med nabolandet
@@ -437,9 +442,9 @@ func _ready() -> void:
 	_make_portraits()     # M58
 	_make_demolish_dialog()
 	planner._make_plan_panel()
-	for p in [overview_panel, log_panel, priority_panel, family_tree_panel, trade_panel, ting_panel, goals_panel]:
+	for p in [overview_panel, advice_panel, log_panel, priority_panel, family_tree_panel, trade_panel, ting_panel, goals_panel]:
 		_dock_left(p)
-	for p in [$UI/Panel, $UI/Person, $UI/Building, $UI/GameOver, $UI/FamilyTree, $UI/Pause, $UI/Overview, log_panel,
+	for p in [$UI/Panel, $UI/Person, $UI/Building, $UI/GameOver, $UI/FamilyTree, $UI/Pause, $UI/Overview, advice_panel, log_panel,
 			priority_panel, plan_panel, trade_panel, ting_panel, goals_panel, stats_panel, book_panel, portrait_panel]:
 		UiDrag.make_draggable(p)
 	_update_info()
@@ -705,6 +710,7 @@ func take_over(s: SotsSettlement) -> void:
 	s.take_events()
 	s.take_object_changes()
 	_begin(s)
+	restore_log([])   # v1.15
 	_autosaved_year = int(s.get_calendar()["year"])
 
 
@@ -729,9 +735,10 @@ func family_may_leave() -> bool:
 
 ## M63: beskjed om noe utenfor dalen (varsellinja og hendelsesloggen)
 func add_news(text: String) -> void:
-	_events.append({"text": text, "left": EVENT_SECONDS})
 	var cal := settlement.get_calendar()
-	event_log.append({"date": "Year %d, %s day %d" % [cal["year"] + 1, cal["season"], cal["season_day"] + 1], "text": text, "faces": []})
+	var entry := {"date": "Year %d, %s day %d" % [cal["year"] + 1, cal["season"], cal["season_day"] + 1], "text": text, "faces": [], "kind": -1, "tick": settlement.get_tick()}
+	_events.append({"text": text, "left": EVENT_SECONDS, "entry": entry})
+	event_log.append(entry)
 
 
 ## Laster en lagret bosetting i denne dalen. false (og last_load_error) om bytene ikke passer;
@@ -744,6 +751,7 @@ func load_settlement(bytes: PackedByteArray) -> bool:
 		return false
 	_begin(s)
 	_saved_tick = s.get_tick()
+	restore_log([])   # v1.15: fra krøniken, til kartvisningen gir historikken i lagringen
 	_autosaved_year = int(s.get_calendar()["year"])
 	set_speed(0)
 	status.text = "The settlement is loaded."
@@ -765,7 +773,7 @@ func save_now(path := "") -> String:
 	var info := {
 		"seed": world_meta.get("seed", 0), "options": world_meta.get("options", {}),
 		"valley_x": i["cx"], "valley_y": i["cy"], "tick": settlement.get_tick(),
-		"settlement": settlement.save_state(),
+		"settlement": settlement.save_state(), "log": saved_log(),
 	}
 	if world_meta.has("world"):   # M73
 		info["built_roads"] = world_meta["world"].get_built_roads()
@@ -946,7 +954,7 @@ func _side_opened(panel: Control) -> void:
 	var main_end: float = $UI/Panel.get_rect().end.x + 4.0   # hovedpanelet kan være bredere enn 346 px
 	if panel.position.x < main_end:
 		panel.position.x = main_end
-	for p in [overview_panel, log_panel, priority_panel, family_tree_panel, life_panel, trade_panel, ting_panel, goals_panel]:
+	for p in [overview_panel, advice_panel, log_panel, priority_panel, family_tree_panel, life_panel, trade_panel, ting_panel, goals_panel]:
 		if p != panel and p != null and p.visible:
 			if p == family_tree_panel:
 				show_family_tree(-1)
@@ -1264,6 +1272,10 @@ func refresh_buildings() -> void:
 	warnings.modulate = COLOR_WARN if warnings.text != "" else Color.WHITE
 	warnings.tooltip_text = "Click to go to the next person or place the warnings are about" if not warning_targets.is_empty() else ""
 	warnings.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if not warning_targets.is_empty() else Control.CURSOR_ARROW
+	_refresh_news()
+	if advice_panel.visible or Time.get_ticks_msec() > _advice_at:   # v1.15: tallet på knappen, omtrent hvert annet sekund
+		_advice_at = Time.get_ticks_msec() + 2000
+		advice_panel.refresh()
 	if _selected_building >= 0:
 		_update_building_panel()
 	_check_ending()   # M59
@@ -1276,8 +1288,12 @@ func _collect_events() -> void:
 	var season: String = cal["season"]
 	var date := "Year %d, %s day %d" % [cal["year"] + 1, season, cal["season_day"] + 1]
 	var got := false
+	var matter := settlement.get_case()
+	if not matter.is_empty():
+		_case_seen = matter
 	for e in settlement.take_events():
-		_events.append({"text": e["text"], "left": EVENT_SECONDS})
+		var shown := {"text": e["text"], "left": EVENT_SECONDS}
+		_events.append(shown)
 		var faces: Array = []   # M58: slik de så ut da det hendte
 		for id in e.get("people", PackedInt32Array()):
 			faces.append(settlement.get_look(id).merged({"name": settlement.get_person(id)["name"]}))
@@ -1289,7 +1305,8 @@ func _collect_events() -> void:
 		if int(e.get("kind", -1)) == 0 and not _in_background:   # M71: EventKind::Death
 			death_spirits.on_death(int(e["people"][0]), int(e["tick"]))
 		if int(e.get("kind", -1)) != 3:   # EventKind::NewSeason
-			event_log.append({"date": date, "text": e["text"], "faces": faces})
+			shown["entry"] = _log_entry(e, date, faces)
+			event_log.append(shown["entry"])
 			got = true
 	while _events.size() > 4:
 		_events.pop_front()
@@ -1297,6 +1314,112 @@ func _collect_events() -> void:
 		event_log.pop_front()
 	if got and log_panel != null and log_panel.visible:
 		log_panel.refresh()
+
+
+## v1.15: meldingen slik den står i historikken, med det forklaringen trenger
+func _log_entry(e: Dictionary, date: String, faces: Array) -> Dictionary:
+	var kind := int(e["kind"])
+	var entry := {"date": date, "text": e["text"], "faces": faces, "kind": kind, "a": int(e["a"]), "b": int(e["b"]), "tick": int(e["tick"])}
+	for k in ["pos", "building"]:
+		if e.has(k):
+			entry[k] = e[k]
+	if kind == 0 or kind == 71:   # en død, eller funn av en savnet: stedet, men aldri der en savnet ligger
+		if settlement.get_person(int(e["a"])).get("missing", false) and kind == 0:
+			entry["variant"] = "missing"
+		else:
+			entry["pos"] = settlement.get_positions()[int(e["a"] if kind == 0 else e["b"])]
+	if kind == MessageHelp.K_CASE_RAISED:
+		entry["case"] = _case_seen
+	elif kind == MessageHelp.K_CASE_DECIDED and not _case_seen.is_empty() and _case_seen["id"] == SotsSettlement.case_id(int(e["a"])):
+		entry["case"] = _case_seen
+		entry["by"] = "you" if int(_case_seen["choice"]) != 0 else "vote"
+	return entry
+
+
+## v1.15: historikken slik den lagres (portrettene som person og alder; de lages på nytt ved lasting)
+func saved_log() -> Array:
+	var out: Array = []
+	var from := maxi(0, event_log.size() - LOG_SAVED)
+	for k in range(from, event_log.size()):
+		var e := event_log[k].duplicate()
+		e["faces"] = e["faces"].map(func(f): return [f["id"], f["age"]]) if k >= event_log.size() - LOG_SAVED_FACES else []
+		out.append(e)
+	return out
+
+
+## Legger historikken fra lagringen på plass; uten en (eldre lagringer) fylles den fra krøniken
+func restore_log(saved: Array) -> void:
+	event_log.clear()
+	if saved.is_empty():
+		event_log.assign(MessageHelp.log_from_chronicle(settlement, LOG_SAVED))
+	for e in saved:
+		if not (e is Dictionary and e.has("date") and e.has("text")):
+			continue
+		var faces: Array = []
+		for f in e.get("faces", []):
+			if int(f[0]) < settlement.get_person_count():
+				faces.append(settlement.get_look_at_age(int(f[0]), float(f[1])).merged({"name": settlement.get_person(int(f[0]))["name"]}))
+		event_log.append(e.merged({"faces": faces}, true))
+	if log_panel.visible:
+		log_panel.refresh()
+
+
+const NEWS_WIDTH := 640.0   # lengre meldinger brytes
+var _advice_at := 0
+
+
+## v1.15: meldingene øverst på skjermen, nyeste øverst. Et klikk forklarer meldingen i «Events»
+func _refresh_news() -> void:
+	var list := _events.filter(func(e): return e.has("entry"))
+	list.reverse()
+	var now := list.map(func(e): return e["text"])
+	if news_box.get_meta(&"shown", []) == now:
+		return
+	news_box.set_meta(&"shown", now)
+	for c in news_box.get_children():
+		news_box.remove_child(c)
+		c.queue_free()
+	for e in list:
+		var entry: Dictionary = e["entry"]
+		var b := Button.new()
+		b.text = e["text"]
+		b.tooltip_text = "Click to see what this means"
+		b.focus_mode = Control.FOCUS_NONE
+		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		b.add_theme_color_override("font_color", MessageHelp.TONE_COLORS[MessageHelp.tone(entry)])
+		if b.get_combined_minimum_size().x > NEWS_WIDTH:
+			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			b.custom_minimum_size.x = NEWS_WIDTH
+		b.pressed.connect(func(): log_panel.open_at(entry))
+		news_box.add_child(b)
+
+
+## v1.15: fra en melding eller et råd til stedet det gjelder (og bygget, om det fortsatt står)
+func look_at_place(pos: Vector2, building := -1) -> void:
+	camera.position = pos
+	if building >= 0 and settlement.get_buildings()[building]["state"] != "revet":
+		select_building(building)
+	markers.queue_redraw()
+
+
+func build_from_advice(type_id: String) -> void:
+	planner.show_build_category(BuildCatalog.category_of(type_id))
+	planner.begin_placement(type_id)
+
+
+## Vinduet en melding eller et råd viser til (nøklene i MessageHelp.OPEN_TEXT)
+func open_window(key: String) -> void:
+	match key:
+		"ting": show_ting(true)
+		"trade": show_trade(true)
+		"goals": show_goals(true)
+		"priorities": show_priorities(true)
+		"advice": show_advice(true)
+		"overview": show_overview(true)
+
+
+func show_advice(on: bool) -> void:
+	advice_panel.set_open(on)
 
 
 func _show_event_faces(faces: Array) -> void:
@@ -1350,12 +1473,19 @@ func _make_portraits() -> void:
 	_event_faces = HBoxContainer.new()
 	_event_faces.alignment = BoxContainer.ALIGNMENT_CENTER
 	_event_faces.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_event_faces.anchor_left = 0.5
-	_event_faces.anchor_right = 0.5
-	_event_faces.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_event_faces.offset_top = 84.0
-	$UI.add_child(_event_faces)
-	$UI.move_child(_event_faces, 0)      # under vinduene
+	news_box = VBoxContainer.new()   # v1.15
+	news_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	news_box.add_theme_constant_override("separation", 2)
+	var area := VBoxContainer.new()   # meldingene med portrettene under, under varsellinja
+	area.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	area.anchor_left = 0.5
+	area.anchor_right = 0.5
+	area.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	area.offset_top = 84.0
+	area.add_child(news_box)
+	area.add_child(_event_faces)
+	$UI.add_child(area)
+	$UI.move_child(area, 0)      # under vinduene
 
 
 func show_portrait(id: int) -> void:
@@ -1376,14 +1506,16 @@ func show_priorities(on: bool) -> void:
 
 ## Vinduene (scripts/windows/) og knappene som åpner dem: «Events» i første rad, resten i rad to (M39)
 func _make_windows() -> void:
+	advice_panel = AdviceWindow.create(self)   # v1.15
 	log_panel = LogWindow.create(self)
 	priority_panel = PriorityWindow.create(self)
 	trade_panel = TradeWindow.create(self)
 	ting_panel = TingWindow.create(self)
 	goals_panel = GoalsWindow.create(self)
-	for w in [log_panel, priority_panel, trade_panel, ting_panel, goals_panel]:
+	for w in [advice_panel, log_panel, priority_panel, trade_panel, ting_panel, goals_panel]:
 		$UI.add_child(w)
-	log_panel.add_open_button(windows_row, "LogButton", "Events", "Events since the settlement was opened (H)")
+	log_panel.add_open_button(windows_row, "LogButton", "Events", "Everything that has happened, and what it means (H)")
+	advice_panel.open_button = advice_panel.add_open_button(windows_row, "AdviceButton", "Advice", "What the settlement should do now (N)")
 	windows_row2 = HBoxContainer.new()
 	windows_row2.visible = windows_row.visible
 	windows_row.get_parent().add_child(windows_row2)
@@ -1566,7 +1698,8 @@ func warnings_text() -> String:
 	if unharvested > 0:
 		parts.append("ripe crops and nobody to harvest – give the %s workers before the frost" % ("field" if unharvested == 1 else "%d fields" % unharvested))
 	for e in _events:
-		parts.append(e["text"])
+		if not e.has("entry"):   # v1.15: meldingene fra bygda står i news_box
+			parts.append(e["text"])
 	return "   ·   ".join(parts)
 
 
@@ -2412,6 +2545,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					show_stats(false)
 				elif log_panel.visible:
 					show_log(false)
+				elif advice_panel.visible:
+					show_advice(false)
 				elif priority_panel.visible:
 					show_priorities(false)
 				elif person_panel.visible:
@@ -2426,6 +2561,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				show_overview(not overview_panel.visible)
 			KEY_H:
 				show_log(not log_panel.visible)
+			KEY_N:   # v1.15
+				show_advice(not advice_panel.visible)
 			KEY_P:
 				show_priorities(not priority_panel.visible)
 			KEY_O:   # M46

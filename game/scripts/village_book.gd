@@ -69,16 +69,17 @@ static func templates() -> Dictionary:
 	return _tpl
 
 
+## Det line() trenger for å skrive linjene
+static func context(s: SotsSettlement, place: String) -> Dictionary:
+	return {"t": templates(), "roster": s.get_roster(), "buildings": s.get_buildings(), "types": s.get_building_types(), "goals": s.get_goals(), "place": place}
+
+
 ## Boka som {title, year, chapters: [{id, title, lines: [String]}]}. place = stedsnavnet (f.eks. dalens region).
 ## family (M77): linjene i slektsboka, tomt før slekta har flyttet
 static func build(s: SotsSettlement, title: String, place: String, family: Array[String] = []) -> Dictionary:
 	var t := templates()
 	var chron: Array = s.get_chronicle()
-	var roster: Array = s.get_roster()
-	var buildings: Array = s.get_buildings()
-	var types: Array = s.get_building_types()
-	var goals: Array = s.get_goals()
-	var ctx := {"t": t, "roster": roster, "buildings": buildings, "types": types, "goals": goals, "place": place}
+	var ctx := context(s, place)
 	var chapters: Array = []
 	if not family.is_empty():
 		chapters.append({"id": "family", "title": "The family", "lines": family, "faces": {}})

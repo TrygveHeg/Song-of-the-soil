@@ -1,0 +1,956 @@
+[
+	{
+		"kinds": [
+			0
+		],
+		"cat": "people",
+		"tone": "bad",
+		"means": "The settlement has lost one of its people. The body is carried to the graveyard, and close family grieve for a while: they are sadder and work more slowly.",
+		"do": "Nothing needs doing. The settlement lays out a graveyard and buries the dead by itself.",
+		"variants": {
+			"1": {
+				"means": "There was too little food, or it was too far away. Those who starve lose health day by day until they die.",
+				"do": "See how many days the food lasts. Put more people in the fields, build a fishing hut or a hunter's hut, or buy food.",
+				"open": "advice"
+			},
+			"2": {
+				"means": "People freeze when they have no house, when their house has no firewood, or when they are far out in the cold for too long.",
+				"do": "Check that everyone has a house and that every house has firewood. A woodshed close to the houses helps.",
+				"open": "advice",
+				"build": "vedskjul"
+			},
+			"3": {
+				"means": "They were both hungry and cold. Usually food or firewood has run out, or they lived without a house in winter.",
+				"do": "Check that everyone has a house, and that food and firewood last until spring.",
+				"open": "advice"
+			},
+			"4": {
+				"means": "They lived a full life. This is how most people should go.",
+				"do": "Nothing needs doing. Their belongings and the farm go to the family."
+			},
+			"6": {
+				"means": "An avalanche hit people who were in its path. Avalanches come in winter, below steep and snowy hillsides.",
+				"do": "See the avalanche overlay, and build a slide wall above buildings in danger, or build somewhere else.",
+				"build": "skredvoll"
+			},
+			"7": {
+				"means": "A landslide hit people who were in its path. Landslides come after long rain on steep ground.",
+				"do": "See the landslide overlay, and build a slide wall, or build somewhere else.",
+				"build": "skredvoll"
+			},
+			"8": {
+				"means": "A rockfall hit people who were in its path. It happens below cliffs.",
+				"do": "See the rockfall overlay, and build a slide wall, or build somewhere else.",
+				"build": "skredvoll"
+			},
+			"9": {
+				"means": "They died in a burning house.",
+				"do": "A well close to the houses helps people put out fires faster.",
+				"build": "bronn"
+			},
+			"10": {
+				"means": "Sickness spreads where people live crowded, cold or near unburied dead.",
+				"do": "A herb hut makes sickness milder, and a well gives clean water. More houses means less crowding.",
+				"build": "urtebu"
+			},
+			"11": {
+				"means": "They went through the ice. Ice is unsafe the first week, and again when the thaw is near.",
+				"do": "A bridge makes the crossing safe all year.",
+				"build": "bro"
+			},
+			"missing": {
+				"means": "They died far from the settlement, and nobody saw it. No one knows where to look.",
+				"do": "Nothing can be done now. If someone happens to pass the place, they will bring the remains home for burial."
+			}
+		}
+	},
+	{
+		"kinds": [
+			1
+		],
+		"cat": "food",
+		"tone": "bad",
+		"means": "The crop was still in the field when the first frost came. What froze is lost.",
+		"do": "Sow early in spring, and give the field enough workers in autumn. Potatoes ripen faster than grain.",
+		"open": "building"
+	},
+	{
+		"kinds": [
+			2
+		],
+		"cat": "food",
+		"tone": "bad",
+		"means": "The house has no firewood, so nobody gets warm there. In winter the people in it lose health and can freeze to death.",
+		"do": "Put more people in the woodshed, and see that there is timber for them to split. Firewood is carried to each house, so a woodshed near the houses helps.",
+		"open": "priorities",
+		"build": "vedskjul"
+	},
+	{
+		"kinds": [
+			4
+		],
+		"cat": "people",
+		"tone": "good",
+		"means": "A new child. Children eat, but do not work until they are grown. A child inherits looks and traits from both parents.",
+		"do": "Nothing needs doing. Children are only born where there is a free bed, so more houses means more children."
+	},
+	{
+		"kinds": [
+			5
+		],
+		"cat": "people",
+		"tone": "good",
+		"means": "They share a house now and may have children, if there is a free bed."
+	},
+	{
+		"kinds": [
+			6
+		],
+		"cat": "farm",
+		"tone": "good",
+		"means": "The herd grows by itself when the animals are fed. More animals give more, but need more hay in winter.",
+		"do": "See that there is enough hay for the winter, and room in the shed."
+	},
+	{
+		"kinds": [
+			7
+		],
+		"cat": "farm",
+		"tone": "bad",
+		"means": "The animals had no hay left. They live on hay all winter, and after some days without it they die.",
+		"do": "Mark a bigger hay meadow, give it workers in summer, and build more hesjes to dry the grass.",
+		"open": "building",
+		"build": "slatteng"
+	},
+	{
+		"kinds": [
+			8
+		],
+		"cat": "farm",
+		"tone": "bad",
+		"means": "Grass on a hesje must have dry days to become hay. When it rains for long, it rots.",
+		"do": "Nothing can be done with the weather. Mow early in summer, so there is time to try again.",
+		"open": "building"
+	},
+	{
+		"kinds": [
+			9
+		],
+		"cat": "farm",
+		"tone": "bad",
+		"means": "The grass was mown too late to dry, and wet grass cannot be kept over winter.",
+		"do": "Next year: give the hay meadow workers from early summer, and build more hesjes.",
+		"open": "building",
+		"build": "hesje"
+	},
+	{
+		"kinds": [
+			10
+		],
+		"cat": "building",
+		"tone": "bad",
+		"means": "Wood on bare ground rots. If nobody repairs the building, it falls down in the end.",
+		"do": "People repair it when there is timber to spare. Set «Maintenance» higher under Priorities, and build with a foundation of stone next time.",
+		"open": "priorities"
+	},
+	{
+		"kinds": [
+			11
+		],
+		"cat": "building",
+		"tone": "bad",
+		"means": "The building rotted away because it was not repaired in time. Those who lived there have no house now.",
+		"do": "Build a new one, with a foundation if you have stone. Keep some timber in store for repairs.",
+		"open": "building"
+	},
+	{
+		"kinds": [
+			12
+		],
+		"cat": "farm",
+		"tone": "good",
+		"means": "In summer the cows graze in the outfields by the seter. They give more milk there, and the grass at home is left for hay.",
+		"do": "The seter needs a worker to make cheese.",
+		"open": "building"
+	},
+	{
+		"kinds": [
+			13
+		],
+		"cat": "farm",
+		"tone": "neutral",
+		"means": "The summer is over, and the cows are back in the cowshed. From winter on they eat hay.",
+		"do": "See that the hay lasts the winter.",
+		"open": "building"
+	},
+	{
+		"kinds": [
+			14
+		],
+		"cat": "people",
+		"tone": "bad",
+		"means": "A household leaves when it has been unhappy for a long time. They will not come back.",
+		"do": "Click some people to see what makes them happy or sad. A church, windows, varied food and room for everyone helps.",
+		"open": "overview"
+	},
+	{
+		"kinds": [
+			15
+		],
+		"cat": "people",
+		"tone": "good",
+		"means": "New people move in when there is an empty house, enough food and a good mood in the settlement.",
+		"do": "Nothing needs doing. An empty house is what attracts the next family."
+	},
+	{
+		"kinds": [
+			16,
+			17
+		],
+		"cat": "nature",
+		"tone": "bad",
+		"means": "The river rose over its banks. Low ground by the river is flooded: buildings are damaged, and what grows there can be lost.",
+		"do": "The flood overlay shows where it can happen. A flood bank protects what is near it. Do not build new houses there.",
+		"build": "flomvoll"
+	},
+	{
+		"kinds": [
+			36
+		],
+		"cat": "nature",
+		"tone": "bad",
+		"means": "A storm pushed the sea up over the shore. Buildings close to the sea are damaged.",
+		"do": "The storm surge overlay shows where it can happen. A flood bank protects against this too.",
+		"build": "flomvoll"
+	},
+	{
+		"kinds": [
+			18,
+			37,
+			38
+		],
+		"cat": "nature",
+		"tone": "bad",
+		"means": "Part of the hillside came down. What stands in its path is damaged or taken.",
+		"do": "The overlays show where it can happen. A slide wall protects what is below it. Do not build new houses there.",
+		"build": "skredvoll"
+	},
+	{
+		"kinds": [
+			19
+		],
+		"cat": "nature",
+		"tone": "neutral",
+		"means": "Every year is a good year, a normal year or a bad year. It decides when spring comes, when the frost comes, and how much the fields give.",
+		"variants": {
+			"0": {
+				"tone": "good",
+				"means": "Spring comes early, the frost comes late, and the fields give more than usual.",
+				"do": "A good year to sow a lot and fill the stores."
+			},
+			"2": {
+				"tone": "bad",
+				"means": "Spring comes late, the frost comes early, and the fields give less than usual.",
+				"do": "Save food. Sow as soon as the snow is gone, and find other food: fish, meat or potatoes."
+			}
+		}
+	},
+	{
+		"kinds": [
+			20
+		],
+		"cat": "farm",
+		"tone": "good",
+		"means": "The animal is in the shed, and the grain is paid.",
+		"do": "See that there is hay for it.",
+		"open": "building"
+	},
+	{
+		"kinds": [
+			21
+		],
+		"cat": "land",
+		"tone": "good",
+		"means": "A place with something useful in the ground or nature. It is marked on the map.",
+		"do": "Build what fits there: a quarry on stone, an ore pit on bog ore."
+	},
+	{
+		"kinds": [
+			22
+		],
+		"cat": "people",
+		"tone": "neutral",
+		"means": "The dead rest in the graveyard. Close family and friends came to the grave.",
+		"do": "Nothing needs doing. Click the graveyard to see who lies there."
+	},
+	{
+		"kinds": [
+			23
+		],
+		"cat": "people",
+		"tone": "bad",
+		"means": "A body has been left lying. That makes people sad, and sickness spreads more easily.",
+		"do": "People carry the dead to the graveyard when they have time. Set «Burials» to high under Priorities.",
+		"open": "priorities"
+	},
+	{
+		"kinds": [
+			24
+		],
+		"cat": "people",
+		"tone": "bad",
+		"means": "Nobody buried the body, and now there is nothing left of it.",
+		"do": "Set «Burials» to high under Priorities, so it does not happen again.",
+		"open": "priorities"
+	},
+	{
+		"kinds": [
+			25
+		],
+		"cat": "people",
+		"tone": "neutral",
+		"means": "The settlement needed a place for its dead and chose one by itself.",
+		"do": "Nothing needs doing.",
+		"open": "building"
+	},
+	{
+		"kinds": [
+			26
+		],
+		"cat": "goods",
+		"tone": "good",
+		"means": "With iron in store people make iron tools, and all work goes 25 % faster. The tools wear out and use up iron.",
+		"do": "Keep some iron in store. A smithy can make even better tools."
+	},
+	{
+		"kinds": [
+			27
+		],
+		"cat": "goods",
+		"tone": "bad",
+		"means": "The iron is gone, so work goes at its old pace again.",
+		"do": "Make more iron in a bloomery, or buy it.",
+		"open": "trade",
+		"build": "blesterovn"
+	},
+	{
+		"kinds": [
+			28
+		],
+		"cat": "goods",
+		"tone": "good",
+		"means": "With clothes in store people get cold 30 % more slowly. The clothes wear out in winter.",
+		"do": "Keep some clothes in store."
+	},
+	{
+		"kinds": [
+			29
+		],
+		"cat": "goods",
+		"tone": "bad",
+		"means": "There are no clothes left in store, so people get cold at the usual pace again.",
+		"do": "A weaving house makes clothes from flax, wool or hides.",
+		"open": "trade",
+		"build": "vevstue"
+	},
+	{
+		"kinds": [
+			30
+		],
+		"cat": "farm",
+		"tone": "good",
+		"means": "The sheep are shorn once a year, in summer. Wool becomes clothes in the weaving house.",
+		"do": "If you have no weaving house, wool can be sold.",
+		"open": "building",
+		"build": "vevstue"
+	},
+	{
+		"kinds": [
+			31
+		],
+		"cat": "land",
+		"tone": "neutral",
+		"means": "The explorer saw signs that something lies underground, but it is not found yet. The place is marked with «?» on the map.",
+		"do": "Build a test pit at the mark. When it is finished, it finds what is within 12 tiles.",
+		"build": "skjerp"
+	},
+	{
+		"kinds": [
+			32
+		],
+		"cat": "land",
+		"tone": "neutral",
+		"means": "There was nothing within 12 tiles of the pit.",
+		"do": "Dig closer to a «?» on the map.",
+		"open": "building"
+	},
+	{
+		"kinds": [
+			33
+		],
+		"cat": "food",
+		"tone": "good",
+		"means": "The bank is a good fishing ground. From now on every boat trip brings home more.",
+		"do": "Nothing needs doing."
+	},
+	{
+		"kinds": [
+			34
+		],
+		"cat": "food",
+		"tone": "good",
+		"means": "Skrei is cod that comes to the coast in winter to spawn. While it lasts, the boats catch much more.",
+		"do": "Keep people in the boathouse all winter. Fish can be dried on a drying rack, and then it never rots.",
+		"open": "building",
+		"build": "hjell"
+	},
+	{
+		"kinds": [
+			35
+		],
+		"cat": "farm",
+		"tone": "good",
+		"means": "In autumn the animals there is no room or hay for are slaughtered. They give meat and hides.",
+		"do": "Nothing needs doing. Hides become clothes in a weaving house."
+	},
+	{
+		"kinds": [
+			39
+		],
+		"cat": "land",
+		"tone": "good",
+		"means": "You can now see what is found in that valley. It is a place where a daughter settlement could be founded.",
+		"do": "Use the button at the edge of the valley to look at it."
+	},
+	{
+		"kinds": [
+			40
+		],
+		"cat": "land",
+		"tone": "neutral",
+		"means": "They took food and goods along and started a new settlement. It is yours too, and you can go there from the map.",
+		"do": "Nothing needs doing."
+	},
+	{
+		"kinds": [
+			41
+		],
+		"cat": "trade",
+		"tone": "good",
+		"means": "Your settlements with a harbour share goods by ship, food first.",
+		"do": "People must carry the goods from the harbour to a store."
+	},
+	{
+		"kinds": [
+			42
+		],
+		"cat": "trade",
+		"tone": "neutral",
+		"means": "Your settlements with a harbour share goods by ship, so the one that has most sends to the one that has least.",
+		"do": "Nothing needs doing."
+	},
+	{
+		"kinds": [
+			43
+		],
+		"cat": "trade",
+		"tone": "good",
+		"means": "The merchant bought what you had set to «Sell» and sold what you had set to «Buy». Better relations give better prices.",
+		"do": "Choose what to sell and buy in the Trade window.",
+		"open": "trade"
+	},
+	{
+		"kinds": [
+			44
+		],
+		"cat": "assembly",
+		"tone": "neutral",
+		"means": "A law applies to everyone from now on. Every year, on day 171, the assembly votes on whether to keep it.",
+		"do": "The Assembly window says what the law does, and how many are for it.",
+		"open": "ting"
+	},
+	{
+		"kinds": [
+			45
+		],
+		"cat": "assembly",
+		"tone": "neutral",
+		"means": "Every year the households vote on the law. At least half of them must be for it, and this time they were.",
+		"do": "Nothing needs doing.",
+		"open": "ting"
+	},
+	{
+		"kinds": [
+			46
+		],
+		"cat": "assembly",
+		"tone": "bad",
+		"means": "Every year the households vote on the law. Less than half were for it, so it no longer applies.",
+		"do": "Households vote for a law they gain from, or when they are content. You can choose a law again in the Assembly window.",
+		"open": "ting"
+	},
+	{
+		"kinds": [
+			47
+		],
+		"cat": "trade",
+		"tone": "good",
+		"means": "The horses you ordered have come and been paid for. They live in the stable and help in the fields.",
+		"do": "See that there is hay for them."
+	},
+	{
+		"kinds": [
+			48
+		],
+		"cat": "building",
+		"tone": "good",
+		"means": "The new part belongs to the old building now, as one larger building.",
+		"open": "building"
+	},
+	{
+		"kinds": [
+			49
+		],
+		"cat": "goals",
+		"tone": "good",
+		"means": "You reached one of the goals. It counts in the legacy when the game ends.",
+		"do": "The Goals window shows what is left.",
+		"open": "goals"
+	},
+	{
+		"kinds": [
+			50
+		],
+		"cat": "building",
+		"tone": "bad",
+		"means": "A heated house can catch fire. People nearby stop what they do and carry water. The fire can spread to houses close by.",
+		"do": "Nothing more can be done right now. Afterwards: a well near the houses makes it easier to put out the next one.",
+		"open": "building",
+		"build": "bronn"
+	},
+	{
+		"kinds": [
+			51
+		],
+		"cat": "building",
+		"tone": "good",
+		"means": "People put it out in time. The house still stands.",
+		"do": "A well near the houses makes it easier next time.",
+		"open": "building",
+		"build": "bronn"
+	},
+	{
+		"kinds": [
+			52
+		],
+		"cat": "building",
+		"tone": "bad",
+		"means": "The fire could not be put out. Those who lived there have no house now. Half of their firewood was saved.",
+		"do": "Build a new house. A well near the houses helps next time, and so does some space between them.",
+		"build": "tommerhus"
+	},
+	{
+		"kinds": [
+			53
+		],
+		"cat": "food",
+		"tone": "bad",
+		"means": "Fish must hang in cold and wind to dry. When summer comes and it is not dry, it rots.",
+		"do": "Hang the fish early in winter, and put the drying rack on open ground.",
+		"open": "building"
+	},
+	{
+		"kinds": [
+			54
+		],
+		"cat": "goods",
+		"tone": "bad",
+		"means": "A charcoal kiln burns for two days and must be watched. Nobody was there for half a day.",
+		"do": "See that the kiln has a worker who lives close by.",
+		"open": "building"
+	},
+	{
+		"kinds": [
+			57
+		],
+		"cat": "people",
+		"tone": "bad",
+		"means": "An epidemic came with travellers. Many can fall sick at once, and some die. The sick do not work.",
+		"do": "A herb hut makes sickness milder. Sickness spreads fastest where many share a house, and where the dead lie unburied.",
+		"open": "priorities",
+		"build": "urtebu"
+	},
+	{
+		"kinds": [
+			58
+		],
+		"cat": "people",
+		"tone": "good",
+		"means": "Nobody can catch it any more. Those who had it are immune for a while.",
+		"do": "Nothing needs doing."
+	},
+	{
+		"kinds": [
+			59
+		],
+		"cat": "farm",
+		"tone": "bad",
+		"means": "Wolves and bears take animals that graze without protection.",
+		"do": "A wolf pit, a dog and people nearby protect the animals. Hunters keep the predators down.",
+		"build": "ulvegrav"
+	},
+	{
+		"kinds": [
+			60
+		],
+		"cat": "farm",
+		"tone": "good",
+		"means": "Fewer predators means safer grazing for a while.",
+		"do": "Nothing needs doing."
+	},
+	{
+		"kinds": [
+			61
+		],
+		"cat": "people",
+		"tone": "neutral",
+		"means": "When the heir marries or the old couple are too old, the next generation takes over the farm.",
+		"do": "The old couple live as lodgers unless there is a retirement cottage close by.",
+		"open": "building",
+		"build": "karstue"
+	},
+	{
+		"kinds": [
+			62
+		],
+		"cat": "building",
+		"tone": "good",
+		"means": "What you chose under «Improve» is built.",
+		"open": "building"
+	},
+	{
+		"kinds": [
+			63
+		],
+		"cat": "holidays",
+		"tone": "good",
+		"means": "It is a day off. People do only what must be done: food, firewood, animals and funerals. They are happier afterwards.",
+		"do": "Nothing needs doing. Holidays can be turned off in the Assembly window.",
+		"open": "ting",
+		"variants": {
+			"0": {
+				"means": "Seven days off. People do only what must be done. With ale and enough food they are much happier afterwards."
+			}
+		}
+	},
+	{
+		"kinds": [
+			64
+		],
+		"cat": "holidays",
+		"tone": "bad",
+		"means": "Yule needs 2 grain per adult for ale, and food for 30 days. There was not enough, so people are sadder for 20 days.",
+		"do": "Fill the stores before winter next year.",
+		"open": "advice"
+	},
+	{
+		"kinds": [
+			65
+		],
+		"cat": "goods",
+		"tone": "neutral",
+		"means": "In the spring flood the logs float down the river to the log boom. Those that get stuck or pass the boom are lost.",
+		"do": "People carry the logs from the boom to a store."
+	},
+	{
+		"kinds": [
+			66
+		],
+		"cat": "nature",
+		"tone": "good",
+		"means": "The lakes, small rivers and bogs can be crossed on foot. That makes many ways shorter in winter.",
+		"do": "Do not build where people can only come over the ice."
+	},
+	{
+		"kinds": [
+			67
+		],
+		"cat": "nature",
+		"tone": "bad",
+		"means": "The ice is not safe near the thaw. People avoid it, but someone out there can go through.",
+		"do": "Nothing needs doing. A bridge is safe all year.",
+		"build": "bro"
+	},
+	{
+		"kinds": [
+			68
+		],
+		"cat": "nature",
+		"tone": "bad",
+		"means": "This is the great disaster of «Dark Times Ahead». It is far worse than anything in a normal year.",
+		"do": "Keep people fed, warm and housed, and get through it.",
+		"open": "advice",
+		"variants": {
+			"0": {
+				"do": "A herb hut makes the sickness milder. See that the dead are buried, and that people have food and warmth.",
+				"build": "urtebu"
+			},
+			"1": {
+				"do": "Move the living to higher ground: build new houses away from the river and the sea."
+			},
+			"2": {
+				"do": "Build new houses away from steep hillsides."
+			},
+			"3": {
+				"do": "Fields give little for years. Fish, hunt, and buy food while there is money.",
+				"build": "fiskebu"
+			},
+			"4": {
+				"do": "Rebuild at once, with space between the houses, and dig a well.",
+				"build": "bronn"
+			}
+		}
+	},
+	{
+		"kinds": [
+			69
+		],
+		"cat": "building",
+		"tone": "good",
+		"means": "People walk twice as fast on a road, and carts can use it.",
+		"do": "Join the road to your stores and workplaces."
+	},
+	{
+		"kinds": [
+			70
+		],
+		"cat": "trade",
+		"tone": "good",
+		"means": "Someone from the settlement travelled to town with your goods and came home with what you had set to «Buy».",
+		"do": "Choose what to sell and buy in the Trade window.",
+		"open": "trade"
+	},
+	{
+		"kinds": [
+			71
+		],
+		"cat": "people",
+		"tone": "neutral",
+		"means": "A missing person has been found by chance. Now the family can hold a funeral.",
+		"do": "Nothing needs doing."
+	},
+	{
+		"kinds": [
+			72
+		],
+		"cat": "trade",
+		"tone": "neutral",
+		"means": "A town wants goods that you make yourself. It pays much more than usual, but the goods must come in time. Saying no costs nothing.",
+		"do": "Say yes or no in the Trade window. Say yes only if you have enough, or can make it in time.",
+		"open": "trade"
+	},
+	{
+		"kinds": [
+			73
+		],
+		"cat": "trade",
+		"tone": "good",
+		"means": "You delivered what you promised, and the town likes you better. That gives better prices.",
+		"do": "Nothing needs doing.",
+		"open": "trade"
+	},
+	{
+		"kinds": [
+			74
+		],
+		"cat": "trade",
+		"tone": "bad",
+		"means": "You promised the goods, but they did not come in time. The town likes you less, and prices are worse for a while.",
+		"do": "Say no next time if you are not sure.",
+		"open": "trade"
+	},
+	{
+		"kinds": [
+			75
+		],
+		"cat": "goals",
+		"tone": "good",
+		"means": "The settlement moves up a stage when it is big enough and has what the stage asks for. Each stage gives something new.",
+		"do": "The Goals window shows what you got, and what the next stage needs.",
+		"open": "goals"
+	},
+	{
+		"kinds": [
+			76
+		],
+		"cat": "trade",
+		"tone": "good",
+		"means": "Every autumn people from around come to your fair and buy at good prices.",
+		"do": "Next year: set goods to «Sell», and have them in store in autumn.",
+		"open": "trade"
+	},
+	{
+		"kinds": [
+			77
+		],
+		"cat": "trade",
+		"tone": "neutral",
+		"means": "The goods lie where they were put ashore. They can be used when they have been carried to a store.",
+		"do": "People carry them by themselves. «Building materials» under Priorities decides how soon.",
+		"open": "priorities"
+	},
+	{
+		"kinds": [
+			78
+		],
+		"cat": "trade",
+		"tone": "bad",
+		"means": "The thing is too heavy to be carried. It needs a cart and a road, or a horse and sled on snow.",
+		"do": "The Trade window shows what is missing, and where the road ends.",
+		"open": "trade"
+	},
+	{
+		"kinds": [
+			79
+		],
+		"cat": "building",
+		"tone": "good",
+		"means": "Carts can now go all the way to town, so big machines can be brought home over land.",
+		"open": "trade"
+	},
+	{
+		"kinds": [
+			80
+		],
+		"cat": "farm",
+		"tone": "neutral",
+		"means": "A drover walks the animals you buy to your settlement. He is paid when he hands them over.",
+		"do": "If he took them away again: make room in the shed and have enough grain, and order again."
+	},
+	{
+		"kinds": [
+			81,
+			83
+		],
+		"cat": "people",
+		"tone": "good",
+		"means": "People move between the settlements, to marry or to find a better place to live.",
+		"do": "Nothing needs doing."
+	},
+	{
+		"kinds": [
+			82,
+			84
+		],
+		"cat": "people",
+		"tone": "neutral",
+		"means": "People move between the settlements, to marry or to find a better place to live.",
+		"do": "If many leave, see what makes people sad: click some of them.",
+		"open": "overview"
+	},
+	{
+		"kinds": [
+			85
+		],
+		"cat": "trade",
+		"tone": "neutral",
+		"means": "A settlement nearby is in need. If you help, they remember it, and may help you later.",
+		"do": "Say yes or no in the Trade window. Look at your own stores first.",
+		"open": "trade"
+	},
+	{
+		"kinds": [
+			86
+		],
+		"cat": "trade",
+		"tone": "good",
+		"means": "Your people carry the goods there. The other settlement will remember it.",
+		"do": "Nothing needs doing."
+	},
+	{
+		"kinds": [
+			87
+		],
+		"cat": "trade",
+		"tone": "good",
+		"means": "A neighbouring settlement sent help. They like you well enough to share.",
+		"do": "Help them if they ask some day."
+	},
+	{
+		"kinds": [
+			88
+		],
+		"cat": "people",
+		"tone": "neutral",
+		"means": "People from a settlement in need want to move here. They bring hands for work, but also mouths to feed.",
+		"do": "Say yes or no in the Trade window. They need free beds and food.",
+		"open": "trade"
+	},
+	{
+		"kinds": [
+			89
+		],
+		"cat": "trade",
+		"tone": "bad",
+		"means": "The others have too little themselves, or do not know you well enough.",
+		"do": "Help and trade with them, and they may say yes later.",
+		"open": "trade"
+	},
+	{
+		"kinds": [
+			90
+		],
+		"cat": "farm",
+		"tone": "bad",
+		"means": "The same crop year after year tires the soil, and a tired field gives less.",
+		"do": "Click the field and choose «Rotate». The settlement then changes the crop and rests the field when it needs it.",
+		"open": "building"
+	},
+	{
+		"kinds": [
+			91
+		],
+		"cat": "people",
+		"tone": "bad",
+		"means": "They are at odds now. People who live near someone they are at odds with are a little less happy, and they will not marry each other.",
+		"do": "Nothing needs doing. Most quarrels pass, often at Yule or at a funeral."
+	},
+	{
+		"kinds": [
+			92
+		],
+		"cat": "people",
+		"tone": "good",
+		"means": "They have made up and are no longer at odds.",
+		"do": "Nothing needs doing."
+	},
+	{
+		"kinds": [
+			93
+		],
+		"cat": "assembly",
+		"tone": "neutral",
+		"means": "Once a year the settlement may have a matter to settle.",
+		"do": "Open the Assembly window and choose. If you do nothing, the households vote.",
+		"open": "ting"
+	},
+	{
+		"kinds": [
+			94
+		],
+		"cat": "assembly",
+		"tone": "neutral",
+		"means": "The assembly has settled this year's matter.",
+		"do": "The Assembly window shows what applies now.",
+		"open": "ting"
+	},
+	{
+		"kinds": [
+			95
+		],
+		"cat": "land",
+		"tone": "neutral",
+		"means": "The family now leads another settlement. A headman runs the one they left.",
+		"do": "Nothing needs doing. The village book has the story of the family."
+	}
+]

@@ -50,6 +50,7 @@ static func save(path: String, info: Dictionary) -> Error:
 	f.store_var(head)
 	f.store_var(info.get("settlement", PackedByteArray()))
 	f.store_var(info.get("villages", []))   # M38: de andre bygdene [{valley_x, valley_y, settlement}]
+	f.store_var(info.get("log", []))        # v1.15: meldingene i bygda (de andre har sine i «villages»)
 	f.close()
 	return OK
 
@@ -80,6 +81,10 @@ static func read(path: String) -> Dictionary:
 		var extra = f.get_var()
 		if extra is Array:
 			head["villages"] = extra
+	if f.get_position() < f.get_length():   # v1.15
+		var log = f.get_var()
+		if log is Array:
+			head["log"] = log
 	return head
 
 

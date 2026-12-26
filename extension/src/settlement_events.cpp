@@ -3,6 +3,19 @@
 
 namespace godot {
 
+// v1.15: bygget hendelsen gjelder (Event::a), eller -1 – for «Show me» i meldingsvinduet
+static int event_building(const sots::Event& e) {
+    using K = sots::EventKind;
+    switch (e.kind) {
+        case K::FrostLoss: case K::NoFirewood: case K::Calves: case K::CowDied: case K::HayRotted: case K::HayLost:
+        case K::BuildingDecaying: case K::BuildingCollapsed: case K::CowsToSeter: case K::CowsHome: case K::CowBought:
+        case K::GraveyardMade: case K::ProspectEmpty: case K::SkreiArrived: case K::Sheared: case K::Extended:
+        case K::FireStarted: case K::FireOut: case K::BurnedDown: case K::FishRotted: case K::KilnRuined:
+        case K::FarmTaken: case K::Refitted: case K::CargoLanded: case K::SoilTired: return e.a;
+        default: return -1;
+    }
+}
+
 Array SotsSettlement::get_chronicle() const {
     Array out;
     if (!ready()) return out;
@@ -424,6 +437,18 @@ Array SotsSettlement::take_events() {
             default: break;
         }
         d["people"] = who;
+        d["a"] = e.a;   // v1.15: det forklaringen og «Show me» trenger
+        d["b"] = e.b;
+        const int bid = event_building(e);
+        if (bid >= 0 && bid < static_cast<int>(sim_->buildings().size())) {
+            const sots::Building& b = sim_->buildings()[bid];
+            d["building"] = bid;
+            d["pos"] = Vector2(b.x + b.w * 0.5f, b.y + b.h * 0.5f);
+        } else if ((e.kind == sots::EventKind::Discovery || e.kind == sots::EventKind::DepositHint) && e.a >= 0 &&
+                   e.a < static_cast<int>(sim_->valley().deposits.size())) {
+            const sots::DepositSite& dp = sim_->valley().deposits[e.a];
+            d["pos"] = Vector2(dp.x + 0.5f, dp.y + 0.5f);
+        }
         out.push_back(d);
     }
     return out;

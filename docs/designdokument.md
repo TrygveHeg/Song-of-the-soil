@@ -518,6 +518,11 @@ Kodes i denne rekkefølgen: M73, M72, M74, M75, M76, M77. Spesifikasjoner: `docs
     står i planvinduet. En åker over standardbredden + 4 slås bare sammen når spilleren ber om det, så bygdestyreren bygger som før.
     Tinget sier hva saken gjelder og hva vedtaket fører til. Lagrene har bordgolv og skurtak over den nordre halvdelen; oppgraderingen
     (nå «Full roof») dekker nesten alt.
+71. **M78 Meldinger som forklarer seg, og råd (ønske fra Trygve, v1.15).** En melding om kyrne og tinget ble ikke forstått, og vinduet «Assembly» sa heller ikke hva den gjaldt.
+    - **Meldingene øverst på skjermen** er egne linjer som kan klikkes. Et klikk åpner «Events» med forklaringen.
+    - **«Events» (H) er meldingshistorikken.** Den lagres med bygda (de siste 500), kan filtreres etter tema, og hver melding kan klikkes: *What it means*, *What you can do*, og knapper som viser stedet, velger bygget eller åpner vinduet det gjelder. I eldre lagringer fylles den fra krøniken.
+    - **«Assembly»** viser siste avgjørelse: hva saken gjaldt, hva som ble bestemt og av hvem, hva det fører til, og om det fortsatt gjelder. Eldre saker står under.
+    - **«Advice» (N)** er rådgiveren: det viktigste bygda bør gjøre nå, i tre grupper (now, soon, ideas), hver med hvorfor, hva og en knapp. Rådene regnes ut fra bygdas tilstand hver gang, i hele spillet, og er uavhengige av innføringen for nye spillere. Bare visning; simuleringen er uendret.
 
 ## Regel for endringer
 
@@ -616,6 +621,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.79:** M49 kolmile og tjære: mila og tjærebrenneriet på kartet (røyk når de brenner, rødt glimt når mila står uten tilsyn), ikoner for kull og tjære, kullet i blesterovnens byggvindu, hendelsen «mila brant til aske», lagringsformat 41.
 - **v0.86:** Fra spilletest: ombygging – byggevalg kan legges til et ferdig bygg (tak over lageret, steingjerde rundt åkeren, ysteri i fjøset …). Bygget er i bruk mens folk bærer materialene og arbeider; kan avlyses, og det som er levert, går til lager igjen. Lagringsformat 47.
 - **v1.14:** M77 slektens vei videre: et nytt kapittel i en datterbygd, en nabobygd eller en ny dal, den gamle bygda med styrer, og slektsboka. Lagringsformat 74.
+- **v1.15:** M78 meldinger som forklarer seg: meldingene kan klikkes og lagres med bygda, «Assembly» viser siste avgjørelse, og vinduet «Advice» (N) sier hva bygda bør gjøre nå (ønske fra Trygve).
 - **v1.14.2:** seks rapporter fra spilleren: ordrer på pause, ramme for startlageret, større åkrer og lettere tegning, tydeligere tekst fra tinget, tak over lagrene.
 - **v1.14.1:** små bygder klarer seg bedre: nok arbeidsføre i følget, modent korn blir høstet, og ved reddes ut av et hus som brenner.
 - **v1.13:** M76 saker på tinget: åtte saker med to valg hver, stemmer fra husstandene, og to lover samtidig med tingstue. Lagringsformat 73.

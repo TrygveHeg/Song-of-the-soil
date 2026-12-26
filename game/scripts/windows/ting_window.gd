@@ -22,12 +22,14 @@ var case_title: Label
 var case_text: Label
 var case_buttons: Array = []    # A, B, la flertallet avgjøre
 var case_effects: Array = []    # virkningen av A og B, med stemmene
+var law_text: Label             # hva loven gjør, klassene og oppslutningen
 var case_now: Label             # det som gjelder nå, og lånene
+var last_box: VBoxContainer     # v1.15: siste avgjørelse, forklart, og de eldre
+var _last_shown := ""
 var policy_buttons: Array = []
 var holiday_checks: Array = []   # jul, sankthans, slåttegilde
 var heir_button: Button
 var steward_check: CheckBox   # M63: bygdestyreren tar seg av bygda
-var _text: Label
 var _scroll: ScrollContainer
 
 
@@ -42,6 +44,10 @@ static func create(owner_view: Node) -> TingWindow:
 	w._scroll.add_child(box)
 	box.minimum_size_changed.connect(func(): w._fit.call_deferred())
 	w._make_case(box)
+	_title(box, "The settlement law")
+	var about := wrap_label(13)
+	about.text = "A law is a standing rule for everyone, and you can change it at any time. It has nothing to do with the matters above. One law can apply at a time, or two with an assembly hall."
+	box.add_child(about)
 	var row := HBoxContainer.new()
 	box.add_child(row)
 	for i in 4:
@@ -54,6 +60,10 @@ static func create(owner_view: Node) -> TingWindow:
 		b.pressed.connect(func(): w.set_policy(i))
 		row.add_child(b)
 		w.policy_buttons.append(b)
+	w.law_text = wrap_label()
+	box.add_child(w.law_text)
+	box.add_child(HSeparator.new())
+	_title(box, "Customs")
 	var hrow := HBoxContainer.new()
 	box.add_child(hrow)
 	for i in 3:
@@ -76,9 +86,6 @@ static func create(owner_view: Node) -> TingWindow:
 	w.steward_check.tooltip_text = "The headman builds what the settlement needs, sends people to work, sets priorities and lays the road to the nearest town. You can still give orders. Trade is left to you."
 	w.steward_check.toggled.connect(func(on: bool): w.set_steward(on))
 	box.add_child(w.steward_check)
-	w._text = wrap_label()
-	w._text.custom_minimum_size = Vector2(480, 0)
-	box.add_child(w._text)
 	w.add_close(outer)
 	return w
 
@@ -116,6 +123,56 @@ func _make_case(box: VBoxContainer) -> void:
 	case_box.add_child(HSeparator.new())
 	case_now = wrap_label()
 	box.add_child(case_now)
+	last_box = VBoxContainer.new()   # v1.15
+	box.add_child(last_box)
+
+
+static func _title(box: Container, text: String) -> void:
+	var l := wrap_label(18)
+	l.text = text
+	box.add_child(l)
+
+
+static func _heading(box: Container, text: String) -> void:
+	var l := Label.new()
+	l.theme_type_variation = &"SectionLabel"
+	l.text = text
+	box.add_child(l)
+
+
+## v1.15: hva tinget bestemte sist, forklart som i meldingene, og de eldre sakene på én linje hver.
+## Uten saker står det når den neste kan komme.
+func _refresh_last(s: SotsSettlement) -> void:
+	var parts := decision_parts(MessageHelp.decisions(s, view.event_log), s)
+	if str(parts) == _last_shown:
+		return
+	_last_shown = str(parts)
+	for c in last_box.get_children():
+		last_box.remove_child(c)
+		c.queue_free()
+	for p in parts:
+		if p[0] != "":
+			(_title if p == parts[0] else _heading).call(last_box, p[0])
+		var l := wrap_label()
+		l.text = p[1]
+		last_box.add_child(l)
+	last_box.add_child(HSeparator.new())
+
+
+## Overskriftene og tekstene om det som er bestemt: [[overskrift, tekst]]
+static func decision_parts(all: Array, s: SotsSettlement) -> Array:
+	if all.is_empty():
+		return [["Yearly matters", "Nothing has been decided yet. In early autumn there may be a matter to settle. You choose, or the households vote on day 171."]]
+	var out: Array = [["The last decision", String(all[0]["date"])]]
+	out.append_array(MessageHelp.case_sections(all[0], s))
+	if all.size() > 1:
+		out.append(["Earlier decisions", "\n".join(all.slice(1, 5).map(func(e): return "• %s: %s" % [e["date"], String(e["text"]).trim_prefix("The assembly has decided: ")]))])
+	return out
+
+
+## Alt som står om vedtakene, som én tekst (testene)
+func last_words() -> String:
+	return "\n".join(last_box.get_children().filter(func(c): return c is Label).map(func(c): return c.text))
 
 
 static var _cases := {}
@@ -175,6 +232,7 @@ func _refresh_case(s: SotsSettlement) -> void:
 		_show_case_choice(int(c["choice"]))
 	case_now.text = effects_text(s.get_case_effects(), s.get_loans())
 	case_now.visible = case_now.text != ""
+	_refresh_last(s)
 
 
 func _show_case_choice(choice: int) -> void:
@@ -220,7 +278,7 @@ static func heir_rule_text(rule: int) -> String:   # M54
 func refresh() -> void:
 	var s := settlement()
 	var pol: Dictionary = s.get_politics()
-	_text.text = ting_text(pol, int(s.get_calendar()["day"]))
+	law_text.text = ting_text(pol, int(s.get_calendar()["day"]))
 	var laws: Array = [int(pol["policy"])]
 	if int(pol["policy2"]) != 0:
 		laws.append(int(pol["policy2"]))

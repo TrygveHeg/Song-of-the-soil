@@ -782,7 +782,7 @@ func _village_saves(except: Node) -> Array:
 		if v == except:
 			continue
 		var i: Dictionary = v.valley.get_info()
-		out.append({"valley_x": i["cx"], "valley_y": i["cy"], "settlement": v.settlement.save_state()})
+		out.append({"valley_x": i["cx"], "valley_y": i["cy"], "settlement": v.settlement.save_state(), "log": v.saved_log()})
 	out.append_array(others.saves())   # M63
 	return out
 
@@ -928,6 +928,8 @@ func open_saved(info: Dictionary) -> bool:
 			camera.make_current()
 		_report_load_error(err)
 		return false
+	if data.has("log"):   # v1.15
+		view.restore_log(data["log"])
 	for v in _villages:   # M38: bygdene som gikk, lukkes
 		if v != view and is_instance_valid(v):
 			v.queue_free()
@@ -960,6 +962,8 @@ func open_saved(info: Dictionary) -> bool:
 		var w := _make_valley_view(_valley(int(e["valley_x"]), int(e["valley_y"])))
 		add_child(w)
 		if w.load_settlement(e["settlement"]):
+			if e.has("log"):   # v1.15
+				w.restore_log(e["log"])
 			w.set_active(false)
 		else:
 			w.queue_free()

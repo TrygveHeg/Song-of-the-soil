@@ -156,6 +156,9 @@ Eye colour (dark/fair/red hair, brown/blue eyes).
 | kapittel i slektsboka | chapter |
 | ta over en bygd | take charge of |
 | innføring, råd | first steps, tips |
+| rådgiveren (vinduet) | Advice |
+| meldinger, historikken | Events, message |
+| sak på tinget / vedtak | matter / decision |
 | andre bygder (PC-styrte) | other settlements |
 | besøke | visit |
 | distriktslege / postkontor / sorenskriver / bank | doctor / post office / court / bank |

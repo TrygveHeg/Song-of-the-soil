@@ -5,7 +5,7 @@ Sist oppdatert: 26. desember 2026. Samme innhold ligger i prosjektet som `status
 
 ## Hvor ting ligger
 - **Kode:** https://github.com/TrygveHeg/Song-of-the-soil (gren `main`)
-- **Design:** `docs/designdokument.md` (v1.14.2). Hovedkopien ligger i claude.ai-prosjektet.
+- **Design:** `docs/designdokument.md` (v1.15). Hovedkopien ligger i claude.ai-prosjektet.
 - **Python-prototype av kontinentgeneratoren:** `prototype/mapgen.py`
 - **Arbeidsliste:** `docs/PORTING.md`. **Kontekst for Claude Code:** `CLAUDE.md`
 
@@ -323,6 +323,12 @@ Sist oppdatert: 26. desember 2026. Samme innhold ligger i prosjektet som `status
 | 42 | 8 av 8 | 506 / 650 / 715 / 640 / 675 | 37 / 37 | 41 975 | 6 | 8 av 8 |
 | 7 | 8 av 8 | 470 / 671 / 717 / 673 / 653 | 9 / 48 | 59 461 | 8 | 8 av 8 |
 | 2026 | 8 av 8 | 502 / 707 / 731 / 625 / 665 | 6 / 37 | 51 555 | 8 | 8 av 8 |
+
+## Meldinger og råd (M78, v1.15, 26. desember 2026)
+Spilleren forsto ikke meldingen om kyrne og tinget. I lagringen var bygdeloven byttet elleve ganger på en uke etterpå: vinduet «Assembly» skilte ikke saken fra lovene.
+Meldingene øverst på skjermen kan nå klikkes. «Events» (H) er historikken, lagres med bygda og forklarer hver melding. «Assembly» viser siste avgjørelse for seg og lovene for seg.
+«Advice» (N) gir råd ut fra bygdas tilstand. Bare Godot-laget og tekst; simuleringen og lagringsformat 74 er uendret (historikken er en egen verdi sist i lagringsfila).
+Test: `game/tests/messages_test.gd`.
 
 ## Rapporter fra spilleren (v1.14.2, 26. desember 2026)
 Seks rapporter fra Ctrl+B, alle rettet. Se punkt 70 i designdokumentet og `docs/BUGS.md`. Lagringsformatet er uendret (74).

@@ -32,7 +32,7 @@ const STEPS := [
 	{"id": "store", "title": "Room for everything", "build": "lager",
 		"text": "When the store is full, goods are left on the ground. Mark a second stockpile near the houses. Later a stabbur keeps grain without spoilage."},
 ]
-const DONE_TEXT := "The settlement can look after itself through its first winter. From here on, choose your own way: explore the valley, trade with the towns, or keep animals. «Goals» (O) has ideas, and «Statistics» (T) shows how it is going."
+const DONE_TEXT := "The settlement can look after itself through its first winter. From here on, choose your own way. «Advice» (N) always says what the settlement needs most. Explore the valley, trade with the towns, or keep animals. «Goals» (O) has ideas, and «Statistics» (T) shows how it is going."
 
 var view: ValleyView
 var step := -1                 # steget som vises (-1 = ingen, STEPS.size() = ferdig)
@@ -198,7 +198,7 @@ static func building_for(s: Dictionary, st: Dictionary) -> String:
 func _new_tip(st: Dictionary) -> Array:
 	var tips := [
 		["ground", "Logs lie on the ground because the stores are full. Mark another stockpile, or click the red warning at the top to see where they are.", not view.ground_logs_warning(0).is_empty() and int(st["timber"]) > 60],
-		["homeless", "Autumn is here and %d people have no house. Set «Build» to high under «Priorities» (P), or put more people in the woodcutter's camp." % int(st["homeless"]), int(st["day"]) >= 150 and int(st["day"]) < 330 and int(st["homeless"]) > 0],
+		["homeless", "Autumn is here and %d people have no house. Set «Building» to high under «Priorities» (P), or put more people in the woodcutter's camp." % int(st["homeless"]), int(st["day"]) >= 150 and int(st["day"]) < 330 and int(st["homeless"]) > 0],
 		["snow", "The first snow. Fields rest until spring, so move the field workers to timber, firewood or the quarry. The lakes freeze after some cold weeks and can be crossed.", float(st["snow"]) > 1.0 and int(st["day"]) > 180],
 		["death", "Someone has died. The settlement lays out a graveyard and buries the dead by itself. «Events» (H) tells what happened, and a click on a person shows how they are.", int(st["deaths"]) > 0],
 		["assembly", "Once a year, in autumn, every household meets at the assembly. This year there is a matter to settle. Open «Assembly», read what each choice leads to, and pick one. If you do nothing, the households vote.", bool(st.get("case", false))],
