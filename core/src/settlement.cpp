@@ -36,7 +36,7 @@ int Settlement::region_at(float x, float y) const {
     return regions_.inside(ix, iy) ? regions_(ix, iy) : -1;
 }
 
-bool Settlement::start(int origin_x, int origin_y) {
+void Settlement::lay_ground() {
     const Valley& v = *v_;
     objects_ = v.objects.size() == static_cast<size_t>(v.w) * v.h ? v.objects : Grid<uint8_t>(v.w, v.h, 0);
     young_.assign(objects_.size(), 0);   // v0.95
@@ -48,7 +48,38 @@ bool Settlement::start(int origin_x, int origin_y) {
     lay_valley_road();   // M62: landeveien, med bruer
     regions_ = label_regions(cost_);
     region_sizes_ = region_sizes(regions_);
-    const std::vector<int>& sizes = region_sizes_;
+}
+
+// Nærmeste egnede rute: ringer utover (Chebyshev), innenfor en ring laveste indeks
+bool Settlement::find_origin(int origin_x, int origin_y) {
+    ox_ = oy_ = -1;
+    for (int r = 0; r <= p_.origin_search && ox_ < 0; ++r)
+        for (int y = origin_y - r; y <= origin_y + r && ox_ < 0; ++y)
+            for (int x = origin_x - r; x <= origin_x + r; ++x) {
+                if (std::max(std::abs(x - origin_x), std::abs(y - origin_y)) != r) continue;
+                if (!passable(x, y) || region_sizes_[regions_(x, y)] < p_.min_region) continue;
+                ox_ = x;
+                oy_ = y;
+                break;
+            }
+    return ox_ >= 0;
+}
+
+void Settlement::survey() {
+    lay_ground();
+    init_hazards();
+}
+
+bool Settlement::survey_at(int x, int y, int& store_x, int& store_y) {
+    const int store = type_index("lager");
+    if (store < 0 || !find_origin(x, y)) return false;
+    home_region_ = regions_(ox_, oy_);
+    return find_start_store(store, store_x, store_y);
+}
+
+bool Settlement::start(int origin_x, int origin_y) {
+    const Valley& v = *v_;
+    lay_ground();
     buildings_.clear();
     object_changes_.clear();
     ground_.clear();
@@ -79,18 +110,7 @@ bool Settlement::start(int origin_x, int origin_y) {
     if (std::isinf(min_cost)) return false;
     min_cost = std::max(min_cost, p_.track_min_cost);   // M61: se set_track
 
-    // Nærmeste egnede rute: ringer utover (Chebyshev), innenfor en ring laveste indeks
-    ox_ = oy_ = -1;
-    for (int r = 0; r <= p_.origin_search && ox_ < 0; ++r)
-        for (int y = origin_y - r; y <= origin_y + r && ox_ < 0; ++y)
-            for (int x = origin_x - r; x <= origin_x + r; ++x) {
-                if (std::max(std::abs(x - origin_x), std::abs(y - origin_y)) != r) continue;
-                if (!passable(x, y) || sizes[regions_(x, y)] < p_.min_region) continue;
-                ox_ = x;
-                oy_ = y;
-                break;
-            }
-    if (ox_ < 0) return false;
+    if (!find_origin(origin_x, origin_y)) return false;
 
     min_cost_ = min_cost;
     pf_ = std::make_unique<Pathfinder>(cost_, min_cost);
@@ -161,7 +181,7 @@ int Settlement::type_index(const std::string& id) const {
     return -1;
 }
 
-int Settlement::extension_target(int type, int x, int y, int w, int h, const TileMask* mask) const {
+int Settlement::extension_target(int type, int x, int y, int w, int h, const TileMask* mask, bool big) const {
     if (type < 0 || type >= static_cast<int>(types_.size()) || occupied_.size() == 0) return -1;
     const BuildingType& t = types_[type];
     if (t.shape() == BuildingType::kShapeRect || w <= 0 || h <= 0) return -1;
@@ -182,6 +202,7 @@ int Settlement::extension_target(int type, int x, int y, int w, int h, const Til
                 TileMask um;
                 union_footprint(b, x, y, w, h, mask, ux, uy, uw, uh, um);
                 if (!t.size_ok(uw, uh) || shape_problem(t, uw, uh, um) != 0) continue;
+                if (!big && t.field && std::max(uw, uh) > std::max(t.w, t.h) + p_.field_join_extra) continue;   // v1.14.2
                 best = id;
             }
         }
@@ -194,7 +215,7 @@ bool Settlement::can_place(int type, int x, int y, int w, int h, const TileMask*
     if (w < 0) w = t.w;
     if (h < 0) h = t.h;
     // v0.69: et påbygg trenger ikke typens minste størrelse alene – bygget og påbygget sammen må holde reglene
-    if (!t.size_ok(w, h) && extension_target(type, x, y, w, h, mask) < 0) return false;
+    if (!t.size_ok(w, h) && extension_target(type, x, y, w, h, mask, true) < 0) return false;
     if (t.bridge) return bridge_ok(type, x, y, w, h);   // M13: egen regel for bro
     for (int yy = y; yy < y + h; ++yy)   // M61: ikke på en vei (den må fjernes først)
         for (int xx = x; xx < x + w; ++xx)
@@ -205,6 +226,21 @@ bool Settlement::can_place(int type, int x, int y, int w, int h, const TileMask*
            fishery_ok(type, x, y, w, h) && guard_ok(type, x, y, w, h) && mill_ok(type, x, y, w, h) &&
            trade_ok(type, x, y, w, h) && fish_rack_ok(type, x, y, w, h) && pine_ok(type, x, y, w, h) &&
            boom_ok(type, x, y, w, h);
+}
+
+int Settlement::tile_problem(int type, int x, int y) const {
+    if (type < 0 || type >= static_cast<int>(types_.size()) || !cost_.inside(x, y)) return kTileOutside;
+    const size_t i = static_cast<size_t>(y) * v_->w + x;
+    if (occupied_[i] >= 0) return kTileBuilt;
+    if (track_at(x, y) == kTrackRoad) return kTileRoad;
+    const uint8_t g = v_->ground[i];
+    if (v_->ocean[i] || v_->lake[i] || v_->river[i] || g == kGOcean || g == kGLake || g == kGRiver) return kTileWater;
+    if (g == kGIce) return kTileGlacier;
+    if (object_kind(objects_[i]) == kOBoulder) return types_[type].quarry ? kTileFree : kTileBoulder;
+    if (v_->slope[i] > p_.max_build_slope) return kTileSteep;
+    const int r = regions_[i];
+    if (r < 0 || (r != home_region_ && region_sizes_[r] < p_.min_region)) return kTileCutOff;
+    return kTileFree;
 }
 
 bool Settlement::seter_ok(int type, int x, int y, int w, int h) const {
@@ -813,7 +849,11 @@ bool Settlement::place_building(int type, int x, int y, int w, int h, int option
     b.w = w < 0 ? t.w : w;
     b.h = h < 0 ? t.h : h;
     if (mask) b.mask = normalize_mask(b.w, b.h, *mask);   // v0.68
-    b.extends = extension_target(type, x, y, b.w, b.h, mask);   // v0.69: påbygg får byggets valg
+    // v0.69: påbygg får byggets valg. v1.14.2: spilleren kan be om et eget bygg, eller om en større åker
+    const bool alone_ok = t.size_ok(b.w, b.h);
+    const bool wish = options >= 0;
+    if (!(wish && (options & kPlaceSeparate) && alone_ok))
+        b.extends = extension_target(type, x, y, b.w, b.h, mask, !alone_ok || (wish && (options & kPlaceJoin)));
     apply_options(b, b.extends >= 0 ? buildings_[b.extends].options() : options);   // M25
     bool trees = false;
     // Hele fotavtrykket ligger i ett område (plasseringsregelen); steinblokker (steinbrudd) har ingen region
@@ -938,9 +978,7 @@ void Settlement::displace_ground(int bx, int by, int w, int h, int region) {
         }
 }
 
-bool Settlement::place_start_store() {
-    int store = type_index("lager");
-    if (store < 0) return false;
+bool Settlement::find_start_store(int store, int& sx, int& sy) const {
     const BuildingType& t = types_[store];
     int x0 = ox_ - t.w / 2, y0 = oy_ - t.h / 2;
     // v0.96: første runde bare der ingen naturfare når lageret (et skred tok en gang all maten første vår);
@@ -955,19 +993,29 @@ bool Settlement::place_start_store() {
             for (int x = x0 - r; x <= x0 + r; ++x) {
                 if (std::max(std::abs(x - x0), std::abs(y - y0)) != r || !can_place(store, x, y)) continue;
                 if (pass == 0 && !safe(x, y)) continue;
-                // Startlageret ryddes ved oppstart (uten stokker) og er ferdig fra første tick
-                for (int yy = y; yy < y + t.h; ++yy)
-                    for (int xx = x; xx < x + t.w; ++xx) {
-                        size_t i = static_cast<size_t>(yy) * v_->w + xx;
-                        if (objects_[i] != 0) remove_object(i);
-                    }
-                place_building(store, x, y);
-                Building& b = buildings_.back();
-                b.state = BuildingState::Done;
-                b.stock = p_.start_goods;
+                sx = x;
+                sy = y;
                 return true;
             }
     return false;
+}
+
+bool Settlement::place_start_store() {
+    const int store = type_index("lager");
+    int x = 0, y = 0;
+    if (store < 0 || !find_start_store(store, x, y)) return false;
+    const BuildingType& t = types_[store];
+    // Startlageret ryddes ved oppstart (uten stokker) og er ferdig fra første tick
+    for (int yy = y; yy < y + t.h; ++yy)
+        for (int xx = x; xx < x + t.w; ++xx) {
+            size_t i = static_cast<size_t>(yy) * v_->w + xx;
+            if (objects_[i] != 0) remove_object(i);
+        }
+    place_building(store, x, y);
+    Building& b = buildings_.back();
+    b.state = BuildingState::Done;
+    b.stock = p_.start_goods;
+    return true;
 }
 
 void Settlement::command_all_go(int x, int y) { commands_.push_back({CommandKind::AllGo, x, y, 0}); }
@@ -1264,9 +1312,15 @@ void Settlement::apply_command(const Command& c) {
     }
 }
 
-void Settlement::step() {
+bool Settlement::apply_commands() {
+    if (commands_.empty()) return false;
     for (const Command& c : commands_) apply_command(c);
     commands_.clear();
+    return true;
+}
+
+void Settlement::step() {
+    apply_commands();
     if (tick_ % 8 == 0) remains_tick();   // v1.05
     graveyard_tick();   // M23: trengs en (ny) gravplass, legges den ut straks (trygt her, utenfor alle løkker)
     if (day_of_year() != last_day_) {

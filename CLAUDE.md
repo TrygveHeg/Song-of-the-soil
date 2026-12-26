@@ -106,6 +106,7 @@ game/          Godot-prosjektet (åpne game/project.godot)
                  road_out_test.gd – veien ut av dalen: trasé, lag og ferdige km på kontinentkartet (M73), headless (`-- --out=<mappe>` i vindu)
                  freight_test.gd – store ting: hva som mangler, varselet, sleden (M73), headless (`-- --out=<mappe>` i vindu)
                  bonds_test.gd – venner og uvenner i personvinduet, hendelsene, versjonen på startsiden (M75), headless (`-- --out=<mappe>` i vindu)
+                 pause_test.gd – ordrer på pause, ramme for startlageret, åkertegning, tak over lagrene (v1.14.2), headless (`-- --out=<mappe>` i vindu)
                  cases_test.gd – sakene på tinget, valget, to lover (M76), headless (`-- --out=<mappe>` i vindu)
                  family_test.gd – slektens vei videre: de tre valgene, slektsboka, lagring (M77), headless (`-- --out=<mappe>` i vindu)
                  soil_test.gd – jorda, valget av vekst og overlegget «Soil» (M74), headless (`-- --out=<mappe>` i vindu)
@@ -243,6 +244,7 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
 - M76 (saker på tinget): ferdig – åtte saker med to valg, husstandene stemmer, to lover med tingstue (v1.13).
 - M77 (slektens vei videre): ferdig – nytt kapittel i en datterbygd, nabobygd eller ny dal, den gamle bygda med styrer, slektsboka (v1.14).
 - v1.14.1: ferdig – små bygder klarer seg over tid, ved regnes til første tomme hus, og den tekniske oppryddingen er gjort.
+- v1.14.2: ferdig – seks rapporter fra spilleren (pause, ramme for startlageret, åkertegning, tingtekster, tak over lagrene).
 - **Neste:** ingen milepæl er planlagt.
 - Status for kartarbeidet: `docs/STATUS.md`.
   Gjenstår for M1 og M2: se `docs/PORTING.md`.
@@ -855,9 +857,14 @@ cd extension && scons platform=windows target=template_debug   # eller linux / m
   Rapporter fra spilleren (v1.09.1): Ctrl+B, `scripts/bug_report.gd` (autoload, `get_node("/root/BugReport")`; `open/close/save_report`, `facts()`) pauser treet og skriver
   `user://reports/<tid>_<bug|idea>/` (`report.txt`, `screen.png`, `village.sots`) = `%APPDATA%\Godot\app_userdata\Song Of The Soil\reports\`. **Se der når Trygve ber deg rette
   det som er rapportert**; `village.sots` er en vanlig lagring. Dalvisningene er i gruppa `valley_views`. Versjonen står i project.godot (`config/version`): øk den ved hver utgave.
-  Alle tester: `sh tools/test_all.sh [--quick] [--no-build]` (kjernen, 36 Godot-tester, balansesjekken; exit 1 ved feil).
+  Alle tester: `sh tools/test_all.sh [--quick] [--no-build]` (kjernen, 37 Godot-tester, balansesjekken; exit 1 ved feil).
   GitHub: `core.yml` (kjernen på Linux og Windows) og `game.yml` (Godot-testene på Linux ved push til main, balansen om natta). Se etter push: `gh run list`.
   v1.14.1: `firewood_days` = dager til det første bebodde huset går tomt (`firewood_days_now`), aldri snittet. Dalens sjekksum gjelder bare MinGW.
+  v1.14.2: `apply_commands()` (extension `flush_commands()`, kalles fra `valley_view.advance` når ingen tick går) utfører ordrene på pause. `survey()`/`survey_at(x, y)` på et eget
+  `Settlement` gir plassen `start` ville valgt for lageret (`valley_view.begin_settle/update_settle/settle_rect`). `kPlaceJoin`/`kPlaceSeparate` sendes med valgene i `place_building`;
+  `extension_target(…, big)` – uten `big` slås en åker sammen bare når den ikke blir større enn standardbredden + `field_join_extra`. `tile_problem(type, x, y)` (`TileProblem`).
+  GDScript: `planner.snap_start/snap_end/loose_ends/_usable_part/set_plan_join/join_check`, `view.notice(tekst)`, `buildings_layer.shelters` (takene over lagrene, over folk).
+  Nye saker på tinget trenger `question` og `done` i cases.json. Kjernetestene alene: `sots_sim_tests reports`.
   Balansebot: `--save=<mappe>` (lagring per bygd, `<seed>_<sted>.bin`), `--trace=<år>` (tall hver 20. dag), `--campstore=1`.
   Overlegg: `[navn, lag, lo, hi, stil]` i `OVERLAYS` (kart og dal); stilen er en skala i `overlay_style.gd` (`SCALES`) eller
   `kat:<nøkkel>` (`CATEGORY_COLORS`, navnene fra `overlay_names(o)`). `OverlayStyle.material(o, navn)` og `fill_legend(legend, o, navn)`.

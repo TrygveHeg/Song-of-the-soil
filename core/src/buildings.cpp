@@ -12,8 +12,8 @@ namespace {
 std::vector<BuildingType> with_sizes(std::vector<BuildingType> v) {
     struct Range { const char* id; int min_w, max_w, min_h, max_h; };
     static const Range ranges[] = {
-        {"lager", 4, 10, 4, 10}, {"tommerhus", 3, 6, 3, 5}, {"aker", 4, 12, 4, 12}, {"linaker", 4, 12, 4, 12}, {"vedskjul", 2, 3, 2, 3},
-        {"kornlave", 4, 8, 3, 6}, {"stabbur", 2, 3, 2, 3}, {"slatteng", 4, 12, 4, 12}, {"fjos", 3, 6, 3, 5},
+        {"lager", 4, 10, 4, 10}, {"tommerhus", 3, 6, 3, 5}, {"aker", 4, 24, 4, 24}, {"linaker", 4, 24, 4, 24}, {"vedskjul", 2, 3, 2, 3},
+        {"kornlave", 4, 8, 3, 6}, {"stabbur", 2, 3, 2, 3}, {"slatteng", 4, 24, 4, 24}, {"fjos", 3, 6, 3, 5},
         {"hesje", 1, 1, 2, 8}, {"seter", 3, 5, 3, 4}, {"bro", 1, 2, 2, 16},
         {"vaningshus", 4, 7, 4, 6},   // M42
     };

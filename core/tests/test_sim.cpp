@@ -4438,7 +4438,7 @@ static void test_size_rules() {
     CHECK(hus.size_ok(5, 6) && !hus.size_ok(6, 6));   // snudd 5×6 er 6×5
     CHECK(hogst.size_ok(2, 2) && !hogst.size_ok(3, 2));
     CHECK(find("kornlave").min_w == 4 && find("kornlave").max_w == 8 && find("kornlave").min_h == 3 && find("kornlave").max_h == 6);
-    CHECK(find("aker").max_w == 12 && find("slatteng").min_h == 4 && find("fjos").max_w == 6 && find("stabbur").max_h == 3);
+    CHECK(find("aker").max_w == 24 && find("slatteng").min_h == 4 && find("fjos").max_w == 6 && find("stabbur").max_h == 3);
     CHECK(find("steinbrudd").size_ok(3, 3) && !find("steinbrudd").size_ok(4, 3));
     PeopleData d = test_people_data();
     Settlement s(share(make_test_valley(160, 160)), d, 16);
@@ -8959,6 +8959,62 @@ static void test_extensions() {
     CHECK(l2->save() == bytes && l2->state_hash() == s.state_hash());
 }
 
+// v1.14.2 (rapporter fra spilleren): ordrer på pause, rammen for startlageret, større åkrer bare når det er ønsket
+static void test_player_reports() {
+    auto v = mild_valley();
+    PeopleData d = test_people_data();
+    // Rammen viser akkurat der start() legger lageret
+    Settlement plan(v, d, default_building_types(), 0);
+    plan.survey();
+    for (auto [px, py] : {std::pair<int, int>{95, 80}, {60, 60}, {110, 100}, {95, 80}}) {
+        int sx = -1, sy = -1;
+        const bool ok = plan.survey_at(px, py, sx, sy);
+        Settlement g(v, d, default_building_types(), 21, calm_params(10));
+        CHECK(g.start(px, py) == ok);
+        CHECK(!g.buildings().empty() && g.buildings()[0].x == sx && g.buildings()[0].y == sy);
+    }
+    Settlement s(v, d, default_building_types(), 21, calm_params(10)), twin(v, d, default_building_types(), 21, calm_params(10));
+    CHECK(s.start(95, 80) && twin.start(95, 80));
+    const int fi = s.type_index("aker");
+    auto [ax, ay] = find_place_sized(s, fi, 95, 90, 24, 8);
+    CHECK(ax >= 0);
+    if (ax < 0) return;
+    // På pause: tomta ligger der straks, og tilstanden er den samme som når neste tick utfører ordren
+    CHECK(!s.apply_commands());
+    const auto tick = s.tick();
+    for (Settlement* x : {&s, &twin}) x->command_place(fi, ax, ay, 8, 8, 0);
+    CHECK(s.apply_commands() && s.tick() == tick && s.building_at(ax, ay) >= 0 && twin.building_at(ax, ay) < 0);
+    s.step();
+    twin.step();
+    CHECK(s.state_hash() == twin.state_hash());
+    const int field = s.building_at(ax, ay);
+    s.debug_finish_building(field);
+    CHECK(s.tile_problem(fi, ax, ay) == kTileBuilt && s.tile_problem(fi, ax + 8, ay) == kTileFree && s.tile_problem(fi, -1, 0) == kTileOutside);
+    // Åtte ruter til blir en egen åker av seg selv, og en del av den første når spilleren vil det
+    CHECK(s.extension_target(fi, ax + 8, ay, 8, 8) == -1 && s.extension_target(fi, ax + 8, ay, 8, 8, nullptr, true) == field);
+    CHECK(s.can_place(fi, ax + 8, ay, 3, 8));   // for smal alene, men lovlig som utvidelse
+    s.command_place(fi, ax + 8, ay, 8, 8, kPlaceJoin);
+    s.apply_commands();
+    int piece = s.building_at(ax + 8, ay);
+    CHECK(piece == field || (piece >= 0 && s.buildings()[piece].extends == field));
+    if (piece != field && piece >= 0) s.debug_finish_building(piece);
+    CHECK(s.buildings()[field].w == 16 && s.buildings()[field].area() == 128);
+    // Et eget bygg når spilleren ber om det, også der det ellers ville blitt et påbygg
+    auto [bx, by] = find_place_sized(s, fi, ax, ay + 14, 12, 8);
+    if (bx >= 0) {
+        s.command_place(fi, bx, by, 8, 8, 0);
+        s.apply_commands();
+        s.debug_finish_building(s.building_at(bx, by));
+        CHECK(s.extension_target(fi, bx + 8, by, 4, 8) == s.building_at(bx, by));
+        s.command_place(fi, bx + 8, by, 4, 8, kPlaceSeparate);
+        s.apply_commands();
+        const int own = s.building_at(bx + 8, by);
+        CHECK(own >= 0 && own != s.building_at(bx, by) && s.buildings()[own].extends == -1);
+    }
+    for (int k = 0; k < 400; ++k) s.step();
+    CHECK(s.books_ok());
+}
+
 // v0.70: bolig og fjøs som deler vegg, er sammenbygd; står det dyr i fjøset, sparer huset ved
 static void test_joined_farm() {
     PeopleData d = test_people_data();
@@ -13147,6 +13203,12 @@ static void test_m77() {
 }
 
 int main(int argc, char** argv) {
+    if (argc > 1 && std::string(argv[1]) == "reports") {   // bare rapportene fra spilleren (v1.14.2)
+        test_player_reports();
+        test_extensions();
+        std::printf("%d feil\n", failures);
+        return failures ? 1 : 0;
+    }
     if (argc > 1 && std::string(argv[1]) == "family") {   // bare M77
         test_m77();
         std::printf("%d feil\n", failures);
@@ -13372,6 +13434,7 @@ int main(int argc, char** argv) {
     test_build_options_cost();
     test_tile_masks();
     test_extensions();
+    test_player_reports();
     test_joined_farm();
     test_m45_options_basic();
     test_m45_field_options();

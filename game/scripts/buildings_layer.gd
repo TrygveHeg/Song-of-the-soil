@@ -34,7 +34,8 @@ const OPT_GALLERY := BuildCatalog.OPT_GALLERY
 const OPT_DECOR := BuildCatalog.OPT_DECOR
 const OPT_TAR := BuildCatalog.OPT_TAR
 const OPT_UPGRADE := BuildCatalog.OPT_UPGRADE
-const YARD := Color(0.47, 0.42, 0.30, 0.55)
+const FLOOR := Color(0.44, 0.33, 0.22)   # v1.14.2: bordgolvet i lagrene
+const FLOOR_GAP := Color(0.24, 0.17, 0.11, 0.8)
 const SITE := Color(0.95, 0.88, 0.60, 0.95)
 const WORK := Color(0.85, 0.85, 0.85)
 const FOUNDATION := Color(0.55, 0.55, 0.52)   # M11
@@ -132,6 +133,7 @@ var _bonfire := Vector2i(-1, -1)     # M55: bålplassen ved sankthans
 var _floating: Array = []            # M56: [Vector3i(x, y, stokker)] i elva
 var map_size := Vector2.ZERO   # settes av dalvisningen (for værsløret)
 var _veil: Node2D
+var shelters := Node2D.new()   # v1.14.2: takene over lagrene (dalvisningen legger dem over folk)
 
 
 func _ready() -> void:
@@ -141,6 +143,9 @@ func _ready() -> void:
 	_veil.z_index = 1
 	add_child(_veil)
 	_veil.draw.connect(func(): _draw_weather(_veil))
+	shelters.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	shelters.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	shelters.draw.connect(_draw_shelters)
 
 
 ## v0.85: byggene og tomtene som står (for omrisset over overleggene)
@@ -161,6 +166,7 @@ func refresh(s: SotsSettlement) -> void:
 		_bonfire = s.get_holidays()["bonfire"]
 	queue_redraw()
 	_veil.queue_redraw()
+	shelters.queue_redraw()
 
 
 func _draw() -> void:
@@ -458,23 +464,26 @@ func _draw_house(r: Rect2, roof: Color, _ridge: Color, wall := WALL) -> void:
 
 
 ## Lager: gjerdet plass; ruter fylles i rekkefølge med tømmerstabler (10 per rute), ved (20 per rute)
-## og kornsekker (100 per rute)
+## og kornsekker (100 per rute). v1.14.2: varene ligger på et bordgolv, og et skur dekker den nordre delen
+## (_draw_shelters); rutene fylles fra sør, så man ser hva som ligger der
 func _draw_store(b: Dictionary, r: Rect2) -> void:
-	draw_rect(r, YARD)
+	draw_rect(r, FLOOR)
+	for y in range(0, int(r.size.y) * 2):   # bordene
+		draw_line(Vector2(r.position.x, r.position.y + y * 0.5), Vector2(r.end.x, r.position.y + y * 0.5), FLOOR_GAP, 0.05)
 	draw_rect(r.grow(-0.08), FENCE, false, 0.16)
+	var place := func(i: int) -> Vector2: return Vector2(b["x"] + i % int(b["w"]), b["y"] + int(b["h"]) - 1 - i / int(b["w"]))
 	var st: Dictionary = b["stock"]
-	var w: int = b["w"]
 	var tiles: int = b["w"] * b["h"]
 	var k := 0
 	var timber: int = st["tommer"]
 	for i in ceili(timber / 10.0):
 		if k < tiles:
-			_draw_stack(Vector2(b["x"] + k % w, b["y"] + k / w), mini(10, timber - i * 10))
+			_draw_stack(place.call(k), mini(10, timber - i * 10))
 		k += 1
 	var wood: int = st["ved"]
 	for i in ceili(wood / 20.0):
 		if k < tiles:
-			_draw_woodpile(Vector2(b["x"] + k % w, b["y"] + k / w), mini(20, wood - i * 20))
+			_draw_woodpile(place.call(k), mini(20, wood - i * 20))
 		k += 1
 	# Grafikk 4: korn, stein, høy, ost, fisk, mel (M26) og bord (M27), én stabel per rute (full: 100, 10, 40, 20, 20, 100, 40)
 	for g in [["korn", Item.GRAIN, 100], ["stein", Item.STONE, 10], ["hoy", Item.HAY, 40], ["ost", Item.CHEESE, 20],
@@ -490,8 +499,30 @@ func _draw_store(b: Dictionary, r: Rect2) -> void:
 		var full: int = g[2]
 		for i in ceili(n / float(full)):
 			if k < tiles:
-				draw_item(g[1], Vector2(b["x"] + k % w, b["y"] + k / w), mini(full, n - i * full), full)
+				draw_item(g[1], place.call(k), mini(full, n - i * full), full)
 			k += 1
+
+
+## v1.14.2: skurtaket over et lager: den nordre halvdelen, eller nesten hele når det er bygd ut («Full roof»)
+static func shelter_rect(b: Dictionary) -> Rect2:
+	var h := float(b["h"])
+	var deep := h - 0.6 if (int(b.get("options", 0)) & OPT_UPGRADE) != 0 else ceilf(h * 0.5)
+	return Rect2(b["x"] - 0.15, b["y"] - 0.15, b["w"] + 0.3, deep + 0.15)
+
+
+func _draw_shelters() -> void:
+	for b in _buildings:
+		if b["type"] != "lager" or b["state"] != "ferdig" or b.get("merged", false):
+			continue
+		var r := shelter_rect(b)
+		shelters.draw_rect(Rect2(r.position + Vector2(0.3, 0.3), r.size), ROOF_SHADOW)
+		for i in 1 + int(ceilf(r.size.x / 3.0)):   # stolpene langs den åpne siden
+			shelters.draw_circle(Vector2(lerpf(r.position.x + 0.25, r.end.x - 0.25, i / ceilf(r.size.x / 3.0)), r.end.y + 0.08), 0.16, WALL_DARK)
+		shelters.draw_rect(r, WALL_DARK)
+		var inner := r.grow(-0.1)
+		shelters.draw_texture_rect_region(ROOFS["spon"][0], inner, Rect2(0, 0, inner.size.x * 64.0, 256.0))
+		if b.get("condition", 1.0) < 0.5:
+			shelters.draw_rect(r, Color(0, 0, 0, 0.45 * (1.0 - float(b["condition"]) / 0.5)))
 
 
 ## Steinbrudd: grå grop med blokker, stakken med brutt stein i hjørnet

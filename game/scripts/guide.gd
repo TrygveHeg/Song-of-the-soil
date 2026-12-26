@@ -128,6 +128,7 @@ func state() -> Dictionary:
 	return {"count": count, "workers": workers, "worn": worn, "homeless": int(ov["homeless"]), "food": float(ov["food_days"]),
 		"wood": float(ov["firewood_days"]), "day": int(cal["day"]), "year": int(cal["year"]), "deaths": int(ov["deaths_year"]),
 		"snow": float(s.get_weather()["snow_cm"]), "timber": int(s.get_stock_totals()["tommer"]),
+		"case": not s.get_case().is_empty(),
 		"heavy_gap": not _seen.has("road") and heavy_gap(s.get_trade())}
 
 
@@ -200,6 +201,7 @@ func _new_tip(st: Dictionary) -> Array:
 		["homeless", "Autumn is here and %d people have no house. Set «Build» to high under «Priorities» (P), or put more people in the woodcutter's camp." % int(st["homeless"]), int(st["day"]) >= 150 and int(st["day"]) < 330 and int(st["homeless"]) > 0],
 		["snow", "The first snow. Fields rest until spring, so move the field workers to timber, firewood or the quarry. The lakes freeze after some cold weeks and can be crossed.", float(st["snow"]) > 1.0 and int(st["day"]) > 180],
 		["death", "Someone has died. The settlement lays out a graveyard and buries the dead by itself. «Events» (H) tells what happened, and a click on a person shows how they are.", int(st["deaths"]) > 0],
+		["assembly", "Once a year, in autumn, every household meets at the assembly. This year there is a matter to settle. Open «Assembly», read what each choice leads to, and pick one. If you do nothing, the households vote.", bool(st.get("case", false))],
 		["worn", "Some buildings are wearing out. They are repaired with timber when there is any to spare; a foundation of stone makes new ones last much longer.", int(st["worn"]) > 0],
 		["road", "You can afford machines from the merchant's store, but no road leads there yet. «Trade» shows what each of them needs to be brought home, and the way there. In winter a horse can pull a sled over the snow instead.", bool(st.get("heavy_gap", false))],
 		["soil", "The same crop year after year tires the soil. Click a field and choose «Rotate», and the settlement changes the crop itself and rests the field when it needs it.", int(st["year"]) >= 1 and int(st["day"]) < 60 and _n(st, "aker") > 0],
@@ -274,7 +276,7 @@ func _place() -> void:
 	if _placed.x >= 0.0 and position.distance_to(_placed) > 1.0:
 		return
 	var vs := get_viewport_rect().size
-	var bottom := vs.y - 8.0
+	var bottom := vs.y - 60.0   # v1.14.2: over linjene om ruta under musa
 	if view.build_bar.visible and view.build_bar.get_rect().end.x > vs.x - WIDTH - 8.0:
 		bottom = view.build_bar.get_rect().position.y - 8.0
 	position = Vector2(vs.x - WIDTH - 8.0, bottom - get_combined_minimum_size().y)

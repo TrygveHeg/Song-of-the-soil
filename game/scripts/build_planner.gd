@@ -30,6 +30,14 @@ var _plan_mask := PackedByteArray()   # tomtas form i planen (tom = hele rektang
 var _plan_extends := -1            # v0.69: planen er et påbygg til dette bygget (-1 = eget bygg)
 const ROAD_CATEGORY := 3           # M61: «Travel and protection»
 const WALL_MAX := 40               # lengste vegg i ruter
+# v1.14.2: ønsker som sendes med valgene når tomta legges ut (kPlaceJoin/kPlaceSeparate i buildings.hpp)
+const PLACE_JOIN := 1 << 29
+const PLACE_SEPARATE := 1 << 30
+const SNAP_PIXELS := 14.0          # så nær en løs veggende på skjermen festes veggen til den
+var _plan_near := -1               # bygget planen kan slås sammen med (-1 = ingen)
+var _left_out := 0                 # ruter veggene lukket inne, men som ikke kan dyrkes (vann, stein, vei …)
+var _bad_lot := {}                 # {position, size, mask}: veggene er lukket, men tomta går ikke (tegnes rød)
+var join_check: CheckBox
 ## v0.98: tomta nås bare over isen (planvinduet)
 const ICE_ONLY_TEXT := "Only reachable over the ice – after the thaw no one can get there. Build a bridge first"
 var plan_checks := {}              # valg-bit → CheckBox
@@ -62,7 +70,7 @@ func mouse_button(event: InputEventMouseButton) -> bool:
 ## Musa flyttet: veggen eller rektangelet som merkes følger den
 func mouse_moved() -> void:
 	if _marking and not _rect_mark:   # v0.68: veggen følger musa langs én akse
-		var wt := snap_wall(_wall_from, corner_at(view.get_global_mouse_position()))
+		var wt := snap_end(_wall_from, view.get_global_mouse_position())
 		if wt != _wall_to:
 			_wall_to = wt
 			view.status.text = placement_status()
@@ -189,6 +197,7 @@ func begin_placement(type_id: String) -> void:
 	discard_plan()
 	_marking = false
 	walls.clear()
+	_bad_lot = {}
 	_refresh_placement()
 
 
@@ -249,19 +258,20 @@ func placement_status(reason := "") -> String:
 	var drag := int(t["min_w"]) != int(t["max_w"]) or int(t["min_h"]) != int(t["max_h"])
 	var how := "drag to mark" if drag else "click to mark"
 	if wall_mode():   # v0.68
-		how = "drag walls around the plot (Shift: rectangle, right-click undoes a wall) or click to mark"
 		if _marking and not _rect_mark:
 			return "Wall: %d tiles. Release to put it up." % wall_length(_wall_from, _wall_to)
 		if not walls.is_empty() and reason == "":
 			return "%s: %d %s – close the plot with more walls. Right-click undoes the last wall." % [
 				t["name"], walls.size(), "wall" if walls.size() == 1 else "walls"]
+	if reason != "":   # v1.14.2: grunnen først – linja har ikke plass til alt
+		return "%s %d×%d (%s): %s." % [t["name"], sz.x, sz.y, ", ".join(parts), reason]
 	var text := "%s %d×%d: %s – %s the plot, R turns" % [t["name"], sz.x, sz.y, ", ".join(parts), how]
+	if wall_mode():
+		text = "%s: drag one side at a time, or click for %d×%d (%s). Shift: rectangle" % [t["name"], sz.x, sz.y, ", ".join(parts)]
 	var hz := InfoText.hazard_text(view.settlement.get_hazard(_preview_tile.x, _preview_tile.y, sz.x, sz.y))   # M17
 	if hz != "":
 		text += ". " + hz
-	if reason == "":
-		return text + ". Esc cancels."
-	return text + ". " + reason.left(1).to_upper() + reason.substr(1) + "."
+	return text + ". Esc cancels."
 
 
 func _refresh_placement() -> void:
@@ -274,6 +284,7 @@ func cancel_placement() -> void:
 	discard_plan()
 	_marking = false
 	walls.clear()
+	_bad_lot = {}
 	_placing = ""
 	view.status.text = ""
 	view.preview.queue_redraw()
@@ -290,6 +301,11 @@ func _make_plan_panel() -> void:
 		c.toggled.connect(func(on: bool): set_plan_option(bit, on))
 		box.add_child(c)
 		plan_checks[bit] = c
+	join_check = CheckBox.new()   # v1.14.2
+	join_check.focus_mode = Control.FOCUS_NONE
+	join_check.toggled.connect(set_plan_join)
+	box.add_child(join_check)
+	box.move_child(join_check, 0)
 	view.plan_build_button.pressed.connect(confirm_plan)
 	view.plan_discard_button.pressed.connect(discard_plan)
 	view.get_node("UI/Plan/VBox/Header/Close").pressed.connect(discard_plan)
@@ -317,6 +333,22 @@ func set_plan_option(bit: int, on: bool) -> void:
 		_refresh_placement()
 
 
+## v1.14.2: planen blir en del av nabobygget, eller et eget bygg
+func set_plan_join(on: bool) -> void:
+	if not _plan_active or _plan_near < 0:
+		return
+	_plan_extends = _plan_near if on else -1
+	_update_plan_panel()
+
+
+## Tomta er stor nok (og ikke for stor) til å være et eget bygg
+func _alone_ok(sz: Vector2i) -> bool:
+	var t: Dictionary = types[_placing]
+	var fits := func(a: int, b: int) -> bool:
+		return a >= int(t["min_w"]) and a <= int(t["max_w"]) and b >= int(t["min_h"]) and b <= int(t["max_h"])
+	return fits.call(sz.x, sz.y) or fits.call(sz.y, sz.x)
+
+
 ## Merket tomt: venstre knapp ned i _mark_from, musa i _mark_to. Størrelsen holdes innenfor typens grenser
 ## (begge retninger), og tomta vokser fra startruta mot musa.
 func _mark_rect() -> Rect2i:
@@ -338,7 +370,7 @@ func _begin_mark(p: Vector2, rect := false) -> void:
 	_mark_from = Vector2i(int(floor(p.x)), int(floor(p.y)))
 	_mark_to = _mark_from
 	_rect_mark = rect or not wall_mode() or Input.is_key_pressed(KEY_SHIFT)
-	_wall_from = corner_at(p)
+	_wall_from = snap_start(p)
 	_wall_to = _wall_from
 	view.preview.queue_redraw()
 
@@ -351,15 +383,16 @@ func _end_mark(p: Vector2) -> void:
 	_marking = false
 	_mark_to = Vector2i(int(floor(p.x)), int(floor(p.y)))
 	if not _rect_mark:   # v0.68
-		var to := snap_wall(_wall_from, corner_at(p))
+		var to := snap_end(_wall_from, p)
 		if to != _wall_from:
-			add_wall(_wall_from, to)
+			add_wall(_reach_building(_wall_from, _wall_from - to) if not _on_wall(_wall_from) else _wall_from, to)
 			return
 		if not walls.is_empty():   # et klikk midt i veggarbeidet gjør ingenting
 			view.preview.queue_redraw()
 			return
 	var r := Rect2i(_placement_tile(p), placement_size())
-	if _mark_to != _mark_from:
+	var drawn := _mark_to != _mark_from
+	if drawn:
 		r = _mark_rect()
 		# Neste klikk bruker samme størrelse
 		var t: Dictionary = types[_placing]
@@ -367,12 +400,13 @@ func _end_mark(p: Vector2) -> void:
 			r.size.y >= int(t["min_h"]) and r.size.y <= int(t["max_h"]))
 		_place_w = r.size.y if _place_turned else r.size.x
 		_place_d = r.size.x if _place_turned else r.size.y
-	open_plan(r.position, r.size)
+	open_plan(r.position, r.size, PackedByteArray(), drawn)
 
 
 ## Åpner planvinduet for en merket tomt; false (og grunnen i statuslinja) om bygget ikke kan stå der.
-## mask = tomtas form rad for rad (tom = hele rektangelet)
-func open_plan(tile: Vector2i, sz: Vector2i, mask := PackedByteArray()) -> bool:
+## mask = tomtas form rad for rad (tom = hele rektangelet). drawn = spilleren har tegnet tomta selv: ligger den inntil
+## et bygg av samme slag, foreslås den som en utvidelse (v1.14.2)
+func open_plan(tile: Vector2i, sz: Vector2i, mask := PackedByteArray(), drawn := false) -> bool:
 	if view.settlement == null or _placing == "":
 		return false
 	if not mask.is_empty() and mask.count(0) == 0:
@@ -387,7 +421,11 @@ func open_plan(tile: Vector2i, sz: Vector2i, mask := PackedByteArray()) -> bool:
 	_plan_tile = tile
 	_plan_size = sz
 	_plan_mask = mask
-	_plan_extends = view.settlement.get_extension_target(_placing, tile.x, tile.y, sz.x, sz.y, mask)
+	var near := view.settlement.get_extension_target(_placing, tile.x, tile.y, sz.x, sz.y, mask)
+	_plan_near = near if near >= 0 else view.settlement.get_extension_target(_placing, tile.x, tile.y, sz.x, sz.y, mask, true)
+	_plan_extends = _plan_near if near >= 0 or drawn or not _alone_ok(sz) else -1
+	_left_out = 0
+	_bad_lot = {}
 	view.select_person(-1)
 	view.select_building(-1)
 	view.plan_panel.visible = true
@@ -407,8 +445,8 @@ func confirm_plan() -> bool:
 		return false
 	var ok := view.settlement.can_place(_placing, _plan_tile.x, _plan_tile.y, _plan_size.x, _plan_size.y, _plan_mask)
 	if ok:
-		view.settlement.place_building(_placing, _plan_tile.x, _plan_tile.y, _plan_size.x, _plan_size.y, plan_options(),
-			_plan_mask)
+		view.settlement.place_building(_placing, _plan_tile.x, _plan_tile.y, _plan_size.x, _plan_size.y,
+			plan_options() | (PLACE_JOIN if _plan_extends >= 0 else PLACE_SEPARATE if _plan_near >= 0 else 0), _plan_mask)
 	discard_plan()
 	view.status.text = ("The building site is laid out. " if ok else "The place is no longer free. ") + placement_status()
 	return ok
@@ -420,6 +458,8 @@ func discard_plan() -> void:
 	_plan_active = false
 	_plan_mask = PackedByteArray()
 	_plan_extends = -1
+	_plan_near = -1
+	_left_out = 0
 	view.plan_panel.visible = false
 	if _placing != "":
 		_refresh_placement()
@@ -452,6 +492,13 @@ func _update_plan_panel() -> void:
 			c.text = String(t.get("upgrade", "Upgrade"))
 			tip = BuildCatalog.UPGRADE_TIPS.get(c.text, "")
 		c.tooltip_text = tip if (allowed & bit) != 0 else "Not for %s." % String(t["name"]).to_lower()
+	join_check.visible = _plan_near >= 0   # v1.14.2
+	if _plan_near >= 0:
+		join_check.text = "Join the %s next to it" % String(t["name"]).to_lower()
+		join_check.set_pressed_no_signal(_plan_extends >= 0)
+		join_check.disabled = not _alone_ok(_plan_size)
+		join_check.tooltip_text = "Too small to stand alone." if join_check.disabled else \
+			"On: the two become one, with the same crop and the same workers. Off: a separate %s." % String(t["name"]).to_lower()
 	view.plan_title.text = "Plan %s" % t["name"]
 	if _plan_extends >= 0:   # v0.69
 		view.plan_title.text = "Extend %s" % String(t["name"]).to_lower()
@@ -464,6 +511,8 @@ func plan_lines() -> Array[String]:
 	var lines: Array[String] = ["%s %d×%d" % [t["name"], _plan_size.x, _plan_size.y]]
 	if not _plan_mask.is_empty():   # v0.68: tomt med vegger
 		lines[0] += " (%d tiles, %s)" % [int(c.get("area", 0)), shape_name(_plan_size, _plan_mask)]
+	if _left_out > 0:   # v1.14.2
+		lines.append("%d %s left out (water, boulders, steep ground, roads or buildings)" % [_left_out, "tile is" if _left_out == 1 else "tiles are"])
 	if _plan_extends >= 0:   # v0.69
 		var eb: Dictionary = view.settlement.get_buildings()[_plan_extends]
 		lines.insert(0, "Extension to %s (%d×%d now). Built with the same options; becomes part of the building when finished." % [
@@ -531,6 +580,79 @@ func snap_wall(a: Vector2i, b: Vector2i) -> Vector2i:
 	return Vector2i(a.x, a.y + clampi(d.y, -WALL_MAX, WALL_MAX))
 
 
+## v1.14.2: løse veggender – hjørner bare én vegg når, og som ikke ligger på en annen vegg
+func loose_ends() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for i in walls.size():
+		for e: Vector2i in walls[i]:
+			var free := true
+			for j in walls.size():
+				if j != i and _touches(walls[j], e):
+					free = false
+			if free:
+				out.append(e)
+	return out
+
+
+static func _touches(wl: Array, e: Vector2i) -> bool:
+	var a: Vector2i = wl[0]
+	var b: Vector2i = wl[1]
+	return e.x >= mini(a.x, b.x) and e.x <= maxi(a.x, b.x) and e.y >= mini(a.y, b.y) and e.y <= maxi(a.y, b.y)
+
+
+func _on_wall(e: Vector2i) -> bool:
+	return walls.any(func(wl): return _touches(wl, e))
+
+
+## Hvor mange ruter en vegg kan bomme med og likevel feste seg
+func _snap_tiles() -> int:
+	return clampi(ceili(SNAP_PIXELS / maxf(0.01, view.camera.zoom.x)), 1, 3)
+
+
+## Hjørnet en vegg begynner i: den nærmeste løse veggenden når musa er nær nok, ellers nærmeste hjørne
+func snap_start(p: Vector2) -> Vector2i:
+	var at := corner_at(p)
+	var best := at
+	var best_d := _snap_tiles() + 0.5
+	for e in loose_ends():
+		var d := p.distance_to(Vector2(e))
+		if d < best_d:
+			best = e
+			best_d = d
+	return best
+
+
+## Hjørnet en vegg fra a slutter i: på linje med en løs veggende i nærheten, så neste vegg kan lukke tomta,
+## eller helt inntil et bygg rett foran
+func snap_end(a: Vector2i, p: Vector2) -> Vector2i:
+	var b := snap_wall(a, corner_at(p))
+	if a == b:
+		return b
+	var along := 0 if a.y == b.y else 1
+	var best := _snap_tiles() + 1
+	var to := b
+	for e in loose_ends():
+		var d := absi(e[along] - b[along])
+		if e[along] != a[along] and d < best:
+			best = d
+			to[along] = e[along]
+	return to if best <= _snap_tiles() else _reach_building(b, b - a)
+
+
+## Hjørnet flyttet fram til et bygg som er høyst noen få ruter unna i retningen dir (ellers uendret)
+func _reach_building(at: Vector2i, dir: Vector2i) -> Vector2i:
+	var step := Vector2i(signi(dir.x), signi(dir.y))
+	if view.settlement == null or step == Vector2i.ZERO:
+		return at
+	var side := Vector2i(step.y, step.x).abs()   # de to rutene på hver side av vegglinja
+	for k in _snap_tiles() + 1:
+		var c := at + step * k
+		var ahead := c + Vector2i(mini(step.x, 0), mini(step.y, 0))
+		if view.settlement.get_building_at(ahead.x, ahead.y) >= 0 or view.settlement.get_building_at(ahead.x - side.x, ahead.y - side.y) >= 0:
+			return c
+	return at
+
+
 func wall_length(a: Vector2i, b: Vector2i) -> int:
 	return absi(b.x - a.x) + absi(b.y - a.y)
 
@@ -546,9 +668,22 @@ func add_wall(a: Vector2i, b: Vector2i) -> bool:
 		view.status.text = placement_status()
 		view.preview.queue_redraw()
 		return false
-	var ok := open_plan(lot["position"], lot["size"], lot["mask"])
+	var left_out := 0
+	if int(types[_placing].get("shape", 0)) == 2:   # v1.14.2: åker og eng går rundt det som ikke kan dyrkes
+		var whole: int = lot["mask"].count(1)
+		var free := _usable_part(lot)
+		if not free.is_empty():
+			lot = free
+			left_out = whole - int(lot["mask"].count(1))
+	var ok := open_plan(lot["position"], lot["size"], lot["mask"], true)
 	if ok:
 		walls.clear()
+		_left_out = left_out
+		_update_plan_panel()
+	else:   # lukket, men ikke lov: vis tomta i rødt og si hvorfor
+		_bad_lot = lot
+		var why := view.settlement.get_place_reason(_placing, lot["position"].x, lot["position"].y, lot["size"].x, lot["size"].y, lot["mask"])
+		view.notice("The plot is closed, but it cannot be used: %s. Right-click undoes the last wall" % why)
 	view.preview.queue_redraw()
 	return ok
 
@@ -557,8 +692,50 @@ func undo_wall() -> void:
 	if walls.is_empty():
 		return
 	walls.pop_back()
+	_bad_lot = {}
 	view.status.text = placement_status()
 	view.preview.queue_redraw()
+
+
+## v1.14.2: den største sammenhengende delen av tomta som kan bygges på ({} = ingenting)
+func _usable_part(lot: Dictionary) -> Dictionary:
+	var at: Vector2i = lot["position"]
+	var sz: Vector2i = lot["size"]
+	var mask: PackedByteArray = lot["mask"]
+	var left := PackedByteArray()
+	left.resize(mask.size())
+	for k in mask.size():
+		left[k] = 1 if mask[k] != 0 and view.settlement.get_tile_problem(_placing, at.x + k % sz.x, at.y + k / sz.x) == 0 else 0
+	var best: Array[int] = []
+	for start in left.size():
+		if left[start] != 1:
+			continue
+		var part: Array[int] = [start]
+		left[start] = 2
+		var i := 0
+		while i < part.size():
+			var x := part[i] % sz.x
+			var y := part[i] / sz.x
+			i += 1
+			for n in [Vector2i(x - 1, y), Vector2i(x + 1, y), Vector2i(x, y - 1), Vector2i(x, y + 1)]:
+				if n.x >= 0 and n.y >= 0 and n.x < sz.x and n.y < sz.y and left[n.y * sz.x + n.x] == 1:
+					left[n.y * sz.x + n.x] = 2
+					part.append(n.y * sz.x + n.x)
+		if part.size() > best.size():
+			best = part
+	if best.is_empty():
+		return {}
+	var lo := sz
+	var hi := Vector2i.ZERO
+	for k in best:
+		lo = lo.min(Vector2i(k % sz.x, k / sz.x))
+		hi = hi.max(Vector2i(k % sz.x, k / sz.x))
+	var size := hi - lo + Vector2i.ONE
+	var out := PackedByteArray()
+	out.resize(size.x * size.y)
+	for k in best:
+		out[(k / sz.x - lo.y) * size.x + k % sz.x - lo.x] = 1
+	return {"position": at + lo, "size": size, "mask": out}
 
 
 ## Ruter som veggene lukker inne: {position, size, mask} for det største lukkede området, eller {} om
@@ -670,6 +847,11 @@ func shape_name(sz: Vector2i, mask: PackedByteArray) -> String:
 
 func _draw_walls() -> void:
 	var col := Color(1.0, 0.85, 0.35, 0.95)
+	if not _bad_lot.is_empty():   # v1.14.2
+		var sz: Vector2i = _bad_lot["size"]
+		for k in _bad_lot["mask"].size():
+			if _bad_lot["mask"][k] != 0:
+				view.preview.draw_rect(Rect2(Vector2(_bad_lot["position"]) + Vector2(k % sz.x, k / sz.x), Vector2.ONE), Color(0.95, 0.25, 0.2, 0.4))
 	for wl in walls:
 		view.preview.draw_line(Vector2(wl[0]), Vector2(wl[1]), col, 0.2)
 		view.preview.draw_circle(Vector2(wl[0]), 0.16, col)
@@ -680,7 +862,9 @@ func _draw_walls() -> void:
 		view.preview.draw_circle(Vector2(_wall_from), 0.16, c)
 		view.preview.draw_circle(Vector2(_wall_to), 0.16, c)
 	else:
-		view.preview.draw_circle(Vector2(corner_at(view.get_global_mouse_position())), 0.18, Color(1, 0.9, 0.5, 0.9))
+		view.preview.draw_circle(Vector2(snap_start(view.get_global_mouse_position())), 0.18, Color(1, 0.9, 0.5, 0.9))
+	for e in loose_ends():   # v1.14.2: her mangler det en vegg
+		view.preview.draw_arc(Vector2(e), 0.45, 0, TAU, 20, Color(1.0, 0.95, 0.6, 0.9), 0.1)
 
 
 func is_placing() -> bool:

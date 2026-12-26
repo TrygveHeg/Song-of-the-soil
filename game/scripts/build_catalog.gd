@@ -121,7 +121,7 @@ const PLAN_OPTIONS := [
 const UPGRADE_TIPS := {
 	"Dairy": "30 % more cheese from the milk.",
 	"Loft room": "50 % more room in the stabbur.",
-	"Roof over": "A roof over the stockpile: the grain rots 40 % more slowly.",
+	"Full roof": "The roof covers the whole stockpile, not just half of it: the grain rots 40 % more slowly.",
 	"Sawhorse": "One more firewood per timber.",
 	"Second loom": "The weaving house weaves twice as fast.",
 	"Double millstones": "The watermill grinds 60 % faster.",

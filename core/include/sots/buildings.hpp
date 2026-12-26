@@ -23,6 +23,9 @@ enum BuildOption : int {
     kOptDecor = 1 << 23, kOptTar = 1 << 24   /* M49: tjærebredd tak */
 };
 constexpr int kOptAll = (1 << 25) - 1;
+// v1.14.2: ønsker for selve plasseringen (sendes med valgene, lagres aldri i bygget)
+constexpr int kPlaceJoin = 1 << 29;       // slå sammen med nabobygget også når åkeren blir større enn field_join_extra tillater
+constexpr int kPlaceSeparate = 1 << 30;   // et eget bygg, selv om det kunne vært et påbygg
 constexpr int kOptBasic = kOptFoundation | kOptStone | kOptFloors | kOptManure | kOptPlanks;
 constexpr int kOptExtra = kOptAll & ~kOptBasic;   // lagres i Building::extra
 

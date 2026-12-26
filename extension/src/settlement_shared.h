@@ -70,7 +70,7 @@ inline String heavy_reason(int bits) {
 
 // M76: titlene og utfallene fra res://data/cases.json, for hendelsesloggen (lest én gang)
 struct CaseTexts {
-    std::string title[sots::kCaseKinds], book[sots::kCaseKinds][3];
+    std::string title[sots::kCaseKinds], question[sots::kCaseKinds], done[sots::kCaseKinds][3];   // v1.14.2: done sier hva vedtaket fører til
 };
 inline const CaseTexts& case_texts() {
     static const CaseTexts t = [] {
@@ -86,8 +86,9 @@ inline const CaseTexts& case_texts() {
             for (int k = 1; k < sots::kCaseKinds; ++k) {
                 if (id != sots::case_id(k)) continue;
                 x.title[k] = utf8(c.get("title", ""));
-                x.book[k][1] = utf8(Dictionary(c.get("a", Dictionary())).get("book", ""));
-                x.book[k][2] = utf8(Dictionary(c.get("b", Dictionary())).get("book", ""));
+                x.question[k] = utf8(c.get("question", ""));
+                x.done[k][1] = utf8(Dictionary(c.get("a", Dictionary())).get("done", ""));
+                x.done[k][2] = utf8(Dictionary(c.get("b", Dictionary())).get("done", ""));
             }
         }
         return x;

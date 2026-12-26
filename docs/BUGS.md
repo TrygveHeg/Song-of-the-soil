@@ -9,6 +9,15 @@ Claude retter dem og krysser av med en kort forklaring.
 
 ## Rettet
 
+- [x] **Ting virker ikke på pause, og nye tomter vises ikke** (to rapporter, 26. desember 2026).
+      *Rettet (v1.14.2):* alt spilleren ba om, ventet på neste tick, og på pause kom det ingen. Nå utføres ordrene straks.
+- [x] **Åker som tegnes, blir ikke lukket, og en åker kan ikke utvides.**
+      *Rettet:* åkeren kunne være høyst 12×12, og grunnen sto bare som «invalid size» i en liten linje. En vegg som bommet med én rute,
+      lukket heller ikke. Nå er grensa 24×24, veggene fester seg, og tomta går utenom steiner og vann.
+- [x] **«Settle» viser ikke hvor stort lageret blir.** *Rettet:* en ramme viser nøyaktig hvor det blir liggende.
+- [x] **Uklar melding fra tinget om kyrne.** *Rettet:* meldingene sier hva saken gjelder og hva vedtaket fører til. Et råd forklarer tinget første gang.
+- [x] **Lagrene har ikke tak.** Lageret i rapporten hadde alt oppgraderingen «Roof over», men den ble aldri tegnet. *Rettet:* bordgolv og skurtak over halve lageret, nesten hele med «Full roof».
+
 - [x] **Havet vises som Fjordland i regionsoverlegget.** I oversiktskartet med «Regions» var havet Fjordland, bare
       noen flekker langs kysten var «Sea».
       *Rettet:* forhåndsvisningen av lagene ga havet en fast grå verdi, og i et kodelag ble den lest som kode 1

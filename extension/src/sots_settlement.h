@@ -33,6 +33,11 @@ public:
     bool load_state(const Ref<SotsValley>& valley, const Dictionary& data, const PackedByteArray& bytes);
     String get_load_error() const { return load_error_; }
     void step(int n);
+    bool flush_commands();   // v1.14.2: utfør det spilleren har bedt om uten at tida går (pause)
+    // v1.14.2: rammen for startlageret før bygda er grunnlagt (eget objekt, brukes ikke som bygd)
+    bool survey(const Ref<SotsValley>& valley, const Dictionary& data);
+    Rect2i survey_at(int x, int y);   // tom = ingen plass her
+    int get_tile_problem(const String& type_id, int x, int y) const;   // 0 = ruta kan bygges på
     int64_t get_tick() const;
     Dictionary get_calendar() const;
     Vector2i get_origin() const;
@@ -69,7 +74,7 @@ public:
     // v0.69: bygget en ny tomt blir påbygg til (-1 = eget bygg)
     bool is_type_available(const String& type_id) const;     // v0.72: bygda kan skaffe stein/bord typen trenger
     int get_unavailable_options(const String& type_id) const; // v0.72: valg (bitsett) som trenger en vare bygda ikke kan skaffe
-    int get_extension_target(const String& type_id, int x, int y, int w, int h, const PackedByteArray& mask = PackedByteArray()) const;   // v0.68: [Rect2i] (tom = ingen takform)
+    int get_extension_target(const String& type_id, int x, int y, int w, int h, const PackedByteArray& mask = PackedByteArray(), bool big = false) const;   // v0.68: [Rect2i] (tom = ingen takform)
     Dictionary get_hazard(int x, int y, int w, int h) const;
     // M22: kjent-kartet. Bilde med én piksel per celle (255 = kjent), cellestørrelse i ruter, kjente forekomster
     Ref<Image> get_explored_image() const;

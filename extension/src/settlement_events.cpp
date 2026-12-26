@@ -173,11 +173,11 @@ Array SotsSettlement::take_events() {
                 break;
             }
             case sots::EventKind::CaseRaised:   // M76
-                text = String("A matter for the assembly: ") + gstr(case_texts().title[std::clamp(e.a, 0, sots::kCaseKinds - 1)]) +
-                       ". Choose in the Assembly window before day " + String::num_int64(sim_->params().ting_day + 1);
+                text = String("The yearly assembly asks: ") + gstr(case_texts().question[std::clamp(e.a, 0, sots::kCaseKinds - 1)]) +
+                       String::utf8(" Choose under «Assembly» before day ") + String::num_int64(sim_->params().ting_day + 1) + ", or the households vote";
                 break;
             case sots::EventKind::CaseDecided:
-                text = String("The assembly decided: ") + gstr(case_texts().book[std::clamp(e.a, 0, sots::kCaseKinds - 1)][std::clamp(e.b, 0, 2)]);
+                text = String("The assembly has decided: ") + gstr(case_texts().done[std::clamp(e.a, 0, sots::kCaseKinds - 1)][std::clamp(e.b, 0, 2)]);
                 break;
             case sots::EventKind::HandedOver:   // M77
                 text = e.b == 1 ? (e.a >= 0 ? String("The family from ") + place_name(e.a) + " has taken charge here" : String("The family has taken charge here"))

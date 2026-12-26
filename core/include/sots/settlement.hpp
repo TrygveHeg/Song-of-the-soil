@@ -81,6 +81,8 @@ enum Vehicle : uint8_t { kVehicleNone = 0, kVehiclePack = 1 /* hest med kløvsal
 enum HeavyMissing : int { kMissHorse = 1, kMissVehicle = 2 /* vogn (eller kløvsal) */, kMissValleyRoad = 4 /* bua til dalkanten */,
                           kMissTownRoad = 8 /* dalkanten til stedet */, kMissStoreRoad = 16 /* bua eller kaia til et lager */,
                           kMissQuay = 32, kMissRoom = 64 /* lager med plass */, kMissDeepSnow = 128 };
+// v1.14.2: hvorfor en rute ikke kan bygges på
+enum TileProblem : int { kTileFree = 0, kTileOutside, kTileBuilt, kTileRoad, kTileWater, kTileGlacier, kTileBoulder, kTileSteep, kTileCutOff };
 enum Track : uint8_t { kTrackNone = 0, kTrackTrodden = 1 /* tråkk */, kTrackPath = 2 /* sti */, kTrackRoad = 3 /* vei */ };
 int skill_of_job(JobKind k);   // M53: ferdigheten arbeidet øver (-1 = ingen)
 
@@ -847,6 +849,7 @@ struct SettlementParams {
     float start_store_max_risk = 0.02f;
     float chop_ground_reach = 60.f;        // v0.97: vedskjulet henter stokker fra bakken så langt unna når lagrene er tomme   // v0.96: startlageret legges helst der ingen naturfare når det
     float max_build_slope = 0.3f;
+    int field_join_extra = 4;   // v1.14.2: en åker inntil en annen slås sammen av seg selv bare når den ikke blir større enn standardbredden + dette
     int work_age_min = 15, work_age_max = 60;
     // M5: behov (dager = spilldager à 24000/365 tick)
     float hunger_days = 30;                 // sult 0 → 1 (en dag er bare ≈ 66 tick: et måltid holder ≈ 3 uker)
@@ -995,6 +998,15 @@ public:
 
     // Starter bosettingen ved nærmeste egnede rute; false om ingen finnes innen origin_search
     bool start(int origin_x, int origin_y);
+    // v1.14.2: rammen for startlageret før bygda er grunnlagt. survey() gjør klar kartene (én gang), survey_at gir
+    // plassen start(x, y) ville valgt. Objektet brukes bare til dette, aldri som bygd.
+    void survey();
+    bool survey_at(int x, int y, int& store_x, int& store_y);
+    // v1.14.2: utfører kommandoene som venter, uten å la tida gå (pause). false = ingen ventet.
+    // Gir samme tilstand som når step() utfører dem først i neste tick.
+    bool apply_commands();
+    // v1.14.2: hvorfor ruta alene ikke kan bygges på (TileProblem)
+    int tile_problem(int type, int x, int y) const;
     int origin_x() const { return ox_; }
     int origin_y() const { return oy_; }
 
@@ -1370,7 +1382,8 @@ public:
     const std::vector<BuildingType>& building_types() const { return types_; }
     bool can_place(int type, int x, int y, int w = -1, int h = -1, const TileMask* mask = nullptr) const;
     // v0.69: et ferdig bygg av samme type som tomta ligger inntil, og der de to sammen har en lov form (-1 = ingen)
-    int extension_target(int type, int x, int y, int w, int h, const TileMask* mask = nullptr) const;
+    // big = også når åkeren blir større enn field_join_extra tillater (v1.14.2)
+    int extension_target(int type, int x, int y, int w, int h, const TileMask* mask = nullptr, bool big = false) const;
     // v0.70: ferdige bygg som deler en vegg med b – hus og fjøs/stall er sammenbygd (gård i ett)
     std::vector<int> joined_with(const Building& b) const;
     bool warm_from_animals(const Building& house) const;   // sammenbygd med et fjøs der det står dyr
@@ -1898,6 +1911,9 @@ private:
     void block_footprints();   // ved lasting: stenger fotavtrykk for bygg som ikke er gåbare (eldre lagringer)
     void displace_ground(int x, int y, int w, int h, int region = -1);  // flytt stokker ut av et fotavtrykk (M13: til område)
     bool place_start_store();
+    void lay_ground();                       // v1.14.2: kartene start() og survey() bygger på
+    bool find_origin(int x, int y);
+    bool find_start_store(int type, int& sx, int& sy) const;
 
     // Behov (settlement_needs.cpp)
     void update_needs();                              // hvert tick før agentene, i id-rekkefølge

@@ -65,7 +65,7 @@ func _init() -> void:
 	assert(s.get_place_reason("aker", -5, -5) != "")
 	# M11: størrelsesgrenser og bygg i valgt størrelse
 	assert(s.get_building_types()[0]["min_w"] == 4 and s.get_building_types()[0]["max_w"] == 10)
-	assert(s.get_place_reason("tommerhus", 0, 0, 9, 9) == "invalid size")
+	assert(s.get_place_reason("tommerhus", 0, 0, 9, 9) == "too big: 9×9 tiles, it can be at most 6×5")
 	# M12: setra står i utmarka
 	assert(s.get_building_types()[11]["id"] == "seter" and s.get_building_types()[11]["seter"])
 	assert(s.get_building_types()[12]["id"] == "bro" and s.get_building_types()[12]["bridge"])   # M13

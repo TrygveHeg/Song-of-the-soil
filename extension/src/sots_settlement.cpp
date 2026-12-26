@@ -10,6 +10,10 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("load_state", "valley", "data", "bytes"), &SotsSettlement::load_state);
     ClassDB::bind_method(D_METHOD("get_load_error"), &SotsSettlement::get_load_error);
     ClassDB::bind_method(D_METHOD("step", "n"), &SotsSettlement::step);
+    ClassDB::bind_method(D_METHOD("flush_commands"), &SotsSettlement::flush_commands);   // v1.14.2
+    ClassDB::bind_method(D_METHOD("survey", "valley", "data"), &SotsSettlement::survey);
+    ClassDB::bind_method(D_METHOD("survey_at", "x", "y"), &SotsSettlement::survey_at);
+    ClassDB::bind_method(D_METHOD("get_tile_problem", "type_id", "x", "y"), &SotsSettlement::get_tile_problem);
     ClassDB::bind_method(D_METHOD("get_tick"), &SotsSettlement::get_tick);
     ClassDB::bind_method(D_METHOD("get_calendar"), &SotsSettlement::get_calendar);
     ClassDB::bind_method(D_METHOD("get_origin"), &SotsSettlement::get_origin);
@@ -40,8 +44,8 @@ void SotsSettlement::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_roof_parts", "w", "h", "mask"), &SotsSettlement::get_roof_parts);
     ClassDB::bind_method(D_METHOD("is_type_available", "type_id"), &SotsSettlement::is_type_available);
     ClassDB::bind_method(D_METHOD("get_unavailable_options", "type_id"), &SotsSettlement::get_unavailable_options);
-    ClassDB::bind_method(D_METHOD("get_extension_target", "type_id", "x", "y", "w", "h", "mask"), &SotsSettlement::get_extension_target,
-                         DEFVAL(PackedByteArray()));
+    ClassDB::bind_method(D_METHOD("get_extension_target", "type_id", "x", "y", "w", "h", "mask", "big"), &SotsSettlement::get_extension_target,
+                         DEFVAL(PackedByteArray()), DEFVAL(false));
     ClassDB::bind_method(D_METHOD("get_hazard", "x", "y", "w", "h"), &SotsSettlement::get_hazard);
     ClassDB::bind_method(D_METHOD("get_explored_image"), &SotsSettlement::get_explored_image);
     ClassDB::bind_method(D_METHOD("get_explore_cell"), &SotsSettlement::get_explore_cell);
@@ -600,6 +604,26 @@ bool SotsSettlement::parse_data(const Dictionary& data, sots::PeopleData& pd, st
 void SotsSettlement::step(int n) {
     ERR_FAIL_COND_MSG(!ready(), "SotsSettlement: kall start() først");
     for (int i = 0; i < n; ++i) sim_->step();
+}
+
+bool SotsSettlement::flush_commands() { return ready() && sim_->apply_commands(); }
+
+bool SotsSettlement::survey(const Ref<SotsValley>& valley, const Dictionary& data) {
+    ERR_FAIL_COND_V_MSG(valley.is_null(), false, "SotsSettlement: mangler dal");
+    sots::PeopleData pd;
+    std::vector<sots::BuildingType> types;
+    std::vector<sots::GoodType> goods;
+    if (!parse_data(data, pd, types, goods)) return false;
+    sim_ = std::make_unique<sots::Settlement>(valley->get_shared(), pd, std::move(types), 0, sots::SettlementParams{}, std::move(goods));
+    sim_->survey();
+    return true;
+}
+
+Rect2i SotsSettlement::survey_at(int x, int y) {
+    int sx = 0, sy = 0;
+    if (!ready() || !sim_->survey_at(x, y, sx, sy)) return Rect2i();
+    const sots::BuildingType& t = sim_->building_types()[sim_->type_index("lager")];
+    return Rect2i(sx, sy, t.w, t.h);
 }
 
 int64_t SotsSettlement::get_tick() const { return ready() ? sim_->tick() : 0; }

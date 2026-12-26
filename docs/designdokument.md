@@ -336,7 +336,7 @@ Etter MVP:
     - **Hus og andre bygg med tak** og valgfri størrelse (tømmerhus, våningshus, fjøs, sauefjøs, kornlåve, stabbur, vedskjul, seter) kan være rektangel, L eller T: én hoveddel og én fløy som ligger inntil og innenfor siden av hoveddelen, minst 2×2 ruter. U, Z og andre former avvises fordi taket ikke går. Kostnad, senger og plass regnes etter arealet.
     - Andre bygg (lager, bro, voller, hesjer og bygg med fast størrelse) merkes som før.
     - Shift + dra merker et rektangel som før, og et klikk legger en tomt i valgt størrelse. Høyreklikk eller Backspace angrer siste vegg.
-    - Hele formen må ligge innenfor typens største størrelse (for åker 12×12). *(Valgt av Claude i v0.68.)*
+    - Hele formen må ligge innenfor typens største størrelse (for åker 24×24 fra v1.14.2, før 12×12). *(Valgt av Claude i v0.68.)*
 45. **M44 – Påbygg:** En ny tomt av samme type som ligger inntil et ferdig bygg (hus, fjøs, åker, eng …), blir et påbygg når bygget og tomta sammen har en lov form: rektangel, L eller T for bygg med tak, hvilken som helst sammenhengende form for åker og eng, innenfor typens største størrelse. Slik kan man bygge ut huset når familien vokser, eller når det er tømmer og tid. *(Ønske fra Trygve, v0.69.)*
     - Påbygget bygges som en vanlig byggetomt, med samme valg som bygget (grunnmur, etasjer, steinvegger, bordkledning), og koster etter sitt eget areal. Bygget er i bruk hele tiden; når påbygget er ferdig, blir det en del av bygget, og senger, plass og kapasitet vokser med arealet.
     - Påbygget trenger ikke typens minste størrelse alene (en fløy på 2×2 er nok), men bygget og påbygget sammen må holde formreglene. Gir de ikke en lov form, blir tomta et eget bygg.
@@ -511,6 +511,13 @@ Kodes i denne rekkefølgen: M73, M72, M74, M75, M76, M77. Spesifikasjoner: `docs
     halvparten av veden i huset og følger familien til det nye. Spilleren får varsel når modent korn står uten folk til å høste.
     Hvor lenge veden rekker, regnes nå til det første bebodde huset går tomt når veden i skjulene deles best mulig. Før ble ved i andre hus regnet
     med, enda ingen flytter den: i en mild dal sto det «nok for flere år» mens nye familier frøs i hjel hver vinter.
+70. **Seks rapporter fra spilleren (v1.14.2, desember 2026).** Det spilleren bestemmer, skal virke straks, også på pause: ordrene ventet før på
+    neste tick. Mens stedet velges, viser en ramme nøyaktig hvor startlageret blir liggende. Åker og eng kan være inntil 24×24, så de kan
+    utvides; en vegg fester seg til en løs veggende eller et bygg i nærheten, tomta går utenom ruter som ikke kan dyrkes, og en lukket tomt som
+    ikke er lov, blir rød med grunnen. Tegner spilleren inntil en åker av samme slag, foreslås en utvidelse; et klikk gir en egen åker. Valget
+    står i planvinduet. En åker over standardbredden + 4 slås bare sammen når spilleren ber om det, så bygdestyreren bygger som før.
+    Tinget sier hva saken gjelder og hva vedtaket fører til. Lagrene har bordgolv og skurtak over den nordre halvdelen; oppgraderingen
+    (nå «Full roof») dekker nesten alt.
 
 ## Regel for endringer
 
@@ -609,6 +616,7 @@ Endringer i grunnpilarene eller MVP-listen skrives inn i dette dokumentet **før
 - **v0.79:** M49 kolmile og tjære: mila og tjærebrenneriet på kartet (røyk når de brenner, rødt glimt når mila står uten tilsyn), ikoner for kull og tjære, kullet i blesterovnens byggvindu, hendelsen «mila brant til aske», lagringsformat 41.
 - **v0.86:** Fra spilletest: ombygging – byggevalg kan legges til et ferdig bygg (tak over lageret, steingjerde rundt åkeren, ysteri i fjøset …). Bygget er i bruk mens folk bærer materialene og arbeider; kan avlyses, og det som er levert, går til lager igjen. Lagringsformat 47.
 - **v1.14:** M77 slektens vei videre: et nytt kapittel i en datterbygd, en nabobygd eller en ny dal, den gamle bygda med styrer, og slektsboka. Lagringsformat 74.
+- **v1.14.2:** seks rapporter fra spilleren: ordrer på pause, ramme for startlageret, større åkrer og lettere tegning, tydeligere tekst fra tinget, tak over lagrene.
 - **v1.14.1:** små bygder klarer seg bedre: nok arbeidsføre i følget, modent korn blir høstet, og ved reddes ut av et hus som brenner.
 - **v1.13:** M76 saker på tinget: åtte saker med to valg hver, stemmer fra husstandene, og to lover samtidig med tingstue. Lagringsformat 73.
 - **v1.12:** M75 vennskap og uvennskap, med virkning på humør, giftermål og gravferd. Alle humørgrunnene som vises, flytter nå humøret. Versjonen står tydelig på startsiden. Lagringsformat 72.

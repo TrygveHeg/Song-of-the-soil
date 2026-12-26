@@ -1,11 +1,11 @@
 # Status – kartgenerering, nybyggere, økonomi, behov, familier og spillbar MVP (M0–M25)
 
 *Oppsummering for nye tråder, både i Claude Code og i claude.ai-prosjektet «Song Of The Soil».
-Sist oppdatert: 25. desember 2026. Samme innhold ligger i prosjektet som `status/kartgenerering-status.md`.*
+Sist oppdatert: 26. desember 2026. Samme innhold ligger i prosjektet som `status/kartgenerering-status.md`.*
 
 ## Hvor ting ligger
 - **Kode:** https://github.com/TrygveHeg/Song-of-the-soil (gren `main`)
-- **Design:** `docs/designdokument.md` (v1.14.1). Hovedkopien ligger i claude.ai-prosjektet.
+- **Design:** `docs/designdokument.md` (v1.14.2). Hovedkopien ligger i claude.ai-prosjektet.
 - **Python-prototype av kontinentgeneratoren:** `prototype/mapgen.py`
 - **Arbeidsliste:** `docs/PORTING.md`. **Kontekst for Claude Code:** `CLAUDE.md`
 
@@ -323,6 +323,10 @@ Sist oppdatert: 25. desember 2026. Samme innhold ligger i prosjektet som `status
 | 42 | 8 av 8 | 506 / 650 / 715 / 640 / 675 | 37 / 37 | 41 975 | 6 | 8 av 8 |
 | 7 | 8 av 8 | 470 / 671 / 717 / 673 / 653 | 9 / 48 | 59 461 | 8 | 8 av 8 |
 | 2026 | 8 av 8 | 502 / 707 / 731 / 625 / 665 | 6 / 37 | 51 555 | 8 | 8 av 8 |
+
+## Rapporter fra spilleren (v1.14.2, 26. desember 2026)
+Seks rapporter fra Ctrl+B, alle rettet. Se punkt 70 i designdokumentet og `docs/BUGS.md`. Lagringsformatet er uendret (74).
+Test: `game/tests/pause_test.gd` (samme dal som spilleren) og `sots_sim_tests reports`.
 
 ## Små bygder over tid og teknisk opprydding (v1.14.1, 25. desember 2026)
 - **Målt:** morbygda i ti år, så bryter slekta opp og den nye dalen følges i seks år (15 seeds, sjøveien og over land). Før: 3 av 30 døde ut,

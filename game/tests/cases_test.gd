@@ -77,8 +77,8 @@ func _run() -> void:
 	var log_text := ""
 	for e in view.event_log:
 		log_text += e["text"] + "\n"
-	assert(log_text.contains("A matter for the assembly: The forest is running out"))
-	assert(log_text.contains("The assembly decided: the forest was to rest"))
+	assert(log_text.contains("The yearly assembly asks: the big trees are running out"))
+	assert(log_text.contains("The assembly has decided: the woodcutters fell half as much"))
 	s.step(1)
 	var kinds: Array = []
 	for e in s.get_chronicle():

@@ -219,11 +219,15 @@ int SotsSettlement::get_unavailable_options(const String& type_id) const {
     return ready() ? sim_->unavailable_options(sim_->type_index(utf8(type_id))) : 0;
 }
 
-int SotsSettlement::get_extension_target(const String& type_id, int x, int y, int w, int h, const PackedByteArray& mask) const {
+int SotsSettlement::get_extension_target(const String& type_id, int x, int y, int w, int h, const PackedByteArray& mask, bool big) const {
     if (!ready()) return -1;
     const int t = sim_->type_index(utf8(type_id));
     const sots::TileMask m = to_mask(mask);
-    return t < 0 ? -1 : sim_->extension_target(t, x, y, w, h, m.empty() ? nullptr : &m);
+    return t < 0 ? -1 : sim_->extension_target(t, x, y, w, h, m.empty() ? nullptr : &m, big);
+}
+
+int SotsSettlement::get_tile_problem(const String& type_id, int x, int y) const {
+    return ready() ? sim_->tile_problem(sim_->type_index(utf8(type_id)), x, y) : static_cast<int>(sots::kTileOutside);
 }
 
 Array SotsSettlement::get_roof_parts(int w, int h, const PackedByteArray& mask) const {
@@ -616,7 +620,14 @@ String SotsSettlement::get_place_reason(const String& type_id, int x, int y, int
         case 5: return String::utf8("the roof needs a rectangle, L or T (the wing at least 2 tiles wide)");
         default: break;
     }
-    if (!bt.size_ok(w, h)) return String::utf8("invalid size");
+    if (!bt.size_ok(w, h)) {   // v1.14.2: si hva som er for stort eller lite
+        if (bt.min_w == bt.max_w && bt.min_h == bt.max_h) return String::utf8("invalid size");
+        const int least = std::min(bt.min_w, bt.min_h), most = std::max(bt.max_w, bt.max_h);
+        if (std::min(w, h) < least) return String::utf8("too small: %d×%d tiles, it must be at least %d×%d") % Array::make(w, h, bt.min_w, bt.min_h);
+        if (std::max(w, h) > most || (w > bt.min_w && h > bt.min_h))
+            return String::utf8("too big: %d×%d tiles, it can be at most %d×%d") % Array::make(w, h, bt.max_w, bt.max_h);
+        return String::utf8("invalid size");
+    }
     if (x < 0 || y < 0 || x + w > sim_->cost().w || y + h > sim_->cost().h) return String::utf8("outside the map");
     switch (sim_->bridge_problem(t, x, y, w, h)) {   // M13
         case 1: return String::utf8("a bridge must stand on water");
@@ -664,6 +675,15 @@ String SotsSettlement::get_place_reason(const String& type_id, int x, int y, int
     if (!sim_->quarry_ok(t, x, y))
         return String::utf8(bt.quarry_good == sots::Good::Ore ? "too little bog ore here (%d %%) – dig in a bog or on a found deposit"
                                                               : "too little stone here (%d %%)") % Array::make(static_cast<int>(std::lround(sim_->quarry_stone(t, x, y) * 100)));
+    static const char* kWhy[] = {"", "outside the map", "another building stands there", "a road runs here – remove it first",
+                                 "there is water in the plot", "there is a glacier in the plot", "a boulder lies in the plot",
+                                 "the ground is too steep", "people cannot walk there"};   // TileProblem
+    for (int yy = y; yy < y + h; ++yy)
+        for (int xx = x; xx < x + w; ++xx) {
+            if (!m.empty() && !sots::mask_has(w, h, m, xx - x, yy - y)) continue;
+            const int why = sim_->tile_problem(t, xx, yy);
+            if (why != sots::kTileFree) return String::utf8(kWhy[why]);
+        }
     return String::utf8("cannot be built here");
 }
 

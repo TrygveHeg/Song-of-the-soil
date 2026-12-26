@@ -78,7 +78,7 @@ Personnavn og patronymer (Olavsson, Olavsdotter) er norske.
 | malmgrop | Ore pit | blesterovn | Bloomery |
 | lense | Log boom | kårstue | Retirement cottage |
 
-Oppgraderinger: Roof over, Sawhorse, Loft room, Dairy, Double millstones, Frame saw, Second loom, Two boats,
+Oppgraderinger: Full roof, Sawhorse, Loft room, Dairy, Double millstones, Frame saw, Second loom, Two boats,
 Tower and bell. Byggevalg: Foundation, Stone walls, Two storeys, Plank cladding, Manure cellar, Manure pit,
 Root cellar, Gallery, Fireplace, Loft room, Privy, Change roof (Turf roof / Shingle roof), Stone fence,
 Drainage, Stone clearing, Grain racks, Hayloft, Barn bridge, Calving pen, Threshing barn, Drying loft,

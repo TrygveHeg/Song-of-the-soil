@@ -124,6 +124,9 @@ var speed := 1
 var _last_speed := 1
 var _acc := 0.0
 var _settle_mode := false
+var _survey: SotsSettlement = null   # v1.14.2: finner plassen til startlageret mens spilleren velger stedet
+var settle_rect := Rect2i()          # rammen som vises; tom = ingen plass her
+var _settle_tile := Vector2i(-1, -1)
 var _debug := false
 var _info_timer := 0.0
 var _dragging := false
@@ -299,9 +302,8 @@ func _ready() -> void:
 	overlay_pick.get_parent().move_child(legend, overlay_pick.get_index() + 1)
 	$UI/Panel/VBox/Back.pressed.connect(leave_to_map)
 	markers.draw.connect(_draw_markers)
-	settle_button.pressed.connect(func():
-		_settle_mode = true
-		status.text = "Left-click where the settlement should be.")
+	settle_button.pressed.connect(begin_settle)
+	preview.draw.connect(_draw_settle)
 	$UI/Panel/VBox/Speed/Pause.pressed.connect(func(): set_speed(0))
 	$UI/Panel/VBox/Speed/X1.pressed.connect(func(): set_speed(1))
 	$UI/Panel/VBox/Speed/X3.pressed.connect(func(): set_speed(3))
@@ -371,6 +373,8 @@ func _ready() -> void:
 	# Feilliste: folk og dyr går under trekronene – trærne tegnes over dem, men under overlegg og markører
 	move_child(objects, carry_layer.get_index())
 	move_child(map_life, objects.get_index())   # over folk, under trærne
+	add_child(buildings_layer.shelters)   # v1.14.2: folk går inn under taket på lagrene
+	move_child(buildings_layer.shelters, map_life.get_index())
 	move_child(overlay, objects.get_index())
 	move_child(markers, overlay.get_index())
 	overlay.visible = false   # ingen overlegg valgt: ellers fikk alle bygg hvitt omriss fra start
@@ -576,6 +580,52 @@ func _apply_track_changes() -> void:
 ## Sprites når én rute er minst 4 piksler, ellers flat farge
 func _update_object_detail() -> void:
 	(objects.material as ShaderMaterial).set_shader_parameter("detail", 1.0 if camera.zoom.x >= 4.0 else 0.0)
+
+
+## v1.14.2: «Settle» – en ramme følger musa og viser hvor det første lageret blir liggende
+func begin_settle() -> void:
+	_settle_mode = true
+	if _survey == null:
+		_survey = SotsSettlement.new()
+		_survey.survey(valley, PeopleData.load_all())
+	_settle_tile = Vector2i(-1, -1)
+	update_settle(get_global_mouse_position())
+
+
+func end_settle() -> void:
+	_settle_mode = false
+	settle_rect = Rect2i()
+	preview.queue_redraw()
+
+
+func update_settle(p: Vector2) -> void:
+	var tile := Vector2i(int(floor(p.x)), int(floor(p.y)))
+	if tile == _settle_tile:
+		return
+	_settle_tile = tile
+	settle_rect = _survey.survey_at(tile.x, tile.y)
+	status.text = "Left-click to settle. The frame is your first stockpile (%d×%d)." % [settle_rect.size.x, settle_rect.size.y] \
+		if settle_rect.has_area() else "Cannot settle here: too little connected land nearby."
+	preview.queue_redraw()
+
+
+func _draw_settle() -> void:
+	if not _settle_mode:
+		return
+	if not settle_rect.has_area():
+		preview.draw_rect(Rect2(Vector2(_settle_tile) - Vector2(2.5, 2.5), Vector2(6, 6)), Color(0.95, 0.25, 0.2, 0.45))
+		return
+	var r := Rect2(settle_rect)
+	var line := maxf(0.15, 2.0 / camera.zoom.x)   # minst to piksler, også langt ute
+	preview.draw_rect(r, Color(0.95, 0.78, 0.3, 0.35))
+	preview.draw_rect(r, Color(1.0, 0.86, 0.4, 0.95), false, line)
+
+
+## v1.14.2: en beskjed øverst på skjermen, som for hendelsene (ikke i loggen)
+func notice(text: String) -> void:
+	_events = _events.filter(func(e): return e["text"] != text)
+	_events.append({"text": text, "left": EVENT_SECONDS})
+	warnings.text = warnings_text()
 
 
 ## Starter en bosetting ved ruta (eller nærmeste egnede rute). false om det ikke går.
@@ -795,7 +845,8 @@ func _begin(s: SotsSettlement) -> void:
 		settlement.set_neighbour_dirs(neighbour_mask())   # M37: utforskeren kan dra dit
 	settled.emit()   # M38
 	_explored_share = -1.0
-	_settle_mode = false
+	end_settle()
+	_survey = null
 	settle_button.visible = false
 	clock.visible = true
 	speed_row.visible = true
@@ -1857,6 +1908,8 @@ func advance(delta: float) -> void:
 		settlement.step(n)
 		_acc -= n
 		ticked.emit(n)   # M38
+	elif settlement.flush_commands():   # v1.14.2: ordrene virker straks, også på pause (før ventet de på neste tick)
+		refresh_buildings()
 
 
 func select_person(id: int) -> void:
@@ -2351,7 +2404,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				elif planner.is_placing():
 					planner.escape()
 				elif _settle_mode:
-					_settle_mode = false
+					end_settle()
 					status.text = ""
 				elif overview_panel.visible:
 					show_overview(false)
@@ -2392,7 +2445,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _left_click(p: Vector2) -> void:
 	if _settle_mode and home_dir != "":
-		_settle_mode = false
+		end_settle()
 		status.text = ""
 		settle_requested.emit(Vector2i(int(p.x), int(p.y)))
 	elif _settle_mode:
@@ -2420,6 +2473,8 @@ func _process(delta: float) -> void:
 		camera.position += dir.normalized() * 800.0 * delta / camera.zoom.x
 	_update_edge_buttons()
 	if settlement == null:   # M64: rådet om hvor man bør slå seg ned
+		if _settle_mode:
+			update_settle(get_global_mouse_position())
 		_info_timer += delta
 		if _info_timer > 0.25:
 			_info_timer = 0.0
